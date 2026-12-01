@@ -1392,6 +1392,7 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                                   autoscaled = !is.null(ascale)))
   }
   prefit_seeded <- FALSE
+  pre_kept <- NULL
   if (!is.null(ascale) && is.null(template)) {
     # two-stage warm start: fit the standardized frame, back-transform
     # the optimum, and continue below as the ordinary unscaled fit
@@ -1427,6 +1428,7 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     if (isTRUE(verdict)) {
       template <- pre$template
       prefit_seeded <- TRUE
+      pre_kept <- pre
     } else {
       # the plain fit, exactly as autoscale = FALSE runs it
       ascale <- NULL
@@ -1870,6 +1872,23 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     }
   }
 
+  # a random slope far out in its column's units is reported at the
+  # pre-fit's optimum mapped back, unless the fit from there gains more
+  # than the user's objective's own noise (autoscale_route_b()); only
+  # where the two objectives are the same model up to a constant. REML
+  # and profile integrate or profile beta, which the route leaves to the
+  # inner solve: without it a REML fit at a slope ratio of 7e4 stopped
+  # where the centered gradient was 1e-2, and its fitted() SEs were
+  # 3.4e-4 off the twin's with no warning (dev/slopecenter-g2reml.R)
+  if (!is.null(pre_kept) && is.null(imp) && is.null(integrate) &&
+        is.null(qnest) && !length(prior_entries) &&
+        !any(is.finite(c(bounds$lower, bounds$upper))) &&
+        identical(control$optimizer %||% "nlminb", "nlminb")) {
+    rb_opt <- tryCatch(autoscale_route_b(pre_kept, obj, opt, frame),
+                       error = keep_missing(NULL))
+    if (!is.null(rb_opt)) opt <- rb_opt
+  }
+
   # Estimates come cheaply from the parameter list at the optimum;
   # sdreport (a quarter of typical fit time) is computed on demand
   # through sdr_of() unless se = TRUE asked for it now.
@@ -1937,6 +1956,13 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
   )
   # the coordinates an integrated beta was taped in (beta_whitener())
   if (!is.null(bw)) fit$beta_whiten <- bw
+  # the pre-fit's tape, which the fit-time checks read as the centered
+  # tape (centered_tape0()); dropped at the end of the fit. A pre-fit
+  # that taped an integrated beta whitened (beta_whitener()) holds other
+  # coordinates for it, so it is not that tape
+  if (!is.null(pre_kept$fit$obj) && is.null(pre_kept$fit$beta_whiten)) {
+    fit$cache$prefit_obj <- list(obj = pre_kept$fit$obj, plan = ascale)
+  }
   # the nested route's nodes and how its re-anchoring ended; post-fit
   # methods that cannot read the frozen tape refuse on it
   if (!is.null(qnest)) fit$quad_nested <- qf$info
@@ -2095,6 +2121,13 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                       paste0(", ", vb_plural(fit$opt$nonfinite_trials,
                                              "non-finite trial"))
                     }))
+  }
+  # the centered tape the fit-time checks read, and the pre-fit's tape,
+  # hold a copy of the data; a reader tapes it again on demand
+  # (centered_tape()), so a saved fit does not carry them
+  if (is.environment(fit$cache)) {
+    rm(list = intersect(c("centered_tape", "prefit_obj"), ls(fit$cache)),
+       envir = fit$cache)
   }
   attr(fit, "marginaleffects_modeldata") <- me_modeldata(frame)
   fit
@@ -2840,7 +2873,9 @@ sdr_of <- function(fit) {
 #' @param autoscale Standardize badly scaled continuous predictors
 #'   internally (the lme4 >= 1.1.37 feature): fit a copy of the model
 #'   with each qualifying fixed-effect column centered and scaled
-#'   (scaled only, in a linear predictor without an intercept), map
+#'   (centered on the intercept and on the other columns that do not
+#'   qualify, such as factor contrasts; scaled only, in a linear
+#'   predictor without such columns), map
 #'   that optimum back to the original parameterization exactly, and
 #'   warm-start the ordinary fit there. Reported results are always on
 #'   the original scale, so every downstream method works unchanged;
@@ -2852,10 +2887,16 @@ sdr_of <- function(fit) {
 #'   `prior` or bounds, the first stage applies them to the scaled
 #'   coefficients; the second stage is the fit that is reported.
 #'   A random-effect column with more than two distinct values is
-#'   divided by its root mean square, whether or not a fixed effect
-#'   reads the same column (`(1 + x | g)` and `y ~ 1 + (0 + x | g)`
-#'   alike). Its log standard deviation and its effects are mapped back
-#'   exactly. This is done where it is an exact reparameterization: in a
+#'   rescaled whether or not a fixed effect reads the same column
+#'   (`(1 + x | g)` and `y ~ 1 + (0 + x | g)` alike). In a term with an
+#'   intercept whose structure holds every covariance matrix (`us()`,
+#'   `cs()` of two columns, `gr()` with `cov`, `prec`, `by` or
+#'   `dist = "student"`), the column is centered on the term's columns
+#'   that do not qualify and divided by the standard deviation that
+#'   leaves, and the term's covariance and effects are mapped back
+#'   exactly. Elsewhere it is divided by its root mean square, and its
+#'   log standard deviation and its effects are mapped back exactly.
+#'   This is done where it is an exact reparameterization: in a
 #'   structure with a standard deviation per column (`us()`, `||`,
 #'   `cs()`, `toep()`, `hetar1()`, `gr()` with `cov`, `prec`, `cor =
 #'   FALSE` or `dist = "student"`), and in a structure with one standard
@@ -2878,9 +2919,11 @@ sdr_of <- function(fit) {
 #'   `profile = TRUE`, which the inner solver integrates), or when a
 #'   random-effect column that the plan rescales has a standard
 #'   deviation of its nonzero values below 0.05, or a root mean square
-#'   above 2 times its standard deviation over the rows its term covers
-#'   (a mean more than 1.73 standard deviations from 0, such as a
-#'   calendar year). Without
+#'   above 2 times the standard deviation that the term's columns that
+#'   do not qualify leave of it, over the rows its term covers (with an
+#'   intercept alone, a mean more than 1.73 standard deviations from 0,
+#'   such as a calendar year; with a treatment indicator too, a year on
+#'   the treated rows). Without
 #'   it such a fit can stop short and report convergence: a poisson
 #'   `y ~ 0 + x` with `x` on a 1e-6 scale lost 62.6 log-likelihood
 #'   units against [stats::glm()], and a random slope on a column
@@ -2892,10 +2935,27 @@ sdr_of <- function(fit) {
 #'   is far from zero against its spread, such as `x + 1e6`, does not
 #'   need this option: whatever its value, the optimizer steps in
 #'   coordinates in which each ill-conditioned fixed design has
-#'   orthogonal columns. A random slope on such a column does. With two
-#'   such slopes in one term, a nested term, `cs()` or `gr(by =)`, the
-#'   pre-fit can stop short too, because rescaling leaves the column at
-#'   the same angle to the intercept; center the column before the fit.
+#'   orthogonal columns. A random slope on such a column does. Where a
+#'   centered slope's ratio is above 2, the outer Hessian of its term's
+#'   covariance parameters, and with it the standard errors and the
+#'   convergence checks, is taken in the centered coordinates, whatever
+#'   `autoscale` is: in the column's own units the correlation is near
+#'   -1 or 1 and its curvature is below what the Hessian can measure.
+#'   So is the joint covariance of the group effects, which in-sample
+#'   predictions and `ranef(condVar = TRUE)` read, except under a
+#'   prior, a bound, REML, `profile = TRUE` or quadrature, where a
+#'   warning says that it can lose digits. When the pre-fit of a model
+#'   with such a term reaches an interior maximum under `"nlminb"`,
+#'   without a prior, a bound,
+#'   REML, `profile = TRUE` or quadrature, the fit is reported at the
+#'   pre-fit's optimum mapped back exactly, with the pre-fit's
+#'   log-likelihood, curvature and gradient, unless the fit on the model
+#'   as written gains more than 10 times its objective's measured noise
+#'   from there. [refit()] and [frm_bootstrap()] start from the fit's
+#'   estimates and run no pre-fit, so they take the ordinary fit.
+#'   A structure that does not hold every covariance matrix (`||`,
+#'   `cs()` of three or more columns, `homdiag()` and the rest) is not
+#'   centered, because the centered model would be another model.
 #' @param check_nlev_1 What to do about a scalar random-effect term
 #'   whose grouping factor has a single level: `"warning"` (default),
 #'   `"ignore"`, or `"stop"`, following lme4's `lmerControl()` check
@@ -3917,8 +3977,10 @@ opt_basis <- function(frame, obj, optimizer = "nlminb", est = NULL,
         isFALSE(getOption("frmtmb.opt_basis", TRUE))) {
     return(NULL)
   }
+  # a covariance block's centered coordinates are the standard errors'
+  # (autoscale_re_basis()); the optimizer keeps its natural ones there
   M <- tryCatch(reparam_basis(frame, pn, est = est, min_kappa = min_kappa,
-                              mo = TRUE),
+                              mo = TRUE, recov = FALSE),
                 error = keep_missing(NULL))
   if (is.null(M) || !all(dim(M) == np)) return(NULL)
   pos <- attr(M, "pos")
@@ -4823,7 +4885,9 @@ sd_up_start <- function(fit, control, bounds) {
       next
     }
     gain <- tryCatch(se_sd_gain_up(fit, k), error = keep_missing(NULL))
-    if (!isTRUE(as.numeric(gain) > tol) || is.null(attr(gain, "at"))) next
+    # the gain of the sd's own move (se_sd_move())
+    up <- attr(gain, "plain") %||% as.numeric(gain)
+    if (!isTRUE(up > tol) || is.null(attr(gain, "at"))) next
     q[j] <- attr(gain, "at")
   }
   if (identical(q, p)) return(NULL)
@@ -6568,15 +6632,23 @@ headroom_drop_rows <- function(fit, H, g, u, tol) {
 
 #' The Hessian in the design's coordinates over the parameters `free`,
 #' for the headroom of conv_headroom() and grad_headroom(), when the
-#' natural one over `free` needs them (hess_needs_reparam()). NULL
-#' otherwise. A parameter left out of `free` (a bound holds it, or its
-#' row is empty) is left out of its design's block (reparam_basis()).
+#' natural one over `free` needs them (hess_needs_reparam()) or a
+#' covariance block does (outer_re_basis()). NULL otherwise. A
+#' parameter left out of `free` (a bound holds it, or its row is empty)
+#' is left out of its design's block (reparam_basis()).
 #'
 #' @noRd
 headroom_reparam_hessian <- function(fit, H, free) {
   p <- fit$opt$par
   np <- length(p)
-  if (!hess_needs_reparam(H[free, free, drop = FALSE])) return(NULL)
+  # a covariance block ill-conditioned in the user's parameterization
+  # (outer_re_basis()) is read along its centered coordinates whatever
+  # the natural Hessian's condition: at a year's maximum the natural one
+  # gave a Newton gain of noise and the fit warned of its gradient
+  if (is.null(outer_re_basis(fit)) &&
+        !hess_needs_reparam(H[free, free, drop = FALSE])) {
+    return(NULL)
+  }
   out <- setdiff(seq_len(np), free)
   M <- tryCatch(reparam_basis(fit$frame, names(p), est = fit$estimates,
                               drop = out),
@@ -6584,7 +6656,9 @@ headroom_reparam_hessian <- function(fit, H, free) {
   if (is.null(M) || !all(dim(M) == np)) return(NULL)
   if (length(intersect(out, attr(M, "pos")))) return(NULL)
   if (length(out)) M <- reparam_cols(M, free)
-  h <- reparam_hessian_refined(fit$obj, p, M)
+  # a covariance block far out is differenced along its exact map
+  h <- outer_re_hessian(fit, p, free, M) %||%
+    reparam_hessian_refined(fit$obj, p, M)
   if (is.null(h) || !all(is.finite(h$H))) return(NULL)
   h
 }
@@ -6713,7 +6787,7 @@ grad_verdict <- function(fit, g = NULL, control = fit$control) {
   if (!length(p)) return(out)
   cached <- if (is.environment(fit$cache)) fit$cache$grad_verdict
   if (!is.null(cached) && identical(cached$tol, tol)) return(cached)
-  if (is.null(g)) g <- try(drop(fit$obj$gr(p)), silent = TRUE)
+  if (is.null(g)) g <- try(fit_outer_gr(fit, p), silent = TRUE)
   if (inherits(g, "try-error") || length(g) != length(p) || anyNA(g)) {
     return(out)
   }
@@ -6836,7 +6910,7 @@ check_convergence <- function(fit, control) {
     }
   }
   gvec <- if (!length(fit$opt$par)) NULL else {
-    try(drop(fit$obj$gr(fit$opt$par)), silent = TRUE)
+    try(fit_outer_gr(fit), silent = TRUE)
   }
   if (inherits(gvec, "try-error")) gvec <- NULL
   # under autoscale the gradient is judged in the same natural units

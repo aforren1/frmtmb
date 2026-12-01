@@ -1,0 +1,466 @@
+# Item 5025 of the backlog (lane slopecenter). Rescaling a random slope's
+# column by its root mean square leaves it at the same angle to the
+# intercept, and on two slopes, a nested term, cs(), gr(by =) and
+# trt * year the default stopped 3.8 to 43.7 log-likelihood units short
+# on 0.84.0 (rellib-r23, dev/slopecenter-oos.R), some with no warning.
+# The slopes are now centered on the block's other columns, the
+# covariance is mapped back exactly, and the outer Hessian is taken in
+# the centered coordinates (items 5045 and 5074).
+
+slopecenter_data <- function(design, seed, s = 3) {
+  set.seed(seed)
+  g <- factor(rep(1:20, each = 15))
+  z <- stats::rnorm(300)
+  b0 <- stats::rnorm(20, 0, 0.5)
+  b1 <- stats::rnorm(20, 0, 0.5)
+  if (design == "two_slopes") {
+    z2 <- stats::rnorm(300)
+    b2 <- stats::rnorm(20, 0, 0.5)
+    return(data.frame(g = g, x1 = 2000 + 3 * z, x2 = 1 + 0.6 * z2,
+                      y = 0.5 + b0[g] + (0.3 + b1[g]) * z + b2[g] * z2 +
+                        stats::rnorm(300)))
+  }
+  if (design == "nested") {
+    g1 <- factor(rep(1:10, each = 30))
+    g2 <- factor(rep(1:3, each = 10, times = 10))
+    c0 <- stats::rnorm(10, 0, 0.5)
+    c1 <- stats::rnorm(10, 0, 0.5)
+    k <- as.integer(interaction(g1, g2)) %% 20 + 1
+    return(data.frame(g1 = g1, g2 = g2, x = 2000 + 3 * z,
+                      y = 0.5 + c0[g1] + c1[g1] * z + b0[k] + b1[k] * z +
+                        0.3 * z + stats::rnorm(300)))
+  }
+  if (design == "fac") {
+    trt <- rep(c(1, 0), length.out = 300)
+    bt <- stats::rnorm(20, 0, 0.5)
+    return(data.frame(g = g, trt = trt, x = trt * (2000 + 3 * z),
+                      y = 0.5 + b0[g] + trt * (0.2 + bt[g]) +
+                        trt * (0.3 + b1[g]) * z + stats::rnorm(300)))
+  }
+  data.frame(g = g, h = factor(ifelse(as.integer(g) <= 10, "a", "b")),
+             x = 2000 + s * z,
+             y = 0.5 + b0[g] + (0.3 + b1[g]) * z + stats::rnorm(300))
+}
+
+# The year design of item 5074 (dev/reviews/slopetrig-review-back.R):
+# a slope of the response on z, fitted on x = 2000 + s z
+year_data <- function(seed, s, family = "gaussian") {
+  set.seed(seed)
+  g <- factor(rep(1:20, each = 15))
+  z <- stats::rnorm(300)
+  eta <- 0.5 + stats::rnorm(20, 0, 0.5)[g] +
+    stats::rnorm(20, 0, 0.5)[g] * z + 0.3 * z
+  y <- if (family == "gaussian") eta + stats::rnorm(300) else
+    stats::rpois(300, exp(eta))
+  data.frame(g = g, x = 2000 + s * z, y = y)
+}
+
+# Every warning of `expr`. nlminb stops some of these fits at the maximum
+# with "false convergence (8)", which the fit then says in a message of
+# its own class (allow_at_max()); a warning there is a failure.
+conditions_of <- function(expr) {
+  w <- character(0)
+  fit <- withCallingHandlers(allow_at_max(expr), warning = function(cnd) {
+    w <<- c(w, conditionMessage(cnd))
+    invokeRestart("muffleWarning")
+  })
+  list(fit = fit, warnings = w)
+}
+
+test_that("a block's slopes are centered and its covariance mapped exactly", {
+  # the maps of a centered block: Sigma = T Sigma' T' through the theta
+  # of us() at dimension 3 and of cs() at dimension 2, and back
+  Tm <- diag(3)
+  Tm[1, 2:3] <- c(-667, -1.7)
+  Tm[2, 2] <- 1 / 3
+  Tm[3, 3] <- 1 / 0.6
+  sig <- function(v, kind, d) {
+    M <- autoscale_theta_root(v, kind, d)
+    M %*% t(M)
+  }
+  for (cs in list(list("us", 3L, c(0.3, -0.2, 0.1, 0.4, -0.7, 0.2), Tm),
+                  list("cs2", 2L, c(-0.4, 0.2, 1.3), Tm[1:2, 1:2]))) {
+    cb <- list(kind = cs[[1]], dim = cs[[2]], T = cs[[4]])
+    mp <- autoscale_block_maps(cb)
+    v <- cs[[3]]
+    w <- mp$to_raw(v)
+    S <- cb$T %*% sig(v, cb$kind, cb$dim) %*% t(cb$T)
+    expect_lt(max(abs(sig(w, cb$kind, cb$dim) / S - 1)), 1e-10,
+              label = cs[[1]])
+    expect_lt(max(abs(mp$to_c(w) - v)), 1e-10, label = cs[[1]])
+  }
+  # the plan: both slopes of a two-slope block are centered on the
+  # intercept, and the block's map is that change of columns
+  d <- slopecenter_data("two_slopes", 2)
+  fr <- frm(y ~ 1 + (1 + x1 + x2 | g), data = d, dry_run = "frame")
+  zz <- autoscale_plan(fr)$y.mu$z
+  expect_length(zz, 2L)
+  cb <- zz[[1]]$cblock
+  expect_identical(cb$kind, "us")
+  expect_equal(cb$T[1, 2:3], -c(mean(d$x1) / stats::sd(d$x1),
+                                mean(d$x2) / stats::sd(d$x2)),
+               tolerance = 1e-10)
+  expect_equal(diag(cb$T), c(1, 1 / stats::sd(d$x1), 1 / stats::sd(d$x2)),
+               tolerance = 1e-10)
+  # a diagonal block is not centered: centered, it would be another model
+  fr <- frm(y ~ 1 + (1 + x1 || g), data = d, dry_run = "frame")
+  expect_true(all(vapply(autoscale_plan(fr)$y.mu$z,
+                         function(e) is.null(e$cblock), NA)))
+  # trt * year: the fixed column is centered on the intercept and trt,
+  # and so is the random one, whose ratio then sees the angle to both
+  d <- slopecenter_data("fac", 2)
+  fr <- frm(y ~ trt + x + (1 + trt + x | g), data = d, dry_run = "frame")
+  pl <- autoscale_plan(fr)$y.mu
+  expect_length(pl$base, 2L)
+  on <- d$trt == 1
+  expect_equal(unname(pl$scale), stats::sd(d$x[on]) * sqrt(149 / 298),
+               tolerance = 1e-10)
+  expect_gt(pl$z[[1]]$ratio, 100)
+  expect_false(is.null(autoscale_decide(fr, frmtmb_control(), FALSE)))
+  # the absent case: an intercept alone keeps the mean and sd as before
+  d$x2 <- stats::rnorm(300)
+  fr <- frm(y ~ x2 + (1 | g), data = d, dry_run = "frame")
+  pl <- autoscale_plan(fr)$y.mu
+  expect_null(pl$cmat)
+  expect_identical(pl$center, mean(d$x2))
+  expect_identical(pl$scale, stats::sd(d$x2))
+})
+
+test_that("slopes near their intercept's span reach the maximum", {
+  skip_on_cran()
+  # each was short on rellib-r23, by 43.7 (silent), 9.37, 41.1, 15.6
+  # (silent) and 3.84 units (dev/slopecenter-oos.R). trt * year at seed
+  # 9 reaches the maximum too, but warns there on 6 of 21 roundings
+  # (dev/slopecenter-ulp.R; filed in dev/test-backlog.md)
+  cases <- list(
+    list("two_slopes", 2, y ~ 1 + (1 + x1 + x2 | g)),
+    list("nested", 3, y ~ 1 + (1 + x | g1 / g2)),
+    list("grby", 2, y ~ 1 + cs(1 + x | g)),
+    list("grby", 7, y ~ 1 + (1 + x | gr(g, by = h))),
+    list("fac", 2, y ~ trt + x + (1 + trt + x | g)))
+  for (cs in cases) {
+    info <- paste(cs[[1]], cs[[2]], deparse(cs[[3]]))
+    d <- slopecenter_data(cs[[1]], cs[[2]])
+    # the same model on the centered, standardized column (on the
+    # treated rows for trt * year, whose x is 0 elsewhere)
+    dz <- d
+    on <- if (cs[[1]] == "fac") d$trt == 1 else rep(TRUE, nrow(d))
+    for (v in intersect(c("x", "x1", "x2"), names(d))) {
+      dz[[v]][on] <- (d[[v]][on] - mean(d[[v]][on])) / stats::sd(d[[v]][on])
+    }
+    got <- conditions_of(frm(cs[[3]], data = d))
+    fz <- frm(cs[[3]], data = dz)
+    lz <- as.numeric(logLik(fz))
+    expect_true(isTRUE(got$fit$autoscaled), label = info)
+    expect_lt(lz - as.numeric(logLik(got$fit)), 1e-8 * abs(lz), label = info)
+    expect_identical(got$warnings, character(0), label = info)
+  }
+})
+
+test_that("a year slope's standard errors are those of its centered twin", {
+  skip_on_cran()
+  # Item 5074: on 0.84.0 the fixed intercept's SE was 0.63 percent low,
+  # the fitted values' up to 2.9 percent off, the sds' 19 percent low and
+  # the correlation's NaN, with a warning that theta_3 was flat
+  # (dev/slopecenter-se.R). Each is invariant to the column's affine
+  # change. The twin's sds and correlation in x's units take their SEs
+  # by the delta method through A = [[1, -m/s], [0, 1/s]]
+  rel <- function(a, b) max(abs(a - b) / abs(b))
+  for (cs in list(list(2, 3, y ~ 1 + (1 + x | g), "gaussian"),
+                  list(3, 1, y ~ 1 + (1 + x | g), "gaussian"),
+                  list(2, 3, y ~ x + (1 + x | g), "gaussian"),
+                  list(2, 3, y ~ 1 + (1 + x | g), "poisson"))) {
+    info <- paste(cs[[1]], cs[[2]], deparse(cs[[3]]), cs[[4]])
+    d <- year_data(cs[[1]], cs[[2]], cs[[4]])
+    m <- mean(d$x)
+    sx <- stats::sd(d$x)
+    dz <- d
+    dz$x <- (d$x - m) / sx
+    fam <- if (cs[[4]] == "gaussian") gaussian() else poisson()
+    got <- conditions_of(frm(cs[[3]], family = fam, data = d))
+    fd <- got$fit
+    fz <- frm(cs[[3]], family = fam, data = dz)
+    expect_identical(got$warnings, character(0), label = info)
+    if (!"x" %in% rownames(fixef(fd))) {
+      # the fixed intercept is the same parameter in both fits
+      expect_lt(rel(fixef(fd)["Intercept", "Est.Error"],
+                    fixef(fz)["Intercept", "Est.Error"]), 1e-3,
+                label = paste(info, "fixef SE"))
+    }
+    expect_lt(rel(fitted(fd)[, "Est.Error"], fitted(fz)[, "Est.Error"]),
+              1e-3, label = paste(info, "fitted SE"))
+    vd <- VarCorr(fd)$g
+    it <- which(names(fz$opt$par) == "theta")
+    th <- fz$opt$par[it]
+    V <- sdr_of(fz)$cov.fixed[it, it]
+    A <- matrix(c(1, 0, -m / sx, 1 / sx), 2)
+    nat <- function(t) {
+      r <- t[3] / sqrt(1 + t[3]^2)
+      S <- diag(exp(t[1:2])) %*% matrix(c(1, r, r, 1), 2) %*%
+        diag(exp(t[1:2]))
+      S <- A %*% S %*% t(A)
+      c(sqrt(diag(S)), S[1, 2] / sqrt(S[1, 1] * S[2, 2]))
+    }
+    J <- vapply(1:3, function(k) {
+      e <- replace(numeric(3), k, 1e-6)
+      (nat(th + e) - nat(th - e)) / 2e-6
+    }, numeric(3))
+    se_ref <- sqrt(diag(J %*% V %*% t(J)))
+    se_d <- c(vd$sd[, "Est.Error"], vd$cor[1, "Est.Error", 2])
+    expect_true(all(is.finite(se_d)), label = info)
+    expect_lt(rel(se_d, se_ref), 1e-2, label = paste(info, "VarCorr SE"))
+  }
+})
+
+test_that("a correlation far out in a year's units is not an edge", {
+  # The correlation of item 5074's fit is -0.9999995 in x's units, its
+  # parameter at -1047, past the clamp; in the centered coordinates it
+  # is inside it, so se_cor_inner_centered() names it
+  d <- year_data(2, 3)
+  f <- allow_at_max(frm(y ~ 1 + (1 + x | g), data = d))
+  j <- which(names(f$opt$par) == "theta")[3]
+  expect_gt(abs(f$opt$par[[j]]), se_cor_clamp_theta())
+  # on 0.84.0 the check called it flat and lost its standard error
+  expect_false(se_edge_cor(f, length(f$opt$par))[j])
+  expect_length(sdr_of(f)$se_lost, 0L)
+  expect_identical(se_cor_inner_centered(f, f$estimates$theta), j)
+  # the absent cases: a slope proportional to its intercept in the
+  # centered coordinates (dev/slopecenter-bnd.R, seed 1) puts the
+  # correlation at its limit there too, and a column near its spread's
+  # scale has no centered block at all
+  set.seed(1)
+  g <- factor(rep(1:20, each = 15))
+  z <- stats::rnorm(300)
+  b0 <- stats::rnorm(20, 0, 0.6)
+  d2 <- data.frame(g = g, x = 2000 + 3 * z,
+                   y = 0.5 + b0[g] + 0.5 * b0[g] * z + 0.3 * z +
+                     stats::rnorm(300))
+  # it warns where its twin gives the boundary message, on 0.84.0 too
+  # (filed LOW, lane slopecenter)
+  f2 <- allow_warnings(frm(y ~ 1 + (1 + x | g), data = d2),
+                      c("Optimizer did not report convergence",
+                        "Large maximum absolute gradient"))
+  expect_identical(se_cor_inner_centered(f2, f2$estimates$theta),
+                   integer(0))
+  d3 <- year_data(2, 3)
+  d3$x <- d3$x - 2000
+  f3 <- frm(y ~ 1 + (1 + x | g), data = d3)
+  expect_null(outer_re_basis(f3))
+})
+
+test_that("a raw quadratic in a year beside a year slope keeps its SEs", {
+  skip_on_cran()
+  # y ~ x + I(x^2) + (1 + x | g), x = 2000 + 3 z: the fixed design and the
+  # covariance block are both ill-conditioned. A first build of the
+  # Hessian in the centered coordinates dropped the design's own, and
+  # the fixed-effect SEs came out 2.75 times the twin's with no warning
+  # (seed 7) or NaN with a false gradient warning (seed 8), and the
+  # default kept a fit 14.3 units short (seed 9); 0.84.0 was right on
+  # all three (review of lane slopecenter, F1 and F2)
+  rel <- function(a, b) max(abs(a - b) / abs(b))
+  fo <- y ~ x + I(x^2) + (1 + x | g)
+  for (seed in 7:9) {
+    d <- year_data(seed, 3)
+    m <- mean(d$x)
+    s <- stats::sd(d$x)
+    dz <- d
+    dz$x <- (d$x - m) / s
+    got <- conditions_of(frm(fo, data = d))
+    fd <- got$fit
+    fz <- frm(fo, data = dz)
+    lz <- as.numeric(logLik(fz))
+    expect_lt(lz - as.numeric(logLik(fd)), 1e-8 * abs(lz), label = seed)
+    expect_identical(got$warnings, character(0), label = seed)
+    # the twin's coefficients in x's units: x = m + s u
+    B <- rbind(c(1, -m / s, m^2 / s^2), c(0, 1 / s, -2 * m / s^2),
+               c(0, 0, 1 / s^2))
+    Vz <- vcov(fz)[1:3, 1:3]
+    se_ref <- sqrt(diag(B %*% Vz %*% t(B)))
+    expect_lt(rel(fixef(fd)[1:3, "Est.Error"], se_ref), 1e-3,
+              label = paste(seed, "fixef SE"))
+    expect_lt(rel(fitted(fd)[, "Est.Error"], fitted(fz)[, "Est.Error"]),
+              1e-3, label = paste(seed, "fitted SE"))
+  }
+})
+
+test_that("a fit far out is reported at the pre-fit's mapped optimum", {
+  skip_on_cran()
+  # trt * year, seed 9: in the year's units the correlation parameters
+  # run to the noise of the user's objective, and the fit there stopped
+  # at "false convergence (8)" with two standard errors lost on 6 of 21
+  # roundings (dev/slopecenter-ulp.R). It is now reported at the
+  # pre-fit's optimum mapped back, with the pre-fit's curvature
+  # (autoscale_route_b(); the user's decision of 2026-11-24)
+  d <- slopecenter_data("fac", 9)
+  # rounding k = 2 of that script, one where the present route warns
+  # (dev/slopecenter-r7k.R: k = 2, 3, 5, 10, 16 and 19 of 0 to 20)
+  d$y <- d$y * (1 + 2e-15 * 2)
+  dz <- d
+  on <- d$trt == 1
+  dz$x[on] <- (d$x[on] - mean(d$x[on])) / stats::sd(d$x[on])
+  fo <- y ~ trt + x + (1 + trt + x | g)
+  got <- conditions_of(frm(fo, data = d))
+  f <- got$fit
+  fz <- frm(fo, data = dz)
+  lz <- as.numeric(logLik(fz))
+  expect_false(is.null(f$opt$prefit_point))
+  expect_identical(got$warnings, character(0))
+  expect_lt(lz - as.numeric(logLik(f)), 1e-8 * abs(lz))
+  expect_lt(max(abs(fitted(f)[, "Est.Error"] / fitted(fz)[, "Est.Error"] -
+                      1)), 1e-3)
+  # the gradient verdict reads the pre-fit's gradient taken to x's
+  # units, and a Newton step from there gains nothing
+  expect_false(isTRUE(grad_verdict(f)$warn))
+  # the absent cases: a prior acts on the pre-fit's own coordinates, so
+  # the present route stands, as it does without a pre-fit
+  fp <- allow_warnings(
+    frm(fo, data = d, prior = set_prior("normal(0, 100)", class = "b")),
+    c("Optimizer did not report convergence",
+      "Standard errors are not available",
+      "Large maximum absolute gradient"))
+  expect_null(fp$opt$prefit_point)
+  ff <- allow_warnings(
+    frm(fo, data = d, control = frmtmb_control(autoscale = FALSE)),
+    c("Optimizer did not report convergence",
+      "Standard errors are not available",
+      "Large maximum absolute gradient"))
+  expect_null(ff$opt$prefit_point)
+})
+
+test_that("a year over a few months keeps its group effects' SEs", {
+  skip_on_cran()
+  # x = 2000 + s z at s = 0.1 and 0.03, a decimal date over a few months.
+  # The joint precision of the user's tape loses digits near a singular
+  # Sigma, and the in-sample fitted() SEs, which read it, came out up to
+  # 1.16 off at s = 0.1 and 1280 times at s = 0.03, with no warning
+  # (re-review of lane slopecenter, R1). They and ranef()'s conditional
+  # SDs are now taken on the centered tape and mapped exactly. The
+  # twin's in x's units: b = A b' with A = [[1, -m/s], [0, 1/s]]
+  for (s in c(0.1, 0.03)) {
+    d <- year_data(12, s)
+    m <- mean(d$x)
+    sx <- stats::sd(d$x)
+    dz <- d
+    dz$x <- (d$x - m) / sx
+    got <- conditions_of(frm(y ~ x + (1 + x | g), data = d))
+    fd <- got$fit
+    fz <- frm(y ~ x + (1 + x | g), data = dz)
+    expect_identical(got$warnings, character(0), label = s)
+    r <- fitted(fd)[, "Est.Error"] / fitted(fz)[, "Est.Error"]
+    expect_lt(max(abs(r - 1)), 1e-3, label = paste(s, "fitted SE"))
+    cs <- attr(ranef(fd, condVar = TRUE)$g, "condSD")
+    jc <- get_joint_cov(fz)
+    bj <- which(jc$names == "b")
+    A <- matrix(c(1, 0, -m / sx, 1 / sx), 2)
+    ref <- t(vapply(seq_len(nrow(cs)), function(l) {
+      sqrt(diag(jc_quad(jc, A, bj[2 * l - 1:0])))
+    }, numeric(2)))
+    expect_lt(max(abs(cs / ref - 1)), 1e-3, label = paste(s, "condSD"))
+  }
+  # without route (b), on the user's optimum (autoscale = FALSE): the
+  # outer Hessian is the centered tape's at the fit's point mapped. On
+  # the user's tape it was differenced along U, and the fitted() SEs
+  # were 1.6e-2 off at s = 1 with no warning (second re-review of lane
+  # slopecenter, F3; dev/slopecenter-r1meas.R)
+  d <- year_data(11, 1)
+  dz <- d
+  dz$x <- (d$x - mean(d$x)) / stats::sd(d$x)
+  ff <- frm(y ~ x + (1 + x | g), data = d,
+            control = frmtmb_control(autoscale = FALSE))
+  fz <- frm(y ~ x + (1 + x | g), data = dz)
+  expect_null(ff$opt$prefit_point)
+  expect_false(is.null(outer_re_basis(ff)))
+  r <- fitted(ff)[, "Est.Error"] / fitted(fz)[, "Est.Error"]
+  expect_lt(max(abs(r - 1)), 1e-3, label = "autoscale = FALSE fitted SE")
+  # under a prior the centered tape carries the prior's Hessian, and the
+  # readers are as accurate and as quiet as without one; the warning
+  # fired on every such fit before (second re-review, F5)
+  pr <- set_prior("normal(0, 1000)", class = "b")
+  fp <- frm(y ~ x + (1 + x | g), data = year_data(12, 1), prior = pr)
+  fpz <- frm(y ~ x + (1 + x | g), data = {
+    dd <- year_data(12, 1)
+    dd$x <- (dd$x - mean(dd$x)) / stats::sd(dd$x)
+    dd
+  }, prior = pr)
+  expect_no_warning(rp <- fitted(fp)[, "Est.Error"])
+  expect_lt(max(abs(rp / fitted(fpz)[, "Est.Error"] - 1)), 1e-3,
+            label = "prior fitted SE")
+  # REML integrates beta on the centered tape as well: its readers are as
+  # accurate and as quiet. Without the tape they warned on every such fit,
+  # at fitted() SE errors of 1.8e-10 at a slope ratio of 7 (third
+  # re-review of lane slopecenter, G2)
+  for (s in c(1, 0.03)) {
+    d <- year_data(12, s)
+    dz <- d
+    dz$x <- (d$x - mean(d$x)) / stats::sd(d$x)
+    fr <- frm(y ~ x + (1 + x | g), data = d, REML = TRUE)
+    frz <- frm(y ~ x + (1 + x | g), data = dz, REML = TRUE)
+    expect_no_warning(vr <- vcov(fr))
+    expect_no_warning(er <- fitted(fr)[, "Est.Error"])
+    expect_lt(max(abs(er / fitted(frz)[, "Est.Error"] - 1)), 1e-4,
+              label = paste(s, "REML fitted SE"))
+    expect_lt(abs(sqrt(vr[2, 2]) * stats::sd(d$x) /
+                    sqrt(vcov(frz)[2, 2]) - 1), 1e-4,
+              label = paste(s, "REML vcov"))
+  }
+  # a prior on an integrated coefficient has no centered tape: there the
+  # readers say that they read the user's tape
+  fpr <- frm(y ~ x + (1 + x | g), data = year_data(12, 1), REML = TRUE,
+             prior = pr)
+  expect_warning(fitted(fpr), class = "frmtmb_joint_lossy")
+  # above the dense factor's limit a reader inverts the mapped precision
+  # in the user's coordinates: at s = 0.03 its fitted() SEs were 2.4e-3
+  # off with no warning (dev/slopecenter-r1meas.R), and now it says so;
+  # at s = 3 it loses nothing that shows and stays quiet
+  withr::local_options(frmtmb.joint_root_max = 10L)
+  f3 <- frm(y ~ x + (1 + x | g), data = year_data(12, 0.03))
+  expect_warning(fitted(f3), class = "frmtmb_joint_lossy")
+  f4 <- frm(y ~ x + (1 + x | g), data = year_data(12, 3))
+  expect_no_warning(fitted(f4))
+})
+
+test_that("marginaleffects reads a centered fit's covariance where it can", {
+  skip_on_cran()
+  skip_if_not_installed("marginaleffects")
+  # Every fit with a centered block holds its covariance as a factor, and
+  # get_vcov() refused any factor: predictions() were NaN on every row
+  # of an age slope (ratio 4) and a year slope (ratio 697), where 0.84.0
+  # gave them within 5e-6 and 9.6e-5 (second re-review of lane
+  # slopecenter, F1). A gate on the cancellation then refused averages
+  # accurate to 1e-7 (third re-review, G1). marginaleffects now
+  # differentiates in the centered coordinates, scaled by their SEs
+  # (interop_centered()), and the cluster sandwich takes its scores on the
+  # centered tape: with vcov = ~ g the SEs were 6.5e-3 off at s = 0.03
+  for (cs in list(c(40, 10), c(2000, 3), c(2000, 0.3), c(2000, 0.03),
+                  c(2000, 0.01))) {
+    set.seed(11)
+    g <- factor(rep(1:20, each = 15))
+    z <- stats::rnorm(300)
+    eta <- 0.5 + stats::rnorm(20, 0, 0.5)[g] +
+      stats::rnorm(20, 0, 0.5)[g] * z + 0.3 * z
+    d <- data.frame(g = g, x = cs[1] + cs[2] * z, y = eta + stats::rnorm(300))
+    dz <- d
+    dz$x <- (d$x - mean(d$x)) / stats::sd(d$x)
+    f <- frm(y ~ x + (1 + x | g), data = d)
+    fz <- frm(y ~ x + (1 + x | g), data = dz)
+    info <- paste(cs, collapse = " + z * ")
+    for (vc in list(TRUE, ~ g)) {
+      expect_no_warning(a <- marginaleffects::predictions(f, vcov = vc))
+      b <- marginaleffects::predictions(fz, vcov = vc)
+      expect_lt(max(abs(a$std.error / b$std.error - 1)), 1e-4,
+                label = paste(info, deparse(vc)))
+    }
+    expect_no_warning(a <- marginaleffects::avg_predictions(f))
+    b <- marginaleffects::avg_predictions(fz)
+    expect_lt(abs(a$std.error / b$std.error - 1), 1e-4,
+              label = paste(info, "average"))
+    # a test of the slope reads its own entry of the covariance, in the
+    # model's coordinates; it was NaN at s <= 0.1
+    # (marginaleffects' own advice on positional names, once per session)
+    a <- allow_warnings(marginaleffects::hypotheses(f, "b2 = 0"),
+                        "check the order of estimates")
+    b <- suppressWarnings(marginaleffects::hypotheses(fz, "b2 = 0"))
+    expect_lt(abs(a$std.error * stats::sd(d$x) / b$std.error - 1), 1e-4,
+              label = paste(info, "test of the slope"))
+  }
+})

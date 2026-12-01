@@ -1,3 +1,166 @@
+# frmtmb (development version)
+
+## Random slopes far from zero
+
+* BREAKING: autoscale now centers a random slope as well as scaling it.
+  In a term with an intercept whose structure holds every covariance
+  matrix (`us()`, `cs()` of two columns, `gr()` with `cov`, `prec`, `by`
+  or `dist = "student"`), each slope column with more than two distinct
+  values is centered on the term's columns that do not qualify (its
+  intercept, a treatment indicator) and divided by the standard
+  deviation that is left. The term's covariance and effects are mapped
+  back exactly, so the reported fit is the model as written, in its own
+  structure and parameterization. Rescaling alone left a calendar year
+  at the same angle to the intercept: on two random slopes, a nested
+  term, `cs()`, `gr(by =)` and `trt * year`, the default stopped short
+  of the maximum on 61 of 70 test fits, by up to 64.6 log-likelihood
+  units, 5 of them with no warning. Now 1 of 70 does, by 1.4e-3, with a
+  warning. A structure that does not hold every covariance matrix
+  (`||`, `cs()` of three or more columns, `homdiag()` and the rest) is
+  scaled only, as before.
+
+* BREAKING: a fixed-effect column that autoscale plans is centered on
+  every column of its predictor that does not qualify (the intercept
+  and factor contrasts), not on the intercept alone. With `x` a year on
+  the treated rows and 0 on the others, `y ~ trt + x + (1 + trt + x |
+  g)` left the pre-fit ill-conditioned, and the default kept a fit up
+  to 10.2 log-likelihood units short. A predictor whose only such
+  column is the intercept is planned as before.
+
+* BREAKING: the default engages autoscale when a random slope's root
+  mean square is more than 2 times the standard deviation that the
+  term's columns that do not qualify leave of it. With an intercept
+  alone this is the rule of 0.84.0. With a treatment indicator it also
+  engages on a year on the treated rows, whose ratio over the
+  intercept alone was 1.41.
+
+* BREAKING: where a centered slope is far from zero (the same ratio
+  above 2) and the autoscale pre-fit reached an interior maximum under
+  the default optimizer `"nlminb"`, the fit is reported at the
+  pre-fit's optimum mapped back exactly, unless the fit on the model as
+  written gains more than 10 times that objective's own noise from
+  there. In a calendar year's own units the covariance is near
+  singular, and the model's objective there carries rounding noise
+  (measured at 1e-8 to 1.2e-3); the optimizer stopped in it, at "false
+  convergence (8)", and the gradient and the curvature it left were
+  noise too. The reported log-likelihood is the pre-fit's at its
+  optimum, which is the model's at that point without that noise. Its
+  standard errors, its gradient check and its convergence check read
+  the pre-fit's curvature and gradient, taken to the model's
+  parameters through the same exact map. Under REML and
+  `profile = TRUE` the pre-fit integrates or profiles the centered
+  fixed effects, and the reported REML criterion is the model's own at
+  that point (the pre-fit's differs by a constant). This is not done
+  under a prior or a bound, with quadrature or importance sampling or
+  with another optimizer, where the pre-fit's objective is not the same
+  model or its stop is not the same test; there the next item applies.
+  It is also not done where the pre-fit stopped short of an interior
+  maximum, and those are the fits whose objective is noisiest: on 56
+  fits of a second out-of-sample sample, the fits at the maximum that
+  warn went from 6 to 4, and none of the 4 took this route. `refit()`
+  and `frm_bootstrap()` start from the fit's estimates and run no
+  pre-fit, so their fits take the next item's route.
+
+* Elsewhere, such a term's outer Hessian is taken in the centered
+  coordinates, whatever `autoscale` is, and so are the standard errors,
+  the gradient check and the convergence check: on a copy of the model
+  with the term centered, at the fit's estimates mapped, where its
+  curvature there is positive definite and well conditioned (under a
+  prior on the outer parameters, with the prior's curvature added), and
+  otherwise in the model's own units along the centered directions.
+  Without the copy, a fit at the maximum that did not take the route
+  above had fixed-effect standard errors 0.7 to 2.1 percent off at a
+  year's sd of 1, with no warning; with it, within 4e-7. Where the
+  fixed design is ill-conditioned too (`y ~ x + I(x^2) + (1 + x | g)`),
+  its own coordinates are kept beside the covariance block's. Such a
+  correlation is not called a boundary unless it is at its limit in the
+  centered coordinates too, and an sd at zero in such a term is also
+  probed in the centered coordinates, so a fit that stopped short there
+  says so.
+
+* The joint covariance of such a term's group effects, which in-sample
+  predictions and `ranef(condVar = TRUE)` read, is taken in the
+  centered coordinates too and mapped back exactly, at its first
+  reader, so `summary()` and `vcov()` do not pay for it. On
+  `y ~ x + (1 + x | g)` with `x = 2000 + s z` and s from 3 to 0.01, the
+  in-sample fitted values' standard errors and the conditional SDs now
+  agree with the same model's on the centered column within 1.3e-6,
+  with no warning, and so do they under a prior. On 0.84.0 the fitted
+  values' were 8.1e-5 to 9.3e-5 off at s = 3 with no warning, and 5.0
+  to 100 percent off at s = 1 and below, where those fits warned. Under
+  REML and `profile = TRUE` the copy integrates the centered fixed
+  effects, and `vcov()`, `hypothesis()` and the draws read it too: on
+  REML fits at slope ratios of 7 to 7e4 the fitted values' standard
+  errors agree within 8.7e-12, with no warning, where every such fit
+  warned before. With importance sampling or a prior on an integrated
+  coefficient this is not done, and the first such reader warns that
+  these standard errors can lose digits (class `frmtmb_joint_lossy`).
+  Above
+  `options(frmtmb.joint_root_max)` joint parameters (4000) a reader of
+  the whole covariance still inverts it in the model's units; the same
+  warning comes where that inverse, measured on the fit's own rows,
+  loses more than 1e-5 of a variance.
+
+* BREAKING: marginaleffects on such a term differentiates in the
+  centered coordinates, each scaled by its standard error:
+  `get_coef()` gives those coordinates, named `centered.<name>` and
+  each 2048 at the estimates, `get_vcov()` their correlation matrix,
+  taken from the centered copy itself, and `set_coef()` maps them back.
+  marginaleffects steps each coefficient by a share of its value, and in
+  the model's own coordinates the product of its numerical Jacobian with
+  the whole covariance lost the digits that the year's loads cancel.
+  `predictions()`, `avg_predictions()` and `avg_comparisons()`, with
+  the default or a cluster `vcov` (`~ g`), now agree with the same
+  model's on the centered column within 1.4e-5 down to a year's sd of
+  0.01 (gaussian, poisson, REML, 20 or 100 groups), with no warning.
+  Before, `get_vcov()` returned `NaN` at a sd of 0.1 and below, where
+  the in-sample SEs were 1.7e-4 to 8e-4 off in the model's
+  coordinates. `hypotheses()` on the fit's own
+  coefficients keeps them in the model's coordinates. A covariance
+  given as `vcov =` is carried into the centered coordinates. Where
+  these coordinates cannot be formed (a `mo()` term on such a fit, or
+  an outer covariance the standard-error check repaired), the model's
+  own are kept, and where their product cannot keep four digits
+  `get_vcov()` returns `NaN` with a warning (class
+  `frmtmb_cov_products`) at every call. emmeans reads the factor and
+  agrees within 1.2e-6.
+
+* The cluster sandwich (`vcov_cluster()`, and `vcov = ~ g` in
+  marginaleffects) takes its scores on the centered copy where a fit
+  has one: from the model's own objective they carried the digits its
+  gradient loses there, and the standard errors were 6.5e-3 off at a
+  year's sd of 0.03 and 1.1 times off at 0.01.
+
+* The cost on such a term, measured as the median of 3 in one process:
+  at 6000 rows and 400 groups the first `fitted()` takes 0.57 to
+  0.64 s against 2.9 to 3.4 s on 0.84.0, because the products of the
+  standard errors are now taken sparse, and `frm()`, `summary()` and
+  `fitted()` together take 1.2 to 1.5 s against 3.7 to 4.4 s. An
+  `autoscale = FALSE` fit on such a term tapes the centered copy for
+  its outer Hessian, which gives its standard errors above: on a year's
+  slope `frm()` takes 0.34 s against 0.12 s at 300 rows, and 0.84 s
+  against 0.77 s at 6000.
+
+* With these, on `y ~ 1 + (1 + x | g)` with `x = 2000 + 3 z`, where the
+  fixed intercept's standard error was 0.63 percent low, the fitted
+  values' up to 2.9 percent off, the sds' 19 percent low and the
+  correlation's `NaN`, with a warning that the correlation was flat,
+  each now agrees with the same model on the centered column within
+  6.8e-5, with no warning, and on six other fits measured (years, an
+  age, a poisson) within 2.1e-4. On the quadratic in a year above the
+  fixed effects' standard errors agree with the centered fit's on the
+  three fits measured. Fits at the maximum that still warn: 11 of 1200
+  on the calibration grids of 0.84.0 (36 before); out of sample, 13 of
+  220 (33 before), and 2 of 10 on a year on the treated rows
+  (`trt * year`), where the default did not engage before. No fit
+  measured moved below its log-likelihood by more than 5.4e-8.
+
+* Under the default, when the autoscale pre-fit did not converge and
+  the fit is run both ways, the plain fit's own warnings that it did
+  not converge no longer count in its favor. A correct gradient warning
+  on a plain fit 14.3 log-likelihood units short could otherwise keep it
+  over the fit at the maximum.
+
 # frmtmb 0.84.0
 
 ## New family

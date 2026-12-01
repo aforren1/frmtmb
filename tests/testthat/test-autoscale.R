@@ -575,13 +575,13 @@ test_that("a slope column far from 0 against its spread engages the default", {
     data.frame(g = g, x = c0 + s * z, y = eta + stats::rnorm(300))
   }
   rel <- function(a, b) max(abs(a - b)) / max(abs(b))
-  # In the year's own units the correlation is near -1, and its
-  # parameter's curvature is below what the Hessian can measure, so on
-  # the first case it has no standard error, or (6 of 21 roundings,
-  # dev/slopetrig-ulp.R) nlminb reports false convergence at the
-  # maximum; filed in dev/test-backlog.md (round of 2026-11-16, lane
-  # slopetrig)
-  allow_warnings({
+  # In the year's own units the correlation is near -1. Its parameter's
+  # curvature was below what the Hessian measured, and on 0.84.0 the
+  # first case lost its standard error, or warned of false convergence
+  # at the maximum (items 5045 and 5074); the Hessian is now taken in the
+  # centered coordinates (outer_re_basis()), and no warning is allowed.
+  # nlminb may still stop there with code 8, which is then a message
+  allow_at_max({
     for (cs in list(list(2000, 3, 2, y ~ 1 + (1 + x | g)),
                     list(2000, 3, 2, y ~ x + (1 + x | g)),
                     list(5, 0.1, 1, y ~ 1 + (1 + x | g)),
@@ -618,21 +618,15 @@ test_that("a slope column far from 0 against its spread engages the default", {
       }
       expect_lt(rel(fitted(fd)[, "Estimate"], fitted(fz)[, "Estimate"]),
                 1e-4, label = paste(info, "fitted"))
-      # Standard errors are invariant too, in exact arithmetic. The year
-      # with no fixed x is left out: there the correlation's direction
-      # is lost and the others are skewed (fixef 0.63 percent, fitted 2.9
-      # percent; filed in dev/test-backlog.md, lane slopetrig). With no
+      # Standard errors are invariant too, in exact arithmetic. With no
       # fixed x the fixed intercept is the same parameter in both fits
-      fx <- "x" %in% rownames(fixef(fd))
-      if (fx || cs[[1]] != 2000) {
-        if (!fx) {
-          expect_lt(rel(fixef(fd)["Intercept", "Est.Error"],
-                        fixef(fz)["Intercept", "Est.Error"]), 1e-3,
-                    label = paste(info, "fixef SE"))
-        }
-        expect_lt(rel(fitted(fd)[, "Est.Error"], fitted(fz)[, "Est.Error"]),
-                  1e-3, label = paste(info, "fitted SE"))
+      if (!"x" %in% rownames(fixef(fd))) {
+        expect_lt(rel(fixef(fd)["Intercept", "Est.Error"],
+                      fixef(fz)["Intercept", "Est.Error"]), 1e-3,
+                  label = paste(info, "fixef SE"))
       }
+      expect_lt(rel(fitted(fd)[, "Est.Error"], fitted(fz)[, "Est.Error"]),
+                1e-3, label = paste(info, "fitted SE"))
       nd <- data.frame(g = d$g[c(1, 16)],
                        x = c(1990, 2010) * (cs[[1]] / 2000))
       nz <- nd
@@ -641,9 +635,7 @@ test_that("a slope column far from 0 against its spread engages the default", {
                     fitted(fz, newdata = nz)[, "Estimate"]), 1e-4,
                 label = paste(info, "new data"))
     }
-  }, c("Standard errors are not available for 1 of 5 parameters. theta_3",
-       "VarCorr() entries move along a direction",
-       "Optimizer did not report convergence: false convergence (8)"))
+  })
 })
 
 test_that("a slope column near its spread's scale leaves the fit alone", {

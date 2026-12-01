@@ -1179,7 +1179,8 @@ smooth_edf <- function(fit) {
   blocks <- Filter(function(bk) bk[["covstruct"]] == "smooth",
                    fit$frame[["re_blocks"]])
   if (!length(blocks)) return(NULL)
-  sdr <- sdr_of(fit)
+  # the group effects' variances on the centered tape where there is one
+  sdr <- sdr_joint_of(fit)
   dcr <- sdr$diag.cov.random
   if (is.null(dcr)) return(NULL)
   # par.random holds the `random` components in template order; b entries
@@ -1368,7 +1369,7 @@ diagnose_flat <- function(fit, gr = NULL, tol = 1e-8, gtol = 1e-6) {
   p <- fit$opt$par
   if (!length(p)) return(character(0))
   if (is.null(gr)) {
-    gr <- tryCatch(drop(fit$obj$gr(p)), error = function(e) NULL)
+    gr <- tryCatch(fit_outer_gr(fit, p), error = function(e) NULL)
   }
   if (is.null(gr) || length(gr) != length(p) || anyNA(gr)) {
     return(character(0))
@@ -1733,7 +1734,7 @@ diagnose <- function(fit, quiet = FALSE) {
   # a degenerate fit (no free outer parameters) has no gradient, no
   # covariance and no theta to report on
   degenerate <- !length(fit$opt$par)
-  gr <- if (degenerate) numeric(0) else drop(fit$obj$gr(fit$opt$par))
+  gr <- if (degenerate) numeric(0) else fit_outer_gr(fit)
   # The same verdict the fit warned with, so the report and the warning
   # cannot disagree; cached on the fit, so a Hessian it already built is
   # not built again.
@@ -3579,7 +3580,7 @@ hyp_par_cov <- function(fit, extra = character(0)) {
                 boundary = se_null_boundary(fit, sdr))
          })
   } else {
-    Q <- sdr_of(fit)$jointPrecision
+    Q <- joint_precision(fit)
     # through the factor of a beta taped in the design's coordinates
     # (sdr_unwhiten())
     jw <- joint_cov_whole(fit, Q)

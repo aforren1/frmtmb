@@ -45,13 +45,26 @@
 fit_outer_hessian <- function(fit, pull = NULL) {
   obj <- fit$obj
   u <- fit$par_units
-  scaled <- !(is.null(u) || all(u == 1))
+  # a block whose covariance is ill-conditioned in the user's
+  # parameterization is differenced along its centered coordinates
+  U <- outer_re_basis(fit)
+  scaled <- !(is.null(u) || all(u == 1)) || !is.null(U)
   at <- se_pull_back(if (scaled) fit$opt$par else sdr_outer_point(obj),
                      pull)
   env <- obj$env
-  key <- list(at = unname(as.numeric(at)), u = u)
+  key <- list(at = unname(as.numeric(at)), u = u, U = U)
   hit <- if (is.environment(env)) env$.frmtmb_outer_h
   if (!is.null(hit) && identical(hit$key, key)) return(hit$h)
+  # such a block's curvature is taken on the centered tape through the
+  # exact map (prefit_outer_hessian()): at the pre-fit's optimum on route
+  # (b), at the fit's estimates mapped elsewhere
+  if (!is.null(U) && !any(pull)) {
+    h <- tryCatch(prefit_outer_hessian(fit, U), error = keep_missing(NULL))
+    if (!is.null(h)) {
+      if (is.environment(env)) env$.frmtmb_outer_h <- list(key = key, h = h)
+      return(h)
+    }
+  }
   saved <- obj_state_save(obj)
   on.exit(obj_state_restore(obj, saved), add = TRUE)
   hx <- if (!length(obj$env$random)) outer_hessian_ad(obj, at)
@@ -60,12 +73,27 @@ fit_outer_hessian <- function(fit, pull = NULL) {
   # objective is the marginal of an exact gp() (gp_marginal_outer_gr())
   gr <- if (is.null(hx)) gp_marginal_outer_gr(fit, at)
   if (is.null(gr)) gr <- obj$gr
+  # the centered coordinates' maps at this point (outer_re_coords())
+  rc <- if (!is.null(U)) outer_re_coords(U, at)
   out <- if (!is.null(hx)) {
     # u is a diagonal scaling, so Hq is the exact Hessian in the
     # optimizer's units to one rounding per entry
     list(H = hx$H, at = at,
-         Hq = if (scaled) hx$H * outer(u, u),
-         E = hx$E, exact = TRUE)
+         Hq = if (!is.null(rc)) crossprod(rc$J, hx$H %*% rc$J) else
+           if (scaled) hx$H * outer(u, u),
+         U = U, J = rc$J, E = hx$E, exact = TRUE)
+  } else if (!is.null(rc)) {
+    # in a calendar year's units the correlation's row read as noise
+    # beside sds whose curvature is 1e7 times larger; in the centered
+    # coordinates every curvature is of one size (autoscale_re_basis())
+    h <- fd_hessian(stats::setNames(numeric(length(at)), names(at)),
+                    function(q) rc$grad(q, as.numeric(gr(rc$p(q)))),
+                    eps = outer_fd_steps(fit$frame, pn, u %||% 1))
+    Hn <- crossprod(rc$Ji, h$H %*% rc$Ji)
+    Hn <- (Hn + t(Hn)) / 2
+    dimnames(Hn) <- list(names(at), names(at))
+    list(H = Hn, at = at, Hq = h$H, U = U, J = rc$J, Eq = h$E,
+         E = crossprod(abs(rc$Ji), h$E %*% abs(rc$Ji)))
   } else if (!scaled) {
     h <- fd_hessian(at, gr, eps = outer_fd_steps(fit$frame, pn))
     list(H = h$H, at = at, Hq = NULL, E = h$E)
@@ -110,14 +138,15 @@ outer_hessian_ad <- function(obj, at) {
 #' @noRd
 fit_outer_hessian_at <- function(fit, p, kept_only = FALSE) {
   u <- fit$par_units
-  scaled <- !(is.null(u) || all(u == 1))
+  U <- outer_re_basis(fit)
+  scaled <- !(is.null(u) || all(u == 1)) || !is.null(U)
   at <- if (scaled) fit$opt$par else sdr_outer_point(fit$obj)
   if (!identical(unname(as.numeric(at)), unname(as.numeric(p)))) {
     return(NULL)
   }
   if (kept_only) {
     hit <- fit$obj$env$.frmtmb_outer_h
-    key <- list(at = unname(as.numeric(at)), u = u)
+    key <- list(at = unname(as.numeric(at)), u = u, U = U)
     if (is.null(hit) || !identical(hit$key, key)) return(NULL)
   }
   h <- tryCatch(fit_outer_hessian(fit), error = function(e) NULL)
@@ -375,6 +404,12 @@ cov_from_hessian <- function(fit, H, E = NULL, exact = FALSE) {
       # at the fit's own point
       exact <- isTRUE(h$exact)
     }
+  }
+  # a fit reported at the pre-fit's optimum: the covariance of the
+  # pre-fit's curvature taken through the exact map (prefit_cov())
+  if (!any(ec)) {
+    pc <- tryCatch(prefit_cov(fit, H), error = keep_missing(NULL))
+    if (!is.null(pc)) return(pc)
   }
   V <- try(solve(H), silent = TRUE)
   tier1 <- if (cov_usable(V)) {
@@ -635,12 +670,13 @@ se_edge_cor <- function(fit, np) {
   thpos <- which(om$comp == "theta")
   if (length(thpos) != length(th) || length(om$names) != np) return(out)
   tc <- se_cor_clamp_theta()
+  inner <- se_cor_inner_centered(fit, th)
   for (bk in fit$frame[["re_blocks"]] %||% list()) {
     d <- bk[["dim"]]
     if (!identical(bk[["covstruct"]], "us") || !isTRUE(d >= 2L)) next
     ti <- bk[["theta_idx"]][-seq_len(d)]
     if (length(ti) != d * (d - 1L) / 2L || anyNA(ti) || any(ti < 1L) ||
-          any(ti > length(th))) {
+          any(ti > length(th)) || any(thpos[ti] %in% inner)) {
       next
     }
     if (d == 2L) {
@@ -665,6 +701,31 @@ se_edge_cor <- function(fit, np) {
     }
   }
   if (any(scale != 1)) attr(out, "scale") <- scale
+  out
+}
+
+#' The outer positions of the correlation parameters of each block of
+#' outer_re_basis() whose correlations, in the centered coordinates, are
+#' inside the clamp: such a correlation is not at its edge, however far
+#' out it lies in the column's own units. A year with sd 2 under
+#' `gr(by =)` put one at -6811 (rho = -0.99999998922), where moving it
+#' further out changed the log-likelihood by less than `se_edge_tol`,
+#' and the check read its sds as flat (dev/slopecenter-dbg4.R, grby3,
+#' seed 1).
+#'
+#' @noRd
+se_cor_inner_centered <- function(fit, th) {
+  U <- tryCatch(outer_re_basis(fit), error = keep_missing(NULL))
+  out <- integer(0)
+  for (b in attr(U, "blocks")) {
+    v <- b$to_c(fit$opt$par[b$pos])
+    d <- round((sqrt(8 * length(v) + 1) - 1) / 2)
+    if (length(v) != d + d * (d - 1) / 2) next
+    cor <- v[-seq_len(d)]
+    if (length(cor) && all(abs(cor) <= se_cor_clamp_theta())) {
+      out <- c(out, b$pos[-seq_len(d)])
+    }
+  }
   out
 }
 
@@ -1959,7 +2020,7 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
         # message says so (se_lost_clauses()). g' V g / 2 over the kept
         # covariance and the direction, which is what a Newton step
         # gains; only the message reads it
-        g <- tryCatch(se_quiet(as.numeric(fit$obj$gr(p))),
+        g <- tryCatch(se_quiet(as.numeric(fit_outer_gr(fit, p))),
                       error = function(e) NULL)
         if (length(g) == np && all(is.finite(g)) &&
               is.environment(fit$cache)) {
@@ -3506,35 +3567,50 @@ se_sd_gain_up0 <- function(fit, k) {
   on.exit(obj_state_restore(obj, saved), add = TRUE)
   f0 <- tryCatch(fn(p), error = function(e) NA_real_)
   if (!is.finite(f0)) return(none)
+  # an sd in a block far out in its column's units moves with the rest
+  # of the block held in the centered coordinates (se_sd_move())
+  mv <- se_sd_move(fit, p, thpos[k])
+  # the best gain over the moves, and the plain move's own, which alone
+  # says whether the likelihood reads the sd (`moved`)
   at <- function(v) {
-    q <- p
-    q[thpos[k]] <- v
-    f0 - tryCatch(se_quiet(fn(q)), error = function(e) NA_real_)
+    fx <- vapply(mv(v), function(q) {
+      tryCatch(se_quiet(fn(q)), error = function(e) NA_real_)
+    }, 0)
+    c(if (any(is.finite(fx))) f0 - min(fx[is.finite(fx)]) else NA_real_,
+      f0 - fx[1L])
   }
-  gain <- vapply(up, at, 0)
+  g2 <- vapply(up, at, numeric(2))
+  gain <- g2[1L, ]
+  gain1 <- g2[2L, ]
+  # where the plain move's best gain was, for an escape from the stop
+  # (sd_up_escape(), which moves the sd alone): an escape to a centered
+  # move's point landed a two-slope year (seed 6) where every sd was
+  # at zero to each move, 29.5 short, as a boundary
+  ok1 <- is.finite(gain1) & gain1 > 0
+  best <- if (any(ok1)) up[ok1][which.max(gain1[ok1])]
   up <- up[is.finite(gain)]
   gain <- gain[is.finite(gain)]
-  # where the best gain was, for an escape from the stop (sd_up_escape())
-  best <- if (length(gain) && max(gain) > 0) up[which.max(gain)]
   # Whether the likelihood reads the sd at all is asked beyond the
   # grid too: a group effect off the response's scale (an nl term
   # times 1e-4) moved the objective by less than 1e-6 over the grid and
   # by 6.5 to 40 at the log sd + 10 (0.69.0 review of lane seflags,
   # B3, dev/seflags-rev-sd2.R), where an sd the likelihood ignores
   # (test-diagnostics-ux.R's flat peak) moves it by nothing
-  far <- at(p[thpos[k]] + se_sd_far)
-  moved <- max(abs(c(gain, far[is.finite(far)], 0)))
+  far2 <- at(p[thpos[k]] + se_sd_far)
+  far <- far2[1L]
+  moved <- max(abs(c(gain1[is.finite(gain1)], far2[2L][is.finite(far2[2L])],
+                     0)))
   # and a gain out there is a stop short of a maximum the grid does not
   # reach: the grid is on the response's scale, and the sd of a random
   # slope on a column spread 1e-5 has its maximum near 1e5 times that.
   # Under autoscale = FALSE such a stop at sd 1, 9.2 units short, was
   # called "at zero" (dev/slopescale-findings.md)
-  if (isTRUE(far > max(c(0, gain)))) {
-    best <- p[thpos[k]] + se_sd_far
-    gain <- c(gain, far)
-  }
+  g1 <- c(gain1[is.finite(gain1)], 0)
+  if (isTRUE(far2[2L] > max(g1))) best <- p[thpos[k]] + se_sd_far
+  if (isTRUE(far > max(c(0, gain)))) gain <- c(gain, far)
+  # `plain`, the plain move's best gain, is what sd_up_escape() asks
   structure(if (length(gain)) max(0, gain) else 0, moved = moved,
-            at = best)
+            at = best, plain = max(g1, far2[2L], na.rm = TRUE))
 }
 
 #' The scale of the term of the `k`th theta, against which
@@ -3559,6 +3635,58 @@ se_sd_scale <- function(fit, k) {
     break
   }
   1
+}
+
+#' The outer points with the log standard deviation at outer position
+#' `j` set to `v`, the rest held, as a function of `v` returning a list
+#' of points, the plain move first, for se_sd_gain_up(), which keeps the
+#' best gain and reads whether the likelihood reads the sd off the plain
+#' move alone. Where `j` is in a block of outer_re_basis(), the sd also
+#' moves with the rest of the block held in its centered coordinates,
+#' once with the correlations of its row held and once with them at 0,
+#' since at an sd of 0 they mean nothing. On the review's nested year
+#' (seed 506) under `autoscale = FALSE` the second level's slope sd
+#' stopped at exp(-28.5), 0.389 short, with its correlation parameter
+#' at -1.95; every plain move up lost, so it was called a boundary with
+#' no warning (review of lane slopecenter, F4). A first build took the
+#' centered moves alone, and also for `moved`: on the out-of-sample
+#' two-slope year (seed 6) every sd was then called at zero, in a
+#' boundary message on a fit 29.5 units short that 0.84.0 warned on.
+#'
+#' @noRd
+se_sd_move <- function(fit, p, j) {
+  plain <- function(v) {
+    q <- p
+    q[j] <- v
+    list(q)
+  }
+  U <- tryCatch(outer_re_basis(fit), error = keep_missing(NULL))
+  for (b in attr(U, "blocks")) {
+    i <- match(j, b$pos)
+    if (is.na(i) || is.null(b$T)) next
+    tc <- b$to_c(p[b$pos])
+    # a slope's centered log sd is its own plus the log of its scale
+    shift <- -log(b$T[i, i])
+    # at an sd of 0 the correlations of its row are not determined, so
+    # the move is also taken with them at 0
+    d <- nrow(b$T)
+    lt <- matrix(0L, d, d)
+    lt[lower.tri(lt)] <- seq_len(d * (d - 1L) / 2L)
+    rc <- d + c(lt[i, ], lt[, i])[c(lt[i, ], lt[, i]) > 0]
+    if (length(tc) == d + 1L) rc <- d + 1L
+    return(function(v) {
+      w <- tc
+      w[i] <- v + shift
+      w0 <- w
+      w0[rc] <- 0
+      c(plain(v), lapply(list(w, w0), function(u) {
+        q <- p
+        q[b$pos] <- b$to_raw(u)
+        q
+      }))
+    })
+  }
+  plain
 }
 
 #' How far up, on the log scale, se_sd_gain_up() asks whether the

@@ -11,14 +11,16 @@
 #' intercept, factor dummies and other binary contrasts, smooth basis
 #' columns (appended after n_param_cols), and the zero-placeholder
 #' `mo()`/`mi()` columns. Centering needs an intercept column to absorb
-#' the shift, so an intercept-free linpred is scaled without centering.
+#' the shift, so an intercept-free linpred is scaled without centering;
+#' where the columns that do not qualify are more than the intercept,
+#' they absorb it together (autoscale_plan_base()).
 #' The random-effect columns are planned apart (`autoscale_plan_z()`),
 #' whether or not a fixed effect reads the same column, so a linpred
 #' can carry `z` entries and no `cols`. Returns NULL when nothing
 #' qualifies anywhere.
 #'
 #' @noRd
-autoscale_plan <- function(frame) {
+autoscale_plan <- function(frame, base = TRUE) {
   plan <- list()
   for (key in names(frame[["linpreds"]])) {
     lp <- frame[["linpreds"]][[key]]
@@ -42,8 +44,9 @@ autoscale_plan <- function(frame) {
       scale <- c(scale, s)
     }
     if (!length(cols)) next
-    plan[[key]] <- list(cols = cols, center = center, scale = scale,
-                        icpt = icpt, par = lp[["par"]], idx = lp[["idx"]])
+    pl <- list(cols = cols, center = center, scale = scale,
+               icpt = icpt, par = lp[["par"]], idx = lp[["idx"]])
+    plan[[key]] <- if (base) autoscale_plan_base(pl, lp) else pl
   }
   for (zz in autoscale_plan_z(frame)) {
     key <- zz$key
@@ -55,6 +58,63 @@ autoscale_plan <- function(frame) {
     plan[[key]]$z[[length(plan[[key]]$z) + 1L]] <- zz
   }
   if (!length(plan)) NULL else plan
+}
+
+#' Center a linear predictor's planned columns on all of its columns
+#' that do not qualify, not on its intercept alone, where it has others:
+#' `base` (their positions), `cmat` (the least-squares coefficients of
+#' each planned column on them, one column per planned column) and
+#' `scale`, the sd of what they leave. A plan whose only such column is
+#' the intercept, or that has none, keeps the mean and sd as before.
+#'
+#' A year on the treated rows and 0 on the others (`trt * year`) lies
+#' near the span of the intercept and `trt`, and centered on its mean it
+#' still did: the pre-fit's coefficients were ill-conditioned, it was
+#' called unconverged on 20 of 20 fits, and the default then kept the
+#' plain fit, up to 10.2 log-likelihood units short
+#' (dev/slopecenter-oos.R, fac_year and fac_dose).
+#'
+#' Any coefficients make the map exact, so a design with more than
+#' `cells` entries in those columns is fitted on evenly spaced rows up to
+#' that size, as predictor_ls() fits the unit's: a factor of many levels
+#' beside a planned column would otherwise be a dense least-squares fit
+#' over every row.
+#'
+#' @noRd
+autoscale_plan_base <- function(pl, lp,
+                                cells = getOption("frmtmb.unit_ls_cells",
+                                                  5e6)) {
+  np <- lp[["n_param_cols"]]
+  X <- lp[["X"]]
+  base <- setdiff(seq_len(np), pl$cols)
+  base <- base[vapply(base, function(j) any(X[, j] != 0), NA)]
+  if (!length(base) || identical(base, pl$icpt)) return(pl)
+  m <- max(2L * length(base), floor(cells / length(base)))
+  rows <- if (nrow(X) > m) {
+    unique(round(seq(1, nrow(X), length.out = m)))
+  } else {
+    seq_len(nrow(X))
+  }
+  B <- as.matrix(X[rows, base, drop = FALSE])
+  q <- base::qr(B)
+  Xc <- as.matrix(X[rows, pl$cols, drop = FALSE])
+  cm <- base::qr.coef(q, Xc)
+  cm[is.na(cm)] <- 0
+  res <- as.matrix(base::qr.resid(q, Xc))
+  df <- nrow(B) - q$rank
+  s <- if (df > 0) sqrt(colSums(res^2) / df) else rep(NA_real_, ncol(Xc))
+  # a column the others span keeps the plan's mean and sd
+  ok <- is.finite(s) & s > 1e-10 * pl$scale
+  if (!all(ok)) return(pl)
+  pl$base <- base
+  pl$cmat <- matrix(cm, nrow = length(base))
+  pl$scale <- s
+  pl$center <- if (is.na(pl$icpt) || !pl$icpt %in% base) {
+    rep(0, length(pl$cols))
+  } else {
+    pl$cmat[match(pl$icpt, base), ]
+  }
+  pl
 }
 
 #' The covariance structures of frmtmb whose standard deviations scale
@@ -96,10 +156,14 @@ autoscale_skip_cs <- c("smooth", "gp", "hsgp", "rr", "latres", "equalto")
 #' sd of a fixed twin did through 0.82.0: on x = 5 + 0.03 z the root
 #' mean square is near 5, and engaging on it left `y ~ x + (1 + x | g)`
 #' up to 9.84 units short where 0.82.0 reached the maximum (review of
-#' lane slopescale, F1). `ratio`, the root mean square over the sd on
-#' the rows the block covers, is the column's distance from 0 against
-#' its spread: one over the sine of its angle with the intercept's
-#' column, which the default also engages on (autoscale_slope_ratio).
+#' lane slopescale, F1). `ratio`, the root mean square over the sd of
+#' what the component's columns that do not qualify (its intercept,
+#' factor dummies) leave of the column, on the rows the block covers
+#' (autoscale_center_on()), is one over the sine of the column's angle
+#' with their span, which the default also engages on
+#' (autoscale_slope_ratio). With an intercept alone it is the column's
+#' distance from 0 against its sd. `center` carries the coefficients on
+#' those columns (`pos`, `coef`) and that sd (`s`), where there are any.
 #' The rows the block covers are those where any of its columns in that
 #' predictor, its intercept included, is nonzero. A dose given on half
 #' the rows (0, or 1 + 0.2 z) under `(1 + x | g)` is covered on every
@@ -129,23 +193,22 @@ autoscale_block_cols <- function(frame, bk) {
   for (comp in comps) {
     Z <- frame[["linpreds"]][[comp$lp_key]][["Z"]]
     rows <- NULL
+    zxs <- vector("list", comp$dim)
     for (k in seq_len(comp$dim)) {
       pos <- comp$offset + k
       zc <- bk[["c_idx"]][lev0 + pos]
       rms <- NA_real_
       spread <- NA_real_
-      ratio <- NA_real_
       if (!is.null(Z) && is.null(comp[["mo_re"]]) && length(zc) &&
             max(zc) <= ncol(Z)) {
         zx <- as.numeric(Matrix::rowSums(Z[, zc, drop = FALSE]))
+        zxs[[k]] <- zx
         nz <- zx[zx != 0]
         r <- sqrt(mean(nz^2))
         if (length(unique(zx)) > 2L && is.finite(r) && r > 0) {
           rms <- r
           spread <- stats::sd(nz)
           rows <- rows %||% covered(comp$lp_key, Z)
-          zr <- zx[rows]
-          ratio <- sqrt(mean(zr^2)) / stats::sd(zr)
         }
       }
       out[[pos]] <- list(key = comp$lp_key, zcols = zc,
@@ -153,10 +216,51 @@ autoscale_block_cols <- function(frame, bk) {
                          cnm = comp$cnms[k],
                          label = paste0(bk[["covstruct"]], "() on ",
                                         comp$cnms[k]),
-                         rms = rms, spread = spread, ratio = ratio)
+                         rms = rms, spread = spread, ratio = NA_real_)
+    }
+    pos <- comp$offset + seq_len(comp$dim)
+    qual <- !is.na(vapply(out[pos], function(cl) cl$rms, 0))
+    base <- which(!qual & !vapply(zxs, is.null, NA))
+    for (k in which(qual)) {
+      zr <- zxs[[k]][rows]
+      cen <- autoscale_center_on(zr, lapply(zxs[base], `[`, rows))
+      out[[pos[k]]]$ratio <- sqrt(mean(zr^2)) / cen$s
+      if (length(cen$coef)) {
+        out[[pos[k]]]$center <- list(pos = pos[base], coef = cen$coef,
+                                     s = cen$s)
+      }
     }
   }
   out
+}
+
+#' A random-slope column against the block's other columns that do not
+#' qualify (its intercept, factor dummies) over the rows the block
+#' covers: the least-squares coefficients `coef` of the column on them
+#' and `s`, the sd of what they leave. With an intercept alone, `s` is
+#' the column's sd and `coef` its mean. `coef` is empty where there is
+#' no such column or it leaves nothing; `s` is then the sd.
+#'
+#' A column is collinear with the intercept when its mean is far out
+#' against its sd, and with an indicator's span when it is a year on the
+#' treated rows and 0 on the others (`trt * year`, whose ratio over the
+#' intercept alone is 1.41 and whose fits were short on 8 of 10 seeds;
+#' review of lane slopetrig, finding 2). The residual measures both.
+#'
+#' @noRd
+autoscale_center_on <- function(zr, base) {
+  plain <- list(coef = numeric(0), s = stats::sd(zr))
+  if (!length(base)) return(plain)
+  B <- do.call(cbind, base)
+  q <- base::qr(B)
+  res <- as.numeric(base::qr.resid(q, zr))
+  df <- length(zr) - q$rank
+  s <- if (df > 0) sqrt(sum(res^2) / df) else NA_real_
+  # a column in the span of the others has nothing left to scale by
+  if (!is.finite(s) || !(s > 1e-10 * sqrt(mean(zr^2)))) return(plain)
+  cf <- as.numeric(base::qr.coef(q, zr))
+  cf[is.na(cf)] <- 0
+  list(coef = cf, s = s)
 }
 
 #' Whether scaling a block's columns by `cpos` (one factor per position)
@@ -203,7 +307,10 @@ autoscale_block_exact <- function(bk, cpos) {
 #' The random-effect columns the plan rescales, one entry per column:
 #' its linear predictor `key`, `zcols` (its Z columns), `bcols` (its
 #' effects in `b`), `theta` (the log standard deviation that moves with
-#' it, or none) and `scale`.
+#' it, or none) and `scale`. In a block whose slopes are also centered,
+#' `center` holds the Z columns and coefficients the column is centered
+#' on, `scale` is the sd that leaves, and `cblock` the block's map
+#' (autoscale_center_block()).
 #'
 #' A random slope on a column of small spread stalls: its log standard
 #' deviation starts at 0, which on a column spread 1e-4 is an effect of
@@ -263,17 +370,128 @@ autoscale_plan_z <- function(frame) {
                if (length(sdi) == 1L) autoscale_exact_core$block)
     if (!(cs %in% known && cs %in% names(covstruct_core)) &&
           !autoscale_block_exact(bk, cpos)) next
+    cb <- autoscale_center_block(bk, cols, i, mapped, ncp)
     for (pos in seq_len(D)) {
       if (length(sdi) == D && is.na(rms[pos])) next
       cl <- cols[[pos]]
+      ce <- if (!is.null(cb)) cl$center
       out[[length(out) + 1L]] <- list(
         key = cl$key, zcols = cl$zcols,
         bcols = if (i %in% ncp) integer(0) else cl$bcols,
-        theta = th[pos][!is.na(th[pos])], scale = cpos[pos],
-        spread = cl$spread, ratio = cl$ratio, label = cl$label)
+        theta = th[pos][!is.na(th[pos])],
+        scale = if (is.null(ce)) cpos[pos] else ce$s,
+        spread = cl$spread, ratio = cl$ratio, label = cl$label,
+        center = if (!is.null(ce)) {
+          list(zcols = lapply(ce$pos, function(p) cols[[p]]$zcols),
+               coef = ce$coef)
+        },
+        cblock = cb)
     }
   }
   out
+}
+
+#' The structures whose slopes are centered as well as scaled
+#' (autoscale_center_block()), with the parameterization of their
+#' `theta`: `"us"` (log sds, then the unit lower-triangular factor of
+#' us_chol_L()) or `"cs2"` (log sds, then `t` with rho = tanh(t / 2), the
+#' `cs` map at dimension 2).
+#'
+#' @noRd
+autoscale_center_cs <- c(us = "us", us_t = "us", gr_cov = "us",
+                         gr_prec = "us", cs = "cs2")
+#' The linear map that centers a block's slopes, or `NULL` where the
+#' block is only scaled.
+#'
+#' Rescaling a slope's column by its root mean square leaves it at the
+#' same angle to the intercept's column. A calendar year (2000 + 3 z)
+#' stays nearly collinear with it, the correlation in the year's units is
+#' near -1, and the pre-fit itself stopped short: on two slopes, a nested
+#' term, `cs()`, `gr(by =)` and `trt * year` by up to 64.6
+#' log-likelihood units, while the same model on the centered,
+#' standardized column reached the maximum on 168 of 170 fits (review of
+#' lane slopetrig, findings 2 and 7). Centering the column on the
+#' block's columns that do not qualify, `x' = (x - sum c_j z_j) / s`, is
+#' the linear change `Z' = Z T` of each level's columns, so `b = T b'`
+#' and `Sigma = T Sigma' T'`. A structure that holds every positive
+#' definite `Sigma` holds the centered model exactly
+#' (autoscale_center_cs; `cs` only at dimension 2, where its one
+#' correlation is free). Every other structure is a different model
+#' after centering, so its slopes are scaled only, as before.
+#'
+#' Every parameter of the block must be free: a `theta` the frame maps
+#' to a constant would mean another model once the block is turned. A
+#' non-centered block (`frame$ncp_blocks`) draws standardized effects
+#' through the lower Cholesky factor, which a `T` with entries above its
+#' diagonal does not keep, so it is scaled only.
+#'
+#' @noRd
+autoscale_center_block <- function(bk, cols, i, mapped, ncp) {
+  kind <- autoscale_center_cs[bk[["covstruct"]]]
+  D <- bk[["dim"]]
+  if (is.na(kind) || (kind == "cs2" && D != 2L) || i %in% ncp) return(NULL)
+  if (!bk[["covstruct"]] %in% names(covstruct_core)) return(NULL)
+  th <- bk[["theta_idx"]]
+  if (!is.null(mapped) && anyNA(mapped[th])) return(NULL)
+  Tm <- diag(D)
+  hit <- FALSE
+  for (pos in seq_len(D)) {
+    cl <- cols[[pos]]
+    if (is.na(cl$rms)) next
+    ce <- cl$center
+    if (is.null(ce)) {
+      Tm[pos, pos] <- 1 / cl$rms
+    } else {
+      Tm[ce$pos, pos] <- -ce$coef / ce$s
+      Tm[pos, pos] <- 1 / ce$s
+      hit <- TRUE
+    }
+  }
+  if (!hit) return(NULL)
+  list(id = i, kind = unname(kind), dim = D, T = Tm, theta = th,
+       bidx = matrix(bk[["b_idx"]], nrow = D))
+}
+
+#' A square root `M` of a block's covariance (`Sigma = M M'`) from its
+#' `theta`, and back, for the kinds of autoscale_center_cs. Back goes
+#' through the QR factor of `M'`, so the lower Cholesky factor of `Sigma`
+#' is formed without `Sigma` itself: a correlation of -0.9999995 in a
+#' year's units keeps its digits, where `chol()` of the correlation
+#' matrix loses them to `1 - rho^2`.
+#'
+#' @noRd
+autoscale_theta_root <- function(theta, kind, D) {
+  sds <- exp(theta[seq_len(D)])
+  if (kind == "us") {
+    return(sds * us_chol_L(theta[-seq_len(D)], D))
+  }
+  t <- theta[D + 1L]
+  sds * rbind(c(1, 0), c(tanh(t / 2), 1 / cosh(t / 2)))
+}
+
+#' The inverse of autoscale_theta_root(): the `theta` of `Sigma = M M'`.
+#'
+#' A diagonal entry of the factor that rounds to 0 is floored at 1e-150
+#' of its row, the floor of sd_floored(), so that a correlation at its
+#' limit in the column's units gives a finite parameter whose square the
+#' density can still form.
+#'
+#' @noRd
+autoscale_root_theta <- function(M, kind, D) {
+  R <- base::qr.R(base::qr(t(M)))
+  L <- t(ifelse(diag(R) < 0, -1, 1) * R)
+  sds <- sqrt(rowSums(L^2))
+  diag(L) <- pmax(diag(L), 1e-150 * sds)
+  if (kind == "us") {
+    Lu <- L / diag(L)
+    return(c(log(sds), Lu[lower.tri(Lu)]))
+  }
+  a <- L[2L, 1L]
+  b <- L[2L, 2L]
+  r <- sds[2L]
+  # log((1 + rho) / (1 - rho)) without the cancelling 1 - |rho|
+  t <- if (a < 0) 2 * log(b / (r - a)) else 2 * log((r + a) / b)
+  c(log(sds), t)
 }
 
 #' Say which random slopes the plan leaves alone.
@@ -373,11 +591,15 @@ autoscale_slope_sd <- 5e-2
 #' a ratio below 1.8, 1 of 200 at 1.8 to 2.5 (2.09, 5.3 units), and up
 #' to 82 percent at 40 and above, by up to 213 units, most of them with
 #' no warning. On that one `us()` slope, `autoscale = TRUE` was within
-#' 1e-3 on 1599 of them; it is short itself on two random slopes, nested
-#' terms, `cs()`, `gr(by =)` and a factor-by-numeric column (review of
-#' lane slopetrig, finding 2), so engaging does not cure those. A short
-#' fit needs a large column too: none of the 620 with a root mean square
-#' below 2 was short, at ratios up to 15, but the ratio alone decides,
+#' 1e-3 on 1599 of them. While it only rescaled, it was short itself on
+#' two random slopes, nested terms, `cs()`, `gr(by =)` and a
+#' factor-by-numeric column (review of lane slopetrig, finding 2); it now
+#' centers the slope (autoscale_center_block()). The ratio is over what
+#' the term's columns that do not qualify leave of the column
+#' (autoscale_center_on()), so a year on the treated rows engages too.
+#' A short fit needs a large column too: none of the 620 with a root
+#' mean square below 2 was short, at ratios up to 15, but the ratio
+#' alone decides,
 #' as `autoscale_slope_sd` decides alone on the other side: a root mean
 #' square is in x's units, and the ratio is not.
 #'
@@ -401,8 +623,20 @@ autoscale_slope_ratio <- 2
 autoscale_decide <- function(frame, control, REML) {
   ask <- control[["autoscale"]]
   if (isFALSE(ask)) return(NULL)
-  plan <- autoscale_plan(frame)
-  if (is.null(plan) || isTRUE(ask)) return(plan)
+  # the fixed columns' centering is a least-squares fit on the design,
+  # paid only by a fit that runs the pre-fit; the decision reads the sd
+  plan <- autoscale_plan(frame, base = FALSE)
+  finish <- function(plan) {
+    for (key in names(plan)) {
+      if (length(plan[[key]]$cols)) {
+        plan[[key]] <- autoscale_plan_base(plan[[key]],
+                                           frame[["linpreds"]][[key]])
+      }
+    }
+    plan
+  }
+  if (is.null(plan)) return(NULL)
+  if (isTRUE(ask)) return(finish(plan))
   inner_beta <- isTRUE(REML) || isTRUE(control[["profile"]])
   small <- vapply(plan, function(pl) {
     x_small <- !(inner_beta && identical(pl$par, "beta")) &&
@@ -415,7 +649,7 @@ autoscale_decide <- function(frame, control, REML) {
     }, NA))
     x_small || z_small
   }, NA)
-  if (any(small)) plan
+  if (any(small)) finish(plan)
 }
 
 #' Standardized copy of the frame: only the planned X columns change.
@@ -426,13 +660,24 @@ autoscale_frame <- function(frame, plan) {
     pl <- plan[[key]]
     if (length(pl$cols)) {
       X <- frame[["linpreds"]][[key]]$X
-      Xs <- sweep(X[, pl$cols, drop = FALSE], 2, pl$center)
+      Xs <- if (is.null(pl$cmat)) {
+        sweep(X[, pl$cols, drop = FALSE], 2, pl$center)
+      } else {
+        X[, pl$cols, drop = FALSE] -
+          as.matrix(X[, pl$base, drop = FALSE]) %*% pl$cmat
+      }
       X[, pl$cols] <- sweep(Xs, 2, pl$scale, "/")
       frame[["linpreds"]][[key]]$X <- X
     }
     for (zz in pl$z) {
       Z <- frame[["linpreds"]][[key]]$Z
-      Z[, zz$zcols] <- Z[, zz$zcols, drop = FALSE] / zz$scale
+      Zk <- Z[, zz$zcols, drop = FALSE]
+      # the columns a slope is centered on are never planned, so they
+      # are still the user's here
+      for (j in seq_along(zz$center$coef)) {
+        Zk <- Zk - zz$center$coef[j] * Z[, zz$center$zcols[[j]], drop = FALSE]
+      }
+      Z[, zz$zcols] <- Zk / zz$scale
       frame[["linpreds"]][[key]]$Z <- Z
     }
   }
@@ -444,14 +689,23 @@ autoscale_frame <- function(frame, plan) {
 #' linpred intercept absorbs `sum_j b_j * c_j` (`c_j` is zero without an
 #' intercept, so absorption vanishes there). A random slope scaled with
 #' its column (`pl$z`) moves its effects by its own factor and its log
-#' standard deviation by the log of it. Every other `theta`, `b` and extra is
+#' standard deviation by the log of it; a block whose slopes are centered
+#' as well maps as a whole (autoscale_map_block()). Every other `theta`,
+#' `b` and extra is
 #' untouched: those column changes leave them identical at the optimum.
 #'
 #' @noRd
 autoscale_map <- function(pars, plan, to = c("original", "scaled")) {
   to <- match.arg(to)
+  done <- integer(0)
   for (pl in plan) {
     for (zz in pl$z) {
+      cb <- zz$cblock
+      if (!is.null(cb)) {
+        if (!cb$id %in% done) pars <- autoscale_map_block(pars, cb, to)
+        done <- c(done, cb$id)
+        next
+      }
       sg <- if (to == "scaled") 1 else -1
       if (!is.null(pars[["theta"]])) {
         pars[["theta"]][zz$theta] <- pars[["theta"]][zz$theta] +
@@ -464,6 +718,19 @@ autoscale_map <- function(pars, plan, to = c("original", "scaled")) {
     if (!length(pl$cols)) next
     p <- pars[[pl$par]]
     j <- pl$idx[pl$cols]
+    if (!is.null(pl$cmat)) {
+      # the columns the planned ones are centered on absorb the shift
+      jb <- pl$idx[pl$base]
+      if (to == "scaled") {
+        p[jb] <- p[jb] + drop(pl$cmat %*% p[j])
+        p[j] <- p[j] * pl$scale
+      } else {
+        p[j] <- p[j] / pl$scale
+        p[jb] <- p[jb] - drop(pl$cmat %*% p[j])
+      }
+      pars[[pl$par]] <- p
+      next
+    }
     if (to == "scaled") {
       shift <- sum(p[j] * pl$center)
       p[j] <- p[j] * pl$scale
@@ -479,6 +746,284 @@ autoscale_map <- function(pars, plan, to = c("original", "scaled")) {
     pars[[pl$par]] <- p
   }
   pars
+}
+
+#' autoscale_map() for a block whose slopes are centered
+#' (autoscale_center_block()): `Sigma = T Sigma' T'` and `b = T b'` per
+#' level toward the user's parameterization, the inverse of `T` toward
+#' the pre-fit's. Exact up to rounding, because the block's structure
+#' holds every positive definite `Sigma`.
+#'
+#' @noRd
+autoscale_map_block <- function(pars, cb, to) {
+  Tm <- if (to == "original") cb$T else solve(cb$T)
+  th <- pars[["theta"]]
+  if (!is.null(th)) {
+    M <- autoscale_theta_root(th[cb$theta], cb$kind, cb$dim)
+    pars[["theta"]][cb$theta] <- autoscale_root_theta(Tm %*% M, cb$kind,
+                                                      cb$dim)
+  }
+  if (length(pars[["b"]])) {
+    B <- matrix(pars[["b"]][cb$bidx], nrow = cb$dim)
+    pars[["b"]][cb$bidx] <- as.numeric(Tm %*% B)
+  }
+  pars
+}
+
+#' Blocks of the outer parameters in which a random-effect block whose
+#' slope lies near its intercept's span has its covariance well
+#' conditioned, for reparam_basis(): `pos`, the block's `theta` in the
+#' outer vector `pn`, and `M`, the Jacobian of the user's `theta` in the
+#' centered one (autoscale_center_block()) at `theta` (the whole
+#' template vector), with its inverse `Mi`. An empty list where no block
+#' qualifies.
+#'
+#' In a calendar year's own units the correlation of a slope with its
+#' intercept is near -1 and its parameter far out (-1047 on a year with
+#' sd 3), where the outer Hessian has no digits along it: the
+#' standard-error check called it flat, its standard error was NaN, the
+#' sds' were 19 percent low, and the fixed intercept's 0.6 percent, on a
+#' fit at the maximum of the same model whose centered twin gives them
+#' all (dev/slopecenter-se.R). Along the columns of `M` the curvature is
+#' the centered fit's. A block qualifies where a centered column's ratio
+#' is above autoscale_slope_ratio, the rule that engages the pre-fit,
+#' whether or not the fit ran one: the coordinates change only what
+#' rounding costs, so they are the same for every fit of the model.
+#'
+#' `M` is a central difference with a step of 1e-6 in the centered
+#' coordinates, where every parameter is of order one; any invertible
+#' `M` gives the same covariance, and this one only has to condition it.
+#'
+#' @noRd
+autoscale_re_basis <- function(frame, pn, theta) {
+  plan <- autoscale_plan(frame, base = FALSE)
+  off <- which(pn == "theta")
+  keep <- seq_along(frame[["par_template"]][["theta"]])
+  mapped <- frame[["map"]][["theta"]]
+  if (!is.null(mapped)) keep <- which(!is.na(mapped))
+  if (!length(plan) || length(off) != length(keep) ||
+        length(theta) != length(frame[["par_template"]][["theta"]])) {
+    return(list())
+  }
+  out <- list()
+  done <- integer(0)
+  for (pl in plan) {
+    for (zz in pl$z) {
+      cb <- zz$cblock
+      if (is.null(cb) || cb$id %in% done) next
+      far <- vapply(pl$z, function(e) {
+        identical(e$cblock$id, cb$id) && !is.null(e$center) &&
+          isTRUE(e$ratio > autoscale_slope_ratio)
+      }, NA)
+      if (!any(far)) next
+      done <- c(done, cb$id)
+      mp <- autoscale_block_maps(cb)
+      J <- mp$jac(mp$to_c(theta[cb$theta]))
+      Ji <- tryCatch(solve(J), error = keep_missing(NULL))
+      if (is.null(Ji) || !all(is.finite(J)) || !all(is.finite(Ji))) next
+      out[[length(out) + 1L]] <- c(list(pos = off[match(cb$theta, keep)],
+                                        M = J, Mi = Ji), mp)
+    }
+  }
+  out
+}
+
+#' The maps of a centered block's `theta` (autoscale_center_block()):
+#' `to_raw` from the centered parameters to the user's, `to_c` back,
+#' `jac`, the Jacobian of `to_raw` by central differences with a step of
+#' 1e-6, where every centered parameter is of order one, and the map `T`.
+#'
+#' @noRd
+autoscale_block_maps <- function(cb) {
+  Ti <- solve(cb$T)
+  to_raw <- function(v) {
+    autoscale_root_theta(cb$T %*% autoscale_theta_root(v, cb$kind, cb$dim),
+                         cb$kind, cb$dim)
+  }
+  to_c <- function(w) {
+    autoscale_root_theta(Ti %*% autoscale_theta_root(w, cb$kind, cb$dim),
+                         cb$kind, cb$dim)
+  }
+  jac <- function(v) {
+    k <- length(v)
+    vapply(seq_len(k), function(j) {
+      e <- replace(numeric(k), j, 1e-6)
+      (to_raw(v + e) - to_raw(v - e)) / 2e-6
+    }, numeric(k))
+  }
+  list(to_raw = to_raw, to_c = to_c, jac = jac, T = cb$T)
+}
+
+#' The outer parameters as a function of the coordinates `q` that
+#' fit_outer_hessian() differences in around `at`, where the fit has
+#' blocks of autoscale_re_basis() (`U`, outer_re_basis()): each such
+#' block's `theta` through its exact map from the centered coordinates,
+#' every other parameter as `at + u q`. Its curvature is the centered
+#' fit's: a linear step along the Jacobian is not enough, because a
+#' correlation parameter at -6.4e5 (a nested year) moved by most of
+#' itself over one step of 1e-3. `p(q)` the point, `grad(q, g)` the
+#' gradient `g` at `p(q)` taken to `q`, `J` the Jacobian at `q = 0` and
+#' `Ji` its inverse.
+#'
+#' @noRd
+outer_re_coords <- function(U, at) {
+  np <- length(at)
+  u <- diag(U)
+  blocks <- attr(U, "blocks")
+  rec <- unlist(lapply(blocks, `[[`, "pos"))
+  u[rec] <- 1
+  tc <- lapply(blocks, function(b) b$to_c(at[b$pos]))
+  J <- diag(u, np)
+  for (i in seq_along(blocks)) {
+    J[blocks[[i]]$pos, blocks[[i]]$pos] <- blocks[[i]]$jac(tc[[i]])
+  }
+  pt <- function(q) {
+    p <- at + u * q
+    for (i in seq_along(blocks)) {
+      pos <- blocks[[i]]$pos
+      p[pos] <- blocks[[i]]$to_raw(tc[[i]] + q[pos])
+    }
+    p
+  }
+  grad <- function(q, g) {
+    out <- u * g
+    for (i in seq_along(blocks)) {
+      pos <- blocks[[i]]$pos
+      out[pos] <- drop(crossprod(blocks[[i]]$jac(tc[[i]] + q[pos]), g[pos]))
+    }
+    out
+  }
+  list(p = pt, grad = grad, J = J, Ji = solve(J))
+}
+
+#' The outer Hessian along the whole basis `M` of reparam_basis() (its
+#' columns over the parameters `free`), in the form
+#' reparam_hessian_refined() gives (`H`, `E`, and `M` with
+#' `p = p0 + M q` to first order), for the standard errors' and the
+#' headroom's routes (se_reparam_cov(), headroom_reparam_hessian()).
+#' Each covariance block of outer_re_basis() follows its exact map,
+#' which a straight line through `M` cannot: a correlation parameter far
+#' out leaves it within one step. Every other column, a fixed design's
+#' among them, is a straight line, as reparam_hessian() takes it; the
+#' differences are central with a step of 1e-3 and one Richardson
+#' extrapolation. NULL where the fit has no such block, `p` is not its
+#' point, or `free` leaves out part of a block.
+#'
+#' A first build took fit_outer_hessian()'s coordinates here, which have
+#' no design block: on `y ~ x + I(x^2) + (1 + x | g)` with x a year the
+#' route then refused the Hessian, and the tiers read the natural one, a
+#' fixed-effect SE 2.75 times the twin's with no warning (seed 7) or NaN
+#' with a false gradient warning (seed 8) (review of lane slopecenter,
+#' F1).
+#'
+#' @noRd
+outer_re_hessian <- function(fit, p, free, M, step = 1e-3) {
+  U <- outer_re_basis(fit)
+  if (is.null(U) || !identical(unname(as.numeric(fit$opt$par)),
+                               unname(as.numeric(p)))) {
+    return(NULL)
+  }
+  # a fit with a centered tape: its curvature, in the centered
+  # coordinates (prefit_outer_hessian())
+  if (length(free) == length(p)) {
+    h <- tryCatch(fit_outer_hessian(fit), error = keep_missing(NULL))
+    if (isTRUE(h$centered) && all(is.finite(h$Hq)) && all(diag(h$Hq) > 0)) {
+      return(list(H = h$Hq, E = h$Eq, M = h$J))
+    }
+  }
+  blocks <- attr(U, "blocks")
+  rec <- unlist(lapply(blocks, `[[`, "pos"))
+  k <- length(free)
+  if (!all(rec %in% free) || NCOL(M) != k || NROW(M) != length(p)) {
+    return(NULL)
+  }
+  cols <- lapply(blocks, function(b) match(b$pos, free))
+  lin <- setdiff(seq_len(k), unlist(cols))
+  Ml <- M[, lin, drop = FALSE]
+  tc <- lapply(blocks, function(b) b$to_c(p[b$pos]))
+  pt <- function(q) {
+    x <- p + drop(Ml %*% q[lin])
+    for (i in seq_along(blocks)) {
+      x[blocks[[i]]$pos] <- blocks[[i]]$to_raw(tc[[i]] + q[cols[[i]]])
+    }
+    x
+  }
+  gq <- function(q) {
+    g <- tryCatch(se_quiet(as.numeric(fit$obj$gr(pt(q)))),
+                  error = function(e) NULL)
+    if (length(g) != length(p) || !all(is.finite(g))) return(NULL)
+    out <- numeric(k)
+    out[lin] <- drop(crossprod(Ml, g))
+    for (i in seq_along(blocks)) {
+      J <- blocks[[i]]$jac(tc[[i]] + q[cols[[i]]])
+      out[cols[[i]]] <- drop(crossprod(J, g[blocks[[i]]$pos]))
+    }
+    out
+  }
+  obj <- fit$obj
+  saved <- obj_state_save(obj)
+  on.exit(obj_state_restore(obj, saved), add = TRUE)
+  cd <- function(j, h) {
+    e <- replace(numeric(k), j, h)
+    a <- gq(e)
+    b <- gq(-e)
+    if (is.null(a) || is.null(b)) NULL else (a - b) / (2 * h)
+  }
+  H <- matrix(0, k, k)
+  for (j in seq_len(k)) {
+    c1 <- cd(j, step)
+    c2 <- cd(j, 2 * step)
+    if (is.null(c1) || is.null(c2)) return(NULL)
+    H[, j] <- (4 * c1 - c2) / 3
+  }
+  # a direction that curves downward is no basis for these routes
+  if (!all(is.finite(H)) || !all(diag(H) > 0)) return(NULL)
+  Mq <- M
+  for (i in seq_along(blocks)) {
+    Mq[, cols[[i]]] <- 0
+    Mq[blocks[[i]]$pos, cols[[i]]] <- blocks[[i]]$jac(tc[[i]])
+  }
+  list(H = (H + t(H)) / 2, E = abs(H - t(H)) / 2, M = Mq)
+}
+
+#' The coordinates the outer Hessian of a fit is differenced in where a
+#' block's covariance is ill-conditioned in the user's parameterization
+#' (autoscale_re_basis()): `U`, the Jacobian of the outer parameters in
+#' them at the estimates, with the `par_units` on its diagonal and each
+#' such block's Jacobian in its place, attribute `inv`, its inverse, and
+#' attribute `blocks`, the blocks' maps (outer_re_coords()); `NULL`
+#' where no block qualifies, which leaves every other fit's Hessian as
+#' it was. Kept in the fit's cache for its estimates.
+#'
+#' @noRd
+outer_re_basis <- function(fit) {
+  th <- fit$estimates[["theta"]]
+  p <- fit$opt$par
+  np <- length(p)
+  if (!length(th) || !np) return(NULL)
+  hit <- if (is.environment(fit$cache)) fit$cache$re_basis
+  if (!is.null(hit) && identical(hit$th, th) && identical(hit$pn, names(p))) {
+    return(hit$U)
+  }
+  rb <- tryCatch(autoscale_re_basis(fit$frame, names(p), th),
+                 error = keep_missing(list()))
+  U <- NULL
+  rb <- Filter(function(b) !anyNA(b$pos) && length(b$pos), rb)
+  if (length(rb)) {
+    u <- rep_len(fit$par_units %||% 1, np)
+    U <- diag(u, np)
+    Ui <- diag(1 / u, np)
+    for (b in rb) {
+      U[b$pos, b$pos] <- b$M
+      Ui[b$pos, b$pos] <- b$Mi
+    }
+    attr(U, "inv") <- Ui
+    attr(U, "blocks") <- rb
+  }
+  if (is.environment(fit$cache)) {
+    fit$cache$re_basis <- list(th = th, pn = names(p), U = U)
+  }
+  U
 }
 
 #' Stage one of `frmtmb_control(autoscale = TRUE)`: fit the standardized
@@ -533,7 +1078,9 @@ autoscale_prefit <- function(spec, frame, bform, cl, REML, start,
   if (inherits(sfit, "error")) return(list(error = sfit))
   list(template = autoscale_map(sfit$estimates, plan, "original"),
        converged = autoscale_prefit_converged(sfit),
-       message = sfit$opt$message)
+       message = sfit$opt$message,
+       # kept for the reported point and its curvature (autoscale_route_b())
+       fit = sfit)
 }
 
 #' Whether a pre-fit reached a point a reported fit may start from.
@@ -651,8 +1198,14 @@ autoscale_prefit_verdict <- function(pre, control, vb = 0L) {
 #' log-likelihood units that seeding recovers
 #' (`dev/predfix-p2-skewcmp.R`). So the fit is run both ways and the
 #' seeded one is reported only if its objective is lower AND either it
-#' warns at least as often as the plain one or it is a verified optimum
-#' (autoscale_fit_sound()). The second clause is for the skew-normal
+#' warns at least as often as the plain one, not counting the plain
+#' fit's warnings that it did not converge, or it is a verified optimum
+#' (autoscale_fit_sound()). Those were counted for the plain fit up to
+#' the round of 2026-11-22: on `y ~ x + I(x^2) + (1 + x | g)` with x a
+#' year the plain fit's correct gradient warning kept it, 14.3
+#' log-likelihood units short, over the seeded fit at the maximum, which
+#' a raw quadratic in a year never lets autoscale_fit_sound() call sound
+#' (review of lane slopecenter, F2). The second clause is for the skew-normal
 #' case: there the plain fit's only warning is about its own stall,
 #' 9.6 to 14.5 units short, and the seeded fit is a clean optimum. A
 #' separated fit is never sound, so it keeps the plain fit and its
@@ -695,13 +1248,19 @@ autoscale_choose <- function(run, control, template, vb = 0L) {
   }
   tp <- tier(plain)
   ts <- tier(seeded)
+  # the plain fit's warnings that it did not reach its own maximum are not
+  # counted for it: they say it stopped short, which the lower objective
+  # of the seeded fit already says
+  n_plain <- sum(!vapply(plain$warnings, inherits, NA,
+                         what = c("frmtmb_conv_code", "frmtmb_conv_gradient",
+                                  "frmtmb_conv_gradient_nonfinite")))
   pick_seeded <- if (!is.na(tp) || !is.na(ts)) {
     !is.na(ts) && (is.na(tp) || ts < tp ||
                      (ts == tp && obj(seeded) < obj(plain) - tol))
   } else {
     !seeded$error &&
       (plain$error || (obj(seeded) < obj(plain) - tol &&
-                         (length(seeded$warnings) >= length(plain$warnings) ||
+                         (length(seeded$warnings) >= n_plain ||
                             (!length(seeded$warnings) &&
                                autoscale_fit_sound(seeded$value)))))
   }
@@ -746,7 +1305,10 @@ autoscale_sdreport <- function(fit, jp = needs_jp(fit)) {
     }
     h
   }
-  if (is.null(u) || all(u == 1)) {
+  # the centered coordinates of an ill-conditioned covariance block
+  # (outer_re_basis()), which fit_outer_hessian() differences along
+  U <- outer_re_basis(fit)
+  if ((is.null(u) || all(u == 1)) && is.null(U)) {
     at <- sdr_outer_point(fit$obj)
     if (is.null(hc) || !is.null(hc$Hq) || !identical(hc$at, at)) {
       hc <- if (length(at)) fresh()
@@ -758,25 +1320,52 @@ autoscale_sdreport <- function(fit, jp = needs_jp(fit)) {
                       H))
   }
   obj <- fit$obj
+  u <- u %||% rep(1, length(fit$opt$par))
   q0 <- fit$opt$par / u
-  if (is.null(hc$Hq) || !identical(hc$at, fit$opt$par)) hc <- fresh()
-  Hq <- if (!is.null(hc$Hq) && identical(hc$at, fit$opt$par)) hc$Hq else {
+  kept <- function(h) {
+    !is.null(h$Hq) && identical(h$at, fit$opt$par) && identical(h$U, U)
+  }
+  if (!kept(hc)) hc <- fresh()
+  # without the differences along U, the diagonal units' route
+  if (!kept(hc)) U <- NULL
+  Hq <- if (kept(hc)) hc$Hq else {
     stats::optimHess(q0, function(q) obj$fn(q * u),
                      function(q) obj$gr(q * u) * u)
   }
   # an AD Hessian is exact in natural units already, and sdr_rescue()
-  # recognizes it there as the one the check kept
-  Hn <- if (isTRUE(hc$exact) && identical(hc$Hq, Hq)) hc$H else
+  # recognizes it there as the one the check kept; along U the natural
+  # one is mapped back from the differences (fit_outer_hessian())
+  Hn <- if ((!is.null(U) || isTRUE(hc$exact)) && identical(hc$Hq, Hq)) {
+    hc$H
+  } else {
     Hq / outer(u, u)
+  }
   sdr <- gp_tape_scope(fit$frame, RTMB::sdreport(
     obj, par.fixed = fit$opt$par, hessian.fixed = Hn, getJointPrecision = jp))
+  # the joint precision and the group effects' variances on the centered
+  # tape, mapped exactly, are taken at their first reader (sdr_joint_of()):
+  # a fit whose readers never ask for them does not pay for them
+  # with the centered Hessian itself where Hn was mapped from it: J' Hn J
+  # takes back the cancellation of the map, 2.5e-6 of the intercept's
+  # variance at a year's sd of 0.01 (dev/slopecenter-g1dbg.R)
+  if (!is.null(U)) {
+    sdr$joint_pending <- list(H = Hn, Hq = if (isTRUE(hc$centered) &&
+                                                identical(hc$H, Hn)) hc$Hq)
+  }
   Vq <- try(solve(Hq), silent = TRUE)
   if (!inherits(Vq, "try-error")) {
-    V <- Vq * outer(u, u)
+    V <- if (is.null(U)) Vq * outer(u, u) else hc$J %*% Vq %*% t(hc$J)
     dimnames(V) <- dimnames(sdr$cov.fixed)
     sdr$cov.fixed <- V
     sdr$pdHess <- !inherits(try(chol(Hq), silent = TRUE), "try-error")
   }
+  # a fit with a centered tape keeps that covariance as its factor,
+  # which the draws and the products of a prediction read: a solve() of
+  # it in the column's units takes its digits (prefit_cov())
+  pc <- if (!is.null(U)) {
+    tryCatch(prefit_cov(fit, Hn), error = keep_missing(NULL))
+  }
+  if (!is.null(pc$root)) sdr$cov_fixed_root <- pc$root
   sdr_rescue(fit, sdr_unwhiten(fit, sdr_name_joint(sdr, obj)), Hn)
 }
 
@@ -1440,4 +2029,916 @@ predictor_inner_control <- function(units) {
   u <- max(c(1, units))
   if (u == 1) return(list(maxit = 1000))
   list(maxit = 1000, grad.tol = 1e-8 / u)
+}
+
+#' The reported point of a fit whose random slope lies far out in its
+#' column's units: the pre-fit's optimum mapped back exactly, unless the
+#' fit on the user's objective from there gains more than that
+#' objective's own noise (the user's decision of 2026-11-24, review of
+#' lane slopecenter, F3). Returns the `opt` to report, with
+#' `prefit_point` set when it is the mapped optimum, or NULL to keep
+#' `opt` as it is.
+#'
+#' In the column's own units the `us()` density forms Sigma and
+#' factorizes it, and near a singular Sigma that loses digits: along the
+#' centered coordinates the user's objective was noisy at 5e-5 to 1.1e-4
+#' where the centered twin's was at 3e-10
+#' (dev/reviews/slopecenter-review-noise.R). The optimizer then stopped
+#' in that noise, at "false convergence (8)", and the gradient and the
+#' Hessian it left were noise too, so fits at the maximum warned. The
+#' pre-fit's objective is the same model in other coordinates, exact in
+#' arithmetic, and carries none of it. So the point is the pre-fit's,
+#' and so are its objective, its curvature and its gradient, taken
+#' through the exact map (centered_tape(), prefit_outer_hessian(),
+#' fit_outer_gr()). The user's objective at the point agreed with the
+#' pre-fit's to 8e-9 where its noise was measured (re-review of lane
+#' slopecenter, R3), and is kept as `user_objective`.
+#'
+#' The noise is measured at the mapped point (autoscale_tape_noise()).
+#' Where the polish on the user's objective gains more than
+#' `se_noise_mult` times it, the factor by which the SE check asks a
+#' curvature to exceed its noise, its point is reported, as before. On
+#' `grby3` seed 1 of dev/slopecenter-designs.R the noise was 2.3e-8 and
+#' the polish gained 5.4e-8 with "false convergence (8)" and four
+#' standard errors lost (dev/slopecenter-rbdbg.R).
+#'
+#' Only where the two objectives are the same model up to a constant:
+#' the caller asks this only without a prior, without a bound, with
+#' nlminb, and without quadrature or importance sampling
+#' (fit_assembled()); a prior or bound acts on the pre-fit's own
+#' coordinates, so there the two are different models and the present
+#' route stands. Under REML and `profile` the point is the outer one and
+#' beta is the inner solve's; a REML criterion differs by a constant, so
+#' the user's objective at the point is reported.
+#'
+#' @noRd
+autoscale_route_b <- function(pre, obj, opt, frame) {
+  sf <- pre$fit
+  if (is.null(sf) || !isTRUE(pre$converged) || is.null(sf$obj)) return(NULL)
+  # an interior maximum of the pre-fit only: one with a variance at its
+  # boundary stops at code 7 or with a singular curvature, and its
+  # gradient taken to the user's coordinates read as a large gradient
+  # (fac_year seed 1, grby_year seed 3, nested_year seed 1 of
+  # dev/slopecenter-designs.R; dev/slopecenter-rbdbg.R)
+  sound <- tryCatch(autoscale_fit_sound(sf), error = keep_missing(FALSE))
+  if (!isTRUE(sound)) return(NULL)
+  ps <- tryCatch(outer_from_template(pre$template, obj, frame),
+                 error = keep_missing(NULL))
+  if (is.null(ps) || !all(is.finite(ps)) ||
+        length(sf$opt$par) != length(ps)) {
+    return(NULL)
+  }
+  rb <- tryCatch(autoscale_re_basis(frame, names(ps), pre$template[["theta"]]),
+                 error = keep_missing(list()))
+  rb <- Filter(function(b) !anyNA(b$pos) && length(b$pos), rb)
+  if (!length(rb)) return(NULL)
+  saved <- obj_state_save(obj)
+  fs <- tryCatch(as.numeric(se_quiet(obj$fn(ps))), error = keep_missing(NA))
+  noise <- if (is.finite(fs)) {
+    tryCatch(autoscale_tape_noise(obj, ps, rb), error = keep_missing(NA))
+  }
+  gain <- fs - opt$objective
+  # a gain counts above its noise as the SE check counts a curvature
+  if (!isTRUE(is.finite(noise)) || !isTRUE(gain <= se_noise_mult * noise)) {
+    obj_state_restore(obj, saved)
+    try(obj$fn(opt$par), silent = TRUE)
+    return(NULL)
+  }
+  # the tape's inner solve at the reported point
+  try(obj$fn(ps), silent = TRUE)
+  out <- opt
+  out$par <- ps
+  # under REML the pre-fit's criterion is the user's less log |det A| of
+  # beta's map, so the user's own objective at the point is reported
+  out$objective <- if (isTRUE(sf$REML)) fs else sf$opt$objective
+  out$convergence <- sf$opt$convergence
+  out$message <- sf$opt$message
+  # what the readers need: the point and estimates in the pre-fit's
+  # coordinates; its tape is rebuilt from them on demand (centered_tape()),
+  # since a kept tape and frame doubled the fit's size at n = 300 (re-review
+  # of lane slopecenter, R5)
+  out$prefit_point <- list(pc = sf$opt$par, est = sf$estimates,
+                           user_objective = fs, noise = noise, gain = gain)
+  out
+}
+
+#' The noise of an objective at `p` along the centered coordinates of
+#' the blocks `rb` (autoscale_re_basis()): the largest residual of a
+#' quadratic fitted to it at 13 points `h` apart along each coordinate,
+#' as the review measured it (dev/reviews/slopecenter-review-noise.R).
+#'
+#' @noRd
+autoscale_tape_noise <- function(obj, p, rb, h = 1e-5) {
+  saved <- obj_state_save(obj)
+  on.exit(obj_state_restore(obj, saved), add = TRUE)
+  s <- -6:6
+  Q <- base::qr(cbind(1, s, s^2))
+  out <- 0
+  for (b in rb) {
+    tc <- b$to_c(p[b$pos])
+    for (j in seq_along(tc)) {
+      fx <- vapply(s, function(k) {
+        w <- tc
+        w[j] <- w[j] + k * h
+        q <- p
+        q[b$pos] <- b$to_raw(w)
+        tryCatch(as.numeric(se_quiet(obj$fn(q))), error = function(e) NA)
+      }, 0)
+      if (!all(is.finite(fx))) return(NA_real_)
+      out <- max(out, abs(base::qr.resid(Q, fx)))
+    }
+  }
+  out
+}
+
+#' The inverse of outer_from_template(): `tpl` with its outer components
+#' set from the vector `p` (named as `obj$par`).
+#'
+#' @noRd
+outer_into_template <- function(tpl, p, frame) {
+  pn <- names(p)
+  for (cp in unique(pn)) {
+    pos <- seq_along(tpl[[cp]])
+    if (cp == "betad" && length(frame[["betad_fixed_idx"]])) {
+      pos <- setdiff(pos, frame[["betad_fixed_idx"]])
+    }
+    tpl[[cp]][pos] <- unname(p[pn == cp])
+  }
+  tpl
+}
+
+#' The objective of a fit in the centered coordinates of its plan, taped
+#' on demand and kept in the fit's cache: `list(obj, pc, est, plan, J,
+#' Ji)`, with `obj` the tape of the same model on the centered frame,
+#' `pc` and `est` the fit's point there, and `J` the Jacobian of the
+#' user's outer parameters in the centered ones at `pc` (extrapolated
+#' central differences of the exact map; every centered parameter is of
+#' order one), `Ji` its inverse, and under REML or `profile` `A`, the
+#' linear map of the integrated beta (`beta = A beta_c`). NULL where the
+#' fit has no block of outer_re_basis(), or where the centered objective
+#' is not the same model: under quadrature or importance sampling, or a
+#' prior on an integrated component. The tape carries no prior; a prior
+#' on the outer parameters is added to its Hessian in the centered
+#' coordinates (centered_prior_hessian(), `prior`, `raw_tpl`), and does
+#' not reach the inner block of the joint precision.
+#'
+#' A fit reported at the pre-fit's optimum (autoscale_route_b()) is at
+#' its `pc`; any other such fit is at its estimates mapped into the
+#' centered coordinates (`at`, the user's point it was taken for). The
+#' tape is not kept with the fit: the re-review of lane slopecenter (R5)
+#' measured a fit carrying the pre-fit's tape and frame at 2.3 MB against
+#' 1.3 MB. During the fit the pre-fit's own tape serves
+#' (`fit$cache$prefit_obj`), both are dropped at its end, and a reader
+#' afterwards tapes it again.
+#'
+#' @noRd
+centered_tape <- function(fit) {
+  hit <- if (is.environment(fit$cache)) fit$cache$centered_tape
+  # a tape taken at another point of the same fit (an escape or a polish
+  # moved it) is taken again
+  if (!is.null(hit) && (isFALSE(hit) ||
+                          identical(hit$at, unname(fit$opt$par)))) {
+    return(if (isFALSE(hit)) NULL else hit)
+  }
+  out <- tryCatch(centered_tape0(fit), error = keep_missing(NULL))
+  if (is.environment(fit$cache)) {
+    fit$cache$centered_tape <- if (is.null(out)) FALSE else out
+  }
+  out
+}
+
+#' @noRd
+centered_tape0 <- function(fit) {
+  # REML and `profile` integrate or profile beta, and the centered tape
+  # does so over the centered beta: the same model, the REML criterion up
+  # to the constant log |det A| of beta's linear map. A box bounds the
+  # optimizer and not the objective. Without the tape, REML fits warned
+  # frmtmb_joint_lossy at fitted() SE errors of 1.8e-10 at a slope ratio
+  # of 7 (third re-review of lane slopecenter, G2)
+  if (is.null(outer_re_basis(fit)) || isTRUE(fit$quadrature) ||
+        !is.null(fit$importance)) {
+    return(NULL)
+  }
+  # a prior on the outer parameters is added in the user's coordinates
+  # (centered_prior_hessian()); one on an integrated component is not
+  pri <- fit$resolved_prior %||% list()
+  if (length(pri) && length(intersect(
+    unique(unlist(lapply(pri, function(e) c(e$comp, e$offset$comp)))),
+    fit_integrated_comps(fit)))) {
+    return(NULL)
+  }
+  ctl <- utils::modifyList(fit$control, list(autoscale = TRUE))
+  plan <- autoscale_decide(fit$frame, ctl, fit$REML)
+  if (is.null(plan)) return(NULL)
+  pp <- fit$opt$prefit_point
+  est <- pp$est %||% autoscale_map(fit$estimates, plan, "scaled")
+  # at fit time the pre-fit's own tape is the same model (no prior):
+  # taping it again cost 8 percent of the default's fit time on the
+  # engaged designs of dev/slopecenter-prof.R
+  po <- if (is.environment(fit$cache) && !length(pri)) fit$cache$prefit_obj
+  obj <- if (identical(po$plan, plan)) po$obj
+  if (is.null(obj) || !identical(names(obj$par), names(fit$opt$par))) {
+    ctl$autoscale <- FALSE
+    ctl$verbose <- FALSE
+    u <- withCallingHandlers(
+      fit_assembled(fit$spec, autoscale_frame(fit$frame, plan), fit$bform,
+                    fit$call, REML = fit$REML, start = NULL, control = ctl,
+                    se = FALSE, lower = NULL, upper = NULL, prior = NULL,
+                    quadrature = FALSE, template = est, data2 = fit$data2,
+                    objective_only = TRUE),
+      warning = function(w) invokeRestart("muffleWarning"),
+      message = function(m) invokeRestart("muffleMessage"))
+    obj <- u$obj
+  }
+  if (is.null(obj) || !identical(names(obj$par), names(fit$opt$par))) {
+    return(NULL)
+  }
+  pc <- pp$pc %||% outer_from_template(est, obj, fit$frame)
+  if (is.null(pc) || !all(is.finite(pc))) return(NULL)
+  pc <- stats::setNames(as.numeric(pc), names(fit$opt$par))
+  raw_tpl <- function(v) {
+    autoscale_map(outer_into_template(est, v, fit$frame), plan, "original")
+  }
+  raw <- function(v) outer_from_template(raw_tpl(v), fit$obj, fit$frame)
+  k <- length(pc)
+  # central differences at 1e-3 and 5e-4, extrapolated (truncation of
+  # order 1e-12, rounding 1e-13 of the raw values): at a step of 1e-6 the
+  # rounding was 1e-10 of a raw coefficient, and it reached the joint
+  # precision's coupling block through K and its inverse. On the
+  # quadratic in a year (repaired covariance) the fitted() SEs were
+  # 2.0e-5 to 3.8e-5 off the twin's there and are 2.9e-6 to 6.1e-6 here
+  # (second re-review of lane slopecenter, F6; -rr2-more.R part (d))
+  dif <- function(j, h) {
+    e <- replace(numeric(k), j, h)
+    (raw(pc + e) - raw(pc - e)) / (2 * h)
+  }
+  J <- vapply(seq_len(k), function(j) {
+    (4 * dif(j, 5e-4) - dif(j, 1e-3)) / 3
+  }, numeric(k))
+  Ji <- tryCatch(solve(J), error = keep_missing(NULL))
+  if (is.null(Ji) || !all(is.finite(J)) || !all(is.finite(Ji))) return(NULL)
+  # an inner beta (REML, profile) is not in J; its map is linear, column j
+  # the image of the j-th unit vector
+  A <- NULL
+  nb <- length(est[["beta"]])
+  if (nb && !"beta" %in% names(fit$opt$par)) {
+    A <- vapply(seq_len(nb), function(j) {
+      e <- est
+      e[["beta"]][] <- replace(numeric(nb), j, 1)
+      as.numeric(autoscale_map(e, plan, "original")[["beta"]])
+    }, numeric(nb))
+    A <- matrix(A, nb, nb)
+    if (!all(is.finite(A)) ||
+          is.null(tryCatch(solve(A), error = keep_missing(NULL)))) {
+      return(NULL)
+    }
+  }
+  # the inner solve at the point, before any reader asks
+  if (!is.finite(as.numeric(obj$fn(pc)))) return(NULL)
+  list(obj = obj, pc = pc, est = est, plan = plan, J = J, Ji = Ji, A = A,
+       raw_tpl = raw_tpl, prior = pri, at = unname(fit$opt$par))
+}
+
+#' The Hessian in the centered coordinates of the prior a fit's centered
+#' tape leaves out (centered_tape0()), `d2/dc2 nlp(raw(c))` at `pc`, by
+#' central differences of its value (step 1e-4; every centered parameter
+#' is of order one). Added to the tape's Hessian it is the whole
+#' objective's, map curvature included, so `J Hq^-1 J'` is the
+#' covariance of the fit under its prior. Zero without a prior.
+#'
+#' Under a prior there was no centered tape and the readers of the joint
+#' covariance warned on every such fit, accurate or not: at slope ratios
+#' of 7 and 70 the fitted() SEs were within 4.4e-6 of the twin's and the
+#' warning was false (second re-review of lane slopecenter, F5).
+#'
+#' @noRd
+centered_prior_hessian <- function(ct, h = 1e-4) {
+  k <- length(ct$pc)
+  if (!length(ct$prior)) return(matrix(0, k, k))
+  nlp <- neg_log_prior_fn(ct$prior)
+  f <- function(v) as.numeric(nlp(ct$raw_tpl(v)))
+  H <- matrix(0, k, k)
+  f0 <- f(ct$pc)
+  for (i in seq_len(k)) {
+    ei <- replace(numeric(k), i, h)
+    H[i, i] <- (f(ct$pc + ei) - 2 * f0 + f(ct$pc - ei)) / h^2
+    if (i > 1L) for (j in seq_len(i - 1L)) {
+      ej <- replace(numeric(k), j, h)
+      H[i, j] <- H[j, i] <- (f(ct$pc + ei + ej) - f(ct$pc + ei - ej) -
+                               f(ct$pc - ei + ej) + f(ct$pc - ei - ej)) /
+        (4 * h^2)
+    }
+  }
+  H
+}
+
+#' The Jacobian of the user's outer parameters in the pre-fit's at the
+#' pre-fit's optimum, for a fit reported there (autoscale_route_b()),
+#' and its inverse (centered_tape()).
+#'
+#' @noRd
+prefit_jacobian <- function(fit) {
+  if (is.null(fit$opt$prefit_point)) return(NULL)
+  ct <- centered_tape(fit)
+  if (is.null(ct)) NULL else ct[c("J", "Ji")]
+}
+
+#' fit_outer_hessian() for a fit with a centered tape (centered_tape()):
+#' central differences of the tape's gradient at the fit's point in the
+#' centered coordinates, `Hq` (under a prior, plus its Hessian there,
+#' centered_prior_hessian()), and the user's Hessian from it through the
+#' exact map, `H = J^-T Hq J^-1` (at a stationary point the map's second
+#' derivatives drop out). NULL where the map or the differences fail,
+#' and the user's objective is differenced as before.
+#'
+#' Differenced on the user's tape instead, a fit that did not take route
+#' (b) had fixed-effect SEs 0.7 to 2.1 percent off at a year's sd of 1 and
+#' conditional SDs 1.2 to 2.5 percent, with no warning (second re-review
+#' of lane slopecenter, F3).
+#'
+#' @noRd
+prefit_outer_hessian <- function(fit, U) {
+  ct <- centered_tape(fit)
+  if (is.null(ct)) return(NULL)
+  sobj <- ct$obj
+  saved <- obj_state_save(sobj)
+  on.exit(obj_state_restore(sobj, saved), add = TRUE)
+  h <- tryCatch(fd_hessian(ct$pc, function(q) as.numeric(sobj$gr(q)),
+                           eps = 1e-3),
+                error = keep_missing(NULL))
+  if (is.null(h) || !all(is.finite(h$H))) return(NULL)
+  Hp <- tryCatch(centered_prior_hessian(ct), error = keep_missing(NULL))
+  if (is.null(Hp) || !all(is.finite(Hp))) return(NULL)
+  Hq <- h$H + Hp
+  # off route (b) the fit's point is not the pre-fit's interior maximum:
+  # the centered tape's curvature is taken only where it is positive
+  # definite and well conditioned there. On the quadratic in a year its
+  # fixed design is not centered away (normalized condition 7e-7 to 1e-6,
+  # seeds 7 and 8; indefinite at seed 9), and a fit short of the maximum
+  # is indefinite; those keep the user tape's route along U, which holds
+  # the design's own coordinates (dev/slopecenter-r3quad.R)
+  if (is.null(fit$opt$prefit_point)) {
+    D <- sqrt(pmax(diag(Hq), 0))
+    ev <- if (all(is.finite(D)) && all(D > 0)) {
+      eigen(Hq / outer(D, D), symmetric = TRUE, only.values = TRUE)$values
+    }
+    if (is.null(ev) || min(ev) <= se_reparam_floor * max(ev)) return(NULL)
+  }
+  Hn <- crossprod(ct$Ji, Hq %*% ct$Ji)
+  Hn <- (Hn + t(Hn)) / 2
+  at <- fit$opt$par
+  dimnames(Hn) <- list(names(at), names(at))
+  list(H = Hn, at = at, Hq = Hq, U = U, J = ct$J, Eq = h$E,
+       E = crossprod(abs(ct$Ji), h$E %*% abs(ct$Ji)), centered = TRUE)
+}
+
+#' The outer gradient of a fit at `p`: for a fit reported at the
+#' pre-fit's optimum (autoscale_route_b()) and asked at that point, the
+#' pre-fit's gradient there through the exact map, `J^-T g`; the user's
+#' objective's own gradient at that point is the noise the route avoids.
+#' Elsewhere the objective's gradient.
+#'
+#' @noRd
+fit_outer_gr <- function(fit, p = fit$opt$par) {
+  if (!is.null(fit$opt$prefit_point) &&
+        identical(unname(as.numeric(p)), unname(as.numeric(fit$opt$par)))) {
+    ct <- centered_tape(fit)
+    gc <- if (!is.null(ct)) {
+      tryCatch(as.numeric(ct$obj$gr(ct$pc)), error = keep_missing(NULL))
+    }
+    if (length(gc) == length(p) && all(is.finite(gc))) {
+      return(stats::setNames(drop(crossprod(ct$Ji, gc)), names(p)))
+    }
+  }
+  drop(fit$obj$gr(p))
+}
+
+#' The joint precision of a fit with a block of outer_re_basis(), taken on
+#' its centered tape (centered_tape()) and mapped exactly into the user's
+#' coordinates, for autoscale_sdreport(): `list(Q, K)` with the user's
+#' joint parameters `z = K c` in the centered ones `c` (each level's
+#' effects by its block's `T`, a rescaled block's by its scale, the outer
+#' parameters by `J`) and `Q = K^-T Q_c K^-1`. `H` is the outer Hessian
+#' sdreport() is handed in the user's coordinates; the centered tape gets
+#' `Hq`, the centered Hessian `H` was mapped from (prefit_outer_hessian()),
+#' or else `J' H J`. NULL where the fit has no centered tape.
+#'
+#' TMB builds the joint precision from the inner Hessian of the user's
+#' tape, which near a singular Sigma carries the same lost digits as its
+#' gradient: in-sample fitted() standard errors with the group effects
+#' were 2e-3 to 1e-2 off at a year's sd of 0.3, up to 116 percent at 0.1
+#' and up to 1280 times at 0.03, with no warning (re-review of lane
+#' slopecenter, R1, dev/reviews/slopecenter-rr-lin.R).
+#'
+#' @noRd
+centered_joint <- function(fit, H, Hq = NULL) {
+  ct <- centered_tape(fit)
+  if (is.null(ct)) return(NULL)
+  Hc <- if (!is.null(Hq) && identical(dim(Hq), dim(H))) Hq else {
+    crossprod(ct$J, H %*% ct$J)
+  }
+  Hc <- (Hc + t(Hc)) / 2
+  sobj <- ct$obj
+  saved <- obj_state_save(sobj)
+  on.exit(obj_state_restore(sobj, saved), add = TRUE)
+  sc <- RTMB::sdreport(sobj, par.fixed = ct$pc, hessian.fixed = Hc,
+                       getJointPrecision = TRUE)
+  Qc <- sc$jointPrecision
+  np <- length(fit$obj$env$par)
+  if (is.null(Qc) || nrow(Qc) != np) return(NULL)
+  r <- fit$obj$env$random
+  f <- setdiff(seq_len(np), r)
+  if (length(f) != nrow(ct$J)) return(NULL)
+  rn <- names(fit$obj$env$par)
+  rbp <- r[rn[r] == "b"]
+  blocks <- list(list(pos = f, M = ct$J, Mi = ct$Ji))
+  # an inner beta (REML, profile) by its own linear map
+  rbe <- r[rn[r] == "beta"]
+  if (length(rbe)) {
+    if (is.null(ct$A) || nrow(ct$A) != length(rbe)) return(NULL)
+    blocks[[2L]] <- list(pos = rbe, M = ct$A, Mi = solve(ct$A))
+  }
+  lev <- list()
+  done <- integer(0)
+  for (pl in ct$plan) {
+    for (zz in pl$z) {
+      cb <- zz$cblock
+      if (!is.null(cb)) {
+        if (cb$id %in% done) next
+        done <- c(done, cb$id)
+        Ti <- solve(cb$T)
+        for (l in seq_len(ncol(cb$bidx))) {
+          blocks[[length(blocks) + 1L]] <-
+            list(pos = rbp[cb$bidx[, l]], M = cb$T, Mi = Ti)
+        }
+        # the first and the last level, which joint_probe() loads
+        lev <- c(lev, list(rbp[cb$bidx[, 1L]]),
+                 list(rbp[cb$bidx[, ncol(cb$bidx)]]))
+      } else if (length(zz$bcols)) {
+        for (k in zz$bcols) {
+          blocks[[length(blocks) + 1L]] <-
+            list(pos = rbp[k], M = matrix(1 / zz$scale), Mi = matrix(zz$scale))
+        }
+      }
+    }
+  }
+  K <- joint_block_matrix(blocks, np, "M")
+  Ki <- joint_block_matrix(blocks, np, "Mi")
+  Q <- Matrix::forceSymmetric(Matrix::crossprod(Ki, Qc %*% Ki))
+  list(Q = Q, K = K, Ki = Ki, Qc = Qc, r = r, f = f, lev = lev,
+       beta = which(rn == "beta"))
+}
+
+#' A sparse `np x np` matrix: each block's matrix `which` at its
+#' positions, the identity elsewhere (centered_joint()).
+#'
+#' @noRd
+joint_block_matrix <- function(blocks, np, which) {
+  ii <- integer(0)
+  jj <- integer(0)
+  xx <- numeric(0)
+  set <- integer(0)
+  for (b in blocks) {
+    M <- as.matrix(b[[which]])
+    ii <- c(ii, rep(b$pos, times = ncol(M)))
+    jj <- c(jj, rep(b$pos, each = nrow(M)))
+    xx <- c(xx, as.numeric(M))
+    set <- c(set, b$pos)
+  }
+  rest <- setdiff(seq_len(np), set)
+  Matrix::sparseMatrix(i = c(ii, rest), j = c(jj, rest),
+                       x = c(xx, rep(1, length(rest))), dims = c(np, np))
+}
+
+#' The cached sdreport of a fit with its joint precision, group-effect
+#' variances and joint factor taken on the centered tape (centered_joint(),
+#' sdr_centered_joint()), at the first reader that asks for them:
+#' autoscale_sdreport() leaves `joint_pending` (the outer Hessian it
+#' handed sdreport), and this replaces the cached sdreport once. Every
+#' reader of `jointPrecision`, `joint_root`, `diag.cov.random` or
+#' `joint_center` reads through it; summary() and vcov() do not.
+#'
+#' `joint_center` (the map `K`, its inverse, the centered precision held
+#' sparse, the positions) is what joint_reader_check() and
+#' interop_joint_from_outer() read. Without a centered tape the readers
+#' say that they read the user's tape (`joint_lossy`, joint_lossy_warn()).
+#'
+#' At fit time the centered joint ran inside every sdreport, and the
+#' default's time over `autoscale = FALSE` on the grids rose from 1.33 to
+#' 1.50 at the median (second re-review of lane slopecenter, F8).
+#'
+#' @noRd
+sdr_joint_of <- function(fit) {
+  sdr <- sdr_of(fit)
+  jp <- sdr$joint_pending
+  if (is.null(jp)) return(sdr)
+  sdr$joint_pending <- NULL
+  cj <- tryCatch(centered_joint(fit, jp$H, jp$Hq),
+                 error = keep_missing(NULL))
+  if (is.null(cj)) {
+    sdr$joint_lossy <- TRUE
+  } else {
+    sdr <- sdr_centered_joint(sdr, cj, fit)
+    sdr$joint_center <- cj[c("K", "Ki", "r", "f", "lev", "beta")]
+    sdr$joint_center$Qc <- Matrix::Matrix(as.matrix(cj$Qc), sparse = TRUE)
+  }
+  if (is.environment(fit$cache)) fit$cache$sdr <- sdr
+  sdr
+}
+
+#' The sdreport of autoscale_sdreport() with the joint precision taken on
+#' the centered tape (centered_joint()): its `jointPrecision`, the
+#' variances of the random effects (`diag.cov.random`) and, up to
+#' joint_root_limit() joint parameters, a dense factor of the joint
+#' covariance (`joint_root`, `V = root root'`, as sdr_unwhiten() keeps
+#' one), all exact maps of the centered ones. Every reader of the joint
+#' precision, the covariance or the random effects' variances then reads
+#' digits the user's tape does not have. Above the limit, a reader of
+#' the whole covariance still inverts the mapped precision in the user's
+#' coordinates; joint_reader_check() measures what that loses, and above
+#' joint_probe_tol its readers say so
+#' (joint_lossy_warn()).
+#'
+#' @noRd
+sdr_centered_joint <- function(sdr, cj, fit) {
+  Q0 <- sdr$jointPrecision
+  dn <- if (!is.null(Q0)) dimnames(Q0) else {
+    list(names(fit$obj$env$par), names(fit$obj$env$par))
+  }
+  Q <- cj$Q
+  if (is.matrix(Q0)) Q <- as.matrix(Q)
+  dimnames(Q) <- dn
+  sdr$jointPrecision <- Q
+  # a REML fit's whitened precision and factor (sdr_unwhiten()) are the
+  # user tape's, whose group effects are the ones in the slope's units
+  sdr$joint_precision_white <- NULL
+  sdr$joint_root <- NULL
+  np <- nrow(cj$Qc)
+  r <- cj$r
+  if (np <= joint_root_limit()) {
+    R <- tryCatch(chol(as.matrix((cj$Qc + Matrix::t(cj$Qc)) / 2)),
+                  error = keep_missing(NULL))
+    if (!is.null(R) && all(is.finite(R))) {
+      root <- as.matrix(cj$K %*% backsolve(R, diag(np)))
+      rownames(root) <- dn[[1L]]
+      # whether its whole matrix keeps the digits is measured by the
+      # reader that is handed it (root_lossy())
+      attr(root, "centered") <- TRUE
+      sdr$joint_root <- root
+      if (length(sdr$diag.cov.random) == length(r)) {
+        sdr$diag.cov.random <- rowSums(root[r, , drop = FALSE]^2)
+      }
+    }
+    return(sdr)
+  }
+  # above the dense limit, each block's own covariance by sparse solves
+  L <- tryCatch(Matrix::Cholesky(Matrix::forceSymmetric(cj$Qc)),
+                error = keep_missing(NULL))
+  if (is.null(L) || length(sdr$diag.cov.random) != length(r)) return(sdr)
+  dv <- sdr$diag.cov.random
+  K <- cj$K
+  Kr <- K[r, , drop = FALSE]
+  for (ch in split(seq_along(r), ceiling(seq_along(r) / 500))) {
+    cols <- which(Matrix::colSums(abs(Kr[ch, , drop = FALSE])) > 0)
+    E <- Matrix::sparseMatrix(i = cols, j = seq_along(cols), x = 1,
+                              dims = c(np, length(cols)))
+    Vc <- as.matrix(Matrix::solve(L, E))[cols, , drop = FALSE]
+    Kc <- as.matrix(Kr[ch, cols, drop = FALSE])
+    dv[ch] <- rowSums((Kc %*% Vc) * Kc)
+  }
+  sdr$diag.cov.random <- dv
+  sdr
+}
+
+#' How many digits a reader loses that reads `a' V a` from `W`, its own
+#' dense inverse of the block `idx` of the joint precision in the user's
+#' coordinates (joint_reader_check()), against the same form on the
+#' centered tape mapped exactly (centered_joint()): the largest relative
+#' error over the loads `a` of the fit's own in-sample rows
+#' (joint_probe_rows(), the rows fitted() reads; without them, the fixed
+#' effects and one level's effects at the first and the last level of
+#' each centered block, in two sign patterns). NULL where a solve fails.
+#'
+#' With joint_root_max = 10, fitted() SEs on a year's sd of 0.03 came
+#' out 2.4e-3 off and 5.8e-2 at 0.01, with no warning. A solve of `Q`
+#' along such a load is accurate (7.8e-7); the dense inverse loses
+#' 1.7e-5 on the diagonal, and `a' V a` multiplies that by the
+#' cancellation of loads near the year (7e-4), so probes of solves
+#' alone missed it (dev/slopecenter-r1probe3.R). Only the reader's own
+#' inverse carries the reader's loss. The synthetic loads then read 1.8
+#' to 8.6 times less than fitted() lost (second re-review of lane
+#' slopecenter, F4); the rows themselves are what it reads.
+#'
+#' @noRd
+joint_probe <- function(jc, idx, W, L = NULL) {
+  K <- jc$K[idx, idx, drop = FALSE]
+  Qc <- Matrix::forceSymmetric(jc$Qc[idx, idx, drop = FALSE])
+  n <- length(idx)
+  if (!identical(dim(W), c(n, n))) return(NULL)
+  A <- if (!is.null(L) && ncol(L) >= max(idx)) {
+    L[, idx, drop = FALSE]
+  }
+  if (!is.null(A)) A <- A[rowSums(A != 0) > 0, , drop = FALSE]
+  if (is.null(A) || !nrow(A)) {
+    Ki <- jc$Ki[idx, idx, drop = FALSE]
+    fb <- match(jc$beta, idx)
+    fb <- fb[!is.na(fb)]
+    loads <- list()
+    for (pos in jc$lev) {
+      li <- match(pos, idx)
+      for (sg in list(1, c(1, -1.5))) {
+        u <- numeric(n)
+        u[fb] <- rep_len(sg, length(fb))
+        u[li] <- rep_len(sg, length(li))
+        loads[[length(loads) + 1L]] <- u
+      }
+    }
+    if (!length(loads)) return(NULL)
+    U <- do.call(cbind, loads)
+    if (anyNA(U)) return(NULL)
+    A <- t(as.matrix(Matrix::crossprod(Ki, U)))
+  }
+  # the exact form: a' V a = u' Qc^-1 u with u = K' a
+  Uc <- as.matrix(A %*% K)
+  qe <- tryCatch(rowSums(Uc * t(as.matrix(Matrix::solve(Qc, t(Uc))))),
+                 error = keep_missing(NULL))
+  if (length(qe) != nrow(A) || !all(is.finite(qe)) || any(qe <= 0)) {
+    return(NULL)
+  }
+  qu <- rowSums((A %*% as.matrix(W)) * A)
+  out <- max(abs(qu - qe) / qe)
+  if (is.finite(out)) out
+}
+
+#' The loads of a fit's in-sample rows over its joint parameters, named
+#' `names` (the joint precision's rows): each linear predictor's design
+#' row, fixed and group-level parts, as lp_delta_A() builds it for
+#' fitted(), at most 1000 rows per predictor (evenly spaced). NULL where
+#' a predictor is nonlinear or a design cannot be built; joint_probe()
+#' then takes synthetic loads.
+#'
+#' @noRd
+joint_probe_rows <- function(fit, names) {
+  stub <- list(names = names)
+  out <- list()
+  for (lp in fit$frame[["linpreds"]]) {
+    if (!is.null(lp[["nl_body"]])) return(NULL)
+    ed <- lp_eta_design(fit, lp, NULL, TRUE, FALSE)
+    da <- lp_delta_A(fit, lp, ed, NULL, TRUE, stub,
+                     isTRUE(fit$frame[["has_rr"]]), NULL)
+    A <- da$A
+    pos <- da$coef_pos
+    if (is.null(A) || ncol(A) != length(pos) || anyNA(pos)) return(NULL)
+    sel <- unique(round(seq(1, nrow(A), length.out = min(1000L, nrow(A)))))
+    A <- as.matrix(A[sel, , drop = FALSE])
+    L <- matrix(0, nrow(A), length(names))
+    for (j in seq_along(pos)) L[, pos[j]] <- L[, pos[j]] + A[, j]
+    out[[length(out) + 1L]] <- L
+  }
+  if (!length(out)) NULL else do.call(rbind, out)
+}
+
+#' The first read of the joint precision of a fit with a centered
+#' block that a reader inverts in the user's coordinates
+#' (sdr_joint_of() keeps `joint_center` for it): that inverse, formed as
+#' the reader forms it, is measured by joint_probe() on the fit's own
+#' rows, and a loss above joint_probe_tol, or none measured, is said
+#' (joint_lossy_warn()). Once per fit; the cost is the reader's own
+#' inverse once more. A fit read through the dense factor (`joint_root`,
+#' joint_cov_whole()) is not checked: that reader inverts nothing.
+#'
+#' @noRd
+joint_reader_check <- function(fit, sdr, Q) {
+  jc <- sdr$joint_center
+  if (is.null(jc) || is.null(Q) || !is.environment(fit$cache) ||
+        isTRUE(fit$cache$joint_checked)) {
+    return(invisible(NULL))
+  }
+  if (is.null(sdr$cov_fixed_prop) && !is.null(sdr$joint_root)) {
+    return(invisible(NULL))
+  }
+  fit$cache$joint_checked <- TRUE
+  L <- tryCatch(joint_probe_rows_of(fit, rownames(Q)),
+                error = keep_missing(NULL))
+  loss <- tryCatch({
+    if (!is.null(sdr$cov_fixed_prop)) {
+      # joint_cov_repair()'s inverse of the inner block
+      W <- as.matrix(Matrix::solve(Q[jc$r, jc$r, drop = FALSE]))
+      joint_probe(jc, jc$r, W, L)
+    } else {
+      W <- as.matrix(solve_joint_precision(Q))
+      joint_probe(jc, seq_len(nrow(Q)), W, L)
+    }
+  }, error = keep_missing(NULL))
+  fit$cache$joint_probe_loss <- loss
+  if (is.null(loss) || loss > joint_probe_tol) joint_lossy_warn(fit)
+  invisible(NULL)
+}
+
+#' The loss joint_reader_check() allows a reader that inverts the joint
+#' precision in the user's coordinates, as a relative error of a
+#' variance: 1e-5, a standard error's 5e-6, below the four significant
+#' digits it is printed with.
+#'
+#' @noRd
+joint_probe_tol <- 1e-5
+#' The covariance of the outer parameters of a fit with a centered tape
+#' (prefit_outer_hessian(); on route (b), autoscale_route_b(), at the
+#' pre-fit's optimum), for cov_from_hessian(): `J Hq^-1 J'`, the
+#' covariance autoscale_sdreport() already gave, at
+#' tier 1 so that sdr_rescue() keeps sdreport()'s own, where `H` is the
+#' one fit_outer_hessian() mapped from the centered tape and `Hq` is positive
+#' definite with every curvature above `se_reparam_floor` of the largest
+#' and above `se_noise_mult` times its noise. NULL otherwise, and the
+#' tiers read `H` as before. At tier 4 the rescue kept a propagated
+#' copy, and a prediction then read the group effects through the
+#' inverse of the joint precision's inner block in the column's units
+#' rather than through the exact factor sdr_centered_joint() keeps.
+#'
+#' The natural `H` carries the condition number of the user's
+#' coordinates, and tier 3 read it as flat: on `trt * year` (fac_year,
+#' seed 3 of dev/slopecenter-designs.R) four covariance parameters lost
+#' their standard errors at a point whose pre-fit curvature is well
+#' conditioned (dev/slopecenter-rbdbg.R).
+#'
+#' @noRd
+prefit_cov <- function(fit, H) {
+  h <- tryCatch(fit_outer_hessian(fit), error = keep_missing(NULL))
+  if (!isTRUE(h$centered) || is.null(h$J) || !identical(H, h$H)) return(NULL)
+  k <- NROW(h$Hq)
+  D <- sqrt(pmax(diag(h$Hq), 0))
+  if (!all(is.finite(h$Hq)) || !all(D > 0)) return(NULL)
+  e <- eigen(h$Hq / outer(D, D), symmetric = TRUE)
+  Eq <- h$Eq %||% matrix(0, k, k)
+  nk <- sqrt(colSums(((Eq / outer(D, D)) %*% e$vectors)^2))
+  if (min(e$values) <= se_reparam_floor * max(e$values) ||
+        any(e$values <= se_noise_mult * nk)) {
+    return(NULL)
+  }
+  R <- tryCatch(chol(h$Hq), error = keep_missing(NULL))
+  if (is.null(R)) return(NULL)
+  root <- h$J %*% backsolve(R, diag(k))
+  V <- tcrossprod(root)
+  dimnames(V) <- dimnames(H)
+  rownames(root) <- rownames(H)
+  # whether a' V a formed from the whole matrix keeps its digits on the
+  # fit's own rows is measured by the reader that is handed it
+  # (root_lossy())
+  attr(root, "centered") <- TRUE
+  attr(root, "J") <- h$J
+  none <- stats::setNames(character(0), character(0))
+  list(V = V, shown = V, lost = none, tier = 1L, root = root,
+       ev = e$values)
+}
+
+#' The cancellation of a fit's in-sample rows in its joint covariance,
+#' `max |a| |V| |a|' / a' V a` (joint_probe_rows(), get_joint_cov()),
+#' for a fit with a block of outer_re_basis(); NA where it cannot be
+#' formed. Cached.
+#'
+#' marginaleffects forms `J V J'` from the whole matrix with `J` taken
+#' by finite differences, and on y ~ x + (1 + x | g) with x = 2000 + s z
+#' its predictions() SEs were off by about 3e-9 sqrt(kappa) against the
+#' twin, with V itself exact: 6e-6 at kappa 5e6 (s = 3), 6.6e-5 at 5e8,
+#' 1.8e-4 at 4e9, 7.5e-4 at 5e10; with vcov = ~ g up to 7.5e-4 at 4.5e9
+#' and 2.1 at 3.8e11, all with no warning (dev/slopecenter-r3mfx.R).
+#'
+#' @noRd
+centered_cancellation <- function(fit) {
+  hit <- if (is.environment(fit$cache)) fit$cache$centered_cancellation
+  if (!is.null(hit)) return(hit)
+  out <- tryCatch({
+    jc <- get_joint_cov(fit)
+    V <- if (!is.null(jc$root) && is.null(jc$Vrest)) tcrossprod(jc$root) else
+      as.matrix(jc$V)
+    L <- joint_probe_rows_of(fit, jc$names)
+    if (is.null(L) || ncol(L) != ncol(V)) NA_real_ else {
+      L <- L[rowSums(L != 0) > 0, , drop = FALSE]
+      max(rowSums((abs(L) %*% abs(V)) * abs(L)) / rowSums((L %*% V) * L))
+    }
+  }, error = function(e) NA_real_)
+  if (is.environment(fit$cache)) fit$cache$centered_cancellation <- out
+  out
+}
+
+#' Whether a fit with a block of outer_re_basis() hands marginaleffects a
+#' covariance whose products its numerical Jacobian cannot carry to four
+#' digits: cancellation above `centered_cancellation_max`, or none
+#' measured. FALSE for a fit without such a block.
+#'
+#' @noRd
+centered_mfx_refused <- function(fit) {
+  if (is.null(tryCatch(outer_re_basis(fit), error = keep_missing(NULL)))) {
+    return(FALSE)
+  }
+  k <- centered_cancellation(fit)
+  !is.finite(k) || k > centered_cancellation_max
+}
+
+#' The largest cancellation centered_mfx_refused() lets through: 1e9,
+#' where marginaleffects' SEs on the year design were within 6.6e-5 of
+#' the twin's (3e-9 sqrt(kappa) below 1e-4, four digits).
+#'
+#' @noRd
+centered_cancellation_max <- 1e9
+
+#' Whether `V = root root'`, formed as a whole matrix, loses more than
+#' joint_probe_tol of `a' V a` on the fit's own in-sample rows
+#' (joint_probe_rows(); over the outer parameters with `outer`), against
+#' the same form through the factor. TRUE where the rows cannot be built.
+#' A reader that is handed the whole matrix (marginaleffects, insight;
+#' cov_held_as_factor(), cov_products_lossy()) reads it only where this
+#' is FALSE.
+#'
+#' Every centered fit's covariance was refused there before: with a
+#' factor present, marginaleffects' predictions() were NaN on every row
+#' down to an age slope of ratio 4, where 0.84.0 gave them within 5e-6
+#' of the twin's (second re-review of lane slopecenter, F1).
+#'
+#' @noRd
+centered_root_lossy <- function(fit, root, outer = FALSE) {
+  nm <- names(fit$obj$env$par)
+  L <- tryCatch(joint_probe_rows_of(fit, nm), error = keep_missing(NULL))
+  if (is.null(L)) return(TRUE)
+  if (outer) L <- L[, setdiff(seq_along(nm), fit$obj$env$random), drop = FALSE]
+  if (ncol(L) != nrow(root)) return(TRUE)
+  L <- L[rowSums(L != 0) > 0, , drop = FALSE]
+  if (!nrow(L)) return(TRUE)
+  root <- unname(as.matrix(root))
+  qe <- rowSums((L %*% root)^2)
+  qu <- rowSums((L %*% tcrossprod(root)) * L)
+  loss <- max(abs(qu - qe) / qe)
+  !is.finite(loss) || loss > joint_probe_tol
+}
+
+#' Whether a covariance factor `root` (sdreport's `cov_fixed_root` or
+#' `joint_root`) cannot be handed out as its whole matrix: the
+#' attribute `lossy` of a factor of se_reparam_cov() or sdr_unwhiten();
+#' for one taken on a centered tape, centered_root_lossy(), measured at
+#' the first reader that asks and kept in the fit's cache for that factor.
+#'
+#' Measured for every such factor when it was made, the products cost
+#' each fit with a centered block, and the first fitted() at 6000 rows
+#' took 7.5 to 8.8 s against 2.8 to 3.3 on 0.84.0 (third re-review of
+#' lane slopecenter, G3).
+#'
+#' @noRd
+root_lossy <- function(fit, root) {
+  if (is.null(root)) return(FALSE)
+  if (!isTRUE(attr(root, "centered"))) return(isTRUE(attr(root, "lossy")))
+  outer <- nrow(root) == length(fit$opt$par) &&
+    nrow(root) != length(fit$obj$env$par)
+  key <- if (outer) "root_lossy_outer" else "root_lossy_joint"
+  hit <- if (is.environment(fit$cache)) fit$cache[[key]]
+  if (!is.null(hit) && identical(hit$root, root)) return(hit$lossy)
+  out <- centered_root_lossy(fit, root, outer = outer)
+  if (is.environment(fit$cache)) {
+    assign(key, list(root = root, lossy = out), envir = fit$cache)
+  }
+  out
+}
+
+#' joint_probe_rows(), kept in the fit's cache for its names: the probes
+#' of one fit read the same rows.
+#'
+#' @noRd
+joint_probe_rows_of <- function(fit, names) {
+  hit <- if (is.environment(fit$cache)) fit$cache$probe_rows
+  if (!is.null(hit) && identical(hit$names, names)) return(hit$L)
+  L <- joint_probe_rows(fit, names)
+  if (is.environment(fit$cache)) {
+    fit$cache$probe_rows <- list(names = names, L = L)
+  }
+  L
+}
+
+#' The warning of a fit whose joint covariance is read in the units of a
+#' random slope's column far from zero (a block of outer_re_basis()) and
+#' has no centered tape to take it on (centered_tape(): importance
+#' sampling, a prior on an integrated component, or a tape that failed;
+#' quadrature integrates only one coefficient per level, so no block of
+#' its fits is centered). There the inner
+#' Hessian near a singular Sigma loses digits, and in-sample fitted()
+#' standard errors with the group effects came out up to 1280 times off
+#' with no warning (re-review of lane slopecenter, R1). Said by its
+#' readers (joint_precision(), ranef(condVar = TRUE)) and not by
+#' sdreport, so that summary() and vcov(), which do not read it, stay
+#' quiet. Once per fit, class `frmtmb_joint_lossy`.
+#'
+#' @noRd
+joint_lossy_warn <- function(fit) {
+  if (is.environment(fit$cache)) {
+    if (isTRUE(fit$cache$joint_lossy_said)) return(invisible(NULL))
+    fit$cache$joint_lossy_said <- TRUE
+  }
+  frm_warning("The joint covariance of this fit's group effects is taken ",
+              "in the units of a random slope's column far from zero, ",
+              "where it is near singular, so the standard errors that ",
+              "read it (in-sample predictions with the group effects, ",
+              "ranef(condVar = TRUE)) can lose digits. Center the column ",
+              "before the fit; without importance sampling or a prior on ",
+              "an integrated coefficient they are taken in centered ",
+              "coordinates",
+              call. = FALSE, class = "frmtmb_joint_lossy")
+  invisible(NULL)
 }

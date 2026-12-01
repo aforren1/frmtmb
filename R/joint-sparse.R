@@ -80,7 +80,8 @@ jcs_white_wanted <- function(fit) {
 #'
 #' @noRd
 jcs_joint_cov <- function(fit, white = jcs_white_wanted(fit), whole = FALSE) {
-  sdr <- sdr_of(fit)
+  # with the centered joint precision and its factor (sdr_joint_of())
+  sdr <- sdr_joint_of(fit)
   Q <- if (white) sdr$joint_precision_white else joint_precision(fit)
   if (is.null(Q)) return(NULL)
   if (!white && (!is.null(sdr$cov_fixed_root) || !is.null(sdr$joint_root))) {

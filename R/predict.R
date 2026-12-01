@@ -381,11 +381,22 @@ jc_limit_range_at <- function(lr, f) {
 #'
 #' @noRd
 joint_precision <- function(fit) {
+  # a fit whose joint precision could not be taken in centered
+  # coordinates says so to every reader of it (joint_lossy_warn())
+  # (the centered joint precision is taken here, at its first reader,
+  # sdr_joint_of())
+  sdr <- sdr_joint_of(fit)
+  if (isTRUE(sdr$joint_lossy)) joint_lossy_warn(fit)
   # the stored sdreport's own matrix wins whenever it has one, so a
   # caller that replaces the sdreport is read, not a copy from before;
   # only the separate joint-precision sdreport an ML fit needs is kept
-  Q <- sdr_of(fit)$jointPrecision
-  if (!is.null(Q)) return(Q)
+  Q <- sdr$jointPrecision
+  if (!is.null(Q)) {
+    # one taken on the centered tape and inverted by a reader in the
+    # user's coordinates is measured there (joint_reader_check())
+    joint_reader_check(fit, sdr, Q)
+    return(Q)
+  }
   cache <- fit$cache
   if (!is.null(cache$Qjoint)) return(cache$Qjoint)
   if (!is.null(sdr_of(fit)$par.random) && length(sdr_of(fit)$par.random)) {
@@ -4924,7 +4935,8 @@ fitted_point_se <- function(object, newdata, re_formula, scale, resp, dpar,
       allow_new_levels = allow_new_levels, se.fit = TRUE)$se.fit,
       warning = function(w) {
         if (!inherits(w, c("frmtmb_modes_conditional_se",
-                           "frmtmb_se_lost_prediction"))) {
+                           "frmtmb_se_lost_prediction",
+                           "frmtmb_joint_lossy"))) {
           invokeRestart("muffleWarning")
         }
       }),
@@ -4932,9 +4944,10 @@ fitted_point_se <- function(object, newdata, re_formula, scale, resp, dpar,
     if (!is.null(cf)) return(sqrt((as.numeric(cf) * mm$slope)^2 + mm$var))
   }
   # fitted_point() has already raised this call's warnings, so they are
-  # muffled here, except the one only the standard error can raise: a
+  # muffled here, except those only the standard error can raise: a
   # quadrature fit's Est.Error without the group-effect term, which the
-  # finite-difference route above and predict() both say out loud
+  # finite-difference route above and predict() both say out loud, and a
+  # joint covariance read in a far-out slope column's units
   p <- tryCatch(withCallingHandlers(
     frm_linpred(object, newdata = newdata,
                 type = if (scale == "response") "response" else "link",
@@ -4942,7 +4955,8 @@ fitted_point_se <- function(object, newdata, re_formula, scale, resp, dpar,
                 allow_new_levels = allow_new_levels, se.fit = TRUE),
     warning = function(w) {
       if (!inherits(w, c("frmtmb_modes_conditional_se",
-                         "frmtmb_se_lost_prediction"))) {
+                         "frmtmb_se_lost_prediction",
+                         "frmtmb_joint_lossy"))) {
         invokeRestart("muffleWarning")
       }
     }),
@@ -7915,8 +7929,19 @@ lb_rowvar <- function(lb) {
   if (!is.null(lb$V_sparse)) {
     return(jcs_rowvar(lb$V_sparse, lb$A, lb$coef_pos))
   }
-  if (is.null(lb$V_root)) return(rowSums((lb$A %*% lb$V) * lb$A))
-  rowSums((lb$A %*% lb$V_root)^2) + rowSums((lb$A %*% lb$V_rest) * lb$A)
+  # a row of a mixed fit loads its own group's effects alone, so the
+  # products are taken sparse; dense, the first fitted() at 6000 rows and
+  # 400 groups spent 3.7 of its 6.8 s in them, twice over where a factor
+  # carried a V_rest of zeros (dev/slopecenter-prof4.R)
+  A <- lb$A
+  if (is.matrix(A) && length(A) > 1e5 && mean(A != 0) < 0.1) {
+    A <- Matrix::Matrix(A, sparse = TRUE)
+  }
+  quad <- function(V) rowSums(as.matrix(A %*% V) * lb$A)
+  if (is.null(lb$V_root)) return(quad(lb$V))
+  out <- rowSums(as.matrix(A %*% lb$V_root)^2)
+  if (any(lb$V_rest != 0)) out <- out + quad(lb$V_rest)
+  out
 }
 
 #' Which component of the parameter list each row of the joint

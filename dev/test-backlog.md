@@ -4884,6 +4884,104 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-11-22
+
+### From lane slopecenter
+
+Record: `dev/slopecenter-findings.md`.
+
+- **MEDIUM. Fits at the maximum on a slope far from zero still warn
+  where the correlation is far out in the column's units** (replaces
+  the counts of item 5045). After centering and the Hessian in the
+  centered coordinates, and with the fit reported at the pre-fit's
+  mapped optimum (route (b) of the review's F3, the user's decision of
+  2026-11-24; `autoscale_route_b()`), 11 of 1200 grid fits the ratio
+  rule engages (`dev/slopecenter-calib.R`, `-calib2.R`; 15 with the
+  centered Hessian alone) and 13 of 220 out-of-sample fits
+  (`dev/slopecenter-oos.R`; 19 alone) at the maximum still warn:
+  "false convergence (8)" with a "Large maximum absolute gradient" or
+  lost standard errors. Per design: `trt * year` 2 of 10 (5 alone; the
+  review's own seeds 501 to 508 gave 4 of 8 before route (b),
+  `dev/reviews/slopecenter-review-oos.R`), `grby3` 2 of 10, `gr(by =)`
+  2 of 10, nested 2 of 10. Route (b) applies only where the pre-fit
+  reached an interior maximum (autoscale_fit_sound()) and the model has
+  no prior or bound (under ML, REML or `profile`). Priors keep the
+  present route's stops: on `y ~ x + (1 + x | g)` with x = 2000 + s z,
+  a tight `student_t(3, 0, sig)` on the slope's sd at s <= 3 and a `b`
+  prior at s <= 0.3 stop "false convergence (8)" 7e-4 to 1.5 below the
+  twin in log-likelihood, every one warned
+  (`dev/reviews/slopecenter-rr3-acc.R` part B; third re-review of lane
+  slopecenter, G4), because route (b) cannot run under a prior: the
+  prior acts on the pre-fit's coordinates. The fits left are those whose pre-fit
+  autoscale_fit_sound() does not call an interior maximum (code 7 or
+  a singular curvature: the pre-fit stopped at code 7 or 1 on 9 of the
+  11 engaged ones and at code 0 with a curvature it does not call sound on 2,
+  `dev/slopecenter-rbdbg.R`, logs `rb-left2.log` and the trace of
+  fac_year 1, grby_year 3 and nested_year 1), and the 2 fits
+  of designs the default does not engage. So route (b) does not reach
+  the noisy fits it was built for: in the re-review's own sample
+  (`dev/reviews/slopecenter-rr-oos.R`, 56 fits at the maximum) the
+  fits that warn went from 6 to 4, and none of the 4 (`us3` 501,
+  nested 503, `trt * year` 503 and 505) took route (b); their pre-fits
+  are the ones autoscale_fit_sound() refuses, with objective noise of
+  5e-5 to 1.1e-4 against 4.9e-10 to 5.0e-8 on the 51 that took it. The
+  cause measured on the present route: the `us()` density in the
+  user's parameterization forms Sigma and factorizes it, which loses
+  digits near a singular Sigma; along each centered theta coordinate
+  the objective minus its quadratic fit is 5e-5 to 1.1e-4 on the
+  user's tape against 3e-10 on the centered twin's
+  (`dev/reviews/slopecenter-review-noise.R`, fac 505 and us3 501), and
+  route (b) measured 1e-8 to 1.2e-3 at its own points. Not built: the
+  boundary case of route (b) (the pre-fit's curvature with a variance
+  held, as tier 3 holds one), and a density through the triangular
+  factor (`dev/slopecenter-dbg7.R`: 11 of 24 warnings removed on 12
+  fits, 5 fits 9.7e-5 to 1.3e-3 lower, one "NaNs produced").
+- **LOW (pre-existing). A random slope proportional to its intercept on
+  a year column warns instead of the boundary message.** x = 2000 + 3 z,
+  y = 0.5 + b0 + 0.5 b0 z + ..., `dev/slopecenter-bnd.R` seeds 1 and 3
+  to 5: the centered twin gives the boundary message; the default warns
+  "false convergence (8)" and "Large maximum absolute gradient", on
+  0.84.0 and after this lane alike (after, its log-likelihood is above
+  the twin's on all four).
+- **LOW (pre-existing). A slope column just under the ratio threshold
+  stops short with no warning.** The review's `outlier_dose` (5 + 0.1 z
+  with 3 rows at 50, ratio 1.57) and `year_zero30` (a year with 30
+  percent of rows 0, ratio 1.82): 2 of 10 short by 0.055 and 0.031, both
+  silent, and 1 of 10 by 0.374, warned, under the default, which does
+  not engage; `autoscale = TRUE` reaches the maximum on 2 of the 3
+  (`dev/slopecenter-oos.R`).
+  Under `autoscale = FALSE` such fits now warn more often, not less:
+  over the grids and the out-of-sample designs, 159 short F fits that
+  were silent on 0.84.0 now warn and none lost its warning
+  (`dev/slopecenter-fsil.R`). Still silent: 38 of 152 out of sample
+  and 180 of 389 on the grids; review of lane slopecenter F4 (nested
+  seed 506, 0.389 short) now warns "stopped short".
+- **LOW. The joint covariance of a far-out slope is read in the
+  model's units above the dense factor's limit and on a repaired
+  covariance.** The joint precision is taken on the centered tape and
+  mapped exactly (re-review of lane slopecenter, R1), but
+  `joint_cov_whole()` above `joint_root_limit()` and
+  `joint_cov_repair()` (with `cov_fixed_prop`) invert it, or its inner
+  block, in the model's units. With `joint_root_max = 10`, fitted()
+  SEs on `x = 2000 + s z` were 2.4e-3 off at s = 0.03 and 5.8e-2 at
+  0.01 (`dev/slopecenter-r1meas.R`); a probe of that inverse on the
+  fit's own rows (`joint_reader_check()`) makes those readers warn
+  (`frmtmb_joint_lossy`) above 1e-5 of a variance. The exact route is
+  `V = K Qc^-1 K'` from `sdr$joint_center`, as
+  `interop_joint_centered()` forms it. Under importance sampling or a
+  prior on an integrated coefficient there is no centered tape and the
+  readers warn unmeasured (REML, `profile` and bounds have the tape since
+  fix round 4).
+- **LOW. Under `autoscale = FALSE` a year slope's fitted() SEs can be
+  off with no warning at the user's optimum.** `y ~ x + (1 + x | g)`,
+  x = 2000 + z, seed 11 (`dev/slopecenter-r1meas.R`, arm FALSE): 1.6e-2
+  from the twin's, fit 1.1e-8 above it, the same with and without the
+  centered joint precision; the outer Hessian at a point in the noise
+  of the user's objective. Route (b) does not run there.
+  CLOSED (lane slopecenter, fix round 3): the outer Hessian is the
+  centered tape's at the fit's estimates mapped; within 1e-3 of the
+  twin's in `test-slope-center.R`, 1.6e-2 with the user tape's.
+
 ## Filed at the 0.84.0 release (2026-11-16)
 
 ### From lane sparsese
@@ -5042,6 +5140,7 @@ Record: `dev/gpselimit-findings.md`.
   A = [[1, -m/s], [0, 1/s]] for `us()`, is what fixes them. A start at
   log sd - log(root mean square) for each slope fixes item 5033's 10
   cases with no pre-fit, but none of these.
+  CLOSED in the round of 2026-11-22 (lane slopecenter): slopes centered with the covariance mapped exactly; on these designs short default fits went from 61 of 70 to 1 (1.37e-3), silent from 5 to 0 (dev/slopecenter-oos.R).
 - **MEDIUM. Fits the default now brings to the maximum warn there,
   falsely** (dev/slopetrig-findings.md; review of lane slopetrig,
   finding 5, `dev/reviews/slopetrig-review-warn36.R`, `.log`). Of the
@@ -5071,6 +5170,7 @@ Record: `dev/gpselimit-findings.md`.
   allows three of these texts in "a slope column far from 0 against its
   spread engages the default". Whether the SE check should read the
   curvature in the pre-fit's coordinates is open (a user decision).
+  CLOSED in the round of 2026-11-22 (lane slopecenter): 36 to 11 of 1200 grid fits and 33 to 13 of 220 out of sample (route (b) of the review's F3); the rest refiled (lane slopecenter, MEDIUM).
 - **MEDIUM. Standard errors skewed on a year slope with no fixed
   effect** (review of lane slopetrig, finding 4,
   `dev/reviews/slopetrig-review-back.R`, `.log`). x = 2000 + 3 z,
@@ -5085,6 +5185,7 @@ Record: `dev/gpselimit-findings.md`.
   numbers. The other 7 newly engaged cases of that script agree within
   2.7e-5 on fixef and 2.4e-4 on fitted standard errors.
   test-autoscale.R leaves this case out of its standard-error checks.
+  CLOSED in the round of 2026-11-22 (lane slopecenter): the Hessian is taken in the centered coordinates; fixef SE within 2.7e-11, fitted SEs 1.3e-6, sd SEs 8.8e-10, correlation SE 6.8e-5 of the centered twin, no warning (dev/slopecenter-se.R).
 - **LOW. A flat correlation past the clamp at a short stop keeps the
   "flat" warning** (dev/slopetrig-findings.md, step 4). On
   `dev/slopetrig-cor.R`'s design under `autoscale = FALSE`, 7 fits
@@ -5101,6 +5202,7 @@ Record: `dev/gpselimit-findings.md`.
   warning, 1.83e-3 below `autoscale = FALSE`, which reaches the
   maximum. The ratio there is 7, so the default now engages on it and
   gives the same fit.
+  CLOSED in the round of 2026-11-22 (lane slopecenter): the default and `autoscale = TRUE` reach the maximum there (5.88e-5 at most from the best arm on both grids, dev/slopecenter-calib2.R).
 ### From lane alapse
 
 Record: `dev/alapse-findings.md`.

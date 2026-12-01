@@ -105,6 +105,13 @@ test_that("emmeans and marginaleffects on an ill-conditioned design", {
       "could not be extracted reliably"),
     require = "marginaleffects forms standard errors")
   expect_true(all(is.nan(mf$std.error)))
+  # every call that returns NaN says so, not the first one alone
+  mf2 <- allow_warnings(
+    marginaleffects::avg_predictions(fit, newdata = nd),
+    c("marginaleffects forms standard errors",
+      "could not be extracted reliably"),
+    require = "marginaleffects forms standard errors")
+  expect_true(all(is.nan(mf2$std.error)))
 })
 
 test_that("with (1 | g) the factor reaches the group effects", {

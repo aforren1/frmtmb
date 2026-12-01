@@ -485,7 +485,7 @@ fit_draw_space <- function(fit) {
   bn <- names(fit$frame[["par_template"]][["beta"]])
   if (is.null(bn)) bn <- paste0("beta_", seq_len(nb))
   map <- list(names = c(bn, map$names), comp = c(rep("beta", nb), map$comp))
-  Q <- sdr_of(fit)$jointPrecision
+  Q <- joint_precision(fit)
   jw <- tryCatch(joint_cov_whole(fit, Q), error = keep_missing(NULL))
   Vall <- jw$V
   rn <- rownames(Q)

@@ -1684,7 +1684,7 @@ vcov_estimated <- function(object, full = FALSE) {
     }
     V <- V[ord, ord, drop = FALSE]
   } else {
-    Q <- sdr_of(object)$jointPrecision
+    Q <- joint_precision(object)
     Vall <- joint_cov_whole(object, Q)$V
     rn <- rownames(Q)
     if (full) {
@@ -2307,7 +2307,8 @@ ranef.frmtmb_fit <- function(object, summary = TRUE, robust = FALSE,
              call. = FALSE, class = "frmtmb_quad_nested_unsupported")
   }
   if (condVar) {
-    sdr <- sdr_of(object)
+    sdr <- sdr_joint_of(object)
+    if (isTRUE(sdr$joint_lossy)) joint_lossy_warn(object)
     dcr <- sdr$diag.cov.random
     if (!is.null(dcr)) {
       cvr <- pmax(dcr[names(sdr$par.random) == "b"], 0)

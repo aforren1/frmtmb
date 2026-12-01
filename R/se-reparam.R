@@ -65,11 +65,16 @@
 #' finite differences on such a design (outer_fd_steps()) are not scaled
 #' to its columns, so a block would not help them.
 #'
+#' With `recov` and `est`, a random-effect block whose slope lies near its
+#' intercept's span gets a block too (kind `"recov"`): the Jacobian of its
+#' `theta` in the centered coordinates (autoscale_re_basis()).
+#'
 #' @noRd
 reparam_basis <- function(frame, pn,
                           cells = getOption("frmtmb.unit_ls_cells", 5e6),
                           est = NULL, drop = integer(0),
-                          min_kappa = sqrt(se_reparam_kappa), mo = FALSE) {
+                          min_kappa = sqrt(se_reparam_kappa), mo = FALSE,
+                          recov = TRUE) {
   np <- length(pn)
   M <- diag(1, np)
   Mi <- diag(1, np)
@@ -160,6 +165,20 @@ reparam_basis <- function(frame, pn,
     covered <- c(covered, pos)
     blocks[[length(blocks) + 1L]] <- list(pos = pos, kind = "design",
                                           key = keys[li])
+  }
+  # a random slope near its intercept's span: the block's covariance in
+  # the centered coordinates (autoscale_re_basis())
+  rb <- if (recov && length(est[["theta"]])) {
+    tryCatch(autoscale_re_basis(frame, pn, est[["theta"]]),
+             error = keep_missing(list()))
+  }
+  for (b in rb) {
+    if (anyNA(b$pos) || length(intersect(b$pos, c(covered, drop)))) next
+    M[b$pos, b$pos] <- b$M
+    if (!is.null(Mi)) Mi[b$pos, b$pos] <- b$Mi
+    covered <- c(covered, b$pos)
+    blocks[[length(blocks) + 1L]] <- list(pos = b$pos, kind = "recov",
+                                          key = NA_character_)
   }
   if (length(covered)) {
     structure(M, pos = sort(unique(covered)), lin_pos = sort(lin), inv = Mi,
@@ -544,8 +563,8 @@ joint_root_rows <- function(Q, K) {
 #' sparse in the whitened coordinates (jcs_joint_cov()).
 #'
 #' @noRd
-joint_cov_whole <- function(fit, Q = sdr_of(fit)$jointPrecision) {
-  root <- tryCatch(sdr_of(fit)$joint_root, error = keep_missing(NULL))
+joint_cov_whole <- function(fit, Q = joint_precision(fit)) {
+  root <- tryCatch(sdr_joint_of(fit)$joint_root, error = keep_missing(NULL))
   if (!is.null(root) && nrow(root) == nrow(Q)) {
     if (length(attr(root, "rows"))) {
       sp <- jcs_joint_cov(fit, white = TRUE, whole = TRUE)
@@ -797,7 +816,13 @@ se_reparam_cov <- function(fit, H, p, free = seq_len(NROW(H)),
   if (!all(D > 0)) return(NULL)
   e <- eigen(Hf / outer(D, D), symmetric = TRUE)
   big <- max(abs(e$values))
-  weak <- which(e$values <= big / se_reparam_kappa)
+  # a covariance block ill-conditioned in the user's parameterization
+  # (outer_re_basis()) is taken from where tier 3 would read it: a year's
+  # sds at 2.3e-7 of the largest curvature were called flat there, with
+  # every curvature along the centered coordinates within a factor of 5
+  rec <- !is.null(tryCatch(outer_re_basis(fit), error = keep_missing(NULL)))
+  weak <- which(e$values <= big * if (rec) se_ridge_screen else
+    1 / se_reparam_kappa)
   if (!length(weak)) return(NULL)
   # a removed parameter inside a design leaves the rest of it in the
   # design's coordinates
@@ -815,7 +840,9 @@ se_reparam_cov <- function(fit, H, p, free = seq_len(NROW(H)),
   if (length(out)) M <- reparam_cols(M, free)
   saved <- obj_state_save(fit$obj)
   on.exit(obj_state_restore(fit$obj, saved), add = TRUE)
-  h <- reparam_hessian_refined(fit$obj, p, M)
+  # a covariance block far out is differenced along its exact map
+  h <- outer_re_hessian(fit, p, free, M) %||%
+    reparam_hessian_refined(fit$obj, p, M)
   if (is.null(h)) return(NULL)
   # differences that are not symmetric are not a Hessian: a step along
   # a Jacobian's column that moves a nonlinear parameter too far gave
@@ -842,7 +869,8 @@ se_reparam_cov <- function(fit, H, p, free = seq_len(NROW(H)),
   R <- tryCatch(chol(h$H), error = keep_missing(NULL))
   if (is.null(R)) return(NULL)
   root <- M %*% backsolve(R, diag(k))
-  g <- tryCatch(se_quiet(as.numeric(fit$obj$gr(p))), error = keep_missing(NULL))
+  g <- tryCatch(se_quiet(as.numeric(fit_outer_gr(fit, p))),
+                error = keep_missing(NULL))
   if (length(g) != np || !all(is.finite(g))) return(NULL)
   # what a Newton step over `free` gains: g' V g / 2, through the factor
   gain <- sum(crossprod(root, g)^2) / 2
@@ -1073,7 +1101,7 @@ se_product_kappa <- 1e12
 cov_products_lossy <- function(fit) {
   sdr <- tryCatch(sdr_of(fit), error = keep_missing(NULL))
   root <- sdr$cov_fixed_root %||% sdr$joint_root
-  isTRUE(attr(root, "lossy"))
+  isTRUE(root_lossy(fit, root))
 }
 
 #' Say once per fit and call (`what`), at a call that hands out the
