@@ -62,6 +62,7 @@ Suggests:
     metafor,
     mice,
     minqa,
+    mitml,
     mvtnorm,
     nloptr,
     nnet,

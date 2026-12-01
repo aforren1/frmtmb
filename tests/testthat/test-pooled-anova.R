@@ -30,6 +30,8 @@ make_imps <- function(d, var, m, seed) {
 
 test_that("D1 and D2 match mice on a poisson GLM", {
   skip_if_not_installed("mice")
+  # mice 3.20.0 moved mitml to Suggests, but D1() and D2() still call it
+  skip_if_not_installed("mitml")
   set.seed(9)
   n <- 200
   dp <- data.frame(x = rnorm(n), z = rnorm(n))
