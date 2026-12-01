@@ -26,13 +26,16 @@ test_that("accessors match lme4 conventions on sleepstudy", {
   # conventional coef: fixef broadcast + conditional modes, per level
   cc <- coef(fit)
   rc <- coef(ref)$Subject
-  expect_equal(dim(cc$Subject), dim(rc))
-  expect_lt(max(abs(as.matrix(cc$Subject) - as.matrix(rc))), 0.5)
+  # brms's levels x statistics x coefficients; lme4's levels x
+  # coefficients is its Estimate slice
+  ce <- re_est(cc$Subject)
+  expect_equal(dim(ce), dim(rc))
+  expect_lt(max(abs(ce - as.matrix(rc))), 0.5)
   expect_equal(rownames(cc$Subject), rownames(rc))
   # coef = fixef + ranef exactly, within our own fit
-  expect_equal(cc$Subject$Days,
-               unname(fixef_by_dpar(fit)$mu["Days"] + ranef(fit)[[1]][,
-                                                                      "Days"]),
+  expect_equal(unname(ce[, "Days"]),
+               unname(fixef_by_dpar(fit)$mu["Days"] +
+                        ranef(fit)[[1]][, "Estimate", "Days"]),
                tolerance = 1e-10)
 })
 
@@ -57,9 +60,10 @@ test_that("two terms on one factor share a coef frame", {
   fit <- frm(bf(y ~ x + (1 | g) + (0 + x | g)) + poisson(), data = dd)
   cc <- coef(fit)
   expect_named(cc, "g")
-  expect_equal(colnames(cc$g), c("Intercept", "x"))
-  expect_equal(cc$g$x,
-               unname(fixef_by_dpar(fit)$mu["x"] + ranef(fit)$g[, "x"]),
+  expect_equal(dimnames(cc$g)[[3]], c("Intercept", "x"))
+  expect_equal(unname(cc$g[, "Estimate", "x"]),
+               unname(fixef_by_dpar(fit)$mu["x"] +
+                        ranef(fit)$g[, "Estimate", "x"]),
                tolerance = 1e-10)
 })
 

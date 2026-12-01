@@ -55,7 +55,9 @@ test_that("r_, b_ and sigma columns hold what the model reads there", {
   for (i in c(1L, 25L, 50L)) {
     sh <- frmtmb.sample:::draws_fit_at(ds, i, idx)
     # the ML accessors read the estimate vector by position
-    M <- unclass(ranef(sh))[[1L]]
+    A <- unclass(ranef(sh))[[1L]]
+    M <- matrix(A[, "Estimate", ], dim(A)[1L],
+                dimnames = list(dimnames(A)[[1L]], dimnames(A)[[3L]]))
     cn <- gsub("[()]", "", colnames(M))
     for (lv in rownames(M)) {
       for (k in seq_along(cn)) {
@@ -129,7 +131,9 @@ test_that("ranef() and coef() compute a reduced-rank block per draw", {
   idx <- frmtmb.sample:::draws_par_index(fit)
   for (i in c(1L, 50L)) {
     sh <- frmtmb.sample:::draws_fit_at(ds, i, idx)
-    M <- unclass(ranef(sh))[[1L]]
+    A <- unclass(ranef(sh))[[1L]]
+    M <- matrix(A[, "Estimate", ], dim(A)[1L],
+                dimnames = list(dimnames(A)[[1L]], dimnames(A)[[3L]]))
     colnames(M) <- gsub("[()]", "", colnames(M))
     bp_rel(re[i, rownames(M), colnames(M)], M)
   }

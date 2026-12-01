@@ -46,7 +46,7 @@ test_that("nonlinear mixed model matches a hand-rolled reference", {
 
   # nlpar random effects show up in ranef and VarCorr
   expect_length(varcorr_matrices(fit), 1)
-  expect_identical(dim(ranef(fit)[[1]]), c(as.integer(n_g), 1L))
+  expect_identical(dim(ranef(fit)[[1]]), c(as.integer(n_g), 4L, 1L))
 })
 
 test_that("nl prediction and post-processing", {

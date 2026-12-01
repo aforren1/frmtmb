@@ -28,7 +28,7 @@
 #                       (gr(cov =), gr(prec =), car(), spde()): no
 #                       unseen-level law, one unit for the sandwich, no
 #                       per-group integral
-#   expand              list(apply, jacobian, condsd) for a block whose
+#   expand              list(apply, jacobian) for a block whose
 #                       coefficients are a fixed linear map of `b`
 #                       (esicar); active on a block with `expands = TRUE`
 #   term                the predictor special that builds the block, for

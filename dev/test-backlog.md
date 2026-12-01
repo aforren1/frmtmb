@@ -4884,6 +4884,644 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed at the 0.85.0 release (2026-11-30)
+
+### From lane cumse
+
+Record: `dev/cumse-findings.md`.
+
+- **HIGH. summary() of a REML fit on a whitened design gave the
+  coefficients the standard errors of the whitened coordinates where the
+  joint precision did not factor.** sdr_unwhiten() replaces
+  `diag.cov.random`'s `beta` entries only where its `chol()` succeeds; on
+  the `(1 + x1 | g)` fit of `dev/reviews/sparsese-short-vcovneg.R`
+  (seed 2, correlation lost at its boundary) it failed, and summary()
+  read x1's standard error as 0.029 (z value 4752) where vcov() and GLS
+  at the estimates give 372 (`dev/cumse-corfixed.R`). Silent wrong value,
+  pre-existing.
+  CLOSED in the round of 2026-11-22 (lane cumse): summary() reads the joint covariance vcov() reads there (par_se_beta_joint()).
+- **LOW. A group sd lost as "nonfinite" at its zero boundary keeps
+  predict() at the estimates.** The cumulative REML fit of item 4915
+  runs its log sd to -354.9, where the Hessian row is NaN, so the loss
+  reads "nonfinite" and not "boundary". predict() draws only where every
+  loss is a boundary, so it draws at the estimates with its warning,
+  where the repaired covariance holds the sd at 0 as for a boundary
+  (`dev/cumse-readers.R`). Loud, not wrong. Deciding it is the
+  standard-error check's classification, not a reader's.
+- **LOW. A REML or profile fit whose repair fails keeps the old
+  readers.** joint_cov_whole() takes the repaired covariance only where
+  get_joint_cov() repaired it; where joint_cov_repair() returns NULL
+  (its inner block does not invert in natural coordinates, or the
+  positions do not line up), vcov() and the draws read the inverse of
+  the joint precision as before, while the warning now promises the
+  coefficients' standard errors. Not constructed.
+- **HIGH. A REML fit that keeps a weak outer direction reads the
+  Hessian's noise as its curvature: coefficient SEs up to 0.96 relative
+  off, fitted() 0.14, in silence.** The cumulative REML fit of
+  `yc ~ x1 + ... + x7 + (1 | g)` of the review of lane cumse (F1),
+  seed 1, covariate moved by `k * 2e-15` of itself: draws k = 2 and 7
+  lose nothing, and summary() gives the coefficients standard errors
+  0.8497 and 0.9563 relative off the RTMB reference's marginal ones and
+  fitted() 0.1354 and 0.1393, on 0.84.0 and the lane alike
+  (`dev/cumse-f1draws.R <base|lane> 1`). The first threshold's curvature
+  is 1.31e-9 in the reference and in the package's own objective by
+  second differences at steps of 64 to 4096 (`dev/cumse-f2curv.R`); the
+  fit-time Hessian reads it as noise (-3.75e-7 at seed 1, -1.7e-8 at
+  seed 8, `dev/cumse-f2hess.R`), and where the noise lands positive the
+  check keeps it. Fix in se_tier3(): re-measure, by the objective, a
+  kept direction whose eigenvalue is within the Hessian's noise of 0.
+  CLOSED in the round of 2026-11-22 (lane cumse): se_axis_remeasure() measures the row by the objective; 20 of 20 draws lose nothing, coefficients within 2.9e-3 of the reference.
+- **MEDIUM. The standard-error check loses a direction whose curvature
+  the objective measures.** On the same design seeds 1 to 8 lose the
+  first threshold ("flat" or "concave"), where the objective's second
+  differences along it are quadratic and positive (1.3069e-9, 1.6756e-9,
+  1.6944e-9 at seeds 1 to 3, against the reference's eigenvalues
+  1.310e-9, 1.675e-9, 1.68e-9). The readers now put that curvature back
+  for estimable predictions (joint_cov_marginal()), but the threshold
+  and the coefficients stay NaN, where the reference's marginal SEs are
+  finite (x1 134940 at seed 1, 0.97 of the ML fit's). Confirming such a
+  direction in se_tier3() before it is lost would give them.
+  CLOSED in the round of 2026-11-22 (lane cumse): se_axis_remeasure() measures the unresolved row by the objective; seeds 1 to 8 lose nothing, coefficients 0.999 to 1.000 of the reference.
+- **LOW. joint_cov_inverse() keeps the dense joint covariance on the fit
+  (review of lane cumse, F4).** The memo is sound
+  (`dev/reviews/cumse-review-memo.R`: update(), a swapped sdreport,
+  readRDS() and a changed limit all read the right matrix), but it
+  stores `V`: a saved gaussian REML fit with 607 joint parameters is
+  1134 KB after vcov() against 656 KB on 0.84.0, and at 3510 joint
+  parameters that is about 98 MB in memory and in every saveRDS(). Keep
+  `root` and form blocks on demand, or say so in `?vcov.frmtmb_fit`.
+- **LOW. A REML fit stopped short with every outer parameter lost gives
+  fitted() NaN in every entry with no warning from fitted() (review of
+  lane cumse, F5).** `dev/reviews/cumse-review-routes.R <arm> c5 1:6`,
+  seeds 1 and 4: code 9, lost [theta_1, tau_raw_1, tau_raw_2 "nocurv"],
+  no `cov_fixed_prop`, so no repair and no `jc`: 900 of 900 NaN on 0.84.0
+  and the lane alike, and only the fit's convergence warning. Pre-existing.
+- **LOW. A prediction through one of two aliased group terms keeps a
+  finite SE (short check of lane cumse, S2).**
+  `dev/reviews/cumse-short-alias.R`: `y ~ x + (1 | g) + (1 | g2)` with g2
+  a relabeled copy of g, so only sd_g^2 + sd_g2^2 is identified. At seed
+  2 both log sds are lost "flat", and fitted(re_formula = ~ (1 | g))
+  gives a finite SE of 0.31, on 0.84.0 and the lane alike, for a split
+  the data do not identify: the group effects are held at their modes,
+  as on an ML fit, so no row that reads them is asked. At seeds 1 and 3
+  nothing is lost and the same SE reads 112.9 and 1044.8. Pre-existing.
+- **MEDIUM. se_axis_remeasure() cannot ask a fit with one outer
+  parameter, or one whose noise matrix is NULL (re-review of lane
+  cumse, R1).** Loud: NaN with a warning, where 0.84.0 gave held SEs
+  5e-5 to 0.30 of the marginal in silence. A cumulative REML of x..x^7,
+  no intercept, x in [1, 2], two categories, no group term
+  (`dev/reviews/cumse-rr-small.R <arm> 2 0 <seeds> <ks>`,
+  `cumse-rr-small-*-K2g0.txt`): the threshold is the only outer
+  parameter, so `E` is 1 x 1 and 0, `ne > 0` fails, and tau_raw_1 is
+  lost "flat" on 32 of 32 draws (seeds 1 to 5) with the coefficients
+  NaN, where the reference's curvature is 1.32e-9 to 1.65e-9. The same
+  where sdr_rescue_hessian() passes `E = NULL` (it passes `E` only for
+  the cached Hessian). Gate change: a noise estimate that needs no
+  off-diagonal entry, such as the difference between the Hessian's
+  diagonal at two steps.
+- **MEDIUM. se_axis_rel measures a row's noise against the largest
+  diagonal, not against the row (re-review of lane cumse, R2).** Loud:
+  NaN with a warning, where 0.84.0 held SEs 0.087 to 0.22 of the
+  marginal. The same design with two categories and `(1 | g)`
+  (`cumse-rr-small.R <arm> 2 1`, `dev/reviews/cumse-rr-why.R`,
+  `cumse-rr-why-K2g1-s2k1.txt`): at seed 2 the largest diagonal is
+  theta's, 2.77e-2, so a threshold row with noise 5.1e-8 is 1.8e-6 of
+  it and not asked, though its diagonal is 3 times its noise. Over 20
+  ulp draws 12 lose the threshold and 8 are measured within 0.05
+  percent of the marginal, so rounding decides (k = 8 is a diagonal 161
+  times its noise, outside se_axis_mult, so not every loss is this
+  gate's). Gate change: judge the row's precision against its own scale
+  or against the other rows' noise.
+- **MEDIUM. se_axis_remeasure()'s whole-vector agreement rejects a good
+  diagonal on a cross term (re-review of lane cumse, R3).** Loud: NaN
+  with a warning, where 0.84.0 held SEs 0.15 to 0.45 of the marginal.
+  Three categories, no group term, seed 3 (`cumse-rr-small.R <arm> 3
+  0`): the diagonal measures within 3.1e-5 of the objective and 9.8e-5
+  of the half step, but the largest entry of the row is a cross term
+  that reads -1.787e-8 and -1.808e-8, so max(abs(w - w2)) / max(abs(w))
+  is 0.0116, above se_axis_agree (0.01), and the row is left: tau_raw_1
+  lost on 4 of 4 draws. Gate change: judge each cross term on its own
+  scale (sqrt(H_ii H_jj)), or keep the measured diagonal with the old
+  cross term where only a cross term disagrees.
+- **LOW. se_axis_remeasure()'s checks prove that two secants agree, not
+  that either is the curvature at the estimate (re-review of lane
+  cumse, R4).** On a mock objective `C x^2 / 2 - A (1 - cos(kappa x))`
+  whose probe steps 4096 and 2048 land on whole periods, every check
+  passes and the rule returns 3e-9 where the curvature at the estimate
+  is 1.5e-9 (`dev/reviews/cumse-rr-secant.R`); a `C x^2 / 2 + D x^4`
+  term is rejected at every D tried. Not built on a real model.
+  Documented in the function's comment.
+- **LOW, possibly silent, not constructed. par_est_se()'s muffle of
+  "NaNs produced" keys on `cov_fixed_prop`, not on the NaN being
+  replaced (re-review of lane cumse, R5).** par_se_beta_joint()
+  replaces the coefficients' SEs only where joint_cov_held() holds;
+  where joint_cov_repair() returns NULL (a natural `Qrr` that does not
+  invert, a size mismatch) a NaN coefficient SE would show in summary()
+  with nothing lost and no warning (`dev/reviews/cumse-rr-muffle.R`:
+  on the F1 design sdreport()'s own SEs have 6 of 7 `beta` NaN, all
+  replaced). Fix: warn once after par_se_beta_joint() if a shown SE is
+  still NaN with nothing lost.
+- **LOW. diagnose() prints "Hessian positive definite: FALSE" beside
+  finite SEs on a fit whose row the check measured again (re-review of
+  lane cumse, R6).** It reads sdreport()'s `pdHess` of the Hessian before
+  the measurement (`cumse-rr-muffle.txt`). Report the measured Hessian,
+  or say the row was measured.
+
+### From lane slopecenter
+
+Record: `dev/slopecenter-findings.md`.
+
+- **MEDIUM. Fits at the maximum on a slope far from zero still warn
+  where the correlation is far out in the column's units** (replaces
+  the counts of item 5045). After centering and the Hessian in the
+  centered coordinates, and with the fit reported at the pre-fit's
+  mapped optimum (route (b) of the review's F3, the user's decision of
+  2026-11-24; `autoscale_route_b()`), 11 of 1200 grid fits the ratio
+  rule engages (`dev/slopecenter-calib.R`, `-calib2.R`; 15 with the
+  centered Hessian alone) and 13 of 220 out-of-sample fits
+  (`dev/slopecenter-oos.R`; 19 alone) at the maximum still warn:
+  "false convergence (8)" with a "Large maximum absolute gradient" or
+  lost standard errors. Per design: `trt * year` 2 of 10 (5 alone; the
+  review's own seeds 501 to 508 gave 4 of 8 before route (b),
+  `dev/reviews/slopecenter-review-oos.R`), `grby3` 2 of 10, `gr(by =)`
+  2 of 10, nested 2 of 10. Route (b) applies only where the pre-fit
+  reached an interior maximum (autoscale_fit_sound()) and the model has
+  no prior or bound (under ML, REML or `profile`). Priors keep the
+  present route's stops: on `y ~ x + (1 + x | g)` with x = 2000 + s z,
+  a tight `student_t(3, 0, sig)` on the slope's sd at s <= 3 and a `b`
+  prior at s <= 0.3 stop "false convergence (8)" 7e-4 to 1.5 below the
+  twin in log-likelihood, every one warned
+  (`dev/reviews/slopecenter-rr3-acc.R` part B; third re-review of lane
+  slopecenter, G4), because route (b) cannot run under a prior: the
+  prior acts on the pre-fit's coordinates. The fits left are those whose pre-fit
+  autoscale_fit_sound() does not call an interior maximum (code 7 or
+  a singular curvature: the pre-fit stopped at code 7 or 1 on 9 of the
+  11 engaged ones and at code 0 with a curvature it does not call sound on 2,
+  `dev/slopecenter-rbdbg.R`, logs `rb-left2.log` and the trace of
+  fac_year 1, grby_year 3 and nested_year 1), and the 2 fits
+  of designs the default does not engage. So route (b) does not reach
+  the noisy fits it was built for: in the re-review's own sample
+  (`dev/reviews/slopecenter-rr-oos.R`, 56 fits at the maximum) the
+  fits that warn went from 6 to 4, and none of the 4 (`us3` 501,
+  nested 503, `trt * year` 503 and 505) took route (b); their pre-fits
+  are the ones autoscale_fit_sound() refuses, with objective noise of
+  5e-5 to 1.1e-4 against 4.9e-10 to 5.0e-8 on the 51 that took it. The
+  cause measured on the present route: the `us()` density in the
+  user's parameterization forms Sigma and factorizes it, which loses
+  digits near a singular Sigma; along each centered theta coordinate
+  the objective minus its quadratic fit is 5e-5 to 1.1e-4 on the
+  user's tape against 3e-10 on the centered twin's
+  (`dev/reviews/slopecenter-review-noise.R`, fac 505 and us3 501), and
+  route (b) measured 1e-8 to 1.2e-3 at its own points. Not built: the
+  boundary case of route (b) (the pre-fit's curvature with a variance
+  held, as tier 3 holds one), and a density through the triangular
+  factor (`dev/slopecenter-dbg7.R`: 11 of 24 warnings removed on 12
+  fits, 5 fits 9.7e-5 to 1.3e-3 lower, one "NaNs produced").
+- **LOW (pre-existing). A random slope proportional to its intercept on
+  a year column warns instead of the boundary message.** x = 2000 + 3 z,
+  y = 0.5 + b0 + 0.5 b0 z + ..., `dev/slopecenter-bnd.R` seeds 1 and 3
+  to 5: the centered twin gives the boundary message; the default warns
+  "false convergence (8)" and "Large maximum absolute gradient", on
+  0.84.0 and after this lane alike (after, its log-likelihood is above
+  the twin's on all four).
+- **LOW (pre-existing). A slope column just under the ratio threshold
+  stops short with no warning.** The review's `outlier_dose` (5 + 0.1 z
+  with 3 rows at 50, ratio 1.57) and `year_zero30` (a year with 30
+  percent of rows 0, ratio 1.82): 2 of 10 short by 0.055 and 0.031, both
+  silent, and 1 of 10 by 0.374, warned, under the default, which does
+  not engage; `autoscale = TRUE` reaches the maximum on 2 of the 3
+  (`dev/slopecenter-oos.R`).
+  Under `autoscale = FALSE` such fits now warn more often, not less:
+  over the grids and the out-of-sample designs, 159 short F fits that
+  were silent on 0.84.0 now warn and none lost its warning
+  (`dev/slopecenter-fsil.R`). Still silent: 38 of 152 out of sample
+  and 180 of 389 on the grids; review of lane slopecenter F4 (nested
+  seed 506, 0.389 short) now warns "stopped short".
+- **LOW. The joint covariance of a far-out slope is read in the
+  model's units above the dense factor's limit and on a repaired
+  covariance.** The joint precision is taken on the centered tape and
+  mapped exactly (re-review of lane slopecenter, R1), but
+  `joint_cov_whole()` above `joint_root_limit()` and
+  `joint_cov_repair()` (with `cov_fixed_prop`) invert it, or its inner
+  block, in the model's units. With `joint_root_max = 10`, fitted()
+  SEs on `x = 2000 + s z` were 2.4e-3 off at s = 0.03 and 5.8e-2 at
+  0.01 (`dev/slopecenter-r1meas.R`); a probe of that inverse on the
+  fit's own rows (`joint_reader_check()`) makes those readers warn
+  (`frmtmb_joint_lossy`) above 1e-5 of a variance. The exact route is
+  `V = K Qc^-1 K'` from `sdr$joint_center`, as
+  `interop_joint_centered()` forms it. Under importance sampling or a
+  prior on an integrated coefficient there is no centered tape and the
+  readers warn unmeasured (REML, `profile` and bounds have the tape since
+  fix round 4).
+- **LOW. Under `autoscale = FALSE` a year slope's fitted() SEs can be
+  off with no warning at the user's optimum.** `y ~ x + (1 + x | g)`,
+  x = 2000 + z, seed 11 (`dev/slopecenter-r1meas.R`, arm FALSE): 1.6e-2
+  from the twin's, fit 1.1e-8 above it, the same with and without the
+  centered joint precision; the outer Hessian at a point in the noise
+  of the user's objective. Route (b) does not run there.
+  CLOSED (lane slopecenter, fix round 3): the outer Hessian is the
+  centered tape's at the fit's estimates mapped; within 1e-3 of the
+  twin's in `test-slope-center.R`, 1.6e-2 with the user tape's.
+
+### From lane parity3
+
+- **MEDIUM. `skew_normal()` with a latent `ar(t, g)` residual and no
+  `se()`, or with `cov = TRUE`, is not checked against its exact
+  marginal.** The round refused the `se()` with `cov = FALSE` case,
+  whose Laplace fit was 5.40 nats above the exact marginal at its own
+  optimum, with the slope 2.6 SE from the exact maximum
+  (dev/parity3-findings.md, item 7075). The two neighbors still fit and
+  still warn (Laplace bias, shifts 273 and 29 on test-autocor-se-mi.R's
+  data). The grid recursion of dev/parity3-skew-grid.R measures them
+  exactly; for cov = TRUE the latent is not a chain and needs another
+  quadrature.
+- **LOW. The Laplace-bias warning of a latent residual reports a shift
+  that the residual's parameters do not make.** On the 7075 case it
+  said "moves log(sderr) or ar[1] by 354"; at the exact maximum the two
+  moved by -0.068 and +0.039, and the bias was in the coefficients and
+  sigma. The 354 is `V grad(C)` read through the variance of a flat
+  alpha (224.7). The verdict "biased" was right; the number and the
+  named parameters were not (`latres_shift_tk()`).
+- **LOW. `ranef()` and `coef()` of a fit now form the joint covariance
+  on every call** (for `Est.Error`), where `ranef()` read nothing but
+  the modes unless `condVar = TRUE`. The cost on a group of many
+  thousand levels is not measured; the rows go through `jc_rowvar()` in
+  chunks of 256, but `get_joint_cov()` is dense outside the latent and
+  whitened-REML routes.
+  CLOSED in the round of 2026-11-22 (lane parity3, fix round 1): sdreport()'s variances of the modes plus one sparse solve per coefficient; 10000 levels 0.63 s and 240 MB, 50000 levels 3.9 s and 312 MB; nothing left in the fit's cache (dev/parity3-findings.md).
+- **MEDIUM. test-curve-gratia.R fails against gratia 0.12.1**, which the
+  library restore of 2026-11-29 installed (the 2026-09-28 manifest has
+  0.11.2): "the max-deviation simulation is gratia's, on gratia's own
+  inputs" gives `abs(mine$crit - theirs)` 0.23 against `3 * mine$mcse`
+  0.01, on rellib-r23 and on the lane build alike
+  (dev/parity3-findings.md, fix round 3). Either gratia changed its
+  simulation or the test reads an internal that moved; not diagnosed.
+  CLOSED in the round of 2026-11-22 (lane gratia): gratia 0.12.1 changed `confint(type = "simultaneous")` by design (the whole predictor at the column means, divided by its own SE); test-curve-gratia.R compares against that construction, frm_curve() unchanged, Suggests gratia (>= 0.12.1) (dev/gratia-findings.md).
+
+### From lane smoothsd
+
+- **HIGH. `se_sd_scale()` gives a block in a distributional parameter's
+  predictor the response's residual sd as its scale.** It finds the
+  block's response and returns the median of that response's `sigma`,
+  whatever predictor the block is in. A smooth or a group term in
+  `sigma`'s own predictor is on the log link, where y's units do not
+  reach it: on `bf(y ~ s(x1), sigma ~ s(x2))` (dev/smoothsd-f11.R) it
+  reads 4.2 to 5.3, and 100 times that at y * 100. `sd_up_start()`,
+  `se_sd_gain_up()` and the first build of `smooth_sd_refit()` place
+  their near-zero line and their grid on it, so the line moves with y's
+  units: at y * 100 (line 1.5) the refit skipped the stops of item 5923
+  and seeds 5, 8 and 14 stayed 0.53, 0.14 and 0.59 short, in silence;
+  at y * 10 seed 8 (dev/reviews/2026-11-24-smoothsd.md, finding 1).
+  CLOSED in the round of 2026-11-22 (lane smoothsd, fix round 1): the
+  scale is the residual sd only for a term in a location predictor on
+  the identity link, else 1; the refit asks every smooth sd
+  (dev/smoothsd-findings.md, "Fix round 1").
+- **LOW. A kept run of `sd_up_escape()` skips the end checks the first
+  optimum got.** Its kept path in `fit_assembled()` assigns `fit$opt`
+  without `check_map_unbounded()` and `nonfinite_not_converged()`, which
+  `quad_sd_up_escape()`'s kept path and `smooth_sd_refit()`'s run
+  again. `optimize_obj()` can return `open_local` or an `open_end_stop`
+  from `open_end_rescue()`, and a kept run with either would lose its
+  warning. Not constructed: it needs a prior with an infinite-density
+  bound beside a variance component whose sd stops near zero
+  (dev/reviews/2026-11-24-smoothsd.md, finding 4).
+- **MEDIUM. test-curve-gratia.R fails against gratia 0.12.1.** "the
+  max-deviation simulation is gratia's, on gratia's own inputs": `abs(
+  mine$crit - theirs)` 0.23 against `3 * mine$mcse` 0.01, on rellib-r23
+  and on lane smoothsd's build alike, one file per process
+  (dev/smoothsd-findings.md, "Fix round 2"). It passed 13 of 13 before
+  the user library was restored on 2026-11-29 with CRAN binaries, which
+  brought gratia 0.12.1 (packaged 2026-11-23); its NEWS changes the
+  simultaneous bands (a "tube" method, bands for positive-semidefinite
+  covariances). Whether gratia's critical value moved by design or the
+  test's construction no longer matches gratia's was not measured.
+  CLOSED in the round of 2026-11-22 (lane gratia): gratia 0.12.1 changed `confint(type = "simultaneous")` by design (the whole predictor at the column means, divided by its own SE); test-curve-gratia.R compares against that construction, frm_curve() unchanged, Suggests gratia (>= 0.12.1) (dev/gratia-findings.md).
+
+### From lane aldglobal
+
+- **MEDIUM. asym_laplace() with `quantile ~ z` has several local maxima
+  and no global search.** The rest of the HIGH item of the 0.84.0
+  release. On `dev/aldglobal-multistart.R lane E 1:40` 17 of 40 fits
+  are below a 27-start multi-start maximum, by up to 1.885 (seed 18),
+  every one warned `frmtmb_ald_local` with code 1. A bound inside a
+  bounded box of the quantile's coefficients exists (S concave in the
+  vector of quantiles, linear sandwiches of each `plogis()`, the log
+  term below its tangent plane), but the domain is unbounded and the
+  profile tends to finite limits along whole families of directions
+  (d0 to -Inf with d1 held, and the step limits of large d1); no
+  bound uniform over them was found (`dev/aldglobal-findings.md`,
+  "quantile ~ z: why no search").
+- **MEDIUM. The scale-model search of asym_laplace() is slow at large n
+  and in the bootstrap.** `dev/aldglobal-cost.R` (fix round 1): 6.0 to
+  6.9 s at 5000 rows with an estimated quantile (2,208 to 2,543 linear
+  programs), 0.14 to 0.19 s before the search; at 20000 rows it reaches
+  its work cap after 38 s and stays local
+  (`dev/reviews/aldglobal-review-cap.R`). The search runs in every
+  refit, so `frm_bootstrap()` of a 1000-row fit took 21.7 s for 20
+  replicates against 1 s before (`dev/reviews/aldglobal-review-elf.R`
+  part 3). Quantiles proved more than 1 log-likelihood below the best
+  already stop early; an exact close of the optimal basis's cell, or a
+  replicate proof warm from the original fit's bracket, would cut more.
+- **LOW. asym_laplace() with a bound on sigma and an estimated quantile
+  or a scale model stays local.** The searches profile sigma freely
+  (`exp(c) = S / W`); a box on it changes the profile to the clamped
+  sigma, whose bound in the quantile has no closed form here
+  (`dev/aldglobal-bound.R`: code 1, `frmtmb_ald_local`, at the
+  constrained local maximum).
+- **LOW. The quantile_elf() sawtooth check misses some stops.**
+  `dev/aldglobal-elfcount2.R lane` (fix round 1): 3 of 50 at smoothing
+  0.1, 1 of 50 at 0.25 and 1 of 50 at 0.5 still stop at code 0 with no
+  warning below a higher point of a re-optimized profile (offsets -3 to
+  8 and -1.25 to 1.25). The check reads the held line from -1 to 1 and
+  re-optimizes at -1, -0.5, 0.5 and 1 only where that line has a
+  valley, which kept its cost to 0.15 to 2.1 times the fit (it was 10
+  to 40 times). Even its highest point is not the integrated
+  likelihood's (0.74 log sd apart at smoothing 0.1,
+  `dev/aldglobal-elfre.R`); the fix is quadrature, not a search.
+- **LOW. The scale search's highest point can be one no fit in
+  doubles reaches.** `dev/reviews/aldglobal-short-heavy3.R`: on heavyE
+  seed 3 of `dev/reviews/aldglobal-review-scale.R` (z ~ t with 1.5 df)
+  the search's point, 0.291 above the fit, puts sigma near 3e-17 on its
+  two basis rows, below the rounding of their residuals, so it is real
+  in exact arithmetic only; the fit stays at its proved local maximum,
+  code 1, and the warning says so. (tinyE seed 3, filed with it in fix
+  round 1, has no maximum: its profile rises toward quantile 1, and the
+  fit now says that.)
+
+### From lane nlpole
+
+- **HIGH. A denominator affine in a monotone function of a coefficient
+  is not read, and the fit stops 609 to 3046 short in silence** (item
+  5244 reproduced). `a / (exp(b) - x)` on y = 1 / (2 - x) + N(0, 0.2),
+  400 rows of U(0.05, 4), seeds 1 to 3: with no rows within 0.3 of 2
+  the default stops 609.424, 648.161 and 657.841 below the profile
+  maximum at b = log 2; with every row, 2494.361, 3045.650 and 2582.554
+  below; code 0, no warning, no message, the same on 0.84.0
+  (`dev/nlpole-5244.R expb`). The walls are at b = log(x_i); the
+  restart reads only a denominator affine in the coefficient. The same
+  reading would take Hill with x of both signs, `EC50^3 + x^3` (walls at
+  EC50 = -x_i, 529 short, review of lane nlband, finding 10). A route:
+  test that the second differences over the first differences are one
+  ratio on every row (affine in one g(c)), read the walls in g, and
+  invert g only at the starts' points and the walls beside a run's end
+  (lane nlpole).
+- **MEDIUM (needs a user decision). On loose data the maximum is a pole
+  between two rows that fits the noise, and frm() does not reach it.**
+  The release review's loose design (n 50, 0.2 / (x - 1.3) + N(0, 1.5),
+  seeds 1 to 12): the default is 0 to 6.858 below the profile maximum
+  with no warning (11 short, 3 of them with no message either); the
+  maximum puts the pole between two adjacent rows (on seed
+  5, rows 0.002 apart at y -1.42 and 5.61, noise sd 1.5). The
+  jump starts do not run there (the jumps are noise). A start in every
+  gap (49) reaches the maximum on 12 of 12, at 6261 to 8262 evaluations
+  against 288 to 1475 for the default fit (`dev/nlpole-loose.R`). The
+  other side of the same policy: a row past the jump threshold IS
+  sought. Under `c + a / (x + b)` (gaussian) one row moved by 40 or 75
+  noise sd moves the fit to the maximum whose pole fits that row (a
+  near 0, standard error of a about 1e-4), 20 sd does not; with t2 noise,
+  1000 rows, 6 of 20 fits move (`dev/reviews/nlpole-review-false.R
+  outlier`, `nlpole-review-heavy.R`; review of lane nlpole, finding 2).
+  The question is one policy for both: search every gap of a small
+  design, warn when a kept gap fit's gain is carried by one or two rows,
+  or only document it, as `?frmtmb_control` (`nl_starts`) now does
+  (lane nlpole).
+  CLOSED in the round of 2026-11-22 (lane nlpole): user decision of
+  2026-11-24, no every-gap search (documented in `nl_starts`), and a kept
+  gap fit whose gain one or two rows carry warns
+  (`frmtmb_nl_pole_carried`).
+- **MEDIUM (was: needs a user decision). The carried warning comes on a weak
+  true pole that the data place loosely in a hole.** The data
+  0.2 / (x - 2) + N(0, 2), 60 rows with a hole around 2 (lane nlband's
+  loose-hole design, seeds 501 to 530): 12 of 21 kept gap fits warn
+  `frmtmb_nl_pole_carried` (`dev/reviews/nlpole-short-carried.R
+  loose`), and 4 of 7 of the lane's own loose set
+  (`dev/nlpole-carried.R many`); the gains are 0.03 to 1.9, at the
+  level of the noise, so leaving out one or two rows takes the lead
+  away. On 6 of the 12 the named row's wall borders the pole's gap and
+  the pole sits beside it (seeds 501, 508, 512, 514, 518, 530); on the
+  other 6 the named rows are 2 to 5 rows' walls from the pole (504,
+  506, 509, 511, 515, 517, `dev/nlpole-probe10.R`), so "puts the pole
+  where it fits that row" is wrong there. Fix round 2 asked the top
+  row's wall to border the pole's gap and warned on 4 of 21, but missed
+  t2 seed 11 (the row two walls away) and 7 of 7 fits on two adjacent
+  outliers. Asking for at most 2 walls between would leave 8 of 21 and
+  keep the warning on the 6 t2 and 7 two-row fits (the other one-row
+  fits not measured). The rule warns on 0 of 89 dense-pole fits, 0 of
+  12 poisson true poles, and on 28 of 28 one-row and two-row fits (lane
+  nlpole, fix round 3).
+  CLOSED in the round of 2026-11-22 (lane nlpole, fix round 4): user
+  decision of 2026-11-30, "keep, fix text". The rule stays, with no
+  distance cutoff: at a gain of 0.03 to 1.9 the choice between the two
+  starts is that fragile. The warning now says only what it measured
+  (leaving out the rows flips the choice), and that the pole fits a row
+  only for a row whose wall borders the pole's gap. The weak-pole case
+  and its counts (12 of 21 on this design) are in `?frmtmb_control`
+  (`nl_starts`) and NEWS.
+- **MEDIUM. The linear separation certificate ignores a prior.**
+  Pre-existing. `y ~ z`, bernoulli, y = 1 for z > 0, 100 rows,
+  `prior(normal(0, 2), class = "b")`, `set.seed(800 + s)`: the
+  penalized fit has a maximum, and seeds 1 and 3 of 1 to 3 warn
+  `frmtmb_separation` and drop both standard errors (slope 5.50 and
+  5.81, code 0); seed 2 keeps them (`dev/reviews/nlpole-review-sep.R`,
+  "SEP linear prior", both builds). The nonlinear certificate now reads
+  the penalized objective at the points it scales to; the linear one
+  (`sep_certificate()`) does not (review of lane nlpole, finding 1).
+- **LOW. A gap run whose end has a higher point toward a wall is
+  refused, though the gap may have a maximum beyond that point.**
+  `nl_wall_rises()` refuses an end with a point lower in the objective
+  toward a wall; that proves only that the end is not the gap's
+  maximum. A run that stopped short of an interior maximum would be
+  dropped. Not observed: no such end in 180 gaussian fits of the review
+  (`nlpole-review-wallscan.R`) nor on 16 fits of separated, near-wall
+  bounded and dense designs (`dev/nlpole-lowercount.R`). A continuation
+  from that point was built and taken out again for want of a case
+  (review of lane nlpole, finding 4; lane nlpole).
+- **LOW. In a dense gap of a large fit, an end level toward both walls
+  is not a proof of a supremum.** A level-both end goes to the refit, and
+  `nl_hole_se()` refuses it unless |f0| is above about 1.25e9 (d /
+  span)^2 (short check of lane nlpole, finding 3), about 5e3 in a dense
+  gap. Not seen failing: on four dense fits of 20000 rows (`a / (x + b)`,
+  pole amplitude 1 and 0.05, seeds 1 and 2, |f0| 28363 to 43210, the
+  ends 7e-5 to 5e-4 from their walls) every call of `nl_wall_rises()`
+  rose toward both walls and every fit reached the profile maximum
+  (`dev/nlpole-large.R`; lane nlpole).
+- **LOW. The carried check costs about three quarters of a kept gap
+  fit's time.** `nl_pole_carried()` refits both fits without the rows,
+  on doubles (`nl_rows_refit()`, nlminb over `eval_dpars()`, run again
+  from its own end), up to 4 refits: 0.06 to 0.72 s, median 0.22 s,
+  0.76 of the kept fit's time (90th percentile 0.86) on 105 kept gap
+  fits (`dev/nlpole-carried.R`); since the second short check it runs
+  on every kept gap fit (before: median 0.14 s, 0.57 of the time). A
+  refit on the tape would be cheaper. The refits also stop short where
+  the fit with the pole moves toward another row's wall (a near 0): on
+  4 of 12 outlier fits 12 to 84 below a refit with jittered starts,
+  nlminb at its iteration limit and then false convergence, so the run
+  from its own end gains less than 0.01. No warning turned on it, but
+  one verb did: on loose60 seed 517 both refits stopped short, 0.137
+  and 0.077 below the exact best of their pieces (both at the no-pole
+  limit), so the lead read -0.0475 and the text says "flips" where the
+  exact lead is +0.0007, "leaves open" (third short check of lane
+  nlpole, L2, `dev/reviews/nlpole-short3-exact.R`). The warning now says
+  "as far as the refits reached". A refit that reached the pieces' ends
+  would fix the verb (lane nlpole).
+- **LOW. Two poles in one body move one coefficient per run** (refiled
+  from the 0.84.0 item on hole starts). `a / ((x + b) * (x + c))`, y =
+  1 / ((x - 1)(x - 3)) + N(0, 0.2), holes at 1 and 3: 353.384, 395.587
+  and 392.716 short on seeds 1 to 3 with `frmtmb_nl_pole_start`, the
+  same on 0.84.0 (`dev/reviews/nlband-review-fits.R two`). A start with
+  each coefficient in a different gap would reach it (lane nlpole).
+- **LOW. Replicates measured with a small jitter start 4 losing runs**
+  (refiled from the 0.84.0 item on hole starts). 60 levels x 3, +-0.01:
+  2 holes on every draw, the fit unchanged, 1.47 to 1.58 times the
+  evaluations; unchanged in this round (lane nlpole).
+- **LOW. A squared denominator is read as affine when every row's value
+  is large.** The affine test of nl_pole_walls() compares the second
+  difference at a step of 1e-3 with 1e-8 of the largest first
+  difference over the rows (and, since this round, with 16 eps of each
+  row's value), so `(x + b)^2` passes it where every row has x above
+  about 2e4 (5e4 before this round); the walls it reads are then those
+  of the linearization, and the runs from them lose. Seen only by
+  construction (lane nlpole).
+- **LOW. A fit on the ridge to the linear limit beyond the band of
+  poles is not restarted past the other end, on 20 of 20 draws** (more
+  evidence for the 0.84.0 item on mm 22). Binomial `Vm * xp / (K + xp)`
+  with the pole beyond the data (logit p = -0.5 xp / (xp - 6), 200
+  rows of U(0.1, 5), seeds 9001 to 9020): the default ends at Vm 2e7 to
+  2e9 on the ridge, warned, 8.308 to 21.315 below a start beyond the
+  band (`dev/nlpole-5244.R past`) (lane nlpole).
+- **LOW. A runaway coefficient that stops at a bound gets no message.**
+  Pre-existing (rellib-r23 gives the same line). `a / (x + b)` on
+  bernoulli data separated at x = 2, with a flat prior and `ub = 200`
+  on `a` (about 50 times a start of 4), seed 2: the fit stops at a =
+  46.8, code 0, standard error 1.97e5, no warning; the penalized
+  log-likelihood is -0.918939 there and at every larger `a` read. The
+  points 10 to 1000 times `a` are outside the box, so the separation
+  certificate rightly does not say the coefficient runs without end,
+  but nothing says it runs to its bound (second short check of lane
+  nlpole, finding 5; `dev/reviews/nlpole-short2-sepcert.R`).
+
+### From lane quadanchor
+
+Lane record: `dev/quadanchor-findings.md`.
+
+- **MEDIUM. asym_laplace() with a random effect in mu cannot be fitted
+  with quadrature = TRUE** (refiled from item 5128 with the cause
+  measured; findings, section 5). The rule taped at the Laplace warm
+  start reads the exact marginal to 2e-4 with sane widths, and is not
+  finite once mu's coefficients move a few hundredths: the integrand
+  has a kink at each row. 9 of 10 fits of the g4 design break down,
+  now with class `frmtmb_quad_kinked` naming quantile_elf(). A fix
+  needs a rule whose nodes follow the kinks, or an optimizer that
+  re-anchors at every step (`dev/quadanchor-aldgrad.R`). Size L.
+- **LOW. A skew normal's run-off quadrature fit is about ten times
+  slower, and the gap grows with the rows** (findings, sections 4 and
+  fix rounds 1 to 3): median 28.1 s against 2.4 s over the 189 sweep
+  fits of the fix-round-3 build (53.9 s on fix round 2), max 71.2 s.
+  SYMSMALL's groups copied to 60, 120 and 240 rows took 17.7, 53.8 and
+  92.4 s against 2.0, 3.3 and 4.2 s on base, with about 40 rule tapes
+  each (`dev/reviews/quadanchor-short2-scale2.R`): the rules taped by
+  the escape's scores, the pullback, the hold and the fit-end probes
+  each cost in proportion to the rows. A skew-normal quadrature fit with
+  no escape pays about 1.8 times base for pnorm_log_tape()'s two clamps
+  (1.69 s against 0.96 s). Test times, base against lane:
+  test-quad-escape-record.R 5.6 s against 33.8 s, test-quad-anchor.R
+  19.4 s against 43.5 s, test-quadrature-defects.R 26.1 s against
+  35.0 s. Size M.
+- **LOW. Fits whose rule escape does not run can report a value 0.02
+  off, warned** (findings, fix round 3): over the 189 sweep fits of the
+  fix-round-3 build, 10 read 1e-3 to 0.023 off the exact value (5 of 63
+  on ALPHAX, against 1 of 63, 0.0064, on fix round 2), each warned
+  (convergence or settle classes). On ALPHAX the new density's
+  rounding moved quad_fit()'s cold-template candidate off the stall
+  (gradient 2.5e-3), so the escape on the rule does not run and the fit
+  settles from a candidate at alpha about 700 or 1e4. Size M.
+- **LOW. Near a wall the rule reads values up to 0.04 off and settles
+  where it is not stationary** (findings, section 7 and fix round 1):
+  15 of 189 fix-round sweep fits read 1e-3 to 0.039 off the exact
+  value, each warned. `quad_settle()`'s "two rules agree" branch calls
+  a round settled with code 0 while the rule's gradient there is above
+  `grad_tol`: SYMSMALL k = 12 (reference BLAS, alpha 56720) gained
+  1.81e-3 with the intercept moved 0.011, rule gradient 9.1e-3; WEAK k
+  = 3 (alpha 69220) gained 8.9e-4 (review of lane quadanchor, finding
+  1, `dev/reviews/quadanchor-review-cond.R`). Those fits now warn
+  `frmtmb_quad_runoff`; the branch is kept for the rule's calibration
+  noise it was built for. The rule's own error at a near-wall anchor;
+  continues item 5836. Size M.
+- **LOW. A restart whose whole run is past where rules tape keeps the
+  frozen rule's end** (findings, section 4): 1 of 189 sweep fits on the
+  build the review read (SYMSMALL k = 8, reference BLAS), 0 of 189 on
+  the fix-round build; warned `frmtmb_quad_unanchored`. Between two such
+  ends the frozen rule still decides. Size M.
+- **LOW. The probit link's logit_eta computes its shift twice**
+  (`R/links.R`, `-cap - eta` in both halves of the clamp): its
+  derivative differs from the plain difference of RTMB's logs by an ulp
+  on 4396 of 10000 points (`dev/quadanchor-pnorm2.R`, variant
+  "probit"), where one node gives 0 of 10000. Within the 9e-10 relative
+  its record allows; filed so a bitwise claim is not built on it.
+  Size S.
+
+### From the consolidation
+
+Record: `dev/round-20261122.md`.
+
+- **LOW. A retry start of the smooth-sd refit clamped to the stop reads
+  as a tie and sends the run up** (smoothsd short check 3,
+  `dev/reviews/2026-11-30-smoothsd-short3.md`). Fix as the check says:
+  skip a retry whose start equals the stop, and where `log(sc) - off` is
+  not below the stop, retry below the stop instead (`p[j] - off`).
+- **LOW. `nl_rows_beside()`'s `d > 0` also holds the common shift that
+  a fall of sigma gives every row** under a family with a scale
+  parameter (nlpole short check 5,
+  `dev/reviews/2026-11-30-nlpole-short5.md`). If it matters, compare
+  against the median row's `d`, with no new threshold.
+- **LOW. `tape_at()` tapes the quadrature rule again for a parameter
+  template it has taped before**: 12 of 32 tapes repeat, about a quarter
+  of a run-off fit (6.4 of 26.9 s; quadanchor short check 3,
+  `dev/reviews/2026-11-30-quadanchor-short3.md`). Caching the tape
+  object by template, as `score()` caches its values, needs an identity
+  check on the sweep first: the callers share the object's state.
+- **MEDIUM. Fits at the maximum on a slope far from zero still warn**
+  (11 of 1200 grid fits, 13 of 220 out of sample, after route (b)): the
+  user's open item since 2026-11-24, no objection. Lane slopecenter
+  filed it above, under "From lane slopecenter", with its numbers;
+  the pre-fit is unsound on 11 of the 13 out-of-sample fits, and the
+  other 2 are on designs the default does not engage.
+  The release review adds a design class its sample does not name: a
+  smooth whose sd is at 0 beside a year slope, `y ~ s(w) + x + (1 + x |
+  g)` with x = 2000 + 0.03 z: code 1 on 4 of 4, 3 of them with
+  `frmtmb_conv_code` / `frmtmb_conv_gradient`, logLik 7e-6 to 3e-5 above
+  the standardized twin's (`dev/reviews/2026-12-01-rel085.md`, merge step
+  3; `dev/reviews/rel085-review-probe.R`, part C).
+- **MEDIUM. `get_joint_cov()` on a fit with a centered random slope is
+  slow**: 32.6 s at 6006 joint parameters (3000 groups x 4 rows,
+  `y ~ x + (1 + x | g)`, x = 2000 + z), where the same design without
+  centering took 1.65 s, and `sdr_joint_of()` 2.5 to 3.3 s and 1.9 GB
+  (`dev/reviews/2026-12-01-rel085.md`, F1; `rel085-review-probe.R`, parts
+  D and G). The cost is not `get_joint_cov()`'s own: it is
+  `joint_reader_check()`, once per fit at the first `joint_precision()`
+  read, whose `joint_probe()` forms `A W A'` with up to 1000 in-sample
+  rows against the dense inverse `W` of all 6006 parameters (20.0 of
+  23.0 profiled s of a first emmeans() of 36.8 s; the second emmeans()
+  0.01 s; `dev/rel085-emm-prof.R`, log `dev/rel085-log/emm-prof.txt`).
+  emmeans() and in-sample fitted() reach it through `get_joint_cov()`.
+  ranef() and coef() of a centered fit no longer do (they read `Qc` on
+  the sparse route and skip the check, which is about readers that
+  invert the mapped `Q`). A probe on fewer rows, or only on the block a
+  reader reads, would cut it; it needs the false-negative rate of the
+  smaller probe measured first.
+- **LOW. The centered branch of `re_cov_ctx()` would factor the mapped
+  `Q` unchecked if `K` were missing**: where `joint_center$K` does not
+  have `Q`'s dimensions, `K` is NULL and the branch takes a Cholesky of
+  the mapped `Q` read straight from the sdreport, without
+  `joint_precision()`'s reader check. `sdr_centered_joint()` sets
+  `jointPrecision` with `K`'s dimensions, so no fit reaches it today.
+  Fix: read `joint_precision()` (with its check) when `K` is NULL
+  (`dev/reviews/2026-12-01-rel085-short.md`, L3). With it, fold in N1
+  of the second short check (`dev/reviews/2026-12-01-rel085-short2.md`):
+  `re_cov_ctx()` should return the route it took (or
+  `re_centered_exact()` also require that `Qc` factors), so that
+  `joint_lossy_warn()`'s message and the route cannot disagree.
+
 ## Filed at the 0.84.0 release (2026-11-16)
 
 ### From lane sparsese
@@ -4912,6 +5550,7 @@ none is a regression of this release.
   two routes cost the same), or keep it and memoize the dense `V` in
   joint_cov_whole(), which removes the 8 to 22 s per vcov() call without
   moving any fit to the other route. The default is not changed.
+  CLOSED in the round of 2026-11-22 (lane cumse): joint_cov_whole() memoized with its Q: vcov(), hypothesis() and predict() at 3510 took 7.0 to 14.3 s per call, now 0.00 to 0.72 s.
 - **HIGH. fitted() of a cumulative REML fit whose group sd is lost as
   "nonfinite" reports standard errors 113 to 141 times too high, with no
   warning from fitted().** `Rscript dev/sparsese-cumlost.R <base|lane> 2
@@ -4930,6 +5569,7 @@ none is a regression of this release.
   (`dev/reviews/sparsese-short.md` section 4,
   `dev/reviews/sparsese-short-cum.R`). Pre-existing; found while testing
   the sparse route.
+  CLOSED in the round of 2026-11-22 (lane cumse): every REML reader takes the repaired joint covariance (joint_cov_whole()); Est.Error max 0.1492, 1.2e-5 off the reference.
 - **LOW. TMB's whitened Hessian keeps a precision floor of the natural
   design** (review of lane sparsese, P1). The tape forms `T' (X'X) T`
   through the raw design (kappa 2e8), and its beta block differs from
@@ -4960,6 +5600,7 @@ none is a regression of this release.
   alike. Its theta diagonal (0.0183, 0.0178) is also not the
   `cov_fixed_prop` that summary() and the predictions read (0.242,
   0.046). Pre-existing.
+  CLOSED in the round of 2026-11-22 (lane cumse): vcov() of a REML fit reads the repaired joint covariance: the lost row is NaN, the others are cov_fixed_prop.
 - **LOW. jcs_fd_root()'s least-squares solve stops on drawn parameters
   whose standard deviations differ by 1e8 or more and correlate** (short
   check of lane sparsese, section 3b,
@@ -4969,6 +5610,7 @@ none is a regression of this release.
   in solve"; it runs at ratios up to 1e7, and `tol = 0` is exact to
   1.9e-16 at 1e8 and 1e9. `Ld` is full column rank by construction. Not
   reached on a real fit; an error, not a wrong value.
+  CLOSED in the round of 2026-11-22 (lane cumse): qr.solve(tol = 0); jcs_fd_root() solves at sd ratios to 1e12 (dev/cumse-qrsolve.R).
 - **LOW. emmeans takes the design route on a whitened REML or profile
   fit** (review of lane sparsese, P3). emm_basis()'s `held` test
   (R/interop.R:2324) reads `cov_fixed_root` and not `joint_root`, so
@@ -4976,6 +5618,7 @@ none is a regression of this release.
   -1.6e-4 (dense route) and 1.5e-5 (sparse route) off frm_linpred() on
   the review's base design (`dev/reviews/sparsese-review-follow.R`,
   `follow-base.txt`).
+  CLOSED in the round of 2026-11-22 (lane cumse): emm_basis() also takes the grid route where the fit holds the joint factor; emmeans(~ f) agrees with frm_linpred() within 1e-7 on both routes.
 - **LOW. Where the sparse whole-inverse route of a whitened REML fit
   fails, joint_cov_whole() falls back to the natural inverse.** It needs
   the inner block of the whitened precision, or the Schur complement, to
@@ -5042,6 +5685,7 @@ Record: `dev/gpselimit-findings.md`.
   A = [[1, -m/s], [0, 1/s]] for `us()`, is what fixes them. A start at
   log sd - log(root mean square) for each slope fixes item 5033's 10
   cases with no pre-fit, but none of these.
+  CLOSED in the round of 2026-11-22 (lane slopecenter): slopes centered with the covariance mapped exactly; on these designs short default fits went from 61 of 70 to 1 (1.37e-3), silent from 5 to 0 (dev/slopecenter-oos.R).
 - **MEDIUM. Fits the default now brings to the maximum warn there,
   falsely** (dev/slopetrig-findings.md; review of lane slopetrig,
   finding 5, `dev/reviews/slopetrig-review-warn36.R`, `.log`). Of the
@@ -5071,6 +5715,7 @@ Record: `dev/gpselimit-findings.md`.
   allows three of these texts in "a slope column far from 0 against its
   spread engages the default". Whether the SE check should read the
   curvature in the pre-fit's coordinates is open (a user decision).
+  CLOSED in the round of 2026-11-22 (lane slopecenter): 36 to 11 of 1200 grid fits and 33 to 13 of 220 out of sample (route (b) of the review's F3); the rest refiled (lane slopecenter, MEDIUM).
 - **MEDIUM. Standard errors skewed on a year slope with no fixed
   effect** (review of lane slopetrig, finding 4,
   `dev/reviews/slopetrig-review-back.R`, `.log`). x = 2000 + 3 z,
@@ -5085,6 +5730,7 @@ Record: `dev/gpselimit-findings.md`.
   numbers. The other 7 newly engaged cases of that script agree within
   2.7e-5 on fixef and 2.4e-4 on fitted standard errors.
   test-autoscale.R leaves this case out of its standard-error checks.
+  CLOSED in the round of 2026-11-22 (lane slopecenter): the Hessian is taken in the centered coordinates; fixef SE within 2.7e-11, fitted SEs 1.3e-6, sd SEs 8.8e-10, correlation SE 6.8e-5 of the centered twin, no warning (dev/slopecenter-se.R).
 - **LOW. A flat correlation past the clamp at a short stop keeps the
   "flat" warning** (dev/slopetrig-findings.md, step 4). On
   `dev/slopetrig-cor.R`'s design under `autoscale = FALSE`, 7 fits
@@ -5101,6 +5747,7 @@ Record: `dev/gpselimit-findings.md`.
   warning, 1.83e-3 below `autoscale = FALSE`, which reaches the
   maximum. The ratio there is 7, so the default now engages on it and
   gives the same fit.
+  CLOSED in the round of 2026-11-22 (lane slopecenter): the default and `autoscale = TRUE` reach the maximum there (5.88e-5 at most from the best arm on both grids, dev/slopecenter-calib2.R).
 ### From lane alapse
 
 Record: `dev/alapse-findings.md`.
@@ -5125,6 +5772,7 @@ Record: `dev/alapse-findings.md`.
   multi-start maximum, `dev/alapse-fixsig.R`) no global proof exists;
   those fits warn (class `frmtmb_ald_local`) and keep a nonzero code.
   A global search over a scale or quantile model is open.
+  CLOSED in the round of 2026-11-22 (lane aldglobal): sigma ~ z (one log-linear term), fixed or estimated quantile, searched; 0 of 160 short; quantile ~ z refiled.
 - **MEDIUM. quadrature = TRUE breaks down on asym_laplace() with a
   random effect in mu; the cause given here is inferred, not
   measured.** TMBad's marginal_gk transform freezes a width per effect
@@ -5145,6 +5793,7 @@ Record: `dev/alapse-findings.md`.
   as far as measured; the fix is a rule with kink-aware widths (route
   (a) of the quadseam2 item, a Gauss-Hermite rule on the tape), owner
   quadesc.
+  CLOSED in the round of 2026-11-22 (lane quadanchor): cause measured (the kinks, not the width step); the breakdown is class frmtmb_quad_kinked and no longer advises the refused Laplace fit; the breakdown itself is refiled (findings, section 5).
 - **LOW. The asym_laplace() random-effect refusal leaves open models
   with no proof either way.** Measured or argued in
   `dev/alapse-findings.md` ("5449"): another link, censored rows and a
@@ -5164,17 +5813,20 @@ Record: `dev/alapse-findings.md`.
   checks there. (The fix round refuses the profile for the parameters
   whose Hessian standard error is refused by name; the warning stays
   for every other fit it reaches.)
+  CLOSED in the round of 2026-11-22 (lane aldglobal): location refused on RE fits too; TMB warnings held and said once (frmtmb_ald_profile).
 - **LOW. The generic "flat" words name asym_laplace()'s location on a
   fit with a random effect outside mu.** `sigma ~ (1 | gg)` (review
   `alapse-review-readers.R`, `readers-lane.txt`): `(Intercept)` and `x`
   are lost as "flat", "the data do not determine them", where the
   location's Hessian is 0 by the kink, not by the data. Outside the user
   decision (fits without random effects); words to change.
+  CLOSED in the round of 2026-11-22 (lane aldglobal): the location lost as flat is said to be flat by the kinks (se_lost_clauses() "kinkre").
 - **LOW. One exact row above every censoring point gives an unbounded
   asym_laplace() likelihood, and the refusal names the kink.** Review
   `alapse-review-cens.R`: logLik +1.54, log sigma -238, convergence
   warnings beside "no Hessian standard error, by design"; the reason is
   that no maximum exists (sigma to 0 at that row). Edge case.
+  CLOSED in the round of 2026-11-22 (lane aldglobal): ald_cens_unbounded() names the missing maximum (frmtmb_separation) by construction.
 - **LOW. Two asym_laplace() responses that share no parameter get the
   local warning.** The short review of the fix round
   (`dev/reviews/alapse-short.md`, finding 3): the joint logLik equals
@@ -5184,6 +5836,7 @@ Record: `dev/alapse-findings.md`.
   responses share no parameter (no shared block, no rescor); applying
   it per response is open. The warning's advice now says to fit each
   response alone.
+  CLOSED in the round of 2026-11-22 (lane aldglobal): responses with disjoint parameters are searched one by one; global, code 0.
 ### From lane nlband
 
 - **HIGH. A pole inside dense data is not reached, and the fit stops
@@ -5196,6 +5849,9 @@ Record: `dev/alapse-findings.md`.
   (`dev/reviews/nlband-review-fits.R dense`, log
   `dev/reviews/nlband-review-out/fits-after.txt`; review of lane nlband,
   item 3).
+  CLOSED in the round of 2026-11-22 (lane nlpole): starts in the gaps
+  across which the response jumps (nl_pole_jumps()); seeds 1 to 13 reach
+  the profile maximum, 24 roundings each of seeds 1 to 3.
 - **MEDIUM. The hole run's keep rule refuses a maximum with its pole
   near a row.** A pole 0.003 below the first row above the hole, nearer
   that row's wall than the median gap (0.0060 to 0.0069), seeds 1 to 3:
@@ -5205,6 +5861,10 @@ Record: `dev/alapse-findings.md`.
   refused by the distance test, a proxy for a supremum on a wall
   (`dev/nlband-fix1.R near`, `dev/reviews/nlband-review-sep.R`; review
   of lane nlband, item 4).
+  CLOSED in the round of 2026-11-22 (lane nlpole): a gap run is refused
+  only where the objective falls toward a wall, or is level toward one
+  and rises toward the other (nl_wall_rises()); seeds 1 to 3 reach the
+  maximum.
 - **LOW. The standard-error check keeps standard errors of 8.6e133 on a
   separated nonlinear fit.** Bernoulli band data with y = 1 for x > 2,
   `a / (x + b)` refitted from a = 1221, b = -2.01: logLik -5.4e-268,
@@ -5213,6 +5873,9 @@ Record: `dev/alapse-findings.md`.
   standard errors are not available. The hole runs no longer keep such
   a fit (nl_hole_located()); the check itself is unchanged (lane
   nlband).
+  CLOSED in the round of 2026-11-22 (lane nlpole): separation_check()
+  certifies a body linear in one coefficient (sep_certificate_nl());
+  seeds 2 to 4 warn `frmtmb_separation` and lose the standard errors.
 - **LOW. The hole starts miss or misfire on these designs** (review of
   lane nlband, findings 4 to 11, `dev/reviews/nlband-review-*.R`, logs
   in `dev/reviews/nlband-review-out/`):
@@ -5233,6 +5896,10 @@ Record: `dev/alapse-findings.md`.
   (x to 5.4e5) on seed 1 and not on seeds 2 and 3: its affine test
   compares a rounding error of about |x| eps with 1e-8 of the step
   (lane nlband).
+  CLOSED in the round of 2026-11-22 (lane nlpole): fewer than 11 rows
+  past a hole, the jittered visits, `a / (x + b)^2` and the dilution
+  walls fixed; two poles, Hill with x of both signs and the jittered
+  replicates' cost refiled in that round's section.
 - **LOW. A fit far beyond one end of a band of poles is not restarted
   past the other end.** Binomial mm 22 of the review's fresh rows
   (`Vm * xp / (K + xp)`, `dev/nlstop2-fresh.R binomial`) stops on the
@@ -5274,6 +5941,7 @@ Record: `dev/alapse-findings.md`.
   escape's point when the rule anchored there runs off (its re-anchor
   does not tape), and the cold template's stall then wins
   `quad_keep_best()` as "stationary". Size M.
+  CLOSED in the round of 2026-11-22 (lane quadanchor): endings ranked by rules taped there, run-offs pulled back to a tapeable point, the rest warn frmtmb_quad_unanchored; 156 wrong (57 silent) of 189 to 16 (1 silent, 1.6e-3); quad_keep_best() unchanged (findings, sections 4 and 7).
 - **LOW. Beside run-off alphas the standard-error check calls
   (Intercept) and x flat on some endings** (refiled from the LOW in
   item 5015). Not OpenBLAS only. On the lane's ALPHAX roundings (k = 0
@@ -5282,6 +5950,7 @@ Record: `dev/alapse-findings.md`.
   the lane's first build gave 1 of 21; WEAK gives "(Intercept),
   sigma_(Intercept)" once of 21 under the reference BLAS
   (dev/quadesc-findings.md, section 5). Not diagnosed.
+  CLOSED in the round of 2026-11-22 (lane quadanchor): the flat calls read the stall's rule at run-off ends; 5 of 189 sweep fits before, 0 after 5259's change (findings, section 8).
 - **MEDIUM. skew_normal()'s density has a NaN gradient where alpha * z
   is below about -3e9** (owner: the skew normal's density,
   `fam_skew_normal()`; review of lane quadesc, finding 1;
@@ -5302,6 +5971,7 @@ Record: `dev/alapse-findings.md`.
   either way: with a finite gradient the run-off still rises on a
   near-level plateau. (Filed first as a LOW saying the NaN was not
   `pnorm()`'s; that was wrong: the lane's probe stopped at x = -1000.)
+  CLOSED in the round of 2026-11-22 (lane quadanchor): pnorm_log_tape() clamps alpha * z at +-1000 with the tail's two leading terms; bitwise unchanged inside (dev/quadanchor-findings.md, section 3).
 ### From lane nbrobust
 
 Lane record: `dev/nbrobust-findings.md`; review
@@ -5393,6 +6063,7 @@ Record: `dev/squant-findings.md`.
   there reached -142.0713 and -142.8796 against the fits' -143.8349 and
   -146.2993. Documented in `?quantile_elf` ("Group-level terms":
   smoothing 1 and quadrature); no check flags it.
+  CLOSED in the round of 2026-11-22 (lane aldglobal): cause measured (the Laplace approximation itself); frmtmb_laplace_sawtooth warns, silent short 10, 3, 1 to 3, 1, 1 of 50 (code 1 when warned); rest refiled.
 - **MEDIUM (pre-existing; owner: OSA residuals).
   `residuals(type = "osa")` errors on a right-censored fit.** On
   `y | cens(ci) ~ x`, 300 rows right censored at 3.5 (seed 601,
@@ -5708,6 +6379,7 @@ Record: `dev/drawdir-findings.md`.
   program finish at the bound value and warn `frmtmb_ald_local` with the
   bound advice (dev/reviews/2026-11-18-rel084.md, F4 b;
   dev/reviews/rel084-review-alapse.R, rel084-review-alapse2.R).
+  CLOSED in the round of 2026-11-22 (lane aldglobal): a held bound is read at the bound (one-sided gradient checked); quantile box global inside it, sigma box local with frmtmb_ald_local.
 
 ## Filed at the 0.83.0 release (2026-11-13)
 
@@ -5777,6 +6449,7 @@ Lane record: `dev/selimit2-findings.md`.
   level ranges measured on quadseam2's runoff fits agree, and differ
   only past the range (review of lane selimit2, item 7). Use it at the
   merge.
+  CLOSED in the round of 2026-11-22 (lane quadanchor): se_limit_ranges() reads se_probe_fn(); test-quad-anchor.R.
 - **HIGH. A whitened REML fit above joint_root_max has no prediction
   standard errors.** Above `options(frmtmb.joint_root_max)` (4000 joint
   parameters) joint_cov_white_inner() forms no dense factor. Through the
@@ -5930,6 +6603,10 @@ Lane record: `dev/selimit2-findings.md`.
   about one fit each (0.14 to 0.88 s here); no cheap test was found
   (lane nlstop's probes, `dev/nlstop-dbg1.R`, `-dbg2.R`). A user decision
   on that cost (lane nlstop2).
+  CLOSED in the round of 2026-11-22 (lane smoothsd): smooth_sd_refit()
+  reruns the optimizer from the stop with each smooth's log sd moved
+  across its boundary; seeds 5, 8 and 14 reach the boundary maximum, at
+  y * 1, 10 and 100 (dev/smoothsd-findings.md).
 - **LOW. The weak-prior ridge stops of 5053 need `restarts = 0` or a
   custom optimizer.** `dev/nlstop2-ridgedbg.R`: the same stops given as
   `start` to the default optimizer (`restarts = 1`) end 3.0e-4, 1.6e-4,
@@ -7081,6 +7758,7 @@ Record: `dev/wcheck-findings.md`.
   `ar()`, 0 for `cosy()`, three points each). Parity question: refuse it
   as brms does, or keep it as a model brms will not write. Reported to
   the coordinator; behavior not changed.
+  CLOSED in the round of 2026-11-22 (lane parity3): refused by name as brms refuses it (class frmtmb_autocor_se_latent); the Laplace fit was 5.40 nats above the exact marginal at its optimum, the slope 2.6 SE from the exact maximum (dev/parity3-findings.md).
 - **MEDIUM.** `student()` with `fcor()` or `sar()` and `mi()`, plus a random effect
   such as `(1 | h)`: the exact Laplace correction `c(nu, n, m)` is off
   there (`autocor_seam_t_missing()` refuses it beside another integrated
@@ -7105,6 +7783,7 @@ Record: `dev/wcheck-findings.md`.
   draws methods already return brms's). A user decision: the ML modes
   have no posterior summary to fill the 4, though `condVar` could fill
   `Est.Error`.
+  CLOSED in the round of 2026-11-22 (lane parity3): levels x 4 x coefs arrays with brms's dimnames; Est.Error the conditional SD from the joint covariance (coef: of the sum), Wald Q columns, probs honored, condVar removed (dev/parity3-findings.md).
 - **LOW. `ranef()` and `coef()` of a fit answer for an exact or approximate
   `gp()` term** (the field) and `coef()` of a fit without group-level
   terms returns the coefficient vectors; brms stops on both. Both are

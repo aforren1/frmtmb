@@ -433,8 +433,8 @@ test_that("a t latent holds the variance component against an outlier", {
   expect_lt(sd_t, sd_n)         # the t does not, as much
   expect_lt(sd_t, 1.5)
   # the clean groups' predicted effects are less distorted
-  bt <- unname(ranef(ft)[[1L]][, 1])
-  bn <- unname(ranef(fn)[[1L]][, 1])
+  bt <- unname(ranef(ft)[[1L]][, "Estimate", 1])
+  bn <- unname(ranef(fn)[[1L]][, "Estimate", 1])
   truth <- unname(tapply(d$b_true, d$g, `[`, 1))
   clean <- seq_len(29)
   expect_lt(sqrt(mean((bt[clean] - truth[clean])^2)),

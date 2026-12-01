@@ -1,3 +1,627 @@
+# frmtmb 0.85.0
+
+## Methods
+
+* BREAKING: `ranef()` and `coef()` of a fit return brms's shape: a list
+  of arrays, one for each grouping factor, with the dimensions levels,
+  statistics and coefficients. The statistics are `Estimate`,
+  `Est.Error` and one quantile column for each value of `probs`
+  (`Q2.5` and `Q97.5` by default). Before, `ranef()` gave a
+  levels-by-coefficients matrix and `coef()` a data frame, as lme4
+  does. `ranef(fit)$g[, "Estimate", ]` gives the old matrix of modes.
+  The dimensions and their names are those of brms 2.23.0 on the same
+  model.
+* A fit has no draws, so the columns are a conditional Wald summary.
+  `Estimate` is the conditional mode (`ranef()`), or the fixed effect
+  plus the mode (`coef()`). `Est.Error` is the conditional standard
+  deviation from the joint covariance of all the parameters. For
+  `coef()` it is the standard deviation of the sum, with the covariance
+  of the fixed and random parts: on `sleepstudy` it is 0.62 to 0.65
+  times the sum of the two standard deviations. A coefficient that a
+  group does not vary has the standard error of the fixed effect. The
+  quantile columns are `Estimate + qnorm(p) * Est.Error`. `probs` now
+  sets them, where it was refused. `summary = FALSE` and
+  `robust = TRUE` are still refused by name.
+* BREAKING: `ranef(condVar = )` is removed. Its `"condSD"` attribute is
+  the `Est.Error` column now, and `as.data.frame()` of `ranef()` always
+  has the `condsd` column. `ranef(condVar = TRUE)` is refused with an
+  error (class `frmtmb_ranef_condvar`) that names the column. On
+  `gr(g, by = f)` the level names carry brms's `"by"` attribute.
+* The conditional standard deviations are read without forming the
+  dense joint covariance: from sdreport()'s variances of the modes, and
+  for `coef()` with one sparse solve of the joint precision per
+  population-level coefficient. Memory grows with the number of levels,
+  not its square. A fit whose covariance the standard-error check
+  repaired or holds as a factor, and a whitened REML or `profile = TRUE`
+  design, read the joint covariance as predictions do: dense, up to
+  `options(frmtmb.ranef_dense_max = )` parameters (8000); above that
+  the columns are `NA` with a warning (class `frmtmb_ranef_dense`).
+  A fit with a random slope that autoscale centers holds its
+  covariance as a factor of the centered coordinates; where nothing
+  was repaired, it reads the centered joint precision by sparse
+  solves too.
+  Neither method leaves the covariance in the fit, so `saveRDS()` of
+  the fit keeps its size.
+* An effect that moves along a direction the fit does not determine (a
+  parameter that lost its standard error) has `Est.Error` and quantile
+  columns `NaN`, and `ranef()` or `coef()` warns (class
+  `frmtmb_se_lost_prediction`), as a prediction that reads it does.
+  `ranef(condVar = TRUE)` gave such an effect the standard deviation
+  with the lost directions held.
+* A reduced-rank `rr()` block has an `Est.Error` through its loadings,
+  where its `"condSD"` was `NA`. An exact or approximate `gp()` term
+  stays an entry of `ranef()` and `coef()`, with the field at each
+  position. `coef()` of a fit without groups still gives the coefficient
+  vectors.
+* On a fit with `quadrature = TRUE`, nested or not, or with
+  `importance =`, the objective has no conditional covariance of the
+  modes. `ranef()` gives the modes with `Est.Error` `NaN`, `coef()` the
+  same on the coefficients a group varies and the fixed effect's error on
+  the others, and both warn (class `frmtmb_modes_no_condsd`).
+  `ranef(condVar = TRUE)` was refused on a nested fit.
+* `ranef()` and `coef()` of an `frm_multiple()` result pool `Estimate`
+  and `Est.Error` by Rubin's rules, with a t interval on the
+  Barnard-Rubin degrees of freedom.
+* BREAKING: the `expand` list of `frmtmb_register_covstruct()` takes
+  `apply` and `jacobian` only. `ranef()` reads the standard deviations
+  of the mapped coefficients through `jacobian`, so the `condsd` slot
+  is gone.
+
+## Random slopes far from zero
+
+* BREAKING: autoscale now centers a random slope as well as scaling it.
+  In a term with an intercept whose structure holds every covariance
+  matrix (`us()`, `cs()` of two columns, `gr()` with `cov`, `prec`, `by`
+  or `dist = "student"`), each slope column with more than two distinct
+  values is centered on the term's columns that do not qualify (its
+  intercept, a treatment indicator) and divided by the standard
+  deviation that is left. The term's covariance and effects are mapped
+  back exactly, so the reported fit is the model as written, in its own
+  structure and parameterization. Rescaling alone left a calendar year
+  at the same angle to the intercept: on two random slopes, a nested
+  term, `cs()`, `gr(by =)` and `trt * year`, the default stopped short
+  of the maximum on 61 of 70 test fits, by up to 64.6 log-likelihood
+  units, 5 of them with no warning. Now 1 of 70 does, by 1.4e-3, with a
+  warning. A structure that does not hold every covariance matrix
+  (`||`, `cs()` of three or more columns, `homdiag()` and the rest) is
+  scaled only, as before.
+
+* BREAKING: a fixed-effect column that autoscale plans is centered on
+  every column of its predictor that does not qualify (the intercept
+  and factor contrasts), not on the intercept alone. With `x` a year on
+  the treated rows and 0 on the others, `y ~ trt + x + (1 + trt + x |
+  g)` left the pre-fit ill-conditioned, and the default kept a fit up
+  to 10.2 log-likelihood units short. A predictor whose only such
+  column is the intercept is planned as before.
+
+* BREAKING: the default engages autoscale when a random slope's root
+  mean square is more than 2 times the standard deviation that the
+  term's columns that do not qualify leave of it. With an intercept
+  alone this is the earlier rule. With a treatment indicator it also
+  engages on a year on the treated rows, whose ratio over the
+  intercept alone was 1.41.
+
+* BREAKING: where a centered slope is far from zero (the same ratio
+  above 2) and the autoscale pre-fit reached an interior maximum under
+  the default optimizer `"nlminb"`, the fit is reported at the
+  pre-fit's optimum mapped back exactly, unless the fit on the model as
+  written gains more than 10 times that objective's own noise from
+  there. In a calendar year's own units the covariance is near
+  singular, and the model's objective there carries rounding noise
+  (measured at 1e-8 to 1.2e-3); the optimizer stopped in it, at "false
+  convergence (8)", and the gradient and the curvature it left were
+  noise too. The reported log-likelihood is the pre-fit's at its
+  optimum, which is the model's at that point without that noise. Its
+  standard errors, its gradient check and its convergence check read
+  the pre-fit's curvature and gradient, taken to the model's
+  parameters through the same exact map. Under REML and
+  `profile = TRUE` the pre-fit integrates or profiles the centered
+  fixed effects, and the reported REML criterion is the model's own at
+  that point (the pre-fit's differs by a constant). This is not done
+  under a prior or a bound, with quadrature or importance sampling or
+  with another optimizer, where the pre-fit's objective is not the same
+  model or its stop is not the same test; there the next item applies.
+  It is also not done where the pre-fit stopped short of an interior
+  maximum, and those are the fits whose objective is noisiest: on 56
+  fits of a second out-of-sample sample, the fits at the maximum that
+  warn went from 6 to 4, and none of the 4 took this route. `refit()`
+  and `frm_bootstrap()` start from the fit's estimates and run no
+  pre-fit, so their fits take the next item's route.
+
+* Elsewhere, such a term's outer Hessian is taken in the centered
+  coordinates, whatever `autoscale` is, and so are the standard errors,
+  the gradient check and the convergence check: on a copy of the model
+  with the term centered, at the fit's estimates mapped, where its
+  curvature there is positive definite and well conditioned (under a
+  prior on the outer parameters, with the prior's curvature added), and
+  otherwise in the model's own units along the centered directions.
+  Without the copy, a fit at the maximum that did not take the route
+  above had fixed-effect standard errors 0.7 to 2.1 percent off at a
+  year's sd of 1, with no warning; with it, within 4e-7. Where the
+  fixed design is ill-conditioned too (`y ~ x + I(x^2) + (1 + x | g)`),
+  its own coordinates are kept beside the covariance block's. Such a
+  correlation is not called a boundary unless it is at its limit in the
+  centered coordinates too, and an sd at zero in such a term is also
+  probed in the centered coordinates, so a fit that stopped short there
+  says so.
+
+* The joint covariance of such a term's group effects, which in-sample
+  predictions and the `Est.Error` of `ranef()` and `coef()` read, is
+  taken in the centered coordinates too and mapped back exactly, at its
+  first reader, so `summary()` and `vcov()` do not pay for it. On
+  `y ~ x + (1 + x | g)` with `x = 2000 + s z` and s from 3 to 0.01, the
+  in-sample fitted values' standard errors and the conditional SDs now
+  agree with the same model's on the centered column within 1.3e-6,
+  with no warning, and so do they under a prior. Before, the fitted
+  values' were 8.1e-5 to 9.3e-5 off at s = 3 with no warning, and 5.0
+  to 100 percent off at s = 1 and below, where those fits warned. Under
+  REML and `profile = TRUE` the copy integrates the centered fixed
+  effects, and `vcov()`, `hypothesis()` and the draws read it too: on
+  REML fits at slope ratios of 7 to 7e4 the fitted values' standard
+  errors agree within 8.7e-12, with no warning, where every such fit
+  warned before. With importance sampling or a prior on an integrated
+  coefficient this is not done, and the first such reader warns that
+  these standard errors can lose digits (class `frmtmb_joint_lossy`).
+  Above
+  `options(frmtmb.joint_root_max)` joint parameters (4000) a reader of
+  the whole covariance still inverts it in the model's units; the same
+  warning comes where that inverse, measured on the fit's own rows,
+  loses more than 1e-5 of a variance.
+
+* BREAKING: marginaleffects on such a term differentiates in the
+  centered coordinates, each scaled by its standard error:
+  `get_coef()` gives those coordinates, named `centered.<name>` and
+  each 2048 at the estimates, `get_vcov()` their correlation matrix,
+  taken from the centered copy itself, and `set_coef()` maps them back.
+  marginaleffects steps each coefficient by a share of its value, and in
+  the model's own coordinates the product of its numerical Jacobian with
+  the whole covariance lost the digits that the year's loads cancel.
+  `predictions()`, `avg_predictions()` and `avg_comparisons()`, with
+  the default or a cluster `vcov` (`~ g`), now agree with the same
+  model's on the centered column within 1.4e-5 down to a year's sd of
+  0.01 (gaussian, poisson, REML, 20 or 100 groups), with no warning.
+  Before, `get_vcov()` returned `NaN` at a sd of 0.1 and below, where
+  the in-sample SEs were 1.7e-4 to 8e-4 off in the model's
+  coordinates. `hypotheses()` on the fit's own
+  coefficients keeps them in the model's coordinates. A covariance
+  given as `vcov =` is carried into the centered coordinates. Where
+  these coordinates cannot be formed (a `mo()` term on such a fit, or
+  an outer covariance the standard-error check repaired), the model's
+  own are kept, and where their product cannot keep four digits
+  `get_vcov()` returns `NaN` with a warning (class
+  `frmtmb_cov_products`) at every call. emmeans reads the factor and
+  agrees within 1.2e-6.
+
+* The cluster sandwich (`vcov_cluster()`, and `vcov = ~ g` in
+  marginaleffects) takes its scores on the centered copy where a fit
+  has one: from the model's own objective they carried the digits its
+  gradient loses there, and the standard errors were 6.5e-3 off at a
+  year's sd of 0.03 and 1.1 times off at 0.01.
+
+* The cost on such a term, measured as the median of 3 in one process:
+  at 6000 rows and 400 groups the first `fitted()` takes 0.57 to
+  0.64 s against 2.9 to 3.4 s before, because the products of the
+  standard errors are now taken sparse, and `frm()`, `summary()` and
+  `fitted()` together take 1.2 to 1.5 s against 3.7 to 4.4 s. An
+  `autoscale = FALSE` fit on such a term tapes the centered copy for
+  its outer Hessian, which gives its standard errors above: on a year's
+  slope `frm()` takes 0.34 s against 0.12 s at 300 rows, and 0.84 s
+  against 0.77 s at 6000.
+
+* With these, on `y ~ 1 + (1 + x | g)` with `x = 2000 + 3 z`, where the
+  fixed intercept's standard error was 0.63 percent low, the fitted
+  values' up to 2.9 percent off, the sds' 19 percent low and the
+  correlation's `NaN`, with a warning that the correlation was flat,
+  each now agrees with the same model on the centered column within
+  6.8e-5, with no warning, and on six other fits measured (years, an
+  age, a poisson) within 2.1e-4. On the quadratic in a year above the
+  fixed effects' standard errors agree with the centered fit's on the
+  three fits measured. Fits at the maximum that still warn: 11 of 1200
+  on the calibration grids (36 before); out of sample, 13 of
+  220 (33 before), and 2 of 10 on a year on the treated rows
+  (`trt * year`), where the default did not engage before. No fit
+  measured moved below its log-likelihood by more than 5.4e-8.
+
+* Under the default, when the autoscale pre-fit did not converge and
+  the fit is run both ways, the plain fit's own warnings that it did
+  not converge no longer count in its favor. A correct gradient warning
+  on a plain fit 14.3 log-likelihood units short could otherwise keep it
+  over the fit at the maximum.
+
+## Convergence and standard errors
+
+* BREAKING: A REML or `profile = TRUE` fit whose standard-error check
+  loses a parameter now reads one covariance everywhere: the repaired
+  joint covariance, which holds the lost parameter at its estimate.
+  Before, `frm_linpred()` and a `fitted()` with one value per row read
+  it, but `vcov()`, `summary()`, `hypothesis()`, `VarCorr()`, the draws
+  of `predict()` and the category probabilities of an ordinal
+  `fitted()` read the inverse of the joint precision, which is no
+  covariance along the lost direction. As on an ML fit, `fitted()`,
+  `hypothesis()` and `VarCorr()` now give NaN to a quantity that moves
+  along a lost direction, and `predict()` draws
+  from the repaired covariance only where every lost parameter is a
+  variance component at its boundary. On a `cumulative()` REML fit
+  whose group sd ran to zero with a Hessian that is not finite there,
+  `fitted()` gave standard errors up to 141 times too high with no
+  warning; they now agree with an independent reference to about
+  1e-5. `vcov(full = TRUE)` printed finite values, one a negative
+  variance, for a lost parameter that the warning calls NaN; the row is
+  now NaN, as on an ML fit, and the other rows are the variances that
+  `summary()` reads.
+* BREAKING: Under REML or `profile = TRUE` the coefficients are not
+  outer parameters, but a lost direction of the outer parameters can
+  move them. Such a direction is now carried into the coefficients, and
+  a coefficient or a prediction that it moves gets NaN in `summary()`,
+  `vcov()`, `fixef()`, `hypothesis()` and `fitted()`. The other
+  coefficients keep their standard errors with the lost parameters held,
+  and so does a variance component at its boundary, as on an ML fit.
+  The warning says so. Held instead, such coefficients had standard
+  errors 6 to 41 times too small.
+* Where the objective itself measures a positive curvature along such a
+  lost direction, a prediction that it does not move now reads that
+  curvature. Where the fit does give NaN, the warning of `fitted()`,
+  `frm_linpred()`, `hypothesis()` and `VarCorr()` names the lost
+  parameters.
+* BREAKING: The standard-error check measures again, by the objective,
+  a row of a finite-difference Hessian whose diagonal is within 100
+  times the row's own measured noise, where the rest of the Hessian is
+  precise. Where the objective's second differences along the row are
+  quadratic and positive, the row is replaced by central differences of
+  the gradient at that step, and the parameter keeps a standard error.
+  On a `cumulative()` REML fit of `x` to `x^7` with `(1 | g)`, the first
+  threshold's curvature is 1.3e-9 and the Hessian read noise of either
+  sign there: the check lost the threshold, with the coefficients' NaN,
+  on most data sets, and on the others kept it with coefficient standard
+  errors 0.85 to 0.96 relative off and `fitted()` 0.14, in silence. Now
+  nothing is lost and the coefficients and fitted probabilities agree
+  with an independent reference within 3.2e-3 and 8.9e-4 over 20 data
+  sets a few ulps apart (19 under OpenBLAS, where one stops far along
+  the threshold and its fitted() is 1.4e-2 off the reference's). A
+  flat direction (an sd at 0, a correlation at its bound) is not
+  quadratic and keeps its verdict.
+* `summary()` of a REML fit on an ill-conditioned design gave the
+  coefficients the standard errors of the internal whitened
+  coordinates where the joint precision did not factor: 0.029 for a
+  coefficient whose standard error is 372, with a z value of 4752. It
+  now gives the standard errors that `vcov()` gives.
+* `emmeans()` on a REML or `profile = TRUE` fit on an ill-conditioned
+  design forms its standard errors through the covariance's factor, as
+  on an ML fit, and agrees with `frm_linpred()`. Before, it was up to
+  1.6e-4 off.
+* `vcov()`, `hypothesis()` and the draws of `predict()` of a REML or
+  `profile = TRUE` fit keep the joint covariance on the fit after the
+  first call. At 3510 joint parameters each call formed it again and
+  took 6 to 14 s; now the second and later calls take at most 0.7 s.
+* `fitted()` of an ordinal REML fit whose drawn parameters have
+  standard deviations that differ by 1e8 or more no longer stops with
+  "singular matrix 'a' in solve", and where their covariance is
+  singular it no longer gives a group effect a conditional variance that
+  is below 0 or many orders off.
+
+* `quadrature = TRUE`: a fit whose estimate no Gauss-Kronrod rule can be
+  taped at now warns (class `frmtmb_quad_unanchored`). The rule's
+  calibration takes differences with a step of 1, and a skew normal
+  whose `alpha` ran off past about 1e5 puts a wall in the integrand at
+  each row that the step crosses, so the rule is not finite there. The
+  log-likelihood such a fit reports is that of a rule anchored at
+  another point. On three skew normals with `(1 | g)` started at
+  `alpha = 0`, it read 0.27 to 0.55 above the exact marginal
+  log-likelihood, and 23 of 42 of those fits gave no warning.
+
+* BREAKING: `quadrature = TRUE`: the restarts off a family's stationary
+  point (the skew normal's `alpha = 0`) are ranked by a rule taped at
+  each restart's end, not by the rule anchored at the stationary point,
+  which reads a far end wrong. A restart that runs on to where no rule
+  can be taped is ranked, and kept, at the point of its run that a rule
+  taped there reads highest, with the other parameters re-optimized
+  while the parameter that ran off is held a little way back from
+  where the rule stops. A restart that ends where a rule tapes but
+  reads no higher than the stationary point is ranked the same way, at
+  the best of the points of its run scanned back from its end: a rule
+  taped far out can misread the likelihood by 80 or more, and such fits
+  stopped on `alpha = 0`, 3.5 to 4.7 below a reachable value. The fit
+  reports a value read at its estimate, and it warns (class
+  `frmtmb_quad_runoff`) that the log-likelihood can rise beyond that
+  point. Among the rules taped from different starting points, one
+  whose end a rule can be taped at is now kept over one whose end none
+  can. On the three skew normals above (189 fits), all now end where a
+  rule tapes, every fit warns, and the value is within 1e-3 of the
+  exact one on 179 and within 0.023 on all. Two of the three have no
+  finite maximum in `alpha` (the supremum is the half-normal limit),
+  and their fits end within 0.005 of it (median 4e-4).
+  `stationary_escape` on the optimizer result also counts the restarts
+  ranked this way (`pulled`, and `rescanned` for ends a rule misread)
+  and whether the kept one was (`kept_pulled`). Such a fit tapes many
+  more rules: a median of 28 s against 2.4 s.
+
+* `quadrature = TRUE` with a group-level term in the `mu` of
+  `asym_laplace()` or `zero_inflated_asym_laplace()`: the error when the
+  rule breaks down now has class `frmtmb_quad_kinked` and names the
+  cause. The log density is piecewise linear in `mu`, so the integrand
+  has a kink at each row, and the rule is not finite once `mu`'s
+  coefficients move a few hundredths from where it was taped. The error
+  no longer advises `quadrature = FALSE`, which refuses these models,
+  and names `quantile_elf()`.
+
+* `quadrature = TRUE`: the level ranges of a parameter at its limit,
+  which predictions move along, are read on a rule taped at each point
+  they probe, not on the fit's own rule, which is frozen at the
+  estimate.
+
+## Fitting
+
+* BREAKING: A fit with a smooth (`s()`, `t2()`, `ps()`) runs the
+  optimizer again from where it stopped, once for each smooth's
+  standard deviation, with that sd moved across its boundary: down to
+  the boundary, or, when the likelihood is already flat in that sd at
+  the boundary (the fit stopped with it there), up to its term's scale.
+  The side is read off the likelihood at one point, or at up to three
+  where it is not finite, so it does not depend on y's units. It keeps
+  the higher maximum. The likelihood of a smooth's sd can have a local
+  maximum on one side of the boundary below a higher one on the other,
+  and nothing at that stop marks it: `bf(y ~ s(x1), sigma ~ s(x2))` on
+  `mgcv::gamSim(6)` data stopped 0.53, 0.14 and 0.59 below the maximum
+  at zero on 3 of 20 seeds, and 0.11 below a maximum inside on another,
+  at code 0 and with no warning. On ten designs of 20 seeds each, 14 of
+  200 fits now end higher, by 0.0016 to 1.18; 2 more reach, by this
+  run, the point a later step reached before; the other 184 are the
+  same, bit for bit. A run is kept only when it gains more than
+  `grad_tol`. The runs apply to every fit, under `REML = TRUE` and
+  `profile = TRUE` too, and to the refits of `refit()`, `influence()`
+  and the bootstrap; not to a fit with another optimizer, with an
+  `optCtrl` that stops earlier, or with `importance`. A `start` of your
+  own still decides where the fit starts. Each run costs about one more
+  optimization: the median fit of those ten designs took 0.49 s, against
+  0.24 s without the runs; a gaussian fit of 500 rows with eight smooths
+  took 20 to 23 s against 4.3 to 5.2 s, and a `t2(x, z, by = f)` fit 3.7
+  to 4.8 s against 0.7 to 1.1 s. That is the accepted cost: no cheap
+  test was found that skips a run without losing a gain (the objective
+  at a run's start does not separate the runs that gain from those that
+  do not, and a run to a looser tolerance saved 20 to 30 percent and
+  missed a gain of 0.0011).
+
+* New option `frmtmb_control(smooth_sd_refit = )`. `TRUE` (default) runs
+  the refits of each smooth's sd above. `FALSE` turns them off for
+  speed, and can leave a fit short of the maximum in silence; it does
+  not turn off the restart from a larger sd or the Newton steps from
+  the stop.
+
+* The scale against which a variance component's sd is read as near zero
+  (by the restart from a larger sd and the standard-error check) is the
+  residual sd only for a term in one of the response's location
+  predictors on the identity link, and 1 for any other term, such as
+  one in `sigma`'s predictor, whose sd does not change when y is scaled.
+  For a mixture's component `mu<k>` it is that component's `sigma<k>`;
+  it was 1. A nonlinear parameter that a location body reaches is still
+  read in the response's units, whatever its own. Of 220 fits measured
+  with a term outside the location or in a mixture, 219 are the same;
+  one, a mixture with `(1 | g)` in each location at y times 100, no
+  longer stops 1.71 short with the warning that it is not a maximum.
+
+* BREAKING: A nonlinear fit now reaches a maximum whose pole lies
+  between two adjacent rows of dense data. Before, `a / (x + b)` on
+  y = 1 / (x - 2) + noise, with 400 rows of x from 0 to 4, stopped 1575
+  to 2100 below the maximum with code 0 and no message. Now `frm()` also
+  starts the optimizer in each gap between the rows' poles across which
+  the response jumps much further than the jumps around it (at most 2
+  gaps for each coefficient and denominator, for a body of the
+  response's mean). If such a start reaches a higher maximum, `frm()`
+  returns that fit with the message of class `frmtmb_nl_pole_start`, as
+  for a start in a hole of the data. A response with no such jump adds
+  no run.
+
+  An outlying row also makes such a jump, and a start there can reach a
+  real maximum whose pole fits that one row. On smooth data under
+  `c + a / (x + b)` with one row moved by 40 or 75 standard deviations
+  (not 20), and on 6 of 20 fits with t2 noise (1000 rows), the fit moves
+  to such a maximum (on 5 of the 6 the highest); the coefficient that
+  scales the pole is then near 0, with a small standard error. `frm()`
+  keeps that maximum and warns (class `frmtmb_nl_pole_carried`) where
+  its gain over the fit it replaced rests on one or two rows: with the
+  row of the largest gain left out, and then also the row that the fit
+  made again without it gains most on, both fits made again, the fit
+  with the pole no longer leads. The warning names the rows and says
+  that leaving them out flips the choice between the two starts, or
+  leaves it open, as far as the refits without them reached. For a
+  named row whose wall borders the gap the pole sits in, or is cut off
+  from it only by the other named row, and which the kept fit gains on,
+  it also says that the pole fits that row and that the standard errors
+  at such a spike are not reliable. No warning came on 89 kept fits
+  whose pole many rows support, nor on 12 true poles under a poisson log
+  link; all 28 fits that put the pole on one or two outlying rows
+  warned, 26 of them naming a row beside the pole. The warning also
+  comes where a weak pole's gain over the fit without it is at the
+  level of the noise, so that the choice rests on one or two rows: on
+  60 rows of
+  0.2 / (x - 2) + N(0, 2) with no rows near 2, 12 of 21 fits that kept
+  a gap start warn, at gains of 0.03 to 1.9, and 6 of the 12 name a row
+  beside the pole. A pole that three or more rows carry is flagged only
+  where leaving out one or two of them flips the choice: with three
+  adjacent rows moved by 40 noise sd, one fit of three kept the pole
+  with only the `frmtmb_nl_pole_start` message, and one warned, naming
+  two of the rows. Give `start` to fit from elsewhere. With Cauchy
+  noise under `student()`, the starts ran on 20 of 20 fits, at a median
+  of 1.64 times the evaluations of the fit (90th percentile 2.46), and no
+  fit changed.
+
+* BREAKING: A start in a gap of the data now keeps a maximum whose pole
+  is near a row. Before, `frm()` refused a run from a hole that ended
+  nearer a row's pole than the median gap between the poles, so a fit
+  with its pole 0.003 below a row ended 1510 to 1611 below its maximum,
+  with a warning. Now a run is refused only if the log-likelihood rises
+  toward the nearest pole, or does not change toward it while it falls
+  toward the other: then the gap has no maximum, only a supremum at the
+  pole of a row (a bounded density whose row is at the end the pole
+  sends it to). Where that supremum is above the fit returned, a
+  warning of class `frmtmb_nl_pole_wall` says that the maximum
+  likelihood estimate does not exist, also when a fit from another gap
+  is kept.
+
+* A kept fit from a pole restart that ends with "false convergence (8)"
+  at a measured maximum now gives the message of class
+  `frmtmb_converged_at_max`, as other fits do. Before, only the code was
+  said.
+
+* A body spelled `a / (x + b)^2` now has its poles read, as
+  `a * (x + b)^-2` had. Before, the default fit of that body stopped 710
+  to 862 below the maximum. The poles of a two-fold dilution series (x
+  to 5.4e5) are now read on every draw; before, rounding decided it.
+
+* `frm()` now warns of separation (class `frmtmb_separation`) for a
+  nonlinear body of a binomial-type mean that is linear in one of its
+  coefficients, when every row with a nonzero body value has the sign
+  of its outcome and the objective the fit maximizes, any prior and
+  bound included, does not get worse as that coefficient grows to 2, 10,
+  100 and 1000 times its estimate. The
+  body's coefficients then have no standard error. Before, `a / (x + b)`
+  on bernoulli data with y = 1 for x > 2, fitted from a = 1221, stopped
+  at code 0 with standard errors of 9e133 and no warning.
+
+## asym_laplace() and quantile_elf()
+
+* BREAKING: an `asym_laplace()` fit with a scale model of one term on
+  the log link (`bf(y ~ x, sigma ~ z)`), with a fixed or an estimated
+  constant quantile, is now searched for the highest maximum of its
+  likelihood, and moves there. Such a likelihood has several local
+  maxima: on 40 simulated data sets of 200 rows the first maximum
+  reached was below the highest on 18 with an estimated quantile (by up
+  to 0.67) and on 5 with the quantile fixed at 0.2 (by up to 0.15).
+  The search is a branch and bound over the slope of `z` (and over the
+  quantile), with sigma's intercept and the location profiled exactly,
+  so a fit it settles gets code 0, no convergence warning, and the
+  words "the highest maximum". With an estimated quantile it took 0.3
+  to 0.6 s at 200 rows (up to 1.2 s with heavy-tailed `z`), 1 to 1.2 s
+  at 1000 and 6 to 7 s at 5000; with a fixed quantile under 1 s at
+  5000 rows and 4.3 s at 20000. It runs in every refit too, so
+  `frm_bootstrap()` of such a fit takes far longer than before (21.7 s
+  against 1 s for 20 replicates of 1000 rows). A search that reaches
+  its work cap (38 s at 20000 rows with an estimated quantile) leaves
+  the fit local and says so; `options(frmtmb.ald_scale_work = )` moves
+  the cap. Where the location fits every row on one side of `z`
+  exactly, the likelihood has no maximum, and the warning says that.
+  A `quantile ~` model, a scale model with more terms or another link,
+  and a bound on sigma with a searched quantile or slope stay local.
+* BREAKING: an `asym_laplace()` fit whose estimated quantile runs out
+  toward 0 or 1, with the likelihood still rising toward that end, now
+  says that the likelihood has no maximum (class `frmtmb_ald_local`, code
+  1). It was called the highest maximum, with code 0, with a constant
+  sigma too: on 40 simulated data sets of 9 rows, 7 such fits with a
+  constant sigma and 2 with `sigma ~ z`.
+* BREAKING: a bound (`set_prior(lb =, ub =)`) that holds the quantile
+  or sigma of an `asym_laplace()` fit without random effects no longer
+  gives "Large maximum absolute gradient ... may not have converged" at
+  the constrained maximum. The parameter stays at its bound, the proof
+  checks that the likelihood does not rise from the bound into the box,
+  and the global proofs read the box: a fixed quantile with a box on
+  sigma, and an estimated quantile with a box on it, are the highest
+  maximum inside the bounds (code 0, and the words "inside the
+  bounds"). A box on sigma with an estimated quantile is a local
+  maximum, warned once with class `frmtmb_ald_local`.
+* BREAKING: several `asym_laplace()` responses that share no parameter
+  are proved one by one, so a fit whose every response has a proved
+  highest maximum gets code 0 and no `frmtmb_ald_local` warning.
+* `asym_laplace()` with one or more exact rows that the location can
+  pass through while every censored row lies on its censored side has
+  no maximum (sigma goes to 0 there). It now says so, with class
+  `frmtmb_separation`, in place of the convergence warnings and the
+  kink's refusal. A bound on a location coefficient, which can hold the
+  location off the exact rows, leaves the fit to the usual checks.
+* On an `asym_laplace()` fit with a random effect outside `mu`, a
+  location coefficient whose standard error is lost as flat is now
+  said to be flat by the kinks of the log density, not because the
+  data do not determine it, with the routes to intervals.
+* `confint(method = "profile")` and `method = "uniroot"` now give no
+  interval, with an error of class `frmtmb_ald_no_se`, for a location
+  coefficient of an `asym_laplace()` response on a fit with random
+  effects too, for the reason they give none without them. For the
+  other parameters of such a fit, TMB's "collapsing to unique 'x'
+  values" and "NA/NaN function evaluation" from the profile's inner
+  fits are held and said once, with their cause, in a warning of class
+  `frmtmb_ald_profile`; where TMB cannot read an interval end from the
+  profile, that end is `NA`, said in the same warning.
+* A `quantile_elf()` fit with a group-level term on the Laplace
+  approximation that stopped on a local maximum of that approximation
+  now warns, with class `frmtmb_laplace_sawtooth`, and gets code 1. At
+  a small `smoothing` the approximation is a sawtooth in the group sd:
+  the curvature of the ELF log density is a spike at each data point,
+  so the inner Hessian's log determinant jumps as a group's mode
+  crosses one. At the end of the user's own call to `frm()` (not in
+  `refit()` or bootstrap replicates), the Laplace objective is read
+  along each group sd inside the bounds, and re-optimized at two
+  points, and at two more where that line has more than one local
+  maximum. On 50 simulated fits per smoothing, of 80 to 100 rows, the
+  fits that stopped below a higher point of a profile with no warning
+  fell from 10, 3, 1 and 0 to 2, 1, 0 and 0 at smoothing 0.1, 0.25, 0.5
+  and 1 (on a second set of seeds, 3, 1, 2 and 0 of 16, 7, 2 and 0
+  short); each warning names a point higher than the fit. The check
+  costs about 80 to 100 evaluations of the objective, two short re-fits
+  among them, per group sd: on 1000 and 5000 rows it added 0.7 to 7
+  times the time of the fit without it.
+
+## Families
+
+* BREAKING: `skew_normal()` reads `log(pnorm(alpha * z))` past
+  `abs(alpha * z) = 1000` from the lower tail's leading terms (to about
+  2e-12) and as 0 above. RTMB's derivative of `pnorm(log.p = TRUE)` is
+  wrong far in the lower tail (1 in place of 1e9 at -1e9) and NaN at
+  points below -3.1e9. A quadrature rule's far nodes reach there when
+  `alpha` runs off, and the NaN made the whole gradient NaN, so the
+  stationary escape's restarts stopped on an error. Inside the range,
+  the density's value and its first two derivatives do not change, to
+  the last bit; a fit with random effects can move at the 1e-13 level
+  through the higher derivatives. An infinite response has log
+  density `-Inf`, as before.
+
+## Autocorrelation
+
+* BREAKING: `se()` beside a latent `ar()` residual with `cov = FALSE`
+  (a family other than `gaussian()` and `student()`) is refused by name
+  (class `frmtmb_autocor_se_latent`), with brms's words, as brms
+  refuses it and as frmtmb already refused it on `gaussian()`. The model
+  is well defined, but its Laplace fit is not its maximum: on
+  `skew_normal()` with 12 groups of 6, the Laplace log-likelihood was
+  5.40 nats above the exact marginal at its own optimum, and at the
+  exact maximum the slope was 2.6 standard errors and the intercept 2.2
+  standard errors away. `cov = TRUE` fits the model, as in brms. The
+  same refusal on `gaussian()` and `student()` now has the same class.
+
+## Curve inference
+
+* gratia 0.12.1 changed `confint(type = "simultaneous")` on an mgcv
+  fit. For a smooth with a centering constraint it now draws the
+  deviation of the smooth plus the uncertainty in the overall mean, with
+  every other column of the smooth's own linear predictor held at its
+  column mean, and divides each draw by the standard error of that same
+  quantity. A smooth without a centering constraint, such as
+  `s(x, by = w)` with a numeric `w`, gets no mean term, and gratia then
+  draws the smooth alone. On a fit of an intercept and one centered
+  smooth, gratia's curve is the whole linear predictor, which is the
+  curve `frm_curve()` reports, and the two simultaneous critical values
+  agree to inside their Monte Carlo error. With other terms they can
+  differ: `frm_curve()` holds those terms at the values in `newdata`,
+  and for a factor no `newdata` gives gratia's column means. For a
+  smooth without a centering constraint on a fit with an intercept they
+  differ, because `frm_curve()` keeps the intercept.
+  gratia 0.11.2 and earlier divided the deviation of the smooth alone
+  by the standard error of the curve with the mean term; on the test
+  fit its critical value was about 7 percent smaller. `frm_curve()` does
+  not change. The test of the max-deviation simulation needs gratia
+  0.12.1 or later, which is now the floor in Suggests.
+
+## Documentation
+
+* `?huber` says what `frm_bootstrap()` gives for `huber()`: it
+  simulates from the fitted Huber distribution, so its intervals hold
+  only where the data come from it, as the Hessian standard errors do.
+  It names the row sandwich, `vcov_cluster(fit, ~ row, "CR0")`, and a
+  bootstrap of the rows, and gives a coverage table. On contaminated
+  normal errors the Hessian and `frm_bootstrap()` standard errors of a
+  slope were 1.3 and 1.4 times the true spread, and with an error scale
+  that grows with the covariate 0.90 and 0.87 times it; the row
+  sandwich was near 1 on both. These values come from simulation and
+  are good to about 0.05.
+
 # frmtmb 0.84.0
 
 ## New family

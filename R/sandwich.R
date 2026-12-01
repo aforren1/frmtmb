@@ -374,7 +374,31 @@ cluster_scores <- function(object, cluster) {
 #'
 #' @noRd
 cluster_scores_at <- function(fit, cl) {
-  frame <- fit$frame
+  # on a fit with a centered block, the scores of its centered tape
+  # carried through the exact map, S = S_c J^-1: the user's tape's
+  # gradient there has the inner Hessian's lost digits, and
+  # predictions(vcov = ~ g) SEs were 6.5e-3 off the twin's at a year's sd
+  # of 0.03 and 1.1 at 0.01 (dev/slopecenter-g1proto.R)
+  ct <- tryCatch(centered_tape(fit), error = keep_missing(NULL))
+  if (!is.null(ct)) {
+    Sc <- tryCatch(cluster_scores_on(fit, cl,
+                                     autoscale_frame(fit$frame, ct$plan),
+                                     ct$obj, ct$pc),
+                   error = keep_missing(NULL))
+    if (!is.null(Sc) && all(is.finite(Sc))) {
+      S <- Sc %*% ct$Ji
+      dimnames(S) <- dimnames(Sc)
+      return(S)
+    }
+  }
+  cluster_scores_on(fit, cl, fit$frame, fit$obj, fit$opt$par)
+}
+
+#' cluster_scores_at() on one tape: `obj0` at its outer point `par`, over
+#' `frame`.
+#'
+#' @noRd
+cluster_scores_on <- function(fit, cl, frame, obj0, par) {
   gs <- levels(cl)
   # the hook is set on a PRIVATE copy of the frame; the frame stored on
   # the fit never carries it, so no other method can see the extra
@@ -386,10 +410,10 @@ cluster_scores_at <- function(fit, cl) {
   # component in the map's reduced shape, so a partly mapped one (the
   # ordinal families' disc, held at 1 beside a free coefficient) failed
   # MakeADFun with "A map factor length must equal parameter length"
-  tpl <- fit$obj$env$parList(fit$opt$par)
+  tpl <- obj0$env$parList(par)
   tpl[["clw"]] <- rep(1, length(gs))
-  ri <- fit$obj$env$random
-  random <- if (length(ri)) unique(names(fit$obj$env$par)[ri])
+  ri <- obj0$env$random
+  random <- if (length(ri)) unique(names(obj0$env$par)[ri])
   obj <- gp_tape_scope(frame, RTMB::MakeADFun(
     build_objective(frame), gp_tape_order(frame, tpl), random = random,
     map = frame[["map"]], silent = TRUE))
@@ -400,7 +424,7 @@ cluster_scores_at <- function(fit, cl) {
              call. = FALSE)
   }
   p <- obj$par
-  p[keep] <- fit$opt$par
+  p[keep] <- par
   S <- matrix(NA_real_, length(gs), sum(keep),
               dimnames = list(gs, outer_par_names(fit)))
   for (i in seq_along(gs)) {

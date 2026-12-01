@@ -10,12 +10,76 @@ releases, 2026-09-30 at the 0.67.0 release, 2026-10-06 at the
 0.76.0 release, 2026-10-28 at the 0.77.0 release, 2026-10-29 at the
 0.78.0 release, 2026-11-04 at the 0.79.0 release, 2026-11-07 at the
 0.80.0 release, 2026-11-10 at the 0.81.0 release, 2026-11-12 at the
-0.82.0 release, 2026-11-14 at the 0.83.0 release and 2026-11-18 at the
-0.84.0 release. Read this, then
+0.82.0 release, 2026-11-14 at the 0.83.0 release, 2026-11-18 at the
+0.84.0 release and 2026-12-01 at the 0.85.0 release. Read this, then
 `dev/extension-gaps-plan.md`, then `dev/organizer-rules.md` and
 `dev/lane-rules.md`. Read `dev/machine-library.md` BEFORE you run
-anything: the library has been lost EIGHT times, and the last three
-losses each followed processes being killed, not low disk.
+anything: the library has been lost NINE times, the ninth on
+2026-11-29 at a restart, with no known cause; the file records each
+loss and its restore.
+
+## The 0.85.0 round, opened 2026-11-22, consolidated 2026-11-30 to 2026-12-01
+
+`dev/round-20261122.md` is this round's record, and `dev/rel085-log.md` the
+consolidator's running log. Eight lanes off `00c68f48` (0.84.0 plus the covr test
+fixes and the pkgcheck CI change), each with `dev/<lane>-findings.md` and its reviews
+in `dev/reviews/` (dated 2026-11-24 to 2026-11-30, all ending SHIP), merged in the
+order gratia, cumse, slopecenter, parity3, smoothsd, aldglobal, nlpole, quadanchor
+(`dev/rel085-merge.sh`, `-news.R`, `-backlog.R`, `-release-fix.sh`). Four conflicts
+(`R/se-reparam.R` and `R/methods-fit.R` twice: cumse x slopecenter on the joint
+covariance, parity3 x slopecenter on the removed condVar block; `R/se-check.R`:
+slopecenter x smoothsd after `se_sd_scale()`), and five readers that read `sdr_of()`
+where a centered fit needs `sdr_joint_of()`. The centered sparse branch of
+`re_cov_ctx()` was unreachable on a default fit at first (every centered fit carries
+`cov_fixed_root`, so ranef() and coef() took the dense route: 32.6 s and 1.2 GB at
+3000 groups, NA above 8000 joint parameters); the release review (F1) opened it, and
+it is now the default for a centered fit with nothing repaired
+(`test-ranef-centered.R`). The route alone did not cut the time: `joint_precision()`
+runs a once-per-fit reader check (`joint_reader_check()`, a dense probe, 31.6 s at
+3000 groups), which the sparse route now skips; ranef() there takes 3.30 s, all of it
+`sdr_joint_of()`. emmeans() and in-sample fitted() still pay the check once per fit
+(filed MEDIUM). The record's first "above the limit" measurement set
+`joint_root_max`, which does not choose that route; the measurement above the limit
+is the review's. The survey's headline stays 89.3, Wald [84.8, 93.9], with 0 verdict
+changes; the ported suite flips brmsfit-methods:811 and :814 to pass.
+
+Versions: frmtmb **0.85.0**; frmtmb.spatial **0.5.1**, frmtmb.sample **0.30.1**,
+frmtmb.ode **0.7.5** and frmtmb.survival **0.4.1**, all needing 0.85.0 (the new
+`ranef()` shape; spatial's `car()` drops its `condsd` slot). eam, latent, learn,
+coupling keep theirs. The library is `C:/Users/adf44/source/r/rellib-r24`;
+`rellib-r23` keeps 0.84.0.
+
+### What to know next time
+
+- A route measured by forcing its condition shows the route is right, not that a
+  default fit reaches it. The consolidation measured the centered sparse branch with
+  `cov_fixed_root` removed by hand and wrote it up as in place; no default fit took
+  it. Assert the route a default fit takes, in a test.
+- Time a fix that is about cost on the design that measured the cost. The first F1
+  fix took the route and kept the time (35.7 s): a once-per-fit check one call
+  earlier held it, and only a profile (`dev/rel085-ranef-prof.R`) found it.
+- A lane that deletes a row of a generated file loses the edit at regeneration: parity3
+  deleted three rows of `dev/brmsport-bin2-verdicts-manual.tsv`, which
+  `dev/brmsport-bin2-verdicts-2t.R` writes, and bin 2 stopped at the consolidation.
+  Edit the generator; check a lane's edits to `dev/brmsport-*` against what writes
+  them.
+- A fit whose joint covariance is filled at its first reader (`sdr_joint_of()`) makes
+  every reader that reads `sdr_of()` call-order dependent. Grep every reader of
+  `jointPrecision`, `joint_root`, `diag.cov.random` after any lane that touches the
+  joint covariance, and test a route with the reads in both orders.
+- A lane's text naming an API another lane removes (`ranef(condVar = TRUE)`) merges
+  cleanly and breaks: grep each removed name across every lane's tree.
+- The install's first roxygen of an extension runs before the other extensions are in
+  the library, so a cross-package link can resolve otherwise; the docs check's second
+  roxygen moved one frmtmb.sample Rd back. Roxygenise the extensions once more after
+  all are installed, before the tiers.
+- Rscript with `-e`, or a second Rscript in one shell command, segfaults at launch on
+  this machine: every R call is a script file (`dev/lane-rules.md`).
+- The key tables went to a subagent that only prepared copies (`dev/rel085-kt/`) and
+  a queue; the consolidator ran it as one detached driver beside the chain's two R
+  processes. That split kept the 3-process limit and the evidence in one place.
+- The library was lost a ninth time on 2026-11-29 and restored from current CRAN
+  binaries (82 packages differ from the manifest); gratia 0.12.1 broke one test.
 
 ## The 0.84.0 round, opened 2026-11-16, consolidated 2026-11-17 to 2026-11-18
 

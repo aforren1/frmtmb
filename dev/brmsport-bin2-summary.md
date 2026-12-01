@@ -35,7 +35,7 @@ Bin 2T passes: 46 of 59 (78.0%), judged on the target object.
 Bin 2P: 205 of 270 assertions run through the adapter, 192 of them pass (the rest it refused or they failed); the other 65 are classified from the survey.
 Of the 238 bin-2 passes, 41 compare a value and 197 check only a shape, length, names or type.
 12 of the bin-2 passes hold on an adapted input (class adapted-input: the port replaced brms's input, which frmtmb refuses by design); 226 are literal.
-The 58 methods rows of 2T on the maximum-likelihood fit (the restatement, not counted): divergence 52, pass 6.
+The 58 methods rows of 2T on the maximum-likelihood fit (the restatement, not counted): divergence 49, pass 9.
 
 ### Value checks beside the shape passes
 
@@ -56,15 +56,15 @@ Value checks that do not hold: `log_lik:271` (divergence, precision); `log_lik:4
 
 | outcome | bin 1 | bin 2T | bin 2P | bins 1 and 2 |
 |---|---|---|---|---|
-| pass | 398 | 46 | 192 | 636 |
+| pass | 400 | 46 | 192 | 638 |
 | defect | 0 | 0 | 0 | 0 |
-| divergence | 48 | 11 | 24 | 83 |
+| divergence | 46 | 11 | 24 | 81 |
 | cannot transfer: no counterpart (decision) | 47 | 0 | 53 | 100 |
 | cannot transfer: absent (gap) | 1 | 0 | 0 | 1 |
 | cannot transfer: not ported (cost) | 0 | 0 | 0 | 0 |
 | cannot transfer: port artifact | 0 | 2 | 1 | 3 |
 | **total** | **494** | **59** | **270** | **823** |
 
-Bins 1 and 2 pass: 636 of 823 (77.3%); bin 1 alone 398 of 494, as dev/brmsport-ledger.tsv records it (regenerated once at consolidation).
-Over every assertion but the 100 that frmtmb has no counterpart for by decision, 636 of 723 pass (88.0%). The 1 gaps, 0 rows not ported (cost) and 3 port artifacts stay in that denominator.
+Bins 1 and 2 pass: 638 of 823 (77.5%); bin 1 alone 400 of 494, as dev/brmsport-ledger.tsv records it (regenerated once at consolidation).
+Over every assertion but the 100 that frmtmb has no counterpart for by decision, 638 of 723 pass (88.2%). The 1 gaps, 0 rows not ported (cost) and 3 port artifacts stay in that denominator.
 The rate's denominator excludes exactly the "cannot transfer" rows of these classes: brms-backends 3, brms-internal 65, mcmc 4, no-draws 4, stan 24.

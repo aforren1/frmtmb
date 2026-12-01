@@ -485,7 +485,7 @@ fit_draw_space <- function(fit) {
   bn <- names(fit$frame[["par_template"]][["beta"]])
   if (is.null(bn)) bn <- paste0("beta_", seq_len(nb))
   map <- list(names = c(bn, map$names), comp = c(rep("beta", nb), map$comp))
-  Q <- sdr_of(fit)$jointPrecision
+  Q <- joint_precision(fit)
   jw <- tryCatch(joint_cov_whole(fit, Q), error = keep_missing(NULL))
   Vall <- jw$V
   rn <- rownames(Q)
@@ -501,7 +501,19 @@ fit_draw_space <- function(fit) {
     square_root_rows(jw$root[keep, , drop = FALSE])
   }
   if (!is.null(root)) rownames(root) <- map$names
-  list(map = map, V = V, root = root)
+  sdr <- sdr_of(fit)
+  if (is.null(jw$jc) || !length(sdr$se_lost)) {
+    return(list(map = map, V = V, root = root))
+  }
+  # the repaired covariance (joint_cov_whole()) holds the lost directions
+  # at their estimates, as the branch above does; `jc` lets a row that
+  # moves along one get NaN, and predict() reads it as that branch's
+  list(map = map, V = V, root = root,
+       jc = jc_at(jw$jc, keep, V, se_null_boundary(fit, sdr)),
+       boundary_only = all(
+         sdr$se_lost == "boundary" |
+           (sdr$se_lost == "limit" & draw_limit_quiet(fit, sdr$se_lost))),
+       lost = sdr$se_lost)
 }
 
 #' Delta-method standard errors of a matrix-valued function of the outer
@@ -590,14 +602,20 @@ fit_fd_se <- function(fit, f, eps = 1e-5, b_idx = NULL, b_batch = NULL,
   # (n * K) x (p + levels), which is where the time and the memory went
   # on a fit with many levels.
   J <- matrix(if (is.null(K)) NA_real_ else 0, length(m0), p)
-  # the factor's columns replace these (below)
-  if (is.null(K)) for (j in seq_len(p)) {
+  # the factor's columns replace these (below), but for the estimability
+  # test (jc_nonest()), which reads the whole gradient: a lost parameter
+  # is held, and carries nothing in the factor
+  jn <- if (is.null(K) || !is.null(jc)) seq_len(p)
+  for (j in jn) {
     h <- eps * max(1, abs(v0[j]))
     vp <- v0; vp[j] <- vp[j] + h
     vm <- v0; vm[j] <- vm[j] - h
     up <- as.vector(as.matrix(f(fit_set_outer(fit, vp, map))))
     dn <- as.vector(as.matrix(f(fit_set_outer(fit, vm, map))))
     J[, j] <- (up - dn) / (2 * h)
+  }
+  if (!is.null(K) && !is.null(jc) && NCOL(jc$null)) {
+    J <- fd_null_exact(fit, f, J, jc, v0, map)
   }
   nr <- nrow(m0)
   nk <- max(1L, length(m0) %/% max(1L, nr))
@@ -711,7 +729,7 @@ fit_fd_se <- function(fit, f, eps = 1e-5, b_idx = NULL, b_batch = NULL,
     }
   }
   se <- sqrt(pmax(0, var_out))
-  if (!is.null(jc) && NCOL(jc$null)) {
+  if (!is.null(jc) && (NCOL(jc$null) || length(jc$lost_pos))) {
     # an output that moves along a lost direction has no standard error;
     # one warning, unless the directions are only variance components at
     # their boundary, which the fit's boundary message named
@@ -730,9 +748,45 @@ fit_fd_se <- function(fit, f, eps = 1e-5, b_idx = NULL, b_batch = NULL,
     if (any(bad) && any(jc$boundary)) {
       warn <- bad & jc_nonest(jc_drop_boundary(jc), Jn, seq_len(p))
     }
-    se_pred_warn(warn)
+    se_pred_warn(warn, fit = fit)
   }
   matrix(se, nrow(m0), ncol(m0), dimnames = dimnames(m0))
+}
+
+#' `J` with its product along each lost direction (`jc$null`, over the
+#' drawn parameters `v0`) replaced by a difference of the output along the
+#' direction itself, `J + (D - J N) N^+`, so that `J N = D`.
+#'
+#' Under REML the direction is lifted into the coefficients
+#' (joint_cov_lift()), and an estimable prediction's `J N` is a
+#' cancellation of terms the size of the coefficients of a raw
+#' polynomial: differenced one coefficient at a time, its error was
+#' larger than the cosine jc_nonest() tests. Along the direction the
+#' output barely moves, and one pair of evaluations a thousandth of a
+#' unit-diagonal unit out measures it. Each column of `J` keeps its own
+#' differences; `|J|` is the test's denominator.
+#'
+#' @noRd
+fd_null_exact <- function(fit, f, J, jc, v0, map) {
+  N <- as.matrix(jc$null)
+  p <- length(v0)
+  if (nrow(N) != p) return(J)
+  s <- if (length(jc$flat$dscale) == p) jc$flat$dscale else {
+    1 / (jc$units %||% rep(1, p))
+  }
+  s[!is.finite(s) | !(s > 0)] <- 1
+  D <- matrix(0, nrow(J), ncol(N))
+  for (k in seq_len(ncol(N))) {
+    nn <- sqrt(sum((N[, k] * s)^2))
+    if (!(nn > 0)) next
+    h <- fd_root_step / nn
+    up <- as.vector(as.matrix(f(fit_set_outer(fit, v0 + h * N[, k], map))))
+    dn <- as.vector(as.matrix(f(fit_set_outer(fit, v0 - h * N[, k], map))))
+    D[, k] <- (up - dn) / (2 * h)
+  }
+  Np <- tryCatch(solve(crossprod(N), t(N)), error = function(e) NULL)
+  if (is.null(Np) || !all(is.finite(D))) return(J)
+  J + (D - J %*% N) %*% Np
 }
 
 #' The joint covariance of the drawn parameters and the group effects

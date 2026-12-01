@@ -51,6 +51,20 @@ values are not in \code{get_coef()}, though under
 which would cost one prediction each, and the warning of class
 \code{frmtmb_interop_se_part} names the latent residual on such a fit.
 
+On a fit with a random slope whose column is far from zero against
+its spread (a centered block of the autoscale plan), \code{get_coef()}
+gives the same parameters in other coordinates: those of the model
+with the column centered, each scaled by its standard error and
+shifted to 2048, named \verb{centered.<name>}. \code{get_vcov()} gives their
+correlation matrix, and \code{set_coef()} maps them back. In the model's
+own coordinates the product of marginaleffects' numerical Jacobian
+with the whole covariance loses the digits that the column's loads
+cancel, and at a calendar year's sd of 0.1 the standard errors of
+\code{predictions()} were 1.7e-4 to 2.6e-4 off. A matrix given as \code{vcov}
+over the model's coordinates is carried into these; one over the
+rows of \code{get_vcov(fit)} is read as given. \code{hypotheses()} on the fit's
+own coefficients keeps the model's coordinates.
+
 marginaleffects takes its Jacobian with one prediction per parameter,
 so the time grows with the number of levels. On a poisson \code{(1 + x | g)}
 fit with 40 rows per level, \code{avg_slopes()} took 0.30 s at 30 levels and

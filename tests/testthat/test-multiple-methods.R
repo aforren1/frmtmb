@@ -298,19 +298,23 @@ imps_mixed <- function() {
 test_that("ranef(), coef() and VarCorr() pool a mixed model", {
   fm <- frm_multiple(y ~ x + (1 + x | g), data = imps_mixed())
   m <- fm$m
-  per <- lapply(fm$fits, ranef, condVar = TRUE)
-  re <- ranef(fm, condVar = TRUE)
+  per <- lapply(fm$fits, ranef)
+  re <- ranef(fm)
   expect_s3_class(re, "ranef_frmtmb")
   expect_equal(dimnames(re$g), dimnames(per[[1]]$g))
-  E <- sapply(per, function(r) r$g[, "x"])
-  S <- sapply(per, function(r) attr(r$g, "condSD")[, "x"])
-  expect_equal(re$g[, "x"], rowMeans(E))
-  expect_equal(attr(re$g, "condSD")[, "x"],
+  E <- sapply(per, function(r) r$g[, "Estimate", "x"])
+  S <- sapply(per, function(r) r$g[, "Est.Error", "x"])
+  expect_equal(re$g[, "Estimate", "x"], rowMeans(E))
+  expect_equal(re$g[, "Est.Error", "x"],
                sqrt(rowMeans(S^2) + (1 + 1 / m) * apply(E, 1, stats::var)))
+  # the interval is the pooled t interval, so it holds the estimate
+  expect_true(all(re$g[, "Q2.5", ] < re$g[, "Estimate", ] &
+                    re$g[, "Estimate", ] < re$g[, "Q97.5", ]))
   # coef() is fixef() plus ranef() in each imputation, so its mean is
   # the pooled fixef() plus the pooled ranef()
   cf <- coef(fm)
-  expect_equal(cf$g[["x"]], fixef(fm)["x", "Estimate"] + re$g[, "x"],
+  expect_equal(cf$g[, "Estimate", "x"],
+               fixef(fm)["x", "Estimate"] + re$g[, "Estimate", "x"],
                ignore_attr = TRUE)
   # VarCorr() pools on the scales of the pooled table frm_multiple()
   # prints, so the two agree; the intervals differ only by the delta

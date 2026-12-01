@@ -157,7 +157,7 @@ test_that("mm(g1, g2, by = ) is brms's density at the estimates", {
   ll <- -sum(log(diag(R))) - 0.5 * n * log(2 * pi) -
     0.5 * sum(backsolve(R, dm$y - mu, transpose = TRUE)^2)
   expect_lt(abs(as.numeric(logLik(fit)) - ll), abs(ll) * 1e-10)
-  expect_identical(dim(ranef(fit)[[1L]]), c(24L, 1L))
+  expect_identical(dim(ranef(fit)[[1L]]), c(24L, 4L, 1L))
 })
 
 # ------------------------------------------------------------ the names
@@ -207,20 +207,28 @@ test_that("a by-split on sigma takes the dpar prefix before the by-level", {
 test_that("ranef(), coef() and ngrps() have one entry over every level", {
   fit <- grby_fit()
   d <- grby_data()
-  r <- ranef(fit, condVar = TRUE)
+  r <- ranef(fit)
   expect_identical(names(r), "g")
-  expect_identical(dimnames(r$g), list(levels(d$g), c("Intercept", "x")))
-  expect_identical(dim(attr(r$g, "condSD")), c(45L, 2L))
+  dn <- dimnames(r$g)
+  # brms keeps each level's by-level on the level names
+  expect_identical(attr(dn[[1]], "by"),
+                   as.character(d$f[match(levels(d$g), d$g)]))
+  attr(dn[[1]], "by") <- NULL
+  expect_identical(dn, list(levels(d$g),
+                            c("Estimate", "Est.Error", "Q2.5", "Q97.5"),
+                            c("Intercept", "x")))
+  expect_true(all(is.finite(r$g[, "Est.Error", ])))
   expect_identical(attr(r$g, "term"), "1 + x | g")
   # each level's mode is the one its own by-level's block holds
   cvec <- coef_b(fit)
   for (bk in fit$frame$re_blocks) {
     M <- t(matrix(cvec[bk$c_idx], nrow = 2L))
-    expect_identical(unname(r$g[bk$levels, ]), M)
+    expect_identical(unname(r$g[bk$levels, "Estimate", ]), M)
   }
   cf <- coef(fit)$g
-  expect_identical(dim(cf), c(45L, 2L))
-  expect_equal(cf[["x"]], unname(fixef(fit)["x", "Estimate"] + r$g[, "x"]),
+  expect_identical(dim(cf), c(45L, 4L, 2L))
+  expect_equal(unname(cf[, "Estimate", "x"]),
+               unname(fixef(fit)["x", "Estimate"] + r$g[, "Estimate", "x"]),
                tolerance = 1e-12)
   expect_identical(ngrps(fit), list(g = 45L))
 })

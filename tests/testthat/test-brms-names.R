@@ -136,7 +136,9 @@ test_that("brms's summary slot is refused by name, positionally too", {
   # and the frmtmb arguments that moved past `...` still work by name
   expect_named(fixef(fit, flatten = TRUE), c("(Intercept)", "x",
                                              "sigma_(Intercept)"))
-  expect_false(is.null(attr(ranef(fit, condVar = TRUE)$g, "condSD")))
+  # brms's third slot, `probs`, gives the quantile columns
+  expect_identical(dimnames(ranef(fit, TRUE, FALSE, 0.9)$g)[[2]],
+                   c("Estimate", "Est.Error", "Q90"))
 })
 
 test_that("the fit methods' leading slots are brms's", {

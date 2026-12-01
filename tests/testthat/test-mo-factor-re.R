@@ -108,7 +108,7 @@ test_that("a group-level mo() term varies the population coefficient", {
   # the in-sample linear predictor is (bsp + r_g) * mo(x) + r0_g
   w <- frmtmb:::mo_simplex(fit$estimates$zeta1)
   mo_x <- 3 * c(0, cumsum(w))[dd$x + 1]
-  re <- ranef(fit)$g[as.character(dd$g), , drop = FALSE]
+  re <- re_est(ranef(fit)$g)[as.character(dd$g), , drop = FALSE]
   eta <- fixef(fit)["Intercept", 1] + re[, "Intercept"] +
     (fixef(fit)["mox", 1] + re[, "mox"]) * mo_x
   expect_equal(unname(fitted(fit)[, 1]), unname(eta), tolerance = 1e-10)

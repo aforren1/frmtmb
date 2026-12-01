@@ -542,7 +542,7 @@ test_that("the draws surface runs the model machinery per draw", {
   # same yardstick as above: the chain's own spread, not a fixed number
   if (sampler_gates_on()) {
     expect_lt(max(abs(re_d[["g"]][, "Estimate", 1] -
-                        ranef(fit)[["g"]][, 1])),
+                        ranef(fit)[["g"]][, "Estimate", 1])),
               5 * max(re_d[["g"]][, "Est.Error", 1]) + 1e-8)
   }
   expect_true(all(re_d[["g"]][, "Q2.5", 1] <

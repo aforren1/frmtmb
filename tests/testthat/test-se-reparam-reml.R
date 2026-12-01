@@ -330,6 +330,357 @@ test_that("a cumulative fit's fitted() reads the sparse route", {
   expect_lt(max(sp$rows), 0.5)
 })
 
+test_that("a cumulative REML fit with a lost sd predicts as one without it", {
+  skip_on_cran()
+  # Backlog item 4915. At seed 2 the group log sd runs to -354.9 and its
+  # Hessian row is not finite, so it is lost. The inverse of the joint
+  # precision was then NaN, and fitted() differenced the raw polynomial's
+  # natural coefficients: Est.Error up to 5.59, 141 times an independent
+  # reference, with no warning (dev/cumse-findings.md). With the sd held
+  # at its estimate the group effects stay at 0, so the fit predicts as
+  # the model without the group term. The covariate is moved by a few
+  # ulps per draw: a draw whose sd stops short of the loss predicts the
+  # same way. Each fit takes its outer Hessian by differences, which are
+  # up to 7.8e-4 off on a cumulative fit (backlog item 4942); the two
+  # agreed within 5.3e-5 (fitted()) and 1.4e-4 (summary()) over these
+  # draws (dev/cumse-cumdraws.R)
+  d0 <- sparse_route_data(2)
+  rows <- c(1:6, 151:156)
+  lost <- 0L
+  for (k in 0:19) {
+    d <- d0
+    d$x <- d0$x * (1 + 2e-15 * k)
+    for (j in 1:5) d[[paste0("x", j)]] <- d$x^j
+    nd <- d[rows, ]
+    fit <- allow_warnings(
+      frm(yc ~ x1 + x2 + x3 + x4 + x5 + (1 | g), data = d,
+          family = cumulative(), REML = TRUE),
+      "Standard errors are not available")
+    ref <- frm(yc ~ x1 + x2 + x3 + x4 + x5, data = d,
+               family = cumulative(), REML = TRUE)
+    lost <- lost + identical(names(sdr_of(fit)$se_lost), "theta_1")
+    for (nd_k in list(NULL, nd)) {
+      a <- fitted(fit, newdata = nd_k)[, "Est.Error", ]
+      b <- fitted(ref, newdata = nd_k)[, "Est.Error", ]
+      expect_lt(max(abs(a / b - 1)), 1e-3)
+    }
+    sa <- summary(fit)$fixed[, "Est.Error"]
+    sb <- summary(ref)$fixed[, "Est.Error"]
+    expect_lt(max(abs(sa / sb - 1)), 1e-3)
+  }
+  expect_gt(lost, 0L)
+})
+
+# The degree-7 cumulative design of the review of lane cumse (F1, F2): x
+# in [1, 2], so the constant is nearly in the span of x..x^7 and the
+# first threshold trades off with the coefficients
+cum7_data <- function(seed, k = 0L) {
+  set.seed(seed)
+  d <- data.frame(x = stats::runif(300, 1, 2),
+                  g = factor(rep(1:30, length.out = 300)))
+  u <- stats::rnorm(30, 0, 0.5)[d$g]
+  invisible(stats::rnorm(30, 0, 0.5))
+  d$yc <- factor(cut(0.8 * (sin(3 * d$x) + u) + stats::rlogis(300),
+                     c(-Inf, 0, 0.8, Inf), labels = c("lo", "mid", "hi")),
+                 ordered = TRUE)
+  d$x <- d$x * (1 + 2e-15 * k)
+  for (j in 1:7) d[[paste0("x", j)]] <- d$x^j
+  d
+}
+
+# Its REML fit in RTMB, coefficients on an orthonormal basis of the design
+# and group effects inner: the marginal SE of every coefficient and of
+# every fitted probability, from solve() of sdreport()'s joint precision,
+# at `at` = (a1, a2, theta), the package's outer estimates, where given:
+# along the nearly flat threshold the optimizer can stop hundreds of units
+# from the reference's optimum (-879.3 against -9.2e-5 under OpenBLAS
+# 0.3.26, dev/cumse-f2path.R), and the covariance there is what the
+# package's fit reads
+cum7_reference <- function(d, at = NULL) {
+  X <- as.matrix(d[, paste0("x", 1:7)])
+  qx <- qr(X)
+  Qx <- qr.Q(qx)
+  y <- as.integer(d$yc)
+  gi <- as.integer(d$g)
+  I1 <- as.numeric(y == 1)
+  I2 <- as.numeric(y == 2)
+  I3 <- as.numeric(y == 3)
+  nll <- function(p) {
+    RTMB::getAll(p)
+    eta <- drop(Qx %*% gamma) + b[gi]
+    F1 <- 1 / (1 + exp(-(a1 - eta)))
+    F2 <- 1 / (1 + exp(-(a1 + exp(a2) - eta)))
+    -sum(I1 * log(F1) + I2 * log(F2 - F1) + I3 * log(1 - F2)) -
+      sum(RTMB::dnorm(b, 0, exp(theta), log = TRUE))
+  }
+  obj <- RTMB::MakeADFun(nll, list(a1 = 0, a2 = 0, theta = log(0.4),
+                                   gamma = rep(0, 7), b = rep(0, 30)),
+                         random = c("gamma", "b"), silent = TRUE)
+  if (is.null(at)) {
+    at <- suppressWarnings(stats::nlminb(obj$par, obj$fn, obj$gr))$par
+  }
+  rp <- RTMB::sdreport(obj, par.fixed = at, getJointPrecision = TRUE)
+  V <- as.matrix(solve(rp$jointPrecision))
+  invisible(obj$fn(at))
+  nm <- names(obj$env$last.par)
+  pr <- obj$env$last.par
+  ig <- which(nm == "gamma")
+  ib <- which(nm == "b")
+  Ri <- backsolve(qr.R(qx), diag(7))
+  Vb <- matrix(0, 7, 7)
+  Vb[qx$pivot, qx$pivot] <- Ri %*% V[ig, ig] %*% t(Ri)
+  eta <- drop(Qx %*% pr[ig]) + pr[ib][gi]
+  t1 <- pr[["a1"]]
+  t2 <- t1 + exp(pr[["a2"]])
+  fz <- function(z) stats::dlogis(z)
+  se <- matrix(NA_real_, nrow(d), 3)
+  for (k in 1:3) {
+    G <- matrix(0, nrow(d), length(nm))
+    de <- switch(k, -fz(t1 - eta), fz(t1 - eta) - fz(t2 - eta), fz(t2 - eta))
+    dt1 <- switch(k, fz(t1 - eta), -fz(t1 - eta), 0)
+    dt2 <- switch(k, 0, fz(t2 - eta), -fz(t2 - eta))
+    G[, ig] <- de * Qx
+    G[cbind(seq_len(nrow(d)), ib[gi])] <- de
+    G[, nm == "a1"] <- dt1 + dt2
+    G[, nm == "a2"] <- dt2 * exp(pr[["a2"]])
+    se[, k] <- sqrt(rowSums((G %*% V) * G))
+  }
+  list(coef = sqrt(diag(Vb)), fitted = se)
+}
+
+# One draw of the degree-7 cumulative design against the RTMB reference
+# at the package's estimates: every coefficient SE and every fitted()
+# entry is either NaN, with a fitted() warning naming a lost parameter
+# when fitted() has one, or within 1e-2 (coefficients) and 5e-3 (fitted)
+# of the reference's marginal SE. Returns the lost names, or NULL where
+# the reference is not finite at the package's estimates (a stop far
+# along the ridge can leave its joint precision indefinite there: one
+# draw under OpenBLAS 0.3.26, dev/cumse-f2path.R). `lost_only` checks a
+# draw only where something was lost
+cum7_check <- function(k, lost_only = FALSE) {
+  d <- cum7_data(1, k)
+  fo <- yc ~ x1 + x2 + x3 + x4 + x5 + x6 + x7 + (1 | g)
+  fit <- allow_warnings(frm(fo, data = d, family = cumulative(),
+                            REML = TRUE),
+                        "Standard errors are not available")
+  nm <- names(sdr_of(fit)$se_lost)
+  if (lost_only && !length(nm)) return(list(lost = nm, coef_finite = NA))
+  th <- fit$opt$par
+  ref <- cum7_reference(d, c(th[names(th) == "tau_raw"], th[["theta"]]))
+  if (!all(is.finite(ref$fitted)) || !all(is.finite(ref$coef))) return(NULL)
+  xs <- paste0("x", 1:7)
+  quiet <- c("a product such as a' V a", "Some standard errors are not finite")
+  se <- unname(allow_warnings(summary(fit), quiet)$fixed[xs, "Est.Error"])
+  expect_true(all(is.nan(se) | abs(se / ref$coef - 1) < 1e-2))
+  fv <- allow_warnings(vcov(fit), quiet)
+  expect_identical(is.nan(unname(sqrt(diag(fv)[xs]))), is.nan(se))
+  w <- character()
+  fi <- withCallingHandlers(fitted(fit), warning = function(x) {
+    w <<- c(w, conditionMessage(x))
+    invokeRestart("muffleWarning")
+  })[, "Est.Error", ]
+  expect_true(all(is.nan(fi) | abs(fi / ref$fitted - 1) < 5e-3))
+  if (any(is.nan(fi))) expect_true(any(grepl(nm[1], w, fixed = TRUE)))
+  expect_gt(sum(is.finite(fi)), 0L)
+  list(lost = nm, coef_finite = sum(is.finite(se)))
+}
+
+test_that("a REML direction lost through the coefficients takes them", {
+  skip_on_cran()
+  # Review of lane cumse, F1 and F2. With the check's re-measurement of an
+  # unresolved row (se_axis_remeasure()) taken out, the fit loses its
+  # first threshold ("flat" or "concave"), and the coefficients' mode
+  # moves with it through J = -Qrr^-1 Qrf. Held at the threshold alone,
+  # summary() and vcov() gave x1 3256 where the marginal SE is 134940 (6
+  # to 41 times too small) and fitted() was NaN in every entry once the
+  # direction was tested, or 0.79 to 1.00 of the marginal held. Lifted
+  # into the coefficients, every coefficient the direction moves is NaN,
+  # and an estimable fitted value reads the marginal covariance, with the
+  # curvature the objective measures along the direction
+  # (joint_cov_marginal()): within 4.8e-4 of the reference over seeds 1
+  # to 8 (dev/cumse-f2check.R). Every draw moves the covariate by a few
+  # ulps; a draw that keeps the threshold reads the Hessian's noise there
+  # without the re-measurement, which is the next test's case
+  local_mocked_bindings(se_axis_remeasure = function(...) NULL)
+  lost <- 0L
+  for (k in 0:19) {
+    r <- cum7_check(k, lost_only = TRUE)
+    lost <- lost + length(r$lost)
+  }
+  expect_gt(lost, 0L)
+})
+
+test_that("an unresolved REML threshold is measured by the objective", {
+  skip_on_cran()
+  # Review of lane cumse, F1 and the lane's filed HIGH. The first
+  # threshold's diagonal in the fit-time Hessian is noise (-3.75e-7,
+  # 5.96e-8, 9.77e-7 on draws 0, 2 and 7, against row noise of 4.3e-7,
+  # 3.2e-7, 1.8e-7), where the objective's curvature along it is
+  # 1.3069e-9 (dev/cumse-r2noise.R). Through 0.84.0 the check lost it on
+  # most draws and kept a covariance 750 times too narrow along it on the
+  # rest, with coefficient standard errors 0.85 to 0.96 relative off and
+  # fitted() 0.14, in silence (dev/cumse-f1draws.R). Measured by the
+  # objective, nothing is lost and every coefficient gets the reference's
+  # marginal SE: within 2.9e-3 over these draws, fitted() within 7.6e-4
+  checked <- 0L
+  finite <- 0L
+  for (k in 0:19) {
+    r <- cum7_check(k)
+    if (is.null(r)) next
+    checked <- checked + 1L
+    finite <- finite + r$coef_finite
+  }
+  expect_gt(checked, 0L)
+  expect_identical(finite, 7L * checked)
+})
+
+test_that("jcs_fd_root() factors drawn parameters whose sds differ by 1e9", {
+  # Backlog item 4963. The drawn block's factor has full column rank by
+  # construction, but qr.solve()'s default rank tolerance of 1e-7 called
+  # it singular at sd ratios of 1e8 and more with a correlation, and
+  # fitted() stopped with "singular matrix 'a' in solve" (short check of
+  # lane sparsese, section 3b). One group effect and three drawn
+  # parameters, held as a sparse joint covariance with M the identity.
+  # The group effect's variance given the drawn parameters is Qrr^-1 =
+  # 0.25 whatever Vf is (V_bd = J Vf), so Vrest[b, b] is checked against
+  # it: K K' + Vrest = V holds at that entry by construction and cannot
+  # see an error there (review of lane cumse, F3)
+  sparse_one <- function(Vf, J) {
+    Qrr <- Matrix::forceSymmetric(Matrix::sparseMatrix(i = 1, j = 1, x = 4))
+    structure(
+      list(L = Matrix::Cholesky(Qrr, perm = TRUE, super = TRUE, LDL = FALSE),
+           r = 1L, f = 2:4, J = J, Vf = Vf, p = 4L,
+           names = c("b", "beta", "beta", "theta"),
+           M = Matrix::sparseMatrix(i = 1:4, j = 1:4, x = 1), Rf = NULL),
+      class = "frm_joint_sparse")
+  }
+  pos <- c(2L, 3L, 4L, 1L)
+  s <- c(1, 2, 1e9)
+  Cr <- matrix(0.5, 3, 3)
+  diag(Cr) <- 1
+  S <- sparse_one(Cr * outer(s, s), matrix(c(0.3, 0.2, 0.1) / s, 1, 3))
+  out <- jcs_fd_root(S, pos, 3L)
+  V <- jcs_block(S, pos, pos)
+  # against each entry's own scale: the sds span nine orders, and the
+  # error grows with their ratio, 1.1e-9 at 1e7 and 9.9e-9 at 1e9
+  # (dev/cumse-qrsolve.R)
+  err <- abs(tcrossprod(out$K) + out$Vrest - V) /
+    sqrt(outer(diag(V), diag(V)))
+  expect_lt(max(err), 1e-6)
+  expect_lt(abs(out$Vrest[4, 4] / 0.25 - 1), 1e-6)
+  # A drawn covariance of rank 2 of 3 whose correlation chol() takes on
+  # rounding (a lost direction that mixes parameters leaves
+  # cov_fixed_prop so): the factor of that chol() gave Vrest[b, b] off
+  # by up to 4e12 or below 0 (dev/reviews/cumse-review-qrsolve.R), and
+  # takes the eigen route now (jcs_psd_factor())
+  set.seed(11)
+  took <- 0L
+  for (i in 1:200) {
+    A <- matrix(stats::rnorm(6), 3, 2)
+    s <- exp(stats::rnorm(3, 0, 8))
+    Vf <- (A %*% t(A)) * outer(s, s)
+    C <- Vf / sqrt(outer(diag(Vf), diag(Vf)))
+    if (is.null(tryCatch(chol(C), error = function(e) NULL))) next
+    took <- took + 1L
+    out <- jcs_fd_root(sparse_one(Vf, matrix(stats::rnorm(3) / s, 1, 3)),
+                       pos, 3L)
+    expect_lt(abs(out$Vrest[4, 4] / 0.25 - 1), 1e-6)
+  }
+  expect_gt(took, 0L)
+})
+
+test_that("emmeans() of a whitened REML fit reads the joint factor", {
+  # Backlog item 4972. emm_basis()'s test for a covariance held as a
+  # factor read `cov_fixed_root` only, so a whitened REML fit took the
+  # design route, where emmeans forms X V X' from the natural matrix:
+  # 1.6e-4 off frm_linpred() on the dense route and 1.5e-5 on the sparse
+  # one (review of lane sparsese, P3). The response is moved by a few ulps
+  # per draw
+  skip_if_not_installed("emmeans")
+  skip_on_cran()
+  d <- sparse_route_data(1)
+  y0 <- d$y
+  fo <- y ~ f + x1 + x2 + x3 + x4 + x5 + x6 + x7 + (1 | g)
+  grid <- data.frame(f = factor(c("a", "b")))
+  for (k in 1:7) grid[[paste0("x", k)]] <- mean(d[[paste0("x", k)]])
+  for (k in 0:19) {
+    d$y <- y0 * (1 + 2e-15 * k)
+    for (lim in c(joint_root_max, 20)) {
+      withr::local_options(frmtmb.joint_root_max = lim)
+      fit <- frm(fo, data = d, REML = TRUE)
+      expect_false(is.null(sdr_of(fit)$joint_root))
+      em <- as.data.frame(emmeans::emmeans(fit, ~ f))
+      lp <- frm_linpred(fit, newdata = grid, re_formula = NA, se.fit = TRUE)
+      expect_lt(max(abs(em$SE / lp$se.fit - 1)), 1e-7)
+    }
+  }
+})
+
+test_that("a REML fit shows a lost parameter as NaN and reads it held", {
+  skip_on_cran()
+  # Backlog item 4953 and the coefficient table. The `(1 + x1 | g)` fit's
+  # correlation runs to its boundary and is lost. vcov(full = TRUE) read
+  # the inverse of the joint precision, whose row of the correlation is
+  # no covariance: a variance of -1.7e5, beside sds whose variances
+  # (0.018) were not the ones summary() reads (0.242, 0.046). summary()
+  # gave the coefficients the standard errors of the whitened
+  # coordinates, 0.029 for x1 where vcov() gave 372 (z value 4752;
+  # dev/cumse-corfixed.R). The response is moved by a few ulps per draw;
+  # a draw whose correlation stops short of the boundary loses nothing
+  set.seed(2)
+  d <- data.frame(x = stats::runif(300, 1, 2),
+                  g = factor(rep(1:30, length.out = 300)),
+                  h = factor(sample(rep(1:12, length.out = 300))),
+                  f = factor(rep(c("a", "b"), length.out = 300)))
+  for (k in 1:5) d[[paste0("x", k)]] <- d$x^k
+  ug <- stats::rnorm(30, 0, 0.5)
+  sg <- stats::rnorm(30, 0, 0.4)
+  invisible(stats::rnorm(12, 0, 0.3))
+  y0 <- sin(3 * d$x) + ug[d$g] + 0.3 * (d$f == "b") + sg[d$g] * d$x +
+    stats::rnorm(300, 0, 0.3)
+  X <- stats::model.matrix(~ x1 + x2 + x3 + x4 + x5, d)
+  lossy <- "a product such as a' V a"
+  lost <- 0L
+  for (k in 0:19) {
+    d$y <- y0 * (1 + 2e-15 * k)
+    fit <- allow_boundary(frm(y ~ x1 + x2 + x3 + x4 + x5 + (1 + x1 | g),
+                              data = d, REML = TRUE))
+    sdr <- sdr_of(fit)
+    Vf <- allow_warnings(vcov(fit, full = TRUE), lossy)
+    j <- match(names(sdr$se_lost), rownames(Vf))
+    expect_false(anyNA(j))
+    lost <- lost + length(j)
+    # shown NaN where lost; elsewhere the covariance summary() reads
+    expect_true(all(is.nan(Vf[j, ])) && all(is.nan(Vf[, j])))
+    if (length(j)) {
+      keep <- setdiff(seq_len(nrow(Vf)), j)
+      expect_identical(unname(Vf[keep, keep]),
+                       unname(sdr$cov_fixed_prop[keep, keep]))
+    }
+    V <- allow_warnings(vcov(fit), lossy)
+    se <- unname(sqrt(diag(V)))
+    expect_lt(max(abs(unname(summary(fit)$fixed[, "Est.Error"]) / se - 1)),
+              1e-9)
+    # GLS at the estimates holds the variance parameters, so it is a lower
+    # bound; through the QR of the whitened design, as reml_gls() does
+    sdg <- summary(fit)$random$g[, "Estimate"]
+    sig <- exp(fit$opt$par[["betad"]])
+    G <- matrix(c(sdg[1]^2, sdg[3] * sdg[1] * sdg[2],
+                  sdg[3] * sdg[1] * sdg[2], sdg[2]^2), 2)
+    S <- diag(sig^2, 300)
+    for (ix in split(seq_len(300), d$g)) {
+      Zi <- cbind(1, d$x1[ix])
+      S[ix, ix] <- S[ix, ix] + Zi %*% G %*% t(Zi)
+    }
+    q <- qr(forwardsolve(t(chol(S)), X), tol = 1e-12)
+    Ri <- matrix(0, ncol(X), ncol(X))
+    Ri[q$pivot, ] <- backsolve(qr.R(q), diag(ncol(X)))
+    gls <- sqrt(rowSums(Ri^2))
+    expect_gt(min(se / gls), 1 - 1e-6)
+  }
+  expect_gt(lost, 0L)
+})
+
 test_that("a whitened REML fit whose sparse route fails keeps NaN SEs", {
   # The sparse route fails only where the inner block of the whitened
   # precision does not factor; the natural inverse is then no answer,

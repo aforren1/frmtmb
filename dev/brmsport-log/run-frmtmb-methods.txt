@@ -1,3 +1,5 @@
+Warning message:
+package 'testthat' was built under R version 4.6.2 
 extensions loaded: frmtmb.coupling frmtmb.eam frmtmb.latent frmtmb.learn frmtmb.ode frmtmb.sample frmtmb.spatial frmtmb.survival 
 No priors were set (plain maximum likelihood).
 RESULT frmtmb test-brms-suite-methods.R pass=162 fail=0 err=0 skip=0 blocks=23

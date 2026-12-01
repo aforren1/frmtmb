@@ -286,10 +286,18 @@ brms_ranef_block <- function(fit, gvar) {
   if (!any(keep)) {
     stop("frmtmb fit has no random effect on grouping factor ", gvar)
   }
-  blocks <- re[keep]
+  blocks <- lapply(re[keep], re_est)
   out <- do.call(cbind, blocks)
   colnames(out) <- unlist(lapply(blocks, colnames))
   out
+}
+
+# The Estimate slice (or another statistic) of one ranef() or coef()
+# array, as a levels-by-coefficients matrix. brms's shape keeps the
+# statistics in the second dimension, and most checks read the modes.
+re_est <- function(A, stat = "Estimate") {
+  matrix(A[, stat, , drop = FALSE], dim(A)[1L], dim(A)[3L],
+         dimnames = list(dimnames(A)[[1L]], dimnames(A)[[3L]]))
 }
 
 # The grouping factor named by a frmtmb ranef or VarCorr block label.

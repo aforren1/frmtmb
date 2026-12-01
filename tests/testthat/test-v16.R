@@ -48,7 +48,7 @@ test_that("rr() matches glmmTMB and nests us() at full rank", {
                               type = "response")),
                unname(fitted(fit)[, "Estimate"][1:6]), tolerance = 1e-10)
   r <- ranef(fit)
-  expect_equal(dim(r[[1]]), c(60L, 6L))
+  expect_equal(dim(r[[1]]), c(60L, 4L, 6L))
   expect_equal(nrow(as.data.frame(varcorr_matrices(fit))), 6L + 15L)
   s <- simulate(fit, nsim = 2, re_formula = NA)
   expect_equal(nrow(s), nrow(dd))

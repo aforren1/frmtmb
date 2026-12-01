@@ -4416,6 +4416,89 @@ fam_zi_beta_binomial <- function(link = "logit", link_phi = "log",
   )
 }
 
+#' The skew normal's log density in the mean parameterization, as
+#' RTMBdist's `dskewnorm2()` computes it, with `log Phi(alpha * z)` read
+#' by pnorm_log_tape().
+#'
+#' A simulated (`simref`) or `osa` response goes to `dskewnorm2()`,
+#' which handles those classes.
+#'
+#' @noRd
+skew_normal_lpdf <- function(y, mu, sigma, alpha) {
+  if (inherits(y, "simref") || inherits(y, "osa")) {
+    return(RTMBdist::dskewnorm2(y, mu, sigma, alpha, log = TRUE))
+  }
+  if (!inherits(sigma, "advector") && any(sigma <= 0, na.rm = TRUE)) {
+    frm_stop("skew_normal: sigma must be strictly positive", call. = FALSE)
+  }
+  # an infinite response has density 0, as dskewnorm2() gives it; its
+  # alpha * z is not finite, where pnorm_log_tape() is NaN
+  inf_y <- !inherits(y, "advector") && any(is.infinite(y))
+  if (inf_y) {
+    off <- ifelse(is.infinite(y), -Inf, 0)
+    y <- ifelse(is.infinite(y), 0, y)
+  }
+  # dskewnorm2()'s operations in its order, so that the value is the
+  # same to the last bit
+  delta <- alpha / sqrt(1 + alpha^2)
+  omega <- sigma / sqrt(1 - (2 * delta^2) / pi)
+  xi <- mu - omega * delta * sqrt(2 / pi)
+  z <- (y - xi) / omega
+  ld <- RTMB::dnorm(z, log = TRUE) +
+    (log(2) - log(omega) + pnorm_log_tape(alpha * z))
+  if (inf_y) ld + off else ld
+}
+
+#' `log(pnorm(w))` on the tape, with a derivative that stays right in
+#' the tails.
+#'
+#' RTMB's derivative of `pnorm(log.p = TRUE)` degrades below about -1e3
+#' and is wrong far out: 1.0 in place of 1e9 at -1e9, NaN near -4.46e9
+#' (dev/upstream-bugs.md, RTMB-3). A quadrature rule's far nodes put a
+#' run-off skew normal's `alpha * z` there at a weight of 0, and 0 times
+#' NaN made the whole gradient NaN, so the stationary escape's restarts
+#' raised (dev/quadesc-findings.md, section 10). So below `-cap` the log
+#' is read at `-cap` and continues with the tail's leading terms in
+#' `m = min(w, -cap)`, `(cap^2 - m^2) / 2 - log((m + 1 / m) / (-cap - 1 /
+#' cap))`: the one log is `log(-m) + 1 / m^2` to `1 / (2 m^4)`, which
+#' leaves `2 / w^4` of the value (2e-12 at -1000; the `1 / w^2` term alone
+#' is 1e-6 per row there). Above `cap` the log is -0 to the last bit, so
+#' it is read at `w` less its excess `h` over `cap`, plus `log1p(h)`:
+#' `w - h` cancels from about 4.5e18 on and gave log(0.5) at 1e200 (review
+#' of lane quadanchor, finding 3), and `log1p(h)` is 43 or more there, 0
+#' with a finite derivative at `h = 0`. The value is -Inf below about
+#' -1e154, where `m^2` overflows. A non-finite `w` is NaN;
+#' skew_normal_lpdf() reads an infinite response itself.
+#'
+#' At or above `-cap` and at or below `cap` the value, the first and the
+#' second derivative are those of `pnorm(log.p = TRUE)` to the last bit
+#' (dev/quadanchor-pnorm.R). That needs each shift, `w + cap` and
+#' `w - cap`, to be ONE node of the tape: written twice, the two halves
+#' of its adjoint reach `w` around the density's own, and 44 percent of
+#' the derivatives moved by an ulp (dev/quadanchor-pnorm2.R). Every term
+#' added outside is exactly 0 where `d` and `h` are, and they are 0
+#' inside with a zero derivative; `m + 1 / m` rounds there as the
+#' constant does, so the log is of exactly 1.
+#'
+#' Each node is paid at every node of a quadrature rule for every row: an
+#' earlier form of 41 tape nodes made a skew-normal quadrature fit with no
+#' run-off 2.0 s against RTMB's pnorm's 0.8 s; this one is 32
+#' (dev/quadanchor-dens.R; short check 2 of lane quadanchor, finding 2).
+#'
+#' @noRd
+pnorm_log_tape <- function(w, cap = 1000) {
+  t <- w + cap
+  # min(w + cap, 0): 0 down to -cap, exactly, with a zero derivative
+  d <- 0.5 * (t - abs(t))
+  s <- w - cap
+  # max(w - cap, 0), the same way above
+  h <- 0.5 * (s + abs(s))
+  e <- w - d - h + log1p(h)
+  m <- d - cap
+  RTMB::pnorm(e, log.p = TRUE) +
+    (0.5 * (cap * cap - m * m) - log((m + 1 / m) / (-cap - 1 / cap)))
+}
+
 #' Skew-normal family in the mean parameterization, dpars `mu` (the
 #' mean), `sigma` and `alpha` (the skewness). The `alpha` start avoids
 #' zero, which is a stationary point of the likelihood, and the family
@@ -4435,8 +4518,8 @@ fam_skew_normal <- function(link = "identity", link_sigma = "log",
     links = list(mu = mu_link(link, "skew_normal"),
                  sigma = lk_sigma, alpha = lk_alpha),
     lpdf = function(y, dpars, aterms) {
-      RTMBdist::dskewnorm2(y, dpars[["mu"]], resid_sd(dpars[["sigma"]], aterms),
-                           dpars[["alpha"]], log = TRUE)
+      skew_normal_lpdf(y, dpars[["mu"]], resid_sd(dpars[["sigma"]], aterms),
+                       dpars[["alpha"]])
     },
     cdf_log = function(q, dpars, aterms) {
       skew_normal_cdf_log(q, dpars[["mu"]], resid_sd(dpars[["sigma"]], aterms),
@@ -9262,15 +9345,24 @@ as_frmtmb_family <- function(x) {
 #' the first one reached was below the highest on 24, by up to 2.65.
 #' With a fixed `quantile` and a constant `sigma` the likelihood is
 #' concave in a reparameterization, so the local maximum is the
-#' highest; with an estimated constant `quantile` `frm()` searches the
-#' quantile by branch and bound and moves to the highest maximum, unless
-#' a bound (`set_prior(lb =, ub =)`) holds `sigma` or the quantile,
-#' which the search does not read. Those
-#' fits get code 0 and no convergence warning, and `fit$opt$ald_cert`
-#' keeps the optimizer's own code. A fit with `sigma ~` or `quantile ~`
-#' terms is proved a local maximum only, keeps a nonzero code, and warns
-#' (class `frmtmb_ald_local`). For a quantile regression, fix the
-#' quantile: `bf(y ~ x, quantile = 0.5)`.
+#' highest, also in a box on `sigma` (`set_prior(lb =, ub =)`). With an
+#' estimated constant `quantile`, `frm()` searches the quantile by
+#' branch and bound and moves to the highest maximum; a box on the
+#' quantile limits the search to the box. With a scale model of one
+#' term on the log link (`sigma ~ z`), with a fixed or an estimated
+#' constant `quantile`, `frm()` searches the slope of `z` the same way:
+#' on 40 simulated data sets of 200 rows with an estimated quantile, the
+#' first maximum reached was below the highest on 18, by up to 0.67, and
+#' the search took up to 1.2 s (6 to 7 s at 5000 rows; a work cap,
+#' `options(frmtmb.ald_scale_work = )`, stops it). Those fits get code 0 and no
+#' convergence warning, also where a bound holds a parameter (the
+#' highest maximum inside the box), and `fit$opt$ald_cert` keeps the
+#' optimizer's own code. Several `asym_laplace()` responses that share
+#' no parameter are searched one by one. A fit with a `quantile ~`
+#' model, a scale model with more terms or another link, or a bound on
+#' `sigma` with a searched quantile or slope, is proved a local maximum
+#' only, keeps a nonzero code, and warns (class `frmtmb_ald_local`). For
+#' a quantile regression, fix the quantile: `bf(y ~ x, quantile = 0.5)`.
 #'
 #' @section Degrees of freedom that run off:
 #' `student()` estimates `nu` on the `logm1` link, which holds it above
@@ -9328,14 +9420,44 @@ as_frmtmb_family <- function(x) {
 #' coefficients agree to about `1e-2` on well-behaved data; the
 #' `sigma` estimates need not.
 #'
-#' The working-likelihood caveat that applies to `asym_laplace()`
-#' applies here for the same reason. If the data are not actually
-#' Huber-distributed - and the family is chosen precisely because the
-#' error distribution is unknown - then the model is misspecified, the
-#' information matrix is not the variance of the score, and Wald
-#' standard errors and `confint()` intervals from it are not
-#' calibrated. The point estimates stay consistent for the location.
-#' Use [frm_bootstrap()] for intervals you can defend.
+#' `huber()` is a working likelihood, as `asym_laplace()` is. You
+#' usually select it because you do not know the distribution of the
+#' errors, so the data usually do not come from Huber's distribution.
+#' Then the model is not correct for the data, and the Hessian does not
+#' give the variance of the estimates. With symmetric errors the
+#' location estimates stay consistent, but the standard errors of
+#' `summary()`, `fixef()`, `vcov()` and `confint()` can be too large or
+#' too small.
+#'
+#' [frm_bootstrap()] does not correct this. It simulates new data from
+#' the fitted Huber distribution, so its intervals also hold only where
+#' the data come from that distribution. For standard errors that do
+#' not assume the family, use the sandwich covariance with one cluster
+#' for each row. Add a column that numbers the rows, `dd$row <-
+#' seq_len(nrow(dd))`, before the fit. Then make the covariance, `V <-
+#' vcov_cluster(fit, ~ row, "CR0", full = TRUE)`, and give it to
+#' `summary(fit, vcov = V)` and `confint(fit, vcov = V)`. A bootstrap
+#' of the rows (refit `frm()` to rows sampled with replacement) is the
+#' other choice.
+#'
+#' A coverage run shows the difference. The model was `y ~ x` on 200
+#' rows with symmetric errors, 500 data sets for each error law. The
+#' table gives the mean standard error of the slope divided by the Monte
+#' Carlo standard deviation of the slope; 1 is correct.
+#'
+#' | Errors | Hessian | `frm_bootstrap()` | Row sandwich | Row bootstrap |
+#' |:--|--:|--:|--:|--:|
+#' | t, 3 df | 1.05 | 1.08 | 1.00 | 1.03 |
+#' | 90% N(0, 1), 10% N(0, 10^2) | 1.33 | 1.42 | 1.00 | 1.05 |
+#' | t, 3 df, scale `exp(0.6 x)` | 0.90 | 0.87 | 0.97 | 0.99 |
+#'
+#' The bootstraps had 200 refits on each of 20 data sets. The 95% Wald
+#' intervals of the Hessian standard error covered the true slope in
+#' 0.96, 0.99 and 0.91 of the data sets; those of the row sandwich in
+#' 0.95, 0.95 and 0.93. These values come from simulation, and a
+#' second set of seeds moved them by up to 0.08, so read each one to
+#' about 0.05.
+#'
 #' `cens()` and `trunc()` are unavailable: the CDF is a three-piece
 #' function of a parameter-dependent residual and has no branch-free
 #' form for the tape.

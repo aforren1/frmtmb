@@ -506,3 +506,48 @@ were idle with their check trees already deleted; `wt-mvprior` and
   gaussian `(1 | g)` logLik -295.602189818, poisson -332.137876329.
 - StanHeaders in the user library is 2.39.1 as before; the 2.32.10 pin
   in `pinlib` was untouched.
+
+## The ninth loss, 2026-11-29, at a restart
+
+218 of 410 package directories in the user library went hollow between
+05:50:14 and 05:50:23, and `drmTMB` in `rellib-r23` with them. The other
+nine packages of `rellib-r23` and every lane library were intact.
+
+What the record shows:
+
+- The machine had run since 2026-11-24 with no R process: every lane
+  job was stopped that day for a pause. The user restarted it from the
+  Start menu at 05:49 (System event 1074). The Event log service
+  stopped at 05:50:31 and the kernel shut down at 05:51:37. The loss
+  falls inside the logoff.
+- The canary survived. There was no `00LOCK` directory.
+- 150 GB was free, so the low-disk trigger of the seventh loss
+  (Storage Sense) does not apply.
+- An eighth-loss-style interrupted install does not fit either, because
+  no R process ran in the five days before.
+
+The cause is not known. A sweep at logoff that reached `rellib-r23`,
+which is outside `%LOCALAPPDATA%`, points away from a temporary-file
+cleaner.
+
+**The restore**, on the user's OK:
+
+- The block under "Restoring it": 218 of 218 recovered from CRAN
+  binaries (`dependencies = FALSE`, explicit `lib`), none off CRAN.
+  CRAN now serves RTMB 2.0, so nothing came from r-universe.
+- StanHeaders came back as 2.39.1.1, against 2.39.1 before. rstan is
+  2.32.7. The `-std=gnu++17` line in `Makevars.win` was present.
+- `rellib-r23`: `drmTMB` 0.7.0 as a CRAN binary.
+- 0 hollow afterwards. Verified by FITTING (`dev/correct-libcheck.R`
+  with the `rellib-r23` paths): gaussian `(1 | g)` logLik
+  -295.602189818, poisson -332.137876329, identical to the seventh and
+  eighth losses.
+
+The restore took the CRAN binaries current on 2026-11-29, not the
+versions of the 2026-09-28 manifest: 82 packages differ from it
+(gratia 0.12.1, mgcv 1.9-5, lme4 2.1-0, mvtnorm 1.5-0, emmeans 2.0.5,
+glmmTMB 1.1.15.2 and others). The binaries of quantreg, SparseM and
+testthat were built under R 4.6.2 and print a version warning when
+they load under R 4.6.1. gratia 0.12.1 changed its simultaneous bands,
+which broke one test (`test-curve-gratia.R`); frmtmb 0.85.0 compares
+against the new construction.

@@ -102,11 +102,11 @@ test_that("drop_unused_levels = FALSE keeps an unused level in the term", {
             drop_unused_levels = FALSE)
   fd <- frm(bf(y ~ x + (1 | g)), family = gaussian(), data = du)
   # brms 2.23.0 make_standata(drop_unused_levels = FALSE): N_1 = 7
-  re <- ranef(fk)$g
+  re <- re_est(ranef(fk)$g)
   expect_identical(rownames(re), as.character(1:7))
   # no row reads level 7, so its mode is its prior's, 0
   expect_lte(abs(re["7", 1]), 1e-8 * max(abs(re[, 1])))
-  expect_identical(rownames(ranef(fd)$g), as.character(1:6))
+  expect_identical(dimnames(ranef(fd)$g)[[1]], as.character(1:6))
   # a level no row reads leaves the likelihood where it was
   expect_lt(abs(as.numeric(logLik(fk)) - as.numeric(logLik(fd))),
             1e-6 * abs(as.numeric(logLik(fd))))

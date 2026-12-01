@@ -238,10 +238,14 @@
 #'   10 more per level); on such a design more nodes are not a sure
 #'   remedy, since the error need not fall as they rise. Profile and
 #'   root-search
-#'   intervals and `ranef(condVar = TRUE)` are refused on a nested fit
-#'   (class `frmtmb_quad_nested_unsupported`); Wald and bootstrap
-#'   intervals work. Crossed blocks, `(1 | g) + (1 | h)`, are refused,
-#'   because their integral does not factor into one-dimensional ones;
+#'   intervals are refused on a nested fit (class
+#'   `frmtmb_quad_nested_unsupported`); Wald and bootstrap intervals
+#'   work. A fit with `quadrature = TRUE`, nested or not, or with
+#'   `importance =` has no conditional covariance of the modes, so
+#'   `ranef()` and `coef()` give the modes with `Est.Error` `NaN` and
+#'   warn (class `frmtmb_modes_no_condsd`). Crossed blocks,
+#'   `(1 | g) + (1 | h)`, are refused, because their integral does not
+#'   factor into one-dimensional ones;
 #'   so are `(1 | g)` in both `mu` and `sigma`, where the rule converges
 #'   slowly, and three or more blocks on a row. The blocks of a by-split
 #'   `gr(g, by = f)` each read rows of their own and are allowed. A
@@ -257,7 +261,29 @@
 #'   changes the log-likelihood by less than the rule can resolve
 #'   (1e-5). A fit still gaining after 10 rounds, such as one whose
 #'   likelihood rises without bound, warns (class
-#'   `frmtmb_quad_unsettled`). As under the Laplace approximation, a
+#'   `frmtmb_quad_unsettled`). Where no rule can be taped at the
+#'   estimate, the log-likelihood reported is that of a rule anchored at
+#'   another point, and the fit warns (class `frmtmb_quad_unanchored`):
+#'   a skew normal whose `alpha` runs off past about 1e5 puts a wall in
+#'   the integrand at each row, which the rule's calibration cannot
+#'   resolve, and such values read 0.27 to 0.55 too high. A stationary
+#'   point's restarts are ranked by rules taped at their ends, and an end
+#'   is kept only if it reads higher than the points of its run scanned
+#'   back from it, since a rule taped far out can misread it. A restart
+#'   that runs on to where no rule tapes is ranked, and kept, at the
+#'   point of its run that a rule taped there reads highest, after its
+#'   other parameters are optimized again with the run-off coefficients
+#'   held at 1/4 of the way from the stationary point to that point (1/16
+#'   if that gains nothing), and the fit warns (class
+#'   `frmtmb_quad_runoff`) that the log-likelihood can rise beyond it. A
+#'   restart whose end a rule misreads is ranked and kept the same way,
+#'   without the hold.
+#'   With a group-level term in
+#'   the `mu` of `asym_laplace()` the integrand has a kink at each row,
+#'   and the rule is not finite once `mu` moves a little from where it
+#'   was taped: on a measured design 9 of 10 fits stopped with an error
+#'   (class `frmtmb_quad_kinked`); use `quantile_elf()`. As under the
+#'   Laplace approximation, a
 #'   standard deviation stopped near zero short of a larger maximum is
 #'   restarted from a larger value, and the standard-error check gives
 #'   its boundary and limit verdicts; on one block per row it reads a
@@ -1147,7 +1173,10 @@ frm <- function(formula, data, family = NULL, REML = FALSE, start = NULL,
   } else {
     # the fit returned can be a refit (a sign probe's, a saddle
     # restart's), which runs unannounced: its gp() warnings are said here
-    gp_end_warn(nl_fit_probed(run, frame, start, prior))
+    # (and the sawtooth scan reads it, since an unannounced refit skipped
+    # it: elf_scan_late())
+    elf_scan_late(gp_end_warn(nl_fit_probed(run, frame, start, prior)),
+                  control)
   }
   # update() refits with these values: the stored call names them as the
   # user wrote them, and a name local to a function that made the fit is
@@ -1392,6 +1421,7 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                                   autoscaled = !is.null(ascale)))
   }
   prefit_seeded <- FALSE
+  pre_kept <- NULL
   if (!is.null(ascale) && is.null(template)) {
     # two-stage warm start: fit the standardized frame, back-transform
     # the optimum, and continue below as the ordinary unscaled fit
@@ -1427,6 +1457,7 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     if (isTRUE(verdict)) {
       template <- pre$template
       prefit_seeded <- TRUE
+      pre_kept <- pre
     } else {
       # the plain fit, exactly as autoscale = FALSE runs it
       ascale <- NULL
@@ -1839,10 +1870,15 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     # (dev/quadseam2-findings.md, item 5408, fix round)
     esc_lap <- if (!is.null(integrate)) opt$stationary_escape
     opt <- escape_stationary(obj, opt, frame, ctl_opt, bounds, par_units,
-                             verbose = vb, tally = tally)
-    if (!is.null(esc_lap) && !identical(opt$stationary_escape, esc_lap)) {
-      opt <- stationary_escape_keep(opt, esc_lap)
-    }
+                             verbose = vb, tally = tally,
+                             score = if (!is.null(integrate) &&
+                                           is.null(qnest)) qf$score,
+                             hold = if (!is.null(integrate) &&
+                                          is.null(qnest)) qf$hold)
+    # kept also when the rule's escape did not run: a rule fit that did
+    # not stop on the point (ALPHAX k = 0, from fix round 3 of lane
+    # quadanchor on) carried no Laplace record beside its own
+    if (!is.null(esc_lap)) opt <- stationary_escape_keep(opt, esc_lap)
     # a control list built before the option existed has no entry
     if (!isFALSE(ctl_opt$mo_search)) {
       opt <- mo_search(obj, opt, frame, ctl_opt, bounds, par_units,
@@ -1854,6 +1890,9 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
       qs <- qf$settle(obj, opt)
       obj <- qs$obj
       opt <- qs$opt
+      if (isTRUE(opt$stationary_escape[["kept_pulled"]] > 0)) {
+        quad_runoff_warn()
+      }
     }
     if (is.null(integrate)) {
       # with random effects the Hessian costs 2 p inner solves, so only
@@ -1868,6 +1907,23 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                " in log-likelihood")
       }
     }
+  }
+
+  # a random slope far out in its column's units is reported at the
+  # pre-fit's optimum mapped back, unless the fit from there gains more
+  # than the user's objective's own noise (autoscale_route_b()); only
+  # where the two objectives are the same model up to a constant. REML
+  # and profile integrate or profile beta, which the route leaves to the
+  # inner solve: without it a REML fit at a slope ratio of 7e4 stopped
+  # where the centered gradient was 1e-2, and its fitted() SEs were
+  # 3.4e-4 off the twin's with no warning (dev/slopecenter-g2reml.R)
+  if (!is.null(pre_kept) && is.null(imp) && is.null(integrate) &&
+        is.null(qnest) && !length(prior_entries) &&
+        !any(is.finite(c(bounds$lower, bounds$upper))) &&
+        identical(control$optimizer %||% "nlminb", "nlminb")) {
+    rb_opt <- tryCatch(autoscale_route_b(pre_kept, obj, opt, frame),
+                       error = keep_missing(NULL))
+    if (!is.null(rb_opt)) opt <- rb_opt
   }
 
   # Estimates come cheaply from the parameter list at the optimum;
@@ -1937,6 +1993,13 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
   )
   # the coordinates an integrated beta was taped in (beta_whitener())
   if (!is.null(bw)) fit$beta_whiten <- bw
+  # the pre-fit's tape, which the fit-time checks read as the centered
+  # tape (centered_tape0()); dropped at the end of the fit. A pre-fit
+  # that taped an integrated beta whitened (beta_whitener()) holds other
+  # coordinates for it, so it is not that tape
+  if (!is.null(pre_kept$fit$obj) && is.null(pre_kept$fit$beta_whiten)) {
+    fit$cache$prefit_obj <- list(obj = pre_kept$fit$obj, plan = ascale)
+  }
   # the nested route's nodes and how its re-anchoring ended; post-fit
   # methods that cannot read the frozen tape refuse on it
   if (!is.null(qnest)) fit$quad_nested <- qf$info
@@ -1948,7 +2011,9 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                format(esc$opt$sd_escape[["gain"]], digits = 3),
                " in log-likelihood")
       }
-      if (!is.null(esc$info$msg)) quad_unsettled_warn(esc$info$msg)
+      if (!is.null(esc$info$msg)) {
+        (esc$info$warn %||% quad_unsettled_warn)(esc$info$msg)
+      }
       # the escapes before the restart still describe this fit
       for (nm in c("stationary_escape", "stationary_escape_laplace")) {
         if (is.null(esc$opt[[nm]])) esc$opt[[nm]] <- fit$opt[[nm]]
@@ -1969,6 +2034,27 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     }
   }
   if (is.null(imp) && is.null(integrate)) {
+    # before sd_up_escape(), which then asks of the point it left; a
+    # control list built before the option existed has no entry
+    ssr <- if (!isFALSE(ctl_opt$smooth_sd_refit)) {
+      smooth_sd_refit(fit, ctl_opt, bounds, par_units, tally)
+    }
+    if (!is.null(ssr)) {
+      # the kept run's own stop, which the checks of the first did not see
+      check_map_unbounded(ssr, bounds)
+      ssr <- nonfinite_not_converged(ssr, bounds$lower, bounds$upper)
+      opt <- newton_polish(obj, ssr, bounds, par_units, ctl_opt, ill = ill,
+                           frame = frame)
+      if (vb) {
+        vb_say("refitted from a smooth's sd across its boundary: gained ",
+               format(ssr$smooth_sd_refit[["gain"]], digits = 3),
+               " in log-likelihood")
+      }
+      fit$opt <- opt
+      fit$estimates <- est <- est_at(opt)
+      # the probe's answers belong to the stop the refit left
+      fit$cache <- new.env(parent = emptyenv())
+    }
     esc <- sd_up_escape(fit, ctl_opt, bounds, par_units, tally)
     if (!is.null(esc)) {
       esc <- newton_polish(obj, esc, bounds, par_units, ctl_opt, ill = ill,
@@ -2054,6 +2140,13 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     fit$cache$sdr <- autoscale_sdreport(fit)
     if (vb) vb_stage("sdreport", t0)
   }
+  # a quantile_elf() fit on a tooth of its Laplace sawtooth (backlog item
+  # 5381), read on the user's own call only: a refit or a bootstrap
+  # replicate would pay for the scan, and its warning would not be shown
+  if (announce_start && is.null(imp) && is.null(integrate)) {
+    fit$opt <- elf_sawtooth_mark(fit, control, bounds)
+    if (is.environment(fit$cache)) fit$cache$elf_scanned <- TRUE
+  }
   chk <- check_convergence(fit, control)
   # A stop measured to be the maximum is judged by the SE check as a
   # converged fit is, messages and all, whatever nlminb's code. A stop
@@ -2095,6 +2188,13 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                       paste0(", ", vb_plural(fit$opt$nonfinite_trials,
                                              "non-finite trial"))
                     }))
+  }
+  # the centered tape the fit-time checks read, and the pre-fit's tape,
+  # hold a copy of the data; a reader tapes it again on demand
+  # (centered_tape()), so a saved fit does not carry them
+  if (is.environment(fit$cache)) {
+    rm(list = intersect(c("centered_tape", "prefit_obj"), ls(fit$cache)),
+       envir = fit$cache)
   }
   attr(fit, "marginaleffects_modeldata") <- me_modeldata(frame)
   fit
@@ -2238,13 +2338,23 @@ quad_check_blocks <- function(frame) {
 #' Which of two quadrature candidates quad_fit() keeps. A stationary one
 #' wins outright (the loop stops there); among non-stationary ones the
 #' lowest objective is the best point reached, not the first that
-#' happened to tape and optimize without breaking.
+#' happened to tape and optimize without breaking. A candidate whose end
+#' a rule can be taped at (`anchored`) wins over one whose end none can:
+#' the latter's objective is read on a rule anchored elsewhere, which
+#' read ALPHAX's run-off ends 0.27 high (item 5259), and keeping such an
+#' end over alpha's stall left 9 of 21 roundings unanchored, where the
+#' stall's escape reaches a point a rule reads (dev/quadanchor-findings.md,
+#' fix round 3).
 #'
 #' @noRd
 quad_keep_best <- function(best, a) {
   if (is.null(a) || is.null(a$obj)) return(best)
   if (isTRUE(a$stationary)) return(a)
-  if (is.null(best) || a$opt$objective < best$opt$objective) a else best
+  if (is.null(best)) return(a)
+  ua <- isFALSE(a$anchored)
+  ub <- isFALSE(best$anchored)
+  if (ua != ub) return(if (ua) best else a)
+  if (a$opt$objective < best$opt$objective) a else best
 }
 
 #' Build and optimize the Gauss-Kronrod (integrate=) objective.
@@ -2316,6 +2426,13 @@ quad_fit <- function(nll, template, random, map, integrate, lap_obj,
   # can recalibrate there.
   inner_ctl <- predictor_inner_control(
     if (is.null(frame)) numeric(0) else predictor_units(frame))
+  tape_at <- function(par) {
+    o <- tryCatch(RTMB::MakeADFun(nll, anchor(par), random = random,
+                                  map = map, integrate = integrate,
+                                  silent = TRUE, inner.control = inner_ctl),
+                  error = function(e) NULL)
+    if (is.null(o) || length(o$env$random)) NULL else o
+  }
   attempt <- function(tpl) {
     if (vb) t0 <- vb_now()
     o <- RTMB::MakeADFun(nll, tpl, random = random, map = map,
@@ -2345,7 +2462,17 @@ quad_fit <- function(nll, template, random, map, integrate, lap_obj,
     }
     g <- try(max(abs(o$gr(op$par) * (par_units %||% 1))), silent = TRUE)
     if (inherits(g, "try-error")) g <- NA_real_
-    list(obj = o, opt = op, stationary = isTRUE(g < control$grad_tol))
+    st <- isTRUE(g < control$grad_tol)
+    # whether a rule tapes at a non-stationary end (quad_keep_best())
+    anchored <- NULL
+    if (!st) {
+      ot <- tape_at(op$par)
+      v <- if (is.null(ot)) NA_real_ else {
+        tryCatch(as.numeric(ot$fn(op$par)), error = function(e) NA_real_)
+      }
+      anchored <- length(v) == 1L && is.finite(v)
+    }
+    list(obj = o, opt = op, stationary = st, anchored = anchored)
   }
 
   # Calibration points, in the order they are tried. The Laplace optimum
@@ -2376,14 +2503,10 @@ quad_fit <- function(nll, template, random, map, integrate, lap_obj,
     if (!is.null(best) && isTRUE(best$stationary)) break
   }
   if (is.null(best)) {
-    frm_stop(quad_breakdown_message(frame, lap_tpl$theta), call. = FALSE)
-  }
-  tape_at <- function(par) {
-    o <- tryCatch(RTMB::MakeADFun(nll, anchor(par), random = random,
-                                  map = map, integrate = integrate,
-                                  silent = TRUE, inner.control = inner_ctl),
-                  error = function(e) NULL)
-    if (is.null(o) || length(o$env$random)) NULL else o
+    frm_stop(quad_breakdown_message(frame, lap_tpl$theta), call. = FALSE,
+             class = if (length(quad_kinked_mu(frame))) {
+               "frmtmb_quad_kinked"
+             })
   }
   out <- quad_settle(best$obj, best$opt, tape_at, control, bounds,
                      par_units, vb)
@@ -2392,6 +2515,103 @@ quad_fit <- function(nll, template, random, map, integrate, lap_obj,
   # what fit_assembled() calls again after a restart moved the estimate
   out$settle <- function(obj, opt) {
     quad_settle(obj, opt, tape_at, control, bounds, par_units, vb)
+  }
+  # the objective at `par` by a rule anchored there, NA where none tapes:
+  # what the rule's escape ranks its endings by (escape_stationary())
+  # memoized by point, as quad_reanchored_fn() is: each call costs a
+  # tape (1.26 s on ALPHAX), and 2 or 3 of the 11 in a run-off SYMSMALL
+  # fit repeated a point already scored (review of lane quadanchor,
+  # finding 5)
+  scored <- new.env(parent = emptyenv())
+  out$score <- function(par) {
+    key <- paste(sprintf("%a", par), collapse = ",")
+    if (!is.null(scored[[key]])) return(scored[[key]])
+    o <- tape_at(par)
+    v <- if (is.null(o)) NA_real_ else {
+      tryCatch(as.numeric(o$fn(par)), error = function(e) NA_real_)
+    }
+    v <- if (length(v) == 1L && is.finite(v)) v else NA_real_
+    scored[[key]] <- v
+    v
+  }
+  # the other parameters re-optimized with the coordinates `hold` fixed,
+  # on a rule taped at `par`; the point and its score, or NULL. A point
+  # escape_pullback() keeps can lie on a segment between two points of
+  # the run, every parameter interpolated, and quad_settle() then
+  # rejected every step from it: SYMSMALL k = 6 stayed 0.291 below the
+  # half-normal limit, its rule gradient 8.1 (short check of lane
+  # quadanchor, fix round 1, finding 1)
+  # `off_only`: only where the rule taped at `par` is not stationary in
+  # the other parameters (an ending the optimizer reached on its own)
+  out$hold <- function(par, hold, toward = par, off_only = FALSE) {
+    # each evaluation of a rule costs an adaptive integral per group: a
+    # short run per round, since the next round tapes the rule again
+    # (167 s of a SYMSMALL fit, 87 s of it here, with the fit's own limits)
+    hctl <- control
+    hctl$optCtrl <- utils::modifyList(control$optCtrl %||% list(),
+                                      list(iter.max = 25L, eval.max = 50L))
+    hctl$restarts <- 0L
+    if (!length(hold)) return(NULL)
+    v0 <- out$score(par)
+    if (!is.finite(v0)) return(NULL)
+    if (off_only) {
+      o <- tape_at(par)
+      g <- if (is.null(o)) NA_real_ else {
+        tryCatch(as.numeric(o$gr(par)) * (par_units %||% 1),
+                 error = function(e) NA_real_)
+      }
+      free <- setdiff(seq_along(par), hold)
+      if (length(g) == length(par) && all(is.finite(g[free])) &&
+            max(abs(g[free]), 0) <= (control$grad_tol %||% 1e-3)) {
+        return(NULL)
+      }
+    }
+    best <- NULL
+    # the held coordinates a quarter of the way from `toward` (the stall)
+    # to where the pullback left them, or a sixteenth when that tapes no
+    # rule or gains nothing: next to the wall the rule taped at the point
+    # is finite only within about 1e-4 of it in the other coordinates
+    # (SYMSMALL k = 6, alpha 32003), so no step leaves it, and holding
+    # them there gained at most 5e-4 on SYMSMALL k = 0..6, while a little
+    # way back the rule is robust and the likelihood is level
+    # (dev/quadanchor-findings.md, fix round 2). Trying both each time
+    # doubled the hold's cost (short check 2 of lane quadanchor, finding
+    # 2); a sixteenth first left WEAK's layout with true alpha 3 (seed 4)
+    # 8.9e-3 below its limit, against 7.9e-4 (dev/quadanchor-finite.R)
+    for (shrink in c(1 / 4, 1 / 16)) {
+      if (!is.null(best)) break
+      p <- par
+      p[hold] <- toward[hold] + shrink * (par[hold] - toward[hold])
+      v <- out$score(p)
+      if (!is.finite(v)) next
+      lo <- rep_len(bounds$lower %||% -Inf, length(par))
+      hi <- rep_len(bounds$upper %||% Inf, length(par))
+      lo[hold] <- p[hold]
+      hi[hold] <- p[hold]
+      # each round keeps the run's lowest point with a finite gradient,
+      # as the escape's restarts keep theirs, and the next round tapes the
+      # rule there
+      for (r in seq_len(3L)) {
+        o <- tape_at(p)
+        if (is.null(o)) break
+        tr <- escape_track(o)
+        op <- tryCatch(optimize_obj(tr$obj, hctl,
+                                    list(lower = lo, upper = hi), par_units,
+                                    start_par = p),
+                       error = function(e) tr$best(e))
+        if (is.null(op) || !all(is.finite(op$par))) break
+        p2 <- stats::setNames(as.numeric(op$par), names(par))
+        v2 <- out$score(p2)
+        if (!is.finite(v2) || !(v2 < v - quad_settle_tol)) break
+        p <- p2
+        v <- v2
+      }
+      if (v < v0 - quad_settle_tol &&
+            (is.null(best) || v < best$value)) {
+        best <- list(par = p, value = v)
+      }
+    }
+    best
   }
   # a restart from another outer vector (quad_sd_up_escape()): a rule
   # taped there, optimized from there and settled; the caller decides
@@ -2448,7 +2668,9 @@ quad_fit <- function(nll, template, random, map, integrate, lap_obj,
 #' (taped at the estimate, or at the start of the round that ended the
 #' loop within the rule's resolution), the optimum with the objective
 #' that rule gives there, and how the
-#' loop ended. An anchor that cannot be taped keeps `obj` and `opt`.
+#' loop ended. An anchor that cannot be taped keeps `obj` and `opt`, and
+#' warns (class `frmtmb_quad_unanchored`) that the value is a rule's
+#' anchored elsewhere.
 #'
 #' @noRd
 quad_settle <- function(obj, opt, tape_at, control, bounds, par_units,
@@ -2467,9 +2689,18 @@ quad_settle <- function(obj, opt, tape_at, control, bounds, par_units,
   fz <- tape_at(par)
   f_at <- if (is.null(fz)) NA_real_ else value_at(fz, par)
   if (!is.finite(f_at)) {
-    return(list(obj = obj, opt = opt, info = list(rounds = 0L,
-                                                  settled = NA)))
+    # the estimate keeps the value of the rule it was optimized on, which
+    # is anchored elsewhere; said, since that value is not the integral
+    # at the estimate (item 5259)
+    away <- max(abs((par - obj$par) * units))
+    msg <- quad_unanchored_message(away)
+    opt$quad_unanchored <- c(distance = away)
+    if (warn) quad_unanchored_warn(msg)
+    return(list(obj = obj, opt = opt,
+                info = list(rounds = 0L, settled = NA, msg = msg,
+                            warn = quad_unanchored_warn)))
   }
+  opt$quad_unanchored <- NULL
   np <- length(par)
   lo <- rep_len(bounds$lower %||% -Inf, np)
   hi <- rep_len(bounds$upper %||% Inf, np)
@@ -2574,7 +2805,8 @@ quad_settle <- function(obj, opt, tape_at, control, bounds, par_units,
                     format(step, digits = 3), " in the last step)")
            } else if (why == "rejected") {
              paste0("and three steps in a row lowered the ",
-                    "log-likelihood of the rule taped at their end")
+                    "log-likelihood of the rule taped at their end, or ",
+                    "ended where no rule could be taped")
            } else if (why == "stuck") {
              paste0("and the optimizer stopped there without ",
                     "converging (", op$message %||% "no message",
@@ -2597,6 +2829,60 @@ quad_settle <- function(obj, opt, tape_at, control, bounds, par_units,
 #' @noRd
 quad_unsettled_warn <- function(msg) {
   frm_warning(msg, call. = FALSE, class = "frmtmb_quad_unsettled")
+}
+
+#' The warning of an estimate no Gauss-Kronrod rule can be taped at, so
+#' that the reported log-likelihood is a rule's anchored `away` from it
+#' (in the optimizer's units). TMBad calibrates the rule's width by
+#' differences with a step of 1 (upstream TMB-7), which at a wall in the
+#' integrand, as a skew normal's alpha near 1e6 puts at each row, reads
+#' a curvature near alpha^2 and makes the rule NaN (alpha 1e4 read the
+#' exact value to 2e-6, 1e5 to 3.5e-3, 1e6 NaN;
+#' dev/quadanchor-findings.md).
+#'
+#' @noRd
+quad_unanchored_message <- function(away) {
+  paste0("quadrature = TRUE could not tape the Gauss-Kronrod rule at the ",
+         "estimate (the rule calibrated there is not finite), so the ",
+         "log-likelihood reported is that of a rule anchored ",
+         format(away, digits = 3), " away (in the optimizer's units) and ",
+         "is not the integral at the estimate: where a skew normal's ",
+         "alpha ran off past 1e5 it read 0.27 to 0.55 too high. A ",
+         "parameter that runs off toward a limit has no finite maximum ",
+         "there; bound it (a prior's `lb`, `ub`) to fit near the limit, ",
+         "or fit the limiting model")
+}
+
+#' Raise quad_unanchored_message()'s warning.
+#'
+#' @noRd
+quad_unanchored_warn <- function(msg) {
+  frm_warning(msg, call. = FALSE, class = "frmtmb_quad_unanchored")
+}
+
+#' The warning of a quadrature fit whose kept restart ran past where any
+#' rule tapes and was ranked at a point of its run (escape_pullback()).
+#' The estimate is then where a rule could still be read, not where the
+#' run stopped, and the log-likelihood can rise beyond it: SYMSMALL and
+#' WEAK (dev/quadesc-probe.R) have no finite maximum in alpha, the
+#' supremum is the half-normal limit, and 4 to 7 of 21 fits per BLAS
+#' build ended 1e-3 to 0.012 below it with code 0 and no warning,
+#' two of them not stationary in the other parameters either (review of
+#' lane quadanchor, finding 1).
+#'
+#' @noRd
+quad_runoff_warn <- function() {
+  frm_warning(
+    "quadrature = TRUE: a restart off a stationary point (a skew ",
+    "normal's alpha = 0, for one) ran on to where no Gauss-Kronrod rule ",
+    "can be taped, or where one tapes but misreads the likelihood, and ",
+    "the estimate is the point of that run where a rule could still be ",
+    "read. The log-likelihood can rise further along ",
+    "it: the parameter that ran off may have no finite maximum (alpha's ",
+    "is the half-normal limit), and the other estimates are read short ",
+    "of it. Bound the parameter (a prior's `lb`, `ub`) to fit near its ",
+    "limit, or fit the limiting model",
+    call. = FALSE, class = "frmtmb_quad_runoff")
 }
 
 #' Re-anchorings quad_settle() makes before it gives up while still
@@ -2727,6 +3013,15 @@ quad_breakdown_message <- function(frame, theta) {
                          "), which the transform measures by finite ",
                          "differences with a step of 1"))
   }
+  kinked <- quad_kinked_mu(frame)
+  if (length(kinked)) {
+    why <- c(paste0("the log density of ", paste(kinked, collapse = ", "),
+                    " is piecewise linear in mu, so each group's ",
+                    "integrand has a kink at every row, and the rule, ",
+                    "accurate at the point it is taped at, is not finite ",
+                    "once mu's coefficients move a few hundredths ",
+                    "from it"), why)
+  }
   if (!length(why)) {
     why <- paste0("the calibration expired on ",
                   paste(vapply(blocks, desc, ""), collapse = ", "),
@@ -2737,9 +3032,42 @@ quad_breakdown_message <- function(frame, theta) {
          "or gradient) at every calibration point - the Laplace ",
          "optimum, the best point the optimizer reached, the cold ",
          "start, and the optimum with the integrand widths displaced. ",
-         "Here ", paste(why, collapse = "; "),
-         ". Refit with quadrature = FALSE: the Laplace approximation ",
-         "fits this model (it is what the warm start above already did)")
+         "Here ", paste(why, collapse = "; "), ". ",
+         if (length(kinked)) {
+           paste0("The Laplace approximation has no maximum for a ",
+                  "group-level term in such a mu (see ?asym_laplace). ",
+                  "quantile_elf() is the smooth alternative and has one")
+         } else {
+           paste0("Refit with quadrature = FALSE: the Laplace ",
+                  "approximation fits this model (it is what the warm ",
+                  "start above already did)")
+         })
+}
+
+#' The responses whose family's log density is piecewise linear in mu
+#' (ald_laplace_families) and whose mu reads a random effect. Under
+#' quadrature their integrand has a kink at each row: on 10 fits of
+#' asym_laplace() with (1 | g) (80 rows, groups of 4), the rule taped at
+#' the Laplace warm start read the exact marginal to 2e-4 with TMB's
+#' widths of 0.22 to 0.66, and its value or gradient was not finite
+#' once mu's coefficients moved 0.01 to 0.03 (0.1 along one of them),
+#' so 9 of the 10 broke down
+#' (dev/quadanchor-findings.md, item 5128). The breakdown names this
+#' cause and does not point to the Laplace approximation, which
+#' check_ald_laplace() refuses there.
+#'
+#' @noRd
+quad_kinked_mu <- function(frame) {
+  out <- character()
+  for (lp in frame[["linpreds"]]) {
+    if (!identical(lp[["dpar"]], "mu")) next
+    Z <- lp[["Z"]]
+    if (is.null(Z) || !NCOL(Z) || !any(Z != 0)) next
+    r <- lp[["resp"]]
+    fam <- frame[["spec"]]$responses[[r]]$family[["family"]] %||% ""
+    if (fam %in% ald_laplace_families) out <- c(out, fam)
+  }
+  unique(out)
 }
 
 #' The joint precision is the covariance source for parameters outside
@@ -2840,7 +3168,9 @@ sdr_of <- function(fit) {
 #' @param autoscale Standardize badly scaled continuous predictors
 #'   internally (the lme4 >= 1.1.37 feature): fit a copy of the model
 #'   with each qualifying fixed-effect column centered and scaled
-#'   (scaled only, in a linear predictor without an intercept), map
+#'   (centered on the intercept and on the other columns that do not
+#'   qualify, such as factor contrasts; scaled only, in a linear
+#'   predictor without such columns), map
 #'   that optimum back to the original parameterization exactly, and
 #'   warm-start the ordinary fit there. Reported results are always on
 #'   the original scale, so every downstream method works unchanged;
@@ -2852,10 +3182,16 @@ sdr_of <- function(fit) {
 #'   `prior` or bounds, the first stage applies them to the scaled
 #'   coefficients; the second stage is the fit that is reported.
 #'   A random-effect column with more than two distinct values is
-#'   divided by its root mean square, whether or not a fixed effect
-#'   reads the same column (`(1 + x | g)` and `y ~ 1 + (0 + x | g)`
-#'   alike). Its log standard deviation and its effects are mapped back
-#'   exactly. This is done where it is an exact reparameterization: in a
+#'   rescaled whether or not a fixed effect reads the same column
+#'   (`(1 + x | g)` and `y ~ 1 + (0 + x | g)` alike). In a term with an
+#'   intercept whose structure holds every covariance matrix (`us()`,
+#'   `cs()` of two columns, `gr()` with `cov`, `prec`, `by` or
+#'   `dist = "student"`), the column is centered on the term's columns
+#'   that do not qualify and divided by the standard deviation that
+#'   leaves, and the term's covariance and effects are mapped back
+#'   exactly. Elsewhere it is divided by its root mean square, and its
+#'   log standard deviation and its effects are mapped back exactly.
+#'   This is done where it is an exact reparameterization: in a
 #'   structure with a standard deviation per column (`us()`, `||`,
 #'   `cs()`, `toep()`, `hetar1()`, `gr()` with `cov`, `prec`, `cor =
 #'   FALSE` or `dist = "student"`), and in a structure with one standard
@@ -2878,9 +3214,11 @@ sdr_of <- function(fit) {
 #'   `profile = TRUE`, which the inner solver integrates), or when a
 #'   random-effect column that the plan rescales has a standard
 #'   deviation of its nonzero values below 0.05, or a root mean square
-#'   above 2 times its standard deviation over the rows its term covers
-#'   (a mean more than 1.73 standard deviations from 0, such as a
-#'   calendar year). Without
+#'   above 2 times the standard deviation that the term's columns that
+#'   do not qualify leave of it, over the rows its term covers (with an
+#'   intercept alone, a mean more than 1.73 standard deviations from 0,
+#'   such as a calendar year; with a treatment indicator too, a year on
+#'   the treated rows). Without
 #'   it such a fit can stop short and report convergence: a poisson
 #'   `y ~ 0 + x` with `x` on a 1e-6 scale lost 62.6 log-likelihood
 #'   units against [stats::glm()], and a random slope on a column
@@ -2892,10 +3230,28 @@ sdr_of <- function(fit) {
 #'   is far from zero against its spread, such as `x + 1e6`, does not
 #'   need this option: whatever its value, the optimizer steps in
 #'   coordinates in which each ill-conditioned fixed design has
-#'   orthogonal columns. A random slope on such a column does. With two
-#'   such slopes in one term, a nested term, `cs()` or `gr(by =)`, the
-#'   pre-fit can stop short too, because rescaling leaves the column at
-#'   the same angle to the intercept; center the column before the fit.
+#'   orthogonal columns. A random slope on such a column does. Where a
+#'   centered slope's ratio is above 2, the outer Hessian of its term's
+#'   covariance parameters, and with it the standard errors and the
+#'   convergence checks, is taken in the centered coordinates, whatever
+#'   `autoscale` is: in the column's own units the correlation is near
+#'   -1 or 1 and its curvature is below what the Hessian can measure.
+#'   So is the joint covariance of the group effects, which in-sample
+#'   predictions and the `Est.Error` of `ranef()` and `coef()` read,
+#'   except under a
+#'   prior, a bound, REML, `profile = TRUE` or quadrature, where a
+#'   warning says that it can lose digits. When the pre-fit of a model
+#'   with such a term reaches an interior maximum under `"nlminb"`,
+#'   without a prior, a bound,
+#'   REML, `profile = TRUE` or quadrature, the fit is reported at the
+#'   pre-fit's optimum mapped back exactly, with the pre-fit's
+#'   log-likelihood, curvature and gradient, unless the fit on the model
+#'   as written gains more than 10 times its objective's measured noise
+#'   from there. [refit()] and [frm_bootstrap()] start from the fit's
+#'   estimates and run no pre-fit, so they take the ordinary fit.
+#'   A structure that does not hold every covariance matrix (`||`,
+#'   `cs()` of three or more columns, `homdiag()` and the rest) is not
+#'   centered, because the centered model would be another model.
 #' @param check_nlev_1 What to do about a scalar random-effect term
 #'   whose grouping factor has a single level: `"warning"` (default),
 #'   `"ignore"`, or `"stop"`, following lme4's `lmerControl()` check
@@ -3140,16 +3496,63 @@ sdr_of <- function(fit) {
 #'   probe and the pole restart. The sign probe, from the default start
 #'   only, fits from each sign pattern of the body's coefficients (message
 #'   class `frmtmb_nl_multistart`). The pole restart fits from beyond a
-#'   pole of the body that holds the fit, and from inside each gap of the
-#'   data that is much wider than the gaps around it, where a pole of the
-#'   body can sit between rows (message class
+#'   pole of the body that holds the fit, and from inside gaps of the data
+#'   where a pole of the body can sit between rows: gaps much wider than
+#'   the gaps around them, and gaps across which the response of a body of
+#'   the mean jumps much further than around them, at most two of each
+#'   kind for each coefficient and denominator (message class
 #'   `frmtmb_nl_pole_start`; from a `start` of your own, a warning of class
-#'   `frmtmb_nl_pole` that the point is not the maximum). `TRUE` (default)
+#'   `frmtmb_nl_pole` that the point is not the maximum). A pole between
+#'   two rows whose responses differ by no more than the noise does not
+#'   start a run, so such a maximum is not sought; an outlying row can
+#'   start one, and the maximum found can then fit that row alone: frm()
+#'   keeps it, and a warning of class `frmtmb_nl_pole_carried` names the
+#'   one or two rows that carry its gain: with them left out, the choice
+#'   between the two starts flips or is left open, as far as the refits
+#'   without them reached. For a named row whose wall borders the gap the
+#'   pole sits in, or is cut off from it only by the other named row, and
+#'   which the kept fit gains on, the warning also says that the pole
+#'   fits that row and that the standard errors at such a spike are not
+#'   reliable. The
+#'   warning also comes on a weak pole whose gain over the fit without it
+#'   is at the level of the noise, since that choice then rests on one or
+#'   two rows: on 60 rows of `0.2 / (x - 2)` plus normal noise of sd 2,
+#'   with no rows near 2, 12 of 21 fits that kept a gap start warn, 6 of
+#'   them naming a row beside the pole. A pole that three or more rows
+#'   carry is flagged only where leaving out one or two of them flips the
+#'   choice: with three adjacent rows moved by 40 noise sd under
+#'   `c + a / (x + b)`, one fit of three kept the pole with only the
+#'   `frmtmb_nl_pole_start` message, and one warned, naming two of the
+#'   rows. Give `start` in a gap to fit from there. Where a run from a
+#'   gap rises
+#'   toward the pole of a row, the likelihood has no maximum there, and
+#'   a warning of class `frmtmb_nl_pole_wall` says so. `TRUE` (default)
 #'   runs both. `FALSE` turns off the sign probe and the pole restart. A
 #'   fit can still restart from a saddle point (message class
 #'   `frmtmb_nl_restart`); this switch does not change that, nor the
 #'   warning that a fit is on a ridge to a limit of its body
 #'   (`frmtmb_nl_limit`).
+#' @param smooth_sd_refit Whether a fit with a smooth (`s()`, `t2()`,
+#'   `ps()`) runs the optimizer again from where it stopped, once for
+#'   each smooth's standard deviation, with that sd moved across its
+#'   boundary: down to the boundary when the fit stopped with it inside,
+#'   up to its term's scale when the fit stopped with it at the boundary.
+#'   The higher maximum is kept, when it gains more than `grad_tol`. The
+#'   likelihood of a smooth's sd can have a local maximum on one side of
+#'   the boundary below a higher one on the other, and the optimizer can
+#'   stop at the lower one with code 0 and no warning: `bf(y ~ s(x1),
+#'   sigma ~ s(x2))` on `mgcv::gamSim(6)` data stopped 0.14 to 0.59 below
+#'   the maximum on 3 of 20 data sets. Each run costs about one more
+#'   optimization of the whole model: over ten designs of one to four
+#'   smooths the median fit took 0.48 s with the runs and 0.24 s without
+#'   them, and a fit of 500 rows with eight smooths took 24 s against 5
+#'   s. `TRUE` (default) runs them. `FALSE` turns them off, for speed,
+#'   and can leave a fit short of the maximum in silence. It does not
+#'   turn off the restart from a larger sd of a variance component that
+#'   stopped near zero, nor the Newton steps from the stop. The runs need
+#'   the default optimizer (`"nlminb"`) and an `optCtrl` that does not
+#'   stop earlier than the default's, and do not run under `importance`.
+#'   A model without a smooth is not affected.
 #' @param quad_max_gb Limit, in GB, on the memory that `frm(quadrature =
 #'   TRUE)` over two nested blocks may add. The fit predicts that memory
 #'   before the Laplace warm start, from three small probe tapes and a
@@ -3232,7 +3635,8 @@ frmtmb_control <- function(optimizer = "nlminb",
                            importance_ess = 0.25, mo_search = TRUE,
                            verbose = NULL, quad_nodes = c(11L, 15L),
                            quad_max_gb = 4, starts = NULL,
-                           nl_starts = TRUE) {
+                           nl_starts = TRUE,
+                           smooth_sd_refit = TRUE) {
   # The three flags below reach isTRUE() later, which reads a
   # string or a length-2 vector as FALSE; checking here refuses the
   # mistake instead of quietly turning the option off.
@@ -3240,6 +3644,7 @@ frmtmb_control <- function(optimizer = "nlminb",
   check_flag(sparse_x, "sparse_x")
   check_flag(mo_search, "mo_search")
   check_flag(nl_starts, "nl_starts")
+  check_flag(smooth_sd_refit, "smooth_sd_refit")
   # NULL is the default rule (autoscale_decide()), not a third flag value
   if (!is.null(autoscale)) check_flag(autoscale, "autoscale")
   check_count(restarts, "restarts", min = 0L)
@@ -3297,7 +3702,8 @@ frmtmb_control <- function(optimizer = "nlminb",
        importance_ess = importance_ess, mo_search = isTRUE(mo_search),
        verbose = verbose, quad_nodes = quad_nodes,
        quad_max_gb = quad_max_gb, starts = starts,
-       nl_starts = isTRUE(nl_starts))
+       nl_starts = isTRUE(nl_starts),
+       smooth_sd_refit = isTRUE(smooth_sd_refit))
 }
 
 #' lme4's lmerControl runs a battery of structural checks before the fit
@@ -3917,8 +4323,10 @@ opt_basis <- function(frame, obj, optimizer = "nlminb", est = NULL,
         isFALSE(getOption("frmtmb.opt_basis", TRUE))) {
     return(NULL)
   }
+  # a covariance block's centered coordinates are the standard errors'
+  # (autoscale_re_basis()); the optimizer keeps its natural ones there
   M <- tryCatch(reparam_basis(frame, pn, est = est, min_kappa = min_kappa,
-                              mo = TRUE),
+                              mo = TRUE, recov = FALSE),
                 error = keep_missing(NULL))
   if (is.null(M) || !all(dim(M) == np)) return(NULL)
   pos <- attr(M, "pos")
@@ -4517,6 +4925,26 @@ stationary_escapes <- function(obj, opt, frame) {
   out
 }
 
+#' Outer positions of the coefficients of every predictor whose dpar
+#' declares a stationary point (stationary_escapes()): the coordinates an
+#' escape restart moves off the point, and the ones that run toward the
+#' family's limit when the likelihood has no finite maximum there.
+#'
+#' @noRd
+stationary_coef_idx <- function(obj, frame) {
+  out <- integer()
+  par_names <- names(obj$par)
+  for (lp in frame[["linpreds"]]) {
+    if (!is.null(lp[["constant"]]) || !is.null(lp[["equate"]])) next
+    resp <- frame[["spec"]]$responses[[lp[["resp"]]]]
+    st_all <- resp$family[["post"]][["stationary"]]
+    if (!is.list(st_all) || !is.list(st_all[[lp[["dpar"]]]])) next
+    idx <- outer_index_of(lp, par_names, frame)
+    if (!is.null(idx)) out <- c(out, idx)
+  }
+  sort(unique(out))
+}
+
 #' Refit from each escape start and keep the best optimum.
 #'
 #' Silent. The optimizer's other recoveries (restarts, the
@@ -4526,10 +4954,16 @@ stationary_escapes <- function(obj, opt, frame) {
 #' reports it with the other optimizer stages, and the result carries
 #' `stationary_escape` so the event stays measurable.
 #'
+#' `score`, on the rule's escape of a one-block quadrature fit
+#' (quad_fit()'s `score`), ranks the endings by a rule anchored at each;
+#' `hold` (quad_fit()'s `hold`) re-optimizes a pulled-back ending's other
+#' parameters with the run-off ones held (stationary_coef_idx()).
+#'
 #' @noRd
 escape_stationary <- function(obj, opt, frame, control, bounds,
                               par_units = NULL, verbose = 0L,
-                              tally = NULL) {
+                              tally = NULL, score = NULL,
+                              hold = NULL) {
   starts <- stationary_escapes(obj, opt, frame)
   if (!length(starts)) return(opt)
   if (verbose) t0 <- vb_now()
@@ -4539,6 +4973,24 @@ escape_stationary <- function(obj, opt, frame, control, bounds,
   n_before <- if (is.null(tally)) 0L else tally$n
   saved <- obj_state_save(obj)
   best <- opt
+  # On a one-block quadrature rule the objective is a rule anchored at the
+  # stall, which misreads a far ending: 0.27 to 0.55 high where alpha ran
+  # off, and it ranked two restarts of ALPHAX k = 9 the wrong way round
+  # (exact -85.106 kept over -85.025; item 5259). `score(par)`, the value
+  # of a rule anchored at `par` (NA where none tapes), ranks the endings
+  # instead; the gain is read on the same scale
+  scored <- FALSE
+  val <- function(par, f) f
+  gain_ref <- opt$objective
+  if (is.function(score)) {
+    s0 <- score(opt$par)
+    if (is.finite(s0)) {
+      scored <- TRUE
+      val <- function(par, f) score(par)
+      gain_ref <- s0
+    }
+  }
+  best_v <- gain_ref
   # Each start moves one predictor off its point with the others held,
   # so with two on their points one pass moves one of them: both states
   # of hmm(2, skew_normal()) started at alpha = 0 kept one there, 20 to 25
@@ -4546,6 +4998,12 @@ escape_stationary <- function(obj, opt, frame, control, bounds,
   # The escape is asked again from the kept optimum while it gains, at
   # most once per predictor that sat on its point.
   n_starts <- 0L
+  # restarts whose run went past where rules tape and were ranked at a
+  # point of it (escape_pullback()); quad_settle() later replaces the
+  # code and message such a point carries, so the record keeps the count
+  n_pulled <- 0L
+  # restarts whose end a rule tapes at but that a point of the run beats
+  n_rescanned <- 0L
   passes <- 0L
   max_passes <- max(1L, attr(starts, "n_on") %||% 1L)
   repeat {
@@ -4565,6 +5023,10 @@ escape_stationary <- function(obj, opt, frame, control, bounds,
     n_here <- attr(starts, "n_on") %||% 0L
     left <- FALSE
     abandoned <- NULL
+    ab_v <- Inf
+    unscored <- NULL
+    pulled <- list()
+    pulled_raw <- list()
     for (p in starts) {
       p <- pmin(pmax(p, bounds$lower), bounds$upper)
       tr <- escape_track(obj)
@@ -4590,22 +5052,164 @@ escape_stationary <- function(obj, opt, frame, control, bounds,
                       b
                     })
       if (is.null(o) || !is.finite(o$objective)) next
-      if (isTRUE(o$abandoned)) {
-        if (is.null(abandoned) || o$objective < abandoned$objective) {
-          abandoned <- o
+      v <- val(o$par, o$objective)
+      # A rule can tape at a run's end and still misread it: WEAK's layout
+      # with true alpha 10 (seed 4) ran both restarts to alpha 6.6e6 and
+      # 9.9e6, read 80 to 116 below the likelihood there, and the fit
+      # stayed on the stall 4.0 below base's ending; the run's middle read
+      # about 55 (short check 2 of lane quadanchor, finding 1). So an end
+      # off the point that reads no higher than the stall, though the run
+      # climbed to it on the stall's rule, is kept only when it reads best
+      # among its run's points scanned back from it (escape_pullback()'s
+      # first stage); one that does not is ranked at the best of them with
+      # the restarts that ran past where rules tape, below, being one too.
+      # An end that gains is not scanned: next to where taping stops a
+      # rule can read far too low, and scanning those ends kept SYMSMALL
+      # k = 0 at alpha 1.4e5, 0.064 below its limit (against 4.7e-4)
+      if (scored && is.finite(v) && !(v < gain_ref - quad_settle_tol) &&
+            (attr(stationary_escapes(obj, o, frame), "n_on") %||% 0L) <
+              n_here) {
+        sc <- escape_pullback(tr$path(), score, stages = 1L)
+        if (!is.null(sc) && sc$value < v - quad_settle_tol) {
+          n_rescanned <- n_rescanned + 1L
+          pulled[[length(pulled) + 1L]] <- list(o = o, pb = sc,
+                                                misread = TRUE)
+          next
         }
-      } else if (o$objective < best$objective) {
+      }
+      if (!is.finite(v)) {
+        # the run went on past where any rule tapes; a point of it where
+        # one does is an ending the score can rank (item 5259). Such
+        # restarts are ranked after the others, below. A run with no such
+        # point is kept, if at all, on the frozen rule, and warned about
+        pb <- escape_pullback(tr$path(), score)
+        if (!is.null(pb)) {
+          n_pulled <- n_pulled + 1L
+          pulled[[length(pulled) + 1L]] <- list(o = o, pb = pb,
+                                                misread = FALSE)
+          pulled_raw[[length(pulled_raw) + 1L]] <- o
+        } else if (is.null(unscored) || o$objective < unscored$objective) {
+          unscored <- o
+        }
+        next
+      }
+      # scored endings are comparable however each ended: the veto below
+      # exists for objectives read on the frozen rule
+      if (scored) {
+        if (v < best_v) {
+          best <- o
+          best$abandoned <- NULL
+          best_v <- v
+          gained <- TRUE
+        }
+        next
+      }
+      if (isTRUE(o$abandoned)) {
+        if (v < ab_v) {
+          abandoned <- o
+          ab_v <- v
+        }
+      } else if (v < best_v) {
         best <- o
+        best_v <- v
         gained <- TRUE
         n_now <- attr(stationary_escapes(obj, o, frame), "n_on") %||% 0L
         if (n_now < n_here) left <- TRUE
       }
     }
-    if (!left && !is.null(abandoned) &&
-          abandoned$objective < best$objective) {
+    # The restarts that ran past where rules tape or read their end
+    # right, each at its pullback point, with the other parameters back on
+    # the profile and the run-off coordinates held part of the way from
+    # the stall to it (quad_fit()'s hold), ranked after the hold. Holding
+    # only the best one before the hold left WEAK k = 7 at alpha 167,
+    # 0.012 below its limit, against 0.0035 at most over 63 roundings when
+    # each is held (dev/quadanchor-findings.md, fix round 3); the hold's
+    # cost is cut by trying one held position, not two. A point that does
+    # not gain is not taken for the run: the runs' ends are then kept, if
+    # at all, on the frozen rule
+    if (length(pulled)) {
+      for (j in seq_along(pulled)) {
+        # not for a misread end's point: rules tape well around the
+        # middle of its run, and holding alpha there kept WEAK's layout
+        # with true alpha 30 (seed 4) at alpha 208, 8.6e-3 below its
+        # limit, where quad_settle() from the point itself reached 832,
+        # 2.3e-3 below (dev/quadanchor-finite.R)
+        if (!is.function(hold) || pulled[[j]]$misread) next
+        pb <- pulled[[j]]$pb
+        hp <- hold(pb$par, stationary_coef_idx(obj, frame), opt$par)
+        if (!is.null(hp) && hp$value < pb$value) {
+          pulled[[j]]$pb$par <- hp$par
+          pulled[[j]]$pb$value <- hp$value
+        }
+      }
+      pv <- vapply(pulled, function(x) x$pb$value, 0)
+      pulled <- pulled[[which.min(pv)]]
+      o <- pulled$o
+      pb <- pulled$pb
+      if (pb$value < best_v) {
+        o$par <- pb$par
+        o$objective <- pb$f
+        o$convergence <- 1L
+        o$message <- paste0("a restart off a stationary point ran on to ",
+                            "where no quadrature rule can be taped",
+                            if (pulled$misread) {
+                              ", or read right where it ended"
+                            },
+                            "; the point of its run a rule taped there ",
+                            "reads highest is kept")
+        o$pulled <- TRUE
+        o$abandoned <- NULL
+        best <- o
+        best_v <- pb$value
+        gained <- TRUE
+      } else {
+        for (r in pulled_raw) {
+          if (is.null(unscored) || r$objective < unscored$objective) {
+            unscored <- r
+          }
+        }
+      }
+    }
+    # A restart can also end next to where rules stop taping, off the
+    # profile in the other parameters, where quad_settle() then rejects
+    # every step: SYMSMALL k = 0 kept alpha 1.4e5, its rule's gradient
+    # above grad_tol, 0.064 below its limit, where a pulled ending was
+    # 4.7e-4 below (dev/quadanchor-findings.md, fix round 3). The hold
+    # runs on such an ending too, when its rule is not stationary in the
+    # other parameters
+    if (scored && gained && is.function(hold) && !isTRUE(best$pulled)) {
+      hp <- hold(best$par, stationary_coef_idx(obj, frame), opt$par,
+                 off_only = TRUE)
+      if (!is.null(hp) && hp$value < best_v) {
+        best$par <- hp$par
+        best$convergence <- 1L
+        best$message <- paste0("a restart off a stationary point ended ",
+                               "where the rule taped there is not ",
+                               "stationary; the other parameters are ",
+                               "optimized again with the run-off ones held")
+        best$pulled <- TRUE
+        best_v <- hp$value
+      }
+    }
+    if (!left && !is.null(abandoned) && ab_v < best_v) {
       best <- abandoned
+      best_v <- ab_v
       best$abandoned <- NULL
       gained <- TRUE
+    }
+    # an ending no rule can be anchored at, read on the frozen rule as
+    # before scoring existed, and only when no scored ending gained:
+    # quad_settle() then warns that the reported value is not the
+    # integral there. Later passes cannot score against it
+    if (!gained && !is.null(unscored) &&
+          unscored$objective < best$objective) {
+      best <- unscored
+      best$abandoned <- NULL
+      gained <- TRUE
+      scored <- FALSE
+      val <- function(par, f) f
+      best_v <- best$objective
+      gain_ref <- opt$objective
     }
     if (!gained || passes >= max_passes) break
     starts <- stationary_escapes(obj, best, frame)
@@ -4619,8 +5223,13 @@ escape_stationary <- function(obj, opt, frame, control, bounds,
   # recorded whenever the escape RAN, gain or no gain: a fit that paid
   # for two restarts and kept its own optimum is the measurement that
   # says what the fallback costs
-  gain <- opt$objective - best$objective
-  best$stationary_escape <- c(starts = n_starts, gain = gain)
+  gain <- gain_ref - best_v
+  kept_pulled <- isTRUE(best$pulled)
+  best$pulled <- NULL
+  best$stationary_escape <- c(starts = n_starts, gain = gain,
+                              pulled = n_pulled,
+                              kept_pulled = as.numeric(kept_pulled),
+                              rescanned = n_rescanned)
   # the count a fit reports is the total over every run of its
   # objective, so the escape ADDS its own trials to whatever the run
   # being kept already carried rather than overwriting the total
@@ -4655,15 +5264,17 @@ escape_stationary <- function(obj, opt, frame, control, bounds,
 #' not do: it is where the gradient first failed, so no later step can
 #' start from it.
 #'
-#' Returns `list(obj, best)`: `obj` to optimize in place of the
+#' Returns `list(obj, best, path)`: `obj` to optimize in place of the
 #' objective (its `env` is the objective's own), and `best(e)`, the
 #' remembered point as an optimizer result with a nonzero code, so that
-#' the fit says it did not converge, or NULL if none was remembered.
+#' the fit says it did not converge, or NULL if none was remembered;
+#' and `path()`, every such point in the order the run reached it.
 #'
 #' @noRd
 escape_track <- function(obj) {
   rec <- new.env(parent = emptyenv())
   rec$f <- Inf
+  rec$path <- list()
   same <- function(a, b) {
     !is.null(b) && identical(unname(as.numeric(a)), unname(as.numeric(b)))
   }
@@ -4679,10 +5290,13 @@ escape_track <- function(obj) {
     v <- rec$v
     # nlminb asks for the gradient at a point whose objective it has
     # just read; any other point is not remembered
-    if (same(x, rec$x) && length(v) == 1L && is.finite(v) && v < rec$f &&
+    if (same(x, rec$x) && length(v) == 1L && is.finite(v) &&
           all(is.finite(g))) {
-      rec$f <- as.numeric(v)
-      rec$par <- x
+      rec$path[[length(rec$path) + 1L]] <- list(par = x, f = as.numeric(v))
+      if (v < rec$f) {
+        rec$f <- as.numeric(v)
+        rec$par <- x
+      }
     }
     g
   }
@@ -4695,7 +5309,109 @@ escape_track <- function(obj) {
                           "restart off a stationary point; the lowest ",
                           "point with a finite gradient is kept"))
   }
-  list(obj = wrapped, best = best)
+  # every such point in the order the run reached it, for
+  # escape_pullback()
+  path <- function() {
+    lapply(rec$path, function(s) {
+      list(par = stats::setNames(as.numeric(s$par), names(obj$par)),
+           f = s$f)
+    })
+  }
+  list(obj = wrapped, best = best, path = path)
+}
+
+#' The point of an escape restart's run (escape_track()'s `path`) with
+#' the lowest `score()`, a quadrature rule taped there. NULL if none has
+#' a finite score. Three stages, each kept to a few tapes (1.26 s each
+#' on ALPHAX's 80 rows in 16 groups):
+#'
+#' 1. the run's last point and those 1, 2, 4, 8, ... points before it,
+#'    down to its first;
+#' 2. only when the farthest of those that tapes is also the best: a
+#'    bisection between it and the next point scanned for the edge of
+#'    the region rules tape in (its points are not candidates);
+#' 3. points on the segment from the best point toward that farthest
+#'    one, at 1/4, 1/16, ..., 1/4^6 of the way, until three have a
+#'    finite score.
+#'
+#' A skew normal's restart runs alpha toward the half-normal limit, where
+#' the likelihood rises to the limit and is nearly level from about
+#' alpha = 1e3, and no rule tapes from about 1e6
+#' (dev/quadanchor-findings.md, section 2). So a point a little before
+#' the run left the region rules tape in has nearly the value of the
+#' run's end, read by a rule anchored at it, where the end itself had
+#' only the stall's rule. Stage 1 alone is not enough: a run can jump
+#' from alpha about 3 to past 1e6 in one step and spend its other 128
+#' points there, and SYMSMALL k = 5 then kept alpha 2.4, 1.8 below the
+#' limit. Nor is the farthest point that tapes: next to where taping
+#' stops a rule can tape and read far too low (9.7 at alpha 1.28e5,
+#' SYMSMALL k = 6, which then kept alpha 8; review of lane quadanchor,
+#' fix round 1), and SYMSMALL stayed on its stall, 2.0 below, on 2 of 4
+#' roundings with a bisection for it and 1 of 17 with a scan that
+#' stopped at the first finite score.
+#'
+#' Returns `list(par, f, value)`: the point, the objective the run read
+#' there (for a stage-3 point, the best path point's), and its score.
+#' `stages = 1` stops after the first stage: escape_stationary() scans a
+#' run whose end a rule tapes at that way, since such a rule can still
+#' misread the end.
+#'
+#' @noRd
+escape_pullback <- function(path, score, stages = 3L) {
+  n <- length(path)
+  if (!n || !is.function(score)) return(NULL)
+  # the best point so far, kept where the helpers below can reach it
+  st <- new.env(parent = emptyenv())
+  keep <- function(par, f, v) {
+    if (is.finite(v) && (is.null(st$out) || v < st$out$value)) {
+      st$out <- list(par = par, f = f, value = v)
+    }
+  }
+  sc <- function(i) {
+    v <- score(path[[i]]$par)
+    keep(path[[i]]$par, path[[i]]$f, v)
+    is.finite(v)
+  }
+  idx <- unique(pmax(1L, n - c(0L, 2L^(0:floor(log2(n))))))
+  ok <- vapply(idx, sc, NA)
+  if (!any(ok)) return(NULL)
+  if (stages < 2L) return(st$out)
+  # idx runs from the end back, so the first finite one is the latest:
+  # the farthest point the scan found that tapes
+  j <- which(ok)[1L]
+  lo <- idx[j]
+  # When that is the best point too, the run left the region rules tape
+  # in between it and the next point scanned: a bisection there locates
+  # the edge (SYMSMALL k = 5 jumped from alpha 2.4 to past 1e6 and kept
+  # 2.4, 1.8 below the limit, without it). Its points are not kept:
+  # next to the edge a rule can read high, and as candidates they left
+  # 13 of 21 SYMSMALL fits 1e-3 to 0.028 off at alpha 8e4 to 1e5. Run
+  # only here, since each costs a tape (1.26 s on ALPHAX)
+  if (j > 1L && identical(unname(st$out$par), unname(path[[lo]]$par))) {
+    hi <- idx[j - 1L]
+    while (hi - lo > 1L) {
+      mid <- (lo + hi) %/% 2L
+      if (is.finite(score(path[[mid]]$par))) lo <- mid else hi <- mid
+    }
+  }
+  # the segment from the best point so far toward the farthest point
+  # that tapes: next to where taping stops a rule can tape and read
+  # 9.7 too low (SYMSMALL k = 6 at alpha 1.28e5), while points a quarter,
+  # a sixteenth, ... of the way there from the best point read the
+  # run's level
+  far <- path[[lo]]$par
+  a <- st$out$par
+  if (!identical(unname(a), unname(far))) {
+    n_ok <- 0L
+    for (t in 4^-(1:6)) {
+      p <- a + t * (far - a)
+      v <- score(p)
+      keep(p, st$out$f, v)
+      if (is.finite(v)) n_ok <- n_ok + 1L
+      if (n_ok >= 3L) break
+    }
+  }
+  st$out
 }
 
 #' A quadrature fit escapes a stationary point twice: on the Laplace
@@ -4823,7 +5539,9 @@ sd_up_start <- function(fit, control, bounds) {
       next
     }
     gain <- tryCatch(se_sd_gain_up(fit, k), error = keep_missing(NULL))
-    if (!isTRUE(as.numeric(gain) > tol) || is.null(attr(gain, "at"))) next
+    # the gain of the sd's own move (se_sd_move())
+    up <- attr(gain, "plain") %||% as.numeric(gain)
+    if (!isTRUE(up > tol) || is.null(attr(gain, "at"))) next
     q[j] <- attr(gain, "at")
   }
   if (identical(q, p)) return(NULL)
@@ -6568,15 +7286,23 @@ headroom_drop_rows <- function(fit, H, g, u, tol) {
 
 #' The Hessian in the design's coordinates over the parameters `free`,
 #' for the headroom of conv_headroom() and grad_headroom(), when the
-#' natural one over `free` needs them (hess_needs_reparam()). NULL
-#' otherwise. A parameter left out of `free` (a bound holds it, or its
-#' row is empty) is left out of its design's block (reparam_basis()).
+#' natural one over `free` needs them (hess_needs_reparam()) or a
+#' covariance block does (outer_re_basis()). NULL otherwise. A
+#' parameter left out of `free` (a bound holds it, or its row is empty)
+#' is left out of its design's block (reparam_basis()).
 #'
 #' @noRd
 headroom_reparam_hessian <- function(fit, H, free) {
   p <- fit$opt$par
   np <- length(p)
-  if (!hess_needs_reparam(H[free, free, drop = FALSE])) return(NULL)
+  # a covariance block ill-conditioned in the user's parameterization
+  # (outer_re_basis()) is read along its centered coordinates whatever
+  # the natural Hessian's condition: at a year's maximum the natural one
+  # gave a Newton gain of noise and the fit warned of its gradient
+  if (is.null(outer_re_basis(fit)) &&
+        !hess_needs_reparam(H[free, free, drop = FALSE])) {
+    return(NULL)
+  }
   out <- setdiff(seq_len(np), free)
   M <- tryCatch(reparam_basis(fit$frame, names(p), est = fit$estimates,
                               drop = out),
@@ -6584,7 +7310,9 @@ headroom_reparam_hessian <- function(fit, H, free) {
   if (is.null(M) || !all(dim(M) == np)) return(NULL)
   if (length(intersect(out, attr(M, "pos")))) return(NULL)
   if (length(out)) M <- reparam_cols(M, free)
-  h <- reparam_hessian_refined(fit$obj, p, M)
+  # a covariance block far out is differenced along its exact map
+  h <- outer_re_hessian(fit, p, free, M) %||%
+    reparam_hessian_refined(fit$obj, p, M)
   if (is.null(h) || !all(is.finite(h$H))) return(NULL)
   h
 }
@@ -6713,7 +7441,7 @@ grad_verdict <- function(fit, g = NULL, control = fit$control) {
   if (!length(p)) return(out)
   cached <- if (is.environment(fit$cache)) fit$cache$grad_verdict
   if (!is.null(cached) && identical(cached$tol, tol)) return(cached)
-  if (is.null(g)) g <- try(drop(fit$obj$gr(p)), silent = TRUE)
+  if (is.null(g)) g <- try(fit_outer_gr(fit, p), silent = TRUE)
   if (inherits(g, "try-error") || length(g) != length(p) || anyNA(g)) {
     return(out)
   }
@@ -6836,7 +7564,7 @@ check_convergence <- function(fit, control) {
     }
   }
   gvec <- if (!length(fit$opt$par)) NULL else {
-    try(drop(fit$obj$gr(fit$opt$par)), silent = TRUE)
+    try(fit_outer_gr(fit), silent = TRUE)
   }
   if (inherits(gvec, "try-error")) gvec <- NULL
   # under autoscale the gradient is judged in the same natural units
@@ -6872,7 +7600,8 @@ check_convergence <- function(fit, control) {
     bstop <- se_boundary_stop(fit, g, control, gvec)
     if (isTRUE(bstop)) g <- attr(bstop, "grad") %||% g
   }
-  if (is.null(sep) && fit$opt$convergence != 0 && !bstop && !ald_ok) {
+  if (is.null(sep) && fit$opt$convergence != 0 && !bstop && !ald_ok &&
+        !identical(fit$opt$elf_scan$code, 0L)) {
     # Whether the stop is the maximum is measured, not read off the code:
     # nlminb's "false convergence (8)" also fires at the maximum (a group
     # sd 1000 times sigma stopped there at lmer's maximum,
@@ -7004,6 +7733,12 @@ check_convergence <- function(fit, control) {
     } else {
       msgs <- c(frmtmb_conv_code = code_msg, msgs)
     }
+  }
+  # a quantile_elf() fit on a local maximum of its Laplace sawtooth, which
+  # code 0 and a small gradient do not see (backlog item 5381); found by
+  # elf_sawtooth_mark() on the user's own call only
+  if (is.null(sep) && !is.null(fit$opt$elf_scan)) {
+    msgs <- c(msgs, frmtmb_laplace_sawtooth = fit$opt$elf_scan$message)
   }
   # kept for the end-of-fit gp() condition, which a doubted stop turns
   # back into a warning (gp_basis_message())

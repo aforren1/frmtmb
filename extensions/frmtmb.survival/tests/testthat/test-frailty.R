@@ -301,7 +301,7 @@ test_that("a random effect on gamma1 is a per-centre shape, and it recovers", {
   ## which is the per-centre shape. Measured at this seed: 0.134
   ## against 0.236, a factor of 1.76.
   g1 <- unname(frmtmb::fixef_by_dpar(on)$gamma1[["(Intercept)"]])
-  sh_hat <- g1 + as.numeric(frmtmb::ranef(on)[["centre"]])
+  sh_hat <- g1 + as.numeric(frmtmb::ranef(on)[["centre"]][, "Estimate", ])
   err_on <- mean(abs(sh_hat - tr$shape))
   g1_off <- unname(frmtmb::fixef_by_dpar(off)$gamma1[["(Intercept)"]])
   err_off <- mean(abs(g1_off -

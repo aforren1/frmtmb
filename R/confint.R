@@ -633,6 +633,18 @@ confint.frmtmb_fit <- function(object, parm = NULL, level = 0.95,
              ald_se_why(object, length(kink) == 1L), call. = FALSE,
              class = "frmtmb_ald_no_se")
   }
+  # the location of an asym_laplace() response on a fit the refusal by
+  # name does not reach (a random effect): the same working likelihood,
+  # whose kinks the profile's inner fits also stop on (backlog item 5159)
+  kn <- ald_kink_names(object)
+  kink <- intersect(outer_par_names(object)[idx], names(kn))
+  if (length(kink)) {
+    frm_stop("confint(method = '", method, "') has no interval for the ",
+             "location coefficients ",
+             paste(kink, collapse = ", "), ": ",
+             ald_profile_why(unique(kn[kink])), call. = FALSE,
+             class = "frmtmb_ald_no_se")
+  }
   ci <- matrix(NA_real_, length(idx), 3,
                dimnames = list(nm[idx], c("lwr", "upr", "est")))
   # An importance-corrected fit profiles its own tape, whose proposal is
@@ -641,20 +653,51 @@ confint.frmtmb_fit <- function(object, parm = NULL, level = 0.95,
   # sizes the fit reports describe the anchor only. Rebuilt once for
   # the whole call, then read at each bound.
   prop <- if (!is.null(object$importance)) imp_fit_proposal(object)
+  # TMB's own warnings from a profile whose inner fits meet those kinks,
+  # held and said once with their cause; a profile too broken to read an
+  # interval from (approx() with fewer than two points, as under OpenBLAS
+  # 0.3.26 on the 5159 data) gives NA ends, said the same way
+  said <- new.env(parent = emptyenv())
+  said$m <- character(0)
+  kink_catch <- function(expr, p) {
+    if (!length(kn)) return(expr)
+    tryCatch(withCallingHandlers(expr, warning = function(w) {
+      m <- conditionMessage(w)
+      if (grepl("collapsing to unique 'x' values|NA/NaN function evaluation",
+                m)) {
+        said$m <- c(said$m, stats::setNames(m, p))
+        invokeRestart("muffleWarning")
+      }
+    }), error = function(e) {
+      m <- conditionMessage(e)
+      if (!grepl("need at least two non-NA values to interpolate", m,
+                 fixed = TRUE)) {
+        frm_stop(e)
+      }
+      said$m <- c(said$m, stats::setNames(m, p))
+      c(NA_real_, NA_real_)
+    })
+  }
   for (k in seq_along(idx)) {
     i <- idx[k]
     if (method == "profile") {
-      pr <- profile_run(object, i, TMB::tmbprofile, trace = FALSE, ...)
-      ci[k, 1:2] <- unname(stats::confint(pr, level = level))
+      ci[k, 1:2] <- kink_catch({
+        pr <- profile_run(object, i, TMB::tmbprofile, trace = FALSE, ...)
+        unname(stats::confint(pr, level = level))
+      }, nm[i])
     } else {
-      r <- profile_run(object, i, TMB::tmbroot,
-                       target = 0.5 * stats::qchisq(level, df = 1), ...)
-      ci[k, 1:2] <- unname(r)
+      ci[k, 1:2] <- kink_catch(unname(profile_run(
+        object, i, TMB::tmbroot,
+        target = 0.5 * stats::qchisq(level, df = 1), ...)), nm[i])
     }
     ci[k, 3] <- est[i]
     if (!is.null(prop)) {
       imp_profile_ess_warn(object, prop, nm[i], i, ci[k, 1:2])
     }
+  }
+  if (length(said$m)) {
+    frm_warning(ald_profile_kink_message(kn, said$m), call. = FALSE,
+                class = "frmtmb_ald_profile")
   }
   ci
 }
@@ -1179,7 +1222,8 @@ smooth_edf <- function(fit) {
   blocks <- Filter(function(bk) bk[["covstruct"]] == "smooth",
                    fit$frame[["re_blocks"]])
   if (!length(blocks)) return(NULL)
-  sdr <- sdr_of(fit)
+  # the group effects' variances on the centered tape where there is one
+  sdr <- sdr_joint_of(fit)
   dcr <- sdr$diag.cov.random
   if (is.null(dcr)) return(NULL)
   # par.random holds the `random` components in template order; b entries
@@ -1368,7 +1412,7 @@ diagnose_flat <- function(fit, gr = NULL, tol = 1e-8, gtol = 1e-6) {
   p <- fit$opt$par
   if (!length(p)) return(character(0))
   if (is.null(gr)) {
-    gr <- tryCatch(drop(fit$obj$gr(p)), error = function(e) NULL)
+    gr <- tryCatch(fit_outer_gr(fit, p), error = function(e) NULL)
   }
   if (is.null(gr) || length(gr) != length(p) || anyNA(gr)) {
     return(character(0))
@@ -1733,7 +1777,7 @@ diagnose <- function(fit, quiet = FALSE) {
   # a degenerate fit (no free outer parameters) has no gradient, no
   # covariance and no theta to report on
   degenerate <- !length(fit$opt$par)
-  gr <- if (degenerate) numeric(0) else drop(fit$obj$gr(fit$opt$par))
+  gr <- if (degenerate) numeric(0) else fit_outer_gr(fit)
   # The same verdict the fit warned with, so the report and the warning
   # cannot disagree; cached on the fit, so a Hessian it already built is
   # not built again.
@@ -1826,7 +1870,10 @@ diagnose <- function(fit, quiet = FALSE) {
         cat("  The stop is the exact quantile regression solution at the ",
             "fitted scale and quantile, ",
             if (isTRUE(fit$opt$ald_cert$global)) {
-              "the highest maximum of the likelihood"
+              paste0("the highest maximum of the likelihood",
+                     if (isTRUE(fit$opt$ald_cert$bound)) {
+                       " inside the bounds"
+                     })
             } else "a local maximum of the likelihood",
             "; the gradient there is a one-sided derivative at the kinks ",
             "of the asymmetric Laplace, not a distance from the maximum\n",
@@ -3579,7 +3626,7 @@ hyp_par_cov <- function(fit, extra = character(0)) {
                 boundary = se_null_boundary(fit, sdr))
          })
   } else {
-    Q <- sdr_of(fit)$jointPrecision
+    Q <- joint_precision(fit)
     # through the factor of a beta taped in the design's coordinates
     # (sdr_unwhiten())
     jw <- joint_cov_whole(fit, Q)
@@ -3595,8 +3642,21 @@ hyp_par_cov <- function(fit, extra = character(0)) {
       vals[i] <- vo$vals[vo$comp == k][cnt[k]]
     }
     V <- as.matrix(Vall[keep, keep, drop = FALSE])
-    list(vals = vals, comp = rn[keep], V = V, outer_pos = NULL,
-         n_outer = length(fit$opt$par), Vp = V, jc = NULL,
+    Vp <- V
+    jc <- NULL
+    sdr <- sdr_of(fit)
+    if (!is.null(jw$jc) && length(sdr$se_lost)) {
+      # the repaired covariance (joint_cov_whole()), shown and read as
+      # the branch above reads cov.fixed and cov_fixed_prop
+      jc <- jc_at(jw$jc, keep, V, se_null_boundary(fit, sdr))
+      kb <- which(rn[keep] == "beta")
+      j <- c(jc$lost_pos, kb[jc_coef_lost(jc, kb)])
+      V[j, ] <- NaN
+      V[, j] <- NaN
+    }
+    list(vals = vals, comp = rn[keep], V = V,
+         outer_pos = NULL, jc_pos = if (!is.null(jc)) seq_along(keep),
+         n_outer = length(fit$opt$par), Vp = Vp, jc = jc,
          root = if (!is.null(jw$root)) {
            square_root_rows(jw$root[keep, , drop = FALSE])
          })
@@ -3620,14 +3680,15 @@ hyp_prop_var <- function(pc, G) {
   v <- pmax(if (is.null(pc$root)) rowSums((G %*% pc$Vp) * G) else {
     rowSums((G %*% pc$root)^2)
   }, 0)
-  on <- !is.null(pc$jc) && !is.null(pc$outer_pos)
+  pos <- pc$jc_pos %||% pc$outer_pos
+  on <- !is.null(pc$jc) && !is.null(pos)
   bad <- if (on) {
-    jc_nonest(pc$jc, G, pc$outer_pos)
+    jc_nonest(pc$jc, G, pos)
   } else rep(FALSE, nrow(G))
   warn <- bad
   bcol <- pc$jc$boundary
   if (on && any(bad) && any(bcol)) {
-    warn <- bad & jc_nonest(jc_drop_boundary(pc$jc), G, pc$outer_pos)
+    warn <- bad & jc_nonest(jc_drop_boundary(pc$jc), G, pos)
   }
   v[bad] <- NaN
   attr(v, "lost") <- bad
@@ -4142,7 +4203,10 @@ hyp_fd_grad <- function(f, v) {
 #' @noRd
 hyp_delta_var <- function(pc, f, v, g = hyp_fd_grad(f, v)) {
   vg <- hyp_prop_var(pc, matrix(g, 1L))
-  if (is.null(pc$root)) return(vg)
+  # a hypothesis along a lost direction stays NaN: the factor holds the
+  # direction, and its sum gave x1 of a cumulative REML fit 3256 against
+  # a marginal 134940 (review of lane cumse, F1)
+  if (is.null(pc$root) || any(attr(vg, "lost"))) return(vg)
   d <- vapply(seq_len(ncol(pc$root)), function(k) {
     s <- fd_root_step * pc$root[, k]
     (f(v + s) - f(v - s)) / (2 * fd_root_step)
@@ -4821,7 +4885,7 @@ hypothesis.frmtmb_fit <- function(x, hypothesis, class = "b", group = "",
       upr[i] <- unname(ci[2]) + const
     }
   }
-  se_pred_warn(lost_h, "hypotheses")
+  se_pred_warn(lost_h, "hypotheses", fit = x)
   if (any(lost_bare)) {
     frm_warning(
       "hypothesis(vcov = ): the fixed design of this fit is ",

@@ -1,3 +1,16 @@
+# frmtmb.spatial 0.5.1
+
+Needs frmtmb 0.85.0, whose `ranef()` reads the conditional
+standard deviations of a `car()` field through its centering map and
+no longer reads the slot that `car()` registered.
+
+* `car()` no longer registers a `condsd` slot with its centering map.
+  `ranef()` of frmtmb reads the conditional standard deviations of the
+  centered field through the map's Jacobian, `diag(P V P')`, which is
+  the value the slot computed in closed form. It shows them in the
+  `Est.Error` column of brms's array, where `ranef(condVar = TRUE)`
+  gave a `"condSD"` attribute.
+
 # frmtmb.spatial 0.5.0
 
 Needs frmtmb 0.83.0: `sar()` gives core the margin of the observed rows

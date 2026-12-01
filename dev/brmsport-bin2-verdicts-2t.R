@@ -106,22 +106,10 @@ nd <- function(k, why) add(ids(k), F, "divergence", "no-draws", why)
 for (k in c(119, 121, 123)) nd(k, paste(
   "bayes_R2() is refused by name on a maximum-likelihood fit: it is",
   "computed per posterior draw"))
-add(ids(136), F, "divergence", "policy", paste(
-  "coef() of a fit is levels x coefficients, lme4's shape, without",
-  "brms's Est.Error and quantile layer, the policy of bin-1",
-  "brmsfit-methods:811; one data frame per group, holding every",
-  "fixef() coefficient as brms's does, sigma_Intercept and sigma_Trt1",
-  "included (brms: 4 x 4 x 9)"))
+# brmsfit-methods:136, 140 and 142 on the fit hold since coef() returns
+# brms's arrays (0.85.0); their divergence rows are gone, as from
+# dev/brmsport-bin2-verdicts-manual.tsv
 nd(138, "coef(summary = FALSE) is refused by name on a fit (D3)")
-add(ids(140), F, "divergence", "policy", paste(
-  "coef() of a nonlinear fit is one data frame per group, as brms keys",
-  "it: coef(fit2)$patient holds every nonlinear parameter's",
-  "coefficients, levels x coefficients (the policy of",
-  "brmsfit-methods:136), where brms has one patient array 10 x 4 x 4"))
-add(ids(142), F, "divergence", "policy", paste(
-  "coef() of a fit is levels x coefficients (brmsfit-methods:136),",
-  "8 x 8 here; the fixture also drops disc ~ 1 (brmsfit-methods:142 on",
-  "draws)"))
 for (k in c(433, 435)) nd(k, paste(
   "log_lik() is refused by name on a fit: it is the pointwise likelihood",
   "at every posterior draw"))

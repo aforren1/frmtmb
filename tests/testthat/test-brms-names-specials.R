@@ -147,7 +147,7 @@ test_that("group-level names of exp(x) are brms's", {
     fit <- bns_fit(txt, "gaussian", d)
     expect_true(all(paste0("sd_g__", sdc) %in% variables(fit)), label = txt)
     expect_setequal(rownames(VarCorr(fit)$g$sd), sdc)
-    expect_setequal(colnames(coef(fit)$g), c("Intercept", "expx"))
+    expect_setequal(dimnames(coef(fit)$g)[[3]], c("Intercept", "expx"))
     rf <- ranef(fit)$g
     expect_setequal(if (length(dim(rf)) == 3L) dimnames(rf)[[3]] else
       colnames(rf), sdc)
@@ -165,7 +165,7 @@ test_that("no placeholder reaches a name a user sees", {
     fit <- bns_fit(cs[[1]], cs[[2]], d)
     seen <- c(rownames(fixef(fit)), variables(fit), rownames(confint(fit)),
               names(unlist(lapply(coef(fit), function(x) {
-                if (is.data.frame(x)) colnames(x) else names(x)
+                if (is.array(x)) dimnames(x)[[3]] else names(x)
               }))),
               as.data.frame(default_prior(fit))$coef,
               names(fixef(fit, flatten = TRUE)))

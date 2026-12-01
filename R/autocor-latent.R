@@ -77,7 +77,7 @@ autocor_is_latent_on <- function(ac, fam) {
 #' say is in `pull_autocor()`, which refuses before the frame sees a family.
 #'
 #' @noRd
-check_autocor_latent <- function(resp, ac) {
+check_autocor_latent <- function(resp, ac, av = NULL) {
   fn <- ac[["fn"]]
   fam <- resp$family
   if (!is.null(fam[["mix"]])) {
@@ -112,6 +112,24 @@ check_autocor_latent <- function(resp, ac) {
                "for this family. brms refuses the same call: AR and MA ",
                "structures cannot be distinguished when using a single ",
                "vector of latent residuals", call. = FALSE)
+    }
+    # brms refuses this in stan_ac() for every family, before it looks
+    # at the residual. Here the model is well defined, but its Laplace
+    # fit is not the maximum: on skew_normal(), 12 groups of 6, the
+    # Laplace log-likelihood was 5.40 nats above the exact marginal at
+    # its own optimum, the exact maximum 2.6 nats above that, with
+    # the slope 2.6 standard errors away (dev/parity3-findings.md,
+    # item 7075)
+    if (isFALSE(ac[["cov"]]) && !is.null(av[["se"]])) {
+      frm_stop(fn, "(): se() cannot be combined with cov = FALSE. brms ",
+               "refuses the same call (\"Please set cov = TRUE in ARMA ",
+               "structures when including known standard errors\"). On ",
+               "this family the residual is a latent vector, and beside ",
+               "se() its Laplace fit is not the maximum of the exact ",
+               "likelihood: on skew_normal() the estimates were up to 3 ",
+               "standard errors from it. With cov = TRUE both brms and ",
+               "frmtmb fit the model", call. = FALSE,
+               class = "frmtmb_autocor_se_latent")
     }
   }
   if (!is.null(fam_structure(fam)[["loglik"]])) {

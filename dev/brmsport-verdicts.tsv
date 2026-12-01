@@ -206,8 +206,8 @@ brmsfit-methods:797	frmtmb.sample	pass
 brmsfit-methods:798	frmtmb.sample	pass	
 brmsfit-methods:802	frmtmb.sample	cannot transfer	prior_draws() on fit1$fit: in brms the stanfit, here the frmtmb fit, which carries no draws. prior_draws(fit1) itself answers with brms's names and values (brmsfit-methods:794, 797 and 798 pass; dev/priordraws-findings.md, section 7)
 brmsfit-methods:806	frmtmb	divergence	prior_summary(fit) is frmtmb's prior table, not a brmsprior brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
-brmsfit-methods:811	frmtmb	divergence	ranef() returns the conditional modes, levels x coefficients, without brms's Est.Error and quantile layer; ranef(condVar =) is the recorded fit-side analog (dev/brms-api-diff.md (b))
-brmsfit-methods:814	frmtmb	divergence	ranef(pars = 'Trt1') answers now and keeps the Trt1 column of visit; the value is levels x coefficients, the policy of brmsfit-methods:811 (dev/brms-api-diff.md (b)), so dimnames() has no third element to read
+brmsfit-methods:811	frmtmb	pass	
+brmsfit-methods:814	frmtmb	pass	
 brmsfit-methods:817	frmtmb	pass	
 brmsfit-methods:820	frmtmb	divergence	ranef(summary = FALSE) is refused by name on a fit (D3)
 brmsfit-methods:825	frmtmb	pass	

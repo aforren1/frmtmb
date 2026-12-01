@@ -70,7 +70,7 @@ test_that("the difference is gratia's, on the same mgcv fit", {
   # two numbers each off by that much can be
   expect_lt(max(abs(dif$.estimate - gd$.diff)), 4 * gap_est)
 
-  # The standard errors differ for the reason test-gratia.R's derivative
+  # The standard errors differ for the reason test-curve-gratia.R's derivative
   # test names: mgcv's Vp is conditional on the smoothing parameter and
   # the joint precision this package inverts is not. The difference's
   # deviation, 1.56 percent, sits BETWEEN the two curves' own (1.49 and

@@ -24,7 +24,8 @@ frmtmb_control(
   quad_nodes = c(11L, 15L),
   quad_max_gb = 4,
   starts = NULL,
-  nl_starts = TRUE
+  nl_starts = TRUE,
+  smooth_sd_refit = TRUE
 )
 }
 \arguments{
@@ -105,7 +106,9 @@ way. \code{model.matrix()} on the fit then returns a sparse matrix.}
 \item{autoscale}{Standardize badly scaled continuous predictors
 internally (the lme4 >= 1.1.37 feature): fit a copy of the model
 with each qualifying fixed-effect column centered and scaled
-(scaled only, in a linear predictor without an intercept), map
+(centered on the intercept and on the other columns that do not
+qualify, such as factor contrasts; scaled only, in a linear
+predictor without such columns), map
 that optimum back to the original parameterization exactly, and
 warm-start the ordinary fit there. Reported results are always on
 the original scale, so every downstream method works unchanged;
@@ -117,10 +120,16 @@ nothing qualifies. Compatible with \code{profile = TRUE}. Under
 \code{prior} or bounds, the first stage applies them to the scaled
 coefficients; the second stage is the fit that is reported.
 A random-effect column with more than two distinct values is
-divided by its root mean square, whether or not a fixed effect
-reads the same column (\code{(1 + x | g)} and \code{y ~ 1 + (0 + x | g)}
-alike). Its log standard deviation and its effects are mapped back
-exactly. This is done where it is an exact reparameterization: in a
+rescaled whether or not a fixed effect reads the same column
+(\code{(1 + x | g)} and \code{y ~ 1 + (0 + x | g)} alike). In a term with an
+intercept whose structure holds every covariance matrix (\code{us()},
+\code{cs()} of two columns, \code{gr()} with \code{cov}, \code{prec}, \code{by} or
+\code{dist = "student"}), the column is centered on the term's columns
+that do not qualify and divided by the standard deviation that
+leaves, and the term's covariance and effects are mapped back
+exactly. Elsewhere it is divided by its root mean square, and its
+log standard deviation and its effects are mapped back exactly.
+This is done where it is an exact reparameterization: in a
 structure with a standard deviation per column (\code{us()}, \code{||},
 \code{cs()}, \code{toep()}, \code{hetar1()}, \code{gr()} with \code{cov}, \code{prec}, \code{cor = FALSE} or \code{dist = "student"}), and in a structure with one standard
 deviation (\code{ar1()}, \code{homdiag()}, \code{homcs()} and the rest) when each
@@ -142,9 +151,11 @@ directly (not a \code{mu} coefficient under \code{REML = TRUE} or
 \code{profile = TRUE}, which the inner solver integrates), or when a
 random-effect column that the plan rescales has a standard
 deviation of its nonzero values below 0.05, or a root mean square
-above 2 times its standard deviation over the rows its term covers
-(a mean more than 1.73 standard deviations from 0, such as a
-calendar year). Without
+above 2 times the standard deviation that the term's columns that
+do not qualify leave of it, over the rows its term covers (with an
+intercept alone, a mean more than 1.73 standard deviations from 0,
+such as a calendar year; with a treatment indicator too, a year on
+the treated rows). Without
 it such a fit can stop short and report convergence: a poisson
 \code{y ~ 0 + x} with \code{x} on a 1e-6 scale lost 62.6 log-likelihood
 units against \code{\link[stats:glm]{stats::glm()}}, and a random slope on a column
@@ -156,10 +167,28 @@ the fit
 is far from zero against its spread, such as \code{x + 1e6}, does not
 need this option: whatever its value, the optimizer steps in
 coordinates in which each ill-conditioned fixed design has
-orthogonal columns. A random slope on such a column does. With two
-such slopes in one term, a nested term, \code{cs()} or \code{gr(by =)}, the
-pre-fit can stop short too, because rescaling leaves the column at
-the same angle to the intercept; center the column before the fit.}
+orthogonal columns. A random slope on such a column does. Where a
+centered slope's ratio is above 2, the outer Hessian of its term's
+covariance parameters, and with it the standard errors and the
+convergence checks, is taken in the centered coordinates, whatever
+\code{autoscale} is: in the column's own units the correlation is near
+-1 or 1 and its curvature is below what the Hessian can measure.
+So is the joint covariance of the group effects, which in-sample
+predictions and the \code{Est.Error} of \code{ranef()} and \code{coef()} read,
+except under a
+prior, a bound, REML, \code{profile = TRUE} or quadrature, where a
+warning says that it can lose digits. When the pre-fit of a model
+with such a term reaches an interior maximum under \code{"nlminb"},
+without a prior, a bound,
+REML, \code{profile = TRUE} or quadrature, the fit is reported at the
+pre-fit's optimum mapped back exactly, with the pre-fit's
+log-likelihood, curvature and gradient, unless the fit on the model
+as written gains more than 10 times its objective's measured noise
+from there. \code{\link[=refit]{refit()}} and \code{\link[=frm_bootstrap]{frm_bootstrap()}} start from the fit's
+estimates and run no pre-fit, so they take the ordinary fit.
+A structure that does not hold every covariance matrix (\code{||},
+\code{cs()} of three or more columns, \code{homdiag()} and the rest) is not
+centered, because the centered model would be another model.}
 
 \item{check_nlev_1}{What to do about a scalar random-effect term
 whose grouping factor has a single level: \code{"warning"} (default),
@@ -426,16 +455,63 @@ random state, and the same call gives the same fit under any
 probe and the pole restart. The sign probe, from the default start
 only, fits from each sign pattern of the body's coefficients (message
 class \code{frmtmb_nl_multistart}). The pole restart fits from beyond a
-pole of the body that holds the fit, and from inside each gap of the
-data that is much wider than the gaps around it, where a pole of the
-body can sit between rows (message class
+pole of the body that holds the fit, and from inside gaps of the data
+where a pole of the body can sit between rows: gaps much wider than
+the gaps around them, and gaps across which the response of a body of
+the mean jumps much further than around them, at most two of each
+kind for each coefficient and denominator (message class
 \code{frmtmb_nl_pole_start}; from a \code{start} of your own, a warning of class
-\code{frmtmb_nl_pole} that the point is not the maximum). \code{TRUE} (default)
+\code{frmtmb_nl_pole} that the point is not the maximum). A pole between
+two rows whose responses differ by no more than the noise does not
+start a run, so such a maximum is not sought; an outlying row can
+start one, and the maximum found can then fit that row alone: frm()
+keeps it, and a warning of class \code{frmtmb_nl_pole_carried} names the
+one or two rows that carry its gain: with them left out, the choice
+between the two starts flips or is left open, as far as the refits
+without them reached. For a named row whose wall borders the gap the
+pole sits in, or is cut off from it only by the other named row, and
+which the kept fit gains on, the warning also says that the pole
+fits that row and that the standard errors at such a spike are not
+reliable. The
+warning also comes on a weak pole whose gain over the fit without it
+is at the level of the noise, since that choice then rests on one or
+two rows: on 60 rows of \code{0.2 / (x - 2)} plus normal noise of sd 2,
+with no rows near 2, 12 of 21 fits that kept a gap start warn, 6 of
+them naming a row beside the pole. A pole that three or more rows
+carry is flagged only where leaving out one or two of them flips the
+choice: with three adjacent rows moved by 40 noise sd under
+\code{c + a / (x + b)}, one fit of three kept the pole with only the
+\code{frmtmb_nl_pole_start} message, and one warned, naming two of the
+rows. Give \code{start} in a gap to fit from there. Where a run from a
+gap rises
+toward the pole of a row, the likelihood has no maximum there, and
+a warning of class \code{frmtmb_nl_pole_wall} says so. \code{TRUE} (default)
 runs both. \code{FALSE} turns off the sign probe and the pole restart. A
 fit can still restart from a saddle point (message class
 \code{frmtmb_nl_restart}); this switch does not change that, nor the
 warning that a fit is on a ridge to a limit of its body
 (\code{frmtmb_nl_limit}).}
+
+\item{smooth_sd_refit}{Whether a fit with a smooth (\code{s()}, \code{t2()},
+\code{ps()}) runs the optimizer again from where it stopped, once for
+each smooth's standard deviation, with that sd moved across its
+boundary: down to the boundary when the fit stopped with it inside,
+up to its term's scale when the fit stopped with it at the boundary.
+The higher maximum is kept, when it gains more than \code{grad_tol}. The
+likelihood of a smooth's sd can have a local maximum on one side of
+the boundary below a higher one on the other, and the optimizer can
+stop at the lower one with code 0 and no warning: \code{bf(y ~ s(x1), sigma ~ s(x2))} on \code{mgcv::gamSim(6)} data stopped 0.14 to 0.59 below
+the maximum on 3 of 20 data sets. Each run costs about one more
+optimization of the whole model: over ten designs of one to four
+smooths the median fit took 0.48 s with the runs and 0.24 s without
+them, and a fit of 500 rows with eight smooths took 24 s against 5
+s. \code{TRUE} (default) runs them. \code{FALSE} turns them off, for speed,
+and can leave a fit short of the maximum in silence. It does not
+turn off the restart from a larger sd of a variance component that
+stopped near zero, nor the Newton steps from the stop. The runs need
+the default optimizer (\code{"nlminb"}) and an \code{optCtrl} that does not
+stop earlier than the default's, and do not run under \code{importance}.
+A model without a smooth is not affected.}
 }
 \value{
 A list of control settings.

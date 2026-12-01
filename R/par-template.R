@@ -1611,6 +1611,7 @@ nl_fit_probed <- function(run, frame, start, prior) {
     if (is.null(pe$fit)) {
       say(held$c)
       nl_pole_refused_message(pe)
+      nl_pole_wall_warning(pe, pe$wall$ll0)
       limit(fit, held$c)
       return(fit)
     }
@@ -1618,6 +1619,7 @@ nl_fit_probed <- function(run, frame, start, prior) {
       # the caller's start is kept; that it is not the maximum is news
       say(held$c)
       nl_pole_warning(pe, fit)
+      nl_pole_wall_warning(pe, pe$ll0)
       return(fit)
     }
     # a replaced fit's gp() boundary message is about that fit
@@ -1631,6 +1633,8 @@ nl_fit_probed <- function(run, frame, start, prior) {
     nl_pole_message(pe)
     nl_pole_refused_message(pe)
     say(pe$held)
+    nl_pole_wall_warning(pe, pe$ll1)
+    nl_pole_carried_warning(pe)
     limit(pe$fit, pe$held)
     return(pe$fit)
   }
@@ -1659,10 +1663,13 @@ nl_fit_probed <- function(run, frame, start, prior) {
     nl_pole_message(pe)
     nl_pole_refused_message(pe)
     say(pe$held)
+    nl_pole_wall_warning(pe, pe$ll1)
+    nl_pole_carried_warning(pe)
     limit(pe$fit, pe$held)
     return(pe$fit)
   }
   nl_pole_refused_message(pe)
+  nl_pole_wall_warning(pe, pe$wall$ll0)
   say(pr$held)
   if (!pr$settled) {
     lt <- nl_ll_pair(pr$ll_tape, pr$ll1)

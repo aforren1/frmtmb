@@ -154,12 +154,13 @@ test_that("coef() uses brms's names, so coef()/vcov() pair up", {
   # lmtest::coeftest() intersects the two, so a split dropped the
   # intercept row out of a printed significance table with no warning
   mixed <- punch_fit("mixed")
-  expect_equal(colnames(coef(mixed)$g), rownames(vcov(mixed)))
+  expect_equal(dimnames(coef(mixed)$g)[[3]], rownames(vcov(mixed)))
   ordf <- punch_fit("ord")
   expect_equal(names(coef(ordf)), rownames(vcov(ordf)))
   # coef() is still fixef() plus ranef(), under the new names
-  expect_equal(coef(mixed)$g[["Intercept"]],
-               fixef(mixed)["Intercept", "Estimate"] + ranef(mixed)$g[, 1],
+  expect_equal(coef(mixed)$g[, "Estimate", "Intercept"],
+               fixef(mixed)["Intercept", "Estimate"] +
+                 ranef(mixed)$g[, "Estimate", 1],
                ignore_attr = TRUE)
 })
 

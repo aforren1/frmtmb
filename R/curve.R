@@ -13,10 +13,29 @@
 #' draw the curve's own deviation process from its joint covariance,
 #' standardize each draw by the pointwise standard error, take the
 #' largest absolute value over the grid, and use the `level` quantile of
-#' those maxima in place of `qnorm(0.975)`. It is the construction
-#' `gratia::confint(type = "simultaneous")` uses on an mgcv fit, and
-#' this simulation reproduces gratia's critical value inside its
-#' Monte Carlo error.
+#' those maxima in place of `qnorm(0.975)`.
+#'
+#' `gratia::confint(type = "simultaneous")` on an mgcv fit, from gratia
+#' 0.12.1 on, uses the same construction on a different curve. For a
+#' smooth with a centering constraint, the curve is the smooth plus the
+#' uncertainty in the overall mean: every other column of the smooth's
+#' own linear predictor is held at its column mean. (In a family with
+#' several linear predictors, such as `mgcv::gaulss()`, the columns of
+#' the other predictors are left out.) A smooth without a centering
+#' constraint, such as `s(x, by = w)` with a numeric `w`, gets no mean
+#' term, and gratia then draws the smooth alone.
+#'
+#' So the two critical values agree, inside their Monte Carlo error, on
+#' a fit of an intercept and one centered smooth, where gratia's curve
+#' is the whole linear predictor. With other terms they can differ,
+#' because this function holds those terms at the values in `newdata`;
+#' for a factor no `newdata` gives gratia's design, since a column mean
+#' is not a level. They differ for a smooth without a centering
+#' constraint on a fit with an intercept, which this function keeps.
+#' gratia 0.11.2 and earlier divided the deviation of the smooth alone
+#' by the standard error of the smooth plus the mean term, which gave a
+#' critical value about 7 percent smaller on one fit of an intercept and
+#' one smooth.
 #'
 #' @section The route to the covariance:
 #' A penalized smooth's wiggly part is a random-effect block in the
@@ -89,8 +108,8 @@
 #' a factor-by smooth, and on the same mgcv fit the two agree. Name that
 #' argument when you compare: gratia's default, `group_means = FALSE`,
 #' zeroes the intercept and the parametric group columns and reports the
-#' smooth-only difference, which is a different quantity. On the fixture
-#' `test-difference.R` uses it is 0.52 away.
+#' smooth-only difference, which is a different quantity. On one
+#' factor-by fit it is 0.52 away.
 #'
 #' A difference is NOT the difference of two calls to this function. The
 #' two curves share coefficients, so their covariance is what the

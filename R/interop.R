@@ -158,6 +158,20 @@ check_custom_family <- function(family, y, dpars, aterms = list(),
 #' which would cost one prediction each, and the warning of class
 #' `frmtmb_interop_se_part` names the latent residual on such a fit.
 #'
+#' On a fit with a random slope whose column is far from zero against
+#' its spread (a centered block of the autoscale plan), `get_coef()`
+#' gives the same parameters in other coordinates: those of the model
+#' with the column centered, each scaled by its standard error and
+#' shifted to 2048, named `centered.<name>`. `get_vcov()` gives their
+#' correlation matrix, and `set_coef()` maps them back. In the model's
+#' own coordinates the product of marginaleffects' numerical Jacobian
+#' with the whole covariance loses the digits that the column's loads
+#' cancel, and at a calendar year's sd of 0.1 the standard errors of
+#' `predictions()` were 1.7e-4 to 2.6e-4 off. A matrix given as `vcov`
+#' over the model's coordinates is carried into these; one over the
+#' rows of `get_vcov(fit)` is read as given. `hypotheses()` on the fit's
+#' own coefficients keeps the model's coordinates.
+#'
 #' marginaleffects takes its Jacobian with one prediction per parameter,
 #' so the time grows with the number of levels. On a poisson `(1 + x | g)`
 #' fit with 40 rows per level, `avg_slopes()` took 0.30 s at 30 levels and
@@ -699,8 +713,12 @@ mo_gap_lost_warning <- function(fit, zeta) {
 #'
 #' @noRd
 coef_vcov_root <- function(model, extra = TRUE, simplex = TRUE) {
-  sdr <- tryCatch(sdr_of(model), error = keep_missing(NULL))
   integ <- model$REML || isTRUE(model$control$profile)
+  # an integrated beta's rows are the joint factor's, which a fit with a
+  # centered block takes on its centered tape (sdr_joint_of())
+  sdr <- tryCatch(if (integ) sdr_joint_of(model) else sdr_of(model),
+                  error = keep_missing(NULL))
+  if (integ && isTRUE(sdr$joint_lossy)) joint_lossy_warn(model)
   # under REML the coefficients are rows of the joint factor
   # (sdr_unwhiten()), in the joint precision's order
   root <- if (integ) sdr$joint_root else sdr$cov_fixed_root
@@ -873,6 +891,11 @@ interop_joint_from_outer <- function(model, Vf) {
   f <- setdiff(seq_len(p), r)
   if (!length(r) || length(f) != nrow(Vf)) return(NULL)
   if (length(r) > getOption("frmtmb.latres_dense_rows", 20000L)) return(NULL)
+  # a fit with a centered tape carries Vf in the centered coordinates and
+  # maps the whole back exactly (interop_joint_centered())
+  Vc <- tryCatch(interop_joint_centered(model, Vf, rownames(Q)),
+                 error = keep_missing(NULL))
+  if (!is.null(Vc)) return(Vc)
   Wrr <- tryCatch(as.matrix(Matrix::solve(Q[r, r, drop = FALSE])),
                   error = function(e) NULL)
   if (is.null(Wrr) || !all(is.finite(Wrr))) return(NULL)
@@ -884,6 +907,46 @@ interop_joint_from_outer <- function(model, Vf) {
   V[f, r] <- t(JV)
   V[f, f] <- Vf
   list(V = V, names = rownames(Q))
+}
+
+#' interop_joint_from_outer() for a fit whose joint precision was taken on
+#' its centered tape (`joint_center`, sdr_joint_of()): `Vf` carried into
+#' the centered coordinates, `Vfc = K_f^-1 Vf K_f^-T`, the joint
+#' covariance formed there from the centered precision,
+#' `[Qc_rr^-1 + Jc Vfc Jc', Jc Vfc; ., Vfc]` with `Jc = -Qc_rr^-1 Qc_rf`,
+#' and mapped back exactly, `K Vc K'`. NULL without a centered map.
+#'
+#' The inverse of the inner block in the user's coordinates gave
+#' predictions(vcov = ~ g) SEs 160 to 220 percent off at a year's sd of
+#' 0.01, with no warning (second re-review of lane slopecenter, F2).
+#'
+#' @noRd
+interop_joint_centered <- function(model, Vf, names) {
+  jc <- sdr_joint_of(model)$joint_center
+  if (is.null(jc)) return(NULL)
+  p <- length(names)
+  r <- jc$r
+  f <- jc$f
+  if (nrow(jc$K) != p || length(f) != nrow(Vf)) return(NULL)
+  Kif <- as.matrix(jc$Ki[f, f, drop = FALSE])
+  Vfc <- Kif %*% as.matrix(Vf) %*% t(Kif)
+  Qc <- jc$Qc
+  L <- Matrix::Cholesky(Matrix::forceSymmetric(Qc[r, r, drop = FALSE]))
+  Wc <- as.matrix(Matrix::solve(L, Matrix::Diagonal(length(r))))
+  Jc <- -as.matrix(Matrix::solve(L, Qc[r, f, drop = FALSE]))
+  JV <- Jc %*% Vfc
+  Vc <- matrix(0, p, p)
+  Vc[r, r] <- Wc + tcrossprod(JV, Jc)
+  Vc[r, f] <- JV
+  Vc[f, r] <- t(JV)
+  Vc[f, f] <- Vfc
+  # K is block diagonal and sparse
+  V <- as.matrix(jc$K %*% Vc %*% Matrix::t(jc$K))
+  # the outer block is the caller's own
+  V[f, f] <- as.matrix(Vf)
+  if (!all(is.finite(V))) return(NULL)
+  dimnames(V) <- list(names, names)
+  list(V = (V + t(V)) / 2, names = names)
 }
 
 #' `V0`, a covariance over `interop_coef_vector()`, with the rows of
@@ -978,6 +1041,145 @@ interop_in_hypotheses <- function() {
   FALSE
 }
 
+#' The coordinates marginaleffects differentiates in on a fit whose
+#' joint precision was taken on its centered tape (`joint_center`,
+#' sdr_joint_of()): `u = a0 + D^-1 M^-1 (v - v_hat)`, with `v` the vector
+#' get_coef() gives in the user's coordinates, `M` its rows of the exact
+#' map `K` (each level's effects by its block's `T`, the coefficients by
+#' the outer map), and `D` the standard errors of `M^-1 v`. Their
+#' covariance is the correlation matrix of the centered coordinates,
+#' formed from the centered precision itself, and every `u` is `a0` at
+#' the estimates, so marginaleffects' step, `sqrt(eps) |u|`, is the same
+#' share of each standard error (3e-5 at `a0` = 2048).
+#'
+#' In the user's coordinates its product `J V J'` of a finite-difference
+#' `J` with the whole matrix lost the digits the cancellation of a year's
+#' loads multiplies: predictions() SEs 1.7e-4 to 2.6e-4 off the twin's at
+#' a year's sd of 0.1, which a gate on one cancellation per fit refused
+#' with averages accurate to 1e-7 (third re-review of lane slopecenter,
+#' G1). The centered coordinates alone were no better: marginaleffects
+#' steps by `sqrt(eps)` of a value, and a prediction formed in the user's
+#' coordinates carries the year's rounding, so the step has to be a share
+#' of the standard error (dev/slopecenter-g1proto.R: in-sample SEs within
+#' 8.3e-6 down to a sd of 0.01, gaussian and poisson).
+#'
+#' `list(names, cnames, M, Mi, D, Vc, vhat)`, or NULL, and the user's
+#' coordinates are kept, where the fit has no centered map, in a test of
+#' the coefficients themselves (interop_in_hypotheses()), where a `mo()`
+#' term changes the vector's rows, where the map mixes a row of the
+#' vector with one outside it, where the centered covariance disagrees
+#' with vcov() on a coefficient's variance by more than 1e-6 (a rescued
+#' outer covariance), or where the in-sample loads still cancel in these
+#' coordinates by more than interop_center_kappa_max. Kept in the fit's
+#' cache for the rows asked for.
+#'
+#' @noRd
+interop_centered <- function(model, dots = list()) {
+  if (interop_in_hypotheses()) return(NULL)
+  rp <- interop_re_part(model, dots)
+  nm <- c(interop_coef_names(model), rp$names)
+  cache <- model$cache
+  hits <- if (is.environment(cache)) cache$interop_centered else NULL
+  for (h in hits) if (identical(h$names, nm)) return(h$ic)
+  ic <- tryCatch(interop_centered0(model, rp, nm), error = keep_missing(NULL))
+  if (is.environment(cache)) {
+    cache$interop_centered <- c(hits, list(list(names = nm, ic = ic)))
+  }
+  ic
+}
+
+#' @noRd
+interop_centered0 <- function(model, rp, nm) {
+  sdr <- sdr_joint_of(model)
+  jc <- sdr$joint_center
+  if (is.null(jc) || length(interop_mo_gaps(model)) ||
+        length(interop_mo_const(model))) {
+    return(NULL)
+  }
+  rn <- names(model$obj$env$par)
+  pos <- unlist(lapply(c("beta", "betad", interop_extra_comps(model)),
+                       function(cp) which(rn == cp)))
+  nc <- length(pos)
+  if (nc != length(interop_coef_names(model))) return(NULL)
+  if (!is.null(rp)) {
+    isb <- rp$comp == "b"
+    rpos <- integer(length(rp$idx))
+    rpos[isb] <- which(rn == "b")[rp$idx[isb]]
+    rpos[!isb] <- which(rn == "theta")[rp$idx[!isb]]
+    pos <- c(pos, rpos)
+  }
+  if (length(pos) != length(nm) || anyNA(pos) || anyDuplicated(pos)) {
+    return(NULL)
+  }
+  K <- jc$K
+  M <- as.matrix(K[pos, pos, drop = FALSE])
+  if (length(pos) < nrow(K)) {
+    off <- K[pos, -pos, drop = FALSE]
+    if (length(off) && max(abs(off)) > 1e-12 * max(abs(M))) return(NULL)
+  }
+  Mi <- as.matrix(jc$Ki[pos, pos, drop = FALSE])
+  if (max(abs(M %*% Mi - diag(length(pos)))) > 1e-8) return(NULL)
+  L <- Matrix::Cholesky(Matrix::forceSymmetric(jc$Qc))
+  E <- Matrix::sparseMatrix(i = pos, j = seq_along(pos), x = 1,
+                            dims = c(nrow(K), length(pos)))
+  Vc <- as.matrix(Matrix::solve(L, E))[pos, , drop = FALSE]
+  Vc <- (Vc + t(Vc)) / 2
+  D <- sqrt(diag(Vc))
+  if (!all(is.finite(Vc)) || !all(is.finite(D)) || any(D <= 0)) return(NULL)
+  # the coefficients' variances are vcov()'s
+  ci <- seq_len(nc)
+  v_user <- rowSums((M[ci, , drop = FALSE] %*% Vc) * M[ci, , drop = FALSE])
+  v0 <- diag(as.matrix(interop_vcov(model)))
+  if (length(v0) != nc || !all(is.finite(v0)) ||
+        max(abs(v_user - v0) / v0) > 1e-6) {
+    return(NULL)
+  }
+  Vu <- Vc / outer(D, D)
+  Lr <- joint_probe_rows_of(model, rn)
+  if (is.null(Lr) || ncol(Lr) != length(rn)) return(NULL)
+  Au <- (Lr[, pos, drop = FALSE] %*% M) * rep(D, each = nrow(Lr))
+  Au <- Au[rowSums(Au != 0) > 0, , drop = FALSE]
+  if (!nrow(Au)) return(NULL)
+  kap <- max(rowSums((abs(Au) %*% abs(Vu)) * abs(Au)) /
+               rowSums((Au %*% Vu) * Au))
+  if (!is.finite(kap) || kap > interop_center_kappa_max) return(NULL)
+  est <- model$estimates
+  vhat <- interop_coef_vector(model)
+  if (!is.null(rp)) {
+    extra <- numeric(length(rp$idx))
+    extra[isb] <- est[["b"]][rp$idx[isb]]
+    extra[!isb] <- est[["theta"]][rp$idx[!isb]]
+    vhat <- c(vhat, extra)
+  }
+  list(names = nm, cnames = paste0("centered.", nm), M = M, Mi = Mi, D = D,
+       Vc = Vc, vhat = unname(vhat), kappa = kap)
+}
+
+#' The value of every coordinate of interop_centered() at the estimates.
+#'
+#' @noRd
+interop_center_a0 <- 2048
+
+#' The largest cancellation of the in-sample loads in the coordinates of
+#' interop_centered() that they are kept for: there marginaleffects'
+#' relative error in its Jacobian, about 1e-8, stays below 1e-5 of a
+#' standard error.
+#'
+#' @noRd
+interop_center_kappa_max <- 1e3
+
+#' The entry of interop_centered() whose coordinates are named `cn`, as
+#' marginaleffects hands them to set_coef(), or NULL.
+#'
+#' @noRd
+interop_centered_named <- function(model, cn) {
+  if (is.null(cn) || !is.environment(model$cache)) return(NULL)
+  for (h in model$cache$interop_centered) {
+    if (!is.null(h$ic) && identical(h$ic$cnames, cn)) return(h$ic)
+  }
+  NULL
+}
+
 #' @exportS3Method marginaleffects::get_coef
 get_coef.frmtmb_fit <- function(model, ...) {
   # Exempt: marginaleffects reaches this through its numderiv machinery
@@ -993,13 +1195,21 @@ get_coef.frmtmb_fit <- function(model, ...) {
   # positions "b1", "b2" are the same either way
   if (interop_in_hypotheses()) return(v)
   rp <- interop_re_part(model, dots)
-  if (is.null(rp)) return(v)
-  est <- model$estimates
-  extra <- numeric(length(rp$idx))
-  isb <- rp$comp == "b"
-  extra[isb] <- est[["b"]][rp$idx[isb]]
-  extra[!isb] <- est[["theta"]][rp$idx[!isb]]
-  c(v, stats::setNames(extra, rp$names))
+  if (!is.null(rp)) {
+    est <- model$estimates
+    extra <- numeric(length(rp$idx))
+    isb <- rp$comp == "b"
+    extra[isb] <- est[["b"]][rp$idx[isb]]
+    extra[!isb] <- est[["theta"]][rp$idx[!isb]]
+    v <- c(v, stats::setNames(extra, rp$names))
+  }
+  # on a fit with a centered block, coordinates without the cancellation
+  # of the column's units (interop_centered())
+  ic <- interop_centered(model, dots)
+  if (!is.null(ic) && identical(ic$names, names(v))) {
+    return(stats::setNames(rep(interop_center_a0, length(v)), ic$cnames))
+  }
+  v
 }
 
 #' @exportS3Method marginaleffects::set_coef
@@ -1010,6 +1220,12 @@ set_coef.frmtmb_fit <- function(model, coefs, ...) {
   # rather than written out. Guarding it broke avg_slopes(), slopes(),
   # avg_comparisons() and hypotheses(); dev/argspell-interop-log.txt has
   # the run. A count of zero written call sites is not evidence here.
+  # coordinates of interop_centered(), back to the user's
+  ic <- interop_centered_named(model, names(coefs))
+  if (!is.null(ic)) {
+    u <- as.numeric(coefs) - interop_center_a0
+    coefs <- stats::setNames(ic$vhat + drop(ic$M %*% (ic$D * u)), ic$names)
+  }
   tpl <- model$frame[["par_template"]]
   nb <- length(tpl[["beta"]])
   model$estimates[["beta"]][] <- coefs[seq_len(nb)]
@@ -1127,10 +1343,55 @@ get_vcov.frmtmb_fit <- function(model, vcov = NULL, ...) {
   # (doubling the matrix left them unchanged where lm() gives sqrt(2)).
   if (isFALSE(vcov)) return(NULL)
   dots <- list(...)
+  # the coordinates get_coef() gave on a fit with a centered block
+  ic <- interop_centered(model, dots)
   if (!is.null(vcov) && !isTRUE(vcov)) {
+    # a matrix over get_vcov()'s own rows is in its coordinates already
+    cn <- if (is.matrix(vcov)) colnames(vcov)
+    if (!is.null(ic) && !is.null(cn) && setequal(cn, ic$cnames) &&
+          !anyDuplicated(cn)) {
+      i <- match(ic$cnames, colnames(vcov))
+      V <- vcov[i, i, drop = FALSE]
+      dimnames(V) <- list(ic$cnames, ic$cnames)
+      interop_rows_arm(model)
+      return(V)
+    }
     V <- interop_user_vcov(model, vcov, dots)
+    k <- if (!is.null(ic)) match(rownames(V), ic$names)
+    # rows of the map that reach outside those the matrix covers (a
+    # matrix over the coefficients alone leaves out the effects)
+    if (length(k) && !anyNA(k) && length(k) < length(ic$names) &&
+          any(ic$Mi[k, -k] != 0)) {
+      k <- NA
+    }
+    if (length(k) && !anyNA(k)) {
+      # carried in: a variance keeps its digits up to the cancellation of
+      # the map, 1e-16 (c / s)^2 for a column at c with sd s
+      Mk <- ic$Mi[k, k, drop = FALSE]
+      V <- (Mk %*% as.matrix(V) %*% t(Mk)) / outer(ic$D[k], ic$D[k])
+      V <- (V + t(V)) / 2
+      dimnames(V) <- list(ic$cnames[k], ic$cnames[k])
+    } else if (!is.null(ic) || centered_mfx_refused(model)) {
+      # in the user's coordinates the product of a whole covariance with
+      # marginaleffects' numerical Jacobian loses its digits past
+      # centered_cancellation_max: vcov = ~ g SEs were up to 2.1 times off
+      # with no warning (second re-review of lane slopecenter, F2)
+      interop_nan_warning(model, "get_vcov()", "marginaleffects_user",
+                          "marginaleffects forms")
+      V[] <- NaN
+    }
     # a user's covariance holds no new level's variance either
     if (!interop_in_hypotheses()) interop_rows_arm(model)
+    return(V)
+  }
+  if (!is.null(ic)) {
+    # the correlation matrix of the centered coordinates, from the
+    # centered precision itself (interop_centered())
+    V <- ic$Vc / outer(ic$D, ic$D)
+    V <- (V + t(V)) / 2
+    dimnames(V) <- list(ic$cnames, ic$cnames)
+    interop_warn_se_part(model, dots, NULL)
+    interop_rows_arm(model)
     return(V)
   }
   # NOT vcov(model): that is brms's population-level block since item
@@ -1161,7 +1422,7 @@ get_vcov.frmtmb_fit <- function(model, vcov = NULL, ...) {
   # with mixed scales (kappa 4e11), and it multiplied the error of the
   # numerical J, so predictions() SEs were 4.8 to 15.1 times the exact
   # ones with no warning (review of lane illse, item 3)
-  if (cov_held_as_factor(model)) {
+  if (cov_held_as_factor(model, cancel = !interop_in_hypotheses())) {
     interop_nan_warning(model, "get_vcov()", "marginaleffects",
                         "marginaleffects forms")
     V[] <- NaN
@@ -1436,30 +1697,62 @@ interop_vcov_refusal <- function(vcov) {
            "formula such as ~ g", call. = FALSE)
 }
 
-#' Is the covariance of `fit` held as a factor (se_reparam_cov(), or
-#' sdr_unwhiten() for an integrated beta)?
+#' Is the covariance of `fit` held as a factor that a product of the
+#' whole matrix cannot carry (se_reparam_cov(), or sdr_unwhiten() for an
+#' integrated beta)? A factor taken on a centered tape (a random slope's
+#' column far from zero, attribute `centered`) is refused only where its
+#' whole matrix measurably loses digits on the fit's own rows
+#' (root_lossy()), or where marginaleffects' numerical Jacobian cannot
+#' carry the product to four digits (centered_mfx_refused()). Refused on
+#' its presence alone, marginaleffects' predictions() were NaN on every
+#' row of an age slope of ratio 4 (second re-review of lane slopecenter,
+#' F1). get_vcov() asks only where it keeps the user's coordinates
+#' (interop_centered()). Without `cancel` (a test of the coefficients
+#' themselves, which loads one coefficient or the combination the user
+#' wrote, not the in-sample rows) a centered factor is not refused: a
+#' test of the slope was NaN at a year's sd of 0.1, and within 1e-8 of
+#' the twin's without the refusal (dev/slopecenter-g1meas.R).
 #'
 #' @noRd
-cov_held_as_factor <- function(fit) {
-  sdr <- tryCatch(sdr_of(fit), error = keep_missing(NULL))
-  !is.null(sdr$cov_fixed_root) || !is.null(sdr$joint_root)
+cov_held_as_factor <- function(fit, cancel = TRUE) {
+  sdr <- tryCatch(sdr_joint_of(fit), error = keep_missing(NULL))
+  roots <- list(sdr$cov_fixed_root, sdr$joint_root)
+  # a test of the coefficients reads their block alone
+  if (!cancel) {
+    roots <- if (fit$REML || isTRUE(fit$control$profile)) roots[2L] else
+      roots[1L]
+  }
+  roots <- Filter(Negate(is.null), roots)
+  if (!length(roots)) return(FALSE)
+  any(vapply(roots, function(r) {
+    if (!isTRUE(attr(r, "centered"))) return(TRUE)
+    # a centered factor's whole matrix carries each entry to its digits,
+    # and a test reads the entries its combination names
+    cancel && (root_lossy(fit, r) || centered_mfx_refused(fit))
+  }, NA))
 }
 
 #' The warning of an interop method that hands another package a
-#' covariance of NaN, once per fit and method: `who` forms its standard
-#' errors from the whole matrix, which on this fit it cannot do in
-#' double precision, and the routes named are right.
+#' covariance of NaN: `who` forms its standard errors from the whole
+#' matrix, which on this fit it cannot do in double precision, and the
+#' routes named are right. At every call of marginaleffects' get_vcov(),
+#' whose every NaN result is a call's NaN standard errors (said once per
+#' fit, a second predictions() was NaN in silence; third re-review of
+#' lane slopecenter, G1); once per fit for the other keys.
 #'
 #' @noRd
 interop_nan_warning <- function(fit, what, key, who) {
   cache <- fit$cache
   flag <- paste0("warned_nan_", key)
-  if (is.environment(cache) && isTRUE(cache[[flag]])) return(invisible())
-  if (is.environment(cache)) assign(flag, TRUE, envir = cache)
+  if (!startsWith(key, "marginaleffects")) {
+    if (is.environment(cache) && isTRUE(cache[[flag]])) return(invisible())
+    if (is.environment(cache)) assign(flag, TRUE, envir = cache)
+  }
   frm_warning(
     what, ": ", who, " standard errors from the whole covariance this ",
-    "returns. The fixed design of this fit is ill-conditioned, so that ",
-    "covariance is held as a factor, and such a product loses its ",
+    "returns. This fit holds that covariance as a factor (its fixed ",
+    "design is ill-conditioned, or a random slope's column is far ",
+    "from zero), and a product of the whole matrix loses its ",
     "digits. So the covariance returned is NaN, and so are those ",
     "standard errors. ", cov_routes_right(), call. = FALSE,
     class = "frmtmb_cov_products")
@@ -2320,9 +2613,20 @@ emm_basis.frmtmb_fit <- function(object, trms, xlev, grid, ..., resp = NULL,
   # The design route hands emmeans X and the coefficients' covariance
   # for it to form X V X', which on an ill-conditioned design loses
   # every digit (dev/illse-floor.R); the grid route forms G V G' here,
-  # through the covariance's factor (jc_quad())
-  held <- !is.null(tryCatch(sdr_of(object)$cov_fixed_root,
-                            error = keep_missing(NULL)))
+  # through the covariance's factor (jc_quad()); a REML or profile fit
+  # holds it as the joint factor (sdr_unwhiten()), where the design route
+  # was 1.6e-4 off frm_linpred() (review of lane sparsese, P3)
+  # a centered fit fills `joint_root` at its first joint reader, so the
+  # route must not hang on the call order; but forming that joint cost
+  # 2.5 to 3.6 s at 3000 groups (release review of 0.85.0, F4), and a
+  # centered fit's `cov_fixed_root` already decides the route, so the
+  # joint is formed only where nothing else does
+  sdr <- tryCatch(sdr_of(object), error = keep_missing(NULL))
+  held <- !is.null(sdr$cov_fixed_root) || !is.null(sdr$joint_root)
+  if (!held && !is.null(sdr$joint_pending)) {
+    sdr <- tryCatch(sdr_joint_of(object), error = keep_missing(NULL))
+    held <- !is.null(sdr$cov_fixed_root) || !is.null(sdr$joint_root)
+  }
   b <- if (tg$route == "design" && !held) {
     emm_basis_design(object, tg, xlev, grid)
   } else {

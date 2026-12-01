@@ -55,7 +55,10 @@ jc_is_sparse <- function(jc) inherits(jc[["V"]], "frm_joint_sparse")
 #' @noRd
 jcs_white_wanted <- function(fit) {
   if (is.null(fit$beta_whiten)) return(FALSE)
-  sdr <- tryCatch(sdr_of(fit), error = keep_missing(NULL))
+  # sdr_joint_of(): a centered fit drops the user tape's whitened
+  # precision at its first reader, so the answer must not hang on the
+  # call order
+  sdr <- tryCatch(sdr_joint_of(fit), error = keep_missing(NULL))
   Qg <- sdr$joint_precision_white
   !is.null(Qg) && (nrow(Qg) > joint_root_limit() ||
                      length(attr(sdr$joint_root, "rows")) > 0L)
@@ -80,7 +83,8 @@ jcs_white_wanted <- function(fit) {
 #'
 #' @noRd
 jcs_joint_cov <- function(fit, white = jcs_white_wanted(fit), whole = FALSE) {
-  sdr <- sdr_of(fit)
+  # with the centered joint precision and its factor (sdr_joint_of())
+  sdr <- sdr_joint_of(fit)
   Q <- if (white) sdr$joint_precision_white else joint_precision(fit)
   if (is.null(Q)) return(NULL)
   if (!white && (!is.null(sdr$cov_fixed_root) || !is.null(sdr$joint_root))) {
@@ -118,9 +122,22 @@ jcs_joint_cov <- function(fit, white = jcs_white_wanted(fit), whole = FALSE) {
   Rf <- NULL
   if (repair) {
     Vf <- unname(as.matrix(Vp))
-    meta <- joint_cov_repair_meta(fit, sdr, p, r, f)
+    # the coefficients' rows of `J` in natural coordinates, for the lift
+    # of the lost directions (joint_cov_lift())
+    jb <- which(rn == "beta")
+    ib <- match(jb, r)
+    Jb <- if (!anyNA(ib)) {
+      if (is.null(M)) J[ib, , drop = FALSE] else {
+        as.matrix(M[jb, r, drop = FALSE] %*% J)
+      }
+    }
+    meta <- joint_cov_repair_meta(fit, sdr, p, r, f, Jb = Jb, jb = jb)
     Lf <- sdr$cov_fixed_root
     if (white && !is.null(Lf) && nrow(Lf) == length(f)) Rf <- unname(Lf)
+    # as joint_cov_repair() does (joint_cov_marginal())
+    mg <- joint_cov_marginal(fit, sdr, Vf, Rf)
+    Vf <- unname(mg$Vf)
+    Rf <- mg$Lf
   } else {
     S <- as.matrix(Q[f, f, drop = FALSE]) +
       as.matrix(Matrix::crossprod(Qrf, J))
@@ -140,7 +157,7 @@ jcs_joint_cov <- function(fit, white = jcs_white_wanted(fit), whole = FALSE) {
        units = meta$units, lost_pos = lost[!is.na(lost)], root = NULL,
        Vrest = NULL,
        lost_why = if (length(why) == length(lost)) why[!is.na(lost)],
-       limit_range = meta$limit_range)
+       limit_range = meta$limit_range, repaired = repair)
 }
 
 # A block of a sparse joint covariance as a dense matrix: `V[i, j]` at
@@ -502,7 +519,12 @@ jcs_psd_factor <- function(V) {
   s <- sqrt(d[on])
   C <- V[on, on, drop = FALSE] / outer(s, s)
   R <- tryCatch(chol(C), error = function(e) NULL)
-  if (!is.null(R)) {
+  # chol() succeeds on rounding where the correlation is singular, with a
+  # pivot near sqrt(eps), and a solve against that factor (jcs_fd_root())
+  # gave a conditional variance off by up to 4e12 or below 0 (review of
+  # lane cumse, F3): such a factor takes the eigen route, whose cutoff it
+  # is below
+  if (!is.null(R) && kappa(R, exact = TRUE)^2 < 1e12) {
     L[on, ] <- s * t(R)
     return(L)
   }
@@ -531,6 +553,26 @@ jcs_root_at <- function(S, pos) {
   out
 }
 
+#' The rows of a factor of a sparse joint covariance held in whitened
+#' coordinates at every position but the group effects (`beta` and the
+#' outer parameters), in the shape joint_root_rows() gives: a row per
+#' joint position, NaN at the rows not carried, attribute `rows`. NULL
+#' where `jc$V` is not held in whitened coordinates.
+#'
+#' @noRd
+jcs_root_rows <- function(jc) {
+  S <- jc$V
+  if (is.null(S[["M"]])) return(NULL)
+  rn <- S[["names"]]
+  r <- S[["r"]]
+  K <- sort(c(S[["f"]], r[rn[r] == "beta"]))
+  F <- jcs_root_at(S, K)
+  root <- matrix(NaN, S[["p"]], ncol(F))
+  root[K, ] <- F
+  attr(root, "rows") <- K
+  root
+}
+
 #' fd_joint_root()'s factor on a sparse joint covariance held in whitened
 #' coordinates: positions `pos`, the first `nd` the drawn parameters, the
 #' rest group effects. `V[pos, pos] = Vrest + K K'`, with a column of `K`
@@ -555,8 +597,23 @@ jcs_fd_root <- function(S, pos, nd) {
   Vg <- jcs_block(S, cg, cg)
   k <- seq_along(cd)
   Ld <- jcs_psd_factor(Vg[k, k, drop = FALSE])
+  # `Ld` has full column rank by construction (jcs_psd_factor(), which
+  # drops a direction a singular correlation does not carry); qr()'s
+  # default rank tolerance of 1e-7 called it singular where the drawn
+  # parameters' sds differ by 1e8 and correlate, and fitted() stopped
+  # (short check of lane sparsese, section 3b). The rows are solved in
+  # the scale of their own sds, where the system is the correlation's: in
+  # natural scale the rows of the largest sds decide a least-squares
+  # solve, and the group effect's conditional variance was up to 4.2e-4
+  # off on a rank-2 drawn block with log sds spread by 8
+  # (test-se-reparam-reml.R)
   Kb <- if (length(b)) {
-    t(qr.solve(Ld, Vg[k, -k, drop = FALSE]))
+    sk <- sqrt(pmax(diag(Vg)[k], 0))
+    on <- which(sk > 0)
+    if (!length(on) || !ncol(Ld)) matrix(0, length(b), ncol(Ld)) else {
+      t(qr.solve(Ld[on, , drop = FALSE] / sk[on],
+                 Vg[k[on], -k, drop = FALSE] / sk[on], tol = 0))
+    }
   } else matrix(0, 0L, ncol(Ld))
   Vrest <- matrix(0, length(pos), length(pos))
   if (length(b)) Vrest[b, b] <- Vg[-k, -k, drop = FALSE] - tcrossprod(Kb)

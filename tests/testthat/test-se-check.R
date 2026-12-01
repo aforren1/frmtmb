@@ -395,9 +395,11 @@ test_that("an earlier warning explains only the parameters it names", {
   expect_silent(vcov(r$value))
 })
 
-test_that("REML does not promise the coefficients' standard errors", {
-  # m5: under REML the coefficients come from the joint precision, which
-  # the repair does not reach
+test_that("REML keeps the coefficients' standard errors, held", {
+  # m5 said that under REML the coefficients come from the joint
+  # precision, which the repair did not reach. The joint covariance now
+  # carries it (joint_cov_whole()), so the warning says what ML's says,
+  # and the coefficients are read with the lost parameters held
   set.seed(5)
   d2 <- data.frame(id = factor(1:80), x = rnorm(80))
   d2$y <- 1 + 0.5 * d2$x + rnorm(80)
@@ -406,8 +408,15 @@ test_that("REML does not promise the coefficients' standard errors", {
                       control = frmtmb_control(check_olre = "ignore")))
   hit <- grep(se_lost_phrase, r$warnings, fixed = TRUE, value = TRUE)
   expect_length(hit, 1L)
-  expect_match(hit, "joint precision", fixed = TRUE)
-  expect_false(grepl("other standard errors are kept", hit, fixed = TRUE))
+  expect_match(hit, "other standard errors are kept", fixed = TRUE)
+  expect_false(grepl("joint precision", hit, fixed = TRUE))
+  # sigma and the sd are lost; with both held the coefficients' covariance
+  # is the OLS one at their sum, s2 (X'X)^-1
+  fit <- r$value
+  X <- stats::model.matrix(~ x, d2)
+  s2 <- exp(2 * fit$opt$par[["betad"]]) + exp(2 * fit$opt$par[["theta"]])
+  se <- unname(summary(fit)$fixed[, "Est.Error"])
+  expect_lt(max(abs(se / sqrt(s2 * diag(solve(crossprod(X)))) - 1)), 1e-6)
 })
 
 test_that("separated data are named as separation", {

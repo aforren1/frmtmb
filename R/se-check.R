@@ -45,13 +45,26 @@
 fit_outer_hessian <- function(fit, pull = NULL) {
   obj <- fit$obj
   u <- fit$par_units
-  scaled <- !(is.null(u) || all(u == 1))
+  # a block whose covariance is ill-conditioned in the user's
+  # parameterization is differenced along its centered coordinates
+  U <- outer_re_basis(fit)
+  scaled <- !(is.null(u) || all(u == 1)) || !is.null(U)
   at <- se_pull_back(if (scaled) fit$opt$par else sdr_outer_point(obj),
                      pull)
   env <- obj$env
-  key <- list(at = unname(as.numeric(at)), u = u)
+  key <- list(at = unname(as.numeric(at)), u = u, U = U)
   hit <- if (is.environment(env)) env$.frmtmb_outer_h
   if (!is.null(hit) && identical(hit$key, key)) return(hit$h)
+  # such a block's curvature is taken on the centered tape through the
+  # exact map (prefit_outer_hessian()): at the pre-fit's optimum on route
+  # (b), at the fit's estimates mapped elsewhere
+  if (!is.null(U) && !any(pull)) {
+    h <- tryCatch(prefit_outer_hessian(fit, U), error = keep_missing(NULL))
+    if (!is.null(h)) {
+      if (is.environment(env)) env$.frmtmb_outer_h <- list(key = key, h = h)
+      return(h)
+    }
+  }
   saved <- obj_state_save(obj)
   on.exit(obj_state_restore(obj, saved), add = TRUE)
   hx <- if (!length(obj$env$random)) outer_hessian_ad(obj, at)
@@ -60,12 +73,27 @@ fit_outer_hessian <- function(fit, pull = NULL) {
   # objective is the marginal of an exact gp() (gp_marginal_outer_gr())
   gr <- if (is.null(hx)) gp_marginal_outer_gr(fit, at)
   if (is.null(gr)) gr <- obj$gr
+  # the centered coordinates' maps at this point (outer_re_coords())
+  rc <- if (!is.null(U)) outer_re_coords(U, at)
   out <- if (!is.null(hx)) {
     # u is a diagonal scaling, so Hq is the exact Hessian in the
     # optimizer's units to one rounding per entry
     list(H = hx$H, at = at,
-         Hq = if (scaled) hx$H * outer(u, u),
-         E = hx$E, exact = TRUE)
+         Hq = if (!is.null(rc)) crossprod(rc$J, hx$H %*% rc$J) else
+           if (scaled) hx$H * outer(u, u),
+         U = U, J = rc$J, E = hx$E, exact = TRUE)
+  } else if (!is.null(rc)) {
+    # in a calendar year's units the correlation's row read as noise
+    # beside sds whose curvature is 1e7 times larger; in the centered
+    # coordinates every curvature is of one size (autoscale_re_basis())
+    h <- fd_hessian(stats::setNames(numeric(length(at)), names(at)),
+                    function(q) rc$grad(q, as.numeric(gr(rc$p(q)))),
+                    eps = outer_fd_steps(fit$frame, pn, u %||% 1))
+    Hn <- crossprod(rc$Ji, h$H %*% rc$Ji)
+    Hn <- (Hn + t(Hn)) / 2
+    dimnames(Hn) <- list(names(at), names(at))
+    list(H = Hn, at = at, Hq = h$H, U = U, J = rc$J, Eq = h$E,
+         E = crossprod(abs(rc$Ji), h$E %*% abs(rc$Ji)))
   } else if (!scaled) {
     h <- fd_hessian(at, gr, eps = outer_fd_steps(fit$frame, pn))
     list(H = h$H, at = at, Hq = NULL, E = h$E)
@@ -110,14 +138,15 @@ outer_hessian_ad <- function(obj, at) {
 #' @noRd
 fit_outer_hessian_at <- function(fit, p, kept_only = FALSE) {
   u <- fit$par_units
-  scaled <- !(is.null(u) || all(u == 1))
+  U <- outer_re_basis(fit)
+  scaled <- !(is.null(u) || all(u == 1)) || !is.null(U)
   at <- if (scaled) fit$opt$par else sdr_outer_point(fit$obj)
   if (!identical(unname(as.numeric(at)), unname(as.numeric(p)))) {
     return(NULL)
   }
   if (kept_only) {
     hit <- fit$obj$env$.frmtmb_outer_h
-    key <- list(at = unname(as.numeric(at)), u = u)
+    key <- list(at = unname(as.numeric(at)), u = u, U = U)
     if (is.null(hit) || !identical(hit$key, key)) return(NULL)
   }
   h <- tryCatch(fit_outer_hessian(fit), error = function(e) NULL)
@@ -357,8 +386,28 @@ cov_usable <- function(V) {
 #' of the directions `V` leaves out (natural units, one column each),
 #' which a prediction must not move along (jc_nonest()).
 #'
+#' A finite-difference Hessian's row whose diagonal it cannot resolve is
+#' first measured again by the objective (se_axis_remeasure()); where
+#' that changes it, the result is never tier 1, whose callers keep
+#' sdreport()'s inverse of the Hessian before the change.
+#'
 #' @noRd
 cov_from_hessian <- function(fit, H, E = NULL, exact = FALSE) {
+  ax <- if (!exact && !is.null(E)) se_axis_remeasure(fit, H, E)
+  if (is.null(ax)) return(cov_from_hessian0(fit, H, E, exact))
+  an <- cov_from_hessian0(fit, ax$H, ax$E, exact)
+  if (an$tier < 3L) {
+    np <- NROW(H)
+    an <- list(V = an$V, shown = an$shown, lost = an$lost,
+               null = matrix(0, np, 0L), flat = NULL, tier = 3L,
+               remeasured = TRUE)
+  }
+  an$remeasured <- TRUE
+  an
+}
+
+#' @noRd
+cov_from_hessian0 <- function(fit, H, E = NULL, exact = FALSE) {
   np <- NROW(H)
   none <- stats::setNames(character(0), character(0))
   if (!np) return(list(V = H, shown = H, lost = none, tier = 1L))
@@ -375,6 +424,12 @@ cov_from_hessian <- function(fit, H, E = NULL, exact = FALSE) {
       # at the fit's own point
       exact <- isTRUE(h$exact)
     }
+  }
+  # a fit reported at the pre-fit's optimum: the covariance of the
+  # pre-fit's curvature taken through the exact map (prefit_cov())
+  if (!any(ec)) {
+    pc <- tryCatch(prefit_cov(fit, H), error = keep_missing(NULL))
+    if (!is.null(pc)) return(pc)
   }
   V <- try(solve(H), silent = TRUE)
   tier1 <- if (cov_usable(V)) {
@@ -635,12 +690,13 @@ se_edge_cor <- function(fit, np) {
   thpos <- which(om$comp == "theta")
   if (length(thpos) != length(th) || length(om$names) != np) return(out)
   tc <- se_cor_clamp_theta()
+  inner <- se_cor_inner_centered(fit, th)
   for (bk in fit$frame[["re_blocks"]] %||% list()) {
     d <- bk[["dim"]]
     if (!identical(bk[["covstruct"]], "us") || !isTRUE(d >= 2L)) next
     ti <- bk[["theta_idx"]][-seq_len(d)]
     if (length(ti) != d * (d - 1L) / 2L || anyNA(ti) || any(ti < 1L) ||
-          any(ti > length(th))) {
+          any(ti > length(th)) || any(thpos[ti] %in% inner)) {
       next
     }
     if (d == 2L) {
@@ -665,6 +721,31 @@ se_edge_cor <- function(fit, np) {
     }
   }
   if (any(scale != 1)) attr(out, "scale") <- scale
+  out
+}
+
+#' The outer positions of the correlation parameters of each block of
+#' outer_re_basis() whose correlations, in the centered coordinates, are
+#' inside the clamp: such a correlation is not at its edge, however far
+#' out it lies in the column's own units. A year with sd 2 under
+#' `gr(by =)` put one at -6811 (rho = -0.99999998922), where moving it
+#' further out changed the log-likelihood by less than `se_edge_tol`,
+#' and the check read its sds as flat (dev/slopecenter-dbg4.R, grby3,
+#' seed 1).
+#'
+#' @noRd
+se_cor_inner_centered <- function(fit, th) {
+  U <- tryCatch(outer_re_basis(fit), error = keep_missing(NULL))
+  out <- integer(0)
+  for (b in attr(U, "blocks")) {
+    v <- b$to_c(fit$opt$par[b$pos])
+    d <- round((sqrt(8 * length(v) + 1) - 1) / 2)
+    if (length(v) != d + d * (d - 1) / 2) next
+    cor <- v[-seq_len(d)]
+    if (length(cor) && all(abs(cor) <= se_cor_clamp_theta())) {
+      out <- c(out, b$pos[-seq_len(d)])
+    }
+  }
   out
 }
 
@@ -1572,7 +1653,12 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
     # a coefficient estimated at 5.9e-5 has a diagonal of 6.9e11 and
     # would empty sigma's row of 400
     floor_i <- se_noise_mult * apply(Eu, 1L, max)
-    if (!exact) floor_i <- pmax(floor_i, se_empty_row)
+    # a row the objective measured again (se_axis_remeasure()) has the
+    # noise that measurement had, not the difference Hessian's floor: a
+    # threshold whose curvature is 1.9e-9 and whose largest entry is 3e-7
+    # was emptied by it beside a log sd at 0
+    rem <- attr(H, "remeasured")
+    if (!exact) floor_i <- pmax(floor_i, ifelse(f %in% rem, 0, se_empty_row))
     emp <- f[apply(Hu, 1L, max) <= floor_i]
     # the case is a dense field's noisy gradient; every other frame keeps its
     # verdicts, among them a peak that is flat off its own rows
@@ -1959,7 +2045,7 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
         # message says so (se_lost_clauses()). g' V g / 2 over the kept
         # covariance and the direction, which is what a Newton step
         # gains; only the message reads it
-        g <- tryCatch(se_quiet(as.numeric(fit$obj$gr(p))),
+        g <- tryCatch(se_quiet(as.numeric(fit_outer_gr(fit, p))),
                       error = function(e) NULL)
         if (length(g) == np && all(is.finite(g)) &&
               is.environment(fit$cache)) {
@@ -2475,6 +2561,156 @@ se_obj_curv <- function(fit, p, d) {
   0
 }
 
+#' A finite-difference Hessian `H` with each row whose diagonal it does
+#' not resolve measured again by the objective: `list(H, E)`, or NULL
+#' where nothing changes.
+#'
+#' A row is unresolved when its diagonal is at most `se_axis_mult` times
+#' the row's own noise, the largest entry of `E` in it (the asymmetry the
+#' run measured), so that its curvature, and whether it is a maximum
+#' there, is the noise's. On a cumulative REML fit of x..x^7 with
+#' `(1 | g)`, x in [1, 2], the first threshold's diagonal read -3.75e-7,
+#' 5.96e-8 and 9.77e-7 on three draws a few ulps apart, against noise of
+#' 4.3e-7, 3.2e-7 and 1.8e-7, where the objective's own curvature along
+#' it is 1.3069e-9 and the reference's eigenvalue 1.310e-9: the check
+#' lost the threshold on the first ("flat") and kept a covariance 750
+#' times too narrow along it on the others, coefficient standard errors
+#' 0.85 to 0.96 relative off in silence (dev/cumse-r2noise.R; review of
+#' lane cumse, F1). Such a row is asked of the objective (se_obj_curv()):
+#' where its second differences are quadratic and positive, the row
+#' becomes `H e_i` by central differences of the gradient at the step
+#' that took, and `E` there the difference from the same at half the
+#' step, the measurement's own noise. Where the objective is flat along
+#' the row, or not quadratic (an sd at 0, a correlation at its bound),
+#' the row is left to the verdicts after. A row the Hessian resolves
+#' (diagonal above `se_axis_mult` times its noise, or noise above
+#' `se_axis_rel` of the largest diagonal) is not asked, and one whose
+#' measurement does not hold (se_axis_agree) or agrees with the diagonal
+#' (se_axis_keep) is left, so such a fit keeps its covariance bit for
+#' bit: over the nine suites the rule changed a Hessian only on this
+#' cumulative design.
+#'
+#' The agreement checks prove that two secants agree, at the step and at
+#' half of it; they do not prove that either is the curvature at the
+#' estimate. A curvature that is not monotone in the step can pass them:
+#' a mock objective `C x^2 / 2 - A (1 - cos(kappa x))` whose steps of 4096
+#' and 2048 land on whole periods read 3e-9 where the curvature at the
+#' estimate is 1.5e-9 (re-review of lane cumse, R4). No real model was
+#' found to do this.
+#'
+#' @noRd
+se_axis_remeasure <- function(fit, H, E) {
+  np <- NROW(H)
+  if (!np || !all(dim(E) == np)) return(NULL)
+  p <- fit$opt$par
+  if (length(p) != np) return(NULL)
+  d <- diag(H)
+  ne <- apply(abs(E), 1L, max)
+  # and only where the rest of the Hessian is precise: a row whose noise
+  # is a share of the largest curvature belongs to a Hessian that is
+  # rough throughout (test-se-limit.R's runs to a limit: noise of 1
+  # percent of a diagonal of 479), which the verdicts after judge whole
+  big <- max(abs(d[is.finite(d)]), 0)
+  ask <- which(is.finite(d) & is.finite(ne) & ne > 0 &
+                 abs(d) <= se_axis_mult * ne & ne <= se_axis_rel * big &
+                 apply(is.finite(H), 1L, all))
+  if (!length(ask)) return(NULL)
+  obj <- fit$obj
+  saved <- obj_state_save(obj)
+  on.exit(obj_state_restore(obj, saved), add = TRUE)
+  gr <- function(x) {
+    r <- tryCatch(se_quiet(as.numeric(obj$gr(x))), error = function(e) NULL)
+    if (length(r) == np && all(is.finite(r))) r
+  }
+  W <- matrix(NA_real_, np, np)
+  Wn <- matrix(NA_real_, np, np)
+  for (i in ask) {
+    e <- numeric(np)
+    e[i] <- 1
+    c0 <- se_obj_curv(fit, p, e)
+    s <- attr(c0, "step")
+    if (!is.finite(c0) || !(c0 > 0) || is.null(s)) next
+    gp <- gr(p + s * e)
+    gm <- gr(p - s * e)
+    gp2 <- gr(p + s / 2 * e)
+    gm2 <- gr(p - s / 2 * e)
+    if (is.null(gp) || is.null(gm) || is.null(gp2) || is.null(gm2)) next
+    w <- (gp - gm) / (2 * s)
+    w2 <- (gp2 - gm2) / s
+    # The measurement stands only where it is the curvature and not a
+    # secant: the gradient's difference says what the objective's does,
+    # and the half step says the same, within se_axis_agree. At the step
+    # se_obj_curv() takes along a well-curved row (1 in the optimizer's
+    # units) neither holds: a diagonal of 43.45 read 36.93 there, and a
+    # badly scaled poisson GLMM then lost its sd (test-autoscale.R). A
+    # diagonal the Hessian resolves beyond its noise that agrees with it
+    # is left as it is
+    if (!(w[i] > 0) || abs(w[i] / c0 - 1) > se_axis_agree ||
+          abs(w2[i] / w[i] - 1) > se_axis_agree ||
+          max(abs(w - w2)) > se_axis_agree * max(abs(w))) {
+      next
+    }
+    if ((abs(d[i]) > se_dir_mult * ne[i] &&
+           abs(w[i] - d[i]) <= se_dir_mult * ne[i]) ||
+          abs(w[i] / d[i] - 1) <= se_axis_keep) {
+      next
+    }
+    W[, i] <- w
+    Wn[, i] <- abs(w - w2)
+  }
+  done <- which(colSums(is.finite(W)) == np)
+  if (!length(done)) return(NULL)
+  for (i in done) {
+    H[i, ] <- H[, i] <- W[, i]
+    E[i, ] <- E[, i] <- Wn[, i]
+  }
+  # a pair both measured again takes the mean of its two differences
+  for (i in done) for (j in done) {
+    if (i < j) {
+      H[i, j] <- H[j, i] <- (W[j, i] + W[i, j]) / 2
+      E[i, j] <- E[j, i] <- max(E[i, j], abs(W[j, i] - W[i, j]) / 2)
+    }
+  }
+  # se_tier3() reads which rows the objective measured
+  attr(H, "remeasured") <- done
+  list(H = H, E = E)
+}
+
+#' Rows whose diagonal is at most this many times the row's own noise are
+#' measured again by the objective (se_axis_remeasure()). The first
+#' threshold of the cumulative fit described there read 0.19 to 5.4
+#' times its noise over three draws; at 100 a diagonal still within two
+#' orders of its noise, whose curvature the Hessian has at most two
+#' digits of, is asked.
+#'
+#' @noRd
+se_axis_mult <- 100
+
+#' The largest share of the Hessian's largest diagonal that a row's noise
+#' may have for se_axis_remeasure() to ask the row: the cumulative
+#' threshold's noise was 1.8e-7 to 4.3e-7 against a largest diagonal of
+#' 57, a share of 3e-9 to 7.5e-9 (dev/cumse-r2noise.R).
+#'
+#' @noRd
+se_axis_rel <- 1e-6
+
+#' How far the measurements of se_axis_remeasure() may disagree, as a
+#' share: the gradient's difference against the objective's, and either
+#' against the same at half the step. On the cumulative threshold they
+#' agreed within 2e-4 (1.3066e-9 against 1.3069e-9).
+#'
+#' @noRd
+se_axis_agree <- 0.01
+
+#' A diagonal within this share of what se_axis_remeasure() measures is
+#' kept as the Hessian has it, so that a fit it resolves well enough
+#' keeps its covariance bit for bit: on test-latres.R a diagonal of
+#' 1.236e-11 measured 1.262e-11 and is kept, where the cumulative
+#' threshold's -3.75e-7 to 9.77e-7 measured 1.307e-9.
+#'
+#' @noRd
+se_axis_keep <- 0.1
+
 #' Re-measure the unit-diagonal Hessian on the span of the directions
 #' `S` of `e` by symmetric second differences of the objective
 #' (se_obj_curv(), cross terms from the sums of pairs), so that a
@@ -2951,7 +3187,11 @@ se_limit_ranges <- function(fit, names) {
   obj <- fit$obj
   saved <- obj_state_save(obj)
   on.exit(obj_state_restore(obj, saved), add = TRUE)
-  fn <- function(q) tryCatch(se_quiet(obj$fn(q)), error = function(e) NA_real_)
+  # under one-block quadrature the fit's own tape is frozen at the
+  # estimate and reads garbage away from it, so each point gets a rule
+  # taped there (se_probe_fn(); item 5774)
+  pf <- se_probe_fn(fit)
+  fn <- function(q) tryCatch(se_quiet(pf(q)), error = function(e) NA_real_)
   f0 <- fn(p)
   if (!is.finite(f0)) return(NULL)
   level <- function(q) {
@@ -3506,40 +3746,68 @@ se_sd_gain_up0 <- function(fit, k) {
   on.exit(obj_state_restore(obj, saved), add = TRUE)
   f0 <- tryCatch(fn(p), error = function(e) NA_real_)
   if (!is.finite(f0)) return(none)
+  # an sd in a block far out in its column's units moves with the rest
+  # of the block held in the centered coordinates (se_sd_move())
+  mv <- se_sd_move(fit, p, thpos[k])
+  # the best gain over the moves, and the plain move's own, which alone
+  # says whether the likelihood reads the sd (`moved`)
   at <- function(v) {
-    q <- p
-    q[thpos[k]] <- v
-    f0 - tryCatch(se_quiet(fn(q)), error = function(e) NA_real_)
+    fx <- vapply(mv(v), function(q) {
+      tryCatch(se_quiet(fn(q)), error = function(e) NA_real_)
+    }, 0)
+    c(if (any(is.finite(fx))) f0 - min(fx[is.finite(fx)]) else NA_real_,
+      f0 - fx[1L])
   }
-  gain <- vapply(up, at, 0)
+  g2 <- vapply(up, at, numeric(2))
+  gain <- g2[1L, ]
+  gain1 <- g2[2L, ]
+  # where the plain move's best gain was, for an escape from the stop
+  # (sd_up_escape(), which moves the sd alone): an escape to a centered
+  # move's point landed a two-slope year (seed 6) where every sd was
+  # at zero to each move, 29.5 short, as a boundary
+  ok1 <- is.finite(gain1) & gain1 > 0
+  best <- if (any(ok1)) up[ok1][which.max(gain1[ok1])]
   up <- up[is.finite(gain)]
   gain <- gain[is.finite(gain)]
-  # where the best gain was, for an escape from the stop (sd_up_escape())
-  best <- if (length(gain) && max(gain) > 0) up[which.max(gain)]
   # Whether the likelihood reads the sd at all is asked beyond the
   # grid too: a group effect off the response's scale (an nl term
   # times 1e-4) moved the objective by less than 1e-6 over the grid and
   # by 6.5 to 40 at the log sd + 10 (0.69.0 review of lane seflags,
   # B3, dev/seflags-rev-sd2.R), where an sd the likelihood ignores
   # (test-diagnostics-ux.R's flat peak) moves it by nothing
-  far <- at(p[thpos[k]] + se_sd_far)
-  moved <- max(abs(c(gain, far[is.finite(far)], 0)))
+  far2 <- at(p[thpos[k]] + se_sd_far)
+  far <- far2[1L]
+  moved <- max(abs(c(gain1[is.finite(gain1)], far2[2L][is.finite(far2[2L])],
+                     0)))
   # and a gain out there is a stop short of a maximum the grid does not
   # reach: the grid is on the response's scale, and the sd of a random
   # slope on a column spread 1e-5 has its maximum near 1e5 times that.
   # Under autoscale = FALSE such a stop at sd 1, 9.2 units short, was
   # called "at zero" (dev/slopescale-findings.md)
-  if (isTRUE(far > max(c(0, gain)))) {
-    best <- p[thpos[k]] + se_sd_far
-    gain <- c(gain, far)
-  }
+  g1 <- c(gain1[is.finite(gain1)], 0)
+  if (isTRUE(far2[2L] > max(g1))) best <- p[thpos[k]] + se_sd_far
+  if (isTRUE(far > max(c(0, gain)))) gain <- c(gain, far)
+  # `plain`, the plain move's best gain, is what sd_up_escape() asks
   structure(if (length(gain)) max(0, gain) else 0, moved = moved,
-            at = best)
+            at = best, plain = max(g1, far2[2L], na.rm = TRUE))
 }
 
 #' The scale of the term of the `k`th theta, against which
-#' se_sd_gain_up() places its grid: the median residual sd where the
-#' response has one, else 1 on the link scale.
+#' se_sd_gain_up() places its grid and smooth_sd_refit() its starts: the
+#' median residual sd (a mixture component's own, `sigma<k>` for
+#' `mu<k>`) where the term is in one of the response's location
+#' predictors on the identity link and the response has one, else 1 on
+#' the term's own predictor scale.
+#'
+#' A term in another predictor, such as sigma's, or behind another link
+#' is not in the response's units: the sd of a smooth in sigma's
+#' log-link predictor does not change when y is scaled, but the residual
+#' sd does. At y * 100 a line at 0.01 of that sd was log(0.01 * 450) =
+#' 1.5, and item 5923 stayed short (dev/reviews/2026-11-24-smoothsd.md,
+#' finding 1). It is still a guess: a nonlinear parameter a location body
+#' reaches is read in y's units whatever its own (exp(B): 496.8 at y *
+#' 1000), and a count family has no residual sd to read, so
+#' smooth_sd_refit() chooses its direction without it.
 #'
 #' @noRd
 se_sd_scale <- function(fit, k) {
@@ -3547,18 +3815,93 @@ se_sd_scale <- function(fit, k) {
     if (!k %in% bk[["theta_idx"]]) next
     key <- bk[["components"]][[1L]]$lp_key
     lp <- fit$frame[["linpreds"]][[key]]
+    if (!se_sd_on_y_scale(fit, lp)) break
     # the residual's own scale: under ar(cov = TRUE) sigma is the
     # innovation sd, smaller than a residual's
     rs <- lp[["resp"]]
     dp <- tryCatch(autocor_marg_dpars(fit, rs, eval_dpars(fit, b = NULL)[[rs]]),
                    error = keep_missing(NULL))
-    sg <- dp[["sigma"]]
+    sg <- dp[[if (grepl("^mu[0-9]+$", lp[["dpar"]])) {
+      sub("^mu", "sigma", lp[["dpar"]])
+    } else "sigma"]]
     if (is.numeric(sg) && length(sg) && all(is.finite(sg))) {
       return(stats::median(sg))
     }
     break
   }
   1
+}
+
+#' The outer points with the log standard deviation at outer position
+#' `j` set to `v`, the rest held, as a function of `v` returning a list
+#' of points, the plain move first, for se_sd_gain_up(), which keeps the
+#' best gain and reads whether the likelihood reads the sd off the plain
+#' move alone. Where `j` is in a block of outer_re_basis(), the sd also
+#' moves with the rest of the block held in its centered coordinates,
+#' once with the correlations of its row held and once with them at 0,
+#' since at an sd of 0 they mean nothing. On the review's nested year
+#' (seed 506) under `autoscale = FALSE` the second level's slope sd
+#' stopped at exp(-28.5), 0.389 short, with its correlation parameter
+#' at -1.95; every plain move up lost, so it was called a boundary with
+#' no warning (review of lane slopecenter, F4). A first build took the
+#' centered moves alone, and also for `moved`: on the out-of-sample
+#' two-slope year (seed 6) every sd was then called at zero, in a
+#' boundary message on a fit 29.5 units short that 0.84.0 warned on.
+#'
+#' @noRd
+se_sd_move <- function(fit, p, j) {
+  plain <- function(v) {
+    q <- p
+    q[j] <- v
+    list(q)
+  }
+  U <- tryCatch(outer_re_basis(fit), error = keep_missing(NULL))
+  for (b in attr(U, "blocks")) {
+    i <- match(j, b$pos)
+    if (is.na(i) || is.null(b$T)) next
+    tc <- b$to_c(p[b$pos])
+    # a slope's centered log sd is its own plus the log of its scale
+    shift <- -log(b$T[i, i])
+    # at an sd of 0 the correlations of its row are not determined, so
+    # the move is also taken with them at 0
+    d <- nrow(b$T)
+    lt <- matrix(0L, d, d)
+    lt[lower.tri(lt)] <- seq_len(d * (d - 1L) / 2L)
+    rc <- d + c(lt[i, ], lt[, i])[c(lt[i, ], lt[, i]) > 0]
+    if (length(tc) == d + 1L) rc <- d + 1L
+    return(function(v) {
+      w <- tc
+      w[i] <- v + shift
+      w0 <- w
+      w0[rc] <- 0
+      c(plain(v), lapply(list(w, w0), function(u) {
+        q <- p
+        q[b$pos] <- b$to_raw(u)
+        q
+      }))
+    })
+  }
+  plain
+}
+
+#' Is the predictor `lp` one of the response's location predictors on
+#' the identity link, where a term's coefficients are in the response's
+#' units? The location predictors are the response's primary ones: `mu`,
+#' each `mu<k>` of a mixture, and the nonlinear parameters a location
+#' body reaches, which keep the residual's scale as a slope of `mu` does.
+#'
+#' @noRd
+se_sd_on_y_scale <- function(fit, lp) {
+  lk <- lp[["link"]]
+  if (is.list(lk)) lk <- lk[["name"]]
+  if (!identical(lk, "identity")) return(FALSE)
+  for (r in fit$spec$responses %||% list()) {
+    if (!identical(r[["resp_name"]], lp[["resp"]])) next
+    prim <- r[["primary_dpars"]] %||% r[["family"]][["primary_dpars"]] %||%
+      "mu"
+    return(lp[["dpar"]] %in% prim)
+  }
+  FALSE
 }
 
 #' How far up, on the log scale, se_sd_gain_up() asks whether the
@@ -3912,7 +4255,13 @@ separation_check <- function(fit) {
   for (lp in fit$frame[["linpreds"]]) {
     rspec <- fit$spec$responses[[lp[["resp"]]]]
     fam <- rspec$family
-    if (!identical(lp[["par"]], "beta") || !is.null(lp[["nl_body"]]) ||
+    if (!is.null(lp[["nl_body"]])) {
+      h <- tryCatch(sep_certificate_nl(fit, lp, rspec),
+                    error = keep_missing(NULL))
+      if (!is.null(h)) hits[[length(hits) + 1L]] <- h
+      next
+    }
+    if (!identical(lp[["par"]], "beta") ||
           !fam[["family"]] %in% c("binomial", "bernoulli", "beta_binomial") ||
           !lp[["dpar"]] %in% (fam[["primary_dpars"]] %||% "mu") ||
           !(lp[["link"]]$name %||% "") %in% sep_links ||
@@ -3971,6 +4320,129 @@ sep_name_max <- 5L
 #'
 #' @noRd
 sep_links <- c("logit", "probit", "cloglog", "cauchit", "loglog")
+
+#' The certificate of separation_check() for a nonlinear body of a
+#' binomial-type mean, or `NULL`: `list(moved, complete, pars, named,
+#' label)`.
+#'
+#' A body that is linear in one of its coefficients, `a / (x + b)` in
+#' `a`, scales every row's value when that coefficient grows. Where each
+#' row it moves has the sign of its own outcome, the likelihood rises
+#' without end along it, as along a separating direction of a linear
+#' predictor. On bernoulli data that `a / (x + b)` separates at x = 2
+#' (y = 1 for x > 2), a fit from a = 1221, b = -2.01 stopped at code 0
+#' with log-likelihood -5e-268 and standard errors of 9e133 and 1e131,
+#' which the check kept with no warning (dev/nlpole-5208.R, item 5208).
+#' The linearity is read where it is used, at 2 and 1000 times the
+#' estimate, every row to 1e-10 of the body's largest value; a body with
+#' a random effect is not read (nl_body_at() holds them at 0).
+#'
+#' The claim is about the objective the fit maximized, so it is read there
+#' too: at 2, 10, 100 and 1000 times the estimate the objective
+#' (`fit$obj$fn`, with any prior) must be no worse than at the point
+#' before (the fit first), every point inside the box the optimizer had. A
+#' proper prior on the coefficient gives the objective a maximum the
+#' likelihood lacks: `normal(0, 2)` on `a` on the data above, 12 seeds,
+#' put the objective at 1000 times `a` 1.3e5 to 2.9e6 above the fit, and a
+#' certificate that read the likelihood alone warned on all 12, one of
+#' them a converged fit with finite standard errors (review of lane
+#' nlpole, finding 1).
+#'
+#' @noRd
+sep_certificate_nl <- function(fit, lp, rspec) {
+  fam <- rspec$family
+  if (!fam[["family"]] %in% c("binomial", "bernoulli", "beta_binomial") ||
+        !lp[["dpar"]] %in% (fam[["primary_dpars"]] %||% "mu") ||
+        !(lp[["link"]]$name %||% "") %in% sep_links) {
+    return(NULL)
+  }
+  frame <- fit$frame
+  bc <- nl_body_coefs(frame, lp)
+  if (!identical(names(bc$coefs), "beta")) return(NULL)
+  for (np in bc$seen) {
+    q <- frame[["linpreds"]][[linpred_key(lp[["resp"]], np)]]
+    if (!is.null(q[["Z"]])) return(NULL)
+  }
+  rn <- rspec$resp_name %||% lp[["resp"]]
+  y <- frame[["y"]][[rn]]
+  est <- fit$estimates
+  eta <- nl_body_at(frame, lp, est)
+  n <- length(eta)
+  if (!n || !is.numeric(y) || is.matrix(y) || length(y) != n ||
+        !all(is.finite(eta)) || !any(eta != 0)) {
+    return(NULL)
+  }
+  av <- frame[["aterm_values"]][[rn]] %||% list()
+  size <- rep_len(av[["trials"]] %||% 1, n)
+  w <- rep_len(av[["weights"]] %||% 1, n)
+  use <- is.finite(y) & size > 0 & w > 0
+  # +1 every trial a success, -1 every trial a failure, 0 both occur
+  s <- ifelse(y >= size, 1, ifelse(y <= 0, -1, 0))[use]
+  m <- eta[use]
+  # growing the coefficient moves every row whose value is not 0, in
+  # proportion, so none may be passed over as small: beside a pole one row
+  # can be 1e10 times the rest
+  mv <- m != 0
+  if (!any(mv) || any(s[mv] == 0) || any(s[mv] * m[mv] < 0)) return(NULL)
+  om <- outer_par_map(fit)
+  pb <- which(om$comp == "beta")
+  at_all <- bc$coefs[["beta"]]
+  nm_all <- om$names[pb[at_all]]
+  obj <- fit$obj
+  p0 <- fit$opt$par
+  if (is.null(obj) || length(p0) != length(om$names)) return(NULL)
+  bx <- fit_outer_box(fit)
+  lo <- rep_len(bx$lower, length(p0))
+  hi <- rep_len(bx$upper, length(p0))
+  saved <- obj_state_save(obj)
+  on.exit({
+    try(se_quiet(obj$fn(p0)), silent = TRUE)
+    obj_state_restore(obj, saved)
+  }, add = TRUE)
+  val <- function(x) {
+    tryCatch(as.numeric(se_quiet(obj$fn(x))), error = function(e) NA_real_)
+  }
+  f0 <- val(p0)
+  if (!is.finite(f0)) return(NULL)
+  for (k in seq_along(at_all)) {
+    at <- at_all[k]
+    c0 <- est[["beta"]][at]
+    if (!is.finite(c0) || c0 == 0 || is.na(nm_all[k])) next
+    lin <- vapply(c(2, 1000), function(f) {
+      t2 <- est
+      t2[["beta"]][at] <- f * c0
+      e2 <- nl_body_at(frame, lp, t2)
+      length(e2) == n && all(is.finite(e2)) &&
+        all(abs(e2 - f * eta) <= 1e-10 * f * max(abs(eta)))
+    }, NA)
+    if (!all(lin)) next
+    j <- pb[at]
+    if (is.na(j) || j > length(p0)) next
+    # no worse at each point than at the one before it, out to 1000 times:
+    # under cauchy(0, 1) on `a` a fit that stopped short fell to 9.31 at 2
+    # times and 7.96 at 10, then rose to 17.16 at 1000, a maximum that two
+    # points below the fit did not see (short check of lane nlpole,
+    # finding 2, seed 804)
+    fs <- c(2, 10, 100, 1000)
+    v <- vapply(fs, function(f) {
+      q <- p0
+      q[j] <- f * p0[j]
+      if (q[j] < lo[j] || q[j] > hi[j]) return(NA_real_)
+      val(q)
+    }, 0)
+    if (!all(is.finite(v)) ||
+          !all(diff(c(f0, v)) <= 1e-12 * max(1, abs(f0)))) {
+      next
+    }
+    complete <- all(mv)
+    return(list(moved = sum(mv), complete = complete,
+                pars = nm_all[!is.na(nm_all)],
+                named = if (complete) nm_all[!is.na(nm_all)] else nm_all[k],
+                label = paste0(coef_block_key(fit, lp), " (nonlinear body ",
+                               deparse1(lp[["nl_body"]]), "): ", nm_all[k])))
+  }
+  NULL
+}
 
 #' The certificate of separation_check() for one linear predictor, or
 #' `NULL`: `list(cols, moved, complete)`.
@@ -4155,6 +4627,11 @@ se_lost_clauses <- function(fit, lost) {
   # at its limit, does not describe: sdgp is neither
   bkind <- if (is.environment(fit$cache)) fit$cache$se_boundary_kind
   lost[lost == "boundary" & bkind[names(lost)] %in% "gpwhite"] <- "gpwhite"
+  # asym_laplace()'s location, lost as flat where the refusal by name does
+  # not reach (a random effect outside mu): its curvature is 0 by the
+  # kinks, not because the data do not determine it (backlog item 5167)
+  kn <- tryCatch(ald_kink_names(fit), error = keep_missing(character(0)))
+  lost[lost == "flat" & names(lost) %in% names(kn)] <- "kinkre"
   # coefficients that ran off only in combination say so
   together <- function(n) {
     if (any(li$joint[n] %in% TRUE)) " together" else ""
@@ -4271,6 +4748,14 @@ se_lost_clauses <- function(fit, lost) {
                       "log density with a kink in a parameter, such as ",
                       "asym_laplace()'s in its location, has no curvature ",
                       "along it)"),
+      kinkre = paste0("the ", paste(unique(kn[n]), collapse = " and "),
+                      " log density is linear in mu on each side of its ",
+                      "mode, so the likelihood's curvature along ", it,
+                      " is 0 by its kinks, not because the data do not ",
+                      "determine ", it, ", and the Hessian carries no ",
+                      "information about ", if (one) "its" else "their",
+                      " uncertainty. For intervals use ",
+                      paste(ald_se_routes, collapse = "; or ")),
       kink = ald_se_why(fit, one))
   }
   out <- character(0)
@@ -4278,6 +4763,7 @@ se_lost_clauses <- function(fit, lost) {
               "limit_sepother", "limit_undefined", "boundary", "gpwhite",
               "separation", "short", "flat", "illcond", "concave",
               "shortcor",
+              "kinkre",
               "nonfinite", "nocurv", ald_se_reason)) {
     n <- names(lost)[lost == r]
     if (!length(n)) next
@@ -4326,9 +4812,12 @@ se_ill_gain <- 0.005
 
 #' The warning.
 #'
-#' Under REML or `profile = TRUE` the coefficients' standard errors come
-#' from the joint precision, which this repair does not reach, so the
-#' warning does not promise them (lane nanse review, m5).
+#' Under REML or `profile = TRUE` the coefficients are inner, and their
+#' standard errors come from the joint covariance, which carries this
+#' repair (joint_cov_whole()): a coefficient that a lost direction moves
+#' (joint_cov_lift()) gets none, as an ML fit's coefficient along it
+#' does, and the others are taken with the lost parameters held. So the
+#' REML clause names the coefficients beside the predictions.
 #'
 #' @noRd
 se_lost_message <- function(fit, lost) {
@@ -4354,13 +4843,12 @@ se_lost_message <- function(fit, lost) {
                   "prior on each predictor")
          },
          if (needs_jp(fit)) {
-           paste0(". The other outer parameters keep theirs; the ",
-                  "coefficients' standard errors come from the joint ",
-                  "precision, which this does not repair")
+           paste0(". The other standard errors are kept, with these held; ",
+                  "a coefficient or a prediction that moves along these ",
+                  "directions gets none")
          } else {
            paste0(". The other standard errors are kept, and a ",
-                  "prediction that moves along these directions gets ",
-                  "none")
+                  "prediction that moves along these directions gets none")
          },
          "; summary() and diagnose() list them. See the ",
          "'Convergence problems' section of vignette('diagnostics')")
@@ -4636,10 +5124,12 @@ jc_drop_boundary <- function(jc) {
 se_pred_tol <- 1e-6
 
 #' The one warning a call gives when some of its predictions (or
-#' hypotheses) lost their standard error to jc_nonest().
+#' hypotheses) lost their standard error to jc_nonest(). Given the fit,
+#' it names the parameters without a standard error, so that a reader of
+#' fitted() learns which ones from fitted() itself.
 #'
 #' @noRd
-se_pred_warn <- function(bad, what = "predictions") {
+se_pred_warn <- function(bad, what = "predictions", fit = NULL) {
   if (!any(bad)) return(invisible(NULL))
   # rows that read coefficients of a REML fit whose sparse covariance did
   # not factor (joint_cov_repair(), jcs_joint_cov())
@@ -4672,9 +5162,14 @@ se_pred_warn <- function(bad, what = "predictions") {
                 class = "frmtmb_se_lost_prediction")
     return(invisible(NULL))
   }
+  lost <- if (!is.null(fit)) {
+    names(tryCatch(sdr_of(fit)$se_lost, error = keep_missing(NULL)))
+  }
   frm_warning(sum(bad), " of ", length(bad), " ", what, " move along a ",
               "direction the fit does not determine (a parameter without ",
-              "a standard error), so their standard errors are NaN; ",
+              "a standard error",
+              if (length(lost)) paste0(": ", paste(lost, collapse = ", ")),
+              "), so their standard errors are NaN; ",
               "summary() lists those parameters", call. = FALSE,
               class = "frmtmb_se_lost_prediction")
 }

@@ -1,3 +1,9 @@
+# frmtmb.ode 0.7.5
+
+Needs frmtmb 0.85.0: a test reads `ranef()` in
+brms's shape, one array per grouping factor. No change to the
+package's code.
+
 # frmtmb.ode 0.7.4
 
 Needs frmtmb 0.82.0: a test reads `ranef()` as one matrix per grouping

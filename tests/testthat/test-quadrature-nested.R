@@ -476,7 +476,7 @@ test_that("a log-likelihood above the family's bound is not reported", {
                                       fg$frame$map))
 })
 
-test_that("profile intervals and condVar are refused on a nested fit", {
+test_that("a nested fit refuses profiles; its modes have no Est.Error", {
   d <- quad_nest_data()
   fq <- allow_boundary(frm(quad_nest_fo, data = d, quadrature = TRUE))
   cls <- "frmtmb_quad_nested_unsupported"
@@ -485,11 +485,14 @@ test_that("profile intervals and condVar are refused on a nested fit", {
   expect_error(profile(fq, "x"), class = cls)
   # with no parameter named, the refusal still comes first
   expect_error(profile(fq), class = cls)
-  expect_error(ranef(fq, condVar = TRUE), class = cls)
+  # the modes come from an inner solve, with no conditional covariance
+  no_sd <- "integrates the random effects out"
+  re <- allow_warnings(ranef(fq), no_sd, require = no_sd)
+  expect_true(all(is.nan(re[[1]][, "Est.Error", ])))
   # Wald intervals and the modes work
   w <- confint(fq)
   expect_true(all(is.finite(w)))
-  expect_false(anyNA(unlist(ranef(fq))))
+  expect_false(anyNA(re[[1]][, "Estimate", ]))
   # a one-block quadrature fit keeps its profile
   f1 <- allow_boundary(frm(bf(y ~ 1 + x + (1 | ga)) + bernoulli(), data = d,
                            quadrature = TRUE))

@@ -1,3 +1,9 @@
+# frmtmb.survival 0.4.1
+
+Needs frmtmb 0.85.0: its tests read `ranef()` in
+brms's shape, one array per grouping factor. No change to the
+package's code.
+
 # frmtmb.survival 0.4.0
 
 * BREAKING: Needs frmtmb 0.84.0, which renames the CDF slot of

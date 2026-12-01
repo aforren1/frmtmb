@@ -1,3 +1,9 @@
+# frmtmb.sample 0.30.1
+
+Needs frmtmb 0.85.0: its tests read `ranef()` and `coef()` in
+brms's shape, one array per grouping factor. No change to the
+package's code.
+
 # frmtmb.sample 0.30.0
 
 Needs frmtmb 0.83.0: it reads class `"theta"` as a mixture's weights

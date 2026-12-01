@@ -478,3 +478,19 @@ own work rather than in review.
 If part of your task turns out to be wrong, say so with the measurement
 rather than doing it anyway. If part is blocked, finish the rest in full
 and say exactly what you left and why.
+
+## Added after the 0.85.0 round
+
+- **Run each Rscript from a script file, alone in its shell command.**
+  On this machine `Rscript -e '...'`, or a second Rscript in the same
+  shell command, segfaults at launch. Write the R code to a file under
+  `dev/` and call `Rscript <file>` as the only R process the command
+  starts. A background driver that starts R processes one after
+  another is fine.
+- **A subagent hands back when it stops, so start long work in ONE
+  detached driver.** A lane or reviewer that is a subagent ends its
+  turn when it stops, whatever jobs it left running. Start each long
+  batch (suites, sessions, a survey, a check) in one detached driver
+  (`nohup bash <driver> > <log> 2>&1 &`) that writes a final line, and
+  hand back with the driver's PID, its log path and its final line, so
+  that the caller can watch the process and resume the agent.

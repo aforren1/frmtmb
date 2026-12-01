@@ -332,13 +332,13 @@ test_that("the merged block reports sane named summaries", {
   expect_lt(abs(stats::cov2cor(V)[1, 2]), 1)
   expect_output(print(varcorr_matrices(fw)), "y1.mu")
 
-  re <- ranef(fw, condVar = TRUE)[[1]]
-  expect_equal(dim(re), c(nrow(d$A), 2L))
+  re <- ranef(fw)[[1]]
+  expect_equal(dim(re), c(nrow(d$A), 4L, 2L))
   # ranef() names its columns as brms does, <resp>_<coef>, which is
   # also the spelling of variables() below
-  expect_equal(colnames(re), c("y1_Intercept", "y2_Intercept"))
+  expect_equal(dimnames(re)[[3]], c("y1_Intercept", "y2_Intercept"))
   expect_equal(rownames(re), rownames(d$A))
-  expect_true(all(is.finite(attr(re, "condSD"))))
+  expect_true(all(is.finite(re[, "Est.Error", ])))
 
   cv <- confint_varcorr(fw)
   # two sds and one correlation, all from the one merged block

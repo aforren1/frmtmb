@@ -57,7 +57,7 @@ test_that("fitted() honors re_formula instead of swallowing it", {
 
   # the gap at every row is that row's fitted group mode, so the size of
   # the difference is accounted for rather than merely observed
-  b <- ranef(fit)[["g"]][, 1L]
+  b <- ranef(fit)[["g"]][, "Estimate", 1L]
   expect_equal(unname(cond - pop),
                unname(b[as.integer(fit[["frame"]][["data_frame"]][["g"]])]),
                tolerance = 1e-8)

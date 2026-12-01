@@ -1163,6 +1163,15 @@ Numbering is settled at consolidation. Not reported.
   argument, gives a finite gradient and the same value to 10 decimals
   (`dev/reviews/quadesc-review-clamp.R`), but moves every skew-normal
   density at the ulp level; filed in `dev/test-backlog.md`, not built.
+- Also (lane quadanchor, 2026-11-22, `dev/quadanchor-pnorm3.R`): on
+  4001 log-spaced points of |x| in [1e2, 1e16] per side, the derivative
+  is non-finite at 155 lower-side points (-3.12e9 to -2.62e14) and 0
+  upper-side ones; inside a skew normal's density on the tape it was
+  also NaN at x = 4.4e11 with every piece finite alone
+  (`dev/quadanchor-nanrow2.R`). Workaround now in `skew_normal()`:
+  `pnorm_log_tape()` (`R/families.R`) reads the log at x clamped to
+  [-1000, 1000], below with the tail's two leading terms, bitwise equal
+  to RTMB's inside the clamp.
 - Record: `dev/phase3b-rtmb-report-pnorm.md` (filing draft);
   `dev/optima-findings.md`; `dev/quadesc-findings.md`, section 10.
 - Status: not reported (draft ready).
@@ -1532,6 +1541,13 @@ Numbering is settled at consolidation. Not reported.
   and `ytol` cannot matter) reaches 1.19e-3 on the same fits, so the
   integrator's tolerances, not the calibration, set the error (inferred).
 - Workaround: none; frmtmb re-anchors the rule at the estimate.
+- Also (lane quadanchor, 2026-11-22): the `dx = 1` step sets the
+  width at a wall in the integrand (a skew normal with alpha run off):
+  the curvature reads about alpha^2, and the rule taped there read the
+  exact value to 2e-6 at alpha 1e4, 3.5e-3 off at 1e5 and NaN from 1e6
+  (`dev/quadanchor-diag.R`, `dev/quadanchor-findings.md`, section 2).
+  Calibration source: `logIntegrate_t::rescale_integrand()`,
+  `TMBad/graph_transform.hpp`.
 - Record: `dev/quadseam2-findings.md`, items 4846 and 561.
 - Status: not reported.
 
@@ -2196,6 +2212,27 @@ Seen on 0.2.5. All four are patched with `assignInNamespace()` in
   installs frmtmb into a library of its own, so coverage loads that.
 - Record: this file; test-coverage run 44339783862.
 - Status: not reported. Check covr issues on 4.0.0 first.
+
+## quantreg
+
+### quantreg-1. `rq.fit.br(tau = -1)` crashed R (exit 139) once
+
+- Version: the quantreg in the user library on 2026-11-24, before the
+  restore of 2026-11-29 (6.1 since). R 4.6.1, Windows.
+- Seen once, by the review of lane aldglobal
+  (`dev/reviews/2026-11-24-aldglobal.md`, the note under its table):
+  the whole quantile process, `quantreg::rq.fit.br(X, y, tau = -1)`,
+  ended the R process with exit 139 on design collE seed 4, where `z`
+  equals `x` (the reviewer's reference,
+  `dev/reviews/aldglobal-review-common.R`, line 80). collE has 3 seeds
+  in that log for this reason.
+- Expected: an error or a solution; a fitter should not end R.
+- Not reproduced at the 0.85.0 consolidation: a segfault of an R
+  process on a shared machine is not a cheap probe. Repro first, with
+  the design of `dev/reviews/aldglobal-review-common.R` at seed 4, in a
+  process of its own.
+- frmtmb does not call it; only the review's reference does.
+- Status: not reported.
 
 ## R (stats)
 

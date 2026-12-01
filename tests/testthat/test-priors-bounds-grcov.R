@@ -92,7 +92,7 @@ test_that("gr(cov=) matches a hand-rolled correlated-intercepts reference", {
   # sd recovered, methods work
   sd_hat <- sqrt(varcorr_matrices(fit)[[1]][1, 1])
   expect_lt(abs(sd_hat - 0.8), 0.4)
-  expect_identical(dim(ranef(fit)[[1]]), c(30L, 1L))
+  expect_identical(dim(ranef(fit)[[1]]), c(30L, 4L, 1L))
   cv <- confint_varcorr(fit)
   expect_true(all(cv$lwr < cv$estimate & cv$estimate < cv$upr))
   expect_equal(frm_linpred(fit, newdata = dd), frm_linpred(fit),

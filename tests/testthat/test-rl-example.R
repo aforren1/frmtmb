@@ -30,7 +30,7 @@ rl_fixture <- local({
 # trial at a time, over quantities rebuilt from the public accessors.
 # Nothing here shares a line with the taped version.
 rl_reference <- function(fit, data) {
-  u <- ranef(fit)[[1L]]
+  u <- re_est(ranef(fit)[[1L]])
   sid <- match(as.character(data$id), rownames(u))
   xa <- unname(stats::model.matrix(~ condition, data))
   a <- stats::plogis(as.vector(xa %*% unname(fixef_by_dpar(fit)$alpha)) + u[sid,
@@ -224,7 +224,7 @@ test_that("the taped joint density equals a Stan program's log_prob", {
   # two coefficients are contiguous
   pars <- rl_stan_pars(fx$fit$obj$env$last.par.best)
   # ranef() carries a term attribute since 0.52.0, so compare the values
-  expect_equal(as.vector(pars$u), as.vector(ranef(fx$fit)[[1L]]),
+  expect_equal(as.vector(pars$u), as.vector(re_est(ranef(fx$fit)[[1L]])),
                tolerance = 1e-10)
   out <- rl_lp_check(fx$fit, fx$data)
   expect_lt(abs(out$const), 1e-6)

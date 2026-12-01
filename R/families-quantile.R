@@ -155,14 +155,24 @@
 #' the boundary `sd = 0`. For `asym_laplace()` it rises without end
 #' instead. The test
 #' designs had 80 rows in groups of 2 or 4, or 100 rows in groups of 10,
-#' with 10 data sets each. On them, every fit stopped at code 0 with no
-#' warning.
+#' with 10 data sets each. On them, every fit stopped at code 0.
 #'
 #' But at a small smoothing the approximation is poor. Its profile in
 #' the group sd is a sawtooth with several local maxima. The cause is
 #' the log determinant of the inner Hessian, which jumps as a group's
-#' mode crosses a data point. So a fit can stop on a local maximum, with
-#' code 0 and no warning.
+#' mode crosses a data point. So a fit can stop on a local maximum with
+#' code 0. At the end of the user's own call to `frm()` (not in `refit()`
+#' or the replicates of [frm_bootstrap()]), the approximation is read
+#' along each group sd inside the bounds, with the other parameters
+#' held, and re-optimized at two points (and two more where that line
+#' has more than one local maximum). A higher point gives a warning
+#' (class `frmtmb_laplace_sawtooth`) and code 1. On the designs below it
+#' warned on 8 of the 10 fits that a profile showed short at
+#' `smoothing = 0.1`, 2 of 3 at `0.25` and 1 of 1 at `0.5`, and every
+#' warning names a point higher than the fit. The fits it misses still
+#' stop with code 0 and no warning. It reads the objective 80 to 100
+#' times per group sd, two short re-fits among them, which added 0.7 to
+#' 7 times the time of the fit without it on 1000 and 5000 rows.
 #'
 #' Compared with `quadrature = TRUE` at the median, the log group sd
 #' differed by up to 0.87 at `smoothing = 0.1`, 0.59 at `0.25`, 0.31 at
@@ -444,4 +454,209 @@ elf_quantile <- function(pr, mu, sigma, p, lam) {
     if (all(abs(step) <= 1e-13 * pmax(1, abs(t)))) break
   }
   mu + lam * sigma * t
+}
+
+#' The offsets of a log group sd at which elf_laplace_scan() reads the
+#' Laplace objective with the other parameters held (the teeth of the
+#' sawtooth are about 0.1 wide in log sd at smoothing 0.1 to 0.25), and
+#' those at which it re-optimizes the others: the higher points of a
+#' re-optimized profile were 0.5 to 1 away (dev/aldglobal-findings.md).
+#'
+#' @noRd
+elf_scan_offsets <- seq(-1, 1, by = 0.05)
+elf_scan_reopt <- c(-1, -0.5, 0.5, 1)
+
+#' A quantile_elf() fit with a group-level term, on the Laplace
+#' approximation, that stopped on a local maximum of that
+#' approximation: NULL, or `list(message, gain, at, par)` (backlog item
+#' 5381).
+#'
+#' At a small smoothing the ELF log density's curvature in the location
+#' is a spike of height `1 / (4 lambda sigma^2)` and width about
+#' `lambda sigma` at each data point, so the log determinant of a
+#' group's inner Hessian jumps as its mode crosses a data point, and
+#' the Laplace objective is a sawtooth in the group sd. The fit's own
+#' objective equals that approximation computed on doubles to 1.2e-6,
+#' while the integral over each group's effect has one maximum
+#' (dev/aldglobal-elfre.R): the cause is the approximation, not the
+#' inner solve or the tape.
+#'
+#' The objective is read along each group sd at `elf_scan_offsets`, the
+#' others held (21 to 41 evaluations), then with the others re-optimized
+#' (nlminb(), 100 iterations, inside the box) at the offsets -0.5 and
+#' 0.5 of `elf_scan_reopt`, and at -1 and 1 too where the held line has a
+#' valley (more than one local maximum): the valley screens out the far
+#' re-optimizations where the line shows one maximum. Only points inside
+#' the optimizer's box `bounds` are read: a point outside it is not in
+#' the model. Every point read is a point of the model's objective, so
+#' one higher than the fit by more than `grad_tol` proves that the fit is
+#' not the approximation's highest maximum. A local maximum with nothing
+#' higher at those points is not found. It runs on the user's own call to
+#' frm() only (not in refit(), frm_bootstrap() replicates, the influence
+#' refits or the autoscale pre-fit, which call the fit with
+#' `announce_start = FALSE`).
+#'
+#' @noRd
+elf_laplace_scan <- function(fit, control, bounds = NULL) {
+  fams <- vapply(fit$spec$responses, function(r) {
+    r$family[["family"]] %||% ""
+  }, "")
+  if (!any(fams == "quantile_elf") || !length(fit$obj$env$random) ||
+        isTRUE(fit$quadrature) || !is.null(fit$importance)) {
+    return(NULL)
+  }
+  par <- fit$opt$par
+  np <- length(par)
+  th <- which(names(par) == "theta")
+  # the group sds only, the direction the sawtooth was measured in; each
+  # parameter read costs two re-optimizations
+  sdp <- tryCatch(par_alias_index(fit), error = keep_missing(NULL))
+  sdp <- unique(unname(sdp[startsWith(names(sdp), "sd_")]))
+  if (length(sdp)) th <- intersect(th, sdp)
+  if (!length(th)) return(NULL)
+  lower <- rep_len(bounds$lower %||% -Inf, np)
+  upper <- rep_len(bounds$upper %||% Inf, np)
+  obj <- fit$obj
+  saved <- obj_state_save(obj)
+  on.exit(obj_state_restore(obj, saved))
+  fn <- function(q) {
+    v <- tryCatch(se_quiet(obj$fn(q)), error = function(e) NA_real_)
+    if (is.finite(v)) v else NA_real_
+  }
+  f0 <- fn(par)
+  if (!is.finite(f0)) return(NULL)
+  tol <- control$grad_tol %||% 1e-3
+  acc <- new.env(parent = emptyenv())
+  acc$best <- list(gain = tol)
+  note <- function(g, j, at, line) {
+    if (isTRUE(g > acc$best$gain)) {
+      acc$best <- list(gain = g, j = j, at = at, line = line)
+    }
+  }
+  inbox <- function(j, v) v >= lower[j] && v <= upper[j]
+  teeth <- integer(0)
+  for (j in th) {
+    ks <- sort(c(0, elf_scan_offsets))
+    ks <- ks[vapply(par[j] + ks, function(v) inbox(j, v), NA)]
+    vals <- vapply(ks, function(k) {
+      if (k == 0) return(0)
+      q <- par
+      q[j] <- par[j] + k
+      g <- f0 - fn(q)
+      note(g, j, q[j], "held")
+      g
+    }, 0)
+    # a valley along the line: a point both sides rise above by more than
+    # tol, so the line has more than one local maximum and the sawtooth
+    # is there (a smooth profile with the others held falls away from
+    # its one maximum on both sides)
+    m <- length(vals)
+    if (m >= 3L) {
+      v <- ifelse(is.finite(vals), vals, -Inf)
+      lmax <- cummax(v)
+      rmax <- rev(cummax(rev(v)))
+      dip <- pmin(lmax[-c(m - 1L, m)], rmax[-c(1L, 2L)]) - v[-c(1L, m)]
+      if (any(dip > tol)) teeth <- c(teeth, j)
+    }
+  }
+  if (is.null(acc$best$j) && np > 1L) {
+    for (j in th) {
+      # the near points always (the gate missed fits short by 0.1 to 0.4
+      # there, dev/reviews/aldglobal-short-elfcount.R), the far ones where
+      # the held line has a valley
+      for (k in elf_scan_reopt[abs(elf_scan_reopt) < 1 | j %in% teeth]) {
+        q <- par
+        q[j] <- par[j] + k
+        if (!inbox(j, q[j])) next
+        f <- function(p) {
+          q[-j] <- p
+          v <- fn(q)
+          if (is.finite(v)) v else Inf
+        }
+        gr <- function(p) {
+          q[-j] <- p
+          g <- tryCatch(drop(se_quiet(obj$gr(q)))[-j],
+                        error = function(e) NULL)
+          if (is.null(g) || !all(is.finite(g))) rep(NaN, length(p)) else g
+        }
+        o <- tryCatch(se_quiet(stats::nlminb(par[-j], f, gr,
+                                             lower = lower[-j],
+                                             upper = upper[-j],
+                                             control = list(iter.max = 100))),
+                      error = function(e) NULL)
+        if (!is.null(o)) {
+          q[-j] <- o$par
+          note(f0 - fn(q), j, q[j], "reopt")
+        }
+      }
+    }
+  }
+  best <- acc$best
+  if (is.null(best$j)) return(NULL)
+  lam <- unique(unlist(lapply(fit$spec$responses[fams == "quantile_elf"],
+                              function(r) {
+    tryCatch(environment(r$family[["lpdf"]])[["lam"]],
+             error = function(e) NULL)
+  })))
+  nm <- outer_par_names(fit)[best$j]
+  msg <- paste0(
+    "The Laplace approximation of this quantile_elf() fit is ",
+    format(best$gain, digits = 3), " higher at ", nm, " = ",
+    format(best$at, digits = 4), " than at the estimate (",
+    format(par[[best$j]], digits = 4), "), ",
+    if (best$line == "held") {
+      "with the other parameters held"
+    } else "with the other parameters re-optimized",
+    ", inside the bounds, so the fit stopped on a local maximum of it ",
+    "and has code 1. At ",
+    if (length(lam) == 1L) {
+      paste0("smoothing = ", format(lam), " ")
+    } else "a small smoothing ", "the approximation is a sawtooth in ",
+    "the group sd: the curvature of the log density is a spike at ",
+    "each data point, so the log determinant jumps as a group's ",
+    "mode crosses one. Its highest point need not be the integrated ",
+    "likelihood's either. Use smoothing = 1, or quadrature = TRUE ",
+    "(see ?quantile_elf, \"Group-level terms\")")
+  list(message = msg, gain = best$gain, at = best$at, par = nm)
+}
+
+#' The fit's `opt` with the sawtooth scan's verdict: `elf_scan` (the
+#' scan's result and the optimizer's own `code`) and code 1 where the
+#' optimizer gave 0, as an asym_laplace() fit not proved the highest
+#' maximum has. Unchanged where the scan finds nothing higher.
+#'
+#' @noRd
+elf_sawtooth_mark <- function(fit, control, bounds) {
+  opt <- fit$opt
+  sc <- tryCatch(elf_laplace_scan(fit, control, bounds),
+                 error = keep_missing(NULL))
+  if (is.null(sc)) return(opt)
+  sc$code <- as.integer(opt$convergence)
+  opt$elf_scan <- sc
+  if (identical(sc$code, 0L)) opt$convergence <- 1L
+  opt
+}
+
+#' The sawtooth scan for a fit frm() returns that did not get it: a
+#' nonlinear model's sign probe or pole escape returns a refit, which ran
+#' unannounced (a quantile_elf() model with `a ~ 1 + (1 | g)` and a body
+#' `a + exp(lb) * x` came back from the sign probe unscanned,
+#' dev/aldglobal-nlscan.R). The warning is raised here, as the fit's own
+#' was not.
+#'
+#' @noRd
+elf_scan_late <- function(fit, control) {
+  if (!inherits(fit, "frmtmb_fit") || is.null(fit$opt) ||
+        !is.environment(fit$cache) || isTRUE(fit$cache$elf_scanned) ||
+        !is.null(fit$importance) || isTRUE(fit$quadrature)) {
+    return(fit)
+  }
+  fit$cache$elf_scanned <- TRUE
+  opt <- elf_sawtooth_mark(fit, control, fit$cache$bounds)
+  if (!is.null(opt$elf_scan)) {
+    fit$opt <- opt
+    frm_warning(opt$elf_scan$message, call. = FALSE,
+                class = "frmtmb_laplace_sawtooth")
+  }
+  fit
 }

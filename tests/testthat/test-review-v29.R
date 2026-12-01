@@ -573,8 +573,8 @@ test_that("blocks sharing a grouping factor are all reported, not the first twic
   re <- ranef(fit)
   expect_length(re, 1L)
   expect_identical(names(re), "g")
-  expect_identical(colnames(re$g), c("Intercept", "sigma_Intercept"))
-  expect_false(isTRUE(all.equal(unname(re$g[, 1]), unname(re$g[, 2]))))
+  expect_identical(dimnames(re$g)[[3]], c("Intercept", "sigma_Intercept"))
+  expect_false(isTRUE(all.equal(unname(re$g[, 1, 1]), unname(re$g[, 1, 2]))))
   expect_equal(nrow(as.data.frame(re)), 2L * ng)
 
   # confint_varcorr() reports both blocks as well

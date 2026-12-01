@@ -1,6 +1,6 @@
 Package: frmtmb
 Title: Formula-Based Regression Models via 'RTMB'
-Version: 0.84.0
+Version: 0.85.0
 Authors@R:
     person("Alex", "Forrence", email = "alex.forrence@gmail.com",
            role = c("aut", "cre"),
@@ -52,7 +52,7 @@ Suggests:
     GLMMadaptive,
     ggplot2,
     glmmTMB,
-    gratia,
+    gratia (>= 0.12.1),
     insight,
     knitr,
     lme4,

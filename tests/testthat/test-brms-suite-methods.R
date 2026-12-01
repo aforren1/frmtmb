@@ -997,23 +997,15 @@ test_that("ranef has reasonable outputs", {
   brms_setup("brmsfit-methods:810",
     ranef1 <- SM(ranef(fit1))
   )
-  brms_port("brmsfit-methods:811", "divergence",
-    paste0(
-      "ranef() returns the conditional modes, levels x ",
-      "coefficients, without brms's Est.Error and quantile layer; ",
-      "ranef(condVar =) is the recorded fit-side analog ",
-      "(dev/brms-api-diff.md (b))"),
+  brms_port("brmsfit-methods:811", "pass",
+    "",
     expect_equal(dim(ranef1$visit), c(nvisits, 4, 2))
   )
   brms_setup("brmsfit-methods:813",
     ranef1 <- SM(ranef(fit1, pars = "Trt1"))
   )
-  brms_port("brmsfit-methods:814", "divergence",
-    paste0(
-      "ranef(pars = 'Trt1') answers now and keeps the Trt1 column ",
-      "of visit; the value is levels x coefficients, the policy of ",
-      "brmsfit-methods:811 (dev/brms-api-diff.md (b)), so ",
-      "dimnames() has no third element to read"),
+  brms_port("brmsfit-methods:814", "pass",
+    "",
     expect_equal(dimnames(ranef1$visit)[[3]], "Trt1")
   )
   brms_setup("brmsfit-methods:816",

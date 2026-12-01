@@ -427,30 +427,6 @@ car_center_jacobian <- function(a) {
   list(i = ii, j = jj, x = xx)
 }
 
-#' Conditional SDs of the esicar FIELD, from the variances of `b` that
-#' `sdreport()` returns. `ranef()` displays `P b`, so it has to report
-#' `diag(P V P')` rather than `diag(V)`.
-#'
-#' In closed form rather than by materializing `V`. The block precision
-#' `tau L + P0` is block diagonal on the orthogonal split
-#' `b = f + sum_j m_j s_j`, and `m` enters neither the data term nor any
-#' cross term, so `V = cov(f) + sum_j con_sd^2 s_j s_j'` with the two
-#' terms orthogonal, `P` annihilates the second exactly, and
-#'
-#'     diag(P V P') = diag(V) - con_sd^2
-#'
-#' at every level of every component. `n_j` does not enter, because
-#' `var(m_j)` is `con_sd^2` whatever the component's size, so a
-#' singleton lands on exactly zero, which is the variance its
-#' identically-zero field must have. `pmax()` is there for that case
-#' only: the subtraction is exact to rounding, and the singleton's
-#' difference can land a few ulp below zero.
-#'
-#' @noRd
-car_center_condsd <- function(v, a) {
-  sqrt(pmax(v - a[["con_sd"]]^2, 0))
-}
-
 #' The esicar block precision at a theta, `tau L + P0`. Unlike icar's
 #' `tau K` the rank-c term does NOT ride on tau: that is what makes the
 #' inert component means tau-free and the marginal likelihood the
@@ -551,8 +527,7 @@ car_slots <- list(
   levels_coupled = TRUE,
   expand = list(
     apply = function(b, blk) car_center(b, blk[["aux"]]),
-    jacobian = function(blk) car_center_jacobian(blk[["aux"]]),
-    condsd = function(v, blk) car_center_condsd(v, blk[["aux"]])
+    jacobian = function(blk) car_center_jacobian(blk[["aux"]])
   ),
   term = list(
     args = c("M", "gr", "type", "con_sd"),

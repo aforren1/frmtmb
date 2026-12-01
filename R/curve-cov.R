@@ -559,12 +559,18 @@ curve_is_nl <- function(fit, dpar, resp) {
 #' Draw the curve's own deviation process, standardize it by `div`, take
 #' the largest absolute value over the grid, and report the `level`
 #' quantile. `div` is a separate argument rather than `sqrt(diag(S))`
-#' because the critical value is comparable between two packages only
-#' when the divisor is: gratia standardizes a smooth-only deviation by
-#' the FULL predictor's standard error, and the critical value that
-#' comes back is 8 percent smaller than the self-standardized one on the
-#' same fit. The BAND is right either way, because the same divisor
-#' calibrates it and scales it.
+#' because it is the standard error the band is then scaled by, which
+#' `curve_se()` forms with its own clamps and its NaN and NA rows: the
+#' critical value must be calibrated against exactly that divisor.
+#' gratia 0.12.1 divides each draw by its own standard error too. For a
+#' centered smooth it draws the smooth plus the uncertainty in the
+#' overall mean, the other columns of the smooth's own linear predictor
+#' at their column means; for a smooth with no centering constraint
+#' (`s(x, by = w)`, numeric `w`) it draws the smooth alone. On a fit of
+#' an intercept and one centered smooth that is the whole predictor.
+#' gratia 0.11.2 and earlier divided the smooth-only deviation by the
+#' standard error of the smooth plus the mean term, which gives a
+#' smaller critical value (test-curve-gratia.R).
 #'
 #' @section A divisor of exactly zero:
 #' A grid point whose standard error is exactly zero has a

@@ -8,7 +8,7 @@
   "codeRepository": "https://github.com/aforren1/frmtmb",
   "issueTracker": "https://github.com/aforren1/frmtmb/issues",
   "license": "https://spdx.org/licenses/GPL-2.0",
-  "version": "0.84.0",
+  "version": "0.85.0",
   "programmingLanguage": {
     "@type": "ComputerLanguage",
     "name": "R",
@@ -207,6 +207,7 @@
       "@type": "SoftwareApplication",
       "identifier": "gratia",
       "name": "gratia",
+      "version": ">= 0.12.1",
       "provider": {
         "@id": "https://cran.r-project.org",
         "@type": "Organization",
@@ -688,7 +689,7 @@
     },
     "SystemRequirements": null
   },
-  "fileSize": "13134.691KB",
+  "fileSize": "13591.669KB",
   "citation": [
     {
       "@type": "SoftwareSourceCode",
@@ -702,7 +703,7 @@
       ],
       "name": "frmtmb: Formula-Based Regression Models via RTMB",
       "url": "https://github.com/aforren1/frmtmb",
-      "description": "R package version 0.84.0"
+      "description": "R package version 0.85.0"
     }
   ],
   "releaseNotes": "https://github.com/aforren1/frmtmb/blob/main/NEWS.md",

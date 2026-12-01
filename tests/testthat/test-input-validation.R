@@ -39,7 +39,7 @@ test_that("flags must be TRUE or FALSE, refused by name", {
   expect_error(frm_linpred(cs$fit, se.fit = "yes"), "`se.fit` must be TRUE")
   expect_error(frm_linpred(cs$fit, allow_new_levels = NA),
                "`allow_new_levels` must be TRUE")
-  expect_error(ranef(cs$fit, condVar = 1), "`condVar` must be TRUE")
+  expect_error(ranef(cs$fit, summary = 1), "`summary` must be TRUE")
   expect_error(diagnose(cs$fit, quiet = "sh"), "`quiet` must be TRUE")
   expect_error(set_rescor("no"), "must be TRUE")
 })

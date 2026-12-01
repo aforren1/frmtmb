@@ -39,7 +39,7 @@ test_that("the default step size is per order and scales with the range", {
   expect_gt(attr(b, "eps"), attr(a, "eps"))
 })
 
-test_that("the step size that gratia fixes at 1e-7 would ruin order 2 here", {
+test_that("gratia's old fixed step of 1e-7 would ruin order 2 here", {
   o <- sp_bell_fit()
   g <- data.frame(t = seq(0.1, 0.9, length.out = 11))
   good <- frm_curve_deriv(o$fit, var = "t", order = 2, newdata = g,
@@ -53,7 +53,7 @@ test_that("the step size that gratia fixes at 1e-7 would ruin order 2 here", {
   # thousands of times noisier than the measured one, whose own
   # numerical error is read off by halving it. That is why the same
   # step size is merely untidy on this curve, whose second derivative
-  # spans 360, and ruinous on a flatter one: test-gratia.R measures 1.76
+  # spans 360, and ruinous on a flatter one: test-curve-gratia.R measures 1.76
   # on a curve whose second derivative is of order 5, 35 percent.
   truth2 <- 60 * (1 - 6 * g$t + 6 * g$t^2)
   expect_lt(max(abs(good$.estimate - truth2)), 40)

@@ -255,7 +255,7 @@ time, over quantities pulled back through the public accessors, and
 compare.
 
 ```{r reference}
-u <- ranef(fit)[[1]]
+u <- ranef(fit)[[1]][, "Estimate", ]
 sid <- match(as.character(dd$id), rownames(u))
 xa <- model.matrix(~ condition, dd)
 alpha <- plogis(as.vector(xa %*% unname(fixef_by_dpar(fit)$alpha)) + u[sid, 1])

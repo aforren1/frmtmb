@@ -48,6 +48,7 @@ get_joint_cov <- function(fit, dense = TRUE) {
   limit_range <- NULL
   root <- NULL
   Vrest <- NULL
+  rep <- NULL
   if (is.null(Q)) {
     # a parameter without a standard error is NaN in cov.fixed, which a
     # product would spread to every prediction; the finite covariance
@@ -80,7 +81,7 @@ get_joint_cov <- function(fit, dense = TRUE) {
       # same degradation vcov() uses: a singular joint precision gives
       # NaN standard errors and one warning naming diagnose(), not a raw
       # LAPACK message from deep inside predict()
-      jw <- joint_cov_whole(fit, Q)
+      jw <- joint_cov_inverse(fit, Q)
       V <- as.matrix(jw$V)
       root <- jw$root
     }
@@ -94,7 +95,8 @@ get_joint_cov <- function(fit, dense = TRUE) {
   cache$Vjoint <- list(V = V, names = rn, null = null, flat = flat,
                        units = units, lost_pos = lost_pos[!is.na(lost_pos)],
                        root = root, Vrest = Vrest, lost_why = lost_why,
-                       limit_range = limit_range)
+                       limit_range = limit_range,
+                       repaired = !is.null(rep))
   cache$Vjoint
 }
 
@@ -190,6 +192,11 @@ joint_cov_repair <- function(fit, Q, sdr) {
   # ill-conditioned design, as a prediction would
   Lf <- sdr$cov_fixed_root
   if (!is.null(Lf) && nrow(Lf) != length(f)) Lf <- NULL
+  # the curvature the objective measures along a lost direction, which
+  # the held covariance leaves out (joint_cov_marginal())
+  mg <- joint_cov_marginal(fit, sdr, Vf, Lf)
+  Vf <- mg$Vf
+  Lf <- mg$Lf
   JL <- if (!is.null(Lf)) J %*% Lf
   JV <- if (is.null(Lf)) J %*% Vf else tcrossprod(JL, Lf)
   V <- matrix(0, p, p, dimnames = list(rownames(Q), rownames(Q)))
@@ -197,7 +204,9 @@ joint_cov_repair <- function(fit, Q, sdr) {
   V[r, f] <- JV
   V[f, r] <- t(JV)
   V[f, f] <- Vf
-  meta <- joint_cov_repair_meta(fit, sdr, p, r, f)
+  jb <- which(rownames(Q) == "beta")
+  meta <- joint_cov_repair_meta(fit, sdr, p, r, f,
+                                Jb = J[match(jb, r), , drop = FALSE], jb = jb)
   # the factor of the covariance (se_reparam_cov()) carried into the
   # group effects as the propagated part is: V = Vrest + root root'
   root <- NULL
@@ -332,8 +341,14 @@ joint_cov_white_inner <- function(fit, sdr, r, f) {
 #' directions, the flat subspace's scaling, the optimizer's units and the
 #' lost parameters. The sparse route (jcs_joint_cov()) reads the same.
 #'
+#' Under REML or `profile = TRUE` the coefficients are inner, and a lost
+#' direction of the outer parameters moves their mode by `J = -Qrr^-1 Qrf`:
+#' `Jb`, the rows of `J` at the coefficients' joint positions `jb`, in
+#' natural coordinates, lifts it there (joint_cov_lift()).
+#'
 #' @noRd
-joint_cov_repair_meta <- function(fit, sdr, p, r, f) {
+joint_cov_repair_meta <- function(fit, sdr, p, r, f, Jb = NULL,
+                                  jb = integer(0)) {
   null <- NULL
   if (NCOL(sdr$se_null)) {
     null <- matrix(0, p, NCOL(sdr$se_null))
@@ -357,10 +372,161 @@ joint_cov_repair_meta <- function(fit, sdr, p, r, f) {
       flat$dscale <- ds
     }
   }
+  lift <- joint_cov_lift(fit, sdr, null, flat, units, Jb, jb)
+  null <- lift$null
+  flat <- lift$flat
+  units <- lift$units
   list(null = null, flat = flat, units = units,
        lost_pos = f[match(names(sdr$se_lost), outer_par_names(fit))],
        lost_why = se_lost_why(fit, sdr),
        limit_range = jc_limit_range_at(se_limit_ranges_of(fit, sdr), f))
+}
+
+#' The lost directions of a REML or `profile = TRUE` fit lifted into the
+#' coefficients: `null[jb, ] = Jb null[f, ]`, the move of the
+#' coefficients' mode along each direction, so that a coefficient, or a
+#' prediction, that the direction moves is asked about it (jc_nonest()).
+#' Held at the outer positions alone, the direction left every
+#' coefficient its conditional variance: on a cumulative REML fit of
+#' x..x^7 with `(1 | g)` whose first threshold was lost, summary() and
+#' vcov() gave x1 a standard error of 3256 where the marginal one is
+#' 134940, 6 to 41 times too small, with no warning (review of lane
+#' cumse, F1). The coefficients are measured in the unit-diagonal metric
+#' of the joint precision, as the outer parameters are in that of their
+#' Hessian. The group effects keep their rows: they are held at their
+#' modes, as on an ML fit. `list(null, flat, units)`, unchanged where
+#' there is nothing to lift.
+#'
+#' @noRd
+joint_cov_lift <- function(fit, sdr, null, flat, units, Jb, jb) {
+  keep <- list(null = null, flat = flat, units = units)
+  if (!needs_jp(fit) || !NCOL(null) || !length(jb) || is.null(Jb) ||
+        nrow(Jb) != length(jb) || !all(is.finite(Jb))) {
+    return(keep)
+  }
+  N <- Jb %*% sdr$se_null
+  # a variance component at its boundary is held there, as the boundary
+  # message says and as an ML fit holds it, with the coefficients
+  # conditional on it: lifted, a correlation at +1 took every
+  # coefficient of a gaussian `(1 + x1 | g)` fit, whose ML fit keeps them
+  bnd <- se_null_boundary(fit, sdr)
+  if (length(bnd) == NCOL(N)) N[, bnd] <- 0
+  if (!any(N != 0)) return(keep)
+  Qn <- sdr$jointPrecision
+  sb <- sqrt(abs(as.numeric(Matrix::diag(Qn))[jb]))
+  if (length(sb) != length(jb) || !all(is.finite(sb) & sb > 0)) {
+    return(keep)
+  }
+  null[jb, ] <- N
+  units[jb] <- 1 / sb
+  if (!is.null(flat)) {
+    flat$scale[jb] <- sb
+    if (length(flat$dscale)) flat$dscale[jb] <- sb
+  }
+  list(null = null, flat = flat, units = units)
+}
+
+#' The repaired outer covariance `Vf` (and its factor `Lf`, where there is
+#' one) of a REML or `profile = TRUE` fit with the variance the objective
+#' measures along its lost directions put back: `list(Vf, Lf)`, unchanged
+#' where no direction is confirmed.
+#'
+#' A lost direction `u` (a column of `sdr$se_null`) is confirmed where the
+#' objective's second differences along it are quadratic and positive
+#' (se_obj_curv(), as se_span_remeasure() takes it); a flat one, such as
+#' an sd at 0, is not. On the confirmed columns `U` the fit's outer
+#' Hessian `H` (`fit$cache$hessian_fixed`) takes `W = H U` measured by
+#' central differences of the gradient at the steps the curvature took,
+#' and `Vf` is its inverse. The fit-time Hessian reads the curvature of
+#' such a direction as noise (-1.7e-8 on the degree-7 cumulative fit below
+#' at seed 8, where the reference has 2.0e-9), and its cross terms with
+#' the direction, which carry the direction's covariance with the other
+#' parameters, were 0.2 to 43 percent off the reference's
+#' (dev/cumse-f2hess.R). Without `H` or `W`, `U B^-1 U'` is added to
+#' `Vf`, with `B` the curvature on the span of `U` (pairs by the sums of
+#' columns).
+#'
+#' Held at its estimate, such a direction took a share of the variance of
+#' predictions the lift calls estimable: on the cumulative REML fit of
+#' x..x^7 whose first threshold the check lost, the objective's curvature
+#' along it is 1.3069e-9, the reference's eigenvalue 1.310e-9, and the
+#' held fitted() SEs were 0.79 to 1.00 of the marginal ones over eight
+#' seeds (dev/cumse-f2curv.R, dev/cumse-f2check.R). Put back, an
+#' estimable prediction reads the marginal covariance; a coefficient or
+#' a prediction that the direction moves keeps NaN (joint_cov_lift()).
+#'
+#' @noRd
+joint_cov_marginal <- function(fit, sdr, Vf, Lf = NULL) {
+  keep <- list(Vf = Vf, Lf = Lf)
+  U <- sdr$se_null
+  p <- fit$opt$par
+  if (!needs_jp(fit) || !NCOL(U) || nrow(U) != length(p) ||
+        nrow(Vf) != length(p)) {
+    return(keep)
+  }
+  obj <- fit$obj
+  saved <- obj_state_save(obj)
+  on.exit(obj_state_restore(obj, saved), add = TRUE)
+  cl <- lapply(seq_len(NCOL(U)), function(i) se_obj_curv(fit, p, U[, i]))
+  cu <- vapply(cl, as.numeric, 0)
+  st <- vapply(cl, function(x) attr(x, "step") %||% NA_real_, 0)
+  ok <- which(is.finite(cu) & cu > 0 & is.finite(st))
+  if (!length(ok) || length(ok) > se_span_max) return(keep)
+  U <- U[, ok, drop = FALSE]
+  m <- length(ok)
+  B <- diag(cu[ok], m)
+  for (i in seq_len(m)) for (j in seq_len(m)) {
+    if (i >= j) next
+    cij <- se_obj_curv(fit, p, (U[, i] + U[, j]) / sqrt(2))
+    if (!is.finite(cij) || !(cij > 0)) return(keep)
+    B[i, j] <- B[j, i] <- (2 * cij - B[i, i] - B[j, j]) / 2
+  }
+  Bi <- tryCatch(solve(B), error = function(e) NULL)
+  Li <- if (!is.null(Bi) && all(is.finite(Bi))) {
+    tryCatch(t(chol((Bi + t(Bi)) / 2)), error = function(e) NULL)
+  }
+  if (is.null(Li)) return(keep)
+  H <- if (is.environment(fit$cache)) fit$cache$hessian_fixed$H
+  # H U by central differences of the gradient at the steps the
+  # curvature took, where the objective is quadratic along U: the
+  # Hessian's own cross terms with the lost threshold were 19 to 43
+  # percent off at seed 1 (dev/cumse-f2hess.R), and fitted() was 1.4e-2
+  # off on one OpenBLAS draw that way (dev/cumse-f2path.R)
+  gr <- function(x) {
+    tryCatch(se_quiet(as.numeric(obj$gr(x))), error = function(e) NULL)
+  }
+  W <- matrix(NA_real_, length(p), m)
+  for (i in seq_len(m)) {
+    s <- st[ok[i]]
+    gp <- gr(p + s * U[, i])
+    gm <- gr(p - s * U[, i])
+    if (length(gp) == length(p) && length(gm) == length(p)) {
+      W[, i] <- (gp - gm) / (2 * s)
+    }
+  }
+  if (is.matrix(H) && all(dim(H) == length(p)) && all(is.finite(H)) &&
+        all(is.finite(W))) {
+    # H2 U = W on the span of U and H elsewhere, with Uc the dual basis
+    # of U and Pu = Uc U' the projector onto it
+    Uc <- tryCatch(U %*% solve(crossprod(U)), error = function(e) NULL)
+    if (!is.null(Uc)) {
+      Bw <- crossprod(U, W)
+      Bw <- (Bw + t(Bw)) / 2
+      Iq <- diag(length(p)) - tcrossprod(Uc, U)
+      H2 <- crossprod(Iq, H %*% Iq) + W %*% t(Uc) + Uc %*% t(W) -
+        Uc %*% Bw %*% t(Uc)
+      H2 <- (H2 + t(H2)) / 2
+      R <- tryCatch(chol(H2), error = function(e) NULL)
+      if (!is.null(R)) {
+        Ri <- backsolve(R, diag(nrow(R)))
+        Vm <- tcrossprod(Ri)
+        dimnames(Vm) <- dimnames(Vf)
+        return(list(Vf = Vm, Lf = if (!is.null(Lf)) Ri))
+      }
+    }
+  }
+  F <- unname(U %*% Li)
+  list(Vf = Vf + tcrossprod(F), Lf = if (!is.null(Lf)) cbind(Lf, F))
 }
 
 #' se_limit_ranges()'s entries with their outer positions moved to the
@@ -374,6 +540,48 @@ jc_limit_range_at <- function(lr, f) {
   })
 }
 
+#' Which coefficients at joint positions `jb` of a REML or `profile =
+#' TRUE` fit a lost direction moves (jc_nonest() of each coefficient
+#' alone, against the lifted directions of joint_cov_lift()): their
+#' standard errors are NaN in vcov(), summary(), fixef() and
+#' hypothesis(), as an ML fit's coefficient on a lost direction is.
+#'
+#' @noRd
+jc_coef_lost <- function(jc, jb) {
+  if (is.null(jc) || !length(jb) ||
+        (!NCOL(jc$null) && !length(jc$lost_pos))) {
+    return(rep(FALSE, length(jb)))
+  }
+  as.vector(jc_nonest(jc, diag(1, length(jb)), jb))
+}
+
+#' A get_joint_cov() entry restricted to the joint positions `pos`, which
+#' become positions `seq_along(pos)`, with `V` the covariance over them,
+#' for a reader of a block that asks jc_nonest() over the block's own
+#' positions (fit_draw_space(), hyp_par_cov() under REML). `boundary`
+#' marks the null columns se_null_boundary() names.
+#'
+#' @noRd
+jc_at <- function(jc, pos, V, boundary = NULL) {
+  null <- jc$null
+  if (NCOL(null)) {
+    lim <- attr(null, "limit")
+    null <- null[pos, , drop = FALSE]
+    if (length(lim) == NCOL(null)) attr(null, "limit") <- lim
+  }
+  flat <- jc$flat
+  if (!is.null(flat)) {
+    flat$scale <- flat$scale[pos]
+    if (length(flat$dscale)) flat$dscale <- flat$dscale[pos]
+  }
+  lp <- match(jc$lost_pos, pos)
+  why <- jc$lost_why
+  list(V = V, null = null, flat = flat, units = jc$units[pos],
+       lost_pos = lp[!is.na(lp)],
+       lost_why = if (length(why) == length(lp)) why[!is.na(lp)],
+       boundary = boundary)
+}
+
 #' The joint precision of every estimated parameter, fixed and random,
 #' or `NULL` when the objective has no inner parameters. Memoized in
 #' `fit$cache`: `get_joint_cov()` inverts it, and `predict()` draws the
@@ -381,11 +589,22 @@ jc_limit_range_at <- function(lr, f) {
 #'
 #' @noRd
 joint_precision <- function(fit) {
+  # a fit whose joint precision could not be taken in centered
+  # coordinates says so to every reader of it (joint_lossy_warn())
+  # (the centered joint precision is taken here, at its first reader,
+  # sdr_joint_of())
+  sdr <- sdr_joint_of(fit)
+  if (isTRUE(sdr$joint_lossy)) joint_lossy_warn(fit)
   # the stored sdreport's own matrix wins whenever it has one, so a
   # caller that replaces the sdreport is read, not a copy from before;
   # only the separate joint-precision sdreport an ML fit needs is kept
-  Q <- sdr_of(fit)$jointPrecision
-  if (!is.null(Q)) return(Q)
+  Q <- sdr$jointPrecision
+  if (!is.null(Q)) {
+    # one taken on the centered tape and inverted by a reader in the
+    # user's coordinates is measured there (joint_reader_check())
+    joint_reader_check(fit, sdr, Q)
+    return(Q)
+  }
   cache <- fit$cache
   if (!is.null(cache$Qjoint)) return(cache$Qjoint)
   if (!is.null(sdr_of(fit)$par.random) && length(sdr_of(fit)$par.random)) {
@@ -1715,23 +1934,6 @@ sm_delta_cols <- function(object, A, coef_pos, Zc, bk, b_pos, th_pos, rrj,
   list(A = A, coef_pos = coef_pos)
 }
 
-#' The conditional standard deviation of an exact `gp()`'s field at its
-#' positions, for `ranef()`: the joint covariance read through
-#' `d cvec / d (z, theta)`, since `b` is z.
-#'
-#' @noRd
-gp_field_condsd <- function(fit, bk) {
-  jc <- get_joint_cov(fit)
-  n <- length(bk[["c_idx"]])
-  rrj <- rr_jacobians(fit)
-  upd <- sm_delta_cols(fit, matrix(0, n, 0L), integer(0), diag(n), bk,
-                       which(jc$names == "b"), which(jc$names == "theta"),
-                       rrj)
-  lb <- lp_basis_out(fit, jc, numeric(n), as.matrix(upd$A), upd$coef_pos,
-                     numeric(n), rep(FALSE, n))
-  sqrt(pmax(lb_rowvar(lb), 0))
-}
-
 #' @rdname frmtmb-extension-api
 #' @export
 single_response <- function(fit, what) {
@@ -2782,7 +2984,7 @@ frm_linpred <- function(object, newdata = NULL,
       se <- sqrt(pmax(lb_rowvar(lb), 0) + lb$extra_var)
       if (any(lb$nonest)) se[lb$nonest] <- NA_real_
       se[lb$se_nonest] <- NaN
-      se_pred_warn(lb$se_nonest)
+      se_pred_warn(lb$se_nonest, fit = object)
       if (type == "response") se <- se * abs(lk$mu_eta(eta))
       if (is.null(newdata)) {
         out <- napred(object, out)
@@ -2869,7 +3071,7 @@ frm_linpred <- function(object, newdata = NULL,
   if (any(ed[["nonest"]])) se_eta[ed[["nonest"]]] <- NA_real_
   # nor is a variance along a direction the Hessian lost
   se_eta[lb$se_nonest] <- NaN
-  se_pred_warn(lb$se_nonest)
+  se_pred_warn(lb$se_nonest, fit = object)
 
   out <- if (!is.null(hook)) {
     # the delta method through the reporting transform, with respect to
@@ -3031,7 +3233,7 @@ linpred_layers <- function(object, rspec, layers, newdata, re_formula, use_re,
   se <- sqrt(pmax(lb_rowvar(lb), 0) + lb$extra_var)
   if (any(lb$nonest)) se[lb$nonest] <- NA_real_
   se[lb$se_nonest] <- NaN
-  se_pred_warn(lb$se_nonest)
+  se_pred_warn(lb$se_nonest, fit = object)
   se <- matrix(se, length(se) / ncol(fit), ncol(fit))
   # an NA-dropped row of the data has no value, as in the fitted matrix
   if (is.null(newdata)) se <- napred(object, se)
@@ -4019,7 +4221,7 @@ predict_mean_se <- function(object, rspec, newdata, use_re,
   }))
   if (any(nonest)) se_m[nonest] <- NA_real_
   se_m[lost_dir] <- NaN
-  se_pred_warn(lost_dir)
+  se_pred_warn(lost_dir, fit = object)
   out <- list(fit = m, se.fit = se_m)
   if (is.null(newdata)) {
     out$fit <- napred(object, out$fit)
@@ -4924,7 +5126,8 @@ fitted_point_se <- function(object, newdata, re_formula, scale, resp, dpar,
       allow_new_levels = allow_new_levels, se.fit = TRUE)$se.fit,
       warning = function(w) {
         if (!inherits(w, c("frmtmb_modes_conditional_se",
-                           "frmtmb_se_lost_prediction"))) {
+                           "frmtmb_se_lost_prediction",
+                           "frmtmb_joint_lossy"))) {
           invokeRestart("muffleWarning")
         }
       }),
@@ -4932,9 +5135,10 @@ fitted_point_se <- function(object, newdata, re_formula, scale, resp, dpar,
     if (!is.null(cf)) return(sqrt((as.numeric(cf) * mm$slope)^2 + mm$var))
   }
   # fitted_point() has already raised this call's warnings, so they are
-  # muffled here, except the one only the standard error can raise: a
+  # muffled here, except those only the standard error can raise: a
   # quadrature fit's Est.Error without the group-effect term, which the
-  # finite-difference route above and predict() both say out loud
+  # finite-difference route above and predict() both say out loud, and a
+  # joint covariance read in a far-out slope column's units
   p <- tryCatch(withCallingHandlers(
     frm_linpred(object, newdata = newdata,
                 type = if (scale == "response") "response" else "link",
@@ -4942,7 +5146,8 @@ fitted_point_se <- function(object, newdata, re_formula, scale, resp, dpar,
                 allow_new_levels = allow_new_levels, se.fit = TRUE),
     warning = function(w) {
       if (!inherits(w, c("frmtmb_modes_conditional_se",
-                         "frmtmb_se_lost_prediction"))) {
+                         "frmtmb_se_lost_prediction",
+                         "frmtmb_joint_lossy"))) {
         invokeRestart("muffleWarning")
       }
     }),
@@ -5636,7 +5841,7 @@ ord_prob_se <- function(object, rspec, lp, ed, newdata, use_re,
     SE[lost_k, k] <- NaN
     lost_dir <- if (k == 1L) lost_k else lost_dir | lost_k
   }
-  if (nq) se_pred_warn(lost_dir)
+  if (nq) se_pred_warn(lost_dir, fit = object)
   nonest <- ed[["nonest"]]
   for (m in more) nonest <- nonest | m$ed[["nonest"]]
   if (any(nonest)) {
@@ -7915,8 +8120,19 @@ lb_rowvar <- function(lb) {
   if (!is.null(lb$V_sparse)) {
     return(jcs_rowvar(lb$V_sparse, lb$A, lb$coef_pos))
   }
-  if (is.null(lb$V_root)) return(rowSums((lb$A %*% lb$V) * lb$A))
-  rowSums((lb$A %*% lb$V_root)^2) + rowSums((lb$A %*% lb$V_rest) * lb$A)
+  # a row of a mixed fit loads its own group's effects alone, so the
+  # products are taken sparse; dense, the first fitted() at 6000 rows and
+  # 400 groups spent 3.7 of its 6.8 s in them, twice over where a factor
+  # carried a V_rest of zeros (dev/slopecenter-prof4.R)
+  A <- lb$A
+  if (is.matrix(A) && length(A) > 1e5 && mean(A != 0) < 0.1) {
+    A <- Matrix::Matrix(A, sparse = TRUE)
+  }
+  quad <- function(V) rowSums(as.matrix(A %*% V) * lb$A)
+  if (is.null(lb$V_root)) return(quad(lb$V))
+  out <- rowSums(as.matrix(A %*% lb$V_root)^2)
+  if (any(lb$V_rest != 0)) out <- out + quad(lb$V_rest)
+  out
 }
 
 #' Which component of the parameter list each row of the joint

@@ -284,7 +284,7 @@ test_that("a centre with no events and a falling slope warns", {
   # the premise, measured rather than assumed: those five centres did
   # land below zero, and the population slope did not
   g1 <- unname(frmtmb::fixef_by_dpar(fit)$gamma1[["(Intercept)"]])
-  slope <- g1 + frmtmb::ranef(fit)[["centre"]][, 1L]
+  slope <- g1 + frmtmb::ranef(fit)[["centre"]][, "Estimate", 1L]
   expect_equal(unname(which(slope <= 0)), 1:5)
   expect_gt(g1, 0)
   # the fit end says so, which 0.7.0 did not
