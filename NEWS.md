@@ -1,3 +1,71 @@
+# frmtmb (development version)
+
+## Convergence and standard errors
+
+* `quadrature = TRUE`: a fit whose estimate no Gauss-Kronrod rule can be
+  taped at now warns (class `frmtmb_quad_unanchored`). The rule's
+  calibration takes differences with a step of 1, and a skew normal
+  whose `alpha` ran off past about 1e5 puts a wall in the integrand at
+  each row that the step crosses, so the rule is not finite there. The
+  log-likelihood such a fit reports is that of a rule anchored at
+  another point. On three skew normals with `(1 | g)` started at
+  `alpha = 0`, it read 0.27 to 0.55 above the exact marginal
+  log-likelihood, and 23 of 42 of those fits gave no warning.
+
+* BREAKING: `quadrature = TRUE`: the restarts off a family's stationary
+  point (the skew normal's `alpha = 0`) are ranked by a rule taped at
+  each restart's end, not by the rule anchored at the stationary point,
+  which reads a far end wrong. A restart that runs on to where no rule
+  can be taped is ranked, and kept, at the point of its run that a rule
+  taped there reads highest, with the other parameters re-optimized
+  while the parameter that ran off is held a little way back from
+  where the rule stops. A restart that ends where a rule tapes but
+  reads no higher than the stationary point is ranked the same way, at
+  the best of the points of its run scanned back from its end: a rule
+  taped far out can misread the likelihood by 80 or more, and such fits
+  stopped on `alpha = 0`, 3.5 to 4.7 below a reachable value. The fit
+  reports a value read at its estimate, and it warns (class
+  `frmtmb_quad_runoff`) that the log-likelihood can rise beyond that
+  point. Among the rules taped from different starting points, one
+  whose end a rule can be taped at is now kept over one whose end none
+  can. On the three skew normals above (189 fits), all now end where a
+  rule tapes, every fit warns, and the value is within 1e-3 of the
+  exact one on 179 and within 0.023 on all. Two of the three have no
+  finite maximum in `alpha` (the supremum is the half-normal limit),
+  and their fits end within 0.005 of it (median 4e-4).
+  `stationary_escape` on the optimizer result also counts the restarts
+  ranked this way (`pulled`, and `rescanned` for ends a rule misread)
+  and whether the kept one was (`kept_pulled`). Such a fit tapes many
+  more rules: a median of 28 s against 2.4 s.
+
+* `quadrature = TRUE` with a group-level term in the `mu` of
+  `asym_laplace()` or `zero_inflated_asym_laplace()`: the error when the
+  rule breaks down now has class `frmtmb_quad_kinked` and names the
+  cause. The log density is piecewise linear in `mu`, so the integrand
+  has a kink at each row, and the rule is not finite once `mu`'s
+  coefficients move a few hundredths from where it was taped. The error
+  no longer advises `quadrature = FALSE`, which refuses these models,
+  and names `quantile_elf()`.
+
+* `quadrature = TRUE`: the level ranges of a parameter at its limit,
+  which predictions move along, are read on a rule taped at each point
+  they probe, not on the fit's own rule, which is frozen at the
+  estimate.
+
+## Families
+
+* BREAKING: `skew_normal()` reads `log(pnorm(alpha * z))` past
+  `abs(alpha * z) = 1000` from the lower tail's leading terms (to about
+  2e-12) and as 0 above. RTMB's derivative of `pnorm(log.p = TRUE)` is
+  wrong far in the lower tail (1 in place of 1e9 at -1e9) and NaN at
+  points below -3.1e9. A quadrature rule's far nodes reach there when
+  `alpha` runs off, and the NaN made the whole gradient NaN, so the
+  stationary escape's restarts stopped on an error. Inside the range,
+  the density's value and its first two derivatives do not change, to
+  the last bit; a fit with random effects can move at the 1e-13 level
+  through the higher derivatives. An infinite response has log
+  density `-Inf`, as before.
+
 # frmtmb 0.84.0
 
 ## New family

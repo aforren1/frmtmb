@@ -271,7 +271,29 @@ until the rule taped at the estimate is stationary or a round
 changes the log-likelihood by less than the rule can resolve
 (1e-5). A fit still gaining after 10 rounds, such as one whose
 likelihood rises without bound, warns (class
-\code{frmtmb_quad_unsettled}). As under the Laplace approximation, a
+\code{frmtmb_quad_unsettled}). Where no rule can be taped at the
+estimate, the log-likelihood reported is that of a rule anchored at
+another point, and the fit warns (class \code{frmtmb_quad_unanchored}):
+a skew normal whose \code{alpha} runs off past about 1e5 puts a wall in
+the integrand at each row, which the rule's calibration cannot
+resolve, and such values read 0.27 to 0.55 too high. A stationary
+point's restarts are ranked by rules taped at their ends, and an end
+is kept only if it reads higher than the points of its run scanned
+back from it, since a rule taped far out can misread it. A restart
+that runs on to where no rule tapes is ranked, and kept, at the
+point of its run that a rule taped there reads highest, after its
+other parameters are optimized again with the run-off coefficients
+held at 1/4 of the way from the stationary point to that point (1/16
+if that gains nothing), and the fit warns (class
+\code{frmtmb_quad_runoff}) that the log-likelihood can rise beyond it. A
+restart whose end a rule misreads is ranked and kept the same way,
+without the hold.
+With a group-level term in
+the \code{mu} of \code{asym_laplace()} the integrand has a kink at each row,
+and the rule is not finite once \code{mu} moves a little from where it
+was taped: on a measured design 9 of 10 fits stopped with an error
+(class \code{frmtmb_quad_kinked}); use \code{quantile_elf()}. As under the
+Laplace approximation, a
 standard deviation stopped near zero short of a larger maximum is
 restarted from a larger value, and the standard-error check gives
 its boundary and limit verdicts; on one block per row it reads a

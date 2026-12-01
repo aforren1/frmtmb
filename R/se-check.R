@@ -2951,7 +2951,11 @@ se_limit_ranges <- function(fit, names) {
   obj <- fit$obj
   saved <- obj_state_save(obj)
   on.exit(obj_state_restore(obj, saved), add = TRUE)
-  fn <- function(q) tryCatch(se_quiet(obj$fn(q)), error = function(e) NA_real_)
+  # under one-block quadrature the fit's own tape is frozen at the
+  # estimate and reads garbage away from it, so each point gets a rule
+  # taped there (se_probe_fn(); item 5774)
+  pf <- se_probe_fn(fit)
+  fn <- function(q) tryCatch(se_quiet(pf(q)), error = function(e) NA_real_)
   f0 <- fn(p)
   if (!is.finite(f0)) return(NULL)
   level <- function(q) {

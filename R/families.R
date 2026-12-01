@@ -4416,6 +4416,89 @@ fam_zi_beta_binomial <- function(link = "logit", link_phi = "log",
   )
 }
 
+#' The skew normal's log density in the mean parameterization, as
+#' RTMBdist's `dskewnorm2()` computes it, with `log Phi(alpha * z)` read
+#' by pnorm_log_tape().
+#'
+#' A simulated (`simref`) or `osa` response goes to `dskewnorm2()`,
+#' which handles those classes.
+#'
+#' @noRd
+skew_normal_lpdf <- function(y, mu, sigma, alpha) {
+  if (inherits(y, "simref") || inherits(y, "osa")) {
+    return(RTMBdist::dskewnorm2(y, mu, sigma, alpha, log = TRUE))
+  }
+  if (!inherits(sigma, "advector") && any(sigma <= 0, na.rm = TRUE)) {
+    frm_stop("skew_normal: sigma must be strictly positive", call. = FALSE)
+  }
+  # an infinite response has density 0, as dskewnorm2() gives it; its
+  # alpha * z is not finite, where pnorm_log_tape() is NaN
+  inf_y <- !inherits(y, "advector") && any(is.infinite(y))
+  if (inf_y) {
+    off <- ifelse(is.infinite(y), -Inf, 0)
+    y <- ifelse(is.infinite(y), 0, y)
+  }
+  # dskewnorm2()'s operations in its order, so that the value is the
+  # same to the last bit
+  delta <- alpha / sqrt(1 + alpha^2)
+  omega <- sigma / sqrt(1 - (2 * delta^2) / pi)
+  xi <- mu - omega * delta * sqrt(2 / pi)
+  z <- (y - xi) / omega
+  ld <- RTMB::dnorm(z, log = TRUE) +
+    (log(2) - log(omega) + pnorm_log_tape(alpha * z))
+  if (inf_y) ld + off else ld
+}
+
+#' `log(pnorm(w))` on the tape, with a derivative that stays right in
+#' the tails.
+#'
+#' RTMB's derivative of `pnorm(log.p = TRUE)` degrades below about -1e3
+#' and is wrong far out: 1.0 in place of 1e9 at -1e9, NaN near -4.46e9
+#' (dev/upstream-bugs.md, RTMB-3). A quadrature rule's far nodes put a
+#' run-off skew normal's `alpha * z` there at a weight of 0, and 0 times
+#' NaN made the whole gradient NaN, so the stationary escape's restarts
+#' raised (dev/quadesc-findings.md, section 10). So below `-cap` the log
+#' is read at `-cap` and continues with the tail's leading terms in
+#' `m = min(w, -cap)`, `(cap^2 - m^2) / 2 - log((m + 1 / m) / (-cap - 1 /
+#' cap))`: the one log is `log(-m) + 1 / m^2` to `1 / (2 m^4)`, which
+#' leaves `2 / w^4` of the value (2e-12 at -1000; the `1 / w^2` term alone
+#' is 1e-6 per row there). Above `cap` the log is -0 to the last bit, so
+#' it is read at `w` less its excess `h` over `cap`, plus `log1p(h)`:
+#' `w - h` cancels from about 4.5e18 on and gave log(0.5) at 1e200 (review
+#' of lane quadanchor, finding 3), and `log1p(h)` is 43 or more there, 0
+#' with a finite derivative at `h = 0`. The value is -Inf below about
+#' -1e154, where `m^2` overflows. A non-finite `w` is NaN;
+#' skew_normal_lpdf() reads an infinite response itself.
+#'
+#' At or above `-cap` and at or below `cap` the value, the first and the
+#' second derivative are those of `pnorm(log.p = TRUE)` to the last bit
+#' (dev/quadanchor-pnorm.R). That needs each shift, `w + cap` and
+#' `w - cap`, to be ONE node of the tape: written twice, the two halves
+#' of its adjoint reach `w` around the density's own, and 44 percent of
+#' the derivatives moved by an ulp (dev/quadanchor-pnorm2.R). Every term
+#' added outside is exactly 0 where `d` and `h` are, and they are 0
+#' inside with a zero derivative; `m + 1 / m` rounds there as the
+#' constant does, so the log is of exactly 1.
+#'
+#' Each node is paid at every node of a quadrature rule for every row: an
+#' earlier form of 41 tape nodes made a skew-normal quadrature fit with no
+#' run-off 2.0 s against RTMB's pnorm's 0.8 s; this one is 32
+#' (dev/quadanchor-dens.R; short check 2 of lane quadanchor, finding 2).
+#'
+#' @noRd
+pnorm_log_tape <- function(w, cap = 1000) {
+  t <- w + cap
+  # min(w + cap, 0): 0 down to -cap, exactly, with a zero derivative
+  d <- 0.5 * (t - abs(t))
+  s <- w - cap
+  # max(w - cap, 0), the same way above
+  h <- 0.5 * (s + abs(s))
+  e <- w - d - h + log1p(h)
+  m <- d - cap
+  RTMB::pnorm(e, log.p = TRUE) +
+    (0.5 * (cap * cap - m * m) - log((m + 1 / m) / (-cap - 1 / cap)))
+}
+
 #' Skew-normal family in the mean parameterization, dpars `mu` (the
 #' mean), `sigma` and `alpha` (the skewness). The `alpha` start avoids
 #' zero, which is a stationary point of the likelihood, and the family
@@ -4435,8 +4518,8 @@ fam_skew_normal <- function(link = "identity", link_sigma = "log",
     links = list(mu = mu_link(link, "skew_normal"),
                  sigma = lk_sigma, alpha = lk_alpha),
     lpdf = function(y, dpars, aterms) {
-      RTMBdist::dskewnorm2(y, dpars[["mu"]], resid_sd(dpars[["sigma"]], aterms),
-                           dpars[["alpha"]], log = TRUE)
+      skew_normal_lpdf(y, dpars[["mu"]], resid_sd(dpars[["sigma"]], aterms),
+                       dpars[["alpha"]])
     },
     cdf_log = function(q, dpars, aterms) {
       skew_normal_cdf_log(q, dpars[["mu"]], resid_sd(dpars[["sigma"]], aterms),

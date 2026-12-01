@@ -98,9 +98,12 @@ test_that("the rule's escape takes alpha off its point on every rounding", {
   # escape's record on 4 of 21 roundings under the reference BLAS, 7 of
   # 21 under OpenBLAS 0.3.26 and 0.3.32, and on the ubuntu-26.04 runner
   # unscaled (item 5015, dev/quadesc-findings.md). The fit runs on the
-  # data the runner saw (k = 0) and with the response scaled by 1 + 2e-15
-  # * 9, a rounding on which 0.83.0 stopped there under all three local
-  # builds. The data of the two designs before it in
+  # runner's own data (k = 0): 0.83.0 escaped there under every local
+  # BLAS, so only the runner can catch a regression on it. The other
+  # roundings, k = 9 among them (0.83.0 stopped there under all three
+  # local builds), run in dev/quadanchor-testalphax.R, for the cost: the
+  # rules the escape tapes at its endings (short check 2 of lane
+  # quadanchor, finding 3). The data of the two designs before it in
   # dev/reviews/quadseam2-review-esc2.R (ALPHAX seed 11) are drawn first,
   # as there
   skip_on_cran()
@@ -139,14 +142,16 @@ test_that("the rule's escape takes alpha off its point on every rounding", {
     }
     tot
   }
-  for (k in c(0, 9)) {
+  for (k in 0) {
     d <- d0
     d$y <- d$y * (1 + 2e-15 * k)
     # alpha stops far out on a likelihood that is nearly level there, and
     # each ending says it is not a maximum: the optimizer's code, a
     # gradient above grad_tol, a rule that re-anchoring cannot settle, or
     # standard errors that are not available (63 roundings over three
-    # BLAS builds, dev/quadesc-findings.md, section 5). Any other warning
+    # BLAS builds, dev/quadesc-findings.md, section 5), or, since the
+    # restarts are ranked by rules taped at their ends, a run past where
+    # rules tape (dev/quadanchor-findings.md). Any other warning
     # reaches the test
     fit <- allow_warnings(
       frm(fo, family = skew_normal(), data = d, quadrature = TRUE,
@@ -154,6 +159,8 @@ test_that("the rule's escape takes alpha off its point on every rounding", {
       allowed = c("Optimizer did not report convergence",
                   "Large maximum absolute gradient at the optimum",
                   "quadrature = TRUE did not settle the Gauss-Kronrod rule",
+                  "ran on to where no Gauss-Kronrod rule can be taped",
+                  "could not tape the Gauss-Kronrod rule at the estimate",
                   "Standard errors are not available for"))
     esc <- fit$opt[["stationary_escape"]]
     lap <- fit$opt[["stationary_escape_laplace"]]

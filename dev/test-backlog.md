@@ -4884,6 +4884,68 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-11-22
+
+### From lane quadanchor
+
+Lane record: `dev/quadanchor-findings.md`.
+
+- **MEDIUM. asym_laplace() with a random effect in mu cannot be fitted
+  with quadrature = TRUE** (refiled from item 5128 with the cause
+  measured; findings, section 5). The rule taped at the Laplace warm
+  start reads the exact marginal to 2e-4 with sane widths, and is not
+  finite once mu's coefficients move a few hundredths: the integrand
+  has a kink at each row. 9 of 10 fits of the g4 design break down,
+  now with class `frmtmb_quad_kinked` naming quantile_elf(). A fix
+  needs a rule whose nodes follow the kinks, or an optimizer that
+  re-anchors at every step (`dev/quadanchor-aldgrad.R`). Size L.
+- **LOW. A skew normal's run-off quadrature fit is about ten times
+  slower, and the gap grows with the rows** (findings, sections 4 and
+  fix rounds 1 to 3): median 28.1 s against 2.4 s over the 189 sweep
+  fits of the fix-round-3 build (53.9 s on fix round 2), max 71.2 s.
+  SYMSMALL's groups copied to 60, 120 and 240 rows took 17.7, 53.8 and
+  92.4 s against 2.0, 3.3 and 4.2 s on base, with about 40 rule tapes
+  each (`dev/reviews/quadanchor-short2-scale2.R`): the rules taped by
+  the escape's scores, the pullback, the hold and the fit-end probes
+  each cost in proportion to the rows. A skew-normal quadrature fit with
+  no escape pays about 1.8 times base for pnorm_log_tape()'s two clamps
+  (1.69 s against 0.96 s). Test times, base against lane:
+  test-quad-escape-record.R 5.6 s against 33.8 s, test-quad-anchor.R
+  19.4 s against 43.5 s, test-quadrature-defects.R 26.1 s against
+  35.0 s. Size M.
+- **LOW. Fits whose rule escape does not run can report a value 0.02
+  off, warned** (findings, fix round 3): over the 189 sweep fits of the
+  fix-round-3 build, 10 read 1e-3 to 0.023 off the exact value (5 of 63
+  on ALPHAX, against 1 of 63, 0.0064, on fix round 2), each warned
+  (convergence or settle classes). On ALPHAX the new density's
+  rounding moved quad_fit()'s cold-template candidate off the stall
+  (gradient 2.5e-3), so the escape on the rule does not run and the fit
+  settles from a candidate at alpha about 700 or 1e4. Size M.
+- **LOW. Near a wall the rule reads values up to 0.04 off and settles
+  where it is not stationary** (findings, section 7 and fix round 1):
+  15 of 189 fix-round sweep fits read 1e-3 to 0.039 off the exact
+  value, each warned. `quad_settle()`'s "two rules agree" branch calls
+  a round settled with code 0 while the rule's gradient there is above
+  `grad_tol`: SYMSMALL k = 12 (reference BLAS, alpha 56720) gained
+  1.81e-3 with the intercept moved 0.011, rule gradient 9.1e-3; WEAK k
+  = 3 (alpha 69220) gained 8.9e-4 (review of lane quadanchor, finding
+  1, `dev/reviews/quadanchor-review-cond.R`). Those fits now warn
+  `frmtmb_quad_runoff`; the branch is kept for the rule's calibration
+  noise it was built for. The rule's own error at a near-wall anchor;
+  continues item 5836. Size M.
+- **LOW. A restart whose whole run is past where rules tape keeps the
+  frozen rule's end** (findings, section 4): 1 of 189 sweep fits on the
+  build the review read (SYMSMALL k = 8, reference BLAS), 0 of 189 on
+  the fix-round build; warned `frmtmb_quad_unanchored`. Between two such
+  ends the frozen rule still decides. Size M.
+- **LOW. The probit link's logit_eta computes its shift twice**
+  (`R/links.R`, `-cap - eta` in both halves of the clamp): its
+  derivative differs from the plain difference of RTMB's logs by an ulp
+  on 4396 of 10000 points (`dev/quadanchor-pnorm2.R`, variant
+  "probit"), where one node gives 0 of 10000. Within the 9e-10 relative
+  its record allows; filed so a bitwise claim is not built on it.
+  Size S.
+
 ## Filed at the 0.84.0 release (2026-11-16)
 
 ### From lane sparsese
@@ -5145,6 +5207,7 @@ Record: `dev/alapse-findings.md`.
   as far as measured; the fix is a rule with kink-aware widths (route
   (a) of the quadseam2 item, a Gauss-Hermite rule on the tape), owner
   quadesc.
+  CLOSED in the round of 2026-11-22 (lane quadanchor): cause measured (the kinks, not the width step); the breakdown is class frmtmb_quad_kinked and no longer advises the refused Laplace fit; the breakdown itself is refiled (findings, section 5).
 - **LOW. The asym_laplace() random-effect refusal leaves open models
   with no proof either way.** Measured or argued in
   `dev/alapse-findings.md` ("5449"): another link, censored rows and a
@@ -5274,6 +5337,7 @@ Record: `dev/alapse-findings.md`.
   escape's point when the rule anchored there runs off (its re-anchor
   does not tape), and the cold template's stall then wins
   `quad_keep_best()` as "stationary". Size M.
+  CLOSED in the round of 2026-11-22 (lane quadanchor): endings ranked by rules taped there, run-offs pulled back to a tapeable point, the rest warn frmtmb_quad_unanchored; 156 wrong (57 silent) of 189 to 16 (1 silent, 1.6e-3); quad_keep_best() unchanged (findings, sections 4 and 7).
 - **LOW. Beside run-off alphas the standard-error check calls
   (Intercept) and x flat on some endings** (refiled from the LOW in
   item 5015). Not OpenBLAS only. On the lane's ALPHAX roundings (k = 0
@@ -5282,6 +5346,7 @@ Record: `dev/alapse-findings.md`.
   the lane's first build gave 1 of 21; WEAK gives "(Intercept),
   sigma_(Intercept)" once of 21 under the reference BLAS
   (dev/quadesc-findings.md, section 5). Not diagnosed.
+  CLOSED in the round of 2026-11-22 (lane quadanchor): the flat calls read the stall's rule at run-off ends; 5 of 189 sweep fits before, 0 after 5259's change (findings, section 8).
 - **MEDIUM. skew_normal()'s density has a NaN gradient where alpha * z
   is below about -3e9** (owner: the skew normal's density,
   `fam_skew_normal()`; review of lane quadesc, finding 1;
@@ -5302,6 +5367,7 @@ Record: `dev/alapse-findings.md`.
   either way: with a finite gradient the run-off still rises on a
   near-level plateau. (Filed first as a LOW saying the NaN was not
   `pnorm()`'s; that was wrong: the lane's probe stopped at x = -1000.)
+  CLOSED in the round of 2026-11-22 (lane quadanchor): pnorm_log_tape() clamps alpha * z at +-1000 with the tail's two leading terms; bitwise unchanged inside (dev/quadanchor-findings.md, section 3).
 ### From lane nbrobust
 
 Lane record: `dev/nbrobust-findings.md`; review
@@ -5777,6 +5843,7 @@ Lane record: `dev/selimit2-findings.md`.
   level ranges measured on quadseam2's runoff fits agree, and differ
   only past the range (review of lane selimit2, item 7). Use it at the
   merge.
+  CLOSED in the round of 2026-11-22 (lane quadanchor): se_limit_ranges() reads se_probe_fn(); test-quad-anchor.R.
 - **HIGH. A whitened REML fit above joint_root_max has no prediction
   standard errors.** Above `options(frmtmb.joint_root_max)` (4000 joint
   parameters) joint_cov_white_inner() forms no dense factor. Through the
