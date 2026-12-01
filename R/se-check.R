@@ -3912,7 +3912,13 @@ separation_check <- function(fit) {
   for (lp in fit$frame[["linpreds"]]) {
     rspec <- fit$spec$responses[[lp[["resp"]]]]
     fam <- rspec$family
-    if (!identical(lp[["par"]], "beta") || !is.null(lp[["nl_body"]]) ||
+    if (!is.null(lp[["nl_body"]])) {
+      h <- tryCatch(sep_certificate_nl(fit, lp, rspec),
+                    error = keep_missing(NULL))
+      if (!is.null(h)) hits[[length(hits) + 1L]] <- h
+      next
+    }
+    if (!identical(lp[["par"]], "beta") ||
           !fam[["family"]] %in% c("binomial", "bernoulli", "beta_binomial") ||
           !lp[["dpar"]] %in% (fam[["primary_dpars"]] %||% "mu") ||
           !(lp[["link"]]$name %||% "") %in% sep_links ||
@@ -3971,6 +3977,129 @@ sep_name_max <- 5L
 #'
 #' @noRd
 sep_links <- c("logit", "probit", "cloglog", "cauchit", "loglog")
+
+#' The certificate of separation_check() for a nonlinear body of a
+#' binomial-type mean, or `NULL`: `list(moved, complete, pars, named,
+#' label)`.
+#'
+#' A body that is linear in one of its coefficients, `a / (x + b)` in
+#' `a`, scales every row's value when that coefficient grows. Where each
+#' row it moves has the sign of its own outcome, the likelihood rises
+#' without end along it, as along a separating direction of a linear
+#' predictor. On bernoulli data that `a / (x + b)` separates at x = 2
+#' (y = 1 for x > 2), a fit from a = 1221, b = -2.01 stopped at code 0
+#' with log-likelihood -5e-268 and standard errors of 9e133 and 1e131,
+#' which the check kept with no warning (dev/nlpole-5208.R, item 5208).
+#' The linearity is read where it is used, at 2 and 1000 times the
+#' estimate, every row to 1e-10 of the body's largest value; a body with
+#' a random effect is not read (nl_body_at() holds them at 0).
+#'
+#' The claim is about the objective the fit maximized, so it is read there
+#' too: at 2, 10, 100 and 1000 times the estimate the objective
+#' (`fit$obj$fn`, with any prior) must be no worse than at the point
+#' before (the fit first), every point inside the box the optimizer had. A
+#' proper prior on the coefficient gives the objective a maximum the
+#' likelihood lacks: `normal(0, 2)` on `a` on the data above, 12 seeds,
+#' put the objective at 1000 times `a` 1.3e5 to 2.9e6 above the fit, and a
+#' certificate that read the likelihood alone warned on all 12, one of
+#' them a converged fit with finite standard errors (review of lane
+#' nlpole, finding 1).
+#'
+#' @noRd
+sep_certificate_nl <- function(fit, lp, rspec) {
+  fam <- rspec$family
+  if (!fam[["family"]] %in% c("binomial", "bernoulli", "beta_binomial") ||
+        !lp[["dpar"]] %in% (fam[["primary_dpars"]] %||% "mu") ||
+        !(lp[["link"]]$name %||% "") %in% sep_links) {
+    return(NULL)
+  }
+  frame <- fit$frame
+  bc <- nl_body_coefs(frame, lp)
+  if (!identical(names(bc$coefs), "beta")) return(NULL)
+  for (np in bc$seen) {
+    q <- frame[["linpreds"]][[linpred_key(lp[["resp"]], np)]]
+    if (!is.null(q[["Z"]])) return(NULL)
+  }
+  rn <- rspec$resp_name %||% lp[["resp"]]
+  y <- frame[["y"]][[rn]]
+  est <- fit$estimates
+  eta <- nl_body_at(frame, lp, est)
+  n <- length(eta)
+  if (!n || !is.numeric(y) || is.matrix(y) || length(y) != n ||
+        !all(is.finite(eta)) || !any(eta != 0)) {
+    return(NULL)
+  }
+  av <- frame[["aterm_values"]][[rn]] %||% list()
+  size <- rep_len(av[["trials"]] %||% 1, n)
+  w <- rep_len(av[["weights"]] %||% 1, n)
+  use <- is.finite(y) & size > 0 & w > 0
+  # +1 every trial a success, -1 every trial a failure, 0 both occur
+  s <- ifelse(y >= size, 1, ifelse(y <= 0, -1, 0))[use]
+  m <- eta[use]
+  # growing the coefficient moves every row whose value is not 0, in
+  # proportion, so none may be passed over as small: beside a pole one row
+  # can be 1e10 times the rest
+  mv <- m != 0
+  if (!any(mv) || any(s[mv] == 0) || any(s[mv] * m[mv] < 0)) return(NULL)
+  om <- outer_par_map(fit)
+  pb <- which(om$comp == "beta")
+  at_all <- bc$coefs[["beta"]]
+  nm_all <- om$names[pb[at_all]]
+  obj <- fit$obj
+  p0 <- fit$opt$par
+  if (is.null(obj) || length(p0) != length(om$names)) return(NULL)
+  bx <- fit_outer_box(fit)
+  lo <- rep_len(bx$lower, length(p0))
+  hi <- rep_len(bx$upper, length(p0))
+  saved <- obj_state_save(obj)
+  on.exit({
+    try(se_quiet(obj$fn(p0)), silent = TRUE)
+    obj_state_restore(obj, saved)
+  }, add = TRUE)
+  val <- function(x) {
+    tryCatch(as.numeric(se_quiet(obj$fn(x))), error = function(e) NA_real_)
+  }
+  f0 <- val(p0)
+  if (!is.finite(f0)) return(NULL)
+  for (k in seq_along(at_all)) {
+    at <- at_all[k]
+    c0 <- est[["beta"]][at]
+    if (!is.finite(c0) || c0 == 0 || is.na(nm_all[k])) next
+    lin <- vapply(c(2, 1000), function(f) {
+      t2 <- est
+      t2[["beta"]][at] <- f * c0
+      e2 <- nl_body_at(frame, lp, t2)
+      length(e2) == n && all(is.finite(e2)) &&
+        all(abs(e2 - f * eta) <= 1e-10 * f * max(abs(eta)))
+    }, NA)
+    if (!all(lin)) next
+    j <- pb[at]
+    if (is.na(j) || j > length(p0)) next
+    # no worse at each point than at the one before it, out to 1000 times:
+    # under cauchy(0, 1) on `a` a fit that stopped short fell to 9.31 at 2
+    # times and 7.96 at 10, then rose to 17.16 at 1000, a maximum that two
+    # points below the fit did not see (short check of lane nlpole,
+    # finding 2, seed 804)
+    fs <- c(2, 10, 100, 1000)
+    v <- vapply(fs, function(f) {
+      q <- p0
+      q[j] <- f * p0[j]
+      if (q[j] < lo[j] || q[j] > hi[j]) return(NA_real_)
+      val(q)
+    }, 0)
+    if (!all(is.finite(v)) ||
+          !all(diff(c(f0, v)) <= 1e-12 * max(1, abs(f0)))) {
+      next
+    }
+    complete <- all(mv)
+    return(list(moved = sum(mv), complete = complete,
+                pars = nm_all[!is.na(nm_all)],
+                named = if (complete) nm_all[!is.na(nm_all)] else nm_all[k],
+                label = paste0(coef_block_key(fit, lp), " (nonlinear body ",
+                               deparse1(lp[["nl_body"]]), "): ", nm_all[k])))
+  }
+  NULL
+}
 
 #' The certificate of separation_check() for one linear predictor, or
 #' `NULL`: `list(cols, moved, complete)`.

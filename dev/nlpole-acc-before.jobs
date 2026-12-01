@@ -1,0 +1,25 @@
+dev/nlpole-out/limit-before/A.txt|NLPOLE_ARM=before REVIEW_PLACE=none|dev/nlpole-survey.R dev/nlstop2-limit.R mm,decay,logis,emax 50,200,1000,2000 1:30
+dev/nlpole-out/limit-before/B.txt|NLPOLE_ARM=before REVIEW_PLACE=none|dev/nlpole-survey.R dev/nlstop2-limit.R nlfs,poismm,bernlogis,hill 50,200,1000,2000 1:30
+dev/nlpole-out/limit-before/Cprior.txt|NLPOLE_ARM=before REVIEW_PLACE=prior|dev/nlpole-survey.R dev/nlstop2-limit.R logis,poismm,bernlogis,hill 50,200,1000,2000 1:30
+dev/nlpole-out/limit-before/Cstart.txt|NLPOLE_ARM=before REVIEW_PLACE=start|dev/nlpole-survey.R dev/nlstop2-limit.R logis,poismm,bernlogis,hill,fn_explin,fn_hillstep,fn_mmlin,fn_poismmlin 50,200,1000 1:10
+dev/nlpole-out/fresh-before/gaussian.log|NLPOLE_ARM=before|dev/nlpole-survey.R dev/nlstop2-fresh.R gaussian
+dev/nlpole-out/fresh2-before/gaussian.log|NLPOLE_ARM=before REV_BODIES=logis3,gomp,sig4|dev/nlpole-survey.R dev/nlstop2-fresh2.R gaussian
+dev/nlpole-out/fresh-before/poisson.log|NLPOLE_ARM=before|dev/nlpole-survey.R dev/nlstop2-fresh.R poisson
+dev/nlpole-out/fresh2-before/poisson.log|NLPOLE_ARM=before REV_BODIES=logis3,gomp,sig4|dev/nlpole-survey.R dev/nlstop2-fresh2.R poisson
+dev/nlpole-out/fresh-before/bernoulli.log|NLPOLE_ARM=before|dev/nlpole-survey.R dev/nlstop2-fresh.R bernoulli
+dev/nlpole-out/fresh2-before/bernoulli.log|NLPOLE_ARM=before REV_BODIES=logis3,gomp,sig4|dev/nlpole-survey.R dev/nlstop2-fresh2.R bernoulli
+dev/nlpole-out/fresh-before/binomial.log|NLPOLE_ARM=before|dev/nlpole-survey.R dev/nlstop2-fresh.R binomial
+dev/nlpole-out/fresh2-before/binomial.log|NLPOLE_ARM=before REV_BODIES=logis3,gomp,sig4|dev/nlpole-survey.R dev/nlstop2-fresh2.R binomial
+dev/nlpole-out/fresh-before/gamma.log|NLPOLE_ARM=before|dev/nlpole-survey.R dev/nlstop2-fresh.R gamma
+dev/nlpole-out/fresh2-before/gamma.log|NLPOLE_ARM=before REV_BODIES=logis3,gomp,sig4|dev/nlpole-survey.R dev/nlstop2-fresh2.R gamma
+dev/nlpole-out/fresh-before/cumulative.log|NLPOLE_ARM=before|dev/nlpole-survey.R dev/nlstop2-fresh.R cumulative
+dev/nlpole-out/fresh2-before/cumulative.log|NLPOLE_ARM=before REV_BODIES=logis3,gomp,sig4|dev/nlpole-survey.R dev/nlstop2-fresh2.R cumulative
+dev/nlpole-out/scan-before/cumulative.txt|NLPOLE_ARM=before|dev/nlpole-survey.R dev/nlstop2-scan.R cumulative
+dev/nlpole-out/scan-before/sratio.txt|NLPOLE_ARM=before|dev/nlpole-survey.R dev/nlstop2-scan.R sratio
+dev/nlpole-out/scan-before/cratio.txt|NLPOLE_ARM=before|dev/nlpole-survey.R dev/nlstop2-scan.R cratio
+dev/nlpole-out/scan-before/acat.txt|NLPOLE_ARM=before|dev/nlpole-survey.R dev/nlstop2-scan.R acat
+dev/nlpole-out/scan-before/hurdle_cumulative.txt|NLPOLE_ARM=before|dev/nlpole-survey.R dev/nlstop2-scan.R hurdle_cumulative
+dev/nlpole-out/scan-before/bernoulli.txt|NLPOLE_ARM=before|dev/nlpole-survey.R dev/nlstop2-scan.R bernoulli
+dev/nlpole-out/scan-before/poisson.txt|NLPOLE_ARM=before|dev/nlpole-survey.R dev/nlstop2-scan.R poisson
+dev/nlpole-out/scan-before/gaussian.txt|NLPOLE_ARM=before|dev/nlpole-survey.R dev/nlstop2-scan.R gaussian
+dev/nlpole-out/scan-before/gamma.txt|NLPOLE_ARM=before|dev/nlpole-survey.R dev/nlstop2-scan.R gamma

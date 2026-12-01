@@ -4884,6 +4884,160 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-11-22
+
+### From lane nlpole
+
+- **HIGH. A denominator affine in a monotone function of a coefficient
+  is not read, and the fit stops 609 to 3046 short in silence** (item
+  5244 reproduced). `a / (exp(b) - x)` on y = 1 / (2 - x) + N(0, 0.2),
+  400 rows of U(0.05, 4), seeds 1 to 3: with no rows within 0.3 of 2
+  the default stops 609.424, 648.161 and 657.841 below the profile
+  maximum at b = log 2; with every row, 2494.361, 3045.650 and 2582.554
+  below; code 0, no warning, no message, the same on 0.84.0
+  (`dev/nlpole-5244.R expb`). The walls are at b = log(x_i); the
+  restart reads only a denominator affine in the coefficient. The same
+  reading would take Hill with x of both signs, `EC50^3 + x^3` (walls at
+  EC50 = -x_i, 529 short, review of lane nlband, finding 10). A route:
+  test that the second differences over the first differences are one
+  ratio on every row (affine in one g(c)), read the walls in g, and
+  invert g only at the starts' points and the walls beside a run's end
+  (lane nlpole).
+- **MEDIUM (needs a user decision). On loose data the maximum is a pole
+  between two rows that fits the noise, and frm() does not reach it.**
+  The release review's loose design (n 50, 0.2 / (x - 1.3) + N(0, 1.5),
+  seeds 1 to 12): the default is 0 to 6.858 below the profile maximum
+  with no warning (11 short, 3 of them with no message either); the
+  maximum puts the pole between two adjacent rows (on seed
+  5, rows 0.002 apart at y -1.42 and 5.61, noise sd 1.5). The
+  jump starts do not run there (the jumps are noise). A start in every
+  gap (49) reaches the maximum on 12 of 12, at 6261 to 8262 evaluations
+  against 288 to 1475 for the default fit (`dev/nlpole-loose.R`). The
+  other side of the same policy: a row past the jump threshold IS
+  sought. Under `c + a / (x + b)` (gaussian) one row moved by 40 or 75
+  noise sd moves the fit to the maximum whose pole fits that row (a
+  near 0, standard error of a about 1e-4), 20 sd does not; with t2 noise,
+  1000 rows, 6 of 20 fits move (`dev/reviews/nlpole-review-false.R
+  outlier`, `nlpole-review-heavy.R`; review of lane nlpole, finding 2).
+  The question is one policy for both: search every gap of a small
+  design, warn when a kept gap fit's gain is carried by one or two rows,
+  or only document it, as `?frmtmb_control` (`nl_starts`) now does
+  (lane nlpole).
+  CLOSED in the round of 2026-11-22 (lane nlpole): user decision of
+  2026-11-24, no every-gap search (documented in `nl_starts`), and a kept
+  gap fit whose gain one or two rows carry warns
+  (`frmtmb_nl_pole_carried`).
+- **MEDIUM (was: needs a user decision). The carried warning comes on a weak
+  true pole that the data place loosely in a hole.** The data
+  0.2 / (x - 2) + N(0, 2), 60 rows with a hole around 2 (lane nlband's
+  loose-hole design, seeds 501 to 530): 12 of 21 kept gap fits warn
+  `frmtmb_nl_pole_carried` (`dev/reviews/nlpole-short-carried.R
+  loose`), and 4 of 7 of the lane's own loose set
+  (`dev/nlpole-carried.R many`); the gains are 0.03 to 1.9, at the
+  level of the noise, so leaving out one or two rows takes the lead
+  away. On 6 of the 12 the named row's wall borders the pole's gap and
+  the pole sits beside it (seeds 501, 508, 512, 514, 518, 530); on the
+  other 6 the named rows are 2 to 5 rows' walls from the pole (504,
+  506, 509, 511, 515, 517, `dev/nlpole-probe10.R`), so "puts the pole
+  where it fits that row" is wrong there. Fix round 2 asked the top
+  row's wall to border the pole's gap and warned on 4 of 21, but missed
+  t2 seed 11 (the row two walls away) and 7 of 7 fits on two adjacent
+  outliers. Asking for at most 2 walls between would leave 8 of 21 and
+  keep the warning on the 6 t2 and 7 two-row fits (the other one-row
+  fits not measured). The rule warns on 0 of 89 dense-pole fits, 0 of
+  12 poisson true poles, and on 28 of 28 one-row and two-row fits (lane
+  nlpole, fix round 3).
+  CLOSED in the round of 2026-11-22 (lane nlpole, fix round 4): user
+  decision of 2026-11-30, "keep, fix text". The rule stays, with no
+  distance cutoff: at a gain of 0.03 to 1.9 the choice between the two
+  starts is that fragile. The warning now says only what it measured
+  (leaving out the rows flips the choice), and that the pole fits a row
+  only for a row whose wall borders the pole's gap. The weak-pole case
+  and its counts (12 of 21 on this design) are in `?frmtmb_control`
+  (`nl_starts`) and NEWS.
+- **MEDIUM. The linear separation certificate ignores a prior.**
+  Pre-existing. `y ~ z`, bernoulli, y = 1 for z > 0, 100 rows,
+  `prior(normal(0, 2), class = "b")`, `set.seed(800 + s)`: the
+  penalized fit has a maximum, and seeds 1 and 3 of 1 to 3 warn
+  `frmtmb_separation` and drop both standard errors (slope 5.50 and
+  5.81, code 0); seed 2 keeps them (`dev/reviews/nlpole-review-sep.R`,
+  "SEP linear prior", both builds). The nonlinear certificate now reads
+  the penalized objective at the points it scales to; the linear one
+  (`sep_certificate()`) does not (review of lane nlpole, finding 1).
+- **LOW. A gap run whose end has a higher point toward a wall is
+  refused, though the gap may have a maximum beyond that point.**
+  `nl_wall_rises()` refuses an end with a point lower in the objective
+  toward a wall; that proves only that the end is not the gap's
+  maximum. A run that stopped short of an interior maximum would be
+  dropped. Not observed: no such end in 180 gaussian fits of the review
+  (`nlpole-review-wallscan.R`) nor on 16 fits of separated, near-wall
+  bounded and dense designs (`dev/nlpole-lowercount.R`). A continuation
+  from that point was built and taken out again for want of a case
+  (review of lane nlpole, finding 4; lane nlpole).
+- **LOW. In a dense gap of a large fit, an end level toward both walls
+  is not a proof of a supremum.** A level-both end goes to the refit, and
+  `nl_hole_se()` refuses it unless |f0| is above about 1.25e9 (d /
+  span)^2 (short check of lane nlpole, finding 3), about 5e3 in a dense
+  gap. Not seen failing: on four dense fits of 20000 rows (`a / (x + b)`,
+  pole amplitude 1 and 0.05, seeds 1 and 2, |f0| 28363 to 43210, the
+  ends 7e-5 to 5e-4 from their walls) every call of `nl_wall_rises()`
+  rose toward both walls and every fit reached the profile maximum
+  (`dev/nlpole-large.R`; lane nlpole).
+- **LOW. The carried check costs about three quarters of a kept gap
+  fit's time.** `nl_pole_carried()` refits both fits without the rows,
+  on doubles (`nl_rows_refit()`, nlminb over `eval_dpars()`, run again
+  from its own end), up to 4 refits: 0.06 to 0.72 s, median 0.22 s,
+  0.76 of the kept fit's time (90th percentile 0.86) on 105 kept gap
+  fits (`dev/nlpole-carried.R`); since the second short check it runs
+  on every kept gap fit (before: median 0.14 s, 0.57 of the time). A
+  refit on the tape would be cheaper. The refits also stop short where
+  the fit with the pole moves toward another row's wall (a near 0): on
+  4 of 12 outlier fits 12 to 84 below a refit with jittered starts,
+  nlminb at its iteration limit and then false convergence, so the run
+  from its own end gains less than 0.01. No warning turned on it, but
+  one verb did: on loose60 seed 517 both refits stopped short, 0.137
+  and 0.077 below the exact best of their pieces (both at the no-pole
+  limit), so the lead read -0.0475 and the text says "flips" where the
+  exact lead is +0.0007, "leaves open" (third short check of lane
+  nlpole, L2, `dev/reviews/nlpole-short3-exact.R`). The warning now says
+  "as far as the refits reached". A refit that reached the pieces' ends
+  would fix the verb (lane nlpole).
+- **LOW. Two poles in one body move one coefficient per run** (refiled
+  from the 0.84.0 item on hole starts). `a / ((x + b) * (x + c))`, y =
+  1 / ((x - 1)(x - 3)) + N(0, 0.2), holes at 1 and 3: 353.384, 395.587
+  and 392.716 short on seeds 1 to 3 with `frmtmb_nl_pole_start`, the
+  same on 0.84.0 (`dev/reviews/nlband-review-fits.R two`). A start with
+  each coefficient in a different gap would reach it (lane nlpole).
+- **LOW. Replicates measured with a small jitter start 4 losing runs**
+  (refiled from the 0.84.0 item on hole starts). 60 levels x 3, +-0.01:
+  2 holes on every draw, the fit unchanged, 1.47 to 1.58 times the
+  evaluations; unchanged in this round (lane nlpole).
+- **LOW. A squared denominator is read as affine when every row's value
+  is large.** The affine test of nl_pole_walls() compares the second
+  difference at a step of 1e-3 with 1e-8 of the largest first
+  difference over the rows (and, since this round, with 16 eps of each
+  row's value), so `(x + b)^2` passes it where every row has x above
+  about 2e4 (5e4 before this round); the walls it reads are then those
+  of the linearization, and the runs from them lose. Seen only by
+  construction (lane nlpole).
+- **LOW. A fit on the ridge to the linear limit beyond the band of
+  poles is not restarted past the other end, on 20 of 20 draws** (more
+  evidence for the 0.84.0 item on mm 22). Binomial `Vm * xp / (K + xp)`
+  with the pole beyond the data (logit p = -0.5 xp / (xp - 6), 200
+  rows of U(0.1, 5), seeds 9001 to 9020): the default ends at Vm 2e7 to
+  2e9 on the ridge, warned, 8.308 to 21.315 below a start beyond the
+  band (`dev/nlpole-5244.R past`) (lane nlpole).
+- **LOW. A runaway coefficient that stops at a bound gets no message.**
+  Pre-existing (rellib-r23 gives the same line). `a / (x + b)` on
+  bernoulli data separated at x = 2, with a flat prior and `ub = 200`
+  on `a` (about 50 times a start of 4), seed 2: the fit stops at a =
+  46.8, code 0, standard error 1.97e5, no warning; the penalized
+  log-likelihood is -0.918939 there and at every larger `a` read. The
+  points 10 to 1000 times `a` are outside the box, so the separation
+  certificate rightly does not say the coefficient runs without end,
+  but nothing says it runs to its bound (second short check of lane
+  nlpole, finding 5; `dev/reviews/nlpole-short2-sepcert.R`).
+
 ## Filed at the 0.84.0 release (2026-11-16)
 
 ### From lane sparsese
@@ -5196,6 +5350,9 @@ Record: `dev/alapse-findings.md`.
   (`dev/reviews/nlband-review-fits.R dense`, log
   `dev/reviews/nlband-review-out/fits-after.txt`; review of lane nlband,
   item 3).
+  CLOSED in the round of 2026-11-22 (lane nlpole): starts in the gaps
+  across which the response jumps (nl_pole_jumps()); seeds 1 to 13 reach
+  the profile maximum, 24 roundings each of seeds 1 to 3.
 - **MEDIUM. The hole run's keep rule refuses a maximum with its pole
   near a row.** A pole 0.003 below the first row above the hole, nearer
   that row's wall than the median gap (0.0060 to 0.0069), seeds 1 to 3:
@@ -5205,6 +5362,10 @@ Record: `dev/alapse-findings.md`.
   refused by the distance test, a proxy for a supremum on a wall
   (`dev/nlband-fix1.R near`, `dev/reviews/nlband-review-sep.R`; review
   of lane nlband, item 4).
+  CLOSED in the round of 2026-11-22 (lane nlpole): a gap run is refused
+  only where the objective falls toward a wall, or is level toward one
+  and rises toward the other (nl_wall_rises()); seeds 1 to 3 reach the
+  maximum.
 - **LOW. The standard-error check keeps standard errors of 8.6e133 on a
   separated nonlinear fit.** Bernoulli band data with y = 1 for x > 2,
   `a / (x + b)` refitted from a = 1221, b = -2.01: logLik -5.4e-268,
@@ -5213,6 +5374,9 @@ Record: `dev/alapse-findings.md`.
   standard errors are not available. The hole runs no longer keep such
   a fit (nl_hole_located()); the check itself is unchanged (lane
   nlband).
+  CLOSED in the round of 2026-11-22 (lane nlpole): separation_check()
+  certifies a body linear in one coefficient (sep_certificate_nl());
+  seeds 2 to 4 warn `frmtmb_separation` and lose the standard errors.
 - **LOW. The hole starts miss or misfire on these designs** (review of
   lane nlband, findings 4 to 11, `dev/reviews/nlband-review-*.R`, logs
   in `dev/reviews/nlband-review-out/`):
@@ -5233,6 +5397,10 @@ Record: `dev/alapse-findings.md`.
   (x to 5.4e5) on seed 1 and not on seeds 2 and 3: its affine test
   compares a rounding error of about |x| eps with 1e-8 of the step
   (lane nlband).
+  CLOSED in the round of 2026-11-22 (lane nlpole): fewer than 11 rows
+  past a hole, the jittered visits, `a / (x + b)^2` and the dilution
+  walls fixed; two poles, Hill with x of both signs and the jittered
+  replicates' cost refiled in that round's section.
 - **LOW. A fit far beyond one end of a band of poles is not restarted
   past the other end.** Binomial mm 22 of the review's fresh rows
   (`Vm * xp / (K + xp)`, `dev/nlstop2-fresh.R binomial`) stops on the

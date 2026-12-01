@@ -1,3 +1,86 @@
+# frmtmb (development version)
+
+## Fitting
+
+* BREAKING: A nonlinear fit now reaches a maximum whose pole lies
+  between two adjacent rows of dense data. Before, `a / (x + b)` on
+  y = 1 / (x - 2) + noise, with 400 rows of x from 0 to 4, stopped 1575
+  to 2100 below the maximum with code 0 and no message. Now `frm()` also
+  starts the optimizer in each gap between the rows' poles across which
+  the response jumps much further than the jumps around it (at most 2
+  gaps for each coefficient and denominator, for a body of the
+  response's mean). If such a start reaches a higher maximum, `frm()`
+  returns that fit with the message of class `frmtmb_nl_pole_start`, as
+  for a start in a hole of the data. A response with no such jump adds
+  no run.
+
+  An outlying row also makes such a jump, and a start there can reach a
+  real maximum whose pole fits that one row. On smooth data under
+  `c + a / (x + b)` with one row moved by 40 or 75 standard deviations
+  (not 20), and on 6 of 20 fits with t2 noise (1000 rows), the fit moves
+  to such a maximum (on 5 of the 6 the highest); the coefficient that
+  scales the pole is then near 0, with a small standard error. `frm()`
+  keeps that maximum and warns (class `frmtmb_nl_pole_carried`) where
+  its gain over the fit it replaced rests on one or two rows: with the
+  row of the largest gain left out, and then also the row that the fit
+  made again without it gains most on, both fits made again, the fit
+  with the pole no longer leads. The warning names the rows and says
+  that leaving them out flips the choice between the two starts, or
+  leaves it open, as far as the refits without them reached. For a
+  named row whose wall borders the gap the pole sits in, or is cut off
+  from it only by the other named row, and which the kept fit gains on,
+  it also says that the pole fits that row and that the standard errors
+  at such a spike are not reliable. No warning came on 89 kept fits
+  whose pole many rows support, nor on 12 true poles under a poisson log
+  link; all 28 fits that put the pole on one or two outlying rows
+  warned, 26 of them naming a row beside the pole. The warning also
+  comes where a weak pole's gain over the fit without it is at the
+  level of the noise, so that the choice rests on one or two rows: on
+  60 rows of
+  0.2 / (x - 2) + N(0, 2) with no rows near 2, 12 of 21 fits that kept
+  a gap start warn, at gains of 0.03 to 1.9, and 6 of the 12 name a row
+  beside the pole. A pole that three or more rows carry is flagged only
+  where leaving out one or two of them flips the choice: with three
+  adjacent rows moved by 40 noise sd, one fit of three kept the pole
+  with only the `frmtmb_nl_pole_start` message, and one warned, naming
+  two of the rows. Give `start` to fit from elsewhere. With Cauchy
+  noise under `student()`, the starts ran on 20 of 20 fits, at a median
+  of 1.64 times the evaluations of the fit (90th percentile 2.46), and no
+  fit changed.
+
+* BREAKING: A start in a gap of the data now keeps a maximum whose pole
+  is near a row. Before, `frm()` refused a run from a hole that ended
+  nearer a row's pole than the median gap between the poles, so a fit
+  with its pole 0.003 below a row ended 1510 to 1611 below its maximum,
+  with a warning. Now a run is refused only if the log-likelihood rises
+  toward the nearest pole, or does not change toward it while it falls
+  toward the other: then the gap has no maximum, only a supremum at the
+  pole of a row (a bounded density whose row is at the end the pole
+  sends it to). Where that supremum is above the fit returned, a
+  warning of class `frmtmb_nl_pole_wall` says that the maximum
+  likelihood estimate does not exist, also when a fit from another gap
+  is kept.
+
+* A kept fit from a pole restart that ends with "false convergence (8)"
+  at a measured maximum now gives the message of class
+  `frmtmb_converged_at_max`, as other fits do. Before, only the code was
+  said.
+
+* A body spelled `a / (x + b)^2` now has its poles read, as
+  `a * (x + b)^-2` had. Before, the default fit of that body stopped 710
+  to 862 below the maximum. The poles of a two-fold dilution series (x
+  to 5.4e5) are now read on every draw; before, rounding decided it.
+
+* `frm()` now warns of separation (class `frmtmb_separation`) for a
+  nonlinear body of a binomial-type mean that is linear in one of its
+  coefficients, when every row with a nonzero body value has the sign
+  of its outcome and the objective the fit maximizes, any prior and
+  bound included, does not get worse as that coefficient grows to 2, 10,
+  100 and 1000 times its estimate. The
+  body's coefficients then have no standard error. Before, `a / (x + b)`
+  on bernoulli data with y = 1 for x > 2, fitted from a = 1221, stopped
+  at code 0 with standard errors of 9e133 and no warning.
+
 # frmtmb 0.84.0
 
 ## New family

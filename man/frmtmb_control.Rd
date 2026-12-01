@@ -426,11 +426,37 @@ random state, and the same call gives the same fit under any
 probe and the pole restart. The sign probe, from the default start
 only, fits from each sign pattern of the body's coefficients (message
 class \code{frmtmb_nl_multistart}). The pole restart fits from beyond a
-pole of the body that holds the fit, and from inside each gap of the
-data that is much wider than the gaps around it, where a pole of the
-body can sit between rows (message class
+pole of the body that holds the fit, and from inside gaps of the data
+where a pole of the body can sit between rows: gaps much wider than
+the gaps around them, and gaps across which the response of a body of
+the mean jumps much further than around them, at most two of each
+kind for each coefficient and denominator (message class
 \code{frmtmb_nl_pole_start}; from a \code{start} of your own, a warning of class
-\code{frmtmb_nl_pole} that the point is not the maximum). \code{TRUE} (default)
+\code{frmtmb_nl_pole} that the point is not the maximum). A pole between
+two rows whose responses differ by no more than the noise does not
+start a run, so such a maximum is not sought; an outlying row can
+start one, and the maximum found can then fit that row alone: frm()
+keeps it, and a warning of class \code{frmtmb_nl_pole_carried} names the
+one or two rows that carry its gain: with them left out, the choice
+between the two starts flips or is left open, as far as the refits
+without them reached. For a named row whose wall borders the gap the
+pole sits in, or is cut off from it only by the other named row, and
+which the kept fit gains on, the warning also says that the pole
+fits that row and that the standard errors at such a spike are not
+reliable. The
+warning also comes on a weak pole whose gain over the fit without it
+is at the level of the noise, since that choice then rests on one or
+two rows: on 60 rows of \code{0.2 / (x - 2)} plus normal noise of sd 2,
+with no rows near 2, 12 of 21 fits that kept a gap start warn, 6 of
+them naming a row beside the pole. A pole that three or more rows
+carry is flagged only where leaving out one or two of them flips the
+choice: with three adjacent rows moved by 40 noise sd under
+\code{c + a / (x + b)}, one fit of three kept the pole with only the
+\code{frmtmb_nl_pole_start} message, and one warned, naming two of the
+rows. Give \code{start} in a gap to fit from there. Where a run from a
+gap rises
+toward the pole of a row, the likelihood has no maximum there, and
+a warning of class \code{frmtmb_nl_pole_wall} says so. \code{TRUE} (default)
 runs both. \code{FALSE} turns off the sign probe and the pole restart. A
 fit can still restart from a saddle point (message class
 \code{frmtmb_nl_restart}); this switch does not change that, nor the
