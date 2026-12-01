@@ -290,7 +290,7 @@ test_that("the population PK fit matches the probe reference", {
   set.seed(2026)
   b_ka <- stats::rnorm(12, 0, 0.30)
   # ranef() holds the id blocks of lka and lke in one matrix, as brms
-  expect_gt(stats::cor(as.numeric(ranef(fit)$id[, "lka_Intercept"]), b_ka),
+  expect_gt(stats::cor(as.numeric(ranef(fit)$id[, "Estimate", "lka_Intercept"]), b_ka),
             0.95)
 })
 

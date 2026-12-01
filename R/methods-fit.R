@@ -1765,40 +1765,67 @@ vcov_brms_block <- function(object, V, model_based = TRUE) {
 #' Follows the lme4/glmmTMB/brms convention: for each random-effect
 #' grouping factor, the fixed effects of its linear predictor broadcast
 #' over the group levels, with the conditional modes added to the
-#' matching columns. Use [fixef()] for the fixed effects alone.
+#' matching coefficients. Use [fixef()] for the fixed effects alone.
 #'
-#' The result is a list of data frames keyed by grouping factor, as in
-#' brms: each holds every population-level coefficient of the model,
-#' whatever distributional parameter or response it belongs to, with the
-#' group's modes added to the ones the group varies. Those come first,
-#' then the others in [fixef()] order, so on `bf(y ~ x + (1 | g), sigma
-#' ~ z + (1 | g))` the columns of `coef(fit)$g` are `Intercept`,
-#' `sigma_Intercept`, `x` and `sigma_z`. Smooth terms are excluded. A
-#' fit without random effects returns the coefficient vector of the
-#' location predictor (when there is one linear predictor), or one
-#' vector per predictor.
+#' The result has brms's shape: a list of arrays keyed by grouping
+#' factor, each with the dimensions levels, statistics and
+#' coefficients. The statistics are `Estimate`, `Est.Error` and one
+#' quantile column for each value of `probs`. Each array holds every
+#' population-level coefficient of the model, whatever distributional
+#' parameter or response it belongs to, with the group's modes added to
+#' the ones the group varies. Those come first, then the others in
+#' [fixef()] order, so on `bf(y ~ x + (1 | g), sigma ~ z + (1 | g))` the
+#' coefficients of `coef(fit)$g` are `Intercept`, `sigma_Intercept`,
+#' `x` and `sigma_z`. Smooth terms are excluded. An ordinal fit's
+#' thresholds move with a random intercept, with the sign of the
+#' family's likelihood, as in brms.
 #'
 #' The coefficients are named as brms names them, which is how
 #' [fixef()] and [vcov()] name their rows: `Intercept`, not
-#' `(Intercept)`. Anything that pairs `coef()` with `vcov()` by name,
-#' `lmtest::coeftest()` among them, needs the two to agree. Use
-#' [fixef_by_dpar()] for the design-column spelling.
+#' `(Intercept)`. Use [fixef_by_dpar()] for the design-column spelling.
+#'
+#' @section The summary of a maximum-likelihood fit:
+#' A maximum-likelihood fit has no draws, so the columns give a
+#' conditional Wald summary, as for [ranef()]:
+#'
+#' * `Estimate` is the fixed effect plus the conditional mode of the
+#'   group's effect.
+#' * `Est.Error` is the standard deviation of that sum. It comes from the
+#'   joint covariance of the fixed and random parts, so it includes their
+#'   covariance: it is not the sum of the two standard errors, and not
+#'   the root of the sum of their squares. A coefficient that the group
+#'   does not vary has the standard error of the fixed effect.
+#' * Each quantile column is `Estimate + qnorm(p) * Est.Error`.
+#'
+#' If the fit lost the standard error of a parameter that a coefficient
+#' moves along (`summary()` lists these parameters), `Est.Error` and the
+#' quantile columns of that coefficient are `NaN`, and `coef()` warns.
+#' On a fit with `quadrature = TRUE` or `importance =` the columns that
+#' read a mode are `NaN`, with a warning, as in [ranef()].
 #'
 #' @param object A `frmtmb_fit`.
-#' @param summary,robust,probs brms's arguments, in brms's
-#'   positions so that a positional brms call asks the same question.
-#'   brms answers `summary = FALSE` with the posterior draws and
-#'   `robust = TRUE` with their median and MAD, and a maximum-likelihood
-#'   fit has no draws, so both are refused by name with the reason. The
-#'   default of each is accepted and changes nothing.
+#' @param summary,robust brms's arguments, in brms's positions so that a
+#'   positional brms call asks the same question. brms answers
+#'   `summary = FALSE` with the posterior draws and `robust = TRUE` with
+#'   their median and MAD. A maximum-likelihood fit has no draws, so both
+#'   are refused by name with the reason. The default of each is accepted
+#'   and changes nothing.
+#' @param probs The probabilities of the quantile columns, as in brms.
+#'   Each column is the end of the Wald interval at that probability.
 #' @param ... Refused: an argument the method does not have is an
 #'   error naming it, rather than silently changing nothing.
-#' @return A named list of data frames, one per grouping factor, each
-#'   with one row per group level and one column per coefficient. A
-#'   group whose levels differ between two predictors (a response fitted
-#'   on a `subset()` of the rows) has one data frame per predictor, the
-#'   later ones named `<predictor>: <group>`. A fit without random
-#'   effects returns the per-predictor coefficient vectors instead.
+#' @return A named list of arrays, one for each grouping factor, with
+#'   the dimensions levels, statistics and coefficients. A group whose
+#'   levels differ between two predictors (a response fitted on a
+#'   `subset()` of the rows) has one array for each predictor, the later
+#'   ones named `<predictor>: <group>`.
+#'
+#'   A fit without random effects has no groups. There `coef()` gives the
+#'   coefficient vector of the location predictor (when there is one
+#'   linear predictor), or one vector for each predictor, as
+#'   `stats::coef()` does for a model without groups. brms stops there
+#'   and names [fixef()]. An exact or approximate `gp()` term is a
+#'   group-level term here, as in [ranef()], and gives an entry.
 #'
 #' @srrstats {RE4.2} Model coefficients are returned by `coef()`, in the
 #'   lme4 and glmmTMB sense of per-group coefficients (fixed effects
@@ -1812,13 +1839,17 @@ vcov_brms_block <- function(object, V, model_based = TRUE) {
 #' dd$y <- rnorm(100, 1 + 0.5 * dd$x + rnorm(10, 0, 0.8)[dd$g], 1)
 #' fit <- frm(bf(y ~ x + (1 | g)) + gaussian(), data = dd)
 #'
-#' # one row per group: the fixed effects with the modes added in
-#' head(coef(fit)$g)
-#' # which is fixef() plus ranef(), the lme4 identity, under the same
+#' # one array per group: levels, statistics, coefficients
+#' cf <- coef(fit)
+#' cf$g[1:3, , "Intercept"]
+#' # the estimate is fixef() plus ranef(), the lme4 identity, under the
 #' # names fixef() and vcov() use
-#' all.equal(coef(fit)$g[["Intercept"]],
-#'           fixef(fit)["Intercept", "Estimate"] + ranef(fit)$g[, 1],
-#'           check.attributes = FALSE)
+#' all.equal(cf$g[, "Estimate", "Intercept"],
+#'           fixef(fit)["Intercept", "Estimate"] +
+#'             ranef(fit)$g[, "Estimate", "Intercept"])
+#' # x does not vary by g, so its error is the one of the fixed effect
+#' all.equal(unname(cf$g[1, "Est.Error", "x"]),
+#'           unname(fixef(fit)["x", "Est.Error"]))
 #'
 #' # without random effects there are no groups, so coef() is the
 #' # coefficient vector of the location predictor
@@ -1831,8 +1862,8 @@ coef.frmtmb_fit <- function(object, summary = TRUE, robust = FALSE,
   autocor_check_fit(object, predicted = TRUE)
   # brms's positions, so coef(fit, FALSE) asks brms's question and gets
   # a refusal rather than an argument landing nowhere
-  fit_refuse_draws_args("coef()", summary = summary, robust = robust,
-                        probs = probs)
+  fit_refuse_draws_args("coef()", summary = summary, robust = robust)
+  brms_prob_cols(probs)
   # brms's coefficient names, the same ones fixef() and vcov() put on
   # their rows. They used to be the DESIGN COLUMN names, and the split
   # was not cosmetic: lmtest::coeftest() intersects names(coef()) with
@@ -1840,6 +1871,18 @@ coef.frmtmb_fit <- function(object, summary = TRUE, robust = FALSE,
   # dropped the intercept row out of a printed significance table with
   # no warning. brms names both the same way.
   tab <- brms_coef_table(object)
+  blocks <- by_merged_blocks(object$frame[["re_blocks"]])
+  # brms's latent residuals are autocorrelation terms, not group-level ones
+  blocks <- Filter(function(bk) {
+    !bk[["covstruct"]] %in% c("smooth", "latres")
+  }, blocks)
+  # the joint covariance only where there are groups to summarize: a fit
+  # without them returns the coefficient vectors and needs none
+  jc <- if (length(blocks) && !re_no_condsd(object)) re_cov_ctx(object)
+  jpos <- if (!is.null(jc)) joint_pos_map(jc)
+  # each population-level coefficient's gradient over the joint vector,
+  # by brms name, as positions and weights (an unestimated one has none)
+  fgr <- list()
   fe <- list()
   cmap <- list()
   for (lp in object$frame[["linpreds"]]) {
@@ -1856,6 +1899,12 @@ coef.frmtmb_fit <- function(object, summary = TRUE, robust = FALSE,
     # vocabulary the random-effect blocks carry, so the columns they
     # are added to have to be looked up
     cmap[[key]] <- stats::setNames(bn, colnames(lp[["X"]]))
+    if (!is.null(jc)) {
+      xp <- coef_lp_joint_pos(object, lp, jc)
+      for (k in seq_along(bn)) {
+        fgr[[bn[k]]] <- list(pos = xp[k][!is.na(xp[k])], w = 1)
+      }
+    }
   }
   # an ordinal fit's thresholds and cs() coefficients are population-
   # level parameters with no design column of their own, and brms's
@@ -1863,22 +1912,57 @@ coef.frmtmb_fit <- function(object, summary = TRUE, robust = FALSE,
   rows <- brms_fixef_rows(object)
   for (e in rows$extra) {
     fe[[e$key]] <- c(fe[[e$key]], stats::setNames(e$values, e$names))
+    # an objective with no modes in its covariance has no joint vector to
+    # read a threshold against; its columns are NaN or fixef()'s below
+    if (is.null(jc) || !length(jc[["names"]])) next
+    p <- which(jpos$comp == e$comp)
+    for (k in seq_along(e$names)) {
+      fgr[[e$names[k]]] <- if (length(p) == length(e$raw)) {
+        list(pos = p, w = fd_gradient_row(e$map, e$raw, k))
+      } else list(pos = integer(0), w = numeric(0), unknown = TRUE)
+    }
   }
   for (k in names(fe)) {
     fe[[k]] <- fe[[k]][order(match(names(fe[[k]]), rows$names))]
   }
+  if (!length(blocks)) {
+    # GLM-style fits: the mu vector alone, unless another dpar is
+    # actually modeled with covariates
+    if (length(object$spec$responses) == 1L && "mu" %in% names(fe)) {
+      aux <- Filter(function(lp) lp[["dpar"]] != "mu",
+                    object$frame[["linpreds"]])
+      simple <- all(vapply(aux, function(lp) {
+        !is.null(lp[["constant"]]) ||
+          (ncol(lp[["X"]]) == 1L && identical(colnames(lp[["X"]]),
+                           "(Intercept)"))
+      }, TRUE))
+      if (simple) return(fe[["mu"]])
+    }
+    return(fe)
+  }
   cvec <- coef_b(object)
   out <- list()
+  # the joint-vector gradient of each column of `out`, in the same
+  # nesting: `f` the population-level coefficient it starts from (or
+  # NULL), `s` the sign that coefficient enters with, and `R` the modes'
+  # part, one sparse row per level
+  grd <- list()
+  no_b <- re_no_condsd(object) ||
+    (!is.null(jc) && !any(jc$names == "b"))
+  rrj <- if (!is.null(jc) && !no_b &&
+               !all(vapply(blocks, block_b_positionwise, TRUE))) {
+    rr_jacobians(object)
+  }
   # the columns each group's modes reach, in brms's id order, which is
   # where brms puts them: before the population-level ones
   re_cols <- list()
-  blocks <- by_merged_blocks(object$frame[["re_blocks"]])
   blocks <- blocks[order(brms_block_keys(object, blocks),
                          seq_along(blocks))]
   for (bk in blocks) {
-    # brms's latent residuals are autocorrelation terms, not group-level ones
-    if (bk[["covstruct"]] %in% c("smooth", "latres")) next
     bmat <- t(matrix(cvec[bk[["c_idx"]]], nrow = bk[["dim"]]))
+    J <- if (!is.null(jc) && !no_b) {
+      re_block_jac(object, bk, jc, rrj)
+    }
     for (cp in bk[["components"]]) {
       lp <- object$frame[["linpreds"]][[cp$lp_key]]
       key <- coef_block_key(object, lp)
@@ -1900,7 +1984,10 @@ coef.frmtmb_fit <- function(object, summary = TRUE, robust = FALSE,
                  byrow = TRUE, dimnames = list(lv, names(fev))),
           optional = TRUE
         )
+        grd[[key]][[gname]] <- lapply(stats::setNames(nm = names(fev)),
+                                      function(cn) list(f = cn, s = 1))
       }
+      gd <- grd[[key]][[gname]]
       # the predictor's own threshold block: an ordinal mixture's
       # component k reads tau_raw<k>, or the tau_raw all share
       ob <- ord_lp_block(object$frame, object$spec, lp)
@@ -1911,6 +1998,11 @@ coef.frmtmb_fit <- function(object, summary = TRUE, robust = FALSE,
       for (j in seq_len(cp$dim)) {
         cn <- cp$cnms[j]
         bv <- bmat[, cp$offset + j]
+        # the rows of this coefficient's modes in the block's Jacobian
+        Jr <- if (!is.null(J)) {
+          J[(seq_len(bk[["n_levels"]]) - 1L) * bk[["dim"]] + cp$offset + j,
+            , drop = FALSE]
+        }
         if (length(thr) && identical(cn, "(Intercept)")) {
           # an ordinal predictor has no intercept column: its intercept
           # IS the thresholds, so a random intercept moves each of them,
@@ -1918,7 +2010,11 @@ coef.frmtmb_fit <- function(object, summary = TRUE, robust = FALSE,
           # family's likelihood gives eta against a threshold. That was
           # a stray `(Intercept)` column holding the mode alone beside
           # thresholds repeated unchanged across groups.
-          df <- coef_shift_thresholds(df, thr[[1L]]$names, bv, ob$fam)
+          ab <- coef_threshold_signs(ob$fam)
+          for (nm in thr[[1L]]$names) {
+            df[[nm]] <- ab[1L] * df[[nm]] + ab[2L] * bv
+            gd[[nm]] <- coef_grad_add(gd[[nm]], Jr, ab[1L], ab[2L])
+          }
           re_cols[[gname]] <- c(re_cols[[gname]], thr[[1L]]$names)
           next
         }
@@ -1934,28 +2030,108 @@ coef.frmtmb_fit <- function(object, summary = TRUE, robust = FALSE,
           df[[cn]] <- df[[cn]] + bv
         } else {
           df[[cn]] <- bv
+          gd[[cn]] <- list(f = NULL, s = 1)
         }
+        gd[[cn]] <- coef_grad_add(gd[[cn]], Jr, 1, 1)
         re_cols[[gname]] <- c(re_cols[[gname]], cn)
       }
       out[[key]][[gname]] <- df
+      grd[[key]][[gname]] <- gd
     }
   }
-  if (!length(out)) {
-    # GLM-style fits: the mu vector alone, unless another dpar is
-    # actually modeled with covariates
-    if (length(object$spec$responses) == 1L && "mu" %in% names(fe)) {
-      aux <- Filter(function(lp) lp[["dpar"]] != "mu",
-                    object$frame[["linpreds"]])
-      simple <- all(vapply(aux, function(lp) {
-        !is.null(lp[["constant"]]) ||
-          (ncol(lp[["X"]]) == 1L && identical(colnames(lp[["X"]]),
-                           "(Intercept)"))
-      }, TRUE))
-      if (simple) return(fe[["mu"]])
-    }
-    return(fe)
+  res <- coef_merge_groups(out, fe, rows$names, re_cols, grd)
+  fe_se <- NULL
+  if (no_b) {
+    re_warn_no_condsd()
+    fe_se <- tryCatch(fixef(object)[, "Est.Error"],
+                      error = keep_missing(NULL))
+    if (is.null(fe_se)) fe_se <- stats::setNames(numeric(0), character(0))
   }
-  coef_merge_groups(out, fe, rows$names, re_cols)
+  # the standard error of every cell in one pass, so the lost ones are
+  # said in one warning
+  Gs <- if (!is.null(jc) && !no_b) {
+    lapply(res, function(r) {
+      do.call(rbind, lapply(r$grad, coef_grad_matrix, n = nrow(r$df),
+                            fgr = fgr, P = length(jc$names)))
+    })
+  }
+  v <- if (!is.null(Gs)) re_rowvar(jc, do.call(rbind, Gs))
+  if (!is.null(v)) se_pred_warn(attr(v, "bad"), "coefficients")
+  sev <- if (!is.null(v)) {
+    split(sqrt(as.numeric(v)), rep(seq_along(Gs), vapply(Gs, nrow, 1L)))
+  }
+  out <- list()
+  for (i in seq_along(res)) {
+    M <- as.matrix(res[[i]]$df)
+    S <- if (is.null(sev)) matrix(NA_real_, nrow(M), ncol(M)) else {
+      matrix(sev[[i]], nrow(M), ncol(M))
+    }
+    if (no_b) {
+      # only the columns a group varies read the modes; the others have
+      # the standard error of their fixed effect
+      md <- vapply(res[[i]]$grad, function(gd) isTRUE(gd$modes), TRUE)
+      S[, md] <- NaN
+      fse <- fe_se[vapply(res[[i]]$grad, function(gd) gd$f %||% "", "")]
+      S[, !md] <- rep(unname(fse[!md]), each = nrow(S))
+    }
+    # a threshold whose map could not be read against the joint vector
+    unk <- vapply(res[[i]]$grad, function(gd) {
+      isTRUE(fgr[[gd$f %||% ""]]$unknown)
+    }, TRUE)
+    S[, unk] <- NA_real_
+    dimnames(S) <- dimnames(M)
+    out[[names(res)[i]]] <- brms_summary_array(M, S, probs)
+  }
+  out
+}
+
+#' The positions in the joint covariance `jc` of one linear predictor's
+#' coefficients, `NA` for a held `betad` entry, which has no row.
+#'
+#' @noRd
+coef_lp_joint_pos <- function(fit, lp, jc) {
+  rn <- jc$names
+  if (lp[["par"]] == "beta") return(which(rn == "beta")[lp[["idx"]]])
+  tpl_len <- length(fit$frame[["par_template"]][["betad"]])
+  rank <- match(lp[["idx"]], setdiff(seq_len(tpl_len),
+                                     fit$frame[["betad_fixed_idx"]]))
+  which(rn == "betad")[rank]
+}
+
+#' A column's gradient after `new = a * old + c * modes`: the
+#' population-level part changes sign with `a`, and the modes' rows `Jr`
+#' (NULL without a joint covariance) are added with `c`.
+#'
+#' @noRd
+coef_grad_add <- function(gd, Jr, a, c) {
+  gd$s <- a * gd$s
+  gd$modes <- TRUE
+  if (is.null(Jr)) return(gd)
+  gd$R <- if (is.null(gd$R)) c * Jr else a * gd$R + c * Jr
+  gd
+}
+
+#' The `n x P` sparse gradient of one coef() column over the joint
+#' vector: its population-level coefficient's row (`fgr`) on every
+#' level, plus the modes' rows.
+#'
+#' @noRd
+coef_grad_matrix <- function(gd, n, fgr, P) {
+  G <- if (is.null(gd$R)) {
+    Matrix::sparseMatrix(i = integer(0), j = integer(0), x = numeric(0),
+                         dims = c(n, P))
+  } else gd$R
+  f <- if (!is.null(gd$f)) fgr[[gd$f]]
+  if (!is.null(f)) {
+    ok <- !is.na(f$pos)
+    if (any(ok)) {
+      G <- G + Matrix::sparseMatrix(
+        i = rep(seq_len(n), each = sum(ok)),
+        j = rep(f$pos[ok], times = n),
+        x = rep(gd$s * f$w[ok], times = n), dims = c(n, P))
+    }
+  }
+  G
 }
 
 #' brms's `coef()` layout: one data frame per grouping factor, whatever
@@ -1968,12 +2144,15 @@ coef.frmtmb_fit <- function(object, summary = TRUE, robust = FALSE,
 #' with its own coefficients only, so `coef(fit)$g` was `NULL`.
 #'
 #' `out` is the per-predictor list the modes were added in, keyed by
-#' `coef_block_key()` and then by group. A group whose levels differ
+#' `coef_block_key()` and then by group, and `grd` the gradient of each
+#' of its columns in the same nesting. A group whose levels differ
 #' between predictors (a `subset()` response) keeps one frame per
-#' predictor, the later ones named `<predictor>: <group>`.
+#' predictor, the later ones named `<predictor>: <group>`. Each entry of
+#' the result is a list of the frame `df` and the gradients `grad` of
+#' its columns, in column order.
 #'
 #' @noRd
-coef_merge_groups <- function(out, fe, fe_order, re_cols) {
+coef_merge_groups <- function(out, fe, fe_order, re_cols, grd) {
   # fixef()'s rows only: an unmodeled sigma is brms's dpar, no
   # population-level coefficient
   all_fe <- unlist(unname(fe))
@@ -1982,32 +2161,47 @@ coef_merge_groups <- function(out, fe, fe_order, re_cols) {
   groups <- unique(c(names(re_cols), unlist(lapply(out, names))))
   res <- list()
   for (g in groups) {
-    dfs <- Filter(Negate(is.null), lapply(out, `[[`, g))
-    if (!length(dfs)) next
+    has <- names(out)[vapply(out, function(o) !is.null(o[[g]]), TRUE)]
+    if (!length(has)) next
+    dfs <- lapply(out[has], `[[`, g)
+    gds <- lapply(grd[has], `[[`, g)
     lv <- rownames(dfs[[1L]])
     same <- all(vapply(dfs, function(d) identical(rownames(d), lv), TRUE))
     if (!same) {
       for (k in seq_along(dfs)) {
-        res[[if (k == 1L) g else paste0(names(dfs)[k], ": ", g)]] <- dfs[[k]]
+        res[[if (k == 1L) g else paste0(has[k], ": ", g)]] <-
+          list(df = dfs[[k]], grad = gds[[k]][names(dfs[[k]])])
       }
       next
     }
     cols <- list()
-    for (d in dfs) {
-      for (cn in names(d)) if (is.null(cols[[cn]])) cols[[cn]] <- d[[cn]]
+    gcol <- list()
+    for (k in seq_along(dfs)) {
+      d <- dfs[[k]]
+      for (cn in names(d)) {
+        if (is.null(cols[[cn]])) {
+          cols[[cn]] <- d[[cn]]
+          gcol[[cn]] <- gds[[k]][[cn]]
+        }
+      }
     }
     for (cn in names(all_fe)) {
-      if (is.null(cols[[cn]])) cols[[cn]] <- rep(unname(all_fe[[cn]]),
-                                                 length(lv))
+      if (is.null(cols[[cn]])) {
+        cols[[cn]] <- rep(unname(all_fe[[cn]]), length(lv))
+        gcol[[cn]] <- list(f = cn, s = 1)
+      }
     }
     rc <- unique(re_cols[[g]])
     ord <- unique(c(rc, setdiff(names(all_fe), rc), names(cols)))
-    res[[g]] <- data.frame(cols[ord], row.names = lv, check.names = FALSE)
+    res[[g]] <- list(df = data.frame(cols[ord], row.names = lv,
+                                     check.names = FALSE),
+                     grad = gcol[ord])
   }
   res
 }
 
-#' Move an ordinal predictor's thresholds by a group's random intercept,
+#' The signs with which an ordinal predictor's thresholds move by a
+#' group's random intercept, as `c(a, c)` in `a * threshold + c * mode`,
 #' with brms's sign.
 #'
 #' brms:::coef.brmsfit keys the sign on the family's specials:
@@ -2020,18 +2214,15 @@ coef_merge_groups <- function(out, fe, fe_order, re_cols) {
 #' threshold plus the mode.
 #'
 #' @noRd
-coef_shift_thresholds <- function(df, nms, bv, fam) {
+coef_threshold_signs <- function(fam) {
   f <- fam[["family"]] %||% ""
-  for (nm in nms) {
-    df[[nm]] <- if (f %in% c("cumulative", "sratio", "hurdle_cumulative")) {
-      df[[nm]] - bv
-    } else if (f %in% c("cratio", "acat")) {
-      bv - df[[nm]]
-    } else {
-      df[[nm]] + bv
-    }
+  if (f %in% c("cumulative", "sratio", "hurdle_cumulative")) {
+    c(1, -1)
+  } else if (f %in% c("cratio", "acat")) {
+    c(-1, 1)
+  } else {
+    c(1, 1)
   }
-  df
 }
 
 #' Extract fixed effects
@@ -2210,61 +2401,105 @@ fixef_by_dpar <- function(object) {
 }
 
 #' Extract random-effect modes
+#'
+#' The conditional modes of the group-level effects, in brms's shape:
+#' one array per grouping factor, with the dimensions levels, statistics
+#' and coefficients. The statistics are `Estimate`, `Est.Error` and one
+#' quantile column for each value of `probs` (`Q2.5` and `Q97.5` by
+#' default). So `ranef(fit)$g[, "Estimate", "Intercept"]` gives the
+#' modes of the random intercepts of `g`.
+#'
+#' @section The summary of a maximum-likelihood fit:
+#' brms summarizes posterior draws. A maximum-likelihood fit has no
+#' draws, so the same columns give a conditional Wald summary:
+#'
+#' * `Estimate` is the conditional mode of the effect at the estimates.
+#' * `Est.Error` is the conditional standard deviation of the effect. It
+#'   comes from the joint covariance of all the parameters, so it
+#'   includes the uncertainty of the fixed effects and of the variance
+#'   parameters, as [TMB::sdreport()] gives it.
+#' * Each quantile column is `Estimate + qnorm(p) * Est.Error`.
+#'
+#' These values are not posterior summaries. The interval is symmetric
+#' about the mode, because it uses the normal approximation of the
+#' Laplace method. For posterior summaries, sample the model with
+#' `frmtmb.sample::frm_sample()` and call `ranef()` on the draws.
+#'
+#' If the fit lost the standard error of a parameter that an effect
+#' moves along (`summary()` lists these parameters), `Est.Error` and the
+#' quantile columns of that effect are `NaN`, and `ranef()` warns.
+#'
+#' A fit with `quadrature = TRUE` or `importance =` has no conditional
+#' covariance of the modes, so there `Est.Error` is `NaN`, with a
+#' warning. A fit whose covariance the standard-error check repaired or
+#' holds as a factor, and a whitened REML or `profile = TRUE` design,
+#' read the joint covariance as predictions do: dense, up to
+#' `options(frmtmb.ranef_dense_max = )` parameters (8000); above that
+#' the columns are `NA`, with a warning.
+#'
 #' @param object A `frmtmb_fit`.
-#' @param summary,robust,probs brms's arguments, in brms's positions so
-#'   that a positional brms call asks the same question. brms answers
+#' @param summary,robust brms's arguments, in brms's positions so that a
+#'   positional brms call asks the same question. brms answers
 #'   `summary = FALSE` with the posterior draws and `robust = TRUE` with
-#'   their median and MAD, and a maximum-likelihood fit has no draws, so
-#'   both are refused by name with the reason. The default of each is
-#'   accepted and changes nothing.
+#'   their median and MAD. A maximum-likelihood fit has no draws, so both
+#'   are refused by name with the reason. The default of each is accepted
+#'   and changes nothing.
+#' @param probs The probabilities of the quantile columns, as in brms.
+#'   Each column is the end of the Wald interval at that probability.
 #' @param pars Optional coefficient names to keep, as brms's: `"x"`
-#'   keeps the `x` column of every group, a dpar's included
+#'   keeps the `x` coefficient of every group, a dpar's included
 #'   (`sigma_x`). A group left with no coefficient is dropped.
 #' @param groups Optional grouping factor names to keep. A name the
 #'   model does not have keeps nothing.
-#' @param condVar If `TRUE`, attach the conditional SDs of the modes
-#'   (from the Laplace posterior) as a `"condSD"` attribute on each
-#'   matrix, in matching layout.
 #' @param ... Refused: an argument the method does not have is an
 #'   error naming it, rather than silently changing nothing.
-#' @return A named list of levels-by-coefficients matrices, one per
-#'   grouping factor, KEYED BY THE GROUPING FACTOR as brms and lme4 key
-#'   it (so `ranef(fit)$g` and `coef(fit)$g` name the same group), in
-#'   brms's order. The columns use brms's coefficient names. Each matrix
-#'   carries the labels of its blocks in a `"term"` attribute, and
-#'   `as.data.frame()` puts the block of each row in its `grp` column.
-#'   That long form (with a `condsd` column when `condVar = TRUE` was
-#'   used) is what broom.mixed-style code reads.
+#' @return A named list of arrays, one for each grouping factor. Each
+#'   array has the dimensions levels, statistics and coefficients, as
+#'   in brms. The list is KEYED BY THE GROUPING FACTOR, as brms and lme4
+#'   key it (so `ranef(fit)$g` and `coef(fit)$g` name the same group),
+#'   in brms's order. The coefficients use brms's names. Each array
+#'   carries the labels of its blocks in a `"term"` attribute.
 #'
-#'   Several terms on ONE grouping factor are one matrix, as in brms and
-#'   lme4, with the columns of each block side by side: `(1 | g) + (0 +
-#'   x | g)` gives one `g` matrix with columns `Intercept` and `x`, and
-#'   `bf(y ~ x + (1 | g), sigma ~ (1 | g))` one with `Intercept` and
-#'   `sigma_Intercept`. `$` and `[[` also take a block label and then
-#'   return that block's columns: `ranef(fit)[["sigma: 1 | g"]]`. Blocks
-#'   on one factor whose levels differ (a response fitted on a
-#'   `subset()` of the rows) stay separate entries under the factor's
-#'   name; the bare name is then refused, and names the labels, rather
-#'   than returning the first block. Positional indexing reaches every
-#'   entry. A model without group-level terms (a smooth's penalized
-#'   coefficients are brms's `s_` parameters, not group-level effects)
-#'   is refused in brms's words.
+#'   `as.data.frame()` gives the long form that broom.mixed-style code
+#'   reads: one row for each level and coefficient, with the columns
+#'   `grp` (the block), `term`, `level`, `condval` (the `Estimate`) and
+#'   `condsd` (the `Est.Error`).
+#'
+#'   Several terms on ONE grouping factor are one array, as in brms and
+#'   lme4, with the coefficients of each block side by side: `(1 | g) +
+#'   (0 + x | g)` gives one `g` array with the coefficients `Intercept`
+#'   and `x`, and `bf(y ~ x + (1 | g), sigma ~ (1 | g))` one with
+#'   `Intercept` and `sigma_Intercept`. `$` and `[[` also take a block
+#'   label and then return the coefficients of that block:
+#'   `ranef(fit)[["sigma: 1 | g"]]`. Blocks on one factor whose levels
+#'   differ (a response fitted on a `subset()` of the rows) stay
+#'   separate entries under the name of the factor; the bare name is then
+#'   refused, and the error gives the labels, rather than returning the
+#'   first block. Positional indexing reaches every entry.
+#'
+#'   A model without group-level terms (the penalized coefficients of a
+#'   smooth are brms's `s_` parameters, not group-level effects) is
+#'   refused in brms's words. An exact or approximate `gp()` term is a
+#'   group-level term here, where brms does not list it: its entry gives
+#'   the field at each position, with the conditional standard deviation
+#'   of the field in `Est.Error`.
 #' @examples
 #' set.seed(1)
 #' dd <- data.frame(x = rnorm(100), g = factor(rep(1:10, 10)))
 #' dd$y <- rnorm(100, 1 + 0.5 * dd$x + rnorm(10, 0, 0.8)[dd$g], 1)
 #' fit <- frm(bf(y ~ x + (1 | g)) + gaussian(), data = dd)
 #'
-#' # one matrix per random-effect term, levels by coefficients
-#' ranef(fit)
-#' ranef(fit)$g[1:3, ]                 # keyed by the grouping factor
-#' attr(ranef(fit)$g, "term")          # the block it came from
-#' ranef(fit)[["1 | g"]][1:3, ]        # or by that label
+#' # one array per grouping factor: levels, statistics, coefficients
+#' re <- ranef(fit)
+#' dim(re$g)
+#' re$g[1:3, , "Intercept"]
+#' attr(re$g, "term")                  # the block it came from
+#' ranef(fit)[["1 | g"]][1:3, , 1]     # or by that label
 #'
-#' # condVar adds the conditional SDs a caterpillar plot needs
-#' re <- as.data.frame(ranef(fit, condVar = TRUE))
-#' head(re)
-#' with(re[order(re$condval), ],
+#' # the long form has the conditional SDs a caterpillar plot needs
+#' rd <- as.data.frame(re)
+#' head(rd)
+#' with(rd[order(rd$condval), ],
 #'      plot(condval, seq_along(condval), pch = 16,
 #'           xlim = range(condval - 2 * condsd, condval + 2 * condsd),
 #'           xlab = "conditional mode", ylab = "group"))
@@ -2273,15 +2508,15 @@ fixef_by_dpar <- function(object) {
 #' @export
 ranef.frmtmb_fit <- function(object, summary = TRUE, robust = FALSE,
                              probs = c(0.025, 0.975), pars = NULL,
-                             groups = NULL, ..., condVar = FALSE) {
+                             groups = NULL, ...) {
   require_structure_packages(object)
+  ranef_refuse_condvar(...names())
   frm_check_dots(...)
-  # brms's positions ahead of `...`: ranef(fit, FALSE) used to set
-  # `condVar` and return the default shape, identical() to ranef(fit)
-  fit_refuse_draws_args("ranef()", summary = summary, robust = robust,
-                        probs = probs)
+  # brms's positions ahead of `...`: ranef(fit, FALSE) asks for brms's
+  # draws, which a fit does not have
+  fit_refuse_draws_args("ranef()", summary = summary, robust = robust)
+  brms_prob_cols(probs)
   require_fitted(object, "ranef()")
-  check_flag(condVar, "condVar")
   for (a in c("pars", "groups")) {
     v <- get(a)
     if (!is.null(v) && (!is.character(v) || anyNA(v))) {
@@ -2291,43 +2526,6 @@ ranef.frmtmb_fit <- function(object, summary = TRUE, robust = FALSE,
     }
   }
   cvec <- coef_b(object)
-  # variances, not SDs: an esicar block's field is the CENTERED b, so
-  # what it reports is the PROJECTED variance, and the projection
-  # subtracts a variance
-  cvr <- NULL
-  if (condVar && !is.null(object[["quad_nested"]])) {
-    # the nested tape carries no random effects, and sdreport() has no
-    # conditional variance of them to give; dropping condSD would look
-    # like a fit without the attribute
-    frm_stop("ranef(condVar = TRUE) is not available on a fit whose ",
-             "quadrature = TRUE integrates nested blocks: its objective ",
-             "carries no random effects, so there is no conditional ",
-             "variance of them to report. ranef() gives the modes; refit ",
-             "with quadrature = FALSE for the Laplace conditional SDs",
-             call. = FALSE, class = "frmtmb_quad_nested_unsupported")
-  }
-  if (condVar) {
-    sdr <- sdr_of(object)
-    dcr <- sdr$diag.cov.random
-    if (!is.null(dcr)) {
-      cvr <- pmax(dcr[names(sdr$par.random) == "b"], 0)
-    }
-    # sdreport() builds diag.cov.random from its own inverse of the outer
-    # Hessian, which is not a covariance when a standard error was lost:
-    # on a gr(g, by = f) fit its condsd ran from 0 to 99 times what the
-    # repaired joint covariance gives the same b, which predictions read
-    # (dev/reviews/2026-10-06-cifix.md, m6). One covariance, one answer.
-    # The same holds on a fit whose covariance is held as a factor
-    # (se_reparam_cov()): sdreport()'s inverse of the natural Hessian
-    # gave a degree-8 polynomial with (1 | g) NaN here
-    # (dev/illse-routes.R)
-    if (!is.null(cvr) &&
-          (length(sdr$se_lost) || !is.null(sdr$cov_fixed_root))) {
-      jc <- tryCatch(get_joint_cov(object), error = keep_missing(NULL))
-      bj <- if (!is.null(jc)) which(jc$names == "b")
-      if (length(bj) == length(cvr)) cvr <- pmax(jc_diag(jc, bj), 0)
-    }
-  }
   out <- list()
   # a gr(g, by = f) term is one entry over all levels of g, as in brms
   blocks <- by_merged_blocks(object$frame[["re_blocks"]])
@@ -2353,10 +2551,12 @@ ranef.frmtmb_fit <- function(object, summary = TRUE, robust = FALSE,
       (bk[["group_name"]] %||% bk[["term_label"]]) %in% groups
     }, blocks)
   }
+  sds <- re_block_condsd(object, blocks)
   keep_block <- rep(TRUE, length(blocks))
   for (i in seq_along(blocks)) {
     bk <- blocks[[i]]
     M <- t(matrix(cvec[bk[["c_idx"]]], nrow = bk[["dim"]]))
+    S <- t(matrix(sds[[i]], nrow = bk[["dim"]]))
     # brms's coefficient names, which is what coef() puts on the same
     # columns: `Intercept`, not `(Intercept)`, and `sigma_Intercept` for
     # a block on sigma. A block brms has no r_ for (a reduced-rank
@@ -2372,7 +2572,14 @@ ranef.frmtmb_fit <- function(object, summary = TRUE, robust = FALSE,
     }
     # brms's level names: a level of the group a:b is `a_b` there
     # (combine_groups()), as the draws' ranef() already names it
-    dimnames(M) <- list(brms_levels(bk), rn)
+    lv <- brms_levels(bk)
+    # brms keeps each level's by-level of gr(g, by = f) on its level
+    # names (frame_re(): attr(levels, "by")), as the draws' ranef() does
+    if (!is.null(bk[["by_split"]])) {
+      attr(lv, "by") <- gsub("[[:space:]]+", "",
+                             bk[["by_split"]][["level_by"]])
+    }
+    dimnames(M) <- list(lv, rn)
     # brms's `pars` names coefficients WITHOUT their dpar prefix
     # (`Intercept` selects `sigma_Intercept` too); a group left with no
     # coefficient is dropped, as brms drops it
@@ -2383,38 +2590,20 @@ ranef.frmtmb_fit <- function(object, summary = TRUE, robust = FALSE,
       keep_block[i] <- FALSE
       next
     }
-    if (!is.null(cvr)) {
-      # rr factors live in a different space than the displayed
-      # coefficients; no conditional SDs for those blocks. A mapped
-      # block's coefficients (esicar's) are a different space too, but a
-      # knowable one: ranef() shows the centered field, whose variance
-      # its structure's expand slot gives from var(b); a structure that
-      # gives none reports none, as rr does.
-      cond <- if (block_expands(bk)) {
-        cs_entry(bk[["covstruct"]])[["expand"]][["condsd"]]
-      }
-      S <- if (bk[["covstruct"]] == "rr" ||
-                 (block_expands(bk) && is.null(cond))) {
-        matrix(NA_real_, nrow(M), ncol(M))
-      } else if (bk[["covstruct"]] == "gp") {
-        t(matrix(gp_field_condsd(object, bk), nrow = bk[["dim"]]))
-      } else if (block_expands(bk)) {
-        t(matrix(cond(cvr[bk[["b_idx"]]], bk), nrow = bk[["dim"]]))
-      } else {
-        t(matrix(sqrt(cvr[bk[["b_idx"]]]), nrow = bk[["dim"]]))
-      }
-      dimnames(S) <- dimnames(M)
-      M <- M[, sel, drop = FALSE]
-      attr(M, "condSD") <- S[, sel, drop = FALSE]
-    } else {
-      M <- M[, sel, drop = FALSE]
+    A <- brms_summary_array(M[, sel, drop = FALSE], S[, sel, drop = FALSE],
+                            probs)
+    # subsetting drops the attributes of the level names; put "by" back
+    if (!is.null(attr(lv, "by"))) {
+      dn <- dimnames(A)
+      attr(dn[[1L]], "by") <- attr(lv, "by")
+      dimnames(A) <- dn
     }
     # the block's own label stays reachable: it is what VarCorr() keys
     # by and the only thing that tells two blocks on one factor apart
-    attr(M, "term") <- bk[["term_label"]]
-    # appended, then named: `out[[label]] <- M` would DROP a block whose
+    attr(A, "term") <- bk[["term_label"]]
+    # appended, then named: `out[[label]] <- A` would DROP a block whose
     # key repeats ((1 | g) in mu and in sigma both key the factor g)
-    out[[length(out) + 1L]] <- M
+    out[[length(out) + 1L]] <- A
   }
   # keyed by the GROUPING FACTOR, as brms and lme4 key it, and as this
   # package's own coef() already did: ranef(fit)$Subject used to be NULL
@@ -2425,18 +2614,343 @@ ranef.frmtmb_fit <- function(object, summary = TRUE, robust = FALSE,
   structure(ranef_merge_groups(out), class = "ranef_frmtmb")
 }
 
-#' One matrix per grouping factor, as brms's `ranef()` and lme4's give
-#' it: the blocks on one factor (`(1 | g) + (0 + x | g)`, or `(1 | g)` in
-#' `mu` and in `sigma`) side by side, columns in brms's id order. This
-#' used to be one entry per block, so `ranef(fit)$g` of a distributional
-#' model was refused as ambiguous where brms answers it.
+#' ranef()'s refusal of lme4's and its own former `condVar`, which names
+#' where the conditional standard deviations went: the generic "no
+#' argument" error left a user of the documented argument with nothing.
 #'
-#' The merged matrix keeps every block's label in its `"term"`
-#' attribute and the number of columns each contributes in
-#' `"term_ncol"`, so `[["sigma: 1 | g"]]` still reaches one block
-#' (`ranef_pick()`) and `as.data.frame()` still names the block of each
-#' row. Blocks whose levels differ (a `subset()` response) or whose
-#' columns would share a name stay apart, under the factor's name.
+#' @noRd
+ranef_refuse_condvar <- function(nms) {
+  if (!"condVar" %in% nms) return(invisible(NULL))
+  frm_stop("ranef() has no argument `condVar`: it returns brms's arrays, ",
+           "and the conditional standard deviations are their Est.Error ",
+           "column, ranef(fit)$g[, \"Est.Error\", ]. as.data.frame() of ",
+           "ranef() gives them as condsd", call. = FALSE,
+           class = "frmtmb_ranef_condvar")
+}
+
+#' The rows of the Jacobian of a block's displayed coefficients
+#' (`cvec[bk$c_idx]`, in that order) over the whole joint parameter
+#' vector of `jc` (get_joint_cov()), sparse. `NULL` where the joint
+#' covariance has no `b` (an objective that integrates the random
+#' effects out).
+#'
+#' A block whose coefficients are its `b` entries has the identity. An
+#' `rr`, exact `gp()` or esicar block goes through `d cvec / d (b,
+#' theta)`, the columns predictions read (sm_delta_cols()), so the
+#' standard error of an effect is the one of the curve it adds to.
+#'
+#' @noRd
+re_block_jac <- function(object, bk, jc, rrj = NULL) {
+  P <- length(jc$names)
+  n <- length(bk[["c_idx"]])
+  b_pos <- which(jc$names == "b")
+  if (!length(b_pos)) return(NULL)
+  if (block_b_positionwise(bk)) {
+    return(Matrix::sparseMatrix(i = seq_len(n), j = b_pos[bk[["b_idx"]]],
+                                x = 1, dims = c(n, P)))
+  }
+  d <- sm_delta_cols(object, matrix(0, n, 0L), integer(0),
+                     Matrix::Diagonal(n), bk, b_pos,
+                     which(jc$names == "theta"), rrj)
+  A <- methods::as(Matrix::Matrix(as.matrix(d$A), sparse = TRUE),
+                   "CsparseMatrix")
+  ok <- which(!is.na(d$coef_pos))
+  if (!length(ok)) return(Matrix::sparseMatrix(i = integer(0),
+                                               j = integer(0),
+                                               x = numeric(0),
+                                               dims = c(n, P)))
+  S <- Matrix::sparseMatrix(i = seq_along(ok), j = d$coef_pos[ok], x = 1,
+                            dims = c(length(ok), P))
+  A[, ok, drop = FALSE] %*% S
+}
+
+#' `diag(G V G')` for the rows of a sparse `G` over the whole joint
+#' vector of `jc`, and which rows move along a direction the fit lost
+#' (jc_nonest()), whose variance is then NaN.
+#'
+#' The rows go through in chunks, each against the block of `V` that
+#' its own positions span: one group of thousands of levels would
+#' otherwise form a levels-by-levels product.
+#'
+#' @noRd
+re_joint_rowvar <- function(jc, G) {
+  n <- nrow(G)
+  v <- numeric(n)
+  step <- 256L
+  for (s in seq(1L, n, by = step)) {
+    r <- s:min(n, s + step - 1L)
+    Gr <- G[r, , drop = FALSE]
+    used <- which(Matrix::colSums(abs(Gr)) > 0)
+    if (!length(used)) next
+    v[r] <- as.numeric(jc_rowvar(jc, as.matrix(Gr[, used, drop = FALSE]),
+                                 used))
+  }
+  v <- pmax(v, 0)
+  bad <- jc_nonest(jc, G, seq_len(ncol(G)))
+  v[bad] <- NaN
+  attr(v, "bad") <- bad
+  v
+}
+
+#' Where ranef() and coef() read the covariance of the modes from, as a
+#' context whose `names` are the components of the joint vector (the
+#' rows of the joint precision), or `NULL` when there is none to read.
+#'
+#' The dense joint covariance costs `8 P^2` bytes for `P` joint
+#' parameters, and a group of 10000 levels made ranef() take 1.7 GB and
+#' coef() 2.4 GB where the modes alone took 0.2 GB (review of lane
+#' parity3, R1). So a fit whose covariance is the plain inverse of its
+#' joint precision `Q` reads `Q` itself (route "sparse",
+#' re_sparse_rowvar()): the variance of a mode is sdreport()'s
+#' `diag.cov.random`, and its covariance with a population-level
+#' coefficient is one column of `Q^-1`, a sparse solve per coefficient.
+#'
+#' Every other fit keeps get_joint_cov() (route "jc"), for the reason
+#' that function has: one whose standard-error check repaired the
+#' covariance (`se_lost`, `cov_fixed_prop`) or holds it as a factor
+#' (`cov_fixed_root`), and one on a whitened design (`beta_whiten`,
+#' `joint_root`). On the last, solving the natural `Q` lost digits with
+#' no warning: coef()'s Est.Error was 1.2e-4 off the factor's on a
+#' degree-9 raw polynomial under REML (short check of lane parity3,
+#' S1). get_joint_cov() holds a latent residual's covariance, and a
+#' whitened design's above joint_root_limit(), sparse; any other is
+#' dense, up to re_dense_max() parameters. A `Q` that does not factor
+#' goes to route "jc" too. Route "nob" is an objective with no random
+#' effects in its covariance.
+#'
+#' @noRd
+re_cov_ctx <- function(object) {
+  sdr <- tryCatch(sdr_of(object), error = keep_missing(NULL))
+  if (is.null(sdr)) return(NULL)
+  held <- length(frame_latres(object$frame)) > 0L ||
+    isTRUE(jcs_white_wanted(object))
+  # the same test get_joint_cov() repairs by, plus a whitened design,
+  # whose covariance the factor carries
+  other <- length(sdr$se_lost) > 0L || !is.null(sdr$cov_fixed_root) ||
+    !is.null(sdr$cov_fixed_prop) || !is.null(sdr$joint_root) ||
+    !is.null(object$beta_whiten)
+  if (!held && !other) {
+    Q <- tryCatch(joint_precision(object), error = keep_missing(NULL))
+    if (is.null(Q) || !any(rownames(Q) == "b")) {
+      return(list(route = "nob", names = character(0)))
+    }
+    Q <- methods::as(Q, "CsparseMatrix")
+    L <- tryCatch(Matrix::Cholesky(Q, LDL = FALSE),
+                  error = function(e) NULL)
+    if (!is.null(L)) {
+      nm <- rownames(Q)
+      dv <- rep(NA_real_, length(nm))
+      bq <- which(nm == "b")
+      br <- which(names(sdr$par.random) == "b")
+      if (length(bq) == length(br)) {
+        dv[bq] <- pmax(sdr$diag.cov.random[br], 0)
+      }
+      return(list(route = "sparse", names = nm, L = L, dvar = dv))
+    }
+  }
+  # a whitened design with nothing repaired: get_joint_cov() would form
+  # V = root root' (joint_cov_whole()), and this route reads only the
+  # factor. Formed and dropped on every call, it took 7.9 of 22 s of
+  # coef() at 3990 levels (second short check of lane parity3, T1)
+  root <- sdr$joint_root
+  if (!held && !is.null(root) && !length(attr(root, "rows")) &&
+        !length(sdr$se_lost) && is.null(sdr$cov_fixed_root) &&
+        is.null(sdr$cov_fixed_prop)) {
+    Q <- tryCatch(joint_precision(object), error = keep_missing(NULL))
+    if (!is.null(Q) && nrow(root) == nrow(Q)) {
+      if (!any(rownames(Q) == "b")) {
+        return(list(route = "nob", names = character(0)))
+      }
+      return(list(route = "jc", V = NULL, names = rownames(Q), root = root,
+                  null = NULL, flat = NULL, units = NULL,
+                  lost_pos = integer(0), Vrest = NULL, lost_why = NULL,
+                  limit_range = NULL))
+    }
+  }
+  if (!held && length(object$obj$env$par) > re_dense_max()) {
+    frm_warning("ranef() and coef() read the covariance of this fit as ",
+                "one dense matrix of ", length(object$obj$env$par),
+                " parameters (its standard-error check repaired it, or its ",
+                "joint precision does not factor), above the limit of ",
+                re_dense_max(), "; their Est.Error and quantile columns ",
+                "are NA. options(frmtmb.ranef_dense_max = ) moves the limit",
+                call. = FALSE, class = "frmtmb_ranef_dense")
+    return(NULL)
+  }
+  jc <- re_joint_cov(object)
+  if (is.null(jc)) return(NULL)
+  if (!any(jc$names == "b")) return(list(route = "nob", names = character(0)))
+  c(list(route = "jc"), jc)
+}
+
+#' The largest number of joint parameters for which ranef() and coef()
+#' form the dense joint covariance of a repaired fit: 8000 is 512 MB.
+#'
+#' @noRd
+re_dense_max <- function() getOption("frmtmb.ranef_dense_max", 8000L)
+
+#' get_joint_cov() without leaving it in the fit's cache: a dense `V`
+#' kept there goes into saveRDS() of the fit (194 MB at 5000 levels).
+#'
+#' @noRd
+re_joint_cov <- function(object) {
+  cache <- object$cache
+  had <- is.environment(cache) && !is.null(cache$Vjoint)
+  jc <- tryCatch(get_joint_cov(object), error = keep_missing(NULL))
+  if (is.environment(cache) && !had &&
+        exists("Vjoint", envir = cache, inherits = FALSE)) {
+    rm("Vjoint", envir = cache)
+  }
+  jc
+}
+
+#' `diag(G V G')` for the rows of a sparse `G` over the joint vector of a
+#' re_cov_ctx(), with attribute `bad` marking the rows that move along a
+#' lost direction (NaN). See re_joint_rowvar() and re_sparse_rowvar().
+#'
+#' @noRd
+re_rowvar <- function(ctx, G) {
+  if (identical(ctx[["route"]], "sparse")) return(re_sparse_rowvar(ctx, G))
+  re_joint_rowvar(ctx, G)
+}
+
+#' `diag(G V G')` with `V = Q^-1`, never formed. A row that reads at most
+#' one mode `b_j` with weight `s`, beside population-level positions `o`
+#' with weights `g_o`, has the variance `g_o' V_oo g_o + 2 s g_o' V_oj +
+#' s^2 V_jj`: `V_jj` is sdreport()'s `diag.cov.random`, and `V_o.` is
+#' `Q^-1 E_o`, one sparse solve per position in `o`. A row that reads
+#' several modes (an `rr`, exact `gp()` or esicar block) solves for every
+#' position it reads, up to re_dense_max() of them; past that its
+#' variance is NA, with a warning.
+#'
+#' @noRd
+re_sparse_rowvar <- function(ctx, G) {
+  G <- methods::as(G, "CsparseMatrix")
+  n <- nrow(G)
+  v <- rep(NA_real_, n)
+  isb <- ctx[["names"]] == "b"
+  P <- length(isb)
+  nb <- as.numeric(Matrix::rowSums(G[, isb, drop = FALSE] != 0))
+  L <- ctx[["L"]]
+  solve_cols <- function(cols) {
+    E <- Matrix::sparseMatrix(i = cols, j = seq_along(cols), x = 1,
+                              dims = c(P, length(cols)))
+    as.matrix(Matrix::solve(L, E, system = "A"))
+  }
+  r1 <- which(nb <= 1)
+  if (length(r1)) {
+    G1 <- G[r1, , drop = FALSE]
+    Go <- G1[, !isb, drop = FALSE]
+    o <- which(!isb)[as.numeric(Matrix::colSums(abs(Go))) > 0]
+    t1 <- numeric(length(r1))
+    X <- NULL
+    go <- NULL
+    if (length(o)) {
+      X <- solve_cols(o)
+      go <- as.matrix(G1[, o, drop = FALSE])
+      t1 <- rowSums((go %*% X[o, , drop = FALSE]) * go)
+    }
+    tb <- methods::as(G1[, isb, drop = FALSE], "TsparseMatrix")
+    rows <- tb@i + 1L
+    pos <- which(isb)[tb@j + 1L]
+    s <- tb@x
+    t2 <- numeric(length(r1))
+    t3 <- numeric(length(r1))
+    if (length(rows)) {
+      t3[rows] <- s^2 * ctx[["dvar"]][pos]
+      if (!is.null(X)) {
+        t2[rows] <- 2 * s * rowSums(go[rows, , drop = FALSE] *
+                                      X[pos, , drop = FALSE])
+      }
+    }
+    v[r1] <- t1 + t2 + t3
+  }
+  rm_ <- which(nb > 1)
+  if (length(rm_)) {
+    Gm <- G[rm_, , drop = FALSE]
+    S <- which(as.numeric(Matrix::colSums(abs(Gm))) > 0)
+    if (length(S) > re_dense_max()) {
+      frm_warning(length(rm_), " random-effect values read a block of ",
+                  length(S), " correlated parameters, above the limit of ",
+                  re_dense_max(), "; their Est.Error and quantile columns ",
+                  "are NA. options(frmtmb.ranef_dense_max = ) moves the ",
+                  "limit", call. = FALSE, class = "frmtmb_ranef_dense")
+    } else {
+      X <- solve_cols(S)
+      gs <- as.matrix(Gm[, S, drop = FALSE])
+      v[rm_] <- rowSums((gs %*% X[S, , drop = FALSE]) * gs)
+    }
+  }
+  v <- pmax(v, 0)
+  attr(v, "bad") <- rep(FALSE, n)
+  v
+}
+
+#' The conditional standard deviation of every displayed coefficient of
+#' each block, `cvec[bk$c_idx]` order, from the joint covariance: the
+#' `Est.Error` of ranef(). One warning for the whole call names the
+#' effects whose standard error is lost (se_pred_warn()), and one an
+#' objective with no conditional covariance of the effects.
+#'
+#' @noRd
+re_block_condsd <- function(object, blocks) {
+  na <- lapply(blocks, function(bk) rep(NA_real_, length(bk[["c_idx"]])))
+  if (!length(blocks)) return(na)
+  if (re_no_condsd(object)) {
+    re_warn_no_condsd()
+    return(lapply(na, function(v) rep(NaN, length(v))))
+  }
+  jc <- re_cov_ctx(object)
+  if (is.null(jc)) return(na)
+  if (!any(jc$names == "b")) {
+    re_warn_no_condsd()
+    return(lapply(na, function(v) rep(NaN, length(v))))
+  }
+  rrj <- if (!all(vapply(blocks, block_b_positionwise, TRUE))) {
+    rr_jacobians(object)
+  }
+  Gs <- lapply(blocks, re_block_jac, object = object, jc = jc, rrj = rrj)
+  v <- re_rowvar(jc, do.call(rbind, Gs))
+  se_pred_warn(attr(v, "bad"), "random-effect modes")
+  split(sqrt(as.numeric(v)),
+        rep(seq_along(blocks), vapply(Gs, nrow, 1L)))
+}
+
+#' Whether a fit's objective integrates the random effects out by
+#' nested quadrature, whose tape carries no random effect: the joint
+#' covariance sdreport() gives there is not that of the modes, which
+#' come from an inner solve.
+#'
+#' @noRd
+re_no_condsd <- function(object) !is.null(object[["quad_nested"]])
+
+#' The warning of ranef() and coef() on an objective that integrates the
+#' random effects out, so that the joint covariance has no block of
+#' them: the modes come from an inner solve, and their standard errors
+#' are NaN rather than those of the fixed part alone.
+#'
+#' @noRd
+re_warn_no_condsd <- function() {
+  frm_warning("The fitted objective integrates the random effects out ",
+              "(quadrature = TRUE or importance =), so ",
+              "its covariance has no block of them. The modes come from an ",
+              "inner solve; their Est.Error and quantile columns are NaN. ",
+              "Refit with neither for the conditional standard deviations",
+              call. = FALSE, class = "frmtmb_modes_no_condsd")
+}
+
+#' One array per grouping factor, as brms's `ranef()` and lme4's give
+#' it: the blocks on one factor (`(1 | g) + (0 + x | g)`, or `(1 | g)` in
+#' `mu` and in `sigma`) side by side along the coefficients, in brms's
+#' id order. This used to be one entry per block, so `ranef(fit)$g` of a
+#' distributional model was refused as ambiguous where brms answers it.
+#'
+#' The merged array keeps every block's label in its `"term"` attribute
+#' and the number of coefficients each contributes in `"term_ncol"`, so
+#' `[["sigma: 1 | g"]]` still reaches one block (`ranef_pick()`) and
+#' `as.data.frame()` still names the block of each row. Blocks whose
+#' levels differ (a `subset()` response) or whose coefficients would
+#' share a name stay apart, under the factor's name.
 #'
 #' @noRd
 ranef_merge_groups <- function(out) {
@@ -2445,51 +2959,58 @@ ranef_merge_groups <- function(out) {
   rn <- character(0)
   for (g in unique(nm)) {
     idx <- which(nm == g)
-    mats <- out[idx]
-    lv <- rownames(mats[[1L]])
-    cn <- unlist(lapply(mats, colnames), use.names = FALSE)
-    same <- all(vapply(mats, function(M) identical(rownames(M), lv), TRUE))
+    arrs <- out[idx]
+    lv <- dimnames(arrs[[1L]])[[1L]]
+    cn <- unlist(lapply(arrs, function(A) dimnames(A)[[3L]]),
+                 use.names = FALSE)
+    same <- all(vapply(arrs, function(A) identical(dimnames(A)[[1L]], lv),
+                       TRUE))
     if (length(idx) == 1L || !same || anyDuplicated(cn)) {
-      res <- c(res, unname(mats))
+      res <- c(res, unname(arrs))
       rn <- c(rn, nm[idx])
       next
     }
-    tl <- vapply(mats, function(M) attr(M, "term") %||% NA_character_, "")
-    S <- lapply(mats, function(M) attr(M, "condSD"))
-    M <- do.call(cbind, lapply(mats, function(M) {
-      attr(M, "condSD") <- NULL
-      attr(M, "term") <- NULL
-      M
-    }))
-    if (!any(vapply(S, is.null, TRUE))) attr(M, "condSD") <- do.call(cbind, S)
-    attr(M, "term") <- unname(tl)
-    attr(M, "term_ncol") <- unname(vapply(mats, ncol, 1L))
-    res[[length(res) + 1L]] <- M
+    tl <- vapply(arrs, function(A) attr(A, "term") %||% NA_character_, "")
+    A <- re_bind3(arrs)
+    attr(A, "term") <- unname(tl)
+    attr(A, "term_ncol") <- unname(vapply(arrs, function(A) dim(A)[3L], 1L))
+    res[[length(res) + 1L]] <- A
     rn <- c(rn, g)
   }
   names(res) <- rn
   res
 }
 
-#' The block label of each column of one `ranef()` matrix.
+#' Arrays of one shape in their first two dimensions, bound along the
+#' third, with only `dim` and `dimnames` kept.
+#'
+#' @noRd
+re_bind3 <- function(arrs) {
+  d <- dim(arrs[[1L]])
+  dn <- dimnames(arrs[[1L]])
+  k <- vapply(arrs, function(A) dim(A)[3L], 1L)
+  array(unlist(lapply(arrs, as.vector), use.names = FALSE),
+        c(d[1L], d[2L], sum(k)),
+        dimnames = list(dn[[1L]], dn[[2L]],
+                        unlist(lapply(arrs, function(A) dimnames(A)[[3L]]),
+                               use.names = FALSE)))
+}
+
+#' The block label of each coefficient of one `ranef()` array.
 #'
 #' @noRd
 ranef_col_terms <- function(M) {
   tl <- attr(M, "term")
   if (is.null(tl)) return(NULL)
-  rep(tl, attr(M, "term_ncol") %||% ncol(M))
+  rep(tl, attr(M, "term_ncol") %||% dim(M)[3L])
 }
 
-#' The columns of one block of a merged `ranef()` matrix.
+#' The coefficients of one block of a merged `ranef()` array.
 #'
 #' @noRd
 ranef_block_cols <- function(M, label) {
-  ct <- ranef_col_terms(M)
-  keep <- which(ct == label)
-  S <- attr(M, "condSD")
-  out <- M[, keep, drop = FALSE]
-  attr(out, "term_ncol") <- NULL
-  if (!is.null(S)) attr(out, "condSD") <- S[, keep, drop = FALSE]
+  keep <- which(ranef_col_terms(M) == label)
+  out <- M[, , keep, drop = FALSE]
   attr(out, "term") <- label
   out
 }
@@ -2571,7 +3092,7 @@ print.ranef_frmtmb <- function(x, ...) {
         if (!is.null(tl)) paste0("   (", paste(tl, collapse = ", "), ")"),
         "\n", sep = "")
     M <- x[[i]]
-    attr(M, "condSD") <- attr(M, "term") <- attr(M, "term_ncol") <- NULL
+    attr(M, "term") <- attr(M, "term_ncol") <- NULL
     print(M)
     cat("\n")
   }
@@ -2582,21 +3103,21 @@ print.ranef_frmtmb <- function(x, ...) {
 as.data.frame.ranef_frmtmb <- function(x, ...) {
   frm_check_dots(...)
   rows <- lapply(seq_along(x), function(i) {   # by position: see print()
-    M <- x[[i]]
+    A <- x[[i]]
+    n <- dim(A)[1L]
+    k <- dim(A)[3L]
     # `grp` names the BLOCK, which is what tells two terms on one factor
     # apart; the list itself is keyed by the factor, brms's and lme4's
     # key, so the two are not the same string any more
-    nm <- ranef_col_terms(M) %||% rep(names(x)[i], ncol(M))
-    S <- attr(M, "condSD")
-    lv <- rownames(M) %||% as.character(seq_len(nrow(M)))
-    df <- data.frame(
-      grp = rep(nm, each = nrow(M)),
-      term = rep(colnames(M), each = nrow(M)),
-      level = rep(lv, ncol(M)),
-      condval = as.vector(M)
+    nm <- ranef_col_terms(A) %||% rep(names(x)[i], k)
+    lv <- dimnames(A)[[1L]] %||% as.character(seq_len(n))
+    data.frame(
+      grp = rep(nm, each = n),
+      term = rep(dimnames(A)[[3L]], each = n),
+      level = rep(lv, k),
+      condval = as.vector(A[, "Estimate", ]),
+      condsd = as.vector(A[, "Est.Error", ])
     )
-    if (!is.null(S)) df$condsd <- as.vector(S)
-    df
   })
   out <- do.call(rbind, rows)
   rownames(out) <- NULL

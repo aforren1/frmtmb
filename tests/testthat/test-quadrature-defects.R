@@ -65,7 +65,34 @@ test_that("quadrature reports every conditional mode, not just the first", {
   # fitted() and residuals() say their Est.Error omits the group-effect
   # term (lane wt-predfix); only the estimates are asserted here
   expect_false(anyNA(quad_quiet(fitted(fq))[, "Estimate"]))
-  expect_false(anyNA(unlist(ranef(fq))))
+  no_sd <- "integrates the random effects out"
+  re <- allow_warnings(ranef(fq), no_sd, require = no_sd)[[1L]]
+  expect_false(anyNA(re[, "Estimate", ]))
+  # coef(): NaN only where a column reads a mode; x, which no group
+  # varies, keeps the fixed effect's standard error
+  cf <- allow_warnings(coef(fq), no_sd, require = no_sd)$g
+  expect_true(all(is.nan(cf[, "Est.Error", "Intercept"])))
+  expect_equal(unname(cf[, "Est.Error", "x"]),
+               rep(unname(fixef(fq)["x", "Est.Error"]), nlevels(d$g)))
+  # on ordinal fits the thresholds read the mode and are NaN, and an
+  # acat cs() coefficient, which no group varies, keeps fixef()'s error
+  d$ord <- factor(cut(0.8 * d$x + stats::rlogis(nrow(d)),
+                      c(-Inf, -1, 0.5, 2, Inf), labels = FALSE),
+                  ordered = TRUE)
+  for (fam in list(cumulative(), acat())) {
+    fo <- if (identical(fam$family, "acat")) {
+      bf(ord ~ cs(x) + (1 | g))
+    } else bf(ord ~ x + (1 | g))
+    fo_q <- allow_boundary(frm(fo, family = fam, data = d,
+                               quadrature = TRUE))
+    co <- allow_warnings(coef(fo_q), no_sd, require = no_sd)$g
+    thr <- grep("^Intercept", dimnames(co)[[3]], value = TRUE)
+    expect_true(all(is.nan(co[, "Est.Error", thr])), label = fam$family)
+    rest <- setdiff(dimnames(co)[[3]], thr)
+    fx <- fixef(fo_q)[rest, "Est.Error"]
+    expect_equal(unname(co[1, "Est.Error", rest]), unname(fx),
+                 label = fam$family)
+  }
   expect_false(anyNA(frm_linpred(fq, newdata = d)))
   expect_false(anyNA(quad_quiet(residuals(fq))[, "Estimate"]))
 

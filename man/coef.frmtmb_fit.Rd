@@ -9,60 +9,96 @@
 \arguments{
 \item{object}{A \code{frmtmb_fit}.}
 
-\item{summary, robust, probs}{brms's arguments, in brms's
-positions so that a positional brms call asks the same question.
-brms answers \code{summary = FALSE} with the posterior draws and
-\code{robust = TRUE} with their median and MAD, and a maximum-likelihood
-fit has no draws, so both are refused by name with the reason. The
-default of each is accepted and changes nothing.}
+\item{summary, robust}{brms's arguments, in brms's positions so that a
+positional brms call asks the same question. brms answers
+\code{summary = FALSE} with the posterior draws and \code{robust = TRUE} with
+their median and MAD. A maximum-likelihood fit has no draws, so both
+are refused by name with the reason. The default of each is accepted
+and changes nothing.}
+
+\item{probs}{The probabilities of the quantile columns, as in brms.
+Each column is the end of the Wald interval at that probability.}
 
 \item{...}{Refused: an argument the method does not have is an
 error naming it, rather than silently changing nothing.}
 }
 \value{
-A named list of data frames, one per grouping factor, each
-with one row per group level and one column per coefficient. A
-group whose levels differ between two predictors (a response fitted
-on a \code{subset()} of the rows) has one data frame per predictor, the
-later ones named \verb{<predictor>: <group>}. A fit without random
-effects returns the per-predictor coefficient vectors instead.
+A named list of arrays, one for each grouping factor, with
+the dimensions levels, statistics and coefficients. A group whose
+levels differ between two predictors (a response fitted on a
+\code{subset()} of the rows) has one array for each predictor, the later
+ones named \verb{<predictor>: <group>}.
+
+A fit without random effects has no groups. There \code{coef()} gives the
+coefficient vector of the location predictor (when there is one
+linear predictor), or one vector for each predictor, as
+\code{stats::coef()} does for a model without groups. brms stops there
+and names \code{\link[=fixef]{fixef()}}. An exact or approximate \code{gp()} term is a
+group-level term here, as in \code{\link[=ranef]{ranef()}}, and gives an entry.
 }
 \description{
 Follows the lme4/glmmTMB/brms convention: for each random-effect
 grouping factor, the fixed effects of its linear predictor broadcast
 over the group levels, with the conditional modes added to the
-matching columns. Use \code{\link[=fixef]{fixef()}} for the fixed effects alone.
+matching coefficients. Use \code{\link[=fixef]{fixef()}} for the fixed effects alone.
 }
 \details{
-The result is a list of data frames keyed by grouping factor, as in
-brms: each holds every population-level coefficient of the model,
-whatever distributional parameter or response it belongs to, with the
-group's modes added to the ones the group varies. Those come first,
-then the others in \code{\link[=fixef]{fixef()}} order, so on \code{bf(y ~ x + (1 | g), sigma ~ z + (1 | g))} the columns of \code{coef(fit)$g} are \code{Intercept},
-\code{sigma_Intercept}, \code{x} and \code{sigma_z}. Smooth terms are excluded. A
-fit without random effects returns the coefficient vector of the
-location predictor (when there is one linear predictor), or one
-vector per predictor.
+The result has brms's shape: a list of arrays keyed by grouping
+factor, each with the dimensions levels, statistics and
+coefficients. The statistics are \code{Estimate}, \code{Est.Error} and one
+quantile column for each value of \code{probs}. Each array holds every
+population-level coefficient of the model, whatever distributional
+parameter or response it belongs to, with the group's modes added to
+the ones the group varies. Those come first, then the others in
+\code{\link[=fixef]{fixef()}} order, so on \code{bf(y ~ x + (1 | g), sigma ~ z + (1 | g))} the
+coefficients of \code{coef(fit)$g} are \code{Intercept}, \code{sigma_Intercept},
+\code{x} and \code{sigma_z}. Smooth terms are excluded. An ordinal fit's
+thresholds move with a random intercept, with the sign of the
+family's likelihood, as in brms.
 
 The coefficients are named as brms names them, which is how
 \code{\link[=fixef]{fixef()}} and \code{\link[=vcov]{vcov()}} name their rows: \code{Intercept}, not
-\code{(Intercept)}. Anything that pairs \code{coef()} with \code{vcov()} by name,
-\code{lmtest::coeftest()} among them, needs the two to agree. Use
-\code{\link[=fixef_by_dpar]{fixef_by_dpar()}} for the design-column spelling.
+\code{(Intercept)}. Use \code{\link[=fixef_by_dpar]{fixef_by_dpar()}} for the design-column spelling.
 }
+\section{The summary of a maximum-likelihood fit}{
+
+A maximum-likelihood fit has no draws, so the columns give a
+conditional Wald summary, as for \code{\link[=ranef]{ranef()}}:
+\itemize{
+\item \code{Estimate} is the fixed effect plus the conditional mode of the
+group's effect.
+\item \code{Est.Error} is the standard deviation of that sum. It comes from the
+joint covariance of the fixed and random parts, so it includes their
+covariance: it is not the sum of the two standard errors, and not
+the root of the sum of their squares. A coefficient that the group
+does not vary has the standard error of the fixed effect.
+\item Each quantile column is \code{Estimate + qnorm(p) * Est.Error}.
+}
+
+If the fit lost the standard error of a parameter that a coefficient
+moves along (\code{summary()} lists these parameters), \code{Est.Error} and the
+quantile columns of that coefficient are \code{NaN}, and \code{coef()} warns.
+On a fit with \code{quadrature = TRUE} or \verb{importance =} the columns that
+read a mode are \code{NaN}, with a warning, as in \code{\link[=ranef]{ranef()}}.
+}
+
 \examples{
 set.seed(1)
 dd <- data.frame(x = rnorm(100), g = factor(rep(1:10, 10)))
 dd$y <- rnorm(100, 1 + 0.5 * dd$x + rnorm(10, 0, 0.8)[dd$g], 1)
 fit <- frm(bf(y ~ x + (1 | g)) + gaussian(), data = dd)
 
-# one row per group: the fixed effects with the modes added in
-head(coef(fit)$g)
-# which is fixef() plus ranef(), the lme4 identity, under the same
+# one array per group: levels, statistics, coefficients
+cf <- coef(fit)
+cf$g[1:3, , "Intercept"]
+# the estimate is fixef() plus ranef(), the lme4 identity, under the
 # names fixef() and vcov() use
-all.equal(coef(fit)$g[["Intercept"]],
-          fixef(fit)["Intercept", "Estimate"] + ranef(fit)$g[, 1],
-          check.attributes = FALSE)
+all.equal(cf$g[, "Estimate", "Intercept"],
+          fixef(fit)["Intercept", "Estimate"] +
+            ranef(fit)$g[, "Estimate", "Intercept"])
+# x does not vary by g, so its error is the one of the fixed effect
+all.equal(unname(cf$g[1, "Est.Error", "x"]),
+          unname(fixef(fit)["x", "Est.Error"]))
 
 # without random effects there are no groups, so coef() is the
 # coefficient vector of the location predictor

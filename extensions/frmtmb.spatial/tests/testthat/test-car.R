@@ -73,7 +73,7 @@ test_that("icar matches a hand-rolled constrained-ICAR ML", {
   # the constraint does its job: the field sums to (near) zero. The
   # soft constraint pins the sum at an sd of con_sd * n * sdcar, and
   # the conditional mode lands far inside that
-  expect_lt(abs(sum(ranef(fit)[[1]])), 1e-3)
+  expect_lt(abs(sum(ranef(fit)[[1]][, "Estimate", ])), 1e-3)
   # and the fitted sdcar is the field scale, not a variance
   expect_equal(unname(varcorr_matrices(fit)[[1]][1, 1]),
                exp(2 * fit$estimates$theta[1]))
@@ -137,7 +137,7 @@ test_that("esicar matches a hand-rolled HARD-constrained ICAR ML", {
   expect_vector_equal(c(fit$estimates$theta, fit$estimates$betad),
                       hard$par, tol = 1e-5)
   # EXACTLY zero, not merely small: icar's residual on this fit is 1e-9
-  expect_lt(abs(sum(ranef(fit)[[1]])), 1e-12)
+  expect_lt(abs(sum(ranef(fit)[[1]][, "Estimate", ])), 1e-12)
   expect_equal(unname(varcorr_matrices(fit)[[1]][1, 1]),
                exp(2 * fit$estimates$theta[1]))
 })
@@ -269,7 +269,7 @@ test_that("a disconnected graph gets the right rank correction", {
                      function(p) exp(2 * p[1]) * solve(K), c(0, 0))
   expect_lt(abs(as.numeric(logLik(fit)) - ref$logLik), 1e-7)
   # each component sums to zero on its own
-  re <- ranef(fit)[[1]][, 1]
+  re <- ranef(fit)[[1]][, "Estimate", 1]
   expect_lt(max(abs(c(sum(re[seq_len(n1)]), sum(re[n1 + seq_len(n1)])))),
             1e-3)
 })
@@ -326,7 +326,7 @@ test_that("the car post-fit surface answers", {
     frm(bf(y ~ x + car(W, gr = loc, type = "bym2")) + gaussian(),
         data = s$d))
   re <- ranef(fit)[[1]]
-  expect_equal(dim(re), c(s$n, 1L))
+  expect_equal(dim(re), c(s$n, 4L, 1L))
   expect_equal(rownames(re), rownames(s$W))
   expect_equal(colnames(varcorr_matrices(fit)[[1]]), "sd(car)")
   cv <- confint_varcorr(fit)
@@ -371,9 +371,9 @@ test_that("the esicar post-fit surface reads the FULL field", {
   fit <- frm(bf(y ~ x + car(W, gr = loc, type = "esicar")) + gaussian(),
              data = s$d)
   re <- ranef(fit)[[1]]
-  expect_equal(dim(re), c(s$n, 1L))
+  expect_equal(dim(re), c(s$n, 4L, 1L))
   expect_equal(rownames(re), rownames(s$W))
-  expect_lt(abs(sum(re)), 1e-12)
+  expect_lt(abs(sum(re[, "Estimate", ])), 1e-12)
   expect_equal(colnames(varcorr_matrices(fit)[[1]]), "sd(car)")
   # in-sample and newdata prediction see the same design, standard
   # errors included
@@ -442,8 +442,8 @@ test_that("esicar centers its own block and leaves the others alone", {
   expect_equal(nrow(iid_re), 8L)
   # the CAR block is on the constraint and the iid block is not, which
   # is the whole point of centering ONE block
-  expect_lt(abs(sum(car_re)), 1e-12)
-  expect_gt(abs(sum(iid_re)), 1e-9)
+  expect_lt(abs(sum(car_re[, "Estimate", ])), 1e-12)
+  expect_gt(abs(sum(iid_re[, "Estimate", ])), 1e-9)
 })
 
 test_that("esicar constrains a disconnected graph PER COMPONENT", {
@@ -480,7 +480,7 @@ test_that("esicar constrains a disconnected graph PER COMPONENT", {
                      stats::model.matrix(~ loc - 1, d),
                      function(p) exp(2 * p[1]) * Lp, c(0, 0))
   expect_lt(abs(as.numeric(logLik(fit)) - ref$logLik), 1e-7)
-  re <- ranef(fit)[[1]][, 1]
+  re <- ranef(fit)[[1]][, "Estimate", 1]
   expect_lt(max(abs(c(sum(re[seq_len(n1)]),
                       sum(re[n1 + seq_len(n1)])))), 1e-12)
   # the delta method centers PER COMPONENT too: dc/db is block diagonal
@@ -575,10 +575,10 @@ test_that("con_sd leaves the esicar fit AND its standard errors alone", {
   expect_lt(max(abs(se3^2 - se4^2)), 1e-10)
   expect_lt(max(abs(se2^2 - se3^2)), 1e-10)
   expect_lt(max(abs(se3 / se4 - 1)), 1e-9)
-  # ranef()'s conditional SDs no longer move either
-  sd2 <- attr(ranef(f2, condVar = TRUE)[[1]], "condSD")
-  sd3 <- attr(ranef(f3, condVar = TRUE)[[1]], "condSD")
-  sd4 <- attr(ranef(f4, condVar = TRUE)[[1]], "condSD")
+  # ranef()'s Est.Error no longer moves either
+  sd2 <- ranef(f2)[[1]][, "Est.Error", ]
+  sd3 <- ranef(f3)[[1]][, "Est.Error", ]
+  sd4 <- ranef(f4)[[1]][, "Est.Error", ]
   expect_lt(max(abs(sd3^2 - sd4^2)), 1e-10)
   expect_lt(max(abs(sd2^2 - sd3^2)), 1e-10)
   expect_lt(max(abs(sd3 / sd4 - 1)), 1e-9)
@@ -609,10 +609,10 @@ test_that("the esicar delta method is Z P V P' Z', not Z V Z'", {
   A0 <- cbind(s$X, s$Z)
   se_id <- sqrt(rowSums((A0 %*% V) * A0))
   expect_lt(max(abs((se_id^2 - se_ref^2) - 1e-3^2)), 1e-12)
-  # ranef() displays P b, so its condSD is the projected diagonal
+  # ranef() displays P b, so its Est.Error is the projected diagonal
   Vb <- jc$V[which(rownames(jc$V) == "b"), which(rownames(jc$V) == "b")]
   expect_vector_equal(
-    as.numeric(attr(ranef(fit, condVar = TRUE)[[1]], "condSD")),
+    as.numeric(ranef(fit)[[1]][, "Est.Error", ]),
     sqrt(diag(P %*% Vb %*% t(P))), tol = 1e-12)
   # the block's Jacobian entry IS the projection, not a fit of it
   Jb <- frmtmb:::rr_jacobians(fit)$Jb
@@ -650,7 +650,7 @@ test_that("esicar handles a SINGLETON component", {
   a <- fit$frame$re_blocks[[1]]$aux
   expect_equal(a$n_comp, 3L)
   expect_equal(as.numeric(a$nj), c(4, 4, 1))
-  re <- ranef(fit)[[1]][, 1]
+  re <- ranef(fit)[[1]][, "Estimate", 1]
   # the singleton is not merely small, it is the number zero
   expect_identical(re[[9]], 0)
   expect_lt(max(abs(c(sum(re[1:4]), sum(re[5:8])))), 1e-12)
@@ -658,7 +658,7 @@ test_that("esicar handles a SINGLETON component", {
   # centering projection is structurally empty on a component of one,
   # so the singleton column of P contributes nothing. Until 0.52.0 the
   # identity Jacobian reported con_sd there instead, on the nose.
-  csd <- attr(ranef(fit, condVar = TRUE)[[1]], "condSD")[, 1]
+  csd <- ranef(fit)[[1]][, "Est.Error", 1]
   expect_lt(abs(csd[[9]]), 1e-12)
   expect_gt(min(csd[-9]), 1e-3)
   ref <- marginal_ml(d$y, stats::model.matrix(~x, d),
@@ -669,7 +669,7 @@ test_that("esicar handles a SINGLETON component", {
   # sits below the constrained one
   fi <- frm(bf(y ~ x + car(W, gr = loc, type = "icar")) + gaussian(),
             data = d)
-  expect_gt(abs(ranef(fi)[[1]][, 1][[9]]), 1e-9)
+  expect_gt(abs(ranef(fi)[[1]][, "Estimate", 1][[9]]), 1e-9)
   expect_lt(as.numeric(logLik(fi)), as.numeric(logLik(fit)))
   # escar still refuses a zero-degree location by name; the intrinsic
   # types do not need to
@@ -707,7 +707,7 @@ test_that("esicar's con_sd invariance is not a gaussian accident", {
   # and the constraint is still exact off the gaussian
   fp <- frm(bf(y ~ x + car(W, gr = loc, type = "esicar")) + poisson(),
             data = d)
-  expect_lt(abs(sum(ranef(fp)[[1]])), 1e-12)
+  expect_lt(abs(sum(ranef(fp)[[1]][, "Estimate", ])), 1e-12)
 })
 
 test_that("car validates its adjacency matrix and its grammar", {

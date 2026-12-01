@@ -636,14 +636,42 @@ estimates \code{sigma} by maximum likelihood jointly with \code{mu}. The
 coefficients agree to about \code{1e-2} on well-behaved data; the
 \code{sigma} estimates need not.
 
-The working-likelihood caveat that applies to \code{asym_laplace()}
-applies here for the same reason. If the data are not actually
-Huber-distributed - and the family is chosen precisely because the
-error distribution is unknown - then the model is misspecified, the
-information matrix is not the variance of the score, and Wald
-standard errors and \code{confint()} intervals from it are not
-calibrated. The point estimates stay consistent for the location.
-Use \code{\link[=frm_bootstrap]{frm_bootstrap()}} for intervals you can defend.
+\code{huber()} is a working likelihood, as \code{asym_laplace()} is. You
+usually select it because you do not know the distribution of the
+errors, so the data usually do not come from Huber's distribution.
+Then the model is not correct for the data, and the Hessian does not
+give the variance of the estimates. With symmetric errors the
+location estimates stay consistent, but the standard errors of
+\code{summary()}, \code{fixef()}, \code{vcov()} and \code{confint()} can be too large or
+too small.
+
+\code{\link[=frm_bootstrap]{frm_bootstrap()}} does not correct this. It simulates new data from
+the fitted Huber distribution, so its intervals also hold only where
+the data come from that distribution. For standard errors that do
+not assume the family, use the sandwich covariance with one cluster
+for each row. Add a column that numbers the rows, \code{dd$row <- seq_len(nrow(dd))}, before the fit. Then make the covariance, \code{V <- vcov_cluster(fit, ~ row, "CR0", full = TRUE)}, and give it to
+\code{summary(fit, vcov = V)} and \code{confint(fit, vcov = V)}. A bootstrap
+of the rows (refit \code{frm()} to rows sampled with replacement) is the
+other choice.
+
+A coverage run shows the difference. The model was \code{y ~ x} on 200
+rows with symmetric errors, 500 data sets for each error law. The
+table gives the mean standard error of the slope divided by the Monte
+Carlo standard deviation of the slope; 1 is correct.\tabular{lrrrr}{
+   Errors \tab Hessian \tab \code{frm_bootstrap()} \tab Row sandwich \tab Row bootstrap \cr
+   t, 3 df \tab 1.05 \tab 1.08 \tab 1.00 \tab 1.03 \cr
+   90\% N(0, 1), 10\% N(0, 10^2) \tab 1.33 \tab 1.42 \tab 1.00 \tab 1.05 \cr
+   t, 3 df, scale \verb{exp(0.6 x)} \tab 0.90 \tab 0.87 \tab 0.97 \tab 0.99 \cr
+}
+
+
+The bootstraps had 200 refits on each of 20 data sets. The 95\% Wald
+intervals of the Hessian standard error covered the true slope in
+0.96, 0.99 and 0.91 of the data sets; those of the row sandwich in
+0.95, 0.95 and 0.93. These values come from simulation, and a
+second set of seeds moved them by up to 0.08, so read each one to
+about 0.05.
+
 \code{cens()} and \code{trunc()} are unavailable: the CDF is a three-piece
 function of a parameter-dependent residual and has no branch-free
 form for the tape.

@@ -862,11 +862,13 @@ plot.frmtmb_multiple <- function(x, ...) {
 #'   imputation; brms answers from the first imputed data set alone and
 #'   warns that it does. With `newdata`, every imputation predicts the
 #'   same rows.
-#' * `coef()` and `ranef()` are the mean over the imputations of the
-#'   coefficients and conditional modes of each level, which is Rubin's
-#'   point estimate. `ranef(condVar = TRUE)` pools the conditional
-#'   standard deviations as Rubin's total variance: the mean
-#'   conditional variance plus `1 + 1/m` times the variance of the modes.
+#' * `coef()` and `ranef()` pool the `Estimate` and `Est.Error` of each
+#'   level by Rubin's rules: the estimate is the mean over the
+#'   imputations, and the squared `Est.Error` is the mean conditional
+#'   variance plus `1 + 1/m` times the variance of the estimates between
+#'   imputations. The quantile columns are a t interval on the
+#'   Barnard-Rubin degrees of freedom. `coef()` of fits without groups
+#'   is the mean of the coefficient vectors.
 #' * `VarCorr()` pools each standard deviation on the log scale and each
 #'   correlation on the Fisher z scale, the scales `frm_multiple()`
 #'   pools its variance components on, and transforms back, with
@@ -894,7 +896,7 @@ plot.frmtmb_multiple <- function(x, ...) {
 #' @param summary,robust brms's arguments, refused when not the
 #'   default: there are no draws.
 #' @param probs Probabilities of the quantile columns of `fixef()`,
-#'   `fitted()` and `VarCorr()`.
+#'   `coef()`, `ranef()`, `fitted()` and `VarCorr()`.
 #' @param pars Row names to keep, in the order given, as in brms. For
 #'   `ranef()`, the coefficients to keep, as in [ranef()].
 #' @param priors If `TRUE`, `summary()` also prints the prior of the
@@ -1437,48 +1439,50 @@ vcov.frmtmb_multiple <- function(object, correlation = FALSE, pars = NULL,
 coef.frmtmb_multiple <- function(object, summary = TRUE, robust = FALSE,
                                  probs = c(0.025, 0.975), ...) {
   frm_check_dots(..., .unsupported = brms_draws_summary_args["pars"])
-  fit_refuse_draws_args("coef()", summary = summary, robust = robust,
-                        probs = probs)
-  multiple_mean_struct(multiple_answers(object, "coef()",
-                                        function(f) coef(f)))
+  fit_refuse_draws_args("coef()", summary = summary, robust = robust)
+  brms_prob_cols(probs)
+  xs <- multiple_answers(object, "coef()", function(f) {
+    coef(f, probs = probs)
+  })
+  # a fit without groups gives coefficient vectors, whose pooled value is
+  # their mean
+  if (!length(dim(unclass(xs[[1L]])[[1L]]))) return(multiple_mean_struct(xs))
+  multiple_pool_groups(xs, probs, df.residual(object$fits[[1L]]))
 }
 
 #' @rdname frm_multiple-methods
 #' @param groups For `ranef()`, the grouping factors to keep, as in
 #'   [ranef()].
-#' @param condVar For `ranef()`: if `TRUE`, each matrix carries the
-#'   pooled conditional standard deviations as its `"condSD"` attribute.
 #' @export
 ranef.frmtmb_multiple <- function(object, summary = TRUE, robust = FALSE,
                                   probs = c(0.025, 0.975), pars = NULL,
-                                  groups = NULL, ..., condVar = FALSE) {
+                                  groups = NULL, ...) {
+  ranef_refuse_condvar(...names())
   frm_check_dots(...)
-  fit_refuse_draws_args("ranef()", summary = summary, robust = robust,
-                        probs = probs)
-  check_flag(condVar, "condVar")
+  fit_refuse_draws_args("ranef()", summary = summary, robust = robust)
+  brms_prob_cols(probs)
   xs <- multiple_answers(object, "ranef()", function(f) {
-    ranef(f, pars = pars, groups = groups, condVar = condVar)
+    ranef(f, probs = probs, pars = pars, groups = groups)
   })
+  structure(multiple_pool_groups(xs, probs,
+                                 df.residual(object$fits[[1L]])),
+            class = class(xs[[1L]]))
+}
+
+#' Rubin's rules over each group's array of a `ranef()` or `coef()`
+#' answer (multiple_pool_summaries()), keeping the first answer's
+#' names and the attributes that address a block.
+#'
+#' @noRd
+multiple_pool_groups <- function(xs, probs, dfcom) {
   out <- unclass(xs[[1L]])
-  m <- object$m
   for (k in seq_along(out)) {
-    M <- lapply(xs, function(x) unclass(x)[[k]])
-    E <- matrix(vapply(M, as.numeric, numeric(length(M[[1L]]))), ncol = m)
-    v <- out[[k]]
-    v[] <- rowMeans(E)
-    if (condVar) {
-      # Rubin's total variance of a predicted effect: the mean
-      # conditional variance plus (1 + 1/m) times the variance of the
-      # modes between imputations
-      W <- matrix(vapply(M, function(x) as.numeric(attr(x, "condSD"))^2,
-                         numeric(length(M[[1L]]))), ncol = m)
-      S <- attr(out[[k]], "condSD")
-      S[] <- sqrt(rowMeans(W) + (1 + 1 / m) * apply(E, 1, stats::var))
-      attr(v, "condSD") <- S
-    }
-    out[[k]] <- v
+    A <- multiple_pool_summaries(lapply(xs, function(x) unclass(x)[[k]]),
+                                 probs, dfcom)
+    for (a in c("term", "term_ncol")) attr(A, a) <- attr(out[[k]], a)
+    out[[k]] <- A
   }
-  structure(out, class = class(xs[[1L]]))
+  out
 }
 
 #' One block of `VarCorr()` entries, pooled by Rubin's rules on the

@@ -87,7 +87,7 @@ test_that("a || term is one block, addressed by its factor", {
   expect_length(fit$frame$re_blocks, 1L)
   expect_identical(fit$frame$re_blocks[[1L]]$cnms,
                    c("(Intercept)", "fb", "fc"))
-  expect_identical(colnames(ranef(fit)$g), c("Intercept", "fb", "fc"))
+  expect_identical(dimnames(ranef(fit)$g)[[3]], c("Intercept", "fb", "fc"))
   vc <- VarCorr(fit)$g
   expect_identical(names(vc), "sd")
   expect_identical(rownames(vc$sd), c("Intercept", "fb", "fc"))
@@ -96,7 +96,7 @@ test_that("a || term is one block, addressed by its factor", {
   cv <- confint_varcorr(fit)
   expect_false(any(cv$type == "cor"))
   num <- frm(bf(y ~ x + (1 + x || g)), family = gaussian(), data = dd)
-  expect_identical(colnames(ranef(num)$g), c("Intercept", "x"))
+  expect_identical(dimnames(ranef(num)$g)[[3]], c("Intercept", "x"))
 })
 
 test_that("gr(cor = FALSE), mm(cor = FALSE) and diag() are the || term", {
@@ -251,7 +251,7 @@ test_that("re_formula reads a || term's columns as the | term's", {
   # conditional mode
   int <- fitted(fit, newdata = nd, re_formula = ~ (1 | g))[, 1]
   pop <- fitted(fit, newdata = nd, re_formula = NA)[, 1]
-  u <- unname(ranef(fit)$g[as.character(nd$g), "Intercept"])
+  u <- unname(ranef(fit)$g[as.character(nd$g), "Estimate", "Intercept"])
   expect_equal(int, pop + u, tolerance = 1e-12)
   # lme4's column fa is not a column of this term
   expect_error(fitted(fit, newdata = nd, re_formula = ~ (0 + f || g)),

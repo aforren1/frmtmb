@@ -135,7 +135,7 @@ test_that("spde matches a dense direct ML on a 1-D chain", {
   fit2 <- frm(bf(y ~ x + spde(fem2, gr = node)) + gaussian(), data = d)
   expect_equal(as.numeric(logLik(fit2)), as.numeric(logLik(fit)))
   # post-fit surface
-  expect_equal(dim(ranef(fit)[[1]]), c(nn, 1L))
+  expect_equal(dim(ranef(fit)[[1]]), c(nn, 4L, 1L))
   expect_equal(sort(confint_varcorr(fit)$term),
                c("range(spde)", "sd(spde)"))
   expect_equal(colnames(varcorr_matrices(fit)[[1]]), "sd(spde)")

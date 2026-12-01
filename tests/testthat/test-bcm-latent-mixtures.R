@@ -143,7 +143,7 @@ test_that("Exams_2 matches its Stan program", {
     pars = function(f) {
       b <- unname(fixef_by_dpar(f)$mu1)
       list(mu = b, sigma = sqrt(unname(varcorr_matrices(f)[[1L]])[1, 1]),
-           philogit = b + ranef(f)[[1L]][, 1L])
+           philogit = b + ranef(f)[[1L]][, "Estimate", 1L])
     },
     # The identity compares the JOINT density at the conditional modes,
     # which is exact. What is approximate here is the MARGINAL frmtmb

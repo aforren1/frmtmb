@@ -4884,6 +4884,42 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-11-22
+
+### From lane parity3
+
+- **MEDIUM. `skew_normal()` with a latent `ar(t, g)` residual and no
+  `se()`, or with `cov = TRUE`, is not checked against its exact
+  marginal.** The round refused the `se()` with `cov = FALSE` case,
+  whose Laplace fit was 5.40 nats above the exact marginal at its own
+  optimum, with the slope 2.6 SE from the exact maximum
+  (dev/parity3-findings.md, item 7075). The two neighbors still fit and
+  still warn (Laplace bias, shifts 273 and 29 on test-autocor-se-mi.R's
+  data). The grid recursion of dev/parity3-skew-grid.R measures them
+  exactly; for cov = TRUE the latent is not a chain and needs another
+  quadrature.
+- **LOW. The Laplace-bias warning of a latent residual reports a shift
+  that the residual's parameters do not make.** On the 7075 case it
+  said "moves log(sderr) or ar[1] by 354"; at the exact maximum the two
+  moved by -0.068 and +0.039, and the bias was in the coefficients and
+  sigma. The 354 is `V grad(C)` read through the variance of a flat
+  alpha (224.7). The verdict "biased" was right; the number and the
+  named parameters were not (`latres_shift_tk()`).
+- **LOW. `ranef()` and `coef()` of a fit now form the joint covariance
+  on every call** (for `Est.Error`), where `ranef()` read nothing but
+  the modes unless `condVar = TRUE`. The cost on a group of many
+  thousand levels is not measured; the rows go through `jc_rowvar()` in
+  chunks of 256, but `get_joint_cov()` is dense outside the latent and
+  whitened-REML routes.
+  CLOSED in the round of 2026-11-22 (lane parity3, fix round 1): sdreport()'s variances of the modes plus one sparse solve per coefficient; 10000 levels 0.63 s and 240 MB, 50000 levels 3.9 s and 312 MB; nothing left in the fit's cache (dev/parity3-findings.md).
+- **MEDIUM. test-curve-gratia.R fails against gratia 0.12.1**, which the
+  library restore of 2026-11-29 installed (the 2026-09-28 manifest has
+  0.11.2): "the max-deviation simulation is gratia's, on gratia's own
+  inputs" gives `abs(mine$crit - theirs)` 0.23 against `3 * mine$mcse`
+  0.01, on rellib-r23 and on the lane build alike
+  (dev/parity3-findings.md, fix round 3). Either gratia changed its
+  simulation or the test reads an internal that moved; not diagnosed.
+
 ## Filed at the 0.84.0 release (2026-11-16)
 
 ### From lane sparsese
@@ -7081,6 +7117,7 @@ Record: `dev/wcheck-findings.md`.
   `ar()`, 0 for `cosy()`, three points each). Parity question: refuse it
   as brms does, or keep it as a model brms will not write. Reported to
   the coordinator; behavior not changed.
+  CLOSED in the round of 2026-11-22 (lane parity3): refused by name as brms refuses it (class frmtmb_autocor_se_latent); the Laplace fit was 5.40 nats above the exact marginal at its optimum, the slope 2.6 SE from the exact maximum (dev/parity3-findings.md).
 - **MEDIUM.** `student()` with `fcor()` or `sar()` and `mi()`, plus a random effect
   such as `(1 | h)`: the exact Laplace correction `c(nu, n, m)` is off
   there (`autocor_seam_t_missing()` refuses it beside another integrated
@@ -7105,6 +7142,7 @@ Record: `dev/wcheck-findings.md`.
   draws methods already return brms's). A user decision: the ML modes
   have no posterior summary to fill the 4, though `condVar` could fill
   `Est.Error`.
+  CLOSED in the round of 2026-11-22 (lane parity3): levels x 4 x coefs arrays with brms's dimnames; Est.Error the conditional SD from the joint covariance (coef: of the sum), Wald Q columns, probs honored, condVar removed (dev/parity3-findings.md).
 - **LOW. `ranef()` and `coef()` of a fit answer for an exact or approximate
   `gp()` term** (the field) and `coef()` of a fit without group-level
   terms returns the coefficient vectors; brms stops on both. Both are

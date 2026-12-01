@@ -201,10 +201,9 @@ covstruct_home_owner <- function(name) {
 #'   [vcov_cluster()] and the sandwich, and `importance =` refuses it.
 #' @param expand `NULL`, or a list for a block whose coefficients are a
 #'   fixed linear map `P b` of its parameters: `apply(b, blk)` computes
-#'   `P b` (AD-safe), `jacobian(blk)` returns `P` as triplets
-#'   `list(i, j, x)` in within-block positions, and `condsd(v, blk)`
-#'   gives the conditional standard deviations of `P b` from the
-#'   variances `v` of `b` (optional; without it [ranef()] reports `NA`).
+#'   `P b` (AD-safe), and `jacobian(blk)` returns `P` as triplets
+#'   `list(i, j, x)` in within-block positions. [ranef()] reads its
+#'   `Est.Error` through `P`, as predictions do.
 #'   It acts on blocks whose `build` returned `expands = TRUE`.
 #' @param term `NULL` for a bar structure, or the field term; see "A
 #'   field term".
@@ -351,11 +350,9 @@ frmtmb_register_covstruct <- function(name, lpdf, vcov, npar, start = NULL,
   }
   if (!is.null(expand)) {
     if (!is.list(expand) || !is.function(expand[["apply"]]) ||
-        !is.function(expand[["jacobian"]]) ||
-        !(is.null(expand[["condsd"]]) || is.function(expand[["condsd"]]))) {
+        !is.function(expand[["jacobian"]])) {
       frm_stop(arg("expand"), " must be list(apply = function(b, blk), ",
-               "jacobian = function(blk)), with condsd = function(v, blk) ",
-               "optional", call. = FALSE)
+               "jacobian = function(blk))", call. = FALSE)
     }
   }
   if (!is.null(full_rank) && (!is.logical(full_rank) ||

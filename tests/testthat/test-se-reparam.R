@@ -145,10 +145,11 @@ test_that("with (1 | g) the factor reaches the group effects", {
             1e-3)
   expect_lt(max(abs(pg$value[, "Est.Error"] / pgr[, "Est.Error"] - 1)),
             1e-3)
-  # and so does ranef(condVar = TRUE), which read sdreport()'s own
-  # inverse of the natural Hessian and gave NaN (dev/illse-routes.R)
-  cs <- attr(ranef(fit, condVar = TRUE)$g, "condSD")
-  csr <- attr(ranef(ref2, condVar = TRUE)$g, "condSD")
+  # and so does the Est.Error of ranef(), whose condVar route read
+  # sdreport()'s own inverse of the natural Hessian and gave NaN
+  # (dev/illse-routes.R)
+  cs <- ranef(fit)$g[, "Est.Error", ]
+  csr <- ranef(ref2)$g[, "Est.Error", ]
   expect_lt(max(abs(cs / csr - 1)), 1e-3)
 })
 

@@ -47,8 +47,7 @@
   probs = c(0.025, 0.975),
   pars = NULL,
   groups = NULL,
-  ...,
-  condVar = FALSE
+  ...
 )
 
 \method{VarCorr}{frmtmb_multiple}(
@@ -92,7 +91,7 @@
 default: there are no draws.}
 
 \item{probs}{Probabilities of the quantile columns of \code{fixef()},
-\code{fitted()} and \code{VarCorr()}.}
+\code{coef()}, \code{ranef()}, \code{fitted()} and \code{VarCorr()}.}
 
 \item{pars}{Row names to keep, in the order given, as in brms. For
 \code{ranef()}, the coefficients to keep, as in \code{\link[=ranef]{ranef()}}.}
@@ -117,9 +116,6 @@ matrix.}
 
 \item{groups}{For \code{ranef()}, the grouping factors to keep, as in
 \code{\link[=ranef]{ranef()}}.}
-
-\item{condVar}{For \code{ranef()}: if \code{TRUE}, each matrix carries the
-pooled conditional standard deviations as its \code{"condSD"} attribute.}
 
 \item{sigma}{Ignored, as in brms; nlme's generic carries it.}
 
@@ -191,11 +187,13 @@ its own rows, so an imputed covariate enters at the value of each
 imputation; brms answers from the first imputed data set alone and
 warns that it does. With \code{newdata}, every imputation predicts the
 same rows.
-\item \code{coef()} and \code{ranef()} are the mean over the imputations of the
-coefficients and conditional modes of each level, which is Rubin's
-point estimate. \code{ranef(condVar = TRUE)} pools the conditional
-standard deviations as Rubin's total variance: the mean
-conditional variance plus \code{1 + 1/m} times the variance of the modes.
+\item \code{coef()} and \code{ranef()} pool the \code{Estimate} and \code{Est.Error} of each
+level by Rubin's rules: the estimate is the mean over the
+imputations, and the squared \code{Est.Error} is the mean conditional
+variance plus \code{1 + 1/m} times the variance of the estimates between
+imputations. The quantile columns are a t interval on the
+Barnard-Rubin degrees of freedom. \code{coef()} of fits without groups
+is the mean of the coefficient vectors.
 \item \code{VarCorr()} pools each standard deviation on the log scale and each
 correlation on the Fisher z scale, the scales \code{frm_multiple()}
 pools its variance components on, and transforms back, with

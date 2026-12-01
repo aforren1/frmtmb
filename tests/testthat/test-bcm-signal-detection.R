@@ -238,7 +238,7 @@ test_that("SDT_2 is a probit GLMM with independent d and c effects", {
   expect_gt(unname(b["half"]), 0)
   # every subject's pair is finite, which is what the group
   # distribution buys: the raw per-subject estimates are not
-  expect_true(all(is.finite(as.matrix(ranef(fit)[[1L]]))))
+  expect_true(all(is.finite(ranef(fit)[[1L]][, "Estimate", ])))
   expect_equal(nrow(ranef(fit)[[1L]]), 40L)
 })
 

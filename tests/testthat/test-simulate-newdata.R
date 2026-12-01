@@ -155,7 +155,7 @@ test_that("a dropped slope is drawn given the kept intercept", {
   fit <- frm(bf(y ~ x1 + x2 + (1 + x1 + x2 | g)), data = d)
   V <- varcorr_matrices(fit)[[1]]
   rows <- which(d$g == "4")[1:3]
-  b4 <- as.numeric(ranef(fit)[[1]]["4", ])
+  b4 <- as.numeric(ranef(fit)[[1]]["4", "Estimate", ])
   Z <- cbind(1, d$x1[rows], d$x2[rows])
   A <- V[2:3, 1, drop = FALSE] / V[1, 1]
   m <- as.vector(A * b4[1])

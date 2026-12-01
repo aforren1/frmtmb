@@ -512,8 +512,12 @@ test_that("ranef and coef key their lists the same way, as brms does", {
   expect_identical(dimnames(coef(s$brmsfit)$Subject)[[3]],
                    c("Intercept", "Days", "sigma_Intercept",
                      "sigma_Days"))
-  expect_identical(colnames(coef(s$fit)$Subject),
-                   dimnames(coef(s$brmsfit)$Subject)[[3]])
+  # brms's shape, levels by statistics by coefficients, with brms's
+  # dimnames on every margin
+  expect_identical(dimnames(coef(s$fit)$Subject),
+                   dimnames(coef(s$brmsfit)$Subject))
+  expect_identical(dimnames(unclass(ranef(s$fit))$Subject),
+                   dimnames(brms::ranef(s$brmsfit)$Subject))
   const <- coef(s$brmsfit)$Subject[, "Estimate", "sigma_Intercept"]
   expect_lt(diff(range(const)), 1e-12)
 })
@@ -528,7 +532,7 @@ test_that("coef() is the same generic for two different contracts", {
   # effects and falls back to stats::coef() when there are none
   # (R/methods-fit.R:475), so its return TYPE is a function of the
   # model rather than of the generic.
-  three <- list(rfac = "numeric", r1 = "list", rC0 = "data.frame")
+  three <- list(rfac = "numeric", r1 = "list", rC0 = "array")
   for (nm in names(three)) {
     s <- brms_shape(nm)
     got <- coef(s$fit)
@@ -545,7 +549,7 @@ test_that("coef() is the same generic for two different contracts", {
     } else {
       # random effects present: brms's own quantity, per group
       expect_type(got, "list")
-      expect_s3_class(got[[1]], "data.frame")
+      expect_length(dim(got[[1]]), 3L)
     }
   }
 
@@ -1369,7 +1373,7 @@ test_that("re_formula: prediction agrees, and so does the population curve", {
   # an OBSERVED group is conditions = , which says which one in the
   # frame and reproduces that level exactly
   fe <- fixef_by_dpar(s$fit)$mu
-  re <- ranef(s$fit)[["Subject"]]
+  re <- re_est(ranef(s$fit)[["Subject"]])
   lvl1 <- rownames(re)[1]
   cg <- suppressWarnings(conditional_effects(
     s$fit, re_formula = NULL,

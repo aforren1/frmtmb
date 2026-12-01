@@ -29,7 +29,7 @@ partial_fit <- function() {
 # columns of which term enter is the whole question
 partial_hand <- function(fit, d, ig, sl, ih) {
   fe <- fixef(fit)[, "Estimate"]
-  re <- ranef(fit)
+  re <- lapply(ranef(fit), re_est)
   fe[[1]] + fe[[2]] * d$x +
     ig * re$g[as.character(d$g), "Intercept"] +
     sl * re$g[as.character(d$g), "x"] * d$x +

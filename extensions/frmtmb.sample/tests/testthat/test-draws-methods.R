@@ -238,12 +238,15 @@ test_that("coef() is fixef broadcast plus each group's own draws", {
   expect_equal(dimnames(cf$g)[[3L]], c("Intercept", "x"))
 
   # the estimate is the posterior mean of (fixed + that group's random
-  # intercept), which is the fit-side coef() computed per draw
+  # intercept): the fit-side coef() estimate, fixef() plus the mode,
+  # computed per draw. coef() of a fit also forms the joint covariance
+  # for its Est.Error, which a draw's parameter vector does not have
   idx <- frmtmb.sample:::draws_par_index(cs$ds$fit)
   per <- vapply(seq_len(ndraws(cs$ds)), function(i) {
-    # coef() names its columns as brms names them since punch round 1,
-    # which is what dimnames(cf$g)[[3]] above already says
-    coef(frmtmb.sample:::draws_fit_at(cs$ds, i, idx))$g[["Intercept"]]
+    f <- frmtmb.sample:::draws_fit_at(cs$ds, i, idx)
+    bk <- f$frame$re_blocks[[1L]]
+    fixef(f, flatten = TRUE)[["(Intercept)"]] +
+      frmtmb:::coef_b(f)[bk$c_idx]
   }, numeric(6L))
   expect_equal(unname(cf$g[, "Estimate", "Intercept"]),
                unname(rowMeans(per)), tolerance = 1e-12)

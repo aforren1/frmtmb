@@ -135,7 +135,7 @@ test_that("the simplex and group-level rules round-trip", {
   expect_lt(max(abs(sigma_hat - unclass(varcorr_matrices(fit2))[[1]])), 1e-8)
   r <- t(diag(pars2[["sd_1"]]) %*% pars2[["L_1"]] %*% pars2[["z_1"]])
   info <- brms_group_info(rtab2, 1)
-  expect_lt(max(abs(r - ranef(fit2)[[1]][info$labels, ])), 1e-8)
+  expect_lt(max(abs(r - re_est(ranef(fit2)[[1]])[info$labels, ])), 1e-8)
   # brms's coefficient order inside a group is Intercept then Days,
   # matching standata's Z_1_1 then Z_1_2. get_prior() sorts its rows
   # alphabetically instead, which is why the order is not read there.

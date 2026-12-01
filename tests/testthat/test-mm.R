@@ -151,7 +151,8 @@ test_that("a degenerate mm(g, g) with weights c(1, 0) IS (1 | g)", {
                tolerance = 1e-10)
   expect_equal(unlist(fixef_by_dpar(fa)), unlist(fixef_by_dpar(fb)),
                tolerance = 1e-8)
-  expect_equal(unname(unlist(ranef(fa))), unname(unlist(ranef(fb))),
+  expect_equal(unname(unlist(lapply(ranef(fa), re_est))),
+               unname(unlist(lapply(ranef(fb), re_est))),
                tolerance = 1e-8)
   # and so is mm(g, g) with the default 1/2 + 1/2 weights, which lands
   # the whole weight on the same column
@@ -312,11 +313,11 @@ test_that("ranef, VarCorr, ngrps and simulate see an ordinary block", {
              data = dd)
   re <- ranef(fit)
   expect_length(re, 1L)
-  expect_identical(dim(re[[1L]]), c(9L, 2L))
+  expect_identical(dim(re[[1L]]), c(9L, 4L, 2L))
   expect_identical(rownames(re[[1L]]),
                    unique(c(levels(dd$g1), levels(dd$g2))))
   # brms's names for the block's coefficients, as brms renames them
-  expect_identical(colnames(re[[1L]]), c("Intercept", "mmcc1c2"))
+  expect_identical(dimnames(re[[1L]])[[3]], c("Intercept", "mmcc1c2"))
   vc <- varcorr_matrices(fit)
   expect_identical(dim(vc[[1L]]), c(2L, 2L))
   expect_identical(dimnames(vc[[1L]])[[1L]],
@@ -377,7 +378,7 @@ test_that("a partially-new member set predicts its known members", {
                   levels = c("zz", levels(dd$g2)))
   expect_error(frm_linpred(fit, newdata = nd), "New levels")
   p <- frm_linpred(fit, newdata = nd, allow_new_levels = TRUE)
-  bhat <- ranef(fit)[[1L]][, 1L]
+  bhat <- ranef(fit)[[1L]][, "Estimate", 1L]
   j1 <- match(as.character(nd$g1), bk$levels)
   j2 <- match(as.character(nd$g2), bk$levels)
   manual <- as.numeric(stats::model.matrix(~ x, nd) %*%
@@ -549,8 +550,8 @@ test_that("mm blocks coexist with the rest of the grammar", {
   fb <- frm(bf(y ~ x + (1 | mm(g2, g1))) + gaussian(), data = dd)
   expect_equal(as.numeric(logLik(fa)), as.numeric(logLik(fb)),
                tolerance = 1e-8)
-  ra <- ranef(fa)[[1L]][, 1L]
-  rb <- ranef(fb)[[1L]][, 1L]
+  ra <- ranef(fa)[[1L]][, "Estimate", 1L]
+  rb <- ranef(fb)[[1L]][, "Estimate", 1L]
   expect_equal(ra[order(names(ra))], rb[order(names(rb))],
                tolerance = 1e-6)
 })

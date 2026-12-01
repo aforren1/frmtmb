@@ -286,7 +286,11 @@ brms_ranef_block <- function(fit, gvar) {
   if (!any(keep)) {
     stop("frmtmb fit has no random effect on grouping factor ", gvar)
   }
-  blocks <- re[keep]
+  # the Estimate slice of each block, levels by coefficients
+  blocks <- lapply(re[keep], function(A) {
+    matrix(A[, "Estimate", , drop = FALSE], dim(A)[1L], dim(A)[3L],
+           dimnames = list(dimnames(A)[[1L]], dimnames(A)[[3L]]))
+  })
   out <- do.call(cbind, blocks)
   colnames(out) <- unlist(lapply(blocks, colnames))
   out

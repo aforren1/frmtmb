@@ -68,6 +68,35 @@ test_that("se() beside a residual correlation term needs sigma = TRUE", {
                "se() cannot be combined", fixed = TRUE)
 })
 
+test_that("se() beside a latent cov = FALSE residual is refused, as brms", {
+  # brms refuses it for every family; on skew_normal() frmtmb's Laplace
+  # fit of it was 5.4 nats off the exact marginal, its slope 2.6 standard
+  # errors from the exact maximum (dev/parity3-findings.md, item 7075)
+  d <- acse_data()
+  for (se in c("se(s, sigma = TRUE)", "se(s)")) {
+    expect_error(
+      frm(bf(stats::as.formula(paste("y |", se, "~ x + ar(t, g)"))),
+          family = skew_normal(), data = d),
+      class = "frmtmb_autocor_se_latent")
+  }
+  # the residual families refuse it with the same class
+  for (fam in list(gaussian(), student())) {
+    expect_error(frm(bf(y | se(s, sigma = TRUE) ~ x + ar(t, g)),
+                     family = fam, data = d),
+                 class = "frmtmb_autocor_se_latent")
+  }
+  # the guard's condition absent: cov = TRUE, and no se(), both still fit
+  f1 <- allow_warnings(
+    frm(bf(y | se(s, sigma = TRUE) ~ x + ar(t, g, cov = TRUE)),
+        family = skew_normal(), data = d),
+    "The Laplace approximation of ar(t, g")
+  expect_true(is.finite(as.numeric(logLik(f1))))
+  f2 <- allow_warnings(frm(bf(y ~ x + ar(t, g)), family = skew_normal(),
+                           data = d),
+                       "The Laplace approximation of ar(t, g")
+  expect_true(is.finite(as.numeric(logLik(f2))))
+})
+
 test_that("se() beside cosy() on student() is the multivariate t of D R D + se^2", {
   skip_if_not_installed("mvtnorm")
   d <- acse_data(seed = 5, tdf = 4)

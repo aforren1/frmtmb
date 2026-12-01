@@ -238,10 +238,14 @@
 #'   10 more per level); on such a design more nodes are not a sure
 #'   remedy, since the error need not fall as they rise. Profile and
 #'   root-search
-#'   intervals and `ranef(condVar = TRUE)` are refused on a nested fit
-#'   (class `frmtmb_quad_nested_unsupported`); Wald and bootstrap
-#'   intervals work. Crossed blocks, `(1 | g) + (1 | h)`, are refused,
-#'   because their integral does not factor into one-dimensional ones;
+#'   intervals are refused on a nested fit (class
+#'   `frmtmb_quad_nested_unsupported`); Wald and bootstrap intervals
+#'   work. A fit with `quadrature = TRUE`, nested or not, or with
+#'   `importance =` has no conditional covariance of the modes, so
+#'   `ranef()` and `coef()` give the modes with `Est.Error` `NaN` and
+#'   warn (class `frmtmb_modes_no_condsd`). Crossed blocks,
+#'   `(1 | g) + (1 | h)`, are refused, because their integral does not
+#'   factor into one-dimensional ones;
 #'   so are `(1 | g)` in both `mu` and `sigma`, where the rule converges
 #'   slowly, and three or more blocks on a row. The blocks of a by-split
 #'   `gr(g, by = f)` each read rows of their own and are allowed. A

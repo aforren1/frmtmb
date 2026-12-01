@@ -163,8 +163,8 @@ test_that("ranef() takes brms's pars and groups", {
   all <- ranef(fit)
   r <- ranef(fit, pars = "x")
   expect_named(r, "g")
-  expect_identical(colnames(r$g), "x")
-  expect_identical(unname(r$g[, "x"]), unname(all$g[, "x"]))
+  expect_identical(dimnames(r$g)[[3]], "x")
+  expect_identical(unname(r$g[, , "x"]), unname(all$g[, , "x"]))
   expect_named(ranef(fit, groups = "h"), "h")
   expect_length(ranef(fit, groups = "a"), 0L)
   expect_error(ranef(fit, pars = 1), "`pars` must be a character vector")
@@ -507,7 +507,8 @@ test_that("predict() takes brms's sample_new_levels = \"old_levels\"", {
   # both rows are the one unseen level, so both read one seen level
   m <- colMeans(d)
   se <- apply(d, 2, stats::sd) / sqrt(nsim)
-  cand <- fixef(fit)["Intercept", "Estimate"] + ranef(fit)$g[, "Intercept"]
+  cand <- fixef(fit)["Intercept", "Estimate"] +
+    ranef(fit)$g[, "Estimate", "Intercept"]
   gap <- sort(abs(m[1] - cand))
   expect_lt(gap[1], 5 * se[1])
   expect_gt(gap[2], 5 * se[1])
@@ -529,7 +530,8 @@ test_that("\"old_levels\" picks the seen level at random, per call", {
   dd <- data.frame(g = factor(rep(1:5, each = 30)))
   dd$y <- rnorm(nrow(dd), 10 + c(-6, -3, 0, 3, 6)[dd$g], 1)
   fit <- frm(y ~ 1 + (1 | g), data = dd)
-  cand <- fixef(fit)["Intercept", "Estimate"] + ranef(fit)$g[, "Intercept"]
+  cand <- fixef(fit)["Intercept", "Estimate"] +
+    ranef(fit)$g[, "Estimate", "Intercept"]
   picked <- vapply(1:12, function(s) {
     set.seed(s)
     d <- predict(fit, newdata = data.frame(g = "new"),

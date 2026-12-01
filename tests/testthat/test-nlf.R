@@ -143,7 +143,7 @@ test_that("random effects live in the nonlinear parameters either way", {
   fit <- frm(bf(y ~ x) + nlf(sigma ~ a + b * z) +
                lf(a ~ 1 + (1 | g), b ~ 1) + gaussian(), data = d2)
   expect_named(varcorr_matrices(fit), "a: 1 | g")
-  expect_identical(dim(ranef(fit)[[1]]), c(20L, 1L))
+  expect_identical(dim(ranef(fit)[[1]]), c(20L, 4L, 1L))
   expect_true(is.finite(as.numeric(logLik(fit))))
 })
 

@@ -155,8 +155,11 @@ test_that("scalar intercept agrees with quadrature and glmer(nAGQ = 25)", {
   expect_lt(abs(sd_i - sd_r), 0.05)
   # the conditional modes survive: the corrected tape carries none, so
   # they come from the Laplace inner solve at the corrected optimum
-  re <- ranef(fi)[[1L]]
-  expect_false(anyNA(unlist(re)))
+  # their Est.Error is NaN, and ranef() says why
+  no_sd <- "integrates the random effects out"
+  re <- allow_warnings(ranef(fi), no_sd, require = no_sd)[[1L]]
+  expect_false(anyNA(re[, "Estimate", ]))
+  expect_true(all(is.nan(re[, "Est.Error", ])))
   expect_identical(nrow(re), 100L)
 })
 

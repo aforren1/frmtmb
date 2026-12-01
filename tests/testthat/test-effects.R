@@ -207,7 +207,7 @@ test_that("conditional_effects() takes re_formula, brms's spelling", {
   ce_g3 <- conditional_effects(fit, effects = "x", resolution = 8,
                                re_formula = NULL,
                                conditions = list(g = "3"))
-  b3 <- ranef(fit)[["g"]]["3", 1]
+  b3 <- ranef(fit)[["g"]]["3", "Estimate", 1]
   expect_equal(ce_g3$x$estimate__ - ce_pop$x$estimate__,
                rep(unname(b3), 8), tolerance = 1e-6)
   expect_identical(unique(as.character(ce_g3$x$g)), "3")

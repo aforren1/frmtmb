@@ -348,11 +348,14 @@ expect_same_model <- function(fs, f1, s, info = NULL) {
     a1 <- acc(f1)
     as_ <- acc(fs)
     for (gn in names(a1)) {
-      m1 <- as.matrix(a1[[gn]])
-      ms <- as.matrix(as_[[gn]])
-      ms <- sweep(ms, 2, ifelse(slope(colnames(ms)), s, 1), "*")
-      expect_lt(max(abs(ms - m1)) / max(abs(m1)), 1e-4,
-                label = paste(info, gn, "effects"))
+      # the estimates, and their errors, which scale the same way
+      for (st in c("Estimate", "Est.Error")) {
+        m1 <- re_est(a1[[gn]], st)
+        ms <- re_est(as_[[gn]], st)
+        ms <- sweep(ms, 2, ifelse(slope(colnames(ms)), s, 1), "*")
+        expect_lt(max(abs(ms - m1)) / max(abs(m1)), 1e-4,
+                  label = paste(info, gn, st))
+      }
     }
   }
   y <- f1$frame$y[[1L]]
@@ -600,15 +603,15 @@ test_that("a slope column far from 0 against its spread engages the default", {
       sd_x <- function(f) VarCorr(f)$g$sd["x", "Estimate"]
       expect_lt(rel(sd_x(fd) * sx, sd_x(fz)), 1e-4,
                 label = paste(info, "sd"))
-      rd <- as.matrix(ranef(fd)$g)
-      rz <- as.matrix(ranef(fz)$g)
+      rd <- re_est(ranef(fd)$g)
+      rz <- re_est(ranef(fz)$g)
       expect_lt(rel(rd[, "x"] * sx, rz[, "x"]), 1e-4,
                 label = paste(info, "re"))
       expect_lt(rel(rd[, "Intercept"],
                     rz[, "Intercept"] - rz[, "x"] * m / sx), 1e-4,
                 label = paste(info, "re intercept"))
-      cd <- as.matrix(coef(fd)$g)
-      cz <- as.matrix(coef(fz)$g)
+      cd <- re_est(coef(fd)$g)
+      cz <- re_est(coef(fz)$g)
       expect_lt(rel(cd[, "x"] * sx, cz[, "x"]), 1e-4,
                 label = paste(info, "coef"))
       if ("x" %in% rownames(fixef(fd))) {

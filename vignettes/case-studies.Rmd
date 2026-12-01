@@ -1023,7 +1023,7 @@ and a residual is the subtraction. The figure below needs both levels:
 inside a nest.
 
 ```{r bt-fig, eval = has_tinyplot, fig.width = 7, fig.height = 3.6, fig.alt = "Two scatter panels side by side. The left panel plots the 40 fitted nest effects for tarsus against those for mass; the cloud runs from lower left to upper right, so the two nest effects rise together. The right panel plots the 200 within-nest residuals for tarsus against those for mass; that cloud runs from upper left to lower right, the opposite direction. A dotted gray line marks zero on each axis of both panels."}
-re <- ranef(fbt)[[1]]
+re <- ranef(fbt)[[1]][, "Estimate", ]
 r_mass <- bt$mass - as.numeric(frm_linpred(fbt, resp = "mass"))
 r_tarsus <- bt$tarsus - as.numeric(frm_linpred(fbt, resp = "tarsus"))
 pp <- par(mfrow = c(1, 2), mar = c(4, 4, 2.5, 1))

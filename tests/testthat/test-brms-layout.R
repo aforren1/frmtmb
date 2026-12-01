@@ -76,9 +76,10 @@ test_that("a multivariate fit lists every intercept first, as brms", {
                      "sigma_y2"))
   # one coef() and one ranef() entry for g, over both responses
   expect_named(ranef(fit), "g")
-  expect_identical(colnames(ranef(fit)$g), c("y_Intercept", "y2_Intercept"))
+  expect_identical(dimnames(ranef(fit)$g)[[3]],
+                   c("y_Intercept", "y2_Intercept"))
   expect_named(coef(fit), "g")
-  expect_identical(colnames(coef(fit)$g),
+  expect_identical(dimnames(coef(fit)$g)[[3]],
                    c("y_Intercept", "y2_Intercept", "y_x", "y2_z"))
 })
 
@@ -117,23 +118,24 @@ test_that("ranef() and coef() have one entry per grouping factor", {
                        family = gaussian(), data = d))
   re <- ranef(fit)
   expect_named(re, "g")
-  expect_identical(colnames(re$g), c("Intercept", "sigma_Intercept"))
+  expect_identical(dimnames(re$g)[[3]], c("Intercept", "sigma_Intercept"))
   expect_identical(attr(re$g, "term"), c("1 | g", "sigma: 1 | g"))
   # a block label still reaches its own columns
-  expect_identical(colnames(re[["sigma: 1 | g"]]), "sigma_Intercept")
-  expect_identical(unname(re[["sigma: 1 | g"]][, 1]),
-                   unname(re$g[, "sigma_Intercept"]))
+  expect_identical(dimnames(re[["sigma: 1 | g"]])[[3]], "sigma_Intercept")
+  expect_identical(unname(re[["sigma: 1 | g"]][, "Estimate", 1]),
+                   unname(re$g[, "Estimate", "sigma_Intercept"]))
   df <- as.data.frame(re)
   expect_identical(unique(df$grp), c("1 | g", "sigma: 1 | g"))
   co <- coef(fit)
   expect_named(co, "g")
-  expect_identical(colnames(co$g),
+  expect_identical(dimnames(co$g)[[3]],
                    c("Intercept", "sigma_Intercept", "x", "sigma_z"))
   fe <- fixef(fit)[, "Estimate"]
-  expect_equal(co$g$sigma_z, rep(unname(fe["sigma_z"]), 12),
+  expect_equal(unname(co$g[, "Estimate", "sigma_z"]),
+               rep(unname(fe["sigma_z"]), 12),
                tolerance = 1e-12)
-  expect_equal(co$g$sigma_Intercept,
-               unname(fe["sigma_Intercept"]) + unname(re$g[, 2]),
+  expect_equal(unname(co$g[, "Estimate", "sigma_Intercept"]),
+               unname(fe["sigma_Intercept"]) + unname(re$g[, "Estimate", 2]),
                tolerance = 1e-12)
 
   # two bars on one factor, brms's one g entry
@@ -141,8 +143,8 @@ test_that("ranef() and coef() have one entry per grouping factor", {
                       data = d))
   re2 <- ranef(f2)
   expect_named(re2, "g")
-  expect_identical(colnames(re2$g), c("Intercept", "x"))
-  expect_identical(colnames(coef(f2)$g), c("Intercept", "x"))
+  expect_identical(dimnames(re2$g)[[3]], c("Intercept", "x"))
+  expect_identical(dimnames(coef(f2)$g)[[3]], c("Intercept", "x"))
 })
 
 test_that("a categorical fit's ranef() and coef() are brms's", {
@@ -160,9 +162,10 @@ test_that("a categorical fit's ranef() and coef() are brms's", {
                      "b_muc_x", "sd_g__mub_Intercept",
                      "sd_g__muc_Intercept"))
   expect_named(ranef(fit), "g")
-  expect_identical(colnames(ranef(fit)$g), c("mub_Intercept", "muc_Intercept"))
+  expect_identical(dimnames(ranef(fit)$g)[[3]],
+                   c("mub_Intercept", "muc_Intercept"))
   expect_named(coef(fit), "g")
-  expect_identical(colnames(coef(fit)$g),
+  expect_identical(dimnames(coef(fit)$g)[[3]],
                    c("mub_Intercept", "muc_Intercept", "mub_x", "muc_x"))
 })
 

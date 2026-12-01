@@ -267,7 +267,7 @@ test_that("a large but finite effect is not separation", {
   }
 })
 
-test_that("ranef(condVar = TRUE) reads the repaired joint covariance", {
+test_that("ranef()'s Est.Error reads the repaired joint covariance", {
   # the gr(g, by = f) fixture of dev/cifixrev-refits.R, seed 11: the
   # slope sd and its correlation lose their standard errors, and
   # sdreport()'s own conditional variances ran from 0 to 99 times what
@@ -287,20 +287,35 @@ test_that("ranef(condVar = TRUE) reads the repaired joint covariance", {
         data = dd, start = list(beta = c(mean(dd$y), 0),
                                 betad = log(stats::sd(dd$y))))))
   skip_if(!length(sdr_of(fit)$se_lost), "no standard error was lost here")
-  cv <- as.data.frame(suppressWarnings(ranef(fit, condVar = TRUE)))
+  cv <- as.data.frame(allow_warnings(ranef(fit), "standard errors are NaN"))
   jc <- frmtmb:::get_joint_cov(fit)
-  vb <- diag(jc$V)[jc$names == "b"]
+  b <- which(jc$names == "b")
+  vb <- unname(diag(jc$V)[b])
+  # an effect that moves along a lost direction has no standard error,
+  # as a prediction that reads it has none (jc_nonest())
+  G <- Matrix::sparseMatrix(i = seq_along(b), j = b, x = 1,
+                            dims = c(length(b), length(jc$names)))
+  lost <- frmtmb:::jc_nonest(jc, G, seq_along(jc$names))
+  vb[lost] <- NaN
+  expect_identical(sum(is.nan(cv$condsd)), sum(lost))
   # the long form is ordered by term and coefficient, b by level
-  expect_equal(sort(cv$condsd^2), sort(unname(vb)), tolerance = 1e-10)
-  # a fit that lost nothing keeps sdreport()'s own conditional variances
+  expect_equal(sort(cv$condsd^2, na.last = TRUE), sort(vb, na.last = TRUE),
+               tolerance = 1e-10)
+  # above the size limit the dense route is not taken: NA, with a warning
+  withr::local_options(frmtmb.ranef_dense_max = 10L)
+  big <- allow_warnings(ranef(fit), "above the limit of 10",
+                        require = "above the limit of 10")
+  expect_true(all(is.na(big$g[, "Est.Error", ])))
+  withr::local_options(frmtmb.ranef_dense_max = NULL)
+  # a fit that lost nothing gives sdreport()'s own conditional variances
   set.seed(1)
   d1 <- data.frame(x = rnorm(100), g = factor(rep(1:10, 10)))
   d1$y <- rnorm(100, 1 + 0.5 * d1$x + rnorm(10, 0, 0.8)[d1$g], 1)
   f1 <- frm(y ~ x + (1 | g), data = d1)
   sdr <- sdr_of(f1)
   ref <- sdr$diag.cov.random[names(sdr$par.random) == "b"]
-  expect_identical(unname(attr(ranef(f1, condVar = TRUE)$g, "condSD")[, 1]),
-                   unname(sqrt(pmax(ref, 0))))
+  expect_equal(unname(ranef(f1)$g[, "Est.Error", 1]),
+               unname(sqrt(pmax(ref, 0))), tolerance = 1e-10)
 })
 
 # ---- punch round 1 (dev/reviews/2026-10-07-setier.md) -----------------

@@ -1715,23 +1715,6 @@ sm_delta_cols <- function(object, A, coef_pos, Zc, bk, b_pos, th_pos, rrj,
   list(A = A, coef_pos = coef_pos)
 }
 
-#' The conditional standard deviation of an exact `gp()`'s field at its
-#' positions, for `ranef()`: the joint covariance read through
-#' `d cvec / d (z, theta)`, since `b` is z.
-#'
-#' @noRd
-gp_field_condsd <- function(fit, bk) {
-  jc <- get_joint_cov(fit)
-  n <- length(bk[["c_idx"]])
-  rrj <- rr_jacobians(fit)
-  upd <- sm_delta_cols(fit, matrix(0, n, 0L), integer(0), diag(n), bk,
-                       which(jc$names == "b"), which(jc$names == "theta"),
-                       rrj)
-  lb <- lp_basis_out(fit, jc, numeric(n), as.matrix(upd$A), upd$coef_pos,
-                     numeric(n), rep(FALSE, n))
-  sqrt(pmax(lb_rowvar(lb), 0))
-}
-
 #' @rdname frmtmb-extension-api
 #' @export
 single_response <- function(fit, what) {

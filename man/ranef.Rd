@@ -12,22 +12,24 @@
   probs = c(0.025, 0.975),
   pars = NULL,
   groups = NULL,
-  ...,
-  condVar = FALSE
+  ...
 )
 }
 \arguments{
 \item{object}{A \code{frmtmb_fit}.}
 
-\item{summary, robust, probs}{brms's arguments, in brms's positions so
-that a positional brms call asks the same question. brms answers
+\item{summary, robust}{brms's arguments, in brms's positions so that a
+positional brms call asks the same question. brms answers
 \code{summary = FALSE} with the posterior draws and \code{robust = TRUE} with
-their median and MAD, and a maximum-likelihood fit has no draws, so
-both are refused by name with the reason. The default of each is
-accepted and changes nothing.}
+their median and MAD. A maximum-likelihood fit has no draws, so both
+are refused by name with the reason. The default of each is accepted
+and changes nothing.}
+
+\item{probs}{The probabilities of the quantile columns, as in brms.
+Each column is the end of the Wald interval at that probability.}
 
 \item{pars}{Optional coefficient names to keep, as brms's: \code{"x"}
-keeps the \code{x} column of every group, a dpar's included
+keeps the \code{x} coefficient of every group, a dpar's included
 (\code{sigma_x}). A group left with no coefficient is dropped.}
 
 \item{groups}{Optional grouping factor names to keep. A name the
@@ -35,53 +37,94 @@ model does not have keeps nothing.}
 
 \item{...}{Refused: an argument the method does not have is an
 error naming it, rather than silently changing nothing.}
-
-\item{condVar}{If \code{TRUE}, attach the conditional SDs of the modes
-(from the Laplace posterior) as a \code{"condSD"} attribute on each
-matrix, in matching layout.}
 }
 \value{
-A named list of levels-by-coefficients matrices, one per
-grouping factor, KEYED BY THE GROUPING FACTOR as brms and lme4 key
-it (so \code{ranef(fit)$g} and \code{coef(fit)$g} name the same group), in
-brms's order. The columns use brms's coefficient names. Each matrix
-carries the labels of its blocks in a \code{"term"} attribute, and
-\code{as.data.frame()} puts the block of each row in its \code{grp} column.
-That long form (with a \code{condsd} column when \code{condVar = TRUE} was
-used) is what broom.mixed-style code reads.
+A named list of arrays, one for each grouping factor. Each
+array has the dimensions levels, statistics and coefficients, as
+in brms. The list is KEYED BY THE GROUPING FACTOR, as brms and lme4
+key it (so \code{ranef(fit)$g} and \code{coef(fit)$g} name the same group),
+in brms's order. The coefficients use brms's names. Each array
+carries the labels of its blocks in a \code{"term"} attribute.
 
-Several terms on ONE grouping factor are one matrix, as in brms and
-lme4, with the columns of each block side by side: \code{(1 | g) + (0 + x | g)} gives one \code{g} matrix with columns \code{Intercept} and \code{x}, and
-\code{bf(y ~ x + (1 | g), sigma ~ (1 | g))} one with \code{Intercept} and
-\code{sigma_Intercept}. \code{$} and \code{[[} also take a block label and then
-return that block's columns: \code{ranef(fit)[["sigma: 1 | g"]]}. Blocks
-on one factor whose levels differ (a response fitted on a
-\code{subset()} of the rows) stay separate entries under the factor's
-name; the bare name is then refused, and names the labels, rather
-than returning the first block. Positional indexing reaches every
-entry. A model without group-level terms (a smooth's penalized
-coefficients are brms's \code{s_} parameters, not group-level effects)
-is refused in brms's words.
+\code{as.data.frame()} gives the long form that broom.mixed-style code
+reads: one row for each level and coefficient, with the columns
+\code{grp} (the block), \code{term}, \code{level}, \code{condval} (the \code{Estimate}) and
+\code{condsd} (the \code{Est.Error}).
+
+Several terms on ONE grouping factor are one array, as in brms and
+lme4, with the coefficients of each block side by side: \code{(1 | g) + (0 + x | g)} gives one \code{g} array with the coefficients \code{Intercept}
+and \code{x}, and \code{bf(y ~ x + (1 | g), sigma ~ (1 | g))} one with
+\code{Intercept} and \code{sigma_Intercept}. \code{$} and \code{[[} also take a block
+label and then return the coefficients of that block:
+\code{ranef(fit)[["sigma: 1 | g"]]}. Blocks on one factor whose levels
+differ (a response fitted on a \code{subset()} of the rows) stay
+separate entries under the name of the factor; the bare name is then
+refused, and the error gives the labels, rather than returning the
+first block. Positional indexing reaches every entry.
+
+A model without group-level terms (the penalized coefficients of a
+smooth are brms's \code{s_} parameters, not group-level effects) is
+refused in brms's words. An exact or approximate \code{gp()} term is a
+group-level term here, where brms does not list it: its entry gives
+the field at each position, with the conditional standard deviation
+of the field in \code{Est.Error}.
 }
 \description{
-Extract random-effect modes
+The conditional modes of the group-level effects, in brms's shape:
+one array per grouping factor, with the dimensions levels, statistics
+and coefficients. The statistics are \code{Estimate}, \code{Est.Error} and one
+quantile column for each value of \code{probs} (\code{Q2.5} and \code{Q97.5} by
+default). So \code{ranef(fit)$g[, "Estimate", "Intercept"]} gives the
+modes of the random intercepts of \code{g}.
 }
+\section{The summary of a maximum-likelihood fit}{
+
+brms summarizes posterior draws. A maximum-likelihood fit has no
+draws, so the same columns give a conditional Wald summary:
+\itemize{
+\item \code{Estimate} is the conditional mode of the effect at the estimates.
+\item \code{Est.Error} is the conditional standard deviation of the effect. It
+comes from the joint covariance of all the parameters, so it
+includes the uncertainty of the fixed effects and of the variance
+parameters, as \code{\link[TMB:sdreport]{TMB::sdreport()}} gives it.
+\item Each quantile column is \code{Estimate + qnorm(p) * Est.Error}.
+}
+
+These values are not posterior summaries. The interval is symmetric
+about the mode, because it uses the normal approximation of the
+Laplace method. For posterior summaries, sample the model with
+\code{frmtmb.sample::frm_sample()} and call \code{ranef()} on the draws.
+
+If the fit lost the standard error of a parameter that an effect
+moves along (\code{summary()} lists these parameters), \code{Est.Error} and the
+quantile columns of that effect are \code{NaN}, and \code{ranef()} warns.
+
+A fit with \code{quadrature = TRUE} or \verb{importance =} has no conditional
+covariance of the modes, so there \code{Est.Error} is \code{NaN}, with a
+warning. A fit whose covariance the standard-error check repaired or
+holds as a factor, and a whitened REML or \code{profile = TRUE} design,
+read the joint covariance as predictions do: dense, up to
+\code{options(frmtmb.ranef_dense_max = )} parameters (8000); above that
+the columns are \code{NA}, with a warning.
+}
+
 \examples{
 set.seed(1)
 dd <- data.frame(x = rnorm(100), g = factor(rep(1:10, 10)))
 dd$y <- rnorm(100, 1 + 0.5 * dd$x + rnorm(10, 0, 0.8)[dd$g], 1)
 fit <- frm(bf(y ~ x + (1 | g)) + gaussian(), data = dd)
 
-# one matrix per random-effect term, levels by coefficients
-ranef(fit)
-ranef(fit)$g[1:3, ]                 # keyed by the grouping factor
-attr(ranef(fit)$g, "term")          # the block it came from
-ranef(fit)[["1 | g"]][1:3, ]        # or by that label
+# one array per grouping factor: levels, statistics, coefficients
+re <- ranef(fit)
+dim(re$g)
+re$g[1:3, , "Intercept"]
+attr(re$g, "term")                  # the block it came from
+ranef(fit)[["1 | g"]][1:3, , 1]     # or by that label
 
-# condVar adds the conditional SDs a caterpillar plot needs
-re <- as.data.frame(ranef(fit, condVar = TRUE))
-head(re)
-with(re[order(re$condval), ],
+# the long form has the conditional SDs a caterpillar plot needs
+rd <- as.data.frame(re)
+head(rd)
+with(rd[order(rd$condval), ],
      plot(condval, seq_along(condval), pch = 16,
           xlim = range(condval - 2 * condsd, condval + 2 * condsd),
           xlab = "conditional mode", ylab = "group"))

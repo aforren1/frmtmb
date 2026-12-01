@@ -73,18 +73,18 @@ test_that("coef() on a mixed ordinal fit applies brms's threshold rule", {
   # There is no separate intercept column.
   for (key in c("ordmix", "acatmix")) {
     fit <- p2_fit(key)
-    cf <- coef(fit)$g
+    cf <- re_est(coef(fit)$g)
     fe <- fixef(fit)[, "Estimate"]
-    r <- ranef(fit)$g[, 1]
+    r <- ranef(fit)$g[, "Estimate", 1]
     expect_equal(colnames(cf), rownames(fixef(fit)), info = key)
     for (k in 1:2) {
       nm <- paste0("Intercept[", k, "]")
       want <- if (key == "ordmix") fe[[nm]] - r else r - fe[[nm]]
-      expect_equal(unname(cf[[nm]]), unname(want), tolerance = 1e-12,
+      expect_equal(unname(cf[, nm]), unname(want), tolerance = 1e-12,
                    info = paste(key, nm))
     }
     # a slope with no group-level term is the same in every group
-    expect_equal(length(unique(round(cf$x, 12))), 1L, info = key)
+    expect_equal(length(unique(round(cf[, "x"], 12))), 1L, info = key)
   }
 })
 
@@ -131,8 +131,8 @@ test_that("predict(summary = FALSE) on a rescor fit draws jointly", {
 
 test_that("ranef() and coef() both say Intercept, as brms does", {
   fit <- p2_fit("mixed")
-  expect_equal(colnames(ranef(fit)$g), "Intercept")
-  expect_true("Intercept" %in% colnames(coef(fit)$g))
+  expect_equal(dimnames(ranef(fit)$g)[[3]], "Intercept")
+  expect_true("Intercept" %in% dimnames(coef(fit)$g)[[3]])
 })
 
 test_that("insight::get_parameters() reports the thresholds fixef() does", {

@@ -88,7 +88,7 @@ some cost in optimizer robustness.
 Because `esicar` constrains exactly, `con_sd` changes nothing it
 reports. The likelihood, the estimates, `sd(car)`, the standard errors
 from `frm_linpred(se.fit = TRUE)` and the conditional standard deviations
-from `ranef(condVar = TRUE)` are all invariant to it.
+in the `Est.Error` column of `ranef()` are all invariant to it.
 
 The standard errors were not, through 0.52.0. The delta method paired
 the design columns with the parameters through an identity Jacobian,

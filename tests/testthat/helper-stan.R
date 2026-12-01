@@ -150,7 +150,7 @@ frm_b <- function(fit, dpar = "mu") {
 # program indexes subjects 1..S, so a caller that builds its own index
 # must build it from the same factor the frame saw.
 frm_u <- function(fit, group = 1) {
-  u <- ranef(fit)[[group]]
+  u <- re_est(ranef(fit)[[group]])
   matrix(as.numeric(as.matrix(u)), nrow = nrow(u))
 }
 
@@ -175,7 +175,7 @@ frm_block_index <- function(fit, term) {
 # The conditional modes of one column of one block.
 frm_u_term <- function(fit, term, col = 1L) {
   frm_block_index(fit, term)
-  unname(ranef(fit)[[term]][, col])
+  unname(re_est(ranef(fit)[[term]])[, col])
 }
 
 # That column's standard deviation.

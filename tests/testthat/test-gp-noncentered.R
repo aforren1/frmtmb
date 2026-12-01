@@ -222,7 +222,7 @@ test_that("fitted(), predict() and new positions read the conditional mean", {
   expect_lt(max(abs(frm_linpred(fit, newdata = nd) - kr)),
             1e-6 * max(abs(kr)))
   # ranef() names the field at the sorted positions
-  re <- ranef(fit)[[1L]]
+  re <- re_est(ranef(fit)[[1L]])
   expect_lt(max(abs(as.vector(re) - as.vector(k(u, d$x) %*% al))),
             1e-6 * max(abs(as.vector(re))))
 })
@@ -321,9 +321,9 @@ test_that("the delta method reads the same variance as the closed form", {
     }
     expect_lt(max(abs(got / ref - 1)), 0.02, label = g)
   }
-  # ranef()'s condSD is the field's alone, without the intercept
-  re <- ranef(fit, condVar = TRUE)[[1L]]
-  sdv <- as.vector(attr(re, "condSD"))
+  # ranef()'s Est.Error is the field's alone, without the intercept
+  re <- ranef(fit)[[1L]]
+  sdv <- as.vector(re[, "Est.Error", ])
   u <- sort(unique(x))
   field <- function(p) cond(p, u) - p[1]
   J <- vapply(seq_along(p0), function(i) {

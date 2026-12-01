@@ -252,10 +252,14 @@ estimate, the log-likelihood at the fit's nodes against 21 x 21 (or
 10 more per level); on such a design more nodes are not a sure
 remedy, since the error need not fall as they rise. Profile and
 root-search
-intervals and \code{ranef(condVar = TRUE)} are refused on a nested fit
-(class \code{frmtmb_quad_nested_unsupported}); Wald and bootstrap
-intervals work. Crossed blocks, \code{(1 | g) + (1 | h)}, are refused,
-because their integral does not factor into one-dimensional ones;
+intervals are refused on a nested fit (class
+\code{frmtmb_quad_nested_unsupported}); Wald and bootstrap intervals
+work. A fit with \code{quadrature = TRUE}, nested or not, or with
+\verb{importance =} has no conditional covariance of the modes, so
+\code{ranef()} and \code{coef()} give the modes with \code{Est.Error} \code{NaN} and
+warn (class \code{frmtmb_modes_no_condsd}). Crossed blocks,
+\code{(1 | g) + (1 | h)}, are refused, because their integral does not
+factor into one-dimensional ones;
 so are \code{(1 | g)} in both \code{mu} and \code{sigma}, where the rule converges
 slowly, and three or more blocks on a row. The blocks of a by-split
 \code{gr(g, by = f)} each read rows of their own and are allowed. A

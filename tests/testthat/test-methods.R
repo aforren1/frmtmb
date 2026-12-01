@@ -30,7 +30,7 @@ test_that("accessor methods are consistent", {
 
   re <- ranef(fit)
   expect_length(re, 1)
-  expect_identical(dim(re[[1]]), c(18L, 2L))
+  expect_identical(dim(re[[1]]), c(18L, 4L, 2L))
 
   # brms's structure: keyed by grouping factor, then the residual SD
   vc <- VarCorr(fit)
@@ -114,15 +114,15 @@ test_that("blocks sharing a grouping factor are addressed by their term label",
   # one entry for the factor, as brms and lme4 give it, with both blocks'
   # columns
   expect_named(re, "id")
-  expect_identical(colnames(re$id), c("apo_Intercept", "chi_Intercept"))
+  expect_identical(dimnames(re$id)[[3]], c("apo_Intercept", "chi_Intercept"))
   expect_identical(attr(re$id, "term"), c("apo: 1 | id", "chi: 1 | id"))
   # the label reaches its own block's columns, and they are different
   a <- re[["apo: 1 | id"]]
   c2 <- re[["chi: 1 | id"]]
-  expect_equal(dim(a), c(10L, 1L))
+  expect_equal(dim(a), c(10L, 4L, 1L))
   expect_false(isTRUE(all.equal(as.vector(a), as.vector(c2))))
-  expect_identical(unname(a[, 1]), unname(re$id[, "apo_Intercept"]))
-  expect_identical(unname(c2[, 1]), unname(re$id[, "chi_Intercept"]))
+  expect_identical(unname(a[, , 1]), unname(re$id[, , "apo_Intercept"]))
+  expect_identical(unname(c2[, , 1]), unname(re$id[, , "chi_Intercept"]))
   # `$` takes the label too
   expect_identical(re$`chi: 1 | id`, c2)
 })
@@ -133,9 +133,11 @@ test_that("blocks on one factor with other levels stay apart and refused", {
   fit <- ranef_multi_fit()
   re <- ranef(fit)
   expect_identical(re[["id"]], re[[1]])
-  y <- structure(list(a = matrix(1, 2, 1, dimnames = list(c("p", "q"), "u")),
-                      b = matrix(2, 3, 1,
-                                 dimnames = list(c("p", "q", "r"), "v"))),
+  st <- c("Estimate", "Est.Error", "Q2.5", "Q97.5")
+  y <- structure(list(a = array(1, c(2, 4, 1),
+                                dimnames = list(c("p", "q"), st, "u")),
+                      b = array(2, c(3, 4, 1),
+                                dimnames = list(c("p", "q", "r"), st, "v"))),
                  names = c("id", "id"))
   attr(y[[1]], "term") <- "1 | id"
   attr(y[[2]], "term") <- "sigma: 1 | id"
@@ -143,7 +145,7 @@ test_that("blocks on one factor with other levels stay apart and refused", {
   expect_named(re2, c("id", "id"))
   expect_error(re2[["id"]], "2 random-effect blocks on grouping factor 'id'")
   expect_error(re2$id, "Address a block by its term label")
-  expect_identical(colnames(re2[["sigma: 1 | id"]]), "v")
+  expect_identical(dimnames(re2[["sigma: 1 | id"]])[[3]], "v")
 })
 
 test_that("one block per factor keeps the 0.52.0 key, and gains the label", {
@@ -153,7 +155,7 @@ test_that("one block per factor keeps the 0.52.0 key, and gains the label", {
                          stats::rnorm(10, 0, 0.8)[dd$g], 1)
   fit <- frm(bf(y ~ x + (1 | g)) + gaussian(), data = dd)
   re <- ranef(fit)
-  expect_equal(dim(re$g), c(10L, 1L))
+  expect_equal(dim(re$g), c(10L, 4L, 1L))
   expect_identical(re[["g"]], re[[1]])
   expect_identical(re[["1 | g"]], re[[1]])
   # base `$` partial matching is not lost
@@ -191,9 +193,9 @@ test_that("two bars on one factor are two blocks, and || is one", {
   # brms's one g entry, with both blocks' columns
   expect_named(re2, "g")
   expect_identical(attr(re2$g, "term"), c("1 | g", "0 + x | g"))
-  expect_identical(colnames(re2$g), c("Intercept", "x"))
-  expect_identical(colnames(re2[["1 | g"]]), "Intercept")
-  expect_identical(colnames(re2[["0 + x | g"]]), "x")
+  expect_identical(dimnames(re2$g)[[3]], c("Intercept", "x"))
+  expect_identical(dimnames(re2[["1 | g"]])[[3]], "Intercept")
+  expect_identical(dimnames(re2[["0 + x | g"]])[[3]], "x")
 
   # an uncorrelated slope is ONE block with independent sds, as in
   # brms, so its factor addresses it; it was lme4's two blocks, the
@@ -201,9 +203,9 @@ test_that("two bars on one factor are two blocks, and || is one", {
   fit <- suppressWarnings(frm(bf(y ~ x + (1 + x || g)) + gaussian(), data = d))
   re <- ranef(fit)
   expect_named(re, "g")
-  expect_identical(colnames(re$g), c("Intercept", "x"))
-  expect_equal(unname(cbind(re$g[, 1], re$g[, 2])),
-               unname(cbind(re2$g[, 1], re2$g[, 2])),
+  expect_identical(dimnames(re$g)[[3]], c("Intercept", "x"))
+  expect_equal(unname(cbind(re$g[, 1, 1], re$g[, 1, 2])),
+               unname(cbind(re2$g[, 1, 1], re2$g[, 1, 2])),
                tolerance = 1e-6)
 })
 
@@ -215,8 +217,8 @@ test_that("a random effect on a second dpar puts two blocks on one factor", {
   expect_named(re, "g")
   # the dpar rides in the label, which is what tells the two apart
   expect_identical(attr(re$g, "term"), c("1 | g", "sigma: 1 | g"))
-  expect_identical(colnames(re$g), c("Intercept", "sigma_Intercept"))
-  expect_equal(dim(re[["sigma: 1 | g"]]), c(20L, 1L))
+  expect_identical(dimnames(re$g)[[3]], c("Intercept", "sigma_Intercept"))
+  expect_equal(dim(re[["sigma: 1 | g"]]), c(20L, 4L, 1L))
 })
 
 test_that("a CORRELATED slope is one block and still answers to the factor", {
@@ -224,6 +226,6 @@ test_that("a CORRELATED slope is one block and still answers to the factor", {
   fit <- suppressWarnings(frm(bf(y ~ x + (1 + x | g)) + gaussian(), data = d))
   re <- ranef(fit)
   expect_named(re, "g")
-  expect_equal(dim(re$g), c(20L, 2L))
+  expect_equal(dim(re$g), c(20L, 4L, 2L))
   expect_identical(re[["1 + x | g"]], re[[1]])
 })

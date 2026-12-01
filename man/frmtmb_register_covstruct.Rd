@@ -69,10 +69,9 @@ LEVELS of the block. The block then has no law for an unseen level
 
 \item{expand}{\code{NULL}, or a list for a block whose coefficients are a
 fixed linear map \verb{P b} of its parameters: \code{apply(b, blk)} computes
-\verb{P b} (AD-safe), \code{jacobian(blk)} returns \code{P} as triplets
-\code{list(i, j, x)} in within-block positions, and \code{condsd(v, blk)}
-gives the conditional standard deviations of \verb{P b} from the
-variances \code{v} of \code{b} (optional; without it \code{\link[=ranef]{ranef()}} reports \code{NA}).
+\verb{P b} (AD-safe), and \code{jacobian(blk)} returns \code{P} as triplets
+\code{list(i, j, x)} in within-block positions. \code{\link[=ranef]{ranef()}} reads its
+\code{Est.Error} through \code{P}, as predictions do.
 It acts on blocks whose \code{build} returned \code{expands = TRUE}.}
 
 \item{term}{\code{NULL} for a bar structure, or the field term; see "A

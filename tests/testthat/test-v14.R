@@ -236,14 +236,14 @@ test_that("zero_inflated_asym_laplace matches direct ML and collapses", {
   expect_lt(abs(mean(as.matrix(sim) == 0) - mean(dd$y == 0)), 0.05)
 })
 
-test_that("ranef condVar and the tidy data-frame forms", {
+test_that("ranef()'s Est.Error and the tidy data-frame forms", {
   skip_if_not_installed("lme4")
   data(sleepstudy, package = "lme4", envir = environment())
   fit <- frm(bf(Reaction ~ Days + (Days | Subject)) + gaussian(),
              data = sleepstudy)
-  r <- ranef(fit, condVar = TRUE)
-  S <- attr(r[[1]], "condSD")
-  expect_equal(dim(S), dim(r[[1]]))
+  r <- ranef(fit)
+  S <- r[[1]][, "Est.Error", ]
+  expect_equal(dim(S), c(18L, 2L))
   expect_true(all(S > 0))
 
   # frmtmb follows the TMB/glmmTMB convention (uncertainty in the

@@ -1214,7 +1214,7 @@ compat_hand_rules_tbl <- function() {
   r("importance", "group:crosslevel_blocks", "refused",
     compat_note_crosslevel_importance)
   r("importance", "group:post_fit", "works",
-    "The corrected objective carries no conditional modes, so they are recovered from the inner solve of the Laplace objective at the corrected optimum, exactly as under quadrature. ranef(), fitted(), predict() and residuals() are NA-free.")
+    "The corrected objective carries no conditional modes, so they are recovered from the inner solve of the Laplace objective at the corrected optimum, exactly as under quadrature. The modes of ranef() and coef(), and fitted(), predict() and residuals(), are NA-free; the Est.Error and quantile columns of ranef() and coef() are NaN where they read a mode, with a warning (frmtmb_modes_no_condsd), because the objective has no conditional covariance of the modes.")
   r("importance", "REML", "refused",
     "Refused: the correction reweights the integral over the random effects, and REML puts the fixed effects into that same integral, where there is no per-group proposal for them.")
   r("importance", "quadrature", "refused",
@@ -1271,7 +1271,7 @@ compat_hand_rules_tbl <- function() {
   r("quadrature", "group:quadrature_blocks", "conditional",
     "Allowed only when the block is one-dimensional, that is a scalar random intercept or slope. Correlated slopes are refused. A row may read two blocks when one is nested in the other, (1 | ga/gb), on the same predictors: the inner block is integrated inside each outer level by Gauss-Hermite rules (frmtmb_control(quad_nodes = ), default 11 outer and 15 inner nodes) centered and scaled by the Laplace fit, under a memory limit (frmtmb_control(quad_max_gb = )). Verified against an independent reference: 7e-6 in the log-likelihood on 72 weighted Bernoulli rows (Laplace 0.85), falling as the nodes rise. Crossed blocks are refused, because their integral does not factor; so are three or more blocks, and (1 | g) in both mu and sigma, where the rule converges slowly. A by-split gr(g, by = f), whose blocks read rows of their own, and mvbf() with one block per response are integrated by the one-block rule.")
   r("quadrature", "group:post_fit", "works",
-    "The marginalized objective carries no conditional modes, so they are recovered from the inner solve of the Laplace objective at the quadrature optimum. Verified: they match glmer(nAGQ = 25)'s modes to 1e-4, and ranef(), fitted(), predict() and residuals() are NA-free.")
+    "The marginalized objective carries no conditional modes, so they are recovered from the inner solve of the Laplace objective at the quadrature optimum. Verified: they match glmer(nAGQ = 25)'s modes to 1e-4. The modes of ranef() and coef(), and fitted(), predict() and residuals(), are NA-free; the Est.Error and quantile columns of ranef() and coef() are NaN where they read a mode, with a warning (frmtmb_modes_no_condsd), because the objective has no conditional covariance of the modes.")
   r("quadrature", "mi()", "conditional",
     "A missing value no density reads has left the objective, so the rule reads the observed rows. A value another density reads is refused: it is itself a random effect that quadrature cannot marginalize.")
   r("quadrature", "profile", "refused",

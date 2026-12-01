@@ -1,3 +1,94 @@
+# frmtmb (development version)
+
+## Methods
+
+* BREAKING: `ranef()` and `coef()` of a fit return brms's shape: a list
+  of arrays, one for each grouping factor, with the dimensions levels,
+  statistics and coefficients. The statistics are `Estimate`,
+  `Est.Error` and one quantile column for each value of `probs`
+  (`Q2.5` and `Q97.5` by default). Before, `ranef()` gave a
+  levels-by-coefficients matrix and `coef()` a data frame, as lme4
+  does. `ranef(fit)$g[, "Estimate", ]` gives the old matrix of modes.
+  The dimensions and their names are those of brms 2.23.0 on the same
+  model.
+* A fit has no draws, so the columns are a conditional Wald summary.
+  `Estimate` is the conditional mode (`ranef()`), or the fixed effect
+  plus the mode (`coef()`). `Est.Error` is the conditional standard
+  deviation from the joint covariance of all the parameters. For
+  `coef()` it is the standard deviation of the sum, with the covariance
+  of the fixed and random parts: on `sleepstudy` it is 0.62 to 0.65
+  times the sum of the two standard deviations. A coefficient that a
+  group does not vary has the standard error of the fixed effect. The
+  quantile columns are `Estimate + qnorm(p) * Est.Error`. `probs` now
+  sets them, where it was refused. `summary = FALSE` and
+  `robust = TRUE` are still refused by name.
+* BREAKING: `ranef(condVar = )` is removed. Its `"condSD"` attribute is
+  the `Est.Error` column now, and `as.data.frame()` of `ranef()` always
+  has the `condsd` column. `ranef(condVar = TRUE)` is refused with an
+  error (class `frmtmb_ranef_condvar`) that names the column. On
+  `gr(g, by = f)` the level names carry brms's `"by"` attribute.
+* The conditional standard deviations are read without forming the
+  dense joint covariance: from sdreport()'s variances of the modes, and
+  for `coef()` with one sparse solve of the joint precision per
+  population-level coefficient. Memory grows with the number of levels,
+  not its square. A fit whose covariance the standard-error check
+  repaired or holds as a factor, and a whitened REML or `profile = TRUE`
+  design, read the joint covariance as predictions do: dense, up to
+  `options(frmtmb.ranef_dense_max = )` parameters (8000); above that
+  the columns are `NA` with a warning (class `frmtmb_ranef_dense`).
+  Neither method leaves the covariance in the fit, so `saveRDS()` of
+  the fit keeps its size.
+* An effect that moves along a direction the fit does not determine (a
+  parameter that lost its standard error) has `Est.Error` and quantile
+  columns `NaN`, and `ranef()` or `coef()` warns (class
+  `frmtmb_se_lost_prediction`), as a prediction that reads it does.
+  `ranef(condVar = TRUE)` gave such an effect the standard deviation
+  with the lost directions held.
+* A reduced-rank `rr()` block has an `Est.Error` through its loadings,
+  where its `"condSD"` was `NA`. An exact or approximate `gp()` term
+  stays an entry of `ranef()` and `coef()`, with the field at each
+  position. `coef()` of a fit without groups still gives the coefficient
+  vectors.
+* On a fit with `quadrature = TRUE`, nested or not, or with
+  `importance =`, the objective has no conditional covariance of the
+  modes. `ranef()` gives the modes with `Est.Error` `NaN`, `coef()` the
+  same on the coefficients a group varies and the fixed effect's error on
+  the others, and both warn (class `frmtmb_modes_no_condsd`).
+  `ranef(condVar = TRUE)` was refused on a nested fit.
+* `ranef()` and `coef()` of an `frm_multiple()` result pool `Estimate`
+  and `Est.Error` by Rubin's rules, with a t interval on the
+  Barnard-Rubin degrees of freedom.
+* BREAKING: the `expand` list of `frmtmb_register_covstruct()` takes
+  `apply` and `jacobian` only. `ranef()` reads the standard deviations
+  of the mapped coefficients through `jacobian`, so the `condsd` slot
+  is gone.
+
+## Autocorrelation
+
+* BREAKING: `se()` beside a latent `ar()` residual with `cov = FALSE`
+  (a family other than `gaussian()` and `student()`) is refused by name
+  (class `frmtmb_autocor_se_latent`), with brms's words, as brms
+  refuses it and as frmtmb already refused it on `gaussian()`. The model
+  is well defined, but its Laplace fit is not its maximum: on
+  `skew_normal()` with 12 groups of 6, the Laplace log-likelihood was
+  5.40 nats above the exact marginal at its own optimum, and at the
+  exact maximum the slope was 2.6 standard errors and the intercept 2.2
+  standard errors away. `cov = TRUE` fits the model, as in brms. The
+  same refusal on `gaussian()` and `student()` now has the same class.
+
+## Documentation
+
+* `?huber` says what `frm_bootstrap()` gives for `huber()`: it
+  simulates from the fitted Huber distribution, so its intervals hold
+  only where the data come from it, as the Hessian standard errors do.
+  It names the row sandwich, `vcov_cluster(fit, ~ row, "CR0")`, and a
+  bootstrap of the rows, and gives a coverage table. On contaminated
+  normal errors the Hessian and `frm_bootstrap()` standard errors of a
+  slope were 1.3 and 1.4 times the true spread, and with an error scale
+  that grows with the covariate 0.90 and 0.87 times it; the row
+  sandwich was near 1 on both. These values come from simulation and
+  are good to about 0.05.
+
 # frmtmb 0.84.0
 
 ## New family

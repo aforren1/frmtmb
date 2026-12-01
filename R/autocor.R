@@ -1215,7 +1215,7 @@ check_autocor_cond <- function(resp, av, yv) {
              "structures when including known standard errors\"). With ",
              "cov = TRUE, se(..., sigma = TRUE) adds se^2 to the diagonal ",
              "of each group's residual covariance, as in brms",
-             call. = FALSE)
+             call. = FALSE, class = "frmtmb_autocor_se_latent")
   }
   if (!is.null(resp$family[["mix"]])) {
     frm_stop(fn, "(): a mixture likelihood has no single residual to ",
@@ -1238,7 +1238,7 @@ check_autocor_cond <- function(resp, av, yv) {
 check_autocor_response <- function(resp, spec, av, yv) {
   ac <- resp$autocor
   if (autocor_is_latent_on(ac, resp$family)) {
-    return(check_autocor_latent(resp, ac))
+    return(check_autocor_latent(resp, ac, av))
   }
   if (autocor_is_cond(ac)) return(check_autocor_cond(resp, av, yv))
   fam <- resp$family[["family"]]

@@ -161,7 +161,8 @@ The population exponent is minus the `logf` coefficient, and each
 subject's own exponent is that plus their random slope, shrunk:
 
 ```{r}
-chi_hat <- -(fixef_by_dpar(fit_h)[["mu"]][["logf"]] + ranef(fit_h)$id[, "logf"])
+chi_hat <- -(fixef_by_dpar(fit_h)[["mu"]][["logf"]] +
+               ranef(fit_h)$id[, "Estimate", "logf"])
 c(cor = cor(chi_hat, chi_true), max_error = max(abs(chi_hat - chi_true)))
 ```
 

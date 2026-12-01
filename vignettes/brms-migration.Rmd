@@ -815,7 +815,13 @@ the SHAPE of what a standard generic returns:
   asks for that summary, the expected category number, with brms's
   warning.
 - `coef()` is the per-group convention shared by all three packages:
-  fixed effects plus conditional modes per grouping level.
+  fixed effects plus conditional modes per grouping level. `ranef()` and
+  `coef()` return brms's arrays, levels by statistics by coefficients.
+  On a fit, `Estimate` is the conditional mode (plus the fixed effect
+  for `coef()`), `Est.Error` is its conditional standard deviation from
+  the joint covariance, and the `Q` columns are a Wald interval, so
+  `ranef(fit)$g[, "Estimate", "Intercept"]` is lme4's
+  `ranef(fit)$g[, "(Intercept)"]`.
 - `predict(allow_new_levels = TRUE)` draws an unseen level's effect
   from its block's estimated covariance, which is brms's
   `sample_new_levels = "gaussian"`, so the interval at an unseen level

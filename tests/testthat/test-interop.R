@@ -55,7 +55,7 @@ test_that("getME extracts the designs and agrees with the frame", {
   # b lines up with the Z columns, so Z %*% b is the RE contribution
   b <- frmtmb:::getME.frmtmb_fit(fit, "b")
   expect_identical(names(b), colnames(Z))
-  re <- t(ranef(fit)[[1]])
+  re <- t(re_est(ranef(fit)[[1]]))
   expect_equal(unname(b), as.numeric(re))
 })
 
