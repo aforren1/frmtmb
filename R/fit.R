@@ -1969,6 +1969,27 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     }
   }
   if (is.null(imp) && is.null(integrate)) {
+    # before sd_up_escape(), which then asks of the point it left; a
+    # control list built before the option existed has no entry
+    ssr <- if (!isFALSE(ctl_opt$smooth_sd_refit)) {
+      smooth_sd_refit(fit, ctl_opt, bounds, par_units, tally)
+    }
+    if (!is.null(ssr)) {
+      # the kept run's own stop, which the checks of the first did not see
+      check_map_unbounded(ssr, bounds)
+      ssr <- nonfinite_not_converged(ssr, bounds$lower, bounds$upper)
+      opt <- newton_polish(obj, ssr, bounds, par_units, ctl_opt, ill = ill,
+                           frame = frame)
+      if (vb) {
+        vb_say("refitted from a smooth's sd across its boundary: gained ",
+               format(ssr$smooth_sd_refit[["gain"]], digits = 3),
+               " in log-likelihood")
+      }
+      fit$opt <- opt
+      fit$estimates <- est <- est_at(opt)
+      # the probe's answers belong to the stop the refit left
+      fit$cache <- new.env(parent = emptyenv())
+    }
     esc <- sd_up_escape(fit, ctl_opt, bounds, par_units, tally)
     if (!is.null(esc)) {
       esc <- newton_polish(obj, esc, bounds, par_units, ctl_opt, ill = ill,
@@ -3150,6 +3171,27 @@ sdr_of <- function(fit) {
 #'   `frmtmb_nl_restart`); this switch does not change that, nor the
 #'   warning that a fit is on a ridge to a limit of its body
 #'   (`frmtmb_nl_limit`).
+#' @param smooth_sd_refit Whether a fit with a smooth (`s()`, `t2()`,
+#'   `ps()`) runs the optimizer again from where it stopped, once for
+#'   each smooth's standard deviation, with that sd moved across its
+#'   boundary: down to the boundary when the fit stopped with it inside,
+#'   up to its term's scale when the fit stopped with it at the boundary.
+#'   The higher maximum is kept, when it gains more than `grad_tol`. The
+#'   likelihood of a smooth's sd can have a local maximum on one side of
+#'   the boundary below a higher one on the other, and the optimizer can
+#'   stop at the lower one with code 0 and no warning: `bf(y ~ s(x1),
+#'   sigma ~ s(x2))` on `mgcv::gamSim(6)` data stopped 0.14 to 0.59 below
+#'   the maximum on 3 of 20 data sets. Each run costs about one more
+#'   optimization of the whole model: over ten designs of one to four
+#'   smooths the median fit took 0.48 s with the runs and 0.24 s without
+#'   them, and a fit of 500 rows with eight smooths took 24 s against 5
+#'   s. `TRUE` (default) runs them. `FALSE` turns them off, for speed,
+#'   and can leave a fit short of the maximum in silence. It does not
+#'   turn off the restart from a larger sd of a variance component that
+#'   stopped near zero, nor the Newton steps from the stop. The runs need
+#'   the default optimizer (`"nlminb"`) and an `optCtrl` that does not
+#'   stop earlier than the default's, and do not run under `importance`.
+#'   A model without a smooth is not affected.
 #' @param quad_max_gb Limit, in GB, on the memory that `frm(quadrature =
 #'   TRUE)` over two nested blocks may add. The fit predicts that memory
 #'   before the Laplace warm start, from three small probe tapes and a
@@ -3232,7 +3274,8 @@ frmtmb_control <- function(optimizer = "nlminb",
                            importance_ess = 0.25, mo_search = TRUE,
                            verbose = NULL, quad_nodes = c(11L, 15L),
                            quad_max_gb = 4, starts = NULL,
-                           nl_starts = TRUE) {
+                           nl_starts = TRUE,
+                           smooth_sd_refit = TRUE) {
   # The three flags below reach isTRUE() later, which reads a
   # string or a length-2 vector as FALSE; checking here refuses the
   # mistake instead of quietly turning the option off.
@@ -3240,6 +3283,7 @@ frmtmb_control <- function(optimizer = "nlminb",
   check_flag(sparse_x, "sparse_x")
   check_flag(mo_search, "mo_search")
   check_flag(nl_starts, "nl_starts")
+  check_flag(smooth_sd_refit, "smooth_sd_refit")
   # NULL is the default rule (autoscale_decide()), not a third flag value
   if (!is.null(autoscale)) check_flag(autoscale, "autoscale")
   check_count(restarts, "restarts", min = 0L)
@@ -3297,7 +3341,8 @@ frmtmb_control <- function(optimizer = "nlminb",
        importance_ess = importance_ess, mo_search = isTRUE(mo_search),
        verbose = verbose, quad_nodes = quad_nodes,
        quad_max_gb = quad_max_gb, starts = starts,
-       nl_starts = isTRUE(nl_starts))
+       nl_starts = isTRUE(nl_starts),
+       smooth_sd_refit = isTRUE(smooth_sd_refit))
 }
 
 #' lme4's lmerControl runs a battery of structural checks before the fit

@@ -24,7 +24,8 @@ frmtmb_control(
   quad_nodes = c(11L, 15L),
   quad_max_gb = 4,
   starts = NULL,
-  nl_starts = TRUE
+  nl_starts = TRUE,
+  smooth_sd_refit = TRUE
 )
 }
 \arguments{
@@ -436,6 +437,27 @@ fit can still restart from a saddle point (message class
 \code{frmtmb_nl_restart}); this switch does not change that, nor the
 warning that a fit is on a ridge to a limit of its body
 (\code{frmtmb_nl_limit}).}
+
+\item{smooth_sd_refit}{Whether a fit with a smooth (\code{s()}, \code{t2()},
+\code{ps()}) runs the optimizer again from where it stopped, once for
+each smooth's standard deviation, with that sd moved across its
+boundary: down to the boundary when the fit stopped with it inside,
+up to its term's scale when the fit stopped with it at the boundary.
+The higher maximum is kept, when it gains more than \code{grad_tol}. The
+likelihood of a smooth's sd can have a local maximum on one side of
+the boundary below a higher one on the other, and the optimizer can
+stop at the lower one with code 0 and no warning: \code{bf(y ~ s(x1), sigma ~ s(x2))} on \code{mgcv::gamSim(6)} data stopped 0.14 to 0.59 below
+the maximum on 3 of 20 data sets. Each run costs about one more
+optimization of the whole model: over ten designs of one to four
+smooths the median fit took 0.48 s with the runs and 0.24 s without
+them, and a fit of 500 rows with eight smooths took 24 s against 5
+s. \code{TRUE} (default) runs them. \code{FALSE} turns them off, for speed,
+and can leave a fit short of the maximum in silence. It does not
+turn off the restart from a larger sd of a variance component that
+stopped near zero, nor the Newton steps from the stop. The runs need
+the default optimizer (\code{"nlminb"}) and an \code{optCtrl} that does not
+stop earlier than the default's, and do not run under \code{importance}.
+A model without a smooth is not affected.}
 }
 \value{
 A list of control settings.

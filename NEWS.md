@@ -1,3 +1,54 @@
+# frmtmb (development version)
+
+## Fitting
+
+* BREAKING: A fit with a smooth (`s()`, `t2()`, `ps()`) runs the
+  optimizer again from where it stopped, once for each smooth's
+  standard deviation, with that sd moved across its boundary: down to
+  the boundary, or, when the likelihood is already flat in that sd at
+  the boundary (the fit stopped with it there), up to its term's scale.
+  The side is read off the likelihood at one point, so it does not
+  depend on y's units. It keeps the higher maximum. The likelihood of a smooth's sd can have a local
+  maximum on one side of the boundary below a higher one on the other,
+  and nothing at that stop marks it: `bf(y ~ s(x1), sigma ~ s(x2))` on
+  `mgcv::gamSim(6)` data stopped 0.53, 0.14 and 0.59 below the maximum
+  at zero on 3 of 20 seeds, and 0.11 below a maximum inside on another,
+  at code 0 and with no warning. On ten designs of 20 seeds each, 14 of
+  200 fits now end higher, by 0.0016 to 1.18; 2 more reach, by this
+  run, the point a later step reached before; the other 184 are the
+  same, bit for bit. A run is kept only when it gains more than
+  `grad_tol`. The runs apply to every fit, under `REML = TRUE` and
+  `profile = TRUE` too, and to the refits of `refit()`, `influence()`
+  and the bootstrap; not to a fit with another optimizer, with an
+  `optCtrl` that stops earlier, or with `importance`. A `start` of your
+  own still decides where the fit starts. Each run costs about one more
+  optimization: the median fit of those ten designs took 0.49 s, against
+  0.24 s without the runs; a gaussian fit of 500 rows with eight smooths
+  took 20 to 23 s against 4.3 to 5.2 s, and a `t2(x, z, by = f)` fit 3.7
+  to 4.8 s against 0.7 to 1.1 s. That is the accepted cost: no cheap
+  test was found that skips a run without losing a gain (the objective
+  at a run's start does not separate the runs that gain from those that
+  do not, and a run to a looser tolerance saved 20 to 30 percent and
+  missed a gain of 0.0011).
+
+* New option `frmtmb_control(smooth_sd_refit = )`. `TRUE` (default) runs
+  the refits of each smooth's sd above. `FALSE` turns them off for
+  speed, and can leave a fit short of the maximum in silence; it does
+  not turn off the restart from a larger sd or the Newton steps from
+  the stop.
+
+* The scale against which a variance component's sd is read as near zero
+  (by the restart from a larger sd and the standard-error check) is the
+  residual sd only for a term in one of the response's location
+  predictors on the identity link, and 1 for any other term, such as
+  one in `sigma`'s predictor, whose sd does not change when y is scaled.
+  For a mixture's component `mu<k>` it is that component's `sigma<k>`;
+  it was 1. A nonlinear parameter that a location body reaches is still
+  read in the response's units, whatever its own. Of 220 fits measured
+  with a term outside the location or in a mixture, 219 are the same;
+  one, a mixture with `(1 | g)` in each location at y times 100, no
+  longer stops 1.71 short with the warning that it is not a maximum.
+
 # frmtmb 0.84.0
 
 ## New family

@@ -3538,8 +3538,21 @@ se_sd_gain_up0 <- function(fit, k) {
 }
 
 #' The scale of the term of the `k`th theta, against which
-#' se_sd_gain_up() places its grid: the median residual sd where the
-#' response has one, else 1 on the link scale.
+#' se_sd_gain_up() places its grid and smooth_sd_refit() its starts: the
+#' median residual sd (a mixture component's own, `sigma<k>` for
+#' `mu<k>`) where the term is in one of the response's location
+#' predictors on the identity link and the response has one, else 1 on
+#' the term's own predictor scale.
+#'
+#' A term in another predictor, such as sigma's, or behind another link
+#' is not in the response's units: the sd of a smooth in sigma's
+#' log-link predictor does not change when y is scaled, but the residual
+#' sd does. At y * 100 a line at 0.01 of that sd was log(0.01 * 450) =
+#' 1.5, and item 5923 stayed short (dev/reviews/2026-11-24-smoothsd.md,
+#' finding 1). It is still a guess: a nonlinear parameter a location body
+#' reaches is read in y's units whatever its own (exp(B): 496.8 at y *
+#' 1000), and a count family has no residual sd to read, so
+#' smooth_sd_refit() chooses its direction without it.
 #'
 #' @noRd
 se_sd_scale <- function(fit, k) {
@@ -3547,18 +3560,41 @@ se_sd_scale <- function(fit, k) {
     if (!k %in% bk[["theta_idx"]]) next
     key <- bk[["components"]][[1L]]$lp_key
     lp <- fit$frame[["linpreds"]][[key]]
+    if (!se_sd_on_y_scale(fit, lp)) break
     # the residual's own scale: under ar(cov = TRUE) sigma is the
     # innovation sd, smaller than a residual's
     rs <- lp[["resp"]]
     dp <- tryCatch(autocor_marg_dpars(fit, rs, eval_dpars(fit, b = NULL)[[rs]]),
                    error = keep_missing(NULL))
-    sg <- dp[["sigma"]]
+    sg <- dp[[if (grepl("^mu[0-9]+$", lp[["dpar"]])) {
+      sub("^mu", "sigma", lp[["dpar"]])
+    } else "sigma"]]
     if (is.numeric(sg) && length(sg) && all(is.finite(sg))) {
       return(stats::median(sg))
     }
     break
   }
   1
+}
+
+#' Is the predictor `lp` one of the response's location predictors on
+#' the identity link, where a term's coefficients are in the response's
+#' units? The location predictors are the response's primary ones: `mu`,
+#' each `mu<k>` of a mixture, and the nonlinear parameters a location
+#' body reaches, which keep the residual's scale as a slope of `mu` does.
+#'
+#' @noRd
+se_sd_on_y_scale <- function(fit, lp) {
+  lk <- lp[["link"]]
+  if (is.list(lk)) lk <- lk[["name"]]
+  if (!identical(lk, "identity")) return(FALSE)
+  for (r in fit$spec$responses %||% list()) {
+    if (!identical(r[["resp_name"]], lp[["resp"]])) next
+    prim <- r[["primary_dpars"]] %||% r[["family"]][["primary_dpars"]] %||%
+      "mu"
+    return(lp[["dpar"]] %in% prim)
+  }
+  FALSE
 }
 
 #' How far up, on the log scale, se_sd_gain_up() asks whether the

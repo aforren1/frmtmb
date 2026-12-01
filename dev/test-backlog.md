@@ -4884,6 +4884,46 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-11-22
+
+### From lane smoothsd
+
+- **HIGH. `se_sd_scale()` gives a block in a distributional parameter's
+  predictor the response's residual sd as its scale.** It finds the
+  block's response and returns the median of that response's `sigma`,
+  whatever predictor the block is in. A smooth or a group term in
+  `sigma`'s own predictor is on the log link, where y's units do not
+  reach it: on `bf(y ~ s(x1), sigma ~ s(x2))` (dev/smoothsd-f11.R) it
+  reads 4.2 to 5.3, and 100 times that at y * 100. `sd_up_start()`,
+  `se_sd_gain_up()` and the first build of `smooth_sd_refit()` place
+  their near-zero line and their grid on it, so the line moves with y's
+  units: at y * 100 (line 1.5) the refit skipped the stops of item 5923
+  and seeds 5, 8 and 14 stayed 0.53, 0.14 and 0.59 short, in silence;
+  at y * 10 seed 8 (dev/reviews/2026-11-24-smoothsd.md, finding 1).
+  CLOSED in the round of 2026-11-22 (lane smoothsd, fix round 1): the
+  scale is the residual sd only for a term in a location predictor on
+  the identity link, else 1; the refit asks every smooth sd
+  (dev/smoothsd-findings.md, "Fix round 1").
+- **LOW. A kept run of `sd_up_escape()` skips the end checks the first
+  optimum got.** Its kept path in `fit_assembled()` assigns `fit$opt`
+  without `check_map_unbounded()` and `nonfinite_not_converged()`, which
+  `quad_sd_up_escape()`'s kept path and `smooth_sd_refit()`'s run
+  again. `optimize_obj()` can return `open_local` or an `open_end_stop`
+  from `open_end_rescue()`, and a kept run with either would lose its
+  warning. Not constructed: it needs a prior with an infinite-density
+  bound beside a variance component whose sd stops near zero
+  (dev/reviews/2026-11-24-smoothsd.md, finding 4).
+- **MEDIUM. test-curve-gratia.R fails against gratia 0.12.1.** "the
+  max-deviation simulation is gratia's, on gratia's own inputs": `abs(
+  mine$crit - theirs)` 0.23 against `3 * mine$mcse` 0.01, on rellib-r23
+  and on lane smoothsd's build alike, one file per process
+  (dev/smoothsd-findings.md, "Fix round 2"). It passed 13 of 13 before
+  the user library was restored on 2026-11-29 with CRAN binaries, which
+  brought gratia 0.12.1 (packaged 2026-11-23); its NEWS changes the
+  simultaneous bands (a "tube" method, bands for positive-semidefinite
+  covariances). Whether gratia's critical value moved by design or the
+  test's construction no longer matches gratia's was not measured.
+
 ## Filed at the 0.84.0 release (2026-11-16)
 
 ### From lane sparsese
@@ -5930,6 +5970,10 @@ Lane record: `dev/selimit2-findings.md`.
   about one fit each (0.14 to 0.88 s here); no cheap test was found
   (lane nlstop's probes, `dev/nlstop-dbg1.R`, `-dbg2.R`). A user decision
   on that cost (lane nlstop2).
+  CLOSED in the round of 2026-11-22 (lane smoothsd): smooth_sd_refit()
+  reruns the optimizer from the stop with each smooth's log sd moved
+  across its boundary; seeds 5, 8 and 14 reach the boundary maximum, at
+  y * 1, 10 and 100 (dev/smoothsd-findings.md).
 - **LOW. The weak-prior ridge stops of 5053 need `restarts = 0` or a
   custom optimizer.** `dev/nlstop2-ridgedbg.R`: the same stops given as
   `start` to the default optimizer (`restarts = 1`) end 3.0e-4, 1.6e-4,
