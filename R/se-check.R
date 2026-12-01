@@ -357,8 +357,28 @@ cov_usable <- function(V) {
 #' of the directions `V` leaves out (natural units, one column each),
 #' which a prediction must not move along (jc_nonest()).
 #'
+#' A finite-difference Hessian's row whose diagonal it cannot resolve is
+#' first measured again by the objective (se_axis_remeasure()); where
+#' that changes it, the result is never tier 1, whose callers keep
+#' sdreport()'s inverse of the Hessian before the change.
+#'
 #' @noRd
 cov_from_hessian <- function(fit, H, E = NULL, exact = FALSE) {
+  ax <- if (!exact && !is.null(E)) se_axis_remeasure(fit, H, E)
+  if (is.null(ax)) return(cov_from_hessian0(fit, H, E, exact))
+  an <- cov_from_hessian0(fit, ax$H, ax$E, exact)
+  if (an$tier < 3L) {
+    np <- NROW(H)
+    an <- list(V = an$V, shown = an$shown, lost = an$lost,
+               null = matrix(0, np, 0L), flat = NULL, tier = 3L,
+               remeasured = TRUE)
+  }
+  an$remeasured <- TRUE
+  an
+}
+
+#' @noRd
+cov_from_hessian0 <- function(fit, H, E = NULL, exact = FALSE) {
   np <- NROW(H)
   none <- stats::setNames(character(0), character(0))
   if (!np) return(list(V = H, shown = H, lost = none, tier = 1L))
@@ -1572,7 +1592,12 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
     # a coefficient estimated at 5.9e-5 has a diagonal of 6.9e11 and
     # would empty sigma's row of 400
     floor_i <- se_noise_mult * apply(Eu, 1L, max)
-    if (!exact) floor_i <- pmax(floor_i, se_empty_row)
+    # a row the objective measured again (se_axis_remeasure()) has the
+    # noise that measurement had, not the difference Hessian's floor: a
+    # threshold whose curvature is 1.9e-9 and whose largest entry is 3e-7
+    # was emptied by it beside a log sd at 0
+    rem <- attr(H, "remeasured")
+    if (!exact) floor_i <- pmax(floor_i, ifelse(f %in% rem, 0, se_empty_row))
     emp <- f[apply(Hu, 1L, max) <= floor_i]
     # the case is a dense field's noisy gradient; every other frame keeps its
     # verdicts, among them a peak that is flat off its own rows
@@ -2474,6 +2499,156 @@ se_obj_curv <- function(fit, p, d) {
   }
   0
 }
+
+#' A finite-difference Hessian `H` with each row whose diagonal it does
+#' not resolve measured again by the objective: `list(H, E)`, or NULL
+#' where nothing changes.
+#'
+#' A row is unresolved when its diagonal is at most `se_axis_mult` times
+#' the row's own noise, the largest entry of `E` in it (the asymmetry the
+#' run measured), so that its curvature, and whether it is a maximum
+#' there, is the noise's. On a cumulative REML fit of x..x^7 with
+#' `(1 | g)`, x in [1, 2], the first threshold's diagonal read -3.75e-7,
+#' 5.96e-8 and 9.77e-7 on three draws a few ulps apart, against noise of
+#' 4.3e-7, 3.2e-7 and 1.8e-7, where the objective's own curvature along
+#' it is 1.3069e-9 and the reference's eigenvalue 1.310e-9: the check
+#' lost the threshold on the first ("flat") and kept a covariance 750
+#' times too narrow along it on the others, coefficient standard errors
+#' 0.85 to 0.96 relative off in silence (dev/cumse-r2noise.R; review of
+#' lane cumse, F1). Such a row is asked of the objective (se_obj_curv()):
+#' where its second differences are quadratic and positive, the row
+#' becomes `H e_i` by central differences of the gradient at the step
+#' that took, and `E` there the difference from the same at half the
+#' step, the measurement's own noise. Where the objective is flat along
+#' the row, or not quadratic (an sd at 0, a correlation at its bound),
+#' the row is left to the verdicts after. A row the Hessian resolves
+#' (diagonal above `se_axis_mult` times its noise, or noise above
+#' `se_axis_rel` of the largest diagonal) is not asked, and one whose
+#' measurement does not hold (se_axis_agree) or agrees with the diagonal
+#' (se_axis_keep) is left, so such a fit keeps its covariance bit for
+#' bit: over the nine suites the rule changed a Hessian only on this
+#' cumulative design.
+#'
+#' The agreement checks prove that two secants agree, at the step and at
+#' half of it; they do not prove that either is the curvature at the
+#' estimate. A curvature that is not monotone in the step can pass them:
+#' a mock objective `C x^2 / 2 - A (1 - cos(kappa x))` whose steps of 4096
+#' and 2048 land on whole periods read 3e-9 where the curvature at the
+#' estimate is 1.5e-9 (re-review of lane cumse, R4). No real model was
+#' found to do this.
+#'
+#' @noRd
+se_axis_remeasure <- function(fit, H, E) {
+  np <- NROW(H)
+  if (!np || !all(dim(E) == np)) return(NULL)
+  p <- fit$opt$par
+  if (length(p) != np) return(NULL)
+  d <- diag(H)
+  ne <- apply(abs(E), 1L, max)
+  # and only where the rest of the Hessian is precise: a row whose noise
+  # is a share of the largest curvature belongs to a Hessian that is
+  # rough throughout (test-se-limit.R's runs to a limit: noise of 1
+  # percent of a diagonal of 479), which the verdicts after judge whole
+  big <- max(abs(d[is.finite(d)]), 0)
+  ask <- which(is.finite(d) & is.finite(ne) & ne > 0 &
+                 abs(d) <= se_axis_mult * ne & ne <= se_axis_rel * big &
+                 apply(is.finite(H), 1L, all))
+  if (!length(ask)) return(NULL)
+  obj <- fit$obj
+  saved <- obj_state_save(obj)
+  on.exit(obj_state_restore(obj, saved), add = TRUE)
+  gr <- function(x) {
+    r <- tryCatch(se_quiet(as.numeric(obj$gr(x))), error = function(e) NULL)
+    if (length(r) == np && all(is.finite(r))) r
+  }
+  W <- matrix(NA_real_, np, np)
+  Wn <- matrix(NA_real_, np, np)
+  for (i in ask) {
+    e <- numeric(np)
+    e[i] <- 1
+    c0 <- se_obj_curv(fit, p, e)
+    s <- attr(c0, "step")
+    if (!is.finite(c0) || !(c0 > 0) || is.null(s)) next
+    gp <- gr(p + s * e)
+    gm <- gr(p - s * e)
+    gp2 <- gr(p + s / 2 * e)
+    gm2 <- gr(p - s / 2 * e)
+    if (is.null(gp) || is.null(gm) || is.null(gp2) || is.null(gm2)) next
+    w <- (gp - gm) / (2 * s)
+    w2 <- (gp2 - gm2) / s
+    # The measurement stands only where it is the curvature and not a
+    # secant: the gradient's difference says what the objective's does,
+    # and the half step says the same, within se_axis_agree. At the step
+    # se_obj_curv() takes along a well-curved row (1 in the optimizer's
+    # units) neither holds: a diagonal of 43.45 read 36.93 there, and a
+    # badly scaled poisson GLMM then lost its sd (test-autoscale.R). A
+    # diagonal the Hessian resolves beyond its noise that agrees with it
+    # is left as it is
+    if (!(w[i] > 0) || abs(w[i] / c0 - 1) > se_axis_agree ||
+          abs(w2[i] / w[i] - 1) > se_axis_agree ||
+          max(abs(w - w2)) > se_axis_agree * max(abs(w))) {
+      next
+    }
+    if ((abs(d[i]) > se_dir_mult * ne[i] &&
+           abs(w[i] - d[i]) <= se_dir_mult * ne[i]) ||
+          abs(w[i] / d[i] - 1) <= se_axis_keep) {
+      next
+    }
+    W[, i] <- w
+    Wn[, i] <- abs(w - w2)
+  }
+  done <- which(colSums(is.finite(W)) == np)
+  if (!length(done)) return(NULL)
+  for (i in done) {
+    H[i, ] <- H[, i] <- W[, i]
+    E[i, ] <- E[, i] <- Wn[, i]
+  }
+  # a pair both measured again takes the mean of its two differences
+  for (i in done) for (j in done) {
+    if (i < j) {
+      H[i, j] <- H[j, i] <- (W[j, i] + W[i, j]) / 2
+      E[i, j] <- E[j, i] <- max(E[i, j], abs(W[j, i] - W[i, j]) / 2)
+    }
+  }
+  # se_tier3() reads which rows the objective measured
+  attr(H, "remeasured") <- done
+  list(H = H, E = E)
+}
+
+#' Rows whose diagonal is at most this many times the row's own noise are
+#' measured again by the objective (se_axis_remeasure()). The first
+#' threshold of the cumulative fit described there read 0.19 to 5.4
+#' times its noise over three draws; at 100 a diagonal still within two
+#' orders of its noise, whose curvature the Hessian has at most two
+#' digits of, is asked.
+#'
+#' @noRd
+se_axis_mult <- 100
+
+#' The largest share of the Hessian's largest diagonal that a row's noise
+#' may have for se_axis_remeasure() to ask the row: the cumulative
+#' threshold's noise was 1.8e-7 to 4.3e-7 against a largest diagonal of
+#' 57, a share of 3e-9 to 7.5e-9 (dev/cumse-r2noise.R).
+#'
+#' @noRd
+se_axis_rel <- 1e-6
+
+#' How far the measurements of se_axis_remeasure() may disagree, as a
+#' share: the gradient's difference against the objective's, and either
+#' against the same at half the step. On the cumulative threshold they
+#' agreed within 2e-4 (1.3066e-9 against 1.3069e-9).
+#'
+#' @noRd
+se_axis_agree <- 0.01
+
+#' A diagonal within this share of what se_axis_remeasure() measures is
+#' kept as the Hessian has it, so that a fit it resolves well enough
+#' keeps its covariance bit for bit: on test-latres.R a diagonal of
+#' 1.236e-11 measured 1.262e-11 and is kept, where the cumulative
+#' threshold's -3.75e-7 to 9.77e-7 measured 1.307e-9.
+#'
+#' @noRd
+se_axis_keep <- 0.1
 
 #' Re-measure the unit-diagonal Hessian on the span of the directions
 #' `S` of `e` by symmetric second differences of the objective
@@ -4326,9 +4501,12 @@ se_ill_gain <- 0.005
 
 #' The warning.
 #'
-#' Under REML or `profile = TRUE` the coefficients' standard errors come
-#' from the joint precision, which this repair does not reach, so the
-#' warning does not promise them (lane nanse review, m5).
+#' Under REML or `profile = TRUE` the coefficients are inner, and their
+#' standard errors come from the joint covariance, which carries this
+#' repair (joint_cov_whole()): a coefficient that a lost direction moves
+#' (joint_cov_lift()) gets none, as an ML fit's coefficient along it
+#' does, and the others are taken with the lost parameters held. So the
+#' REML clause names the coefficients beside the predictions.
 #'
 #' @noRd
 se_lost_message <- function(fit, lost) {
@@ -4354,13 +4532,12 @@ se_lost_message <- function(fit, lost) {
                   "prior on each predictor")
          },
          if (needs_jp(fit)) {
-           paste0(". The other outer parameters keep theirs; the ",
-                  "coefficients' standard errors come from the joint ",
-                  "precision, which this does not repair")
+           paste0(". The other standard errors are kept, with these held; ",
+                  "a coefficient or a prediction that moves along these ",
+                  "directions gets none")
          } else {
            paste0(". The other standard errors are kept, and a ",
-                  "prediction that moves along these directions gets ",
-                  "none")
+                  "prediction that moves along these directions gets none")
          },
          "; summary() and diagnose() list them. See the ",
          "'Convergence problems' section of vignette('diagnostics')")
@@ -4636,10 +4813,12 @@ jc_drop_boundary <- function(jc) {
 se_pred_tol <- 1e-6
 
 #' The one warning a call gives when some of its predictions (or
-#' hypotheses) lost their standard error to jc_nonest().
+#' hypotheses) lost their standard error to jc_nonest(). Given the fit,
+#' it names the parameters without a standard error, so that a reader of
+#' fitted() learns which ones from fitted() itself.
 #'
 #' @noRd
-se_pred_warn <- function(bad, what = "predictions") {
+se_pred_warn <- function(bad, what = "predictions", fit = NULL) {
   if (!any(bad)) return(invisible(NULL))
   # rows that read coefficients of a REML fit whose sparse covariance did
   # not factor (joint_cov_repair(), jcs_joint_cov())
@@ -4672,9 +4851,14 @@ se_pred_warn <- function(bad, what = "predictions") {
                 class = "frmtmb_se_lost_prediction")
     return(invisible(NULL))
   }
+  lost <- if (!is.null(fit)) {
+    names(tryCatch(sdr_of(fit)$se_lost, error = keep_missing(NULL)))
+  }
   frm_warning(sum(bad), " of ", length(bad), " ", what, " move along a ",
               "direction the fit does not determine (a parameter without ",
-              "a standard error), so their standard errors are NaN; ",
+              "a standard error",
+              if (length(lost)) paste0(": ", paste(lost, collapse = ", ")),
+              "), so their standard errors are NaN; ",
               "summary() lists those parameters", call. = FALSE,
               class = "frmtmb_se_lost_prediction")
 }

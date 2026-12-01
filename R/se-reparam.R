@@ -536,15 +536,69 @@ joint_root_rows <- function(Q, K) {
   root
 }
 
-#' The joint covariance of every estimated parameter from the stored
-#' sdreport's joint precision: `list(V, root)`, through the factor
-#' sdr_unwhiten() kept where there is one (`V = root root'`), else
-#' solve_joint_precision() of the whole matrix with `root` NULL. Where
-#' the factor carries some rows only (joint_root_rows()), `V` is held
-#' sparse in the whitened coordinates (jcs_joint_cov()).
+#' The joint covariance of every estimated parameter: `list(V, root)`,
+#' and `jc` where it is the repaired covariance.
+#'
+#' Where the standard-error check repaired the outer covariance
+#' (get_joint_cov() took joint_cov_repair() or the sparse route with
+#' `Vf` = `cov_fixed_prop`), this is that covariance, with `jc` its
+#' get_joint_cov() entry, which carries the lost parameters and their
+#' directions. A lost parameter leaves the joint precision singular or
+#' not finite along it, and its inverse is no covariance: on a
+#' cumulative REML fit with its group log sd at -354.9 (lost,
+#' "nonfinite") the inverse was NaN in every entry, and fitted() fell
+#' back to differences in the natural coordinates of a degree-5 raw
+#' polynomial, with standard errors 141 times the right ones; on a
+#' gaussian one with its sd at 0 vcov(full = TRUE) gave the sd a variance
+#' of 1.157e8, and with a correlation at its boundary -1.7e5
+#' (dev/cumse-findings.md). Otherwise it is joint_cov_inverse().
 #'
 #' @noRd
 joint_cov_whole <- function(fit, Q = sdr_of(fit)$jointPrecision) {
+  held <- joint_cov_held(fit)
+  if (!is.null(held)) return(held)
+  joint_cov_inverse(fit, Q)
+}
+
+#' joint_cov_whole()'s repaired covariance, or NULL where get_joint_cov()
+#' did not repair it. `root` is its factor where `V = root root'` (no
+#' `Vrest`); held sparse in whitened coordinates, the factor's rows at
+#' every position but the group effects (jcs_root_rows()).
+#'
+#' @noRd
+joint_cov_held <- function(fit) {
+  sdr <- tryCatch(sdr_of(fit), error = keep_missing(NULL))
+  if (is.null(sdr$cov_fixed_prop)) return(NULL)
+  jc <- get_joint_cov(fit)
+  if (!isTRUE(jc$repaired)) return(NULL)
+  root <- if (jc_is_sparse(jc)) {
+    jcs_root_rows(jc)
+  } else if (is.null(jc$Vrest)) jc$root
+  list(V = jc$V, root = root, jc = jc)
+}
+
+#' The inverse of the stored sdreport's joint precision: `list(V, root)`,
+#' through the factor sdr_unwhiten() kept where there is one
+#' (`V = root root'`), else solve_joint_precision() of the whole matrix
+#' with `root` NULL. Where the factor carries some rows only
+#' (joint_root_rows()), `V` is held sparse in the whitened coordinates
+#' (jcs_joint_cov()). Memoized in `fit$cache` with the `Q` it inverts:
+#' `root root'` is a dense joint-size product, 7.8 to 22 s at 3510 to
+#' 4510 joint parameters, and vcov(), hypothesis() and each predict()
+#' read it (dev/cumse-findings.md, item 4891).
+#'
+#' @noRd
+joint_cov_inverse <- function(fit, Q = sdr_of(fit)$jointPrecision) {
+  cache <- fit$cache
+  hit <- if (is.environment(cache)) cache$Vinverse
+  if (!is.null(hit) && identical(hit$Q, Q)) return(hit$out)
+  out <- joint_cov_inverse_of(fit, Q)
+  if (is.environment(cache)) cache$Vinverse <- list(Q = Q, out = out)
+  out
+}
+
+#' @noRd
+joint_cov_inverse_of <- function(fit, Q) {
   root <- tryCatch(sdr_of(fit)$joint_root, error = keep_missing(NULL))
   if (!is.null(root) && nrow(root) == nrow(Q)) {
     if (length(attr(root, "rows"))) {

@@ -1,3 +1,76 @@
+# frmtmb (development version)
+
+## Convergence and standard errors
+
+* BREAKING: A REML or `profile = TRUE` fit whose standard-error check
+  loses a parameter now reads one covariance everywhere: the repaired
+  joint covariance, which holds the lost parameter at its estimate.
+  Before, `frm_linpred()` and a `fitted()` with one value per row read
+  it, but `vcov()`, `summary()`, `hypothesis()`, `VarCorr()`, the draws
+  of `predict()` and the category probabilities of an ordinal
+  `fitted()` read the inverse of the joint precision, which is no
+  covariance along the lost direction. As on an ML fit, `fitted()`,
+  `hypothesis()` and `VarCorr()` now give NaN to a quantity that moves
+  along a lost direction, and `predict()` draws
+  from the repaired covariance only where every lost parameter is a
+  variance component at its boundary. On a `cumulative()` REML fit
+  whose group sd ran to zero with a Hessian that is not finite there,
+  `fitted()` gave standard errors up to 141 times too high with no
+  warning; they now agree with an independent reference to about
+  1e-5. `vcov(full = TRUE)` printed finite values, one a negative
+  variance, for a lost parameter that the warning calls NaN; the row is
+  now NaN, as on an ML fit, and the other rows are the variances that
+  `summary()` reads.
+* BREAKING: Under REML or `profile = TRUE` the coefficients are not
+  outer parameters, but a lost direction of the outer parameters can
+  move them. Such a direction is now carried into the coefficients, and
+  a coefficient or a prediction that it moves gets NaN in `summary()`,
+  `vcov()`, `fixef()`, `hypothesis()` and `fitted()`. The other
+  coefficients keep their standard errors with the lost parameters held,
+  and so does a variance component at its boundary, as on an ML fit.
+  The warning says so. Held instead, such coefficients had standard
+  errors 6 to 41 times too small.
+* Where the objective itself measures a positive curvature along such a
+  lost direction, a prediction that it does not move now reads that
+  curvature. Where the fit does give NaN, the warning of `fitted()`,
+  `frm_linpred()`, `hypothesis()` and `VarCorr()` names the lost
+  parameters.
+* BREAKING: The standard-error check measures again, by the objective,
+  a row of a finite-difference Hessian whose diagonal is within 100
+  times the row's own measured noise, where the rest of the Hessian is
+  precise. Where the objective's second differences along the row are
+  quadratic and positive, the row is replaced by central differences of
+  the gradient at that step, and the parameter keeps a standard error.
+  On a `cumulative()` REML fit of `x` to `x^7` with `(1 | g)`, the first
+  threshold's curvature is 1.3e-9 and the Hessian read noise of either
+  sign there: the check lost the threshold, with the coefficients' NaN,
+  on most data sets, and on the others kept it with coefficient standard
+  errors 0.85 to 0.96 relative off and `fitted()` 0.14, in silence. Now
+  nothing is lost and the coefficients and fitted probabilities agree
+  with an independent reference within 3.2e-3 and 8.9e-4 over 20 data
+  sets a few ulps apart (19 under OpenBLAS, where one stops far along
+  the threshold and its fitted() is 1.4e-2 off the reference's). A
+  flat direction (an sd at 0, a correlation at its bound) is not
+  quadratic and keeps its verdict.
+* `summary()` of a REML fit on an ill-conditioned design gave the
+  coefficients the standard errors of the internal whitened
+  coordinates where the joint precision did not factor: 0.029 for a
+  coefficient whose standard error is 372, with a z value of 4752. It
+  now gives the standard errors that `vcov()` gives.
+* `emmeans()` on a REML or `profile = TRUE` fit on an ill-conditioned
+  design forms its standard errors through the covariance's factor, as
+  on an ML fit, and agrees with `frm_linpred()`. Before, it was up to
+  1.6e-4 off.
+* `vcov()`, `hypothesis()` and the draws of `predict()` of a REML or
+  `profile = TRUE` fit keep the joint covariance on the fit after the
+  first call. At 3510 joint parameters each call formed it again and
+  took 6 to 14 s; now the second and later calls take at most 0.7 s.
+* `fitted()` of an ordinal REML fit whose drawn parameters have
+  standard deviations that differ by 1e8 or more no longer stops with
+  "singular matrix 'a' in solve", and where their covariance is
+  singular it no longer gives a group effect a conditional variance that
+  is below 0 or many orders off.
+
 # frmtmb 0.84.0
 
 ## New family

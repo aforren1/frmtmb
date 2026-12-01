@@ -1,0 +1,9 @@
+frmtmb tests/testthat/test-ald-fixed.R
+frmtmb tests/testthat/test-autoscale.R
+frmtmb tests/testthat/test-brms-names-specials.R
+frmtmb tests/testthat/test-curve.R
+frmtmb tests/testthat/test-latres.R
+frmtmb tests/testthat/test-mixture-starts.R
+frmtmb tests/testthat/test-optrap.R
+frmtmb tests/testthat/test-se-reparam-reml.R
+frmtmb.sample extensions/frmtmb.sample/tests/testthat/test-laplace-draws.R

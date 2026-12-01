@@ -4884,6 +4884,149 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-11-22
+
+### From lane cumse
+
+Record: `dev/cumse-findings.md`.
+
+- **HIGH. summary() of a REML fit on a whitened design gave the
+  coefficients the standard errors of the whitened coordinates where the
+  joint precision did not factor.** sdr_unwhiten() replaces
+  `diag.cov.random`'s `beta` entries only where its `chol()` succeeds; on
+  the `(1 + x1 | g)` fit of `dev/reviews/sparsese-short-vcovneg.R`
+  (seed 2, correlation lost at its boundary) it failed, and summary()
+  read x1's standard error as 0.029 (z value 4752) where vcov() and GLS
+  at the estimates give 372 (`dev/cumse-corfixed.R`). Silent wrong value,
+  pre-existing.
+  CLOSED in the round of 2026-11-22 (lane cumse): summary() reads the joint covariance vcov() reads there (par_se_beta_joint()).
+- **LOW. A group sd lost as "nonfinite" at its zero boundary keeps
+  predict() at the estimates.** The cumulative REML fit of item 4915
+  runs its log sd to -354.9, where the Hessian row is NaN, so the loss
+  reads "nonfinite" and not "boundary". predict() draws only where every
+  loss is a boundary, so it draws at the estimates with its warning,
+  where the repaired covariance holds the sd at 0 as for a boundary
+  (`dev/cumse-readers.R`). Loud, not wrong. Deciding it is the
+  standard-error check's classification, not a reader's.
+- **LOW. A REML or profile fit whose repair fails keeps the old
+  readers.** joint_cov_whole() takes the repaired covariance only where
+  get_joint_cov() repaired it; where joint_cov_repair() returns NULL
+  (its inner block does not invert in natural coordinates, or the
+  positions do not line up), vcov() and the draws read the inverse of
+  the joint precision as before, while the warning now promises the
+  coefficients' standard errors. Not constructed.
+- **HIGH. A REML fit that keeps a weak outer direction reads the
+  Hessian's noise as its curvature: coefficient SEs up to 0.96 relative
+  off, fitted() 0.14, in silence.** The cumulative REML fit of
+  `yc ~ x1 + ... + x7 + (1 | g)` of the review of lane cumse (F1),
+  seed 1, covariate moved by `k * 2e-15` of itself: draws k = 2 and 7
+  lose nothing, and summary() gives the coefficients standard errors
+  0.8497 and 0.9563 relative off the RTMB reference's marginal ones and
+  fitted() 0.1354 and 0.1393, on 0.84.0 and the lane alike
+  (`dev/cumse-f1draws.R <base|lane> 1`). The first threshold's curvature
+  is 1.31e-9 in the reference and in the package's own objective by
+  second differences at steps of 64 to 4096 (`dev/cumse-f2curv.R`); the
+  fit-time Hessian reads it as noise (-3.75e-7 at seed 1, -1.7e-8 at
+  seed 8, `dev/cumse-f2hess.R`), and where the noise lands positive the
+  check keeps it. Fix in se_tier3(): re-measure, by the objective, a
+  kept direction whose eigenvalue is within the Hessian's noise of 0.
+  CLOSED in the round of 2026-11-22 (lane cumse): se_axis_remeasure() measures the row by the objective; 20 of 20 draws lose nothing, coefficients within 2.9e-3 of the reference.
+- **MEDIUM. The standard-error check loses a direction whose curvature
+  the objective measures.** On the same design seeds 1 to 8 lose the
+  first threshold ("flat" or "concave"), where the objective's second
+  differences along it are quadratic and positive (1.3069e-9, 1.6756e-9,
+  1.6944e-9 at seeds 1 to 3, against the reference's eigenvalues
+  1.310e-9, 1.675e-9, 1.68e-9). The readers now put that curvature back
+  for estimable predictions (joint_cov_marginal()), but the threshold
+  and the coefficients stay NaN, where the reference's marginal SEs are
+  finite (x1 134940 at seed 1, 0.97 of the ML fit's). Confirming such a
+  direction in se_tier3() before it is lost would give them.
+  CLOSED in the round of 2026-11-22 (lane cumse): se_axis_remeasure() measures the unresolved row by the objective; seeds 1 to 8 lose nothing, coefficients 0.999 to 1.000 of the reference.
+- **LOW. joint_cov_inverse() keeps the dense joint covariance on the fit
+  (review of lane cumse, F4).** The memo is sound
+  (`dev/reviews/cumse-review-memo.R`: update(), a swapped sdreport,
+  readRDS() and a changed limit all read the right matrix), but it
+  stores `V`: a saved gaussian REML fit with 607 joint parameters is
+  1134 KB after vcov() against 656 KB on 0.84.0, and at 3510 joint
+  parameters that is about 98 MB in memory and in every saveRDS(). Keep
+  `root` and form blocks on demand, or say so in `?vcov.frmtmb_fit`.
+- **LOW. A REML fit stopped short with every outer parameter lost gives
+  fitted() NaN in every entry with no warning from fitted() (review of
+  lane cumse, F5).** `dev/reviews/cumse-review-routes.R <arm> c5 1:6`,
+  seeds 1 and 4: code 9, lost [theta_1, tau_raw_1, tau_raw_2 "nocurv"],
+  no `cov_fixed_prop`, so no repair and no `jc`: 900 of 900 NaN on 0.84.0
+  and the lane alike, and only the fit's convergence warning. Pre-existing.
+- **LOW. A prediction through one of two aliased group terms keeps a
+  finite SE (short check of lane cumse, S2).**
+  `dev/reviews/cumse-short-alias.R`: `y ~ x + (1 | g) + (1 | g2)` with g2
+  a relabeled copy of g, so only sd_g^2 + sd_g2^2 is identified. At seed
+  2 both log sds are lost "flat", and fitted(re_formula = ~ (1 | g))
+  gives a finite SE of 0.31, on 0.84.0 and the lane alike, for a split
+  the data do not identify: the group effects are held at their modes,
+  as on an ML fit, so no row that reads them is asked. At seeds 1 and 3
+  nothing is lost and the same SE reads 112.9 and 1044.8. Pre-existing.
+- **MEDIUM. se_axis_remeasure() cannot ask a fit with one outer
+  parameter, or one whose noise matrix is NULL (re-review of lane
+  cumse, R1).** Loud: NaN with a warning, where 0.84.0 gave held SEs
+  5e-5 to 0.30 of the marginal in silence. A cumulative REML of x..x^7,
+  no intercept, x in [1, 2], two categories, no group term
+  (`dev/reviews/cumse-rr-small.R <arm> 2 0 <seeds> <ks>`,
+  `cumse-rr-small-*-K2g0.txt`): the threshold is the only outer
+  parameter, so `E` is 1 x 1 and 0, `ne > 0` fails, and tau_raw_1 is
+  lost "flat" on 32 of 32 draws (seeds 1 to 5) with the coefficients
+  NaN, where the reference's curvature is 1.32e-9 to 1.65e-9. The same
+  where sdr_rescue_hessian() passes `E = NULL` (it passes `E` only for
+  the cached Hessian). Gate change: a noise estimate that needs no
+  off-diagonal entry, such as the difference between the Hessian's
+  diagonal at two steps.
+- **MEDIUM. se_axis_rel measures a row's noise against the largest
+  diagonal, not against the row (re-review of lane cumse, R2).** Loud:
+  NaN with a warning, where 0.84.0 held SEs 0.087 to 0.22 of the
+  marginal. The same design with two categories and `(1 | g)`
+  (`cumse-rr-small.R <arm> 2 1`, `dev/reviews/cumse-rr-why.R`,
+  `cumse-rr-why-K2g1-s2k1.txt`): at seed 2 the largest diagonal is
+  theta's, 2.77e-2, so a threshold row with noise 5.1e-8 is 1.8e-6 of
+  it and not asked, though its diagonal is 3 times its noise. Over 20
+  ulp draws 12 lose the threshold and 8 are measured within 0.05
+  percent of the marginal, so rounding decides (k = 8 is a diagonal 161
+  times its noise, outside se_axis_mult, so not every loss is this
+  gate's). Gate change: judge the row's precision against its own scale
+  or against the other rows' noise.
+- **MEDIUM. se_axis_remeasure()'s whole-vector agreement rejects a good
+  diagonal on a cross term (re-review of lane cumse, R3).** Loud: NaN
+  with a warning, where 0.84.0 held SEs 0.15 to 0.45 of the marginal.
+  Three categories, no group term, seed 3 (`cumse-rr-small.R <arm> 3
+  0`): the diagonal measures within 3.1e-5 of the objective and 9.8e-5
+  of the half step, but the largest entry of the row is a cross term
+  that reads -1.787e-8 and -1.808e-8, so max(abs(w - w2)) / max(abs(w))
+  is 0.0116, above se_axis_agree (0.01), and the row is left: tau_raw_1
+  lost on 4 of 4 draws. Gate change: judge each cross term on its own
+  scale (sqrt(H_ii H_jj)), or keep the measured diagonal with the old
+  cross term where only a cross term disagrees.
+- **LOW. se_axis_remeasure()'s checks prove that two secants agree, not
+  that either is the curvature at the estimate (re-review of lane
+  cumse, R4).** On a mock objective `C x^2 / 2 - A (1 - cos(kappa x))`
+  whose probe steps 4096 and 2048 land on whole periods, every check
+  passes and the rule returns 3e-9 where the curvature at the estimate
+  is 1.5e-9 (`dev/reviews/cumse-rr-secant.R`); a `C x^2 / 2 + D x^4`
+  term is rejected at every D tried. Not built on a real model.
+  Documented in the function's comment.
+- **LOW, possibly silent, not constructed. par_est_se()'s muffle of
+  "NaNs produced" keys on `cov_fixed_prop`, not on the NaN being
+  replaced (re-review of lane cumse, R5).** par_se_beta_joint()
+  replaces the coefficients' SEs only where joint_cov_held() holds;
+  where joint_cov_repair() returns NULL (a natural `Qrr` that does not
+  invert, a size mismatch) a NaN coefficient SE would show in summary()
+  with nothing lost and no warning (`dev/reviews/cumse-rr-muffle.R`:
+  on the F1 design sdreport()'s own SEs have 6 of 7 `beta` NaN, all
+  replaced). Fix: warn once after par_se_beta_joint() if a shown SE is
+  still NaN with nothing lost.
+- **LOW. diagnose() prints "Hessian positive definite: FALSE" beside
+  finite SEs on a fit whose row the check measured again (re-review of
+  lane cumse, R6).** It reads sdreport()'s `pdHess` of the Hessian before
+  the measurement (`cumse-rr-muffle.txt`). Report the measured Hessian,
+  or say the row was measured.
+
 ## Filed at the 0.84.0 release (2026-11-16)
 
 ### From lane sparsese
@@ -4912,6 +5055,7 @@ none is a regression of this release.
   two routes cost the same), or keep it and memoize the dense `V` in
   joint_cov_whole(), which removes the 8 to 22 s per vcov() call without
   moving any fit to the other route. The default is not changed.
+  CLOSED in the round of 2026-11-22 (lane cumse): joint_cov_whole() memoized with its Q: vcov(), hypothesis() and predict() at 3510 took 7.0 to 14.3 s per call, now 0.00 to 0.72 s.
 - **HIGH. fitted() of a cumulative REML fit whose group sd is lost as
   "nonfinite" reports standard errors 113 to 141 times too high, with no
   warning from fitted().** `Rscript dev/sparsese-cumlost.R <base|lane> 2
@@ -4930,6 +5074,7 @@ none is a regression of this release.
   (`dev/reviews/sparsese-short.md` section 4,
   `dev/reviews/sparsese-short-cum.R`). Pre-existing; found while testing
   the sparse route.
+  CLOSED in the round of 2026-11-22 (lane cumse): every REML reader takes the repaired joint covariance (joint_cov_whole()); Est.Error max 0.1492, 1.2e-5 off the reference.
 - **LOW. TMB's whitened Hessian keeps a precision floor of the natural
   design** (review of lane sparsese, P1). The tape forms `T' (X'X) T`
   through the raw design (kappa 2e8), and its beta block differs from
@@ -4960,6 +5105,7 @@ none is a regression of this release.
   alike. Its theta diagonal (0.0183, 0.0178) is also not the
   `cov_fixed_prop` that summary() and the predictions read (0.242,
   0.046). Pre-existing.
+  CLOSED in the round of 2026-11-22 (lane cumse): vcov() of a REML fit reads the repaired joint covariance: the lost row is NaN, the others are cov_fixed_prop.
 - **LOW. jcs_fd_root()'s least-squares solve stops on drawn parameters
   whose standard deviations differ by 1e8 or more and correlate** (short
   check of lane sparsese, section 3b,
@@ -4969,6 +5115,7 @@ none is a regression of this release.
   in solve"; it runs at ratios up to 1e7, and `tol = 0` is exact to
   1.9e-16 at 1e8 and 1e9. `Ld` is full column rank by construction. Not
   reached on a real fit; an error, not a wrong value.
+  CLOSED in the round of 2026-11-22 (lane cumse): qr.solve(tol = 0); jcs_fd_root() solves at sd ratios to 1e12 (dev/cumse-qrsolve.R).
 - **LOW. emmeans takes the design route on a whitened REML or profile
   fit** (review of lane sparsese, P3). emm_basis()'s `held` test
   (R/interop.R:2324) reads `cov_fixed_root` and not `joint_root`, so
@@ -4976,6 +5123,7 @@ none is a regression of this release.
   -1.6e-4 (dense route) and 1.5e-5 (sparse route) off frm_linpred() on
   the review's base design (`dev/reviews/sparsese-review-follow.R`,
   `follow-base.txt`).
+  CLOSED in the round of 2026-11-22 (lane cumse): emm_basis() also takes the grid route where the fit holds the joint factor; emmeans(~ f) agrees with frm_linpred() within 1e-7 on both routes.
 - **LOW. Where the sparse whole-inverse route of a whitened REML fit
   fails, joint_cov_whole() falls back to the natural inverse.** It needs
   the inner block of the whitened precision, or the Schur complement, to

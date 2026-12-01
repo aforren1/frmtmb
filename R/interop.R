@@ -2320,9 +2320,11 @@ emm_basis.frmtmb_fit <- function(object, trms, xlev, grid, ..., resp = NULL,
   # The design route hands emmeans X and the coefficients' covariance
   # for it to form X V X', which on an ill-conditioned design loses
   # every digit (dev/illse-floor.R); the grid route forms G V G' here,
-  # through the covariance's factor (jc_quad())
-  held <- !is.null(tryCatch(sdr_of(object)$cov_fixed_root,
-                            error = keep_missing(NULL)))
+  # through the covariance's factor (jc_quad()); a REML or profile fit
+  # holds it as the joint factor (sdr_unwhiten()), where the design route
+  # was 1.6e-4 off frm_linpred() (review of lane sparsese, P3)
+  sdr <- tryCatch(sdr_of(object), error = keep_missing(NULL))
+  held <- !is.null(sdr$cov_fixed_root) || !is.null(sdr$joint_root)
   b <- if (tg$route == "design" && !held) {
     emm_basis_design(object, tg, xlev, grid)
   } else {

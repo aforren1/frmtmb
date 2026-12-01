@@ -33,20 +33,50 @@ par_est_se <- function(fit, vcov = NULL) {
     sdr <- sdr_of(fit)
     # a random effect of a block whose sd the Hessian lost has a variance
     # below zero by rounding, and TMB's sqrt() says "NaNs produced"; the
-    # SE warning already named that block
+    # SE warning already named that block. Where the check measured the
+    # outer covariance again (`cov_fixed_prop`), sdreport()'s own inverse
+    # behind these is not the one read, and the coefficients' come from
+    # the joint covariance (par_se_beta_joint())
     withCallingHandlers(
       as.list(sdr, what = "Std. Error"),
       warning = function(w) {
-        if (length(sdr$se_lost) &&
+        if ((length(sdr$se_lost) || !is.null(sdr$cov_fixed_prop)) &&
               identical(conditionMessage(w), "NaNs produced")) {
           invokeRestart("muffleWarning")
         }
       })
   }
+  if (!degenerate) se$beta <- par_se_beta_joint(fit, se$beta)
   if (length(fit$frame[["betad_fixed_idx"]])) {
     se$betad[fit$frame[["betad_fixed_idx"]]] <- NA_real_
   }
   list(est = est, se = se)
+}
+
+#' The coefficients' standard errors of a REML or profile fit from the
+#' joint covariance vcov() reads (joint_cov_whole()), where sdreport()'s
+#' `diag.cov.random` is not it: the standard-error check repaired the
+#' covariance, or sdr_unwhiten() found no factor and left the variances
+#' of the whitened coordinates in it. On a degree-5 raw polynomial with
+#' `(1 + x1 | g)` whose correlation ran to its boundary, summary() gave
+#' x1 a standard error of 0.029 and a z value of 4752, where vcov() and
+#' GLS at the estimates give 372 (dev/cumse-corfixed.R). `se` is
+#' returned unchanged elsewhere.
+#'
+#' @noRd
+par_se_beta_joint <- function(fit, se) {
+  if (!needs_jp(fit) || !length(se)) return(se)
+  sdr <- sdr_of(fit)
+  bare <- !is.null(fit$beta_whiten) && is.null(sdr$joint_root)
+  if (!bare && is.null(joint_cov_held(fit))) return(se)
+  jw <- joint_cov_whole(fit)
+  rn <- rownames(sdr$jointPrecision)
+  jb <- which(rn == "beta")
+  if (length(jb) != length(se)) return(se)
+  v <- diag(as.matrix(jw$V[jb, jb, drop = FALSE]))
+  v[jb %in% jw$jc$lost_pos | jc_coef_lost(jw$jc, jb) | is.na(v) |
+      v < 0] <- NaN
+  sqrt(v)
 }
 
 #' The text of the ` Links:` line for one or more responses, or `""`
@@ -1685,8 +1715,26 @@ vcov_estimated <- function(object, full = FALSE) {
     V <- V[ord, ord, drop = FALSE]
   } else {
     Q <- sdr_of(object)$jointPrecision
-    Vall <- joint_cov_whole(object, Q)$V
+    jw <- joint_cov_whole(object, Q)
+    Vall <- jw$V
     rn <- rownames(Q)
+    # a lost parameter is NaN in what vcov() shows, as on the branch
+    # above, and so is a coefficient that a lost direction moves
+    # (jc_coef_lost()); the repaired covariance holds them for the
+    # predictions (joint_cov_whole())
+    lost <- if (!is.null(jw$jc)) {
+      jb <- which(rn == "beta")
+      c(jw$jc$lost_pos, jb[jc_coef_lost(jw$jc, jb)])
+    }
+    shown <- function(keep) {
+      V <- as.matrix(Vall[keep, keep, drop = FALSE])
+      j <- match(lost, keep)
+      j <- j[!is.na(j)]
+      V[j, ] <- NaN
+      V[, j] <- NaN
+      if (length(j)) warn_nonfinite_cov(object$cache, object)
+      V
+    }
     if (full) {
       # The outer parameter vector under REML (or control profile =
       # TRUE) does not contain beta: it is integrated out. So
@@ -1699,7 +1747,7 @@ vcov_estimated <- function(object, full = FALSE) {
       keep <- unlist(lapply(comps, function(cp) which(rn == cp)))
       onm <- outer_par_labels(object)
       if (length(keep) == length(onm)) {
-        Vf <- as.matrix(Vall[keep, keep, drop = FALSE])
+        Vf <- shown(keep)
         dimnames(Vf) <- list(onm, onm)
         return(Vf)
       }
@@ -1708,7 +1756,7 @@ vcov_estimated <- function(object, full = FALSE) {
                   "fixed-effect block", call. = FALSE)
     }
     ord <- c(which(rn == "beta"), which(rn == "betad"))
-    V <- as.matrix(Vall[ord, ord, drop = FALSE])
+    V <- shown(ord)
   }
   dimnames(V) <- list(nm, nm)
   V
@@ -2925,7 +2973,7 @@ VarCorr.frmtmb_fit <- function(x, sigma = 1, summary = TRUE,
   # NaN only for an entry that moves along a lost direction, with one
   # warning; the shown covariance would make every entry NaN (RB2)
   v <- hyp_prop_var(pc, G)
-  se_pred_warn(attr(v, "warn"), "VarCorr() entries")
+  se_pred_warn(attr(v, "warn"), "VarCorr() entries", fit = x)
   se <- sqrt(as.numeric(v))
   stats_nm <- c("Estimate", "Est.Error", paste0("Q", probs * 100))
   tab <- cbind(q0, se, outer(se, stats::qnorm(probs)) + q0)

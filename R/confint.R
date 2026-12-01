@@ -3595,8 +3595,21 @@ hyp_par_cov <- function(fit, extra = character(0)) {
       vals[i] <- vo$vals[vo$comp == k][cnt[k]]
     }
     V <- as.matrix(Vall[keep, keep, drop = FALSE])
-    list(vals = vals, comp = rn[keep], V = V, outer_pos = NULL,
-         n_outer = length(fit$opt$par), Vp = V, jc = NULL,
+    Vp <- V
+    jc <- NULL
+    sdr <- sdr_of(fit)
+    if (!is.null(jw$jc) && length(sdr$se_lost)) {
+      # the repaired covariance (joint_cov_whole()), shown and read as
+      # the branch above reads cov.fixed and cov_fixed_prop
+      jc <- jc_at(jw$jc, keep, V, se_null_boundary(fit, sdr))
+      kb <- which(rn[keep] == "beta")
+      j <- c(jc$lost_pos, kb[jc_coef_lost(jc, kb)])
+      V[j, ] <- NaN
+      V[, j] <- NaN
+    }
+    list(vals = vals, comp = rn[keep], V = V,
+         outer_pos = NULL, jc_pos = if (!is.null(jc)) seq_along(keep),
+         n_outer = length(fit$opt$par), Vp = Vp, jc = jc,
          root = if (!is.null(jw$root)) {
            square_root_rows(jw$root[keep, , drop = FALSE])
          })
@@ -3620,14 +3633,15 @@ hyp_prop_var <- function(pc, G) {
   v <- pmax(if (is.null(pc$root)) rowSums((G %*% pc$Vp) * G) else {
     rowSums((G %*% pc$root)^2)
   }, 0)
-  on <- !is.null(pc$jc) && !is.null(pc$outer_pos)
+  pos <- pc$jc_pos %||% pc$outer_pos
+  on <- !is.null(pc$jc) && !is.null(pos)
   bad <- if (on) {
-    jc_nonest(pc$jc, G, pc$outer_pos)
+    jc_nonest(pc$jc, G, pos)
   } else rep(FALSE, nrow(G))
   warn <- bad
   bcol <- pc$jc$boundary
   if (on && any(bad) && any(bcol)) {
-    warn <- bad & jc_nonest(jc_drop_boundary(pc$jc), G, pc$outer_pos)
+    warn <- bad & jc_nonest(jc_drop_boundary(pc$jc), G, pos)
   }
   v[bad] <- NaN
   attr(v, "lost") <- bad
@@ -4142,7 +4156,10 @@ hyp_fd_grad <- function(f, v) {
 #' @noRd
 hyp_delta_var <- function(pc, f, v, g = hyp_fd_grad(f, v)) {
   vg <- hyp_prop_var(pc, matrix(g, 1L))
-  if (is.null(pc$root)) return(vg)
+  # a hypothesis along a lost direction stays NaN: the factor holds the
+  # direction, and its sum gave x1 of a cumulative REML fit 3256 against
+  # a marginal 134940 (review of lane cumse, F1)
+  if (is.null(pc$root) || any(attr(vg, "lost"))) return(vg)
   d <- vapply(seq_len(ncol(pc$root)), function(k) {
     s <- fd_root_step * pc$root[, k]
     (f(v + s) - f(v - s)) / (2 * fd_root_step)
@@ -4821,7 +4838,7 @@ hypothesis.frmtmb_fit <- function(x, hypothesis, class = "b", group = "",
       upr[i] <- unname(ci[2]) + const
     }
   }
-  se_pred_warn(lost_h, "hypotheses")
+  se_pred_warn(lost_h, "hypotheses", fit = x)
   if (any(lost_bare)) {
     frm_warning(
       "hypothesis(vcov = ): the fixed design of this fit is ",
