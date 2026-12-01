@@ -1,3 +1,86 @@
+# frmtmb (development version)
+
+## asym_laplace() and quantile_elf()
+
+* BREAKING: an `asym_laplace()` fit with a scale model of one term on
+  the log link (`bf(y ~ x, sigma ~ z)`), with a fixed or an estimated
+  constant quantile, is now searched for the highest maximum of its
+  likelihood, and moves there. Such a likelihood has several local
+  maxima: on 40 simulated data sets of 200 rows the first maximum
+  reached was below the highest on 18 with an estimated quantile (by up
+  to 0.67) and on 5 with the quantile fixed at 0.2 (by up to 0.15).
+  The search is a branch and bound over the slope of `z` (and over the
+  quantile), with sigma's intercept and the location profiled exactly,
+  so a fit it settles gets code 0, no convergence warning, and the
+  words "the highest maximum". With an estimated quantile it took 0.3
+  to 0.6 s at 200 rows (up to 1.2 s with heavy-tailed `z`), 1 to 1.2 s
+  at 1000 and 6 to 7 s at 5000; with a fixed quantile under 1 s at
+  5000 rows and 4.3 s at 20000. It runs in every refit too, so
+  `frm_bootstrap()` of such a fit takes far longer than before (21.7 s
+  against 1 s for 20 replicates of 1000 rows). A search that reaches
+  its work cap (38 s at 20000 rows with an estimated quantile) leaves
+  the fit local and says so; `options(frmtmb.ald_scale_work = )` moves
+  the cap. Where the location fits every row on one side of `z`
+  exactly, the likelihood has no maximum, and the warning says that.
+  A `quantile ~` model, a scale model with more terms or another link,
+  and a bound on sigma with a searched quantile or slope stay local.
+* BREAKING: an `asym_laplace()` fit whose estimated quantile runs out
+  toward 0 or 1, with the likelihood still rising toward that end, now
+  says that the likelihood has no maximum (class `frmtmb_ald_local`, code
+  1). It was called the highest maximum, with code 0, with a constant
+  sigma too: on 40 simulated data sets of 9 rows, 7 such fits with a
+  constant sigma and 2 with `sigma ~ z`.
+* BREAKING: a bound (`set_prior(lb =, ub =)`) that holds the quantile
+  or sigma of an `asym_laplace()` fit without random effects no longer
+  gives "Large maximum absolute gradient ... may not have converged" at
+  the constrained maximum. The parameter stays at its bound, the proof
+  checks that the likelihood does not rise from the bound into the box,
+  and the global proofs read the box: a fixed quantile with a box on
+  sigma, and an estimated quantile with a box on it, are the highest
+  maximum inside the bounds (code 0, and the words "inside the
+  bounds"). A box on sigma with an estimated quantile is a local
+  maximum, warned once with class `frmtmb_ald_local`.
+* BREAKING: several `asym_laplace()` responses that share no parameter
+  are proved one by one, so a fit whose every response has a proved
+  highest maximum gets code 0 and no `frmtmb_ald_local` warning.
+* `asym_laplace()` with one or more exact rows that the location can
+  pass through while every censored row lies on its censored side has
+  no maximum (sigma goes to 0 there). It now says so, with class
+  `frmtmb_separation`, in place of the convergence warnings and the
+  kink's refusal. A bound on a location coefficient, which can hold the
+  location off the exact rows, leaves the fit to the usual checks.
+* On an `asym_laplace()` fit with a random effect outside `mu`, a
+  location coefficient whose standard error is lost as flat is now
+  said to be flat by the kinks of the log density, not because the
+  data do not determine it, with the routes to intervals.
+* `confint(method = "profile")` and `method = "uniroot"` now give no
+  interval, with an error of class `frmtmb_ald_no_se`, for a location
+  coefficient of an `asym_laplace()` response on a fit with random
+  effects too, for the reason they give none without them. For the
+  other parameters of such a fit, TMB's "collapsing to unique 'x'
+  values" and "NA/NaN function evaluation" from the profile's inner
+  fits are held and said once, with their cause, in a warning of class
+  `frmtmb_ald_profile`; where TMB cannot read an interval end from the
+  profile, that end is `NA`, said in the same warning.
+* A `quantile_elf()` fit with a group-level term on the Laplace
+  approximation that stopped on a local maximum of that approximation
+  now warns, with class `frmtmb_laplace_sawtooth`, and gets code 1. At
+  a small `smoothing` the approximation is a sawtooth in the group sd:
+  the curvature of the ELF log density is a spike at each data point,
+  so the inner Hessian's log determinant jumps as a group's mode
+  crosses one. At the end of the user's own call to `frm()` (not in
+  `refit()` or bootstrap replicates), the Laplace objective is read
+  along each group sd inside the bounds, and re-optimized at two
+  points, and at two more where that line has more than one local
+  maximum. On 50 simulated fits per smoothing, of 80 to 100 rows, the
+  fits that stopped below a higher point of a profile with no warning
+  fell from 10, 3, 1 and 0 to 2, 1, 0 and 0 at smoothing 0.1, 0.25, 0.5
+  and 1 (on a second set of seeds, 3, 1, 2 and 0 of 16, 7, 2 and 0
+  short); each warning names a point higher than the fit. The check
+  costs about 80 to 100 evaluations of the objective, two short re-fits
+  among them, per group sd: on 1000 and 5000 rows it added 0.7 to 7
+  times the time of the fit without it.
+
 # frmtmb 0.84.0
 
 ## New family

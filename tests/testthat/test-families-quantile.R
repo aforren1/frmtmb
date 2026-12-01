@@ -332,6 +332,112 @@ test_that("with (1 | g) in mu the Laplace approximation has a maximum", {
   expect_true(all(prof < ll))
 })
 
+test_that("a stop on a tooth of the Laplace sawtooth is warned", {
+  skip_on_cran()
+  # backlog item 5381 (dev/aldglobal-elfcount.R, design g4, quantile 0.9,
+  # seed 20261123): at smoothing 0.25 the fit stopped at code 0 with no
+  # warning, 1.76 below a point of its own Laplace profile in log sd
+  set.seed(20261123)
+  n <- 80
+  d <- data.frame(x = stats::rnorm(n), g = factor(rep(seq_len(n / 4),
+                                                      each = 4)))
+  u <- stats::rnorm(n / 4, 0, 0.7)[as.integer(d$g)]
+  y0 <- 1 + 0.5 * d$x + u + stats::rnorm(n)
+  fo <- bf(y ~ x + (1 | g), quantile = 0.9)
+  fit_cl <- function(expr) {
+    cl <- character(0)
+    f <- withCallingHandlers(expr, warning = function(w) {
+      cl <<- c(cl, class(w)[1L])
+      invokeRestart("muffleWarning")
+    })
+    list(f = f, cl = cl)
+  }
+  # on every rounding of the data the fit either stops on a tooth and
+  # says so, with code 1, or stops at the highest point any rounding's
+  # scan found; at smoothing 1, where the approximation has one maximum,
+  # nothing is said
+  res <- list()
+  for (k in 0:20) {
+    d$y <- y0 * (1 + 2e-15 * k)
+    r <- fit_cl(frm(fo, family = quantile_elf(smoothing = 0.25), data = d))
+    res[[k + 1L]] <- list(ll = as.numeric(logLik(r$f)), cl = r$cl,
+                          code = r$f$opt$convergence,
+                          gain = r$f$opt$elf_scan$gain %||% 0)
+    r1 <- fit_cl(frm(fo, family = quantile_elf(smoothing = 1), data = d))
+    expect_length(r1$cl, 0L)
+    expect_identical(r1$f$opt$convergence, 0L)
+  }
+  top <- max(vapply(res, function(x) x$ll + x$gain, 0))
+  for (k in seq_along(res)) {
+    x <- res[[k]]
+    if (length(x$cl)) {
+      expect_identical(x$cl, "frmtmb_laplace_sawtooth", info = paste(k))
+      expect_identical(x$code, 1L, info = paste(k))
+    } else {
+      expect_gte(x$ll, top - 1e-8 * abs(top), label = paste(k))
+    }
+  }
+  # the measured case: the stop is on a tooth
+  expect_true(any(vapply(res, function(x) length(x$cl) > 0L, NA)))
+  # a refit (as each frm_bootstrap() replicate is) does not read it: its
+  # warning would not be shown
+  d$y <- y0
+  f <- allow_warnings(frm(fo, family = quantile_elf(smoothing = 0.25),
+                          data = d), "sawtooth")
+  expect_false(is.null(f$opt$elf_scan))
+  r <- fit_cl(refit(f, y0))
+  expect_null(r$f$opt$elf_scan)
+  expect_false("frmtmb_laplace_sawtooth" %in% r$cl)
+})
+
+test_that("a nonlinear fit that a refit replaced is scanned too", {
+  skip_on_cran()
+  # the short review's item S5 (dev/aldglobal-nlscan.R): the tooth data
+  # with a nonlinear body; the sign probe returned a refit, which ran
+  # unannounced, and the fit frm() returned was never scanned
+  set.seed(20261123)
+  n <- 80
+  d <- data.frame(x = stats::rnorm(n), g = factor(rep(seq_len(n / 4),
+                                                      each = 4)))
+  u <- stats::rnorm(n / 4, 0, 0.7)[as.integer(d$g)]
+  d$y <- 1 + 0.5 * d$x + u + stats::rnorm(n)
+  f <- allow_warnings(
+    allow_at_max(frm(bf(y ~ a + exp(lb) * x, a ~ 1 + (1 | g), lb ~ 1,
+                        nl = TRUE, quantile = 0.9),
+                     family = quantile_elf(smoothing = 0.25), data = d)),
+    c("sawtooth", "did not settle where that pattern's run stopped"))
+  expect_true(isTRUE(f$cache$elf_scanned))
+  if (!is.null(f$opt$elf_scan)) expect_identical(f$opt$convergence, 1L)
+})
+
+test_that("the sawtooth scan reads only points inside the bounds", {
+  skip_on_cran()
+  # the review of the scan (dev/reviews/aldglobal-review-elfbound.R): a
+  # bound holds the group sd at smoothing 1, so the fit is the box's
+  # maximum; the scan read points beyond the bound and called it a tooth
+  set.seed(20261114)
+  n <- 80
+  d <- data.frame(x = stats::rnorm(n), g = factor(rep(seq_len(n / 4),
+                                                      each = 4)))
+  d$y <- 1 + 0.5 * d$x + stats::rnorm(n / 4, 0, 1.5)[as.integer(d$g)] +
+    stats::rnorm(n)
+  for (h in c(1, 0.5)) {
+    msgs <- character(0)
+    f <- withCallingHandlers(
+      frm(bf(y ~ x + (1 | g), quantile = 0.5),
+          family = quantile_elf(smoothing = h), data = d,
+          prior = set_prior("", class = "sd", ub = 0.85)),
+      warning = function(w) {
+        msgs <<- c(msgs, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      })
+    expect_null(f$opt$elf_scan, info = paste(h))
+    expect_false(any(grepl("sawtooth", msgs, fixed = TRUE)), info = paste(h))
+    expect_true(any(grepl("a bound holds it", msgs, fixed = TRUE)),
+                info = paste(h))
+  }
+})
+
 test_that("weights above one with a row-level effect are refused", {
   # the kernel width is smoothing x sigma, so sigma -> 0 concentrates
   # every row's density on its own effect: the weighted likelihood rises

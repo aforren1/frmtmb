@@ -188,14 +188,24 @@ sd grows without end, so it has a highest point. That point can be
 the boundary \code{sd = 0}. For \code{asym_laplace()} it rises without end
 instead. The test
 designs had 80 rows in groups of 2 or 4, or 100 rows in groups of 10,
-with 10 data sets each. On them, every fit stopped at code 0 with no
-warning.
+with 10 data sets each. On them, every fit stopped at code 0.
 
 But at a small smoothing the approximation is poor. Its profile in
 the group sd is a sawtooth with several local maxima. The cause is
 the log determinant of the inner Hessian, which jumps as a group's
-mode crosses a data point. So a fit can stop on a local maximum, with
-code 0 and no warning.
+mode crosses a data point. So a fit can stop on a local maximum with
+code 0. At the end of the user's own call to \code{frm()} (not in \code{refit()}
+or the replicates of \code{\link[=frm_bootstrap]{frm_bootstrap()}}), the approximation is read
+along each group sd inside the bounds, with the other parameters
+held, and re-optimized at two points (and two more where that line
+has more than one local maximum). A higher point gives a warning
+(class \code{frmtmb_laplace_sawtooth}) and code 1. On the designs below it
+warned on 8 of the 10 fits that a profile showed short at
+\code{smoothing = 0.1}, 2 of 3 at \code{0.25} and 1 of 1 at \code{0.5}, and every
+warning names a point higher than the fit. The fits it misses still
+stop with code 0 and no warning. It reads the objective 80 to 100
+times per group sd, two short re-fits among them, which added 0.7 to
+7 times the time of the fit without it on 1000 and 5000 rows.
 
 Compared with \code{quadrature = TRUE} at the median, the log group sd
 differed by up to 0.87 at \code{smoothing = 0.1}, 0.59 at \code{0.25}, 0.31 at

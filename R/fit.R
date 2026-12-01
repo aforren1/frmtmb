@@ -1147,7 +1147,10 @@ frm <- function(formula, data, family = NULL, REML = FALSE, start = NULL,
   } else {
     # the fit returned can be a refit (a sign probe's, a saddle
     # restart's), which runs unannounced: its gp() warnings are said here
-    gp_end_warn(nl_fit_probed(run, frame, start, prior))
+    # (and the sawtooth scan reads it, since an unannounced refit skipped
+    # it: elf_scan_late())
+    elf_scan_late(gp_end_warn(nl_fit_probed(run, frame, start, prior)),
+                  control)
   }
   # update() refits with these values: the stored call names them as the
   # user wrote them, and a name local to a function that made the fit is
@@ -2053,6 +2056,13 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     if (vb) t0 <- vb_now()
     fit$cache$sdr <- autoscale_sdreport(fit)
     if (vb) vb_stage("sdreport", t0)
+  }
+  # a quantile_elf() fit on a tooth of its Laplace sawtooth (backlog item
+  # 5381), read on the user's own call only: a refit or a bootstrap
+  # replicate would pay for the scan, and its warning would not be shown
+  if (announce_start && is.null(imp) && is.null(integrate)) {
+    fit$opt <- elf_sawtooth_mark(fit, control, bounds)
+    if (is.environment(fit$cache)) fit$cache$elf_scanned <- TRUE
   }
   chk <- check_convergence(fit, control)
   # A stop measured to be the maximum is judged by the SE check as a
@@ -6872,7 +6882,8 @@ check_convergence <- function(fit, control) {
     bstop <- se_boundary_stop(fit, g, control, gvec)
     if (isTRUE(bstop)) g <- attr(bstop, "grad") %||% g
   }
-  if (is.null(sep) && fit$opt$convergence != 0 && !bstop && !ald_ok) {
+  if (is.null(sep) && fit$opt$convergence != 0 && !bstop && !ald_ok &&
+        !identical(fit$opt$elf_scan$code, 0L)) {
     # Whether the stop is the maximum is measured, not read off the code:
     # nlminb's "false convergence (8)" also fires at the maximum (a group
     # sd 1000 times sigma stopped there at lmer's maximum,
@@ -7004,6 +7015,12 @@ check_convergence <- function(fit, control) {
     } else {
       msgs <- c(frmtmb_conv_code = code_msg, msgs)
     }
+  }
+  # a quantile_elf() fit on a local maximum of its Laplace sawtooth, which
+  # code 0 and a small gradient do not see (backlog item 5381); found by
+  # elf_sawtooth_mark() on the user's own call only
+  if (is.null(sep) && !is.null(fit$opt$elf_scan)) {
+    msgs <- c(msgs, frmtmb_laplace_sawtooth = fit$opt$elf_scan$message)
   }
   # kept for the end-of-fit gp() condition, which a doubted stop turns
   # back into a warning (gp_basis_message())

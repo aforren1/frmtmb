@@ -161,21 +161,96 @@ test_that("an estimated quantile is searched for the highest maximum", {
   expect_gt(frmtmb:::eval_dpars(f)[[1L]]$quantile[1L], 0.7)
 })
 
-test_that("a quantile or scale model is a local maximum, and says so", {
-  # the review's designs D (sigma ~ z, seed 7) and E (quantile ~ z, seed
-  # 18): a multi-start maximum was 0.313 and 1.885 higher than the
-  # first proved one, which then had code 0 and no warning
+# the highest log-likelihood of `bf(y ~ x, sigma ~ z)` that alternating
+# maximization reaches from `starts` (rows: the quantile, or NA for the
+# fixed `p`, and sigma's slope): quantreg's exact solution at the scale
+# and quantile held, then BFGS on those
+ald_alt_best <- function(d, starts, p = NULL) {
+  X <- cbind(1, d$x)
+  Z <- cbind(1, d$z)
+  ll_of <- function(b, t) {
+    q <- if (is.null(p)) stats::plogis(t[3L]) else p
+    s <- exp(drop(Z %*% t[1:2]))
+    r <- d$y - drop(X %*% b)
+    sum(log(q) + log1p(-q) - log(s) - r * (q - (r < 0)) / s)
+  }
+  best <- -Inf
+  for (k in seq_len(nrow(starts))) {
+    t <- c(0, starts[k, 2L], if (is.null(p)) stats::qlogis(starts[k, 1L]))
+    cur <- -Inf
+    for (it in 1:200) {
+      q <- if (is.null(p)) stats::plogis(t[3L]) else p
+      b <- suppressWarnings(quantreg::rq.wfit(
+        X, d$y, tau = q, weights = exp(-drop(Z %*% t[1:2])),
+        method = "br"))$coefficients
+      o <- stats::optim(t, function(u) -ll_of(b, u), method = "BFGS",
+                        control = list(reltol = 1e-14, maxit = 2000))
+      t <- o$par
+      new <- ll_of(b, t)
+      done <- abs(new - cur) <= 1e-12 * abs(new)
+      cur <- new
+      if (done) break
+    }
+    best <- max(best, cur)
+  }
+  best
+}
+
+test_that("a scale model sigma ~ z is searched for the highest maximum", {
+  skip_on_cran()
+  skip_if_not_installed("quantreg")
+  # dev/aldglobal-multistart.R designs H2 (seed 12, quantile 0.2, sd
+  # exp(1.2 z)) and D (seed 7, the quantile estimated): on 0.84.0 the
+  # fits stopped 0.153 and 0.394 below a multi-start maximum, as local
+  # maxima with code 1 and frmtmb_ald_local
+  set.seed(4012)
+  d <- data.frame(x = stats::rnorm(200), z = stats::rnorm(200))
+  d$y <- 1 + 0.5 * d$x + exp(1.2 * d$z) * stats::rnorm(200)
+  r <- ald_conds(frm(bf(y ~ x, sigma ~ z, quantile = 0.2),
+                     family = asym_laplace(), data = d))
+  f <- r$value
+  expect_identical(r$wclass, "frmtmb_ald_no_se")
+  expect_identical(f$opt$convergence, 0L)
+  expect_true(isTRUE(f$opt$ald_cert$global))
+  ll <- as.numeric(logLik(f))
+  ref <- ald_alt_best(d, cbind(NA, c(-1, 0, 1, 2)), p = 0.2)
+  expect_lte((ref - ll) / abs(ll), 1e-10)
   set.seed(4007)
   d <- data.frame(x = stats::rnorm(200), z = stats::rnorm(200))
   d$y <- 1 + 0.5 * d$x + exp(0.4 * d$z) * stats::rnorm(200)
   r <- ald_conds(frm(bf(y ~ x, sigma ~ z), family = asym_laplace(),
                      data = d))
-  expect_setequal(r$wclass, c("frmtmb_ald_local", "frmtmb_ald_no_se"))
-  expect_false(identical(r$value$opt$convergence, 0L))
-  expect_true(isTRUE(r$value$opt$ald_cert$ok))
-  expect_false(isTRUE(r$value$opt$ald_cert$global))
-  w <- r$warnings[r$wclass == "frmtmb_ald_local"][[1L]]
-  expect_match(conditionMessage(w), "Fix the quantile", fixed = TRUE)
+  f <- r$value
+  expect_identical(r$wclass, "frmtmb_ald_no_se")
+  expect_identical(f$opt$convergence, 0L)
+  expect_true(isTRUE(f$opt$ald_cert$global))
+  ll <- as.numeric(logLik(f))
+  ref <- ald_alt_best(d, cbind(c(0.3, 0.5, 0.7), 0))
+  expect_lte((ref - ll) / abs(ll), 1e-10)
+})
+
+test_that("the scale model's search holds on every rounding", {
+  skip_on_cran()
+  set.seed(4012)
+  d <- data.frame(x = stats::rnorm(200), z = stats::rnorm(200))
+  y0 <- 1 + 0.5 * d$x + exp(1.2 * d$z) * stats::rnorm(200)
+  lls <- numeric(0)
+  for (k in 0:20) {
+    d$y <- y0 * (1 + 2e-15 * k)
+    r <- ald_conds(frm(bf(y ~ x, sigma ~ z, quantile = 0.2),
+                       family = asym_laplace(), data = d))
+    expect_identical(r$wclass, "frmtmb_ald_no_se", info = paste(k))
+    expect_true(isTRUE(r$value$opt$ald_cert$global), info = paste(k))
+    lls <- c(lls, as.numeric(logLik(r$value)))
+  }
+  # every rounding reaches the same maximum
+  expect_lte(diff(range(lls)) / abs(lls[1L]), 1e-10)
+})
+
+test_that("a quantile model is a local maximum, and says so", {
+  # the review's design E (quantile ~ z, seed 18): a multi-start maximum
+  # was 1.885 higher than the first proved one, which then had code 0
+  # and no warning
   set.seed(5018)
   d <- data.frame(x = stats::rnorm(200), z = stats::rnorm(200))
   d$y <- 1 + 0.5 * d$x + stats::rnorm(200)
@@ -184,6 +259,18 @@ test_that("a quantile or scale model is a local maximum, and says so", {
   expect_setequal(r$wclass, c("frmtmb_ald_local", "frmtmb_ald_no_se"))
   expect_false(identical(r$value$opt$convergence, 0L))
   expect_false(isTRUE(r$value$opt$ald_cert$global))
+  w <- r$warnings[r$wclass == "frmtmb_ald_local"][[1L]]
+  expect_match(conditionMessage(w), "Fix the quantile", fixed = TRUE)
+  # a scale model with two terms has no search either
+  set.seed(4007)
+  d <- data.frame(x = stats::rnorm(200), z = stats::rnorm(200))
+  d$y <- 1 + 0.5 * d$x + exp(0.4 * d$z) * stats::rnorm(200)
+  r <- ald_conds(frm(bf(y ~ x, sigma ~ z + x, quantile = 0.5),
+                     family = asym_laplace(), data = d))
+  expect_setequal(r$wclass, c("frmtmb_ald_local", "frmtmb_ald_no_se"))
+  expect_false(isTRUE(r$value$opt$ald_cert$global))
+  w <- r$warnings[r$wclass == "frmtmb_ald_local"][[1L]]
+  expect_match(conditionMessage(w), "one term on the log link", fixed = TRUE)
 })
 
 test_that("a profile interval is refused for a refused parameter", {
@@ -321,20 +408,28 @@ test_that("a bound keeps the fit inside it, and the proof reads it", {
     all(f$opt$par >= rep_len(bx$lower %||% -Inf, np) &
           f$opt$par <= rep_len(bx$upper %||% Inf, np))
   }
-  for (pr in list(set_prior("", class = "Intercept", dpar = "quantile",
-                            lb = -2, ub = 0.3),
-                  set_prior("", class = "Intercept", dpar = "sigma",
-                            lb = -1.1, ub = 2))) {
-    fo <- if (identical(pr$dpar, "quantile")) {
-      bf(y ~ x, quantile ~ 1)
-    } else bf(y ~ x, sigma ~ 1)
-    r <- ald_conds(frm(fo, family = asym_laplace(), data = d, prior = pr))
-    f <- r$value
-    expect_true(inside_box(f), info = pr$dpar)
-    expect_false(isTRUE(f$opt$ald_cert$global), info = pr$dpar)
-    expect_false(identical(f$opt$convergence, 0L), info = pr$dpar)
-    expect_true("frmtmb_ald_local" %in% r$wclass, info = pr$dpar)
-  }
+  # a box on sigma: the search profiles sigma freely, so the fit is local
+  r <- ald_conds(frm(bf(y ~ x, sigma ~ 1), family = asym_laplace(), data = d,
+                     prior = set_prior("", class = "Intercept",
+                                       dpar = "sigma", lb = -1.1, ub = 2)))
+  f <- r$value
+  expect_true(inside_box(f))
+  expect_false(isTRUE(f$opt$ald_cert$global))
+  expect_false(identical(f$opt$convergence, 0L))
+  expect_setequal(r$wclass, c("frmtmb_ald_local", "frmtmb_ald_no_se"))
+  # a box on the quantile: the search runs over the box's quantiles, and
+  # the fit is the highest maximum inside it
+  r <- ald_conds(frm(bf(y ~ x, quantile ~ 1), family = asym_laplace(),
+                     data = d,
+                     prior = set_prior("", class = "Intercept",
+                                       dpar = "quantile", lb = -2, ub = 0.3)))
+  f <- r$value
+  expect_true(inside_box(f))
+  expect_true(isTRUE(f$opt$ald_cert$global))
+  expect_identical(f$opt$convergence, 0L)
+  expect_identical(r$wclass, "frmtmb_ald_no_se")
+  expect_match(conditionMessage(r$warnings[[1L]]), "inside the bounds",
+               fixed = TRUE)
   # a box on sigma with a fixed quantile keeps the concave proof
   r <- ald_conds(frm(bf(y ~ x, sigma ~ 1, quantile = 0.5),
                      family = asym_laplace(), data = d,
@@ -343,6 +438,65 @@ test_that("a bound keeps the fit inside it, and the proof reads it", {
   expect_true(inside_box(r$value))
   expect_true(isTRUE(r$value$opt$ald_cert$global))
   expect_identical(r$wclass, "frmtmb_ald_no_se")
+})
+
+test_that("a binding bound is read at the bound (backlog item 5695)", {
+  # the release review's data (dev/reviews/rel084-review-alapse2.R, seed
+  # 8411): the box holds the quantile at its bound, where 0.84.0 warned
+  # "Large maximum absolute gradient ... may not have converged"
+  set.seed(8411)
+  n <- 120
+  d <- data.frame(x = stats::rnorm(n))
+  d$y <- 0.5 + 0.8 * d$x + stats::rexp(n) - 1 + 0.3 * stats::rnorm(n)
+  q0 <- -1.8558
+  r <- ald_conds(frm(bf(y ~ x, quantile ~ 1), family = asym_laplace(),
+                     data = d,
+                     prior = set_prior("", class = "Intercept",
+                                       dpar = "quantile", lb = q0 - 3,
+                                       ub = q0 - 0.5)))
+  f <- r$value
+  expect_identical(r$wclass, "frmtmb_ald_no_se")
+  expect_identical(f$opt$convergence, 0L)
+  expect_true(isTRUE(f$opt$ald_cert$global))
+  expect_true(isTRUE(f$opt$ald_cert$bound))
+  pb <- frmtmb:::eval_dpars(f)[[1L]]$quantile[1L]
+  # held at the upper bound itself
+  expect_identical(sum(f$opt$par >= f$cache$bounds$upper), 1L)
+  # the same likelihood as the fit at that fixed quantile, proved global
+  ff <- allow_warnings(frm(bf(y ~ x, quantile = pb), family = asym_laplace(),
+                           data = d), "no Hessian standard error")
+  l1 <- as.numeric(logLik(f))
+  l0 <- as.numeric(logLik(ff))
+  expect_lte(abs(l1 - l0) / abs(l0), 1e-10)
+  # a box that holds sigma with a fixed quantile: the concave case
+  r <- ald_conds(frm(bf(y ~ x, quantile = 0.2, sigma ~ 1),
+                     family = asym_laplace(), data = d,
+                     prior = set_prior("", class = "Intercept",
+                                       dpar = "sigma", lb = -1.5059,
+                                       ub = 3)))
+  expect_identical(r$wclass, "frmtmb_ald_no_se")
+  expect_true(isTRUE(r$value$opt$ald_cert$global))
+  expect_true(isTRUE(r$value$opt$ald_cert$bound))
+  # with the quantile estimated: local, said once, and no generic
+  # convergence warning
+  r <- ald_conds(frm(bf(y ~ x, quantile ~ 1, sigma ~ 1),
+                     family = asym_laplace(), data = d,
+                     prior = set_prior("", class = "Intercept",
+                                       dpar = "sigma", lb = -1.8059,
+                                       ub = 3)))
+  expect_setequal(r$wclass, c("frmtmb_ald_local", "frmtmb_ald_no_se"))
+  expect_true(isTRUE(r$value$opt$ald_cert$ok))
+  # the guard's absent case: a held parameter from which the likelihood
+  # rises into the box is not proved
+  fit <- r$value
+  bx <- fit$cache$bounds
+  j <- which(fit$opt$par <= rep_len(bx$lower, length(fit$opt$par)))
+  expect_length(j, 1L)
+  expect_null(frmtmb:::ald_held_ok(fit$obj, fit$opt$par, j, integer(0),
+                                   1e-5))
+  expect_match(frmtmb:::ald_held_ok(fit$obj, fit$opt$par, integer(0), j,
+                                    1e-5),
+               "rises from a bound", fixed = TRUE)
 })
 
 test_that("a constant sigma on another link keeps the proof", {
@@ -366,15 +520,250 @@ test_that("a constant sigma on another link keeps the proof", {
   expect_true(isTRUE(r$value$opt$ald_cert$global))
 })
 
-test_that("the local warning's advice fits the model", {
+test_that("responses that share no parameter are proved one by one", {
+  # backlog item 5178: each response alone is proved the highest
+  # maximum, and the joint log-likelihood is their sum, but 0.84.0 read
+  # one response only and warned frmtmb_ald_local with code 1
   d <- ald_data(5)
   d$y2 <- d$y + stats::rnorm(nrow(d))
   r <- ald_conds(frm(bf(y ~ x) + bf(y2 ~ x) + set_rescor(FALSE),
                      family = asym_laplace(), data = d))
+  expect_identical(r$wclass, "frmtmb_ald_no_se")
+  expect_identical(r$value$opt$convergence, 0L)
+  expect_true(isTRUE(r$value$opt$ald_cert$global))
+  l1 <- allow_warnings(frm(y ~ x, family = asym_laplace(), data = d),
+                       "no Hessian standard error")
+  l2 <- allow_warnings(frm(y2 ~ x, family = asym_laplace(), data = d),
+                       "no Hessian standard error")
+  ls <- as.numeric(logLik(l1)) + as.numeric(logLik(l2))
+  expect_lte(abs(as.numeric(logLik(r$value)) - ls) / abs(ls), 1e-10)
+  # the guard's absent case: one response with a quantile model leaves
+  # the fit local, with that response's advice
+  r <- ald_conds(frm(bf(y ~ x) + bf(y2 ~ x, quantile ~ z) +
+                       set_rescor(FALSE), family = asym_laplace(), data = d))
   w <- r$warnings[r$wclass == "frmtmb_ald_local"]
   expect_length(w, 1L)
-  expect_match(conditionMessage(w[[1L]]), "Each response fitted alone",
+  expect_false(isTRUE(r$value$opt$ald_cert$global))
+  expect_match(conditionMessage(w[[1L]]), "Fix the quantile", fixed = TRUE)
+})
+
+test_that("one exact row above every censoring point has no maximum", {
+  # backlog item 5173 (dev/reviews/alapse-review-cens.R): 79 rows right
+  # censored at their minimum and one exact row above it; the location
+  # passes through the exact row above every censoring point, and sigma
+  # runs to 0 (log sigma -238 on 0.84.0, with the kink's refusal)
+  set.seed(20261021)
+  n <- 80
+  d <- data.frame(x = stats::rnorm(n))
+  ya <- 1 + 0.5 * d$x + stats::rnorm(n)
+  d$ca <- "right"
+  d$yac <- rep(min(ya), n)
+  d$ca[1] <- "none"
+  d$yac[1] <- min(ya) + 1
+  r <- ald_conds(frm(yac | cens(ca) ~ x, family = asym_laplace(), data = d))
+  sep <- r$warnings[r$wclass == "frmtmb_separation"]
+  expect_length(sep, 1L)
+  expect_match(conditionMessage(sep[[1L]]), "the likelihood has no maximum",
                fixed = TRUE)
-  expect_false(grepl("drop the scale model", conditionMessage(w[[1L]]),
+  expect_false(any(r$wclass %in% c("frmtmb_conv_code",
+                                   "frmtmb_conv_gradient")))
+  # the guard's absent case: the exact row below every censoring point,
+  # where the location cannot pass through it above them all
+  d$yac[1] <- min(ya) - 1
+  f <- allow_warnings(frm(yac | cens(ca) ~ x, family = asym_laplace(),
+                          data = d),
+                      c("did not report convergence", "Large maximum",
+                        "Standard errors are not"))
+  expect_null(frmtmb:::ald_cens_sep(f))
+})
+
+test_that("with a random effect outside mu the location's words are the kink's", {
+  # backlog items 5167 and 5159 (dev/reviews/alapse-review-readers.R's
+  # data): the location was lost as "flat ... the data do not determine
+  # them", and its profile interval let TMB's warnings escape
+  set.seed(5)
+  d <- data.frame(x = stats::rnorm(100), z = stats::rnorm(100),
+                  g3 = factor(sample(letters[1:3], 100, TRUE)))
+  d$y <- 1 + 0.5 * d$x + stats::rnorm(100)
+  d$gg <- factor(rep(1:10, 10))
+  r <- ald_conds(frm(bf(y ~ x, sigma ~ (1 | gg)), family = asym_laplace(),
+                     data = d))
+  f <- r$value
+  lost <- sdr_of(f)$se_lost
+  loc <- names(lost)[names(lost) %in% c("(Intercept)", "x")]
+  txt <- paste(vapply(r$warnings, conditionMessage, ""), collapse = " ")
+  # whether the location is lost as flat is rounding's choice (it is on
+  # reference BLAS, not under OpenBLAS 0.3.26); where it is, the words
+  # are the kink's, and the clause itself is read directly
+  if (length(loc)) {
+    expect_match(txt, "is 0 by its kinks, not because the data",
+                 fixed = TRUE)
+    expect_false(grepl("so the data do not determine them there", txt,
+                       fixed = TRUE))
+  }
+  cl <- frmtmb:::se_lost_clauses(f, c("(Intercept)" = "flat", x = "flat"))
+  cl <- paste(cl, collapse = " ")
+  expect_match(cl, "asym_laplace() log density is linear in mu", fixed = TRUE)
+  expect_false(grepl("so the data do not determine them there", cl,
                      fixed = TRUE))
+  # the guard's absent case: a parameter that is not a location keeps
+  # the generic words
+  cl <- frmtmb:::se_lost_clauses(f, c(sigma_x = "flat"))
+  expect_match(paste(cl, collapse = " "), "the data do not determine it",
+               fixed = TRUE)
+  # a profile of another parameter says what TMB said, once, with its
+  # cause, and lets nothing else escape
+  ci <- allow_warnings(confint(f, parm = "sd_gg__sigma_Intercept",
+                               method = "profile"),
+                       "re-optimizes the location")
+  expect_identical(nrow(ci), 1L)
+  expect_error(confint(f, parm = "x", method = "profile"),
+               class = "frmtmb_ald_no_se")
+  expect_identical(names(frmtmb:::ald_kink_names(f)), c("(Intercept)", "x"))
+})
+
+test_that("a held parameter is read with the free ones it moves with", {
+  # the review's zi ~ x1 + x2 case (dev/reviews/aldglobal-review-held.R):
+  # zi_x1 held 0.02 below its optimum, the rest re-optimized. With the
+  # free parameters held too, the step back gains 1.5e-6; with them
+  # moving it gains 1.5e-4, above the proof's tolerance 2e-5
+  set.seed(611)
+  n <- 400
+  x1 <- stats::rnorm(n)
+  x2 <- x1 + 0.1 * stats::rnorm(n)
+  y <- ifelse(stats::runif(n) < stats::plogis(-1 + 0.8 * x1 - 0.4 * x2), 0,
+              brms::rasym_laplace(n, 1, 1, 0.5))
+  d <- data.frame(y = y, x1 = x1, x2 = x2)
+  f <- allow_warnings(frm(bf(y ~ 1, zi ~ x1 + x2, quantile = 0.5),
+                          family = zero_inflated_asym_laplace(), data = d),
+                      "no Hessian standard error")
+  nm <- frmtmb:::outer_par_names(f)
+  par <- f$opt$par
+  j <- which(nm == "zi_x1")
+  free <- which(nm %in% c("sigma_(Intercept)", "zi_(Intercept)", "zi_x2"))
+  tol <- 2e-5
+  q <- par
+  q[j] <- par[j] - 0.02
+  o <- stats::nlminb(q[free], function(v) {
+    q[free] <- v
+    f$obj$fn(q)
+  })
+  q[free] <- o$par
+  gain <- f$obj$fn(q) - f$obj$fn(par)
+  expect_gt(gain, 5 * tol)
+  expect_match(frmtmb:::ald_held_ok(f$obj, q, j, integer(0), tol, free),
+               "rises from a bound", fixed = TRUE)
+  # the guard's absent case: at the optimum nothing is gained
+  expect_null(frmtmb:::ald_held_ok(f$obj, par, j, integer(0), tol, free))
+})
+
+test_that("a bound on the location keeps the censored fit's maximum", {
+  # the review's case (dev/reviews/aldglobal-review-cens2.R): the 5173
+  # data with the intercept's upper bound below the exact row, where the
+  # likelihood has a maximum (logLik -3.340262 at log sigma -2.76644)
+  set.seed(20261021)
+  n <- 80
+  d <- data.frame(x = stats::rnorm(n))
+  ya <- 1 + 0.5 * d$x + stats::rnorm(n)
+  d$ca <- "right"
+  d$yac <- rep(min(ya), n)
+  d$ca[1] <- "none"
+  d$yac[1] <- min(ya) + 1
+  r <- ald_conds(frm(bf(yac | cens(ca) ~ 1, quantile = 0.5),
+                     family = asym_laplace(), data = d,
+                     prior = set_prior("", class = "Intercept",
+                                       ub = min(ya) + 0.5)))
+  expect_false("frmtmb_separation" %in% r$wclass)
+  expect_null(frmtmb:::ald_cens_sep(r$value))
+  expect_true(is.finite(as.numeric(logLik(r$value))))
+})
+
+test_that("the scale search does not depend on the units of z", {
+  # the review's design "scaled" (dev/reviews/aldglobal-review-scale.R):
+  # z in units of 1000; every first far end underflowed and every fit
+  # stayed local
+  set.seed(7001)
+  n <- 200
+  x <- stats::rnorm(n)
+  z <- 1000 * stats::rnorm(n)
+  d <- data.frame(x = x, z = z, zs = z / 1000,
+                  y = 1 + 0.5 * x + exp(1.2 * z / 1000) * stats::rnorm(n))
+  r1 <- ald_conds(frm(bf(y ~ x, sigma ~ z, quantile = 0.2),
+                      family = asym_laplace(), data = d))
+  r2 <- ald_conds(frm(bf(y ~ x, sigma ~ zs, quantile = 0.2),
+                      family = asym_laplace(), data = d))
+  for (r in list(r1, r2)) {
+    expect_identical(r$wclass, "frmtmb_ald_no_se")
+    expect_true(isTRUE(r$value$opt$ald_cert$global))
+  }
+  l1 <- as.numeric(logLik(r1$value))
+  l2 <- as.numeric(logLik(r2$value))
+  expect_lte(abs(l1 - l2) / abs(l2), 1e-10)
+})
+
+test_that("a scale model with no maximum says so", {
+  # the review's design "tiny5" (dev/reviews/aldglobal-review-scale.R, 6
+  # rows): on one side of z no more rows than the location has columns,
+  # which it fits exactly, so sigma goes to 0 there and the likelihood
+  # grows without end; the fit said the search "did not settle"
+  mk <- function(s) {
+    set.seed(7000 + s)
+    x <- stats::rnorm(6)
+    z <- stats::rnorm(6)
+    sdv <- exp(1.2 * z / max(1, stats::sd(z)))
+    data.frame(x = x, z = z, y = 1 + 0.5 * x + sdv * stats::rnorm(6))
+  }
+  fo <- bf(y ~ x, sigma ~ z, quantile = 0.2)
+  r <- ald_conds(frm(fo, family = asym_laplace(), data = mk(4)))
+  w <- r$warnings[r$wclass == "frmtmb_ald_local"]
+  expect_length(w, 1L)
+  expect_match(conditionMessage(w[[1L]]), "the likelihood has no maximum",
+               fixed = TRUE)
+  expect_false(identical(r$value$opt$convergence, 0L))
+  # the guard's absent case: seed 2 has a maximum, proved the highest
+  r <- ald_conds(frm(fo, family = asym_laplace(), data = mk(2)))
+  expect_identical(r$wclass, "frmtmb_ald_no_se")
+  expect_true(isTRUE(r$value$opt$ald_cert$global))
+})
+
+test_that("a quantile that runs out to 0 or 1 has no maximum", {
+  # the short review's design (dev/reviews/aldglobal-short-pend.R, the
+  # review's tinyE, 9 rows): the quantile ran out to 1e-8 or 1 - 2e-8
+  # with the profile still rising toward that end, and the fit was
+  # called the highest maximum with code 0; with a constant sigma the
+  # same on 0.84.0
+  mk <- function(s) {
+    set.seed(7000 + s)
+    x <- stats::rnorm(9)
+    z <- stats::rnorm(9)
+    sdv <- exp(1.2 * z / max(1, stats::sd(z)))
+    data.frame(x = x, z = z, y = 1 + 0.5 * x + sdv * stats::rnorm(9))
+  }
+  # seed 23 with sigma ~ z stops at quantile 0.0128 on most roundings,
+  # where the local proof fails (dev/aldglobal-fr2-ulps.R: "no maximum"
+  # on 3 of 21): what must not happen is the highest maximum, code 0
+  cases <- list(list(fo = bf(y ~ x, sigma ~ z), s = 23, words = FALSE),
+                list(fo = bf(y ~ x, sigma ~ z), s = 24, words = TRUE),
+                list(fo = bf(y ~ x), s = 7, words = TRUE),
+                list(fo = bf(y ~ x), s = 17, words = TRUE))
+  for (cs in cases) {
+    r <- allow_warnings(
+      ald_conds(frm(cs$fo, family = asym_laplace(), data = mk(cs$s))),
+      c("did not report convergence", "Large maximum"))
+    expect_false(isTRUE(r$value$opt$ald_cert$global), info = paste(cs$s))
+    expect_false(identical(r$value$opt$convergence, 0L), info = paste(cs$s))
+    if (cs$words) {
+      w <- r$warnings[r$wclass == "frmtmb_ald_local"]
+      expect_length(w, 1L)
+      expect_match(conditionMessage(w[[1L]]),
+                   "the likelihood has no maximum: it still rises",
+                   fixed = TRUE, info = paste(cs$s))
+    }
+  }
+  # the guard's absent case: an interior quantile, proved the highest
+  for (fo in list(bf(y ~ x, sigma ~ z), bf(y ~ x))) {
+    r <- ald_conds(frm(fo, family = asym_laplace(), data = mk(2)))
+    expect_true(isTRUE(r$value$opt$ald_cert$global))
+    expect_identical(r$wclass, "frmtmb_ald_no_se")
+  }
 })

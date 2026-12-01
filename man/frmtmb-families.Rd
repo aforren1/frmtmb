@@ -566,15 +566,24 @@ regression's breakpoints, and on 46 simulated data sets of 100 rows
 the first one reached was below the highest on 24, by up to 2.65.
 With a fixed \code{quantile} and a constant \code{sigma} the likelihood is
 concave in a reparameterization, so the local maximum is the
-highest; with an estimated constant \code{quantile} \code{frm()} searches the
-quantile by branch and bound and moves to the highest maximum, unless
-a bound (\code{set_prior(lb =, ub =)}) holds \code{sigma} or the quantile,
-which the search does not read. Those
-fits get code 0 and no convergence warning, and \code{fit$opt$ald_cert}
-keeps the optimizer's own code. A fit with \verb{sigma ~} or \verb{quantile ~}
-terms is proved a local maximum only, keeps a nonzero code, and warns
-(class \code{frmtmb_ald_local}). For a quantile regression, fix the
-quantile: \code{bf(y ~ x, quantile = 0.5)}.
+highest, also in a box on \code{sigma} (\code{set_prior(lb =, ub =)}). With an
+estimated constant \code{quantile}, \code{frm()} searches the quantile by
+branch and bound and moves to the highest maximum; a box on the
+quantile limits the search to the box. With a scale model of one
+term on the log link (\code{sigma ~ z}), with a fixed or an estimated
+constant \code{quantile}, \code{frm()} searches the slope of \code{z} the same way:
+on 40 simulated data sets of 200 rows with an estimated quantile, the
+first maximum reached was below the highest on 18, by up to 0.67, and
+the search took up to 1.2 s (6 to 7 s at 5000 rows; a work cap,
+\code{options(frmtmb.ald_scale_work = )}, stops it). Those fits get code 0 and no
+convergence warning, also where a bound holds a parameter (the
+highest maximum inside the box), and \code{fit$opt$ald_cert} keeps the
+optimizer's own code. Several \code{asym_laplace()} responses that share
+no parameter are searched one by one. A fit with a \verb{quantile ~}
+model, a scale model with more terms or another link, or a bound on
+\code{sigma} with a searched quantile or slope, is proved a local maximum
+only, keeps a nonzero code, and warns (class \code{frmtmb_ald_local}). For
+a quantile regression, fix the quantile: \code{bf(y ~ x, quantile = 0.5)}.
 }
 
 \section{Degrees of freedom that run off}{

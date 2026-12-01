@@ -4884,6 +4884,59 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-11-22
+
+### From lane aldglobal
+
+- **MEDIUM. asym_laplace() with `quantile ~ z` has several local maxima
+  and no global search.** The rest of the HIGH item of the 0.84.0
+  release. On `dev/aldglobal-multistart.R lane E 1:40` 17 of 40 fits
+  are below a 27-start multi-start maximum, by up to 1.885 (seed 18),
+  every one warned `frmtmb_ald_local` with code 1. A bound inside a
+  bounded box of the quantile's coefficients exists (S concave in the
+  vector of quantiles, linear sandwiches of each `plogis()`, the log
+  term below its tangent plane), but the domain is unbounded and the
+  profile tends to finite limits along whole families of directions
+  (d0 to -Inf with d1 held, and the step limits of large d1); no
+  bound uniform over them was found (`dev/aldglobal-findings.md`,
+  "quantile ~ z: why no search").
+- **MEDIUM. The scale-model search of asym_laplace() is slow at large n
+  and in the bootstrap.** `dev/aldglobal-cost.R` (fix round 1): 6.0 to
+  6.9 s at 5000 rows with an estimated quantile (2,208 to 2,543 linear
+  programs), 0.14 to 0.19 s before the search; at 20000 rows it reaches
+  its work cap after 38 s and stays local
+  (`dev/reviews/aldglobal-review-cap.R`). The search runs in every
+  refit, so `frm_bootstrap()` of a 1000-row fit took 21.7 s for 20
+  replicates against 1 s before (`dev/reviews/aldglobal-review-elf.R`
+  part 3). Quantiles proved more than 1 log-likelihood below the best
+  already stop early; an exact close of the optimal basis's cell, or a
+  replicate proof warm from the original fit's bracket, would cut more.
+- **LOW. asym_laplace() with a bound on sigma and an estimated quantile
+  or a scale model stays local.** The searches profile sigma freely
+  (`exp(c) = S / W`); a box on it changes the profile to the clamped
+  sigma, whose bound in the quantile has no closed form here
+  (`dev/aldglobal-bound.R`: code 1, `frmtmb_ald_local`, at the
+  constrained local maximum).
+- **LOW. The quantile_elf() sawtooth check misses some stops.**
+  `dev/aldglobal-elfcount2.R lane` (fix round 1): 3 of 50 at smoothing
+  0.1, 1 of 50 at 0.25 and 1 of 50 at 0.5 still stop at code 0 with no
+  warning below a higher point of a re-optimized profile (offsets -3 to
+  8 and -1.25 to 1.25). The check reads the held line from -1 to 1 and
+  re-optimizes at -1, -0.5, 0.5 and 1 only where that line has a
+  valley, which kept its cost to 0.15 to 2.1 times the fit (it was 10
+  to 40 times). Even its highest point is not the integrated
+  likelihood's (0.74 log sd apart at smoothing 0.1,
+  `dev/aldglobal-elfre.R`); the fix is quadrature, not a search.
+- **LOW. The scale search's highest point can be one no fit in
+  doubles reaches.** `dev/reviews/aldglobal-short-heavy3.R`: on heavyE
+  seed 3 of `dev/reviews/aldglobal-review-scale.R` (z ~ t with 1.5 df)
+  the search's point, 0.291 above the fit, puts sigma near 3e-17 on its
+  two basis rows, below the rounding of their residuals, so it is real
+  in exact arithmetic only; the fit stays at its proved local maximum,
+  code 1, and the warning says so. (tinyE seed 3, filed with it in fix
+  round 1, has no maximum: its profile rises toward quantile 1, and the
+  fit now says that.)
+
 ## Filed at the 0.84.0 release (2026-11-16)
 
 ### From lane sparsese
@@ -5125,6 +5178,7 @@ Record: `dev/alapse-findings.md`.
   multi-start maximum, `dev/alapse-fixsig.R`) no global proof exists;
   those fits warn (class `frmtmb_ald_local`) and keep a nonzero code.
   A global search over a scale or quantile model is open.
+  CLOSED in the round of 2026-11-22 (lane aldglobal): sigma ~ z (one log-linear term), fixed or estimated quantile, searched; 0 of 160 short; quantile ~ z refiled.
 - **MEDIUM. quadrature = TRUE breaks down on asym_laplace() with a
   random effect in mu; the cause given here is inferred, not
   measured.** TMBad's marginal_gk transform freezes a width per effect
@@ -5164,17 +5218,20 @@ Record: `dev/alapse-findings.md`.
   checks there. (The fix round refuses the profile for the parameters
   whose Hessian standard error is refused by name; the warning stays
   for every other fit it reaches.)
+  CLOSED in the round of 2026-11-22 (lane aldglobal): location refused on RE fits too; TMB warnings held and said once (frmtmb_ald_profile).
 - **LOW. The generic "flat" words name asym_laplace()'s location on a
   fit with a random effect outside mu.** `sigma ~ (1 | gg)` (review
   `alapse-review-readers.R`, `readers-lane.txt`): `(Intercept)` and `x`
   are lost as "flat", "the data do not determine them", where the
   location's Hessian is 0 by the kink, not by the data. Outside the user
   decision (fits without random effects); words to change.
+  CLOSED in the round of 2026-11-22 (lane aldglobal): the location lost as flat is said to be flat by the kinks (se_lost_clauses() "kinkre").
 - **LOW. One exact row above every censoring point gives an unbounded
   asym_laplace() likelihood, and the refusal names the kink.** Review
   `alapse-review-cens.R`: logLik +1.54, log sigma -238, convergence
   warnings beside "no Hessian standard error, by design"; the reason is
   that no maximum exists (sigma to 0 at that row). Edge case.
+  CLOSED in the round of 2026-11-22 (lane aldglobal): ald_cens_unbounded() names the missing maximum (frmtmb_separation) by construction.
 - **LOW. Two asym_laplace() responses that share no parameter get the
   local warning.** The short review of the fix round
   (`dev/reviews/alapse-short.md`, finding 3): the joint logLik equals
@@ -5184,6 +5241,7 @@ Record: `dev/alapse-findings.md`.
   responses share no parameter (no shared block, no rescor); applying
   it per response is open. The warning's advice now says to fit each
   response alone.
+  CLOSED in the round of 2026-11-22 (lane aldglobal): responses with disjoint parameters are searched one by one; global, code 0.
 ### From lane nlband
 
 - **HIGH. A pole inside dense data is not reached, and the fit stops
@@ -5393,6 +5451,7 @@ Record: `dev/squant-findings.md`.
   there reached -142.0713 and -142.8796 against the fits' -143.8349 and
   -146.2993. Documented in `?quantile_elf` ("Group-level terms":
   smoothing 1 and quadrature); no check flags it.
+  CLOSED in the round of 2026-11-22 (lane aldglobal): cause measured (the Laplace approximation itself); frmtmb_laplace_sawtooth warns, silent short 10, 3, 1 to 3, 1, 1 of 50 (code 1 when warned); rest refiled.
 - **MEDIUM (pre-existing; owner: OSA residuals).
   `residuals(type = "osa")` errors on a right-censored fit.** On
   `y | cens(ci) ~ x`, 300 rows right censored at 3.5 (seed 601,
@@ -5708,6 +5767,7 @@ Record: `dev/drawdir-findings.md`.
   program finish at the bound value and warn `frmtmb_ald_local` with the
   bound advice (dev/reviews/2026-11-18-rel084.md, F4 b;
   dev/reviews/rel084-review-alapse.R, rel084-review-alapse2.R).
+  CLOSED in the round of 2026-11-22 (lane aldglobal): a held bound is read at the bound (one-sided gradient checked); quantile box global inside it, sigma box local with frmtmb_ald_local.
 
 ## Filed at the 0.83.0 release (2026-11-13)
 

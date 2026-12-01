@@ -633,6 +633,18 @@ confint.frmtmb_fit <- function(object, parm = NULL, level = 0.95,
              ald_se_why(object, length(kink) == 1L), call. = FALSE,
              class = "frmtmb_ald_no_se")
   }
+  # the location of an asym_laplace() response on a fit the refusal by
+  # name does not reach (a random effect): the same working likelihood,
+  # whose kinks the profile's inner fits also stop on (backlog item 5159)
+  kn <- ald_kink_names(object)
+  kink <- intersect(outer_par_names(object)[idx], names(kn))
+  if (length(kink)) {
+    frm_stop("confint(method = '", method, "') has no interval for the ",
+             "location coefficients ",
+             paste(kink, collapse = ", "), ": ",
+             ald_profile_why(unique(kn[kink])), call. = FALSE,
+             class = "frmtmb_ald_no_se")
+  }
   ci <- matrix(NA_real_, length(idx), 3,
                dimnames = list(nm[idx], c("lwr", "upr", "est")))
   # An importance-corrected fit profiles its own tape, whose proposal is
@@ -641,20 +653,51 @@ confint.frmtmb_fit <- function(object, parm = NULL, level = 0.95,
   # sizes the fit reports describe the anchor only. Rebuilt once for
   # the whole call, then read at each bound.
   prop <- if (!is.null(object$importance)) imp_fit_proposal(object)
+  # TMB's own warnings from a profile whose inner fits meet those kinks,
+  # held and said once with their cause; a profile too broken to read an
+  # interval from (approx() with fewer than two points, as under OpenBLAS
+  # 0.3.26 on the 5159 data) gives NA ends, said the same way
+  said <- new.env(parent = emptyenv())
+  said$m <- character(0)
+  kink_catch <- function(expr, p) {
+    if (!length(kn)) return(expr)
+    tryCatch(withCallingHandlers(expr, warning = function(w) {
+      m <- conditionMessage(w)
+      if (grepl("collapsing to unique 'x' values|NA/NaN function evaluation",
+                m)) {
+        said$m <- c(said$m, stats::setNames(m, p))
+        invokeRestart("muffleWarning")
+      }
+    }), error = function(e) {
+      m <- conditionMessage(e)
+      if (!grepl("need at least two non-NA values to interpolate", m,
+                 fixed = TRUE)) {
+        frm_stop(e)
+      }
+      said$m <- c(said$m, stats::setNames(m, p))
+      c(NA_real_, NA_real_)
+    })
+  }
   for (k in seq_along(idx)) {
     i <- idx[k]
     if (method == "profile") {
-      pr <- profile_run(object, i, TMB::tmbprofile, trace = FALSE, ...)
-      ci[k, 1:2] <- unname(stats::confint(pr, level = level))
+      ci[k, 1:2] <- kink_catch({
+        pr <- profile_run(object, i, TMB::tmbprofile, trace = FALSE, ...)
+        unname(stats::confint(pr, level = level))
+      }, nm[i])
     } else {
-      r <- profile_run(object, i, TMB::tmbroot,
-                       target = 0.5 * stats::qchisq(level, df = 1), ...)
-      ci[k, 1:2] <- unname(r)
+      ci[k, 1:2] <- kink_catch(unname(profile_run(
+        object, i, TMB::tmbroot,
+        target = 0.5 * stats::qchisq(level, df = 1), ...)), nm[i])
     }
     ci[k, 3] <- est[i]
     if (!is.null(prop)) {
       imp_profile_ess_warn(object, prop, nm[i], i, ci[k, 1:2])
     }
+  }
+  if (length(said$m)) {
+    frm_warning(ald_profile_kink_message(kn, said$m), call. = FALSE,
+                class = "frmtmb_ald_profile")
   }
   ci
 }
@@ -1826,7 +1869,10 @@ diagnose <- function(fit, quiet = FALSE) {
         cat("  The stop is the exact quantile regression solution at the ",
             "fitted scale and quantile, ",
             if (isTRUE(fit$opt$ald_cert$global)) {
-              "the highest maximum of the likelihood"
+              paste0("the highest maximum of the likelihood",
+                     if (isTRUE(fit$opt$ald_cert$bound)) {
+                       " inside the bounds"
+                     })
             } else "a local maximum of the likelihood",
             "; the gradient there is a one-sided derivative at the kinks ",
             "of the asymmetric Laplace, not a distance from the maximum\n",

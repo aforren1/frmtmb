@@ -4155,6 +4155,11 @@ se_lost_clauses <- function(fit, lost) {
   # at its limit, does not describe: sdgp is neither
   bkind <- if (is.environment(fit$cache)) fit$cache$se_boundary_kind
   lost[lost == "boundary" & bkind[names(lost)] %in% "gpwhite"] <- "gpwhite"
+  # asym_laplace()'s location, lost as flat where the refusal by name does
+  # not reach (a random effect outside mu): its curvature is 0 by the
+  # kinks, not because the data do not determine it (backlog item 5167)
+  kn <- tryCatch(ald_kink_names(fit), error = keep_missing(character(0)))
+  lost[lost == "flat" & names(lost) %in% names(kn)] <- "kinkre"
   # coefficients that ran off only in combination say so
   together <- function(n) {
     if (any(li$joint[n] %in% TRUE)) " together" else ""
@@ -4271,6 +4276,14 @@ se_lost_clauses <- function(fit, lost) {
                       "log density with a kink in a parameter, such as ",
                       "asym_laplace()'s in its location, has no curvature ",
                       "along it)"),
+      kinkre = paste0("the ", paste(unique(kn[n]), collapse = " and "),
+                      " log density is linear in mu on each side of its ",
+                      "mode, so the likelihood's curvature along ", it,
+                      " is 0 by its kinks, not because the data do not ",
+                      "determine ", it, ", and the Hessian carries no ",
+                      "information about ", if (one) "its" else "their",
+                      " uncertainty. For intervals use ",
+                      paste(ald_se_routes, collapse = "; or ")),
       kink = ald_se_why(fit, one))
   }
   out <- character(0)
@@ -4278,6 +4291,7 @@ se_lost_clauses <- function(fit, lost) {
               "limit_sepother", "limit_undefined", "boundary", "gpwhite",
               "separation", "short", "flat", "illcond", "concave",
               "shortcor",
+              "kinkre",
               "nonfinite", "nocurv", ald_se_reason)) {
     n <- names(lost)[lost == r]
     if (!length(n)) next
