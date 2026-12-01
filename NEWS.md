@@ -1,3 +1,28 @@
+# frmtmb (development version)
+
+## Curve inference
+
+* gratia 0.12.1 changed `confint(type = "simultaneous")` on an mgcv
+  fit. For a smooth with a centering constraint it now draws the
+  deviation of the smooth plus the uncertainty in the overall mean, with
+  every other column of the smooth's own linear predictor held at its
+  column mean, and divides each draw by the standard error of that same
+  quantity. A smooth without a centering constraint, such as
+  `s(x, by = w)` with a numeric `w`, gets no mean term, and gratia then
+  draws the smooth alone. On a fit of an intercept and one centered
+  smooth, gratia's curve is the whole linear predictor, which is the
+  curve `frm_curve()` reports, and the two simultaneous critical values
+  agree to inside their Monte Carlo error. With other terms they can
+  differ: `frm_curve()` holds those terms at the values in `newdata`,
+  and for a factor no `newdata` gives gratia's column means. For a
+  smooth without a centering constraint on a fit with an intercept they
+  differ, because `frm_curve()` keeps the intercept.
+  gratia 0.11.2 and earlier divided the deviation of the smooth alone
+  by the standard error of the curve with the mean term; on the test
+  fit its critical value was about 7 percent smaller. `frm_curve()` does
+  not change. The test of the max-deviation simulation needs gratia
+  0.12.1 or later, which is now the floor in Suggests.
+
 # frmtmb 0.84.0
 
 ## New family

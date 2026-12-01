@@ -5,7 +5,8 @@
 # coefficients, so its standard error is an ordinary delta method once
 # the derivative of the design is in hand. frm_curve_deriv() takes that
 # derivative by central differences of the design rows, which is what
-# gratia does, but not with gratia's step size: a fixed eps = 1e-7 is
+# gratia does, but not with the fixed eps = 1e-7 that was gratia's
+# default up to 0.11.2 (0.12.1 scales its step too). That step is
 # fine at order one and catastrophic at order two, because the second
 # difference divides by eps^2 and turns floating-point cancellation into
 # the dominant error. Measured against the exact derivative of

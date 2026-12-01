@@ -52,7 +52,7 @@ Suggests:
     GLMMadaptive,
     ggplot2,
     glmmTMB,
-    gratia,
+    gratia (>= 0.12.1),
     insight,
     knitr,
     lme4,
