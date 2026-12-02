@@ -1,3 +1,70 @@
+# frmtmb (development version)
+
+## Predictions
+
+* BREAKING: Where every direction that fires `predict()`'s
+  per-direction draw check belongs to a variance component, the draws
+  are now narrowed on the steep side of that direction, and no longer
+  kept as the normal law's with a warning. A random-slope model whose
+  slope variance and correlation are weakly identified together fires
+  there. The normal law's 98% interval for a new level was 1.21 to 1.68
+  times a brms 2.23.0 posterior's (default priors) on four such fits,
+  and 1.44 times on a fifth. Along the direction with the largest
+  excess (the parameter moved by its standard deviations, the
+  parameters correlated with it by their regression on it), a draw now
+  goes no further than where the log-likelihood falls as the normal law
+  says it does, as the side law narrows a steep side of one parameter;
+  the other side and the rest of each draw keep the normal law. The
+  other firing directions are then read under that narrowed law, and a
+  direction it already mends is left as it is. A message of class
+  `frmtmb_draw_narrowed` says so, once per fit. On those five fits the 98%
+  width is now 0.97 to 1.06 times brms's, and the 90% width 0.95 to
+  1.00 times (it was 1.02 to 1.11); the in-sample predictive means
+  moved by less than 2% on all but one random-slope poisson fit (10%).
+  Reweighting, which these fits do not get, had made the 90% width 0.89
+  of brms's. The warning of class `frmtmb_draw_wide_tail` is given only
+  where the side is too near the threshold to be narrowed.
+
+* BREAKING: Where `predict()` reweights its draws, the log-likelihood
+  is now evaluated once per fit, at each of a pool of 4000 draws from a
+  random number stream of their own, and each call weights the pool's
+  proposals and resamples its draws from them. Before, every call
+  evaluated the log-likelihood at each of its draws: 1000 draws cost
+  33.9 s on a poisson GLMM with 2000 levels and 99.8 s on a
+  zero-inflated negative binomial GLMM with 300. The first call now
+  costs 4000 evaluations (116 s on that GLMM), and a later call none.
+  A call for more draws than the pool holds adds proposals to it, so it
+  reads as many proposals as 0.84.0 drew for it. A call of n draws
+  weights and resamples the pool's first max(4000, n) proposals, so its
+  draws depend on the fit, its arguments and the seed, not on calls
+  made before it. Calls with different seeds resample the same
+  proposals, as brms's calls read one set of posterior draws. The
+  Pareto k that decides between the message and the warning is read
+  once, on the pool's first 4000 proposals, so it no longer depends on
+  `ndraws`. The message needs k at most 0.5, a margin below loo's 0.7:
+  over 8 pool seeds k moved by a standard deviation of 0.08 to 0.14 at
+  4000 proposals (0.15 to 0.22 at 1000). The margin is a heuristic, not
+  a proof: against 16000 proposals of another seed the pool's k
+  differed by more than 0.2 on 17 of 56 reweighted fits, and the
+  message does not show that the weights are reliable. The message and
+  the warning give the effective sample size.
+
+* `predict()` refuses a grouping level that `allow_new_levels = FALSE`
+  does not allow before it reads the draw law. Before, a fit whose
+  draw check fired gave that check's warning first and then the
+  refusal.
+
+* Where both a variance component's direction and another direction
+  fire the per-direction draw check, the draws are reweighted because
+  of the other one, and the message and the warning now name it. Before,
+  they named the direction with the largest excess, which could be the
+  variance component's.
+
+* The per-direction draw check reads its directions in blocks of at
+  most 32 MB of deviates, and forms each direction's product with the
+  factor of the covariance once. At 5000 parameters all directions at
+  once held 400 MB.
+
 # frmtmb 0.85.0
 
 ## Methods

@@ -4884,6 +4884,69 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-11-30
+
+### From lane drawlaw
+
+Record: `dev/drawlaw-findings.md`.
+
+- **LOW. The direction law cuts prsp:10's steep side to 3% of the
+  law's reach.** On the review's poisson random-slope fit prsp:10 the
+  firing direction falls by 6.4 at half a standard deviation where the
+  normal law says 0.125, so `draw_dir_law()` narrows that side almost
+  to the estimate, and the in-sample MAE of the predictive mean goes
+  from 0.566 to 0.623 against brms 2.23.0's 0.526 (the reweighting of
+  0.84.0's first build gave 0.918). A normal law that misreads the
+  likelihood that close to the estimate is a Hessian or Laplace
+  question, not a tail one; not read further (`dev/drawlaw-fires.R`,
+  log `dev/drawlaw-out/fires-lane.txt`).
+- **LOW. The first call that reweights costs 4000 objective
+  evaluations.** The pool of `draw_pool_n` = 4000 proposals, which
+  keeps the Pareto k's verdict from following one seed (sd 0.08 to 0.14
+  over pool seeds at 4000, 0.15 to 0.22 at 1000), is paid on the first
+  reweighted call whatever `ndraws` is: on a poisson GLMM with 2000
+  levels that is about 4 times 0.84.0's 33.9 s for a default call, once
+  per fit, after which calls evaluate nothing. Reweighting fired on no
+  GLMM with many levels in the lanes' corpora.
+- **LOW. The pool's k margin is a heuristic, not a proof.** The message
+  needs the pool's k at most 0.5 (`draw_pool_k_margin` 0.2 below 0.7),
+  set on the spread of 8 pool seeds of five fits. Against a k of 16000
+  proposals from another seed, the 4000-proposal k differed by more
+  than 0.2 on 17 of 56 reweighted fits (zinb seeds 1 to 20 and three
+  mixture designs), and mixture_poisson:boundary:20 read 0.467 against
+  0.887 and gets the message; mixture_cumulative:interior:19 read 0.686
+  against 0.964 and warns only because of the margin
+  (`dev/reviews/drawlaw-rv-fr1k.R`, the short review of 2026-11-30). 55
+  of the 56 warn either way (backlog 6494).
+- **LOW. The direction law depends on the order of its ends.** The
+  ends are read in order of their excess, and two near-equal excesses
+  decide it: reversing the order changes the new level's 98% width by
+  -12% on S0.1:16 (excess 29.03 against 25.68), +7% on S0.1:24 and
+  slpw:18, -1% and -2% on slpw:14 and slp10:10. No rounding swaps the
+  order (gaps of 0.9 or more), but across neighboring data sets the
+  width steps where two excesses cross, as `draw_edge_blend()` was built
+  to stop for one side (backlog 4932). A blend of the two orders by
+  their gap is one route (`dev/reviews/drawlaw-rv-order.R`).
+- **LOW. On the sleepstudy-like fires the narrowed new level covers
+  below nominal.** Over slpw seeds 21 to 60, the five fires cover 0.871
+  at 90% and 0.974 at 98% under the known-parameter law, against the
+  normal law's 0.904 and 0.985 (down to 0.848 and 0.972 on slpw:56);
+  every other design stays at or above nominal on its fires
+  (`dev/reviews/drawlaw-rv-cov.R`). brms 2.23.0 itself covers 0.84 to
+  0.95 at 90% on this lane's slpw fires.
+- **LOW. On poisson and binomial(10) random-slope fires the narrowed 90%
+  width is 0.83 to 0.86 of brms's.** On 4 of 5 GLMM fires
+  (`dev/reviews/drawlaw-rv-brms.R`, widths of counts, so coarse) where
+  the gaussian fires were 0.94 to 1.03; brms's prior widens these fits
+  and the direction law follows the likelihood. Known-law coverage on
+  those designs' fires is 0.928/0.992 (poisson) and 0.949/0.999
+  (binomial(10)), only pslope:23 below nominal (0.851/0.956).
+- **LOW. The per-direction reading's time is not capped.** It still
+  costs 2p objective evaluations once per fit (p 3001: 19.7 s on a
+  gaussian GLM; an inner solve each on a fit with random effects). Its
+  memory is now bounded (blocks of 32 MB); a cap on p would drop the
+  reading where dilution is worst. The remainder of backlog 5457.
+
 ## Filed at the 0.85.0 release (2026-11-30)
 
 ### From lane cumse
@@ -6139,6 +6202,7 @@ Record: `dev/drawdir-findings.md`.
   and 8 at 20000 (slpw:12 k 0.56 at 200, 0.80 at 20000;
   `dev/reviews/2026-11-17-drawdir.md` section 6). The same holds on the
   summed check's path since 0.83.0.
+  CLOSED in the round of 2026-11-30 (lane drawlaw): the Pareto k is read once, on the first 4000 proposals of the pool (draw_pool()), so ndraws does not move it; over pool seeds its sd is 0.08 to 0.14; the random-slope fires are narrowed, not reweighted (dev/drawlaw-findings.md section 3)
 - **LOW. The deviates' product is formed twice at large p.**
   `draw_check_dirs()` forms `crossprod(L, Z)` (through
   `draw_edge_apply()` or directly) and `draw_logratio()` forms it again
@@ -6146,6 +6210,7 @@ Record: `dev/drawdir-findings.md`.
   1.80 s (`qr.qty` 0.37 s, `qr` 0.13 s; the review's
   `dev/reviews/drawdir-review-cost.R`). Passing the product in would
   halve the largest part.
+  CLOSED in the round of 2026-11-30 (lane drawlaw): the product is formed once for both sides of each direction, and the QR is gone (an identity); p 1001 2.95 s to 0.63 s, p 2001 38.07 s to 7.82 s (dev/drawlaw-findings.md section 3)
 - **MEDIUM. A variance component's too-wide far tail is said, not
   mended.** Where only variance components' directions fire the
   per-direction reading, predict() now warns and keeps the normal
@@ -6165,6 +6230,7 @@ Record: `dev/drawdir-findings.md`.
   check the new-level 90% and 98% widths against the posterior on the
   review's fits (`dev/reviews/drawdir-review-fires.txt`,
   `dev/reviews/drawdir-review-mcmc.txt`, `dev/drawdir-fires12.txt`).
+  CLOSED in the round of 2026-11-30 (lane drawlaw): option (c) built, each firing direction's steep side narrowed in turn (draw_dir_law()); 98% width 1.21-1.68 to 0.97-1.06 of brms 2.23.0's on the S fits, 90% 0.95-1.00 (dev/drawlaw-findings.md section 1)
 - **LOW. On a mixed fire the message names the wrong direction.** Where
   both a variance component's direction and another one fire, the
   draws are reweighted (the other one decides), but the message and
@@ -6175,6 +6241,7 @@ Record: `dev/drawdir-findings.md`.
   says a variance component's fire is not reweighted
   (`dev/reviews/drawdir-short.md` section 2). Name the largest
   non-variance direction when the draws are reweighted.
+  CLOSED in the round of 2026-11-30 (lane drawlaw): the message names the largest direction that is not a variance component's where the draws are reweighted (dev/drawlaw-findings.md section 4)
 - **LOW. A direction non-finite at 1, 0.75 and 0.5 of its distance is
   left unread.** `draw_check_dirs()` reads a non-finite end again at
   `draw_dir_back` and leaves the direction unread if none is finite. A
@@ -6190,6 +6257,7 @@ Record: `dev/drawdir-findings.md`.
   in grouping factor `g`" (`tests/testthat/test-gr-by.R`, the refusal
   test). The draw law is read before new data are routed (0.83.0's
   order); routing first would refuse without the warning.
+  CLOSED in the round of 2026-11-30 (lane drawlaw): new data are routed at the estimates before the draw law is read (predict_route_check()); test-gr-by.R asserts no warning (dev/drawlaw-findings.md section 4)
 ### From lane ordstarts
 
 - **MEDIUM. The jittered starts of an ordinal mixture rank a point as
@@ -7168,6 +7236,7 @@ Record: `dev/predraw2-findings.md`.
   calls. The check itself adds 20 evaluations once per fit: 0.59 s and
   2.05 s on those fits, beside the side law's 3.73 s and 1.47 s
   (backlog 4924, still open).
+  CLOSED in the round of 2026-11-30 (lane drawlaw): the log-likelihood is evaluated once per fit, at a pool of 4000 proposals that grows with ndraws, and each call weights the prefix it reads; a later call evaluates nothing (33.7 s to 7.7 s on the item's GLMM, the rest simulation) (dev/drawlaw-findings.md section 3)
 - **LOW. The reweighted draws of a weakly identified mixture mostly
   have Pareto k above 0.7.** 40 of the 44 fired fits of three mixture
   designs (40 seeds each): the warning is the usual outcome there. A
