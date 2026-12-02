@@ -4923,12 +4923,12 @@ ord_cumulative_logpmf <- function(y, eta, tau, lk, disc = 1, cs = NULL,
 #' `log(F(a) - F(b))` for an interior category, `a` and `b` its two
 #' thresholds read on the log-odds scale of the link (`a >= b`).
 #'
-#' With `gap_floor`, the gap `a - b` is held at `1e-300` or above. In an
-#' ordinal mixture one component can stop using a category, and its
-#' threshold increment then runs to 0 until the two thresholds are the
-#' same double: `log(0)` with an infinite derivative, which reaches the
-#' mixture's gradient as NaN through a component weight of 0 and stops
-#' the optimizer ("NA/NaN gradient evaluation"; measured on
+#' With `gap_floor`, the gap `a - b` is held at `ord_gap_lo` or above.
+#' In an ordinal mixture one component can stop using a category, and
+#' its threshold increment then runs to 0 until the two thresholds are
+#' the same double: `log(0)` with an infinite derivative, which reaches
+#' the mixture's gradient as NaN through a component weight of 0 and
+#' stops the optimizer ("NA/NaN gradient evaluation"; measured on
 #' dev/ordmix-dbg4.R, seed 20261011, with the thresholds 25.76 and
 #' 25.76 + exp(-32.85)). It binds only where the two thresholds are the
 #' same double: on 100000 random pairs (gaps 1e-12 to 50) its value is
@@ -4951,10 +4951,25 @@ ord_log_interior <- function(a, b, gap_floor = FALSE) {
     return(RTMB::logspace_sub(-b, -a) + log_inv_logit(a) + log_inv_logit(b))
   }
   z <- b - a
-  cap <- -1e-300
+  cap <- -ord_gap_lo
   z <- 0.5 * (z + cap - abs(cap - z))
   -b + RTMB::logspace_sub(0 * z, z) + log_inv_logit(a) + log_inv_logit(b)
 }
+
+#' The floor of `ord_log_interior()` and `ord_gap_floor()`. Where it
+#' binds, the floored value has a zero derivative, but the log's own
+#' derivatives at the floor still enter the products of the tape, and
+#' the `k`-th is about `lo^-k`. At 1e-300 the second is infinite, so
+#' the Hessian (the exact one without random effects) and the Laplace
+#' gradient, which takes third derivatives, were NaN wherever two
+#' thresholds of a component were the same double: 7 of 320 fits with
+#' random effects stopped with "NA/NaN gradient evaluation"
+#' (dev/ordmix-r86-nan.R, -nan3.R). At 1e-60 the fourth is 6e240. The
+#' floor holds the gap's factor of the category's probability, so it
+#' binds only at a tie, as before.
+#'
+#' @noRd
+ord_gap_lo <- 1e-60
 
 #' Zero, with a zero derivative, where `g > 0`; NaN where `g = 0`; and
 #' `-Inf` where `g < 0`, which only ever meets a log-density that is
@@ -4976,14 +4991,14 @@ ord_touch_nan <- function(g) {
   log(g + abs(g)) - log(2 * abs(g))
 }
 
-#' A category probability held at `1e-300` or above when `on`: the
+#' A category probability held at `ord_gap_lo` or above when `on`: the
 #' plain-difference form of `ord_log_interior()`, for a link with no
 #' log-odds form (the cauchit).
 #'
 #' @noRd
 ord_gap_floor <- function(p, on) {
   if (!on || ord_gap_exact(p)) return(p)
-  lo <- 1e-300
+  lo <- ord_gap_lo
   lo + 0.5 * ((p - lo) + abs(p - lo))
 }
 
@@ -4991,7 +5006,8 @@ ord_gap_floor <- function(p, on) {
 #' left off for an exact reader: on plain doubles when
 #' `row_lpdf(exact = TRUE)` asks (`exact_support()`), so `log_lik()` of
 #' draws reads `-Inf` at tied thresholds where the floor gave about
-#' -690.8. The objective and every other evaluation keep the floor.
+#' -690.8 (`log(1e-300)`, the floor through 0.84.0; `log(ord_gap_lo)`
+#' now). The objective and every other evaluation keep the floor.
 #'
 #' @noRd
 ord_gap_exact <- function(...) {
@@ -6173,11 +6189,12 @@ mixture_mu_start <- function(y, aterms, p, bounded) {
 #' more components, and hold the components with priors on `class =
 #' "Intercept"` and `class = "b"` with `dpar = "mu<k>"`, as a brms fit
 #' does; or use fewer components. An ordinal mixture holds each
-#' interior category's probability at `exp(-692)` or above, so that a
-#' component which stops using a category does not stop the optimizer
-#' with an undefined gradient. This floor binds only where two
-#' thresholds of a component are the same double, and the fit warns
-#' when it ends there.
+#' interior category's probability above 0 (at about 1e-60 times the
+#' latent density at its thresholds), so that a component which stops
+#' using a category does not stop the optimizer with an undefined
+#' gradient, or a fit with random effects with an undefined Laplace
+#' gradient. This floor binds only where two thresholds of a component
+#' are the same double, and the fit warns when it ends there.
 #'
 #' With `groups = ~g` the mixture moves to the group level (latent
 #' classes): every observation of a group shares one class draw, and
@@ -7236,7 +7253,8 @@ mixture_ord_n_held <- function(fit, held) {
 #' - Two of its ordered thresholds are the same double up to rounding (8
 #'   ulps), where the category between them has no probability; at the
 #'   same double the gap floor of `ord_log_interior()` holds it at about
-#'   `exp(-692)`. Through 0.82.0 the test was exact equality, so a point
+#'   `ord_gap_lo` times the latent density. Through 0.82.0 the test was
+#'   exact equality, so a point
 #'   warned and its twin 1e-15 apart, of the same likelihood, did not.
 #' - A threshold the data place has a standard error above
 #'   `mixture_ord_se_cut` on the latent scale (`mixture_ord_thres_se()`):
@@ -7269,20 +7287,38 @@ mixture_ord_n_held <- function(fit, held) {
 #' about 38 are the probit's own underflow (dev/test-backlog.md), not a
 #' degenerate component, and do not warn.
 #'
+#' A fit whose standard-error check waits (`se_check_at_fit()`) has no
+#' covariance at the fit, so the threshold test cannot run there. The
+#' check then runs again at the first standard-error use
+#' (`fit_end_defer()`), on the components it passed, with `only`
+#' naming them. Before that, 1 of 4 such fits of dev/ordstarts-run.R
+#' stayed silent at a threshold standard error of 4490, and `summary()`
+#' said nothing (cum_sratio, `(1 | g)`, n = 300, seed 38;
+#' dev/ordmix-r86-defer.R).
+#'
 #' @noRd
-mixture_ord_degenerate_check <- function(fit, resp) {
+mixture_ord_degenerate_check <- function(fit, resp, only = NULL) {
   dg <- mixture_ord_degeneracy(fit, resp)
   step <- (dg$sharpen > -0.1) %in% TRUE
   runoff <- (dg$near > 50) %in% TRUE
   # a threshold on a flat direction short of the near > 50 cut (backlog
-  # 5207: -39.8 at near 33, standard error 1.75e7, no warning)
-  se <- mixture_ord_thres_se(fit, resp)
+  # 5207: -39.8 at near 33, standard error 1.75e7, no warning). Under
+  # check_se = "stop" the check builds the covariance next anyway
+  se <- mixture_ord_thres_se(fit, resp,
+                             force = identical(fit$control$check_se, "stop"))
   unplaced <- !runoff & (se > mixture_ord_se_cut) %in% TRUE
   # a threshold the standard-error check lost: its covariance entries are
   # not a standard error, so no number is quoted (review F3)
   nose <- attr(se, "lost") %in% TRUE
   shut <- (dg$closed < 1e-8) %in% TRUE
   bad <- step | runoff | unplaced | dg$collapsed %in% TRUE | shut
+  if (!is.null(only)) {
+    # the deferred run: what the fit-end run said stays said
+    bad <- bad & dg$component %in% only
+  } else if (all(is.na(se)) && any(!bad) && fit_se_waits(fit)) {
+    fit_end_defer(fit, mixture_ord_degenerate_check, resp,
+                  only = dg$component[!bad])
+  }
   if (!any(bad)) return(invisible(NULL))
   fam <- fit$spec$responses[[resp]]$family
   what <- vapply(which(bad), function(i) {
@@ -7351,8 +7387,12 @@ mixture_ord_degenerate_check <- function(fit, resp) {
               "components", call. = FALSE,
               # a threshold this check names by its standard error leaves
               # the standard-error check's own list of lost parameters
-              # standing, which can name more (review F3)
-              class = if (any(unplaced)) "frmtmb_ord_unplaced")
+              # standing, which can name more (review F3); so does a
+              # component it passes whose threshold that check lost,
+              # which no warning named (backlog 5611)
+              class = if (any(unplaced) || any(nose & !bad)) {
+                "frmtmb_ord_unplaced"
+              })
   invisible(NULL)
 }
 

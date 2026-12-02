@@ -1,0 +1,9 @@
+frmtmb tests/testthat/test-ordinal-mixture.R
+frmtmb tests/testthat/test-mi-rows-read.R
+frmtmb tests/testthat/test-open-issues.R
+frmtmb tests/testthat/test-weights-constant.R
+frmtmb tests/testthat/test-weights-unbounded.R
+frmtmb tests/testthat/test-mixture-starts.R
+frmtmb tests/testthat/test-optrap.R
+frmtmb tests/testthat/test-optima.R
+frmtmb tests/testthat/test-se-check.R

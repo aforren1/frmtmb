@@ -4096,6 +4096,8 @@ se_deferred_report <- function(fit, sdr) {
   if (is.null(act) || se_muffled_inside()) return(invisible(NULL))
   fit$cache$se_deferred <- NULL
   se_report(fit, sdr$se_lost, act)
+  # a family check that reads the covariance waited with it
+  fit_end_deferred_checks(fit)
 }
 
 #' Is this call running inside a suppressWarnings() that frmtmb or one of
@@ -4125,7 +4127,8 @@ se_muffled_inside <- function() {
 #'
 #' @noRd
 se_flush_deferred <- function(fit) {
-  if (is.environment(fit$cache) && !is.null(fit$cache$se_deferred)) {
+  if (is.environment(fit$cache) && (!is.null(fit$cache$se_deferred) ||
+                                      !is.null(fit$cache$fit_end_deferred))) {
     tryCatch(sdr_of(fit), error = keep_missing(NULL))
   }
   invisible(NULL)

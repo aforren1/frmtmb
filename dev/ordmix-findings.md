@@ -1,3 +1,765 @@
+# Lane ordmix, round of 2026-11-30: ordinal mixtures, the silent ones first
+
+Base: 00c68f48 (frmtmb 0.84.0 plus tests and CI), branch `wt-r86-ordmix`,
+uncommitted. "Before" is `rellib-r23`; the lane library is
+`C:/Users/adf44/source/r/wt-ordmix-lib`. Brief:
+`round-briefs/r086-ordmix.md`. Scripts are `dev/ordmix-r86-*` (the
+`dev/ordmix-*` names without `r86` belong to the lane of the same name in
+the 0.68.0 round, whose record follows this one). Logs are in
+`dev/ordmix-r86-out/` (local); every number below is pasted from the log
+named beside it.
+
+STATUS: done on 0.85.0 (cdef52b7, moved by main). The record run on
+the moved build is below. Fix round 1's short check was SHIP
+(`dev/reviews/2026-11-30-ordmix-short.md`). Uncommitted.
+
+## Recheck on 0.85.0 (2026-12-01)
+
+- Code. 0.85.0 left every function this lane changed as it was at
+  00c68f48: `optimize_obj()`, `newton_polish()`, `run_optimizer()`,
+  `restart_result()`, `opt_coords()`, `mixture_ord_degenerate_check()`,
+  `mixture_ord_thres_se()`, `ord_log_interior()` and `fit_end_checks()`
+  are identical between 00c68f48 and cdef52b7 (bodies compared from
+  `git show`, carriage returns stripped). `se_deferred_report()`,
+  `se_flush_deferred()` and `sdr_of()` were not touched by 0.85.0
+  either; the merged files differ from cdef52b7 only by this lane's
+  hunks. No semantic interaction found:
+  - cumse's REML tier-3 widening reads the covariance, not the
+    optimizer's scale, and does not go through the deferred report;
+  - slopecenter's centered pre-fit is an frm() fit of its own, so its
+    objective carries its own weight scale, and its "gains more than 10
+    times the objective's noise" test compares unscaled objectives, as
+    `optimize_obj()` returns them;
+  - quadanchor's run-off changes the quadrature paths, whose objectives
+    carry no scale (as before; the Laplace warm start keeps it).
+  Nothing changed in the code.
+- NEWS. The lane's block sits above "# frmtmb 0.85.0", and no 0.85.0
+  bullet mentions weights, the optimizer's scale, ordinal mixtures or
+  the deferred standard-error report, so none duplicates or contradicts
+  it.
+- Build. Core roxygenised (the Rd content differs from cdef52b7 only in
+  `frmtmb_control.Rd` and `mixture.Rd`, this lane's) and core plus the
+  eight extensions installed from the worktree into wt-ordmix-lib
+  (`dev/ordmix-r86-install85.sh`, log `install85.log`, nine "DONE").
+
+## Record run on 0.85.0 (final85)
+
+`dev/ordmix-r86-final85.sh`, one detached driver, log
+`dev/ordmix-r86-out/final85.log` (2026-12-01 06:45:11 to 10:08:12,
+"ORDMIX-R86 FINAL85 DONE"). Every per-file and session `lib:` line names
+wt-ordmix-lib (frmtmb 0.85.0). Totals by awk over the RESULT lines:
+
+```text
+plain core, one file per process (f85-core.log, ran 358 of 358)
+frmtmb files 358 pass 28022 fail 0 err 0 skip 243 warn 0
+plain extensions (f85-ext.log, ran 200 of 200)
+frmtmb.coupling files 11 pass 551 fail 0 err 0 skip 5 warn 0
+frmtmb.eam files 33 pass 1855 fail 0 err 0 skip 5 warn 0
+frmtmb.latent files 13 pass 700 fail 0 err 0 skip 2 warn 0
+frmtmb.learn files 16 pass 474 fail 0 err 0 skip 13 warn 0
+frmtmb.ode files 11 pass 549 fail 0 err 0 skip 1 warn 0
+frmtmb.sample files 92 pass 4286 fail 0 err 0 skip 18 warn 0
+frmtmb.spatial files 8 pass 551 fail 0 err 0 skip 6 warn 0
+frmtmb.survival files 16 pass 575 fail 0 err 0 skip 0 warn 0
+gated (FRMTMB_BRMS_FIT_TESTS=true; f85-gated.log, ran 9 of 9)
+frmtmb files 9 pass 1189 fail 0 err 0 skip 0 warn 0
+sessions (dev/release/ordmix-r86-f85-suite.log, ran 27 of 27)
+SESSION frmtmb forward files=345/358 pass=28022 fail=0 err=0 skip=243 warn=0
+SESSION frmtmb preload files=345/358 pass=28296 fail=0 err=0 skip=245 warn=0
+SESSION frmtmb reverse files=345/358 pass=28190 fail=0 err=0 skip=243 warn=0
+each extension, forward, preload and reverse alike: its per-file counts
+above, fail 0 err 0 warn 0
+```
+
+The gated files: test-ordinal-mixture-brms.R and the eight gated files
+that fit weighted models (brms-agreement, brms-likelihood, emmeans,
+fcor, bcm-data-analysis, rl-example, brms-suite-brmsformula,
+brms-suite-standata). No failure, error or escaped warning anywhere;
+test-curve-gratia.R passes on 0.85.0. No untagged LEAK line. `R CMD
+check --as-cran` of core (no NOT_CRAN): `Status: 1 NOTE`, "Skipping
+checking math rendering: package 'V8' unavailable". The check tree was
+deleted after.
+
+## Record run on the final build (fix round 1)
+
+`dev/ordmix-r86-final.sh`, one detached driver, log
+`dev/ordmix-r86-out/final.log` (14:48:22 to 19:29:44, "ORDMIX-R86 FINAL
+DONE"). Stages 1 to 3 ran with `NOT_CRAN=true`,
+`FRMTMB_BRMS_FIT_TESTS=true`, the worktree's Stan cache,
+`R_MAKEVARS_USER` set and the lane library first; every one of the 553
+per-file `lib:` lines and the 27 session `lib:` lines names
+wt-ordmix-lib. Totals by awk over the RESULT lines:
+
+```text
+gated core, one file per process (final-core-gated.log, ran 353 of 353)
+frmtmb files 353 pass 29868 fail 1 err 0 skip 15 warn 0
+extensions, one file per process (final-ext-gated.log, ran 200 of 200)
+frmtmb.coupling files 11 pass 551 fail 0 err 0 skip 5 warn 0
+frmtmb.eam files 33 pass 1861 fail 0 err 0 skip 3 warn 0
+frmtmb.latent files 13 pass 700 fail 0 err 0 skip 2 warn 0
+frmtmb.learn files 16 pass 545 fail 0 err 0 skip 2 warn 0
+frmtmb.ode files 11 pass 549 fail 0 err 0 skip 1 warn 0
+frmtmb.sample files 92 pass 4651 fail 0 err 0 skip 1 warn 0
+frmtmb.spatial files 8 pass 634 fail 0 err 0 skip 0 warn 0
+frmtmb.survival files 16 pass 575 fail 0 err 0 skip 0 warn 0
+sessions (dev/release/ordmix-r86-final-suite.log, ran 27 of 27)
+SESSION frmtmb forward files=353/353 pass=29868 fail=1 err=0 skip=15 warn=0
+SESSION frmtmb preload files=353/353 pass=30142 fail=1 err=0 skip=17 warn=0
+SESSION frmtmb reverse files=353/353 pass=30036 fail=1 err=0 skip=15 warn=0
+each extension, forward, preload and reverse alike: the counts of the
+per-file run above, fail 0 err 0 warn 0
+```
+
+The one failure everywhere is test-curve-gratia.R:64, "the
+max-deviation simulation is gratia's, on gratia's own inputs"
+(`abs(mine$crit - theirs)` 0.23 against `3 * mine$mcse` 0.01): the
+known failure on 00c68f48 and rellib-r23 (gratia 0.12.1). No other
+failure, error or escaped warning; no untagged LEAK line in the 27
+sessions. `R CMD check --as-cran` of core (without NOT_CRAN): `Status:
+1 NOTE`, and the NOTE is "Skipping checking math rendering: package
+'V8' unavailable" only. The check tree was deleted after.
+
+## Fix round 1 (review `dev/reviews/2026-11-30-ordmix.md`, verdict FIX)
+
+**Item 1, HIGH (5653 on heavy weights).** The review's battery showed
+that dividing the objective by a mean weight above 1 made fits with
+random effects stop short of 0.84.0 and warn (25 new warnings of 432, 24
+fits lower by more than 1e-3, worst 0.698). First attempt: keep the
+per-unit first run and finish on the unscaled objective whenever its
+gradient is above `grad_tol`. On the battery (`dev/ordmix-r86-rv.sh`,
+summary `dev/ordmix-r86-rvsum.R`, log `rv/w-sum.txt`): 0 fits lower by
+more than 1e-3, but 5 new warnings at scale 1e4 (three cum_re fits that
+the finish left at "false convergence (8)", one quadrature fit, one
+importance fit that errored) and 3 base warnings gone; survey weights
+(`rv/survey-sum.txt`): 0 new warnings, logLik within -4.1e-5 to 2.2e-5 of
+base, headroom larger on 26 of 40. Rejected for the new warnings.
+
+Final rule: `opt_fn_scale()` returns `min(mean weight, 1)`. Below a mean
+positive weight of 1 the first run, the restarts and `newton_polish()`
+count per unit of mean weight, as before; at or above 1 the objective is
+as it is, so the fit is 0.84.0's. Reasoning: a per-unit run is only as
+accurate as the weights-1 fit; above 1 that is coarser than the
+convergence check's absolute test, below 1 it is finer, so the
+optimizer is never looser than the verdict. On the battery, final build
+(`rv2/w-sum.txt`, `rv2/survey-sum.txt`):
+
+```text
+== Part U (no weights, and weights all 1): 72 fits
+identical (par, ll, objective, vcov, se, warnings, code): 72 of 72
+== Part W: 432 fits per arm
+warned on base: 12 ; on lane: 12
+lane warns, base silent: 0
+base warns, lane silent: 0
+absolute logLik lane - base: lane lower by > 1e-3 on 0 ; higher by > 1e-3 on 0
+fits 40 mean weight 1353.95 | warn base 0 lane 0 | lane warns, base silent 0
+lane ll below base by >1e-4: 0 ; above by >1e-4: 0 ; d from 0 to 0
+```
+
+By scale (awk over `rv2/w-table.tsv`): logLik identical to base on 108
+of 108 fits at each of 1, 1e3 and 1e4; at 1e-3, 20 of 108 identical,
+the largest difference 4.2e-9. The 5653 cases still end at the
+weights-1 point (`fix1/wcc-lane.txt`: cum_cum seeds 3 and 8 at 1/500
+-665.874855 and -668.721348, as at weights 1; `fix1/wsweep-lane-*`: at
+1/1000, 0 of 20 seeds differ from weights 1 in either arm, largest
+logLik difference 4.9e-11). At weights 10 the fit is 0.84.0's again:
+4 and 5 of 20 seeds take another point of a flat ridge (logLik within
+6.5e-8, parameters up to 4.0), as on base. The invariance of item 2
+below therefore holds below weights 1 only; NEWS says so.
+
+**Item 2, NEWS.** Rewritten: below a mean of 1 only, what weights do on
+models with random effects or priors, quadrature and importance
+sampling, the mean of the positive weights.
+
+**Item 3:** the record run above.
+
+**Item 4.** 6138's CLOSED line is replaced by a note; it stays open.
+5566's CLOSED line says "on docs only, not remeasured". The waits test
+reads `frmtmb:::mixture_ord_se_cut` instead of 100.
+
+**Item 5, fixed.** A waiting fit whose `se_check()` returned early (a
+stop short of the maximum) never ran the deferred threshold test,
+because `fit_end_deferred_checks()` ran only from
+`se_deferred_report()`. `sdr_of()` (R/fit.R) now runs it when no
+deferred report is pending, and `se_flush_deferred()` (R/se-check.R)
+flushes it before a reader that suppresses warnings. The waits test
+builds the case (fresh cache, `se_explained = "convergence"`, then
+`se_check()`): `se_deferred` stays NULL and the first summary() names
+the threshold, a second is silent. Seen to fail on rellib-r23
+(`fix1-omx-base.log`, the fourth DETAIL of that test).
+
+**Item 7, recorded** (filed LOW): `opt$objective` is `(f / s) * s`.
+**Item 5 of the coordinator, filed** (LOW, not this lane's): gaussian
+REML at weights times 1e-3 stops with a NaN gradient on both builds.
+
+Targeted files on the final build (`fix1-lane.log`, one file per
+process): test-ordinal-mixture.R 155/0, test-mi-rows-read.R 69/0,
+test-open-issues.R 46/0, test-weights-constant.R 8/0,
+test-weights-unbounded.R 210/0, test-mixture-starts.R 356/0,
+test-optrap.R 147/0, test-optima.R 107/0, test-se-check.R 134/0
+(pass/fail; no error, skip or warning). On rellib-r23 the lane's
+test-ordinal-mixture.R gives pass=144 fail=10 err=1
+(`fix1-omx-base.log`).
+
+Process slip: during this round I ran `git diff --stat` once in the
+worktree (to check line endings), which the environment file forbids
+because it rewrites index timestamps. Nothing else in git was touched.
+One `rm` of `dev/ordmix-r86-out/rv/*` was refused by the safety check;
+the directory was new and empty, so nothing needed deleting.
+
+The earlier sections below describe the first build; where they
+describe weights above 1 (item 2's sweep at weights 10, the survey of
+the review) the final rule above replaces them.
+
+## Summary
+
+| Item | Outcome |
+|---|---|
+| 5582 with 6118 | fixed: the threshold test of a waiting fit runs at the first standard-error use |
+| 5653 | fixed at the source: every optimizer run, its restart test and `newton_polish()` count per unit of mean case weight (all families) |
+| 5597 | fixed in the tape: the gap floor is 1e-60, so second to fourth derivatives are finite at a tie |
+| 5604 | cause found (a near-singular inner problem of mixtures with random slopes, gaussian mixtures too), not fixed, filed |
+| 5611 | fixed: the standard-error list stands beside the degenerate warning when another component lost a threshold |
+| 6138 | not reproduced on 0.84.0 (the instance now ends at a named step function) |
+| 6131 | not done; a candidate test named, unmeasured |
+| 5566 | docs |
+| 5622, 5668, 5634 | not done |
+
+Files changed: `R/families.R` (`mixture_ord_degenerate_check()`,
+`ord_log_interior()`, `ord_gap_floor()`, new `ord_gap_lo`, docs of
+`mixture()`), `R/fit-end.R` (new `fit_se_waits()`, `fit_end_defer()`,
+`fit_end_deferred_checks()`), `R/se-check.R` (two lines in
+`se_deferred_report()`), `R/fit.R` (`frm()`'s objective setup, one line;
+`optimize_obj()`; new `opt_fn_scale()`, `frame_weight_scale()`;
+`newton_polish()`, three lines; the `starts` help of
+`frmtmb_control()`), `man/mixture.Rd`, `man/frmtmb_control.Rd`,
+`tests/testthat/test-ordinal-mixture.R`, `NEWS.md`,
+`dev/test-backlog.md`, this file, and the `dev/ordmix-r86-*` scripts.
+
+brms 2.23.0: no brms fit was run. The changes are to diagnostics, to
+the optimizer's scale (brms samples, and its weights trade against the
+priors, so the invariance has no brms counterpart) and to the floor,
+which binds only where brms's own density is 0 (log -Inf); the test
+"an ordinal mixture's density is the theta-weighted brms sum", which
+compares against brms's R-side densities, passes on the lane.
+
+## 1. Backlog 5582 with 6118: a waiting standard-error check hid a flat threshold
+
+**Reproduced on rellib-r23** (`dev/ordmix-r86-defer.R`, the data and
+designs of `dev/ordstarts-run.R`, default fit only; logs
+`defer-base-4a.log`, `defer-base-4b.log`):
+
+```text
+base cum_sratio int n1000 seed 2 ll -1304.4484 code 0 def FALSE tse 0.452 512.8 fitw 1 sumw 0
+base cum_sratio int n1000 seed 20 ll -1284.5099 code 0 def FALSE tse 0.308 2520 fitw 1 sumw 0
+base cum_sratio int n300 seed 33 ll -370.9283 code 0 def FALSE tse 0.5907 4014 fitw 1 sumw 0
+base cum_sratio int n300 seed 38 ll -388.9080 code 0 def TRUE tse 0.4988 4495 fitw 0 sumw 0
+```
+
+The four fits end at the logLik and threshold standard errors the
+backlog records (513, 2520, 4010, 4490). On 0.84.0 three of them no
+longer wait: the swapped refit (`mixture_swap_*`, new in 0.84.0) adds
+optimizer evaluations, and `se_check_at_fit()` weighs the Hessian
+against that count, so the covariance is built at the fit and the
+degenerate warning names the threshold there. Seed 38 still waits and
+is silent at the fit and at `summary()`: the defect stands.
+
+**Cause.** `fit_end_checks()` runs the family's check before
+`se_check()`. A fit with random effects whose check waits has no
+covariance then, so `mixture_ord_thres_se()` returns NA and the
+threshold test passes. The first standard-error use builds the
+covariance (`sdr_of()`), and `se_deferred_report()` reports only the
+parameters the check lost; a threshold with a large but finite standard
+error is not one of them.
+
+**Fix.** The check is left to the first standard-error use rather than
+building the covariance at the fit (1.31 and 1.36 times the fit,
+`dev/silent2-recost.R`, as recorded):
+- `mixture_ord_degenerate_check(fit, resp, only = NULL)`: when every
+  component's threshold standard error is NA and the fit's check waits
+  (`fit_se_waits()`), it registers itself, for the components it did
+  not flag, with `fit_end_defer()`. Called again with `only`, it judges
+  those components alone, so a component flagged at the fit is not said
+  twice.
+- `fit_end_deferred_checks()` (R/fit-end.R) runs what was registered,
+  once, from `se_deferred_report()` (R/se-check.R, two lines), after the
+  deferred standard-error report and under its "once to the caller"
+  rule (it does not run inside frmtmb's own `suppressWarnings()`).
+- Under `check_se = "stop"` the check does not wait, so the degenerate
+  check builds the covariance itself (`force`), which `se_check()` then
+  reuses from the cache.
+
+After (`defer-lane-4b.log`):
+
+```text
+lane cum_sratio int n300 seed 33 ll -370.9283 code 0 def FALSE tse 0.5907 4014 fitw 1 sumw 0
+lane cum_sratio int n300 seed 38 ll -388.9080 code 0 def TRUE tse 0.4988 4495 fitw 0 sumw 1
+```
+
+and the summary() warning of seed 38 is "mixture(cumulative, sratio):
+component 2 (a threshold the data do not place: its standard error is
+4490 on the latent scale, so the likelihood is flat along it) ended at
+a degenerate boundary. ...".
+
+**Counts** (`dev/ordmix-r86-defer-sum.R base lane`, log
+`defer-sum.txt`; drivers `dev/ordmix-r86-defer.sh <arm> <family>`).
+Base ran all 320 default fits. The lane ran cum_cum's 160 and
+cum_sratio's two int designs (80); I stopped the cum_sratio driver at
+int n1000 seed 17 to free a slot for the suites and ran seeds 18 to 40
+later, so 240 lane fits; cum_sratio's slope designs were not rerun on
+the lane. The lane block below is `defer-sum-lane2.txt` (all 240).
+
+```text
+== arm base: 320 fits, 7 stopped with an error, 92 waited
+waited with a threshold SE above 100: 1
+  said at the fit: 0 ; at summary(): 0 ; HIDDEN: 1
+  cum_sratio int n300 seed 38: tse 4495, fit FALSE, summary FALSE
+did not wait, threshold SE above 100: 4 ; said at the fit: 4
+FALSE ALARMS (threshold SE at most 100, 'its standard error is' quoted): 0
+waited, SE at most 100, a summary() warning of any kind: 15 ; a degenerate one: 0
+== arm lane: 240 fits, 0 stopped with an error, 90 waited
+waited with a threshold SE above 100: 1
+  said at the fit: 0 ; at summary(): 1 ; HIDDEN: 0
+  cum_sratio int n300 seed 38: tse 4495, fit FALSE, summary TRUE
+did not wait, threshold SE above 100: 5 ; said at the fit: 5
+FALSE ALARMS (threshold SE at most 100, 'its standard error is' quoted): 0
+waited, SE at most 100, a summary() warning of any kind: 12 ; a degenerate one: 0
+```
+
+- The check waited on 92 of 313 fits that ended on 0.84.0 (148 of 313
+  in the backlog's count, made before the swap's evaluations existed).
+- The absent case at scale: 89 lane fits waited with every threshold
+  standard error at most 100, and none gains a degenerate warning at
+  `summary()` (the 12 summary() warnings there are the deferred
+  standard-error report's own, as on base). The test's absent case is
+  cum_cum int n300 seed 2 (largest threshold SE 1.04), made to wait.
+- The logLik of the 109 cum_cum lane fits that base also ended equals
+  base's on 103; the 6 that differ are the NaN fit that now ends, one at
+  1e-14 (process rounding), and three slope fits that moved by 4e-5 to
+  1.5e-4, where the floor of item 3 binds.
+
+**Test** ("a fit whose standard-error check waits still tests its
+thresholds", test-ordinal-mixture.R): seed 38 as fitted (any ending is
+valid that says a flat threshold once, at the fit or at the first
+summary()), then the same fit with the check made to wait whatever the
+optimizer's path (fresh cache, `opt$evals = 0`), and the absent case.
+Seen to fail on rellib-r23 (`omx-base.log`): three failures, "Expected
+`sum(said)` to be identical to `as.integer(flat)` ... actual 0, expected
+1" and the two summary() assertions. Ulp check
+(`dev/ordmix-r86-ulps.R lane 5582`, x times 1 + 2e-15 k, k = 1..20):
+holds on 20 of 20; every draw waited, was flat (SE 4495), was said once
+at summary(), and a second summary() was silent.
+
+## 2. Backlog 5653: nlminb's stop moved with the scale of constant weights
+
+**The cause is the scale the optimizer sees, and it is general.**
+`dev/ordmix-r86-wprobe.R` (cum_sratio without random effects, n = 1000,
+seed 2): plain `stats::nlminb()` with frmtmb's control, from one start,
+on the objective at weights 1 (W1), at weights c (Wc), and at weights c
+divided by c (Wc/c). Log `wprobe-base.txt`:
+
+```text
+start template | W1: -obj -1292.733883 iters 46 evals 58 (relative convergence (4))
+  w 0.001  | Wc: -obj/w -1292.733883 iters 74 (relative convergence (4)) max|dpar - W1| 1.61e-05
+  w 0.001  | Wc/c: -obj -1292.733883 iters 46 (relative convergence (4)) max|dpar - W1| 6.08e-12
+  w 10     | Wc: -obj/w -1292.733883 iters 72 (relative convergence (4)) max|dpar - W1| 0.000353
+  w 10     | Wc/c: -obj -1292.733883 iters 46 (relative convergence (4)) max|dpar - W1| 1.12e-12
+
+start swapped | W1: -obj -1292.436058 iters 68 evals 87 (relative convergence (4))
+  w 0.001  | Wc: -obj/w -1292.662400 iters 140 (relative convergence (4)) max|dpar - W1| 14.9
+  w 0.001  | Wc/c: -obj -1292.436058 iters 68 (relative convergence (4)) max|dpar - W1| 3.44e-07
+  w 10     | Wc: -obj/w -1292.436058 iters 89 (relative convergence (4)) max|dpar - W1| 0.00038
+  w 10     | Wc/c: -obj -1292.436058 iters 68 (relative convergence (4)) max|dpar - W1| 1.16e-07
+```
+
+PORT's stopping test is relative to the objective ("relative
+convergence (4)" on every run), but its path is not: the same model
+from the same start takes 46, 74 or 72 iterations by the weights'
+scale, and from the swapped start the run at 1/1000 ends at another
+maximum, 0.2263 per unit of weight lower (the backlog's 0.226). The
+objective divided by the weight retraces the weights-1 run iteration
+for iteration. My reading of the PORT documentation is that the first
+model Hessian is the scaled identity, independent of the objective, so
+the first steps and the trust region's growth depend on the gradient's
+size; I did not instrument PORT to confirm the mechanism, only the
+effect. Nothing here is specific to mixtures: every family's weighted
+fit gives nlminb an objective scaled by the mean weight. It moves the
+END only where the surface has more than one maximum or a ridge; a
+unimodal fit ends at the same point within nlminb's tolerance, by a
+different number of iterations.
+
+**Fix, at the source.** frm() puts the frame's mean case weight
+(`frame_weight_scale()`, averaged over responses, 1 without weights) on
+the objective (`obj$env$.frmtmb_fn_scale`), and `optimize_obj()` hands
+nlminb or optim the objective and gradient divided by it, multiplying
+the reported objective back (`opt_fn_scale()`; a custom optimizer gets
+the objective unchanged). The restart gate (`g < grad_tol`) reads the
+gradient per unit of mean weight too. A fit without weights, or with
+weights of mean 1, takes the code path it took before (`fs == 1`). Not
+changed: the quadrature and importance-sampling objectives, which are
+built apart and carry no scale; `natural_finish()` and
+`open_end_rescue()`, which run on the unscaled objective; and
+`check_convergence()`, whose gradient tests stay absolute.
+
+After (`wprobe-lane.txt`, the frm() lines):
+
+```text
+frm w 1      | starts=0 ll/w -1292.733883 code 0 (relative convergence (4)) | default ll/w -1292.436058 code 0 swapped 1
+frm w 0.001  | starts=0 ll/w -1292.733883 code 0 (relative convergence (4)) | default ll/w -1292.436058 code 0 swapped 1
+frm w 10     | starts=0 ll/w -1292.733883 code 0 (relative convergence (4)) | default ll/w -1292.436058 code 0 swapped 1
+```
+
+Before (`wprobe-base.txt`), the default at 1/1000 read -1292.662400.
+
+**A second scale-dependent rule: the Newton polish.** On the weighted
+cum_cum data of test-ordinal-mixture.R (`omx_wdata()`, n = 500,
+`starts = 0`; `dev/ordmix-r86-wcc.R`) the optimizer change alone left
+seed 3 at weights 1/500 6.5e-5 per unit below weights 1, at the same
+iteration count (30). `dev/ordmix-r86-wcc2.R` showed why: the weights-1
+fit carries a `polish` record and the 1/500 fit none, and they differ in
+tau_raw2_2 (-12.27 against -8.29, a flat log gap). `newton_polish()`
+takes a step only while it predicts a gain above 1e-6 in the objective,
+and drops rows whose gradient is within `grad_tol`; both are absolute.
+Both now count per unit of mean weight (`fs` from `opt_fn_scale()`).
+
+```text
+base  seed 3 w 1      | ll/w -665.874855 code 0 iters 30 | fit:  | summary:
+base  seed 3 w 0.002  | ll/w -665.876786 code 0 iters 91 | fit: Standard errors are not available for 1 of 9 parameters. tau_raw1_3: ...
+base  seed 8 w 1      | ll/w -668.721348 code 0 iters 75 | fit:  | summary:
+base  seed 8 w 0.002  | ll/w -668.721348 code 0 iters 77 | fit: mixture(cumulative, cumulative): component 1 (two of its thresholds are the same number up ...
+lane  seed 3 w 1      | ll/w -665.874855 code 0 iters 30 | fit:  | summary:
+lane  seed 3 w 0.002  | ll/w -665.874855 code 0 iters 30 | fit:  | summary:
+lane  seed 8 w 1      | ll/w -668.721348 code 0 iters 75 | fit:  | summary:
+lane  seed 8 w 0.002  | ll/w -668.721348 code 0 iters 75 | fit:  | summary:
+```
+
+(`wcc-base.txt`, `wcc-lane2.txt`.) Both of the backlog's weighted
+cum_cum findings are gone: the lost threshold of seed 3 and the
+collapsed thresholds of seed 8 at weights 1/500.
+
+**20-seed sweeps** (`dev/ordmix-r86-wsweep.R`, driver
+`dev/ordmix-r86-wsweep.sh`; p9's construction: weights 1, 1/1000, 10;
+DIFFERENT when the per-unit logLik moves by more than 1e-4 or a
+parameter by more than 1e-2 from weights 1). Counts by awk from
+`wsweep-<arm>-<family>.tsv`:
+
+```text
+base cum_sratio A0: different 9 of 40 pairs; per-unit logLik moved >1e-4 on 0; max |dll| 1.274e-07; max |dpar| 29.89
+base cum_sratio D: different 12 of 40 pairs; per-unit logLik moved >1e-4 on 1; max |dll| 0.2263; max |dpar| 29.89
+lane cum_sratio D: different 0 of 40 pairs; per-unit logLik moved >1e-4 on 0; max |dll| 5.502e-11; max |dpar| 0.0004172
+lane cum_sratio A0: different 0 of 40 pairs; per-unit logLik moved >1e-4 on 0; max |dll| 5.502e-11; max |dpar| 0.0004136
+base gaugau D: different 0 of 40 pairs; per-unit logLik moved >1e-4 on 0; max |dll| 5.116e-08; max |dpar| 1.677e-05
+lane gaugau D: different 0 of 40 pairs; per-unit logLik moved >1e-4 on 0; max |dll| 1.933e-12; max |dpar| 2.179e-09
+```
+
+- cum_sratio (A0 = `starts = 0`, D = default): on base the one
+  likelihood move is seed 2 at 1/1000 (the backlog's case); the other
+  11 DIFFERENT pairs are parameter moves of 0.12 to 29.9 at the same
+  per-unit logLik (to 1.3e-7), flat directions of lost thresholds, where
+  the scale picked another point of the ridge. On the lane none differ;
+  the largest parameter difference is 4.2e-4 (a flat direction again,
+  same logLik to 5.5e-11).
+- The family outside the ordinal mixtures, `mixture(gaussian(),
+  gaussian())` (gaugau, n = 500, two classes): the scale moved no end on
+  base either, within nlminb's tolerance (largest parameter difference
+  1.7e-5); on the lane the ends agree to 2.2e-9. That is what the cause
+  predicts: every family's path moves with the scale, and the END moves
+  only on a surface with more than one maximum or a ridge.
+- Cost: total optimizer evaluations over the 120 cum_sratio fits fell
+  from 40774 to 30268 (elapsed 56.6 s to 47.7 s, single runs, the
+  other R process of the lane beside it); the weighted runs now take the
+  path of weights 1.
+
+The last lane line set above was rerun after the polish change; the
+first lane run (optimizer change only) had 1 of 40 DIFFERENT per arm,
+seed 5 at weights 10, a parameter move of 1 at the same logLik.
+
+**Ulp check of the new test's assertions** (`dev/ordmix-r86-ulps.R lane
+5653`, x times 1 + 2e-15 k, k = 1..20): holds on 20 of 20; the
+relative per-unit logLik difference is at most 1.6e-14 (cum_sratio) and
+2.3e-12 (cum_cum), against the test's 1e-8.
+
+**Zero weights.** The first build took the mean over every row, and
+the whole core suite found two tests that compare a fit whose rows of
+weight 0 stand for left-out rows against the fit without those rows:
+test-mi-rows-read.R "a reader's weight of 0 does not read"
+(`max(abs(ea - eb))/max(abs(eb))` 1.18e-5 against 1e-5) and
+test-open-issues.R "zero prior weights equal subsetting (lme4#880)"
+(15.729163 against 15.729179). Both pass on rellib-r23
+(`mi-base.log` for the first). A row of weight 0 is out of the
+likelihood, so the scale is now the mean of the positive weights; both
+files pass on the final build (`rerun-lane.log`: 69 and 46 passes).
+
+**Not changed, filed:** `check_convergence()`'s gradient tests and the
+standard-error check's flat-direction tests read the objective's
+gradient and Hessian as they are, so their verdicts still move with the
+scale of constant weights (at weights 1/1000 a gradient is 1000 times
+smaller). I did not measure a case where a verdict flips; filed LOW.
+
+## 3. Backlogs 5597 and 5604: NaN gradients and false convergence with random effects
+
+**5597, reproduced** on rellib-r23: the 320-fit base run
+(`defer-sum-base.txt`) stops with "NA/NaN gradient evaluation" on the
+same 7 fits as the record: cum_cum int n300 seed 29; cum_cum slope n300
+seed 9, n1000 seeds 12 and 23; cum_sratio int n300 seed 10; cum_sratio
+slope n300 seeds 16 and 24.
+
+**Cause, in the tape.** `dev/ordmix-r86-nan.R` (cum_cum int n300 seed
+29) traced the gradient nlminb is handed and kept the first point where
+it is not finite: every one of the 13 entries is NaN, the objective is
+finite (369.82), the inner modes are finite and the joint gradient is
+finite. Component 2 is a step function there (slopes 823.9 and 103.6,
+first threshold -371.3, its log sd -250.7, and the log gap
+tau_raw2_3 = -31.9). `dev/ordmix-r86-nan3.R`, from that point with the
+log sd at -50 (so that the inner problem solves from a cold start):
+
+```text
+theta[2] = -50                               fn 369.819221 | gradient non-finite 13 | inner Hessian finite TRUE
+beta_3 (823.9) set to 0                      fn 404.430907 | gradient non-finite 13 | inner Hessian finite TRUE
+beta_4 (103.6) set to 0                      fn 381.550371 | gradient non-finite 13 | inner Hessian finite TRUE
+tau_raw2_1 (-371.3) set to -0                fn 393.488851 | gradient non-finite 13 | inner Hessian finite TRUE
+tau_raw2_3 (-31.9) set to -5                 fn 369.818554 | gradient non-finite  0 | inner Hessian finite TRUE
+no random effects, same fixed coordinates: fn 370.6912 | gradient non-finite 0
+  its Hessian non-finite entries: 55
+```
+
+The log gap alone decides. A gap of exp(-31.9) = 1.4e-14 next to a
+threshold near -241 is below one ulp, so the two thresholds are the same
+double and the gap floor of `ord_log_interior()` binds: `z = min(b - a,
+-1e-300)`. Its value has a zero derivative there, but the log's
+derivatives at the floor still enter the tape's products, and the
+second is about 1/z^2 = 1e600, infinite; infinity times the zero is NaN.
+Without random effects the gradient (first order) is finite and the
+exact Hessian is not (55 entries); the Laplace gradient takes third
+derivatives, so with random effects the gradient itself is NaN. The
+floor was added in the 0.68.0 round for the first derivative only.
+`dev/ordmix-r86-lss.R` shows it on the bare function (b = 0.5,
+a = b + exp(r)): base, at log gap -40 and below, value -692.224 and
+Hessian `NaN ... NaN`; lane, value -139.603 and Hessian finite
+(1.6e-18 at -40).
+
+**Fix:** the floor is `ord_gap_lo = 1e-60` (was 1e-300), in
+`ord_log_interior()` and `ord_gap_floor()` (the cauchit's form). Its
+k-th log derivative is about 1e60k, so the fourth is still 6e240. It
+binds only at a tie, as before: on 2000 random pairs (gaps 1e-12 to 50)
+the floored value is the unfloored value bit for bit (the new test).
+The value at a tie moves from about 1e-300 to 1e-60 times the latent
+density; a tie is a degenerate ending that the fit-end check already
+names ("two of its thresholds are the same number up to rounding"),
+and the exact reader (`log_lik()` of draws) still reads -Inf there.
+
+After (`defer-lane-nan.log`), each of the 7 ends, with the degenerate
+warning:
+
+```text
+lane cum_cum int n300 seed 29 ll -369.8003 code 0 def FALSE tse 0.3234 NA fitw 2 sumw 0
+lane cum_cum slope n300 seed 9 ll -371.7903 code 1 def FALSE tse NA NA fitw 2 sumw 0
+lane cum_cum slope n1000 seed 12 ll -1282.8500 code 0 def TRUE tse 0.4227 NA fitw 1 sumw 0
+lane cum_cum slope n1000 seed 23 ll -1293.1382 code 0 def TRUE tse NA 1.239 fitw 1 sumw 0
+lane cum_sratio int n300 seed 10 ll -395.4574 code 1 def FALSE tse NA 0.5011 fitw 2 sumw 0
+lane cum_sratio slope n300 seed 16 ll -391.5070 code 1 def FALSE tse NA NA fitw 2 sumw 0
+lane cum_sratio slope n300 seed 24 ll -387.7082 code 1 def FALSE tse NA NA fitw 2 sumw 0
+```
+
+The warnings are a step function (seeds 29, 10) or collapsed
+thresholds (the others), with a convergence warning on the four that
+stop at code 1.
+
+Test "the gap floor leaves the curvature finite at tied thresholds":
+seen to fail on rellib-r23 (the exact Hessian and the Laplace gradient
+at a tie not finite); its absent case is 2000 random pairs, floored
+value identical to unfloored.
+
+**5604, cause found, not fixed (not in the starts or the ordinal
+tape).** The floor change does not move it: cum_cum slope fits at
+code 1, base 34 and 34 of 40 (n = 300, n = 1000; 1 and 2 errors),
+lane 35 and 33 (no errors; code 0 on 5 and 7). The fits that stopped
+with an error on base now end, at code 1 or 0 (awk over
+`defer-<arm>-cum_cum.tsv`). `dev/ordmix-r86-fc.R base 300 20 1:3`: at
+each stop the AD gradient disagrees with central differences of the
+objective by a factor of 1e2 to 1e5 (seed 1: theta2 59820000 against
+844.4), and the central differences themselves are large (231 to
+47480), so the stop is not a maximum and the gradient there is not the
+objective's. The inner gradient is 1.6e-10 to 8.7e-9 and the inner
+Hessian's smallest eigenvalue 2.0e-6 to 6.8e-4: the inner problem is
+nearly singular there. `(1 + x || g)` stops at code 1 too, with
+gradients 3.0e5 to 1.2e8. `dev/ordmix-r86-fc2.R base` checks AD against
+central differences at three points per model:
+
+```text
+mix_slope  code 1 | stop   | max|AD - FD| / max(1, max|FD|) 3.76e+04 | max|FD| 1.59e+03 | max|AD| 5.98e+07
+mix_slope  code 1 | start  | max|AD - FD| / max(1, max|FD|) 3.94e-09 | max|FD| 8.82 | max|AD| 8.82
+mix_slope  code 1 | moved  | max|AD - FD| / max(1, max|FD|) 4.88e-08 | max|FD| 16.3 | max|AD| 16.3
+mix_int    code 1 | stop   | max|AD - FD| / max(1, max|FD|) NaN | max|FD| Inf | max|AD| 0.000237
+mix_int    code 1 | start  | max|AD - FD| / max(1, max|FD|) 3.53e-09 | max|FD| 7.23 | max|AD| 7.23
+mix_int    code 1 | moved  | max|AD - FD| / max(1, max|FD|) NaN | max|FD| NaN | max|AD| NaN
+one_slope  code 0 | stop   | max|AD - FD| / max(1, max|FD|) 1.99e-08 | max|FD| 0.000126 | max|AD| 0.000126
+one_slope  code 0 | start  | max|AD - FD| / max(1, max|FD|) 1.61e-09 | max|FD| 11.7 | max|AD| 11.7
+one_slope  code 0 | moved  | max|AD - FD| / max(1, max|FD|) 1.07e-08 | max|FD| 3.25 | max|AD| 3.25
+gau_slope  code 1 | stop   | max|AD - FD| / max(1, max|FD|) 6.66e+04 | max|FD| 2.8e+03 | max|AD| 1.86e+08
+gau_slope  code 1 | start  | max|AD - FD| / max(1, max|FD|) 1.73e-08 | max|FD| 47.7 | max|AD| 47.7
+gau_slope  code 1 | moved  | max|AD - FD| / max(1, max|FD|) 6.19e-09 | max|FD| 7.97 | max|AD| 7.97
+```
+
+AD and central differences agree to 1e-8 away from the stop on every
+model, so the tape's derivatives are right; they part only where the
+optimizer stopped. A single `cumulative()` with the same `(1 + x | g)`
+converges and agrees at its stop. A `mixture(gaussian(), gaussian())`
+with `(1 + x | g)` on comparable data stops the same way (6.7e4), so it
+is not the ordinal density: it is the Laplace approximation of a
+mixture whose component-wise random slopes make the inner problem
+nearly singular, where the objective is not smooth at the scale the
+optimizer steps (central differences of 1e3 at h = 1e-5). The `(1 | g)`
+stop of the same data has an infinite central difference and a NaN
+objective 0.05 away. Not fixed: the remedy is in the inner problem
+(regularizing a near-singular inner Hessian, or a different
+approximation), core-wide, beyond this lane's brief. The convergence
+warning already says so on each such fit. Filed with the numbers.
+
+## 4. Backlogs 5611, 6138, 6131: diagnostics
+
+**5611, reproduced and fixed.** `dev/ordmix-r86-diag.R base 1`
+(the "a threshold with no standard error" data, the default fit):
+-399.3975, code 1, component 1 a step function; fixef() has NaN
+standard errors for `mu2_Intercept[1]` and `[2]`; two warnings at the
+fit (the convergence code and the degenerate warning naming component
+1), none at `summary()`. The degenerate warning made `fit_end_checks()`
+mark the family's verdict as the explanation of every lost standard
+error (`se_explained`), so the standard-error check said nothing of
+component 2. Fix: the warning also carries the class
+`frmtmb_ord_unplaced`, which leaves the list standing, when a
+component it does not flag has a lost threshold (`nose & !bad`). Lane
+(`diag-lane.txt`): a third warning, "Standard errors are not available
+for 8 of 15 parameters. tau_raw1_1, tau_raw1_2, tau_raw1_3, tau_raw2_1,
+tau_raw2_2, bcs3_1, bcs3_2, bcs3_3: ...". The absent case
+(`dev/ordmix-r86-absent5611.R`, both arms): the cauchit step function of
+test "strong predictors are not a degenerate boundary" has no lost
+threshold in its other component (`lost FALSE, FALSE`) and gives the
+degenerate warning alone, as before; the test now asserts that.
+
+**6138, not reproduced on rellib-r23.** `dev/ordmix-r86-diag.R base 4`
+and with `starts = 0` (`diag-base.txt`, `diag-base-s0.txt`): the
+cs_sr_acat seed 4 data now end at -391.3687 (code 1, "singular
+convergence (7)"), where component 2
+is a step function (sharpening 2.3e-5, coefficients up to 9498), and
+the degenerate warning names it ("a step function of its predictors
+...; a threshold the data do not place: it has no standard error"),
+beside the standard-error list (tau_raw2_2, tau_raw2_3, bcs4_2,
+bcs4_3). The point the backlog describes (a cs() coefficient of 325.5
+that passes) was the 0.82.0 lane build's ending; 0.84.0 does not reach
+it with or without the swap. Whether a flat cs() coefficient short of a
+step function would pass the check is not shown either way; I did not
+construct one. Recorded, not changed.
+
+**6131, not done.** The brief asks to measure only what a fix needs,
+and no fix was built. The candidate I would measure first is not a cut
+on the category's cover (ordstart measured that one; it calls passed
+fits flat) but the likelihood of the tie itself: per pair of adjacent
+ordered thresholds of a component, the mixture's log-likelihood with
+the two set to the same double, against the fit's. A pair 1e-12 or
+1e-8 apart "with the likelihood of a tie" differs from its tie by
+about the category's mass in that component (silent2 measured 4.6e-4
+to 1.1e-3 for a shift of 10 in the log gap), and a component that uses
+the category loses at least that category's rows' share. Whether a cut
+(0.1, as the sharpening's) separates them on the 185 control fits of
+`dev/silent2-ordmeasure.R` (four sets, up to n = 20000) is the
+measurement it needs; I did not run it. The floor change of item 3
+does not touch the 8-ulp test: it reads the thresholds, not the floor.
+
+## 5. Costs (5566, 5622, 5668) and 5634
+
+- **5566, docs.** The `starts` help (`frmtmb_control()`) now gives the
+  cost of an inherited `starts` (influence() over the groups, 3185 s
+  against 52 s on 4 fits) and how often a replicate without starts is
+  short (12 of 40 bootstrap replicates, 47 of 80 deletion refits). The
+  numbers are the ordstarts lane's (`dev/ordstarts-paths.R`, recorded in
+  the backlog item), not remeasured here. No refit `starts` argument.
+- **5622, 5668, 5634: not done** (time; the brief's "if time allows").
+
+## Tests and checks
+
+One file per process through `dev/release/run-tests.R` with the lane
+library first (`dev/ordmix-r86-par.sh`, job lists
+`dev/ordmix-r86-core.jobs`, `-ext.jobs`; logs `core-lane.log`,
+`ext-lane.log`; every `lib:` line names wt-ordmix-lib for frmtmb, 353
+and 200 of them). `NOT_CRAN=true`, gates off.
+
+```text
+core-lane ran 353 of 353; totals pass 26753 fail 3 err 0 skip 243 warn 0
+  test-curve-gratia.R pass=12 fail=1   (KNOWN on 00c68f48 and rellib-r23)
+  test-mi-rows-read.R pass=68 fail=1   (zero weights; fixed, see item 2)
+  test-open-issues.R pass=45 fail=1    (zero weights; fixed, see item 2)
+ext-lane ran 200 of 200; totals pass 9541 fail 0 err 0 skip 50 warn 0
+coupling 11 files pass 551 fail 0 err 0 skip 5
+eam 33 files pass 1855 fail 0 err 0 skip 5
+latent 13 files pass 700 fail 0 err 0 skip 2
+learn 16 files pass 474 fail 0 err 0 skip 13
+ode 11 files pass 549 fail 0 err 0 skip 1
+sample 92 files pass 4286 fail 0 err 0 skip 18
+spatial 8 files pass 551 fail 0 err 0 skip 6
+survival 16 files pass 575 fail 0 err 0 skip 0
+```
+
+After the zero-weight change (final build), `rerun-lane.log`:
+test-mi-rows-read.R 69/0, test-open-issues.R 46/0,
+test-ordinal-mixture.R 152/0, test-weights-constant.R 8/0,
+test-weights-unbounded.R 210/0, test-mixture-starts.R 356/0 (pass/fail;
+no error, skip or warning). The zero-weight change reaches only fits
+with a weight of 0; the sessions below ran on the final build.
+
+Seen failing on rellib-r23 (`omx-base.log`, test-ordinal-mixture.R with
+the lane's tests): pass=142 fail=9 err=1 warn=1, the failures being the
+new assertions of items 1, 2, 3 and 5611 (the error is the missing
+`opt_fn_scale()`, after the two behavioral failures 0.22634 and
+0.001931 of item 2).
+
+OpenBLAS with LAPACK (`dev/ciharden-openblas.sh`, lane library first,
+`dev/ordmix-r86-openblas.sh`): 0.3.26, test-ordinal-mixture.R 152/0,
+test-mixture-starts.R 356/0, test-weights-constant.R 8/0,
+test-se-check.R 134/0, test-optrap.R 147/0, test-optima.R 107/0;
+0.3.32, test-ordinal-mixture.R 152/0. These ran on the build before the
+zero-weight change, which none of these files' fits reach except
+through weights of 0 (none in test-ordinal-mixture.R).
+`dev/ciharden-out/` deleted after.
+
+One session per suite, three orders, final build
+(`dev/release/run-sessions.sh ordmix-r86-suite 2`, `FRMTMB_RELLIB` the
+lane library; log `dev/release/ordmix-r86-suite.log`, "ran 27 of 27";
+all 27 `lib:` lines name wt-ordmix-lib):
+
+```text
+SESSION frmtmb forward files=340/353 pass=26755 fail=1 err=0 skip=243 warn=0
+SESSION frmtmb preload files=340/353 pass=27029 fail=1 err=0 skip=245 warn=0
+SESSION frmtmb reverse files=340/353 pass=26923 fail=1 err=0 skip=243 warn=0
+SESSION frmtmb.coupling forward|preload|reverse files=11/11 pass=551 fail=0 err=0 skip=5 warn=0
+SESSION frmtmb.eam forward|preload|reverse files=33/33 pass=1855 fail=0 err=0 skip=5 warn=0
+SESSION frmtmb.latent forward|preload|reverse files=13/13 pass=700 fail=0 err=0 skip=2 warn=0
+SESSION frmtmb.learn forward|preload|reverse files=16/16 pass=474 fail=0 err=0 skip=13 warn=0
+SESSION frmtmb.ode forward|preload|reverse files=11/11 pass=549 fail=0 err=0 skip=1 warn=0
+SESSION frmtmb.sample forward|preload|reverse files=87/92 pass=4286 fail=0 err=0 skip=18 warn=0
+SESSION frmtmb.spatial forward|preload|reverse files=8/8 pass=551 fail=0 err=0 skip=6 warn=0
+SESSION frmtmb.survival forward|preload|reverse files=16/16 pass=575 fail=0 err=0 skip=0 warn=0
+```
+
+(the three extension orders gave identical lines; collapsed here.) The
+one failure in each core session is the known test-curve-gratia.R
+"the max-deviation simulation is gratia's". Every LEAK line carries
+"[with load of ...]" or "[extension session state]"; none is untagged.
+Files below the total are files that source to no test row, as in
+earlier rounds' records (246/256 at 0.72.0).
+
+Gated: test-ordinal-mixture-brms.R with `FRMTMB_BRMS_FIT_TESTS=true`
+(`gated-lane.log`): pass=24 fail=0 err=0 skip=0 warn=0. The other
+gated files were not run gated.
+
+`R CMD check --as-cran` of core, final build (`dev/ordmix-r86-check.sh`,
+built and checked in `dev/ordmix-r86-check/`, `R_LIBS` lane library,
+rellib-r23, user library, `_R_CHECK_CRAN_INCOMING_REMOTE_=FALSE`,
+pandoc and TinyTeX on PATH): `Status: 1 NOTE`, the expected "Skipping
+checking math rendering: package 'V8' unavailable". The check tree was
+deleted after. No extension changed, so no extension was checked.
+
+# Earlier record: lane ordmix of the 0.68.0 round
+
 # Lane ordmix: ordinal mixtures; hurdle_cumulative() thres(gr = ) and cs()
 
 Base: 9e902909 (frmtmb 0.67.0), branch `wt-ordmix`, uncommitted. Base

@@ -4884,6 +4884,57 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-11-30
+
+### From lane ordmix
+
+- **LOW. Below weights 1 the convergence verdict is looser than the
+  optimizer.** Below a mean case weight of 1 the optimizer, its restart
+  test and `newton_polish()` count per unit of mean weight (backlog
+  5653); `check_convergence()`'s gradient tests and the standard-error
+  check's flat-direction tests read the gradient and Hessian as they
+  are, so at constant weights 1/1000 a stop with a gradient 1000 times
+  `grad_tol` per unit passes. The optimizer stops stricter than that, so
+  no false warning follows; a stop the verdict should catch at such
+  weights was not constructed. Above weights 1 both read the objective
+  as it is (the first version divided there too and made 25 of 432
+  heavy-weight fits warn; review of 2026-11-30, item 1).
+- **LOW. The quadrature and importance-sampling objectives carry no
+  weight scale.** `obj$env$.frmtmb_fn_scale` is set on the Laplace and
+  fixed-effect objective that frm() builds; `quad_fit()`,
+  `quad_nest_fit()` and `importance_fit()` optimize objectives of their
+  own, which keep the scale of the weights. Not measured.
+- **LOW. A mixture with component-wise random slopes stops where its
+  Laplace gradient is not the objective's** (what is left of 5604).
+  `(1 + x | g)` in `mixture(cumulative(), cumulative())` (n = 300, 20
+  groups) stops at "false convergence" with an AD gradient 1e2 to 1e5
+  times the central differences of the objective, which are themselves
+  231 to 47480; the inner Hessian's smallest eigenvalue is 2e-6 to 7e-4.
+  AD and central differences agree to 1e-8 at the start and 0.05 off
+  the stop, and a single `cumulative()` converges, so the tape is right.
+  `mixture(gaussian(), gaussian())` with `(1 + x | g)` stops the same
+  way, and `(1 + x || g)` too. The convergence warning says so on each
+  fit; the remedy is in the inner problem (dev/ordmix-r86-fc.R,
+  -fc2.R).
+- **LOW. A bare "NaNs produced" from summary().** On rellib-r23,
+  summary() of `dev/ordstarts-run.R`'s cum_sratio slope n300 seed 18
+  default fit raised a base R "NaNs produced" warning
+  (`dev/ordmix-r86-defer.R`, sum_wc `simpleWarning`). Not traced; the
+  lane build was not run on that design.
+- **LOW. Gaussian REML with constant weights times 1e-3 stops with
+  "NA/NaN gradient evaluation".** Found by the review of 2026-11-30
+  (`dev/reviews/ordmix-rv-w.R`, logs `w-*-W.log`): the review's REML
+  model at weights scaled by 0.001 fails on 9 of 9 fits (three weight
+  patterns, seeds 1 to 3) on rellib-r23 and on the lane build alike;
+  the same data at weights 1 fit. Not traced.
+- **LOW. A fit's objective is the scaled one multiplied back.** On a
+  weighted fit `opt$objective` is `(f / s) * s` for the mean weight
+  `s`, so it can differ from `obj$fn(opt$par)` in the last bit: 38 of
+  422 weighted fits, at most 1.9e-16 relative (review of 2026-11-30,
+  item 7, `dev/reviews/ordmix-rv-llobj.R`). `-logLik()` equals
+  `opt$objective` exactly. Harmless; an `identical()` test against
+  `obj$fn()` would see it.
+
 ## Filed at the 0.85.0 release (2026-11-30)
 
 ### From lane cumse
@@ -6250,6 +6301,7 @@ Record: `dev/drawdir-findings.md`.
   at a step function; it does not say that they are also short of
   better proper maxima this often, nor what an inherited `starts`
   costs. Docs, or a `starts` argument for the refit paths.
+  CLOSED in the round of 2026-11-30 (lane ordmix): on docs only, not remeasured; the `starts` help now quotes the ordstarts lane's influence() cost (3185 s against 52 s) and short replicates (12 of 40, 47 of 80); no refit argument added.
 - **LOW. How often an ordinal mixture with random effects defers the
   standard-error check, measured** (the open LOW item "The
   ordinal-mixture threshold standard-error test needs the fit-end
@@ -6265,6 +6317,7 @@ Record: `dev/drawdir-findings.md`.
   evaluations count toward `se_check_at_fit()`; so on 3 of those 4 the
   starts arm gains the degenerate warning at the same logLik, without
   moving.
+  CLOSED in the round of 2026-11-30 (lane ordmix): on 0.84.0 1 of the 4 still waits (cum_sratio int n300 seed 38, threshold SE 4495, silent); the degenerate check now runs again at the first standard-error use, and summary() names the threshold (dev/ordmix-r86-defer.R).
 - **LOW. 7 of 320 ordinal mixtures with random effects stop with an
   error.** "The optimizer failed on this model ... NA/NaN gradient
   evaluation" on `dev/ordstarts-run.R` cum_cum int n300 seed 29, cum_cum
@@ -6272,6 +6325,7 @@ Record: `dev/drawdir-findings.md`.
   int n300 seed 10, cum_sratio slope n300 seeds 16 and 24. Not
   investigated (the lane measured the starts, which run after the
   default fit and so never ran on these).
+  CLOSED in the round of 2026-11-30 (lane ordmix): the gap floor of 1e-300 had an infinite second log derivative, so the Laplace gradient was NaN at tied thresholds; the floor is 1e-60 (ord_gap_lo) and all 7 fits end with the degenerate warning (dev/ordmix-r86-nan3.R).
 - **LOW. `(1 + x | g)` in an ordinal mixture stops at false convergence
   on most fits.** 138 of 160 default fits of `dev/ordstarts-run.R`
   (two families, n = 300 with 20 groups and n = 1000 with 50) end at
@@ -6290,6 +6344,7 @@ Record: `dev/drawdir-findings.md`.
   jittered starts it is the default ending, and the point -404.9916
   that 0.83.0's starts chose is flat to the fixed ranking (a lost
   threshold). `dev/ordstarts-f3.R`.
+  CLOSED in the round of 2026-11-30 (lane ordmix): the degenerate warning leaves the standard-error list standing when a component it does not flag lost a threshold; that list now names tau_raw2_1 and tau_raw2_2 (dev/ordmix-r86-diag.R).
 - **LOW. The swap's check costs four refits where it is kept.** A kept
   swap cost a median 7.1 times the fit with random effects, against 2.1
   to 4.1 times where it ran and was not kept (`dev/ordstarts-sum6.R`).
@@ -6336,6 +6391,7 @@ Record: `dev/drawdir-findings.md`.
   weight since the build fix round; the optimizer's stopping rule does
   not (short check of 2026-11-18, `dev/reviews/ordstarts-short-p9.txt`,
   `-p10.txt`, `-p11.txt`).
+  CLOSED in the round of 2026-11-30 (lane ordmix): the cause is general, nlminb's path moves with the objective's scale; below a mean positive weight of 1 the optimizer runs, the restart test and newton_polish() now count per unit of mean weight (above 1 nothing changes); at weights 1/1000 cum_sratio differs from weights 1 on 0 of 20 seeds, and both cum_cum cases at 1/500 end at the weights-1 point (dev/ordmix-r86-wsweep.R, -wcc.R).
 - **LOW. Futile swaps on unconverged one-family fits with random
   effects.** On mixtures of one family with random effects, the
   objective test of `mixture_swap_distinct()` misses the label switch
@@ -6802,6 +6858,7 @@ Lane record: `dev/selimit2-findings.md`.
   fit (n = 1000, 50 groups, seeds 2 and 3; seed 1 builds it anyway;
   `dev/silent2-recost.R`), so it was not taken. Not measured how often
   an ordinal mixture with random effects defers.
+  CLOSED in the round of 2026-11-30 (lane ordmix): with 5582; the threshold test of a waiting fit runs at the first standard-error use (fit_end_defer()); it waited on 92 of 313 default fits of dev/ordstarts-run.R on 0.84.0.
 - **LOW. `anova()`'s same-data check does not read `cens()`.** The
   same y under `cens(c1)` and `cens(c2)` are likelihoods of different
   data and compare (review of 2026-11-13, `silent2-review-core.R`).
@@ -6818,6 +6875,7 @@ Lane record: `dev/selimit2-findings.md`.
   available for 4 of 15 parameters" there, so the fit is not silent,
   but the message does not say the component is degenerate
   (`dev/silent2-out/ord-sweep-base.tsv`).
+  Note from the round of 2026-11-30 (lane ordmix), still open: the instance moved on 0.84.0 (seed 4 now ends at -391.3687 with component 2 a step function, which the degenerate warning names; dev/ordmix-r86-diag.R), but the check did not change, and a flat cs() coefficient short of a step function was not constructed.
 ### From lane arspat2
 
 - **LOW.** A registered residual term without a `margin` slot gets its

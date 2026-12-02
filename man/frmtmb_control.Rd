@@ -443,7 +443,13 @@ to 56 units below that at the proper point, and
 Refits that warm-start from a fit, \code{\link[=frm_bootstrap]{frm_bootstrap()}},
 \code{\link[=influence]{influence()}} and \code{\link[=refit]{refit()}} among them, run no swapped start and no
 jittered starts unless \code{starts} is a number: then every replicate
-runs that many, as costly as the fit's. \code{\link[=frm_allfit]{frm_allfit()}} runs neither,
+runs that many, as costly as the fit's: on 4 fits with \code{(1 | g)}
+and 300 rows, \code{\link[=influence]{influence()}} over the groups took 3185 seconds with
+\code{starts = 10} and 52 without. Without them a replicate starts at
+the fit's point and often stops short of a better proper maximum:
+12 of 40 bootstrap replicates and 47 of 80 deletion refits of 8 such
+fits ended below the same replicate with \code{starts = 10}.
+\code{\link[=frm_allfit]{frm_allfit()}} runs neither,
 so that its optimizers' spread still shows a second maximum. Under
 \code{autoscale} they run in the fit that is reported, not in its
 pre-fit. The draws come from a private stream with a named generator

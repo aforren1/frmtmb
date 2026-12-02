@@ -127,11 +127,12 @@ warned, under the logit, probit, cloglog and cauchit. Compare
 more starts (\code{frmtmb_control(starts = )}), the more so with three or
 more components, and hold the components with priors on \code{class = "Intercept"} and \code{class = "b"} with \code{dpar = "mu<k>"}, as a brms fit
 does; or use fewer components. An ordinal mixture holds each
-interior category's probability at \code{exp(-692)} or above, so that a
-component which stops using a category does not stop the optimizer
-with an undefined gradient. This floor binds only where two
-thresholds of a component are the same double, and the fit warns
-when it ends there.
+interior category's probability above 0 (at about 1e-60 times the
+latent density at its thresholds), so that a component which stops
+using a category does not stop the optimizer with an undefined
+gradient, or a fit with random effects with an undefined Laplace
+gradient. This floor binds only where two thresholds of a component
+are the same double, and the fit warns when it ends there.
 
 With \code{groups = ~g} the mixture moves to the group level (latent
 classes): every observation of a group shares one class draw, and

@@ -60,6 +60,55 @@ fit_end_checks <- function(fit) {
   invisible(NULL)
 }
 
+#' Does the fit-end standard-error check of this fit wait for the first
+#' standard-error use (`se_check_at_fit()`)? Read during
+#' `fit_end_checks()`, which runs before `se_check()`: no covariance is
+#' cached, and the check is neither skipped nor made to stop.
+#'
+#' @noRd
+fit_se_waits <- function(fit) {
+  act <- fit$control$check_se %||% "warning"
+  is.environment(fit$cache) && !act %in% c("ignore", "stop") &&
+    is.null(fit$cache$sdr) && is.null(fit$cache$se_fit_an) &&
+    length(fit$opt$par) > 0L
+}
+
+#' Leave a fit-end check that reads the covariance to the first
+#' standard-error use, for a fit whose standard-error check waits
+#' (`fit_se_waits()`): at the fit there is no covariance to read, and
+#' building one there costs 1.31 to 1.36 times an ordinal mixture's fit
+#' (dev/silent2-recost.R). `fun(fit, resp, ...)` runs once, after the
+#' deferred standard-error report (`fit_end_deferred_checks()`).
+#'
+#' @noRd
+fit_end_defer <- function(fit, fun, resp, ...) {
+  fit$cache$fit_end_deferred <- c(fit$cache$fit_end_deferred,
+                                  list(list(fun = fun, resp = resp,
+                                            args = list(...))))
+  invisible(NULL)
+}
+
+#' Run the fit-end checks `fit_end_defer()` left, once. Called from
+#' `se_deferred_report()`, so a check's warning reaches the caller of the
+#' first standard-error use, under the same rule as that report.
+#'
+#' @noRd
+fit_end_deferred_checks <- function(fit) {
+  pend <- if (is.environment(fit$cache)) fit$cache$fit_end_deferred
+  if (!length(pend)) return(invisible(NULL))
+  fit$cache$fit_end_deferred <- NULL
+  for (p in pend) {
+    tryCatch(do.call(p$fun, c(list(fit, p$resp), p$args)),
+             error = function(e) {
+      frm_warning("A fit-end check left to the first standard-error use ",
+                  "failed, so whatever it checks was not checked: ",
+                  conditionMessage(e), ". The fit itself is unaffected",
+                  call. = FALSE)
+    })
+  }
+  invisible(NULL)
+}
+
 #' A warning for a fit of discrete responses with a log-likelihood above 0.
 #'
 #' A probability mass is at most 1, so that value cannot be a likelihood. It

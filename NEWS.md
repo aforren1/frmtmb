@@ -1,3 +1,65 @@
+# frmtmb (development version)
+
+## Fitting
+
+* BREAKING: A fit whose positive case weights have a mean below 1 now
+  optimizes the objective divided by that mean. The restarts and the
+  Newton steps after the optimizer count per unit of mean weight too.
+  The path of `nlminb()` depends on the scale of the objective, although
+  its stopping test does not. So on a model whose likelihood constant
+  weights only scale (no random effects and no prior), weights below 1
+  no longer change where the fit stops. Before,
+  `mixture(cumulative(), sratio())` with weights of 1/1000 on every row
+  stopped 0.226 per unit of weight below the same fit with weights 1,
+  at another maximum, and with weights 1/500 a `mixture(cumulative(),
+  cumulative())` fit stopped short with a lost threshold.
+  - Weights with a mean above 1 (frequency or survey weights) are left
+    as they were. A run per unit of weight is only as accurate as the
+    fit at weights 1, which there is coarser than the convergence check:
+    such runs stopped up to 0.7 short in log-likelihood and warned.
+  - With random effects or a prior, constant weights change the model
+    itself, so the fit still moves with them.
+  - Under `quadrature = TRUE` and `importance =`, the Laplace fit that
+    gives the warm start is divided, and the final objective is not. A
+    custom optimizer (`frmtmb_control(optimizer = )`) gets the objective
+    as before.
+  - A fit without weights, or whose positive weights have a mean of 1
+    or more, is unchanged. A mean that is 1 in exact arithmetic can
+    round to just below 1 and take the divided path: such a fit can
+    differ from before in the last digits (at most 7.6e-10 in
+    log-likelihood on the fits measured). Rows of weight 0 do not enter
+    the mean.
+
+## Ordinal mixtures
+
+* An ordinal mixture whose fit-end standard-error check waits for the
+  first standard-error use (a fit with random effects, where the
+  covariance is built at the fit only when that is cheap against the
+  fit) now tests its thresholds at that first use. Before, such a fit
+  had no covariance at the fit, so a threshold the data do not place
+  passed in silence, and `summary()` said nothing either: a
+  `mixture(cumulative(), sratio())` fit with `(1 | g)` stopped at a
+  threshold standard error of 4495 without a warning. Now the first
+  `summary()`, `vcov()`, `confint()` or other standard-error use gives
+  the degenerate-boundary warning that names the threshold.
+
+* An ordinal mixture whose fit has two thresholds of a component at the
+  same number no longer stops with "NA/NaN gradient evaluation" when it
+  has random effects. The floor that keeps the category between them
+  above probability 0 is now 1e-60 times the latent density, not
+  1e-300: at 1e-300 the second derivative of its log is infinite, so
+  the Laplace gradient and the Hessian were not defined there. Before,
+  7 of 320 fits with `(1 | g)` or `(1 + x | g)` stopped with that error;
+  now each ends with the degenerate-boundary warning. The floor binds
+  only at such a tie, so other fits are unchanged.
+
+* When a component of an ordinal mixture ends at a degenerate boundary
+  and another component that the warning does not name has lost a
+  threshold's standard error, the standard-error warning now names
+  that threshold. Before, the degenerate warning counted as the
+  explanation of every lost standard error, so nothing said that the
+  other component's thresholds had none.
+
 # frmtmb 0.85.0
 
 ## Methods
