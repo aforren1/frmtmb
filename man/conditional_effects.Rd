@@ -345,19 +345,18 @@ it back as \verb{boot =} costs no refits at all. The responses are
 simulated with every smooth, \code{gp()} and \code{hsgp()} curve held at its
 fit, a smooth indexed by a grouping factor included, as
 \code{frm_bootstrap()} holds them: brms's band is the posterior of the
-smooth coefficients, not their prior. A group-level term is redrawn
-fresh, unless the grid reads it at an OBSERVED level (see
-\code{re_formula}): then it is held at its fitted effects too, so that
-every refit estimates the same group again; responses simulated
-with fresh effects for it would make the refit's level a different
-group each time and center the band on the population curve. A
-term the grid reads at an observed level in some rows and at a new
-level in others needs both simulations at once, and that call is
-refused by name; \code{band = "wald"} answers it. Draws taken under
+smooth coefficients, not their prior. Every group-level term is
+redrawn fresh. Where the grid reads a term at an OBSERVED level
+(see \code{re_formula}), a replicate's draw is the fit's prediction plus
+that replicate's prediction error at the level: the refit's
+prediction minus the one at the replicate's own simulated effect.
+So the band carries the level's conditional variance, as the Wald
+band and brms's posterior do, and the rows of one call can read a
+term at observed levels and at new levels alike. Draws taken under
 \code{re_formula = NULL} carry a new group's effects and draws taken
-without it do not, and draws simulated with a group held are not
-draws simulated with it redrawn, so \verb{boot =} refuses either swap
-by name rather than returning the wrong band.
+without it do not, and draws that carry an observed group's
+prediction errors are not population draws, so \verb{boot =} refuses
+either swap by name rather than returning the wrong band.
 }
 
 A Student-t random-effect block enters either band as a GAUSSIAN
@@ -439,9 +438,6 @@ add, as in brms. Members with different unseen values (\code{"99"} and
 \code{"98"}) read different new levels, each drawn on its own, as two
 unseen levels of \code{(1 | g)} are. brms 2.23.0 gives them one shared
 draw, because it numbers unseen values per member, not by value.
-With \code{band = "boot"}, a row with one member at an observed level
-and one at a new level of the same block is refused by name, as
-are rows that mix the two.
 \item \code{mm(g1, g2, by = cbind(f1, f2))} is one block per by-level. A
 member at an observed group reads the block that holds the group,
 and a new member reads the block of its own by-value, where its

@@ -3889,13 +3889,59 @@ ad_pos <- function(u) 0.5 * (u + abs(u))
 
 #' Tape-safe `min(x, m)`, which is `x` bit for bit when `x <= m`.
 #'
+#' On `m`'s side it is `x - (x - m)`, which keeps the rounding of
+#' `x - m`: within half an ulp of `x`, and 0 once `|x|` passes about
+#' `2^53 |m|`. A caller whose `x` can lie that far beyond `m` uses
+#' `ad_min_far()`.
+#'
 #' @noRd
 ad_min <- function(x, m) x - ad_pos(x - m)
 
-#' Tape-safe `max(x, m)`, which is `x` bit for bit when `x >= m`.
+#' Tape-safe `max(x, m)`, which is `x` bit for bit when `x >= m`; on
+#' `m`'s side as `ad_min()`'s, so a far `x` uses `ad_max_far()`.
 #'
 #' @noRd
 ad_max <- function(x, m) x + ad_pos(m - x)
+
+#' `ad_min()` that is also `m` bit for bit when `x > m`, however far `x`
+#' is. The two exact sides are blended by `i`, which is exactly 0 on
+#' `x`'s side and exactly 1 on `m`'s side once `|x - m|` is above 9e-85
+#' (`0 / q` and `p / p` are exact), and each side enters as an exact
+#' value times 1 plus a finite value times 0. At a tie `x = m` the
+#' quotient `i` has gradient `1 / floor` and second derivative
+#' `-2 / floor^2`, 1e100 and -2e200 with the floor 1e-100, and the
+#' helper multiplies them by `m - (x - p)`, which is 0 there: its own
+#' gradient and Hessian at a tie are 0 (dev/smallsilent-tiehess.R).
+#' With a floor of 1e-300 the second derivative overflows, and
+#' `0 * Inf` made 3 entries of the GEV's tape Hessian `NaN` at
+#' `xi x = 1`. It costs twice the operations of `ad_min()`, which made a
+#' censored Gamma fit with a random intercept 1.5 times as slow when
+#' every caller used it (dev/smallsilent-findings.md, item 6062), so
+#' only a caller whose `x` is unbounded beyond `m` reads it: the GEV's
+#' clamp of `xi x` to 1, which lost the clamp past `xi x = 1e16`, so that
+#' the log density at `xi = -0.9`, `x = -1e19` read `+1e19` where the
+#' exact value is `-1.15e21`.
+#'
+#' @noRd
+ad_min_far <- function(x, m) {
+  d <- x - m
+  a <- abs(d)
+  p <- 0.5 * (d + a)
+  i <- p / (a + 1e-100)
+  (x - p) * (1 - i) + m * i
+}
+
+#' `ad_max()` that is also `m` bit for bit when `x < m`, however far `x`
+#' is, by the blend of `ad_min_far()`.
+#'
+#' @noRd
+ad_max_far <- function(x, m) {
+  d <- m - x
+  a <- abs(d)
+  p <- 0.5 * (d + a)
+  i <- p / (a + 1e-100)
+  (x + p) * (1 - i) + m * i
+}
 
 #' 0 below 0, 1 above 1, and the quintic smoothstep `10 t^3 - 15 t^4 +
 #' 6 t^5` between, whose first and second derivatives vanish at both

@@ -1,3 +1,56 @@
+# frmtmb (development version)
+
+## Families
+
+* The log density of `gen_extreme_value()` on the fitted objective was
+  wrong far into its tails, where `xi x` passes about 1e16: at
+  `xi = -0.9` and `x = -1e19` it was `+1e19`, where the exact value is
+  `-1.15e21`, so the likelihood rose without bound far off. The
+  tape-safe minimum that clamps `xi x` to 1 lost the bound there, and
+  now returns it exactly. The density, CDF and log survivor are
+  unchanged bit for bit wherever the old clamp was exact. At `xi`
+  within about 1e-16 of 0 and more than about 6e18 scale units below
+  the location, the log density is still wrong (`+1e19` at `xi = 0`,
+  `x = -1e19`).
+* The log survivor of `gen_extreme_value()` and `frechet()` on the
+  fitted objective was `-Inf`, with a `NaN` gradient, where `exp(-w)`
+  underflows (for the GEV near `xi = 0`, about 745 scale units above
+  the location), and its Hessian had non-finite entries from about
+  `w = 698`. One right-censored row there made the objective infinite
+  or the standard errors `NaN`. Past `w = 600` it is now `-w`, with a
+  finite gradient and Hessian; its value is unchanged bit for bit up
+  to `w = 710`. The value `log_lik()` reports was already right.
+
+## Model comparison
+
+* BREAKING: `anova()` refuses fits whose likelihoods read the same
+  response values under other `cens()` codes, other upper ends of a
+  `cens()` interval, or other `weights()`. A censored row contributes a
+  probability where an exact row contributes a density, and a weight
+  counts its row that many times, so such likelihoods are of other data
+  and their difference is not a likelihood-ratio statistic. The error
+  names the term. A `cens()` that censors no row and `weights()` that
+  are all 1 compare with a fit without the term. `trunc()`, `se()`,
+  `trials()` and `rate()` leave the likelihood a density (or mass) of
+  the same rows, and fits that differ in them still compare. brms reads
+  `se()` and `trials()` as response data in `loo_compare()` and warns
+  there; a refusal here would turn away comparisons that are valid.
+
+## Conditional effects
+
+* BREAKING: `conditional_effects(band = "boot")` at an observed level of
+  a group-level term (`re_formula = NULL` with the group set in
+  `conditions`, or varied as an effect) now carries the level's
+  conditional variance. Each replicate redraws the term and adds its
+  prediction error at the level to the fit's prediction. Before, the
+  replicates held the term at its fitted effects, so the band showed
+  the spread of the level's estimate and not the uncertainty of the
+  level's effect. On 30 groups of 2 rows the band was 55 to 61 percent
+  as wide as the Wald band; it is now 94 to 102 percent, and brms
+  2.23.0's posterior band is 93 to 97 percent. A call whose rows read
+  one term at an observed level and at a new level is no longer
+  refused.
+
 # frmtmb 0.85.0
 
 ## Methods

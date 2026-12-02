@@ -260,6 +260,159 @@ test_that("the GEV and Frechet log survivors keep their far upper tail", {
   expect_lte(abs(lsf - (-800)), 64 * eps * 800)
 })
 
+test_that("the tape's log survivors keep their far upper tail too", {
+  # the fitted objective's own log survivor was log(-expm1(-exp(-w))),
+  # -Inf with a NaN gradient from w = 745 (and a NaN gradient from
+  # w = 710), so one right-censored row there made the objective
+  # infinite. At the Gumbel point and near it, w is about x
+  jac <- function(fam, y, eta) {
+    p0 <- unlist(eta, use.names = FALSE)
+    f <- function(p) {
+      pars <- list()
+      for (k in seq_along(eta)) {
+        nm <- names(eta)[k]
+        pars[[nm]] <- fam$links[[nm]]$linkinv(p[k])
+        pars[[paste0(".eta_", nm)]] <- p[k]
+      }
+      fam$lccdf(y, pars, list())
+    }
+    tp <- RTMB::MakeTape(f, p0)
+    list(v = tp(p0), g = as.vector(tp$jacobian(p0)))
+  }
+  fam <- gen_extreme_value()
+  for (xi in c(-1e-8, 0, 1e-8)) {
+    for (x in c(744.8, 1e4, 1e8)) {
+      r <- jac(fam, x, list(mu = 0, sigma = 0, xi = log1p(xi)))
+      h <- if (xi == 0) x else log1p(xi * x) / xi
+      expect_lte(abs(r$v - (-h)), 4 * eps * h)
+      expect_true(all(is.finite(r$g)), label = paste(xi, x))
+    }
+  }
+  # the Frechet's: w = nu log(q / scale) = 800 at mu 1, nu 2
+  fr <- frechet()
+  q <- exp(400) / gamma(1 - 1 / 2)
+  r <- jac(fr, q, list(mu = 0, nu = log(2 - 1)))
+  expect_lte(abs(r$v - (-800)), 64 * eps * 800)
+  expect_true(all(is.finite(r$g)))
+  # and below w = 700 it is the uncorrected form to the last bit
+  w <- c(5, 40, 699.5)
+  r <- tape_lpdf(fam, w, list(mu = rep(0, 3), sigma = rep(0, 3),
+                              xi = rep(0, 3)), what = "lccdf")
+  old <- vapply(w, function(v) {
+    RTMB::MakeTape(function(p) log(-expm1(-exp(-p))), v)(v)
+  }, 1)
+  expect_identical(r, old)
+})
+
+test_that("the tape's log survivors have a finite Hessian near w = 700", {
+  # below w = 700 the fitted objective read log(-expm1(-exp(-w))), whose
+  # Hessian in the GEV's xi direction has non-finite entries from
+  # w = 698 (the overflow of 1 / exp(-w) met by the xi derivatives of
+  # w): a right-censored row there gave NaN standard errors. The
+  # references are tapes of -h and -w written here, which is the log
+  # survivor in doubles past w = 590 (exp(-590) / 2 is 1e-256)
+  rel <- function(a, b) max(abs(a - b)) / max(abs(b))
+  xs <- c(590, 600, 650, 690, 695, 698, 699, 700, 701, 705, 710)
+  fam <- gen_extreme_value()
+  mk <- function(p) list(mu = p[1], sigma = exp(p[2]), xi = expm1(p[3]),
+                         .eta_sigma = p[2], .eta_xi = p[3])
+  # log1p(xi z) / xi to xi^4, exact here: |xi z| is at most 7.1e-6
+  ref_h <- function(q, p) {
+    z <- (q - p[1]) / exp(p[2])
+    u <- expm1(p[3]) * z
+    z * (1 - u / 2 + u * u / 3 - u * u * u / 4 + u * u * u * u / 5)
+  }
+  for (xi in c(0, 1e-8, -1e-8)) {
+    p0 <- c(0, 0, log1p(xi))
+    for (x in xs) {
+      tp <- RTMB::MakeTape(function(p) fam$lccdf(x, mk(p), list()), p0)
+      tr <- RTMB::MakeTape(function(p) -ref_h(x, p), p0)
+      h <- tp$jacfun()$jacobian(p0)
+      lab <- paste("xi", xi, "x", x)
+      expect_true(all(is.finite(h)), label = lab)
+      expect_lte(rel(tp(p0), tr(p0)), 8 * eps)
+      expect_lte(rel(tp$jacobian(p0), tr$jacobian(p0)), 64 * eps)
+      expect_lte(rel(h, tr$jacfun()$jacobian(p0)), 4096 * eps)
+    }
+  }
+  # the Frechet's, w = nu log(q / scale) at mu 1, nu 2
+  fr <- frechet()
+  p0 <- c(0, log(2 - 1))
+  for (w in xs) {
+    q <- exp(w / 2) / gamma(1 - 1 / 2)
+    tp <- RTMB::MakeTape(function(p) {
+      fr$lccdf(q, list(mu = exp(p[1]), nu = 1 + exp(p[2]), .eta_mu = p[1],
+                       .eta_nu = p[2]), list())
+    }, p0)
+    tr <- RTMB::MakeTape(function(p) {
+      nu <- 1 + exp(p[2])
+      -(nu * (log(q) - p[1] + lgamma(1 - 1 / nu)))
+    }, p0)
+    h <- tp$jacfun()$jacobian(p0)
+    expect_true(all(is.finite(h)), label = paste("frechet w", w))
+    expect_lte(rel(tp(p0), tr(p0)), 8 * eps)
+    expect_lte(rel(tp$jacobian(p0), tr$jacobian(p0)), 64 * eps)
+    expect_lte(rel(h, tr$jacfun()$jacobian(p0)), 4096 * eps)
+  }
+  # and at w <= 600 the Frechet's is the uncorrected form to the last
+  # bit, as the GEV's is
+  for (w in c(5, 40, 599.5)) {
+    q <- exp(w / 2) / gamma(1 - 1 / 2)
+    v <- RTMB::MakeTape(function(p) {
+      fr$lccdf(q, list(mu = exp(p[1]), nu = 1 + exp(p[2]), .eta_mu = p[1],
+                       .eta_nu = p[2]), list())
+    }, p0)(p0)
+    old <- RTMB::MakeTape(function(p) {
+      nu <- 1 + exp(p[2])
+      ls <- p[1] - lgamma(1 - 1 / nu)
+      log(-expm1(-exp(-(nu * (log(q) - ls)))))
+    }, p0)(p0)
+    expect_identical(v, old)
+  }
+})
+
+test_that("the GEV's tape log density keeps its far tails", {
+  # ad_min() and ad_max() are x - (x - m) on m's side, which is 0 once
+  # |x| passes 2^53 |m|. Through 0.84.0 the GEV read them, so the clamp
+  # of xi x to 1 read 0, h read x, and the log density at xi = -0.9,
+  # x = -1e19 was +1e19, where it is -1.15e21 (a likelihood that rises
+  # without bound far off); it reads ad_min_far() and ad_max_far() now
+  fam <- gen_extreme_value()
+  ref <- function(x, xi) {
+    l <- log1p(xi * x)
+    -(1 + 1 / xi) * l - exp(-l / xi)
+  }
+  for (xi in c(-0.9, -0.2, 0.2, 1)) {
+    x <- if (xi < 0) -10^c(10, 16.5, 19, 20) else 10^c(10, 16, 17, 40)
+    got <- tape_lpdf(fam, x, list(mu = rep(0, 4), sigma = rep(0, 4),
+                                  xi = rep(log1p(xi), 4)))
+    want <- ref(x, xi)
+    # exp(-l / xi) carries the rounding of l times |l / xi|
+    cond <- pmax(1, abs(log1p(xi * x) / xi))
+    expect_true(all(abs(got - want) <= 64 * eps * cond * abs(want)),
+                label = paste("xi =", xi))
+  }
+})
+
+test_that("ad_min_far() and ad_max_far() are exact on both sides", {
+  # each side's value to the bit, far from the other argument as near
+  # it, on doubles and on the tape, with the gradient 0 or 1
+  amin <- frmtmb:::ad_min_far
+  amax <- frmtmb:::ad_max_far
+  x <- c(-1e19, -2^53, -3, -0.1, 0, 6.5e-6, 0.69, 1, 3, 2^53, 1e17, 1e300)
+  for (m in c(-700, -1 + 1e-15, 0, 0.69, 1, 700)) {
+    expect_identical(amin(x, m), pmin(x, m))
+    expect_identical(amax(x, m), pmax(x, m))
+    for (xx in x) {
+      tp <- RTMB::MakeTape(function(p) amin(p[1], m) + 2 * amax(p[1], m),
+                           xx)
+      expect_identical(tp(xx), min(xx, m) + 2 * max(xx, m))
+      gx <- if (xx < m) 1 else if (xx > m) 2 else NA
+      if (!is.na(gx)) expect_identical(as.vector(tp$jacobian(xx)), gx)
+    }
+  }
+})
+
 test_that("importance and nested quadrature fit a GEV off its support", {
   # an importance = 500 fit and a nested quadrature fit, about 20 s, so
   # off CRAN as test-importance.R keeps its long fits

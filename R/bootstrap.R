@@ -113,11 +113,15 @@ boot_refits <- function(fit, FUN, nsim, seed, re_formula, re_plan = NULL) {
   tmat <- matrix(NA_real_, nsim, length(t0))
   if (!is.null(names(t0))) colnames(tmat) <- names(t0)
   ok <- logical(nsim)
+  # a re_plan's record (conditional_effects()) holds each simulation's
+  # group effects, and FUN reads the replicate's own through it
+  rec <- re_plan[["record"]]
   for (s in seq_len(nsim)) {
     ft <- tryCatch(suppressWarnings(refit(fit, sims[[s]])),
                    error = keep_missing(NULL))
     if (is.null(ft)) next
     ok[s] <- ft$opt$convergence == 0
+    if (!is.null(rec)) rec$s <- s
     tmat[s, ] <- FUN(ft)
   }
   structure(list(t0 = t0, t = tmat, nsim = nsim, converged = ok),

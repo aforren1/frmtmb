@@ -4884,6 +4884,62 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-11-30
+
+### From lane smallsilent
+
+- LOW. **`anova()`'s same-data check does not read a registered data
+  term** such as frmtmb.eam's `dec()`: two wiener fits of the same
+  times under other `dec()` values are likelihoods of other data and
+  compare. `loglik_aterms_key()` (`R/frame.R`) reads `cens()` and
+  `weights()` only; a registered term would need a declaration that it
+  is observation data and not a covariate (`vreal()`, `vint()` are
+  covariates of a custom family). Owner: the same-data check.
+- LOW. **The pooled `anova()` of two `frm_multiple()` fits compares the
+  row counts per imputation only** (`pooled_order()`, `R/multiple.R`):
+  not the rows the likelihoods read (5246's rule) and not `cens()` or
+  `weights()` (6128's). Owner: the pooled comparison.
+- LOW. **`conditional_effects(band = "boot")` could now honor
+  `sample_new_levels = "uncertainty"` and `"old_levels"` on a fit**
+  (6240, 6262): each replicate redraws every term and the observed
+  levels' draws carry the replicate's prediction error
+  (`ce_boot_draws()`), so a lent observed level, read with its error,
+  carries its conditional variance. Not built in the round of
+  2026-11-30; the refusal (`ce_snl_fit()`) still says a refit holds the
+  mode only. Owner: conditional effects.
+- LOW. **`ad_min()` and `ad_max()` lose the bound when `x` lies past
+  about `2^53 |m|` beyond it** (`x - (x - m)` keeps the rounding of
+  `x - m`; 0 there). Item 6062 moved the GEV's clamp of `xi x` to the
+  exact `ad_min_far()`; the other 24 direct callers were not audited
+  for an unbounded `x`. In the first form of that fix, which made every
+  caller exact, the Gamma CDF and log survivor at y = 1e17 changed (3
+  rows each, `dev/smallsilent-callers-cmp.R`); whether the old values
+  there are wrong was not measured. `exp_neg_capped()`'s
+  `ad_max(w, -700)` reads 0 past `w = -6e18`, which a GEV row reaches
+  only at |xi| below about 1e-16; the exact form there made the
+  outside-row Hessian NaN (`test-family-fitend.R`): at xi = 0 and
+  x = -1e19 the tape lpdf is still +1e19 and the cdf `exp(-1)`. Also
+  (review of the round, `dev/reviews/smallsilent-rv-farcdf.R`, base and
+  lane alike): the negbinomial tape cdf and lccdf are NaN, with
+  non-finite gradients, at q = 1e17 and 1e19, and the student (nu 3)
+  tape cdf and lccdf are NaN at |q| = 1e300. Owner: the `ad_*` helpers
+  (`R/families.R`) and those families' CDF pairs.
+- LOW. **The boot band at an observed level of a Poisson model covers
+  2 to 5 points of 200 less than the Wald band** (183 180 176 against
+  187 186 186, 20 groups of 5, review of the round,
+  `dev/reviews/smallsilent-rv-cover.R`), and its midpoint sits 0.19
+  widths above the estimate. The draw is the fit plus the replicate's
+  prediction error, a percentile pivot; on a skewed error the basic
+  pivot (fit minus the error) was not tried. Not a regression: the
+  base band covered less. Owner: conditional effects.
+- LOW. **A boot band's simulation stream depends on the other rows of
+  the call**: `boot_refits()` evaluates `t0 = FUN(fit)` after
+  `set.seed(seed)`, and on a grid with new levels `FUN` draws them, so
+  the observed rows' band moves with the grid's composition (seed 6,
+  boot 30: upper ends 4.30, 3.86, 4.63 and 4.85 at x = 1 over four row
+  sets; `dev/reviews/smallsilent-rv-mixdiag.R`). Monte Carlo noise,
+  not a wrong value. Take `t0` off the stream. Owner: the bootstrap.
+
 ## Filed at the 0.85.0 release (2026-11-30)
 
 ### From lane cumse
@@ -6747,6 +6803,8 @@ Lane record: `dev/selimit2-findings.md`.
   likelihood that rises without bound far off is a runaway an
   optimizer can follow. Owner: the GEV family (`R/families-extreme.R`)
   and the `ad_*` helpers (`R/families.R`).
+  CLOSED in the round of 2026-11-30 (lane smallsilent): log1p_ratio() clamps
+  with the exact ad_min_far(); 0 of 246 points off evd::dgev() (was 96).
 - LOW. **A negbinomial fit at its poisson limit that stops at code 1
   gets the convergence warnings and no limit message** (owner: the SE
   check's limit rule). Under OpenBLAS 0.3.26 LAPACK, the
@@ -6769,6 +6827,8 @@ Lane record: `dev/selimit2-findings.md`.
   `exp(-h)` underflows; the reader's path has `log_surv_exp_neg()` for
   this, the tape does not. A right-censored row there makes the
   objective infinite. Owner: the GEV family (`R/families-extreme.R`).
+  CLOSED in the round of 2026-11-30 (lane smallsilent): log_surv_exp_neg_ad(),
+  switch at w = 600; value, gradient and Hessian finite on 590 to 710.
 ### From lane silent2
 
 - **LOW. `print()` of a draws object lists the parameters in the stored
@@ -6805,6 +6865,8 @@ Lane record: `dev/selimit2-findings.md`.
 - **LOW. `anova()`'s same-data check does not read `cens()`.** The
   same y under `cens(c1)` and `cens(c2)` are likelihoods of different
   data and compare (review of 2026-11-13, `silent2-review-core.R`).
+  CLOSED in the round of 2026-11-30 (lane smallsilent): cens() codes and ends
+  and weights() refused by name; test-confint-anova.R.
 - **LOW. The ordinal-mixture "collapsed" test still depends on the
   rounding path above 8 ulps** (what remains of 5167). Two thresholds
   1e-12 or 1e-8 apart, with the likelihood of a tie, pass silently where
@@ -6936,6 +6998,8 @@ Lane record: `dev/selimit2-findings.md`.
   seed 2, at `conditions = data.frame(g = l)`: level 10 Wald 3.391 3.143
   3.169 against boot 2.077 1.727 1.807; level 3 Wald 3.524 3.327 3.389
   against boot 2.078 1.812 1.942 (dev/reviews/2026-11-13-parity2-short.md).
+  CLOSED in the round of 2026-11-30 (lane smallsilent): each replicate redraws
+  the term and adds its prediction error; 3.334 3.195 3.157 at level 10.
 - **LOW. `conditional_effects()` of a fit refuses `sample_new_levels =
   "old_levels"` on the Wald band**, which could honor it by `fitted()`'s
   route: pick one seen level per call and evaluate at it.

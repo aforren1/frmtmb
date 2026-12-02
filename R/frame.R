@@ -2293,16 +2293,10 @@ loglik_rows_key <- function(fit) {
   out <- list()
   for (r in sort(names(fr[["y"]]))) {
     y <- fr[["y"]][[r]]
-    rows <- seq_len(NROW(y))
-    keep <- setdiff(rows, fr[["mi_map"]][[r]][["unread"]])
-    lab <- rn[(fr[["subset_rows"]][[r]] %||% rows)[keep]]
-    num <- suppressWarnings(as.numeric(lab))
-    ord <- if (length(lab) && !anyNA(num)) {
-      order(num)
-    } else {
-      order(lab, method = "radix")
-    }
-    sel <- (fr[["subset_rows"]][[r]] %||% rows)[keep][ord]
+    ro <- loglik_rows_order(fit, r, rn)
+    keep <- ro$keep
+    ord <- ro$ord
+    sel <- ro$sel
     # a factor, character or logical response by its labels, read off the
     # data: the frame holds its codes, and two factors of other outcomes
     # whose codes agree (a..d against w..z) are other data (short check of
@@ -2324,6 +2318,79 @@ loglik_rows_key <- function(fit) {
   # one response each: compared by its values, not its name, so `y ~ 1`
   # and `I(y) ~ x`, or `y` and a copy `y2`, are the same data
   if (length(out) == 1L) unname(out) else out
+}
+
+#' The rows of response `r` that its density reads (`keep`, among the
+#' response's rows), their order by the data's row names (`ord`), and
+#' the data rows they are in that order (`sel`), for `loglik_rows_key()`
+#' and `loglik_aterms_key()`.
+#'
+#' @noRd
+loglik_rows_order <- function(fit, r, rn) {
+  fr <- fit$frame
+  rows <- seq_len(NROW(fr[["y"]][[r]]))
+  keep <- setdiff(rows, fr[["mi_map"]][[r]][["unread"]])
+  lab <- rn[(fr[["subset_rows"]][[r]] %||% rows)[keep]]
+  num <- suppressWarnings(as.numeric(lab))
+  ord <- if (length(lab) && !anyNA(num)) {
+    order(num)
+  } else {
+    order(lab, method = "radix")
+  }
+  list(keep = keep, ord = ord,
+       sel = (fr[["subset_rows"]][[r]] %||% rows)[keep][ord])
+}
+
+#' The addition terms that make a likelihood one of other data, row by
+#' row in the order of `loglik_rows_key()`, for `anova()`: `cens()`,
+#' whose censored rows contribute a probability where the others
+#' contribute a density, with the upper ends of its interval rows, and
+#' `weights()`, which count each row that many times. An absent term is
+#' its neutral value, so `cens(c)` with every row `"none"` and
+#' `weights(w)` with every `w` 1 are the data of a fit without the term.
+#' The terms that leave the likelihood a density of the same rows are
+#' not here: `trunc()`, `se()`, `trials()` and `rate()`, whose fits are
+#' other models of the same observations (brms 2.23.0's
+#' `hash_response()` does not read the bounds of `trunc()` either).
+#'
+#' @noRd
+loglik_aterms_key <- function(fit) {
+  fr <- fit$frame
+  rn <- rownames(fit$data) %||% as.character(seq_len(fr[["n_obs"]]))
+  out <- list()
+  for (r in sort(names(fr[["y"]]))) {
+    n <- NROW(fr[["y"]][[r]])
+    ro <- loglik_rows_order(fit, r, rn)
+    av <- fr[["aterm_values"]][[r]]
+    at <- function(v, neutral) {
+      v <- as.numeric(v %||% neutral)
+      if (length(v) == 1L) v <- rep(v, n)
+      v[ro$keep][ro$ord]
+    }
+    cens <- at(av[["cens"]], 0)
+    y2 <- at(av[["cens_y2"]], NA_real_)
+    y2[cens != 2] <- NA_real_
+    out[[r]] <- list(cens = cens, cens_y2 = y2,
+                     weights = at(av[["weights"]], 1))
+  }
+  if (length(out) == 1L) unname(out) else out
+}
+
+#' The first addition term of `loglik_aterms_key()` on which two keys
+#' differ, as the name `anova()` reports, or `NULL` where they agree.
+#' The keys are of fits that `loglik_rows_same()` has passed, so they
+#' hold the same responses over the same rows.
+#'
+#' @noRd
+loglik_aterms_diff <- function(a, b) {
+  for (i in seq_along(a)) {
+    for (nm in c("cens", "cens_y2", "weights")) {
+      if (!identical(a[[i]][[nm]], b[[i]][[nm]])) {
+        return(if (nm == "cens_y2") "cens" else nm)
+      }
+    }
+  }
+  NULL
 }
 
 #' A response's raw values on the fit's data rows when they are labels (a

@@ -518,30 +518,20 @@ ce_plan_has_new <- function(plan) {
   }, NA))
 }
 
-#' The blocks a bootstrap simulation holds at their fitted effects: the
-#' ones some grid row reads at an observed level. A block read observed
-#' in one row and new in another would need both kinds of simulation at
-#' once, which one bootstrap cannot give, so that call is refused by
-#' name.
+#' The blocks some grid row reads at an observed level, whose bootstrap
+#' draws carry each replicate's prediction error there
+#' (`ce_boot_draws()`). A block read observed in one row and new in
+#' another needs nothing more: every replicate redraws it, the observed
+#' rows read the error and the new rows a fresh level. Through 0.84.0
+#' such a call was refused, because the observed rows then held the
+#' block at its fitted effects in the simulation and the new rows needed
+#' it redrawn.
 #'
 #' @noRd
 ce_plan_kept <- function(plan) {
   kept <- integer(0)
   for (k in seq_along(plan$blocks)) {
-    s <- plan$status[[k]]
-    if (s[["observed"]] && s[["new"]]) {
-      frm_stop("band = \"boot\" cannot cover this call: the group-level ",
-               "term (", plan$blocks[[k]]$bk[["term_label"]], ") is read ",
-               "at an observed level in some grid rows and at a new level ",
-               "in others (or, for a multi-membership term, through ",
-               "different members of one row). The observed levels need ",
-               "refits that keep that term's fitted effects and the new ",
-               "ones refits that redraw them, and one bootstrap cannot do ",
-               "both. Use band = ",
-               "\"wald\", or call conditional_effects() once per kind of ",
-               "row", call. = FALSE)
-    }
-    if (s[["observed"]]) kept <- c(kept, plan$blocks[[k]]$id)
+    if (plan$status[[k]][["observed"]]) kept <- c(kept, plan$blocks[[k]]$id)
   }
   kept
 }

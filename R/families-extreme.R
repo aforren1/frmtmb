@@ -240,6 +240,25 @@ log_surv_exp_neg <- function(w) {
   ifelse(e < 1e-8, -w - e / 2, log(-expm1(-e)))
 }
 
+#' `log(1 - exp(-exp(-w)))` for the tape and every evaluation that is
+#' not a reader's. `log(-expm1(-exp(-w)))` is `log(0)` once `exp(-w)`
+#' underflows, and its gradient is `NaN` from `w = 710`, so a
+#' right-censored row far above the location made the objective
+#' infinite; and from `w = 698` (at mu 0, sigma 1, xi near 0) its
+#' Hessian in the GEV's `xi` direction has non-finite entries, the
+#' overflow of `1 / exp(-w)` met by the large `xi` derivatives of `w`,
+#' so a right-censored row there gave `NaN` standard errors. Past
+#' `w = 600` the log survivor is `-w` in doubles (`exp(-600) / 2` is
+#' below half an ulp of 600), so it is read at 600 and continued with
+#' slope -1. At `w <= 600` both corrections are exactly 0, and on
+#' [590, 710] the tape value is the uncorrected one to the bit, where
+#' that is finite (dev/smallsilent-findings.md, item 6084).
+#'
+#' @noRd
+log_surv_exp_neg_ad <- function(w) {
+  log(-expm1(-exp_neg_capped(ad_min(w, 600)))) - ad_pos(w - 600)
+}
+
 # ---------------------------------------------------------------- frechet
 
 #' 0 where `x > 0` and `NaN` where `x <= 0`, on the RTMB tape as on
@@ -315,7 +334,7 @@ fam_frechet <- function(link = "log", link_nu = "logm1") {
       if (!inherits(w, "advector") && exact_support()) {
         return(pq[["on"]] * log_surv_exp_neg(w))
       }
-      pq[["on"]] * log(-expm1(-exp_neg_capped(w)))
+      pq[["on"]] * log_surv_exp_neg_ad(w)
     },
     valid_y = positive_y("frechet"),
     init_dpars = list(
@@ -492,7 +511,8 @@ frechet_ridge_gain <- function(fit, resp, lp_nu) {
 #'
 #' @noRd
 log1p_ratio <- function(z) {
-  zc <- ad_min(ad_max(z, -1), 1)
+  # z is unbounded above (a GEV row far out), where ad_min() read 0
+  zc <- ad_min_far(ad_max(z, -1), 1)
   u <- (zc / 0.01)^2
   b <- exp(-(u * u)^2)
   s <- 0
@@ -920,7 +940,7 @@ fam_gev_impl <- function(link, link_sigma, link_xi, chart) {
       return(ifelse(g[["inside"]], log_surv_exp_neg(g[["h"]]),
                     ifelse(g[["x"]] > 0, -Inf, 0)) + xi_guard(dpars))
     }
-    log(-expm1(-exp_neg_capped(gev_parts(q, dpars)[["h"]]))) +
+    log_surv_exp_neg_ad(gev_parts(q, dpars)[["h"]]) +
       xi_guard(dpars)
   }
   links <- list(mu = lk, sigma = lk_sigma, xi = lk_xi)
