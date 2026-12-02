@@ -628,6 +628,14 @@ se_edge_sd <- function(fit, H) {
     if (length(other) == 1L && any(out[thpos[intersect(ti, sd_i)]])) {
       out[thpos[other]] <- TRUE
     }
+    # an exact field's length scales at its white limit, whatever their
+    # rows read: 5.2e-6 there kept a standard error of 437.7 on the log
+    # scale (gp_exact_white())
+    if (identical(bk[["covstruct"]], "gp") &&
+          isTRUE(tryCatch(gp_exact_white(fit, bk),
+                          error = keep_missing(FALSE)))) {
+      out[thpos[ti[-1L]]] <- TRUE
+    }
   }
   out
 }
@@ -3648,6 +3656,13 @@ se_boundary_names <- function(fit, lost) {
       und <- setdiff(cand, edge[edge %in% sd_i])
       k <- k[edge %in% sd_i]
       k <- c(k, stats::setNames(rep("undefined", length(und)), thn[und]))
+    } else if (identical(bk[["covstruct"]], "gp") &&
+                 gp_exact_white(fit, bk)) {
+      # an exact field's length scale at its white limit, in data units
+      # and so of either sign (gp_exact_white())
+      ls <- intersect(cand, ti[-1L])
+      k <- c(k[setdiff(names(k), thn[ls])],
+             stats::setNames(rep("limit", length(ls)), thn[ls]))
     } else if (length(cand) == length(ti) && gp_basis_white(bk, th[ti])) {
       # an approximate field under its basis's spacing is at a boundary
       # only where the ridge is proved level out to the white limit

@@ -2900,6 +2900,40 @@ smooth_map_of <- function(frame) {
   out[!vapply(out, is.null, NA)]
 }
 
+#' The `gp()` scales of a fitted frame by linear predictor, the `gp_map`
+#' of `assemble_frame()`: each sub-GP's largest distance and, for the
+#' approximate form, its center and boundary, keyed by the term's place in
+#' its predictor and the sub-GP's label (a factor `by` makes one per level).
+#'
+#' @noRd
+gp_map_of <- function(frame) {
+  out <- lapply(frame[["linpreds"]], function(lp) {
+    gis <- Filter(function(gi) !is.null(gi[["dmax"]]) &&
+                    !is.null(gi[["gp_k"]]), lp[["gps"]] %||% list())
+    if (!length(gis)) return(NULL)
+    lapply(gis, function(gi) {
+      list(gp_k = gi[["gp_k"]], label = gi[["label"]], dmax = gi[["dmax"]],
+           center = gi[["center"]], L = gi[["L"]])
+    })
+  })
+  out[!vapply(out, is.null, NA)]
+}
+
+#' The held scale of one sub-GP (gp_map_of()), or `NULL` for none: the
+#' frame then computes it from its own rows. The label names the form
+#' (an approximate term's carries its `k`), so a held scale never reaches
+#' a term of the other form.
+#'
+#' @noRd
+gp_held_of <- function(gp_map, lp_key, k, label) {
+  for (h in gp_map[[lp_key]] %||% list()) {
+    if (identical(h[["gp_k"]], k) && identical(h[["label"]], label)) {
+      return(h)
+    }
+  }
+  NULL
+}
+
 #' The fitted smooths that one smooth term of one linear predictor built,
 #' when a refit can rebuild them on its own rows: `NULL` for a fit made
 #' before they recorded their term (`spec_k`), and for a `t2()` basis
@@ -3342,13 +3376,17 @@ raw_rhs <- function(spec, rhs) {
 #' frame's smooths by linear predictor (`smooth_map_of()`), so that an
 #' `s(x)` term keeps the knots and the reparameterization the fit
 #' computed from every row, as `predvar_map` keeps a `poly()` basis.
+#' `gp_map` (`gp_map_of()`) does the same for a `gp()` term's scale: the
+#' largest distance between its positions, and the approximate form's
+#' center and boundary.
 #'
 #' @noRd
 assemble_frame <- function(spec, data, na.action = stats::na.omit,
                            sparse_x = FALSE, data2 = list(),
                            check_response = TRUE, thres_pin = NULL,
                            drop_unused_levels = TRUE, predvar_map = NULL,
-                           refit_na_action = NULL, smooth_map = NULL) {
+                           refit_na_action = NULL, smooth_map = NULL,
+                           gp_map = NULL) {
   # a saved fit's family from a package this session lacks
   require_model_packages(spec)
   # every fit, refit and newdata frame passes here, whichever way its
@@ -4798,7 +4836,9 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
       # rows with its own scaling and its own sd and lengthscales, as
       # brms:::data_gp() builds them; a numeric `by` multiplies one GP.
       gp_info <- list()
+      gk <- 0L
       for (ge in dp[["gpterms"]] %||% list()) {
+        gk <- gk + 1L
         Xc <- do.call(cbind, lapply(ge$exprs, function(ex) {
           as.numeric(eval(ex, mf, resp$formula_env))
         }))
@@ -4830,8 +4870,13 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
             Xs
           }
           # brms's scale = TRUE divides by the largest pairwise distance
-          # over those rows (brms:::.data_gp), level by level
-          dmax <- if (isTRUE(ge$scale)) gp_max_dist(uq) else 1
+          # over those rows (brms:::.data_gp), level by level. A deletion
+          # refit keeps the fit's (gp_map): from the kept rows the scale
+          # moved, and an approximate field's basis with it
+          held <- gp_held_of(gp_map, lp_key, gk, lab)
+          dmax <- if (!is.null(held)) {
+            held[["dmax"]]
+          } else if (isTRUE(ge$scale)) gp_max_dist(uq) else 1
           if (isTRUE(ge$scale) && !isTRUE(dmax > 0)) {
             frm_stop("gp(", paste(vnames, collapse = ", "), "): the ",
                      "coordinates have no spread",
@@ -4841,9 +4886,10 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
                      "in 'gp'", call. = FALSE)
           }
           # which written term this sub-GP belongs to: brms names and
-          # orders a term's parameters together, levels innermost
+          # orders a term's parameters together, levels innermost. By its
+          # place too: gp(x) + gp(x, cov = "matern32") share a label
           brms_meta <- list(sfx1 = sb$sfx1, sfx2 = sb$sfx2,
-                            term = paste0(lp_key, "\r", lab0))
+                            term = paste0(lp_key, "\r", gk, "\r", lab0))
           if (is.null(ge$k)) {
             if (isTRUE(ge$gr)) {
               posdf <- as.data.frame(uq)
@@ -4885,7 +4931,7 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
               exprs = ge$exprs, type = "exact", positions = pos,
               prior_x = uq / dmax,
               by = sb$by, comp_id = length(components), block_id = NULL,
-              label = lab
+              label = lab, dmax = dmax, gp_k = gk
             )
           } else {
             # brms's input convention (brms:::.data_gp): rescale by the
@@ -4896,8 +4942,8 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
             # distinct positions under gr = TRUE, because brms collapses
             # duplicates before computing the scale, so ties would
             # otherwise shift the center.
-            ctr <- colMeans(uq / dmax)
-            Lb <- gp_choose_L(sweep(uq / dmax, 2, ctr), cvec)
+            ctr <- held[["center"]] %||% colMeans(uq / dmax)
+            Lb <- held[["L"]] %||% gp_choose_L(sweep(uq / dmax, 2, ctr), cvec)
             m <- ge$k
             if (m^Dg > 1000) {
               frm_stop("gp(): k = ", m, " over ", Dg, " dimensions gives ",
@@ -4932,7 +4978,8 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
             gp_info[[length(gp_info) + 1L]] <- list(
               exprs = ge$exprs, type = "hsgp", center = ctr, L = Lb,
               dmax = dmax, omega = omega, by = sb$by, prior_x = uq / dmax,
-              comp_id = length(components), block_id = NULL, label = lab
+              comp_id = length(components), block_id = NULL, label = lab,
+              gp_k = gk
             )
           }
           comp_ids <- c(comp_ids, length(components))

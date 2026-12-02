@@ -5,6 +5,7 @@
 \alias{frmtmb_gp_nugget}
 \alias{frmtmb_gp_laplace}
 \alias{frmtmb_gp_basis}
+\alias{frmtmb_gp_white}
 \title{Exact Gaussian processes and their nugget}
 \value{
 \code{gp()} is a formula term, not a free-standing function: \code{bf()}
@@ -81,6 +82,33 @@ there is no warning and \code{convergence} is 0:
 at frequency 6.5, so it reads \code{sigma} 720 times high; \code{k = 60} reads it.
 Compare several \code{k}. A smooth trend written as fixed effects also lowers what
 the field has to carry.
+
+The exact \code{gp()} has a white limit too. Where its length scale runs so far
+below the distances between its positions that the kernel correlates no two
+of them by more than 0.05, and the likelihood stays level from there to a
+length scale of 0, the field is an independent effect per position with
+standard deviation \code{sdgp}. The length scale then has no standard error, and
+\code{frm()} tells it with a message of class \code{frmtmb_gp_white},
+\code{frmtmb_gp_basis} and \code{frmtmb_boundary_fit}. Where the likelihood still
+rises toward a longer length scale, the fit stopped short of its maximum,
+and \code{frm()} warns with class \code{frmtmb_gp_white}.
+
+Beside a predictor of another parameter, as in \code{bf(y ~ gp(x), sigma ~ z)},
+the likelihood can have maxima that differ in the length scale and in that
+predictor's coefficients together, which no start for the field alone
+reaches. On such a model \code{frm()} reads the profile of the exact field's
+length scale at its optimum, in steps of 1.5 down to half the median
+distance between neighboring positions and two steps up, and descends
+again from the first step that is higher. This runs on your own call
+without \code{start}, not in \code{refit()}. On one simulated grid of 150 fits of
+\code{bf(y ~ gp(x), sigma ~ z)} it reached the higher maximum on the 7 that
+had stopped 1.4 to 24 below it, and it multiplied the time of a fit by
+2.1 to 2.6 (n 40 to 160), and at n 40 and 80, under
+\code{sigma ~ s(z, k = 5)} by 2.1 to 2.3 and for a Gamma response with
+\code{shape ~ z} by 3.1 to 4.0.
+Short stops remain: other noise can leave a fit short, and
+\code{gp(by = )} fits can stop short by much more for another reason, so
+compare fits from other starts (\code{start = list(theta = )}).
 }
 
 \section{Kernels}{

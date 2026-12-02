@@ -118,6 +118,9 @@ influence.frmtmb_fit <- function(model, groups = NULL, data = NULL,
   # deletion subset, its knots and reparameterization moved, and the
   # displacement of its null-space column was a change of basis
   smap <- smooth_map_of(model$frame)
+  # and a gp() term its scale: from the kept rows the largest distance,
+  # and an approximate field's center and boundary, moved with them
+  gmap <- gp_map_of(model$frame)
   # A refit that fails leaves its row NA, and a table of nothing but NA
   # used to come back without a word. Count them and say so: on a
   # documented argument (`data = `) whose categories do not match the
@@ -137,7 +140,7 @@ influence.frmtmb_fit <- function(model, groups = NULL, data = NULL,
                                   model$frame[["drop_unused_levels"]] %||%
                                   TRUE,
                                 predvar_map = model$frame[["predvar_map"]],
-                                smooth_map = smap)
+                                smooth_map = smap, gp_map = gmap)
       if (!is.null(y_fit)) {
         frame_i <- influence_set_response(frame_i, y_fit, unit_rows[[i]])
       }

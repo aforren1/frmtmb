@@ -2665,17 +2665,28 @@ gp_drawn_b <- function(fit) {
 
 #' What gp_field_draw() needs of the exact gp() blocks among the drawn
 #' coefficients `gov`: where their z sit in the objective's full vector
-#' and in `gov`. `NULL` where the replicate's parameters are not the
-#' objective's outer vector: under `REML = TRUE` or `profile = TRUE` beta
-#' is inner and drawn as well, and under quadrature or importance
-#' sampling there is no inner mode. Those keep the first-order draw.
+#' and in `gov`. `NULL` under quadrature or importance sampling, which
+#' leave no inner mode: those keep the first-order draw.
+#'
+#' Under `REML = TRUE` or `profile = TRUE` beta is inner, so the tape's
+#' inner solve would move beta too, away from the replicate's own drawn
+#' beta. There the field's mode is taken by gp_field_newton() only, at
+#' the replicate's beta, and its deviation is drawn from the field's own
+#' rows of the joint precision (`dev`, z given beta) in place of the joint
+#' draw over beta and z. The first-order draw spread the field at a fitted
+#' position 1.36 (profile) and 1.72 (REML) where the ML route reads 0.246
+#' and brms 0.242 (dev/gp-findings.md, 6403). Where gp_field_newton() does
+#' not apply, the plan is `NULL`.
 #'
 #' @noRd
 gp_field_draw_plan <- function(fit, gov) {
-  if (isTRUE(fit$REML) || isTRUE(fit$control$profile) ||
-        isTRUE(fit$quadrature) || !is.null(fit$importance) ||
+  if (isTRUE(fit$quadrature) || !is.null(fit$importance) ||
         !is.null(fit$beta_whiten) || is.null(fit$obj)) {
     return(NULL)
+  }
+  if (isTRUE(fit$REML) || isTRUE(fit$control$profile)) {
+    return(tryCatch(gp_field_draw_plan_inner(fit, gov),
+                    error = function(e) NULL))
   }
   bnames <- which(names(fit$obj$env$last.par) == "b")
   blocks <- list()
@@ -2691,6 +2702,30 @@ gp_field_draw_plan <- function(fit, gov) {
   }
   list(obj = fit$obj, blocks = blocks,
        newton = tryCatch(gp_field_newton_plan(fit), error = function(e) NULL))
+}
+
+#' gp_field_draw_plan() where beta is inner (`REML = TRUE`, `profile =
+#' TRUE`): the Newton plan, and the factor of the field's rows of the joint
+#' precision for its deviation given beta, or `NULL`.
+#'
+#' @noRd
+gp_field_draw_plan_inner <- function(fit, gov) {
+  nt <- gp_field_newton_plan(fit)
+  if (is.null(nt)) return(NULL)
+  bk <- nt$bk
+  at <- match(bk[["b_idx"]], gov)
+  if (anyNA(at)) return(NULL)
+  Q <- joint_precision(fit)
+  if (is.null(Q)) return(NULL)
+  rb <- which(rownames(Q) == "b")
+  if (length(rb) != length(fit$estimates[["b"]])) return(NULL)
+  rf <- rb[bk[["b_idx"]]]
+  Qff <- methods::as(Matrix::forceSymmetric(Q[rf, rf, drop = FALSE]),
+                     "CsparseMatrix")
+  ch <- Matrix::Cholesky(Qff, perm = TRUE, LDL = FALSE)
+  list(obj = fit$obj, newton = nt,
+       blocks = list(list(b_idx = bk[["b_idx"]], at = at, pos = NULL)),
+       dev = list(ch = ch, n = length(rf)))
 }
 
 #' What gp_field_newton() needs, or `NULL` where it does not apply: one exact
@@ -2823,12 +2858,21 @@ gp_field_draw <- function(fs, plan, xn) {
     zn <- tryCatch(gp_field_newton(fs, plan$newton), error = function(e) NULL)
     if (!is.null(zn) && all(is.finite(zn$z))) {
       g <- plan$blocks[[1L]]
-      fs$estimates[["b"]][g$b_idx] <- zn$z + xn[g$at]
+      dz <- xn[g$at]
+      # beta inner: z given the replicate's own beta (gp_field_draw_plan())
+      if (!is.null(plan$dev)) {
+        ch <- plan$dev$ch
+        dz <- as.numeric(Matrix::solve(ch, Matrix::solve(
+          ch, stats::rnorm(plan$dev$n), system = "Lt"), system = "Pt"))
+      }
+      fs$estimates[["b"]][g$b_idx] <- zn$z + dz
       # the factor at this replicate's theta, which its field reads next
       fs$frame[["re_blocks"]][[1L]][["gp_factor_cache"]] <- zn$cache
       return(fs)
     }
   }
+  # the tape's inner solve would move beta too
+  if (!is.null(plan$dev)) return(fs)
   obj <- plan$obj
   env <- obj$env
   par <- outer_from_template(fs$estimates, obj, fs$frame)

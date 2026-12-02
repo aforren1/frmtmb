@@ -4884,6 +4884,68 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-11-30
+
+### From lane gp
+
+- **HIGH. `gp(by = g)` fits stop silently short, by up to 71 nats.**
+  Pre-existing (0.84.0 and the lane build alike). On the data of the
+  gsigma grid (seed 74000 + 31 seed + n, five curves, n 40 and 80, seeds
+  1 to 4), g two levels drawn with `sample()` after z and the noise:
+  `bf(y ~ g + gp(x, by = g))` with a constant sigma is short of the best
+  of 10 theta starts per block on 14 of 40 rows, all silent (code 0, no
+  warning), worst `wig 80 1` -95.845431 against -25.096163 (70.75 nats);
+  with `sigma ~ z` the lane is short on 7 of 40 (0.84.0 on 12), all
+  silent, worst `wig 80 4` -83.506393 against -43.456097 (40.05).
+  Forcing the profile start on (gp_profile_applies() TRUE) leaves the 14
+  rows short. A second mechanism beside 6390's, not a start for one
+  field (review of lane gp, 2026-11-30, finding 2;
+  dev/reviews/gp-rv-scope2.R, gp-rv-scope.R class `by`, gp-rv-force.R
+  byc).
+- **MEDIUM. predict() under `REML = TRUE` or `profile = TRUE` keeps the
+  first-order draw of an exact field beside another random effect.**
+  The field's mode at each replicate's own beta (gp_field_draw_plan_inner())
+  needs gp_field_newton(): one exact gp() block, the model's only random
+  effect, in a predictor that is no body's. Elsewhere the tape's inner
+  solve would move beta too, so the first-order draw stays. Measured on
+  `y ~ gp(x) + (1 | g)` (the 6403 data, set.seed(9200), 30 rows, a group
+  of 5 levels; predict at rows 5 and 15, ndraws 4000, set.seed(1)): sd
+  REML 1.636 and 1.619, profile 1.285 and 1.310, where ML reads 0.309 and
+  0.277 and the noise is 0.20; the profile fit has the ML estimates. The
+  size of the defect 6403 closed (review of lane gp, finding 3;
+  dev/reviews/gp-rv-draw2.R).
+- **LOW. Under `REML = TRUE` the group effects' deviation is drawn from
+  the joint draw over beta and b, while beta is drawn on its own.** For
+  an exact field this double counted the beta-field tradeoff
+  (dev/gp-findings.md, 6403: the field's own rows of the joint precision
+  fixed it there). For a `(1 | g)` block the same construction holds in
+  predict_b_drawer(), the draw-law owner's function; on a plain
+  `y ~ x + (1 | g)` (12 levels by 5 rows, set.seed(6403)) it does not
+  show: predict sd at rows 1 and 2 ML 0.306 0.309, REML 0.310 0.312,
+  profile 0.306 0.309 (dev/reviews/gp-rv-remlre.R).
+- **LOW. `refit()` does not run the gp() profile start, and can stay
+  short of a cold fit.** The start runs on the user's own cold call
+  only, so `refit(fit, newresp = )` keeps the warm start. On the gsigma
+  rows (n 40 and 80, seeds 1 to 10, 100 rows, a fresh response y2 = f(x)
+  + 0.02 N(0, 1)) the refit is below a cold `frm()` on y2 by more than
+  1e-3 on 2 of 100, both silent: `step 40 1` 25.140293 against 31.769915
+  (6.63), `step 80 7` 50.165074 against 51.461374 (1.30); and a cold fit
+  below the warm refit once (`step 40 2` 9.980858 against 12.169095,
+  2.19). A simulation that refits is not held to the cold fit's search
+  (review of lane gp, findings 4 and 5; dev/reviews/gp-rv-refit.R).
+- **LOW. On the late path the gp() conditions are said before the late
+  sawtooth scan.** By reading only, not built: on a model with a
+  nonlinear body whose returned fit is an unannounced refit, R/fit.R:1178
+  runs `elf_scan_late(gp_end_warn(...))`, so the gp() conditions are said
+  before the late scan, and elf_scan_late() does not add its class to
+  `conv_classes`. A quantile_elf() model with a nonlinear body, a group sd
+  and a gp() field at its white limit could get the boundary message
+  beside the sawtooth warning. Fix: swap the two calls and have
+  elf_scan_late() append `"frmtmb_laplace_sawtooth"` to
+  `fit$cache$conv_classes` (gp_stop_doubted() then withholds the
+  message). No quantile_elf() gp() fit was measured (short check 3 of
+  lane gp, 2026-12-01, dev/reviews/2026-12-01-gp-short3.md).
+
 ## Filed at the 0.85.0 release (2026-11-30)
 
 ### From lane cumse
@@ -5646,6 +5708,9 @@ Record: `dev/gpselimit-findings.md`.
   5.2e-6, above the empty-row floor, so tier 3 is not reached; a rule
   like se_edge_sd()'s for a log sd at zero (level toward the end, two
   moves) would decide it on the likelihood.
+  CLOSED in the round of 2026-11-30 (lane gp): gp_exact_white() certifies the
+  white limit; the length scale is "boundary" (kind limit) in every process
+  state, with message frmtmb_gp_white
 - **LOW. Two gp() terms on one covariate share brms's names.**
   `y ~ gp(x1, k = 10) + gp(x1, k = 5)` names both terms' parameters
   `sdgp_gpx1` and `lscale_gpx1`, and `hypothesis()` on either stops with
@@ -5654,6 +5719,9 @@ Record: `dev/gpselimit-findings.md`.
   G-two-white). It predates the white-limit message, which only repeats
   the name. Check what brms 2.23.0 names such a model before choosing a
   suffix.
+  CLOSED in the round of 2026-11-30 (lane gp): brms 2.23.0's repaired names
+  (sdgp_gpx1__1, lscale_gpx1__1, zgp_gpx1[i]__1); terms keyed by place, so
+  gp(x) + gp(x, cov = "matern32") are two terms
 - **LOW. A separated fit at a nonzero code leaves no convergence verdict
   for the gp() white-limit gate.** check_convergence() returns early when
   it finds separation and the optimizer's code is not 0, before it sets
@@ -5663,6 +5731,7 @@ Record: `dev/gpselimit-findings.md`.
   warning. Found by code read in the short check of this lane's fix
   round (dev/reviews/gpselimit-short.md); not reproduced. Setting the
   classes (or a separation marker) before that return would close it.
+  CLOSED in the round of 2026-11-30 (lane gp): with 5679
 ### From lane slopetrig
 
 - **HIGH. The default, and `autoscale = TRUE`, stay short where
@@ -6363,6 +6432,9 @@ Record: `dev/drawdir-findings.md`.
   found on that route. LOW: the separation warning already says the
   estimates do not exist (dev/reviews/2026-11-18-rel084.md, F4 a;
   dev/reviews/rel084-review-sepgp2.R, rel084-review-sepgp.R).
+  CLOSED in the round of 2026-11-30 (lane gp): separation is recorded in
+  conv_classes on either code, so the field gets the warning, not the
+  boundary message (6 of 8 seeds had it, code 0 too)
 - **MEDIUM. asym_laplace() with a binding bound on the quantile or sigma
   warns "may not have converged" on a correct fit.** With
   `set_prior(lb =, ub =)` holding the estimated quantile at its bound
@@ -6877,6 +6949,9 @@ Lane record: `dev/selimit2-findings.md`.
   deletion table equals a fresh fit on the n - 1 rows, so a `gp(x, k =
   )` deletion holds a change of basis: the class of defect this round
   fixed for `s()` with `smooth_map` (review of 2026-11-13, 3434).
+  CLOSED in the round of 2026-11-30 (lane gp): influence() passes the fit's
+  gp() scales (gp_map_of()); deletion table equals the zero-weight refit on
+  the fit's scale exactly
 - **LOW: after `refit()`, the `marginaleffects_modeldata` of a
   `cbind(Ya, Yb, Yc)` response holds the old raw columns.** `refit()`
   writes the new response into the frame's matrix column (`Y.a` ...
@@ -7072,6 +7147,10 @@ Record: `dev/wcheck2-findings.md`.
   fit's theta, and the objective at the other theta with the fit's other
   values reads 6.19, 28 below (dev/gpfield-dbg2.R, dbg3.R). A start for
   the field cannot reach it; a joint start for sigma's coefficients could.
+  CLOSED in the round of 2026-11-30 (lane gp): the profile ladder of the
+  length scales at the optimum (gp_profile_relin()) moves sigma's
+  coefficients with it; 7 of 7 silent short rows of the 150-row gsigma grid
+  reached (dev/gp-findings.md, 6390)
 - **LOW. The Laplace check (`frmtmb_gp_laplace`) reads one response whose
   random effects all sit in the field's linear predictor**, with no
   residual term and at most 2000 distinct rows of the field's design.
@@ -7082,6 +7161,10 @@ Record: `dev/wcheck2-findings.md`.
   beta is inner and drawn). On the ML route that spread the field at a
   fitted position 1.38 where the noise is 0.2 before the replicate's own
   inner mode was taken; the REML route is not measured.
+  CLOSED in the round of 2026-11-30 (lane gp): measured wrong (profile 1.36,
+  REML 1.72 at a fitted position where ML reads 0.246, brms 0.242); the
+  field's mode is now taken at each replicate's own beta, its deviation given
+  beta (gp_field_draw_plan_inner())
 - **LOW. `frm_extra_cov_deriv()` refuses a Matern `gp()` term.** Matern
   5/2 has two mean-square derivatives and 3/2 one; their kernels'
   derivatives are not the Hermite polynomials the squared exponential

@@ -7559,6 +7559,10 @@ check_convergence <- function(fit, control) {
       }
     }
     frm_warning(sep$message, call. = FALSE, class = "frmtmb_separation")
+    # a run toward infinity is no maximum for the gp() condition to certify
+    if (is.environment(fit$cache)) {
+      fit$cache$conv_classes <- "frmtmb_separation"
+    }
     if (!isTRUE(fit$opt$convergence == 0)) {
       return(invisible(list(grad = NA_real_, warnings = sep$message)))
     }
@@ -7742,7 +7746,10 @@ check_convergence <- function(fit, control) {
   }
   # kept for the end-of-fit gp() condition, which a doubted stop turns
   # back into a warning (gp_basis_message())
-  if (is.environment(fit$cache)) fit$cache$conv_classes <- names(msgs)
+  if (is.environment(fit$cache)) {
+    fit$cache$conv_classes <- c(if (!is.null(sep)) "frmtmb_separation",
+                                names(msgs))
+  }
   # the stop warnings carry a class, which nl_stop_warning() reads
   for (i in seq_along(msgs)) {
     cl <- names(msgs)[i]

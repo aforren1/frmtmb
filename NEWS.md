@@ -1,3 +1,76 @@
+# frmtmb (development version)
+
+## Gaussian processes
+
+* BREAKING: An exact `gp()` beside a predictor of another parameter, as
+  in `bf(y ~ gp(x), sigma ~ z)`, now gets a second start from the
+  profile of its length scale at the fit's optimum, with that
+  predictor's coefficients optimized at each step. The likelihood there
+  can have maxima that differ in the length scale and in sigma's
+  coefficients together, which no start for the field alone reaches. On
+  one simulated grid of 150 fits of `bf(y ~ gp(x), sigma ~ z)`, 7
+  stopped 1.4 to 24 below a higher maximum at convergence code 0 with no
+  warning; with the start these 7 reach it, and no fit ended lower. On
+  `sigma ~ s(z, k = 5)` it reaches the same maximum, and on Gamma rows
+  with `shape ~ z` 3 silent short fits of 40 reach theirs. Short stops
+  remain: on fresh noise for one of those rows the cold fit stays 2.19
+  below a warm refit, and `gp(by = )` fits stay silently short by up to
+  71, a separate cause the start does not reach. The start runs on the
+  user's own call without `start =` (not in `refit()`), and it multiplies
+  the time of such a fit by 2.1 to 2.6 (`sigma ~ z`, n 40 to 160; 2.9
+  on the fits it moved), and, at n 40 and 80, by 2.1 to 2.3 under
+  `sigma ~ s(z)` and by 3.1 to 4.0 for Gamma with `shape ~ z`.
+
+* BREAKING: An exact `gp()` whose length scale ran so far below the
+  distances between its positions that the kernel correlates no two of
+  them by more than 0.05, with the likelihood level from there to a
+  length scale of 0, is now a boundary fit. The field there is an
+  independent effect per position. The length scale has no standard
+  error (`NaN`), with reason "boundary", and `frm()` says so in a
+  message of class `frmtmb_gp_white` (also `frmtmb_gp_basis` and
+  `frmtmb_boundary_fit`), which `frmtmb_control(check_se = )` governs.
+  Before, the verdict depended on what the session had evaluated before
+  the standard errors were read: on an independent effect per position
+  with 3 rows each, the same fit kept a standard error of 437.7 on the
+  log length scale in a fresh session and lost it as "concave" in
+  another, each time with no condition. A fit that stopped there while
+  the likelihood still rises toward a longer length scale gets a warning
+  of class `frmtmb_gp_white`.
+
+* BREAKING: A separated fit (warning `frmtmb_separation`) no longer gets
+  the boundary-fit message for an approximate `gp(k = )` field at the
+  white limit of its basis. The estimates of a separated fit run toward
+  infinity, so they are no maximum to certify; the field's condition is
+  a warning of class `frmtmb_gp_basis` there. Before, the message came
+  beside the separation warning on 6 of 8 simulated bernoulli fits.
+
+* BREAKING: `influence()` keeps the scale of a `gp()` term from the fit
+  in every deletion refit: the largest distance between its positions
+  and, for `gp(k = )`, the center and boundary of its basis. Before,
+  they were computed again from the rows that stayed, so a deletion
+  held a change of basis: on 30 rows and `gp(x, k = 8, c = 1.5)`,
+  deleting the row at the largest `x` moved the intercept by 0.13 more
+  than the refit on the fit's own basis does.
+
+* BREAKING: `predict()` on a fit with `REML = TRUE` or
+  `frmtmb_control(profile = TRUE)`, where an exact `gp()` field is the
+  model's only group-level term, now draws the field at its mode given
+  each draw's own coefficients, as it does on the maximum-likelihood
+  route. Before, the field was drawn to first order there, and at a
+  fitted position it spread 1.36 (profile) and 1.72 (REML) where the
+  noise is 0.2 and brms reads 0.24. Beside another group-level term,
+  as in `y ~ gp(x) + (1 | g)`, the draw is unchanged and still first
+  order: at fitted positions it spreads 1.29 to 1.64 where the
+  maximum-likelihood route reads 0.28 to 0.31.
+
+* BREAKING: Two `gp()` terms on the same covariates, such as
+  `gp(x1, k = 10) + gp(x1, k = 5)`, get brms 2.23.0's names: the second
+  term's are `sdgp_gpx1__1`, `lscale_gpx1__1` and `zgp_gpx1[i]__1`, as
+  brms repairs a repeated name. Before, both terms were named
+  `sdgp_gpx1` and `lscale_gpx1`, and `hypothesis()` on either stopped
+  with an internal error. Two such terms that differ only in `cov =` are
+  now two terms; before, they were read as one.
+
 # frmtmb 0.85.0
 
 ## Methods
