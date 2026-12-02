@@ -197,9 +197,9 @@ assert	frmtmb	brmsfit-methods:775	pass	TRUE	FALSE			TRUE
 assert	frmtmb	brmsfit-methods:784	pass	TRUE	FALSE			TRUE
 assert	frmtmb	brmsfit-methods:806	divergence	FALSE	FALSE	Expected `is(prior_summary(fit1), "brmsprior")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
 setup	frmtmb	brmsfit-methods:810		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:811	divergence	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:811	pass	TRUE	FALSE			TRUE
 setup	frmtmb	brmsfit-methods:813		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:814	divergence	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:814	pass	TRUE	FALSE			TRUE
 setup	frmtmb	brmsfit-methods:816		TRUE	FALSE			TRUE
 assert	frmtmb	brmsfit-methods:817	pass	TRUE	FALSE			TRUE
 setup	frmtmb	brmsfit-methods:819		FALSE	FALSE	ranef() cannot honor summary = FALSE: brms returns the posterior draws there, and a maximum-likelihood fit has none. It carries one estimate and no chains, so the only answer it has is the summary, which is a different return shape. Sample with frmtmb.sample::frm_sample() and call ranef() on the draws for that		FALSE

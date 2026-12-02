@@ -227,27 +227,56 @@ residual-correlation and \code{me()} parameters. The coefficients of
 every linear predictor, a sigma's among them, are not. On the
 random-slope fits that fire, the likelihood is flat toward a slope
 variance of 0, and weights by it made predictions worse on 10 of
-12. A warning of class \code{frmtmb_draw_wide_tail} names the parameter
-and says that the normal law's far tail along it is too wide. Where
+12. Instead, the side of the direction with the largest excess is
+narrowed, as the first check narrows a steep side of one
+parameter: a draw along that direction (the parameter and the
+parameters correlated with it) goes no further than where the
+log-likelihood falls as the normal law says it does. The other
+directions that fire are then read under that narrowed law in
+turn, and narrowed where they still need it. The other
+side, and the rest of each draw, keep the normal law. A message of
+class \code{frmtmb_draw_narrowed} says so, once per fit; reading a side
+costs up to about 60 evaluations of the log-likelihood, once per
+fit. Where no side is steep enough to be narrowed, a
+warning of class \code{frmtmb_draw_wide_tail} names the parameter and
+says that the normal law's far tail along it is too wide. Where
 another direction fires too, the draws are reweighted. A weakness
 spread over many directions, each only a little off the normal law,
 can still go unflagged and keep the normal law's draws.
 }
 
 Where the second check fires, or the third on any other direction,
-each draw is weighted by the likelihood over the density it was
-drawn from. The weights are Pareto smoothed with \code{loo::psis()} and
-the draws are resampled by them. A parameter that the first check
-holds at its estimate in part of the draws keeps that part. A
-message of class
-\code{frmtmb_draw_reweighted} gives the Pareto k. Where k is above 0.7 the
-weights are not reliable and a warning of class \code{frmtmb_draw_pareto}
-says so: \code{frmtmb.sample::frm_sample()} draws from the posterior
-itself, though its \code{posterior_predict()} cannot yet predict a
-grouping level the fit did not see, and the warning says so where the
-prediction is for one. Whether k passes 0.7 depends on \code{ndraws}.
-Neither check uses the random number stream, and where neither fires
-the draws are not changed.
+the draws are reweighted. The log-likelihood is evaluated once per
+fit, at each of a pool of 4000 draws of the law above taken from a
+random number stream of its own. Each call weights the pool's
+proposals by the likelihood over the density they were drawn from,
+Pareto smoothed with \code{loo::psis()}, and resamples its draws from them,
+so a later call costs no evaluation of the log-likelihood. Calls with
+different seeds resample the same proposals, as brms's calls read one
+set of posterior draws. A call for more draws than the pool holds
+adds that many proposals to it first. The first call costs 4000
+evaluations of the log-likelihood, an inner optimization each on a
+model with random effects. A parameter that the first check holds at
+its estimate in part of the draws keeps that part. A message of class
+\code{frmtmb_draw_reweighted} gives the Pareto k and the effective sample
+size of the proposals the call read, which sets the scale of the
+Monte Carlo error of every interval of the draws. Where k is above
+0.5 (0.7, loo's bound, less a margin for the pool's own seed) the
+weights are treated as not reliable and a warning of class
+\code{frmtmb_draw_pareto} says so:
+\code{frmtmb.sample::frm_sample()} draws from the posterior itself,
+though its \code{posterior_predict()} cannot yet predict a grouping level
+the fit did not see, and the warning says so where the prediction is
+for one. k is read once, on the pool's first 4000 proposals, so
+\code{ndraws} does not change which is said. The margin is a heuristic
+for the pool's own seed, not a proof: where the pool did not reach
+the tail its k read 0.42 below a k of 16000 proposals, so the
+message does not show that the weights are reliable. A call of n
+draws reads the pool's first max(4000, n) proposals, so its draws
+do not depend on calls made before it. The checks do not use the
+caller's random number stream, the resampling takes one uniform from
+it per stratum of the draws, and where no check fires the draws are
+not changed.
 }
 
 \section{predict() and fitted() can disagree on the mean}{
@@ -261,6 +290,17 @@ standard errors at 1000 draws, under 1 percent of the mean.
 \code{propagate_error = FALSE} gives draws whose mean is \code{fitted()}'s. brms
 has no such difference, because its \code{fitted()} is itself a mean over
 the draws.
+
+A few draws can decide that mean. A mixture fitted to data from one
+component has a near-empty component whose slope the data barely
+bound: on two such fits the rows' predictive means were 17.8 and 342
+from the truth, where \code{fitted()} was 0.27 and 0.14 off, and a brms
+posterior with its default priors reaches slopes of 240. Nothing
+warns of it: a tail that heavy in the expected response over the
+draws also comes from correct models, such as a new level of a
+log-link model with a large group standard deviation. \code{robust = TRUE}
+gives the median and the median absolute deviation, which such draws
+do not move.
 
 A level the fit did NOT see is different: there is no conditional
 law to draw from, so \code{allow_new_levels = TRUE} draws its effect from

@@ -927,7 +927,11 @@ interop_joint_centered <- function(model, Vf, names) {
   p <- length(names)
   r <- jc$r
   f <- jc$f
-  if (nrow(jc$K) != p || length(f) != nrow(Vf)) return(NULL)
+  # [[ ]]: `jc$K` partly matches `Ki` where `K` is absent
+  if (is.null(jc[["K"]]) || nrow(jc[["K"]]) != p ||
+        length(f) != nrow(Vf)) {
+    return(NULL)
+  }
   Kif <- as.matrix(jc$Ki[f, f, drop = FALSE])
   Vfc <- Kif %*% as.matrix(Vf) %*% t(Kif)
   Qc <- jc$Qc
@@ -941,7 +945,7 @@ interop_joint_centered <- function(model, Vf, names) {
   Vc[f, r] <- t(JV)
   Vc[f, f] <- Vfc
   # K is block diagonal and sparse
-  V <- as.matrix(jc$K %*% Vc %*% Matrix::t(jc$K))
+  V <- as.matrix(jc[["K"]] %*% Vc %*% Matrix::t(jc[["K"]]))
   # the outer block is the caller's own
   V[f, f] <- as.matrix(Vf)
   if (!all(is.finite(V))) return(NULL)
@@ -1111,7 +1115,8 @@ interop_centered0 <- function(model, rp, nm) {
   if (length(pos) != length(nm) || anyNA(pos) || anyDuplicated(pos)) {
     return(NULL)
   }
-  K <- jc$K
+  K <- jc[["K"]]
+  if (is.null(K)) return(NULL)
   M <- as.matrix(K[pos, pos, drop = FALSE])
   if (length(pos) < nrow(K)) {
     off <- K[pos, -pos, drop = FALSE]

@@ -35,6 +35,16 @@ pdc_drops <- function(fit, ndraws, seed = 1) {
   }, 0)
 }
 
+# The same drops at draws from the normal law of vcov() alone.
+pdc_drops_raw <- function(fit, ndraws, seed = 2) {
+  V <- vcov(fit, full = TRUE)
+  set.seed(seed)
+  Z <- matrix(stats::rnorm(nrow(V) * ndraws), nrow(V), ndraws)
+  D <- fit$opt$par + crossprod(chol(V), Z)
+  f0 <- fit$obj$fn(fit$opt$par)
+  apply(D, 2L, function(v) fit$obj$fn(v) - f0)
+}
+
 test_that("a weakly identified mixture's draws are reweighted", {
   skip_on_cran()
   skip_if_not_installed("loo")
@@ -71,14 +81,125 @@ test_that("a weakly identified mixture's draws are reweighted", {
   expect_gt(chk$excess, 3 * draw_check_tol)
 })
 
-test_that("too few draws to judge the weights is said", {
+test_that("the weights' Pareto k is the fit's, whatever ndraws is", {
   skip_on_cran()
   skip_if_not_installed("loo")
+  # the reweighting resamples from a pool kept with the fit, and the k
+  # that decides between the message and the warning is read once, on
+  # its first draw_pool_n proposals, so it no longer follows the call's
+  # own draws: 0.84.0 said "10 draws are too few to judge the weights"
+  # at ndraws = 10, and on random-slope fires warned on 4 of 8 at 200
+  # draws and 8 of 8 at 20000 (backlog 5464)
   fit <- pdc_mix_fit()
+  k_after <- function(nd) {
+    said <- character(0)
+    set.seed(1)
+    withCallingHandlers(
+      predict(fit, ndraws = nd, summary = FALSE),
+      frmtmb_draw_reweighted = function(m) {
+        said <<- c(said, conditionMessage(m))
+        invokeRestart("muffleMessage")
+      },
+      frmtmb_draw_pareto = function(w) {
+        said <<- c(said, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      })
+    expect_false(any(grepl("too few", said, fixed = TRUE)))
+    fit$cache[["draw_pool"]]$k
+  }
+  k10 <- k_after(10L)
+  expect_true(is.finite(k10))
+  # a call for more draws than the pool holds grows the pool, and k
+  # stays what it was
+  k_big <- k_after(draw_pool_n + 500L)
+  expect_identical(ncol(fit$cache[["draw_pool"]]$D), draw_pool_n + 500L)
+  expect_identical(k_big, k10)
+})
+
+# Counts the objective evaluations of `fit`: the wrapper is the fit's
+# own function, so the draws and the verdicts are unchanged by it.
+pdc_count_fn <- function(fit) {
+  n <- new.env()
+  n$k <- 0L
+  fn <- fit$obj$fn
+  fit$obj$fn <- function(...) {
+    n$k <- n$k + 1L
+    fn(...)
+  }
+  list(fit = fit, n = n)
+}
+
+test_that("the reweighting evaluates the objective once per proposal", {
+  skip_on_cran()
+  skip_if_not_installed("loo")
+  # 0.84.0 evaluated it at every draw of every call: 33.9 s per 1000
+  # draws on a poisson GLMM with 2000 levels (backlog 6486)
+  cf <- pdc_count_fn(pdc_mix_fit())
   set.seed(1)
-  allow_warnings(suppressMessages(predict(fit, ndraws = 10)),
-                 "too few to judge the weights",
-                 require = "too few to judge the weights")
+  allow_warnings(suppressMessages(
+    predict(cf$fit, ndraws = 300, summary = FALSE)), "Pareto")
+  first <- cf$n$k
+  expect_gt(first, 0L)
+  # a second call evaluates nothing, and its parameter draws are the
+  # pool's own proposals
+  set.seed(2)
+  dr <- allow_warnings(suppressMessages(
+    predict_par_drawer(cf$fit, TRUE, 300L)), "Pareto")
+  expect_identical(cf$n$k, first)
+  key <- function(D) apply(D, 2L, paste, collapse = ",")
+  pool <- cf$fit$cache[["draw_pool"]]
+  D2 <- environment(dr)$D
+  expect_true(all(key(D2) %in% key(pool$D)))
+  # the second call's draws still sit where the likelihood is, as the
+  # first reweighting test asserts of a first call
+  expect_lt(stats::median(pdc_drops(cf$fit, 300L, seed = 2)),
+            stats::median(pdc_drops_raw(cf$fit, 300L)) / 2)
+  # a call for more draws than the pool holds adds that many proposals,
+  # each evaluated once, and draws from them: a fixed pool held 20000
+  # draws of this fit to 393 distinct parameter vectors
+  n0 <- ncol(pool$D)
+  before <- cf$n$k
+  set.seed(3)
+  dr3 <- allow_warnings(suppressMessages(
+    predict_par_drawer(cf$fit, TRUE, n0 + 2000L)), "Pareto")
+  pool3 <- cf$fit$cache[["draw_pool"]]
+  expect_identical(ncol(pool3$D), n0 + 2000L)
+  # the new proposals, and the evaluation at the estimate of the call
+  expect_identical(cf$n$k - before, 2001L)
+  D3 <- environment(dr3)$D
+  expect_true(any(key(D3) %in% key(pool3$D[, -seq_len(n0), drop = FALSE])))
+})
+
+test_that("a call's draws do not depend on the calls before it", {
+  skip_on_cran()
+  skip_if_not_installed("loo")
+  # a call of n draws resamples from the pool's first
+  # max(draw_pool_n, n) proposals alone: weighted over a pool that an
+  # earlier, larger call had grown, a 400-draw call's parameter draws
+  # moved by up to 25.4 and its Estimates by 7.7% (short review of
+  # 2026-11-30)
+  par_draws <- function(fit, n, seed) {
+    set.seed(seed)
+    dr <- allow_warnings(suppressMessages(
+      predict_par_drawer(fit, TRUE, n)), "Pareto")
+    environment(dr)$D
+  }
+  a <- pdc_mix_fit()
+  first <- par_draws(a, 400L, 5)
+  par_draws(a, draw_pool_n + 2000L, 6)
+  expect_identical(ncol(a$cache[["draw_pool"]]$D), draw_pool_n + 2000L)
+  expect_identical(par_draws(a, 400L, 5), first)
+  # a fit that never grew its pool gives the same draws (built first:
+  # pdc_mix_fit() sets the seed, so it cannot be a lazy argument)
+  fresh <- pdc_mix_fit()
+  expect_identical(par_draws(fresh, 400L, 5), first)
+  # and so does a saved copy of the grown fit
+  tmp <- tempfile(fileext = ".rds")
+  on.exit(unlink(tmp), add = TRUE)
+  saveRDS(a, tmp)
+  b <- readRDS(tmp)
+  expect_identical(ncol(b$cache[["draw_pool"]]$D), draw_pool_n + 2000L)
+  expect_identical(par_draws(b, 400L, 5), first)
 })
 
 test_that("a fit the normal law describes keeps its draws and stream", {
@@ -317,17 +438,20 @@ test_that("a weak direction among many coefficients fires the check", {
   expect_false(identical(p1, p0))
 })
 
-test_that("a random-slope law wrong on both sides warns, not reweights", {
+test_that("a random-slope law's steep side is narrowed along its direction", {
   skip_on_cran()
   # 15 groups of 8, slope sd 0.1 (backlog 5644, design S0.1 seed 14):
   # 37% of the draws have an excess above 1 and 25% one below -0.5, so
   # the summed median is near 0. Along the slope sd and correlation's
   # direction the log-likelihood falls 46 further than the law says, and
-  # the normal law's 98% interval for a new level was 10.7 wide where the
-  # law with the parameters known gives 6.0. Both directions that fire
-  # are variance components', and weights by the likelihood, which is
-  # flat toward a slope variance of 0, made in-sample predictions worse
-  # on 10 of 12 such fits: the draws stay the normal law's, with a warning
+  # the normal law's 98% interval for a new level was 10.7 wide where a
+  # brms 2.23.0 posterior gives 7.3. Both directions that fire are
+  # variance components', and weights by the likelihood, which is flat
+  # toward a slope variance of 0, made in-sample predictions worse on 10
+  # of 12 such fits. So the draws are not reweighted: the largest firing
+  # direction's steep side is narrowed through a side law along it, and
+  # 0.84.0's warning that the far tail is too wide is a message that it
+  # was narrowed (backlog 5478)
   set.seed(2014)
   d <- data.frame(g = factor(rep(1:15, each = 8)), x = stats::rnorm(120))
   ug <- stats::rnorm(15, 0, 0.8)
@@ -335,12 +459,27 @@ test_that("a random-slope law wrong on both sides warns, not reweights", {
   d$y <- 1 + 0.5 * d$x + ug[d$g] + sg[d$g] * d$x + stats::rnorm(120)
   fit <- frm(bf(y ~ x + (1 + x | g)), data = d)
   nd <- data.frame(x = 2, g = factor("new"))
+  # an unseen level the call does not allow is refused before the draw
+  # law is read, so nothing about the law is said first (backlog 5514)
+  said <- character(0)
+  expect_error(withCallingHandlers(
+    predict(fit, newdata = nd, ndraws = 20),
+    warning = function(w) said <<- c(said, conditionMessage(w)),
+    message = function(m) said <<- c(said, conditionMessage(m))),
+    "New levels in grouping factor `g`")
+  expect_length(said, 0L)
   set.seed(1)
-  p1 <- allow_warnings(
-    suppressMessages(predict(fit, newdata = nd, allow_new_levels = TRUE,
-                             ndraws = 500, summary = FALSE)),
-    "far tail",
-    require = c("far tail", "cannot yet predict a grouping level"))
+  p1 <- withCallingHandlers(
+    predict(fit, newdata = nd, allow_new_levels = TRUE, ndraws = 2000,
+            summary = FALSE),
+    message = function(m) {
+      if (inherits(m, "frmtmb_draw_narrowed")) {
+        said <<- c(said, conditionMessage(m))
+      }
+      invokeRestart("muffleMessage")
+    })
+  # its own class, not the side law's frmtmb_draw_held
+  expect_true(any(grepl("narrowed on that side", said, fixed = TRUE)))
   chk <- fit$cache[["draw_check"]]
   expect_lt(chk$excess, draw_check_tol)
   expect_true(chk$fire)
@@ -349,8 +488,13 @@ test_that("a random-slope law wrong on both sides warns, not reweights", {
   local_mocked_bindings(draw_reweight = function(object, dw) dw$D)
   set.seed(1)
   p0 <- suppressMessages(predict(fit, newdata = nd, allow_new_levels = TRUE,
-                                 ndraws = 500, summary = FALSE))
-  expect_identical(p1, p0)
+                                 ndraws = 2000, summary = FALSE))
+  w <- function(p, a) diff(stats::quantile(p, c(a / 2, 1 - a / 2)))
+  # the far tail is narrowed (7.6 against 10.7 at 20000 draws), the
+  # central interval hardly (5.01 against 5.20): reweighting had cut it
+  # to 0.89 of the posterior's
+  expect_lt(w(p1, 0.02) / w(p0, 0.02), 0.85)
+  expect_gt(w(p1, 0.1) / w(p0, 0.1), 0.9)
 })
 
 test_that("a group sd steep along its own slice does not fire", {
@@ -420,4 +564,53 @@ test_that("the warning says frm_sample() cannot predict a new level yet", {
     })
   expect_length(said, 1L)
   expect_false(grepl("cannot yet predict", said, fixed = TRUE))
+})
+
+test_that("a mixed fire names the direction that makes the draws reweight", {
+  # a wall on a alone, with a and b correlated 0.9: a's direction reaches
+  # it (excess 25), b's (a moved 1.8 by its regression on b) less (9);
+  # neither slice does. a is a variance component's, b a coefficient's,
+  # so the draws are reweighted because of b, and the message names b.
+  # 0.84.0 named the largest, a, which read as contradicting
+  # ?predict.frmtmb_fit (backlog 5497)
+  V <- matrix(c(1, 0.9, 0.9, 1), 2)
+  Vi <- solve(V)
+  object <- list(obj = list(fn = function(p) {
+    sum(p * (Vi %*% p)) / 2 + 100 * max(0, p[1] - 1.5)^2
+  }, env = new.env()), opt = list(par = c(0, 0)))
+  dw <- list(L = chol(V), law = NULL, v0 = c(0, 0), held = integer(0),
+             off = 0L, labels = c("a", "b"), comps = c("theta", "betad"))
+  dd <- draw_check_dirs(object, dw)
+  expect_identical(dd$par, "a")
+  expect_false(dd$vc_only)
+  expect_gt(dd$stat, 2 * draw_dir_tol)
+  chk <- list(dir = dd$stat, dir_par = dd$par, say_dir = dd$say_stat,
+              say_par = dd$say_par, excess = 0, n = 20L)
+  msg <- draw_check_said_what(chk)
+  expect_match(msg, "`b`", fixed = TRUE)
+  expect_false(grepl("`a`", msg, fixed = TRUE))
+  # both variance components': nothing is reweighted, and the largest,
+  # a, is the one named
+  dw$comps <- c("theta", "theta")
+  dv <- draw_check_dirs(object, dw)
+  expect_true(dv$vc_only)
+  expect_identical(dv$say_par, "a")
+})
+
+test_that("reading the directions in blocks changes no value", {
+  skip_on_cran()
+  # the deviates of all 2p directions at once were 400 MB at p = 5000
+  # (backlog 5457); each direction is read on its own, so a block of one
+  # direction gives the reading of all at once
+  fit <- pdc_mixk_fit()
+  ds <- fit_draw_space(fit)
+  v0 <- fit_outer_vector(fit, ds$map)
+  dw <- list(L = chol(ds$V), law = NULL, v0 = v0, held = integer(0),
+             off = length(v0) - length(fit$opt$par),
+             labels = rownames(ds$V), comps = ds$map$comp)
+  all <- draw_check_dirs(fit, dw)
+  one <- draw_check_dirs(fit, dw, block = 2 * length(v0))
+  expect_identical(one$par, all$par)
+  expect_identical(one$n, all$n)
+  expect_lt(abs(one$stat / all$stat - 1), 1e-10)
 })

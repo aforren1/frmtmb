@@ -1109,10 +1109,11 @@ gp_start_scan <- function(obj, template, frame, start, to_beta = identity,
   out <- gp_start_scan_units(obj, template, frame, val, covered)
   rl_body <- relin && gp_body_relin_applies(frame, template, to_beta)
   rl_mean <- relin && gp_mean_relin_applies(frame, template, to_beta)
+  rl_prof <- rl_mean && gp_profile_applies(frame)
   if (rl_body || rl_mean) {
     out$env$.frmtmb_gp_relin <- list(
       start = function(obj, par) {
-        gp_relin_start(obj, frame, par, rl_body, rl_mean)
+        gp_relin_start(obj, frame, par, rl_body, rl_mean, rl_prof)
       },
       regular = function(obj, o, tol) gp_relin_regular(obj, frame, o, tol))
   }
@@ -1437,15 +1438,28 @@ gp_mean_relin <- function(obj, frame, par) {
 #' A start for the exact gp() blocks from the readings at the fit's
 #' optimum `par`, of the nonlinear body (gp_body_relin()) and of the other
 #' linear predictors (gp_mean_relin()), or `NULL` where neither reads
-#' another length scale.
+#' another length scale. With `prof`, where neither does, the profile of
+#' the length scales (gp_profile_relin()).
 #'
 #' @noRd
-gp_relin_start <- function(obj, frame, par, body, mean) {
+gp_relin_start <- function(obj, frame, par, body, mean, prof = FALSE) {
   p <- if (body) gp_body_relin(obj, frame, par)
   if (!mean) return(p)
   base <- p %||% par
+  q <- gp_mean_relin_par(obj, frame, base)
+  # the mean's reading holds the other predictors where the fit put them;
+  # the profile moves them with the length scales
+  if (is.null(q) && is.null(p) && prof) q <- gp_profile_relin(obj, frame, par)
+  q %||% p
+}
+
+#' The outer point gp_mean_relin() reads at `base`, or `NULL` where it reads
+#' no length scale more than a factor 1.1 from the one there.
+#'
+#' @noRd
+gp_mean_relin_par <- function(obj, frame, base) {
   m <- gp_mean_relin(obj, frame, base)
-  if (is.null(m)) return(p)
+  if (is.null(m)) return(NULL)
   pl <- obj$env$parList(base)
   th0 <- as.numeric(pl[["theta"]])
   th <- th0
@@ -1454,11 +1468,134 @@ gp_relin_start <- function(obj, frame, par, body, mean) {
     if (identical(bk[["covstruct"]], "gp") &&
           any(bk[["theta_idx"]] %in% m$idx)) bk[["theta_idx"]][-1L]
   }))
-  if (!length(li) || max(abs(th[li] - th0[li])) <= log(1.1)) return(p)
+  if (!length(li) || max(abs(th[li] - th0[li])) <= log(1.1)) return(NULL)
   pl[["theta"]][] <- th
   q <- outer_from_template(pl, obj, frame)
-  if (is.null(q) || !all(is.finite(q))) return(p)
+  if (is.null(q) || !all(is.finite(q))) return(NULL)
   q
+}
+
+#' Whether a fit gets the profile start (gp_profile_relin()): an exact gp()
+#' that gp_mean_relin() reads, beside a linear predictor of another
+#' parameter whose design varies over the rows, as `sigma ~ z` beside `y ~
+#' gp(x)`. The mean's reading holds such a predictor's coefficients, and a
+#' higher maximum can move them with the field.
+#'
+#' @noRd
+gp_profile_applies <- function(frame) {
+  keys <- gp_mean_relin_keys(frame)
+  if (!length(keys)) return(FALSE)
+  for (key in setdiff(names(frame[["linpreds"]]), keys)) {
+    lp <- frame[["linpreds"]][[key]]
+    if (!is.null(lp[["constant"]])) next
+    X <- lp[["X"]]
+    if (NCOL(X) && NROW(X) > 1L &&
+          any(apply(as.matrix(X), 2L, function(v) {
+            any(v != v[1L], na.rm = TRUE)
+          }))) {
+      return(TRUE)
+    }
+  }
+  # or a random effect in such a predictor
+  any(vapply(frame[["re_blocks"]] %||% list(), function(bk) {
+    !gp_block_lp(bk, frame) %in% c(keys, "")
+  }, NA))
+}
+
+#' A start from the profile of the exact gp() length scales at the fit's
+#' optimum `par`: every length scale of the blocks gp_mean_relin() reads is
+#' stepped by `gp_profile_step` from the fit's, and held at each step while
+#' every other outer value is optimized, warm from the step before. Down,
+#' the steps run to `gp_relin_ls_min` of the median nearest-neighbor gap
+#' (below it gp_relin_regular() refuses a descent's end); up, at most
+#' `gp_profile_up` steps. Each direction stops at its first point above
+#' the fit; the better of the two is the start, else `NULL`. The descent
+#' that follows frees the length scales. The first step of each direction
+#' runs its optimization to convergence; the later ones at most
+#' `gp_profile_iter` iterations, as they only have to show a point above
+#' the fit. Run to convergence at every step the ladder cost 4.2 times the
+#' fit where capped at 5 it cost 1.0 and found the same 7 rows of the
+#' gsigma grid; capped at the first step too, it missed `sigma ~ s(z, k =
+#' 5)` on the row of `sigma ~ z` it reaches, where the first step up read
+#' 32.11 after 5 iterations and 35.35 after 14, above the fit's 34.41
+#' (dev/gp-findings.md, fix round 1).
+#'
+#' Under `sigma ~ z` the likelihood can have two maxima that differ in the
+#' length scale and in sigma's coefficients together: a start for the field
+#' alone, at the fit's sigma, reads the fit's own length scale back. On
+#' gsigma `step` n 40 seed 1 the fit stopped 1.45 short at code 0, sigma's
+#' z coefficient -0.77 against -2.13 at the higher maximum; the profile at
+#' 1.5 times the length scale read 35.35 against the fit's 34.41, and the
+#' descent from there reached 35.861222. On the 150 rows of that grid the
+#' higher maxima sat from 1.5 times above the fit's length scale to 1/8
+#' below it (dev/gp-findings.md, 6390).
+#'
+#' @noRd
+gp_profile_relin <- function(obj, frame, par) {
+  pl <- obj$env$parList(par)
+  p0 <- outer_from_template(pl, obj, frame)
+  if (is.null(p0) || !isTRUE(all.equal(unname(p0), unname(par),
+                                       tolerance = 1e-12))) {
+    return(NULL)
+  }
+  keys <- gp_mean_relin_keys(frame)
+  bks <- Filter(function(bk) {
+    identical(bk[["covstruct"]], "gp") && gp_block_lp(bk, frame) %in% keys
+  }, frame[["re_blocks"]] %||% list())
+  li <- unlist(lapply(bks, function(bk) bk[["theta_idx"]][-1L]))
+  if (!length(li)) return(NULL)
+  # the lowest step: no block's length scales below its floor
+  room <- min(vapply(bks, function(bk) {
+    D <- sqrt(Reduce(`+`, bk[["aux_D2"]]))
+    D[D <= 0] <- Inf
+    nn <- stats::median(apply(D, 1L, min))
+    th <- as.numeric(pl[["theta"]])[bk[["theta_idx"]][-1L]]
+    if (!is.finite(nn)) return(0)
+    min(th) - log(gp_relin_ls_min * nn)
+  }, 0))
+  # the length scales' places in the outer vector
+  pl2 <- pl
+  pl2[["theta"]][li] <- pl2[["theta"]][li] + 1
+  p2 <- outer_from_template(pl2, obj, frame)
+  if (is.null(p2)) return(NULL)
+  at <- which(p2 != p0)
+  if (length(at) != length(li) || length(at) >= length(par)) return(NULL)
+  f0 <- tryCatch(obj$fn(par), error = function(e) NA_real_)
+  if (!isTRUE(is.finite(f0))) return(NULL)
+  best <- list(value = f0, par = NULL)
+  tol <- 1e-10 * max(1, abs(f0))
+  st <- log(gp_profile_step)
+  n_down <- max(0L, floor(room / st))
+  for (dir in c(1, -1)) {
+    p <- par
+    for (k in seq_len(if (dir > 0) gp_profile_up else n_down)) {
+      p[at] <- p[at] + dir * st
+      fn <- function(q) {
+        pp <- p
+        pp[-at] <- q
+        v <- tryCatch(obj$fn(pp), error = function(e) NaN)
+        if (is.finite(v)) v else NaN
+      }
+      gr <- function(q) {
+        pp <- p
+        pp[-at] <- q
+        g <- tryCatch(obj$gr(pp), error = function(e) NULL)
+        if (is.null(g)) rep(NaN, length(q)) else as.numeric(g)[-at]
+      }
+      it <- if (k == 1L) 150L else gp_profile_iter
+      ctl <- list(iter.max = it, eval.max = 2L * it)
+      o <- tryCatch(suppressWarnings(stats::nlminb(p[-at], fn, gr,
+                                                   control = ctl)),
+                    error = function(e) NULL)
+      if (is.null(o) || !isTRUE(is.finite(o$objective))) break
+      p[-at] <- o$par
+      if (f0 - o$objective > tol) {
+        if (o$objective < best$value) best <- list(value = o$objective, par = p)
+        break
+      }
+    }
+  }
+  best$par
 }
 
 #' A start for the approximate gp() blocks of a fit with no exact one: the
@@ -1633,6 +1770,16 @@ gp_relin_inner_ev_min <- 1e-2
 # costs a working marginal and a descent, and runs only after a round
 # that raised the log-likelihood.
 gp_body_relin_rounds <- 3L
+
+# The factor of each step of gp_profile_relin(), how many steps it takes
+# up, and the iterations of each step's optimization. On the gsigma grid
+# the profile first read above the fit 1.5 times above the fit's length
+# scale (2 rows) and 1/1.5 to 1/8 below it (5 rows); a ladder up to the
+# positions' range found nothing more and cost 4.5 times the fit
+# (dev/gp-findings.md, 6390).
+gp_profile_step <- 1.5
+gp_profile_up <- 2L
+gp_profile_iter <- 5L
 
 #' Whether the objective at the marginal's maximum reads the marginal's value,
 #' to `1e-6` relative: a gaussian field integrates out exactly, so the two
@@ -1870,6 +2017,123 @@ gp_white_dirs <- function(fit, np) {
   out
 }
 
+#' Whether an exact gp() block is at its white limit: each length scale so
+#' short that the kernel correlates no two distinct positions by more than
+#' `gp_exact_white_corr`, and the likelihood level from there to a length
+#' scale of 0. The kernel there is the identity, so the field is an
+#' independent effect per position with variance `sdgp^2`, and the length
+#' scales are at the end of their range. sdgp is not: a move of it by
+#' `se_edge_step` must change the objective by more than `se_edge_tol`,
+#' or the field is absent and the standard-error check's verdicts on a sd
+#' at zero stand (se_edge_sd()).
+#'
+#' Each length scale, the rest held, is moved toward 0 by `se_edge_step`
+#' and `se_edge_step + se_sd_far` on the log scale, and outward every
+#' `se_edge_step` until the kernel reaches the gate. The moves toward 0
+#' must stay within `se_edge_tol` of the fit's objective, and none
+#' outward may gain more than that. FALSE with attribute `short` where one
+#' outward gains: the fit stopped on the way to a maximum at a longer
+#' length scale.
+#'
+#' Without it the verdict followed the Hessian's rounding: on an iid effect
+#' per position, 40 positions of 3 rows (dev/gpselimit-exact.R, rep 3 seed
+#' 2) the length scale ended at 0.18 of the smallest gap, level toward 0,
+#' and kept a standard error in a fresh process (tier 1 accepted a row of
+#' 5.2e-6) but lost it as "concave" in a process that had evaluated the
+#' objective at other points, each time with no condition
+#' (dev/gp-findings.md, 4991). Kept per block in the fit's cache; the
+#' objective's state is put back.
+#'
+#' @noRd
+gp_exact_white <- function(fit, bk) {
+  th <- fit$estimates[["theta"]]
+  ti <- bk[["theta_idx"]]
+  if (!identical(bk[["covstruct"]], "gp") || length(ti) < 2L ||
+        is.null(fit$obj) || !gp_exact_white_gate(bk, th[ti])) {
+    return(FALSE)
+  }
+  p <- fit$opt$par
+  key <- paste0("exact_", paste(ti, collapse = "_"))
+  hit <- if (is.environment(fit$cache)) fit$cache$gp_white[[key]]
+  if (!is.null(hit) && identical(hit$par, p)) return(hit$value)
+  om <- outer_par_map(fit)
+  thpos <- which(om$comp == "theta")
+  if (length(thpos) != length(th) || length(om$names) != length(p)) {
+    return(FALSE)
+  }
+  pos <- thpos[ti]
+  obj <- fit$obj
+  saved <- obj_state_save(obj)
+  on.exit(obj_state_restore(obj, saved), add = TRUE)
+  pf <- se_probe_fn(fit)
+  fn <- function(q) tryCatch(se_quiet(pf(q)), error = function(e) NA_real_)
+  f0 <- fn(p)
+  ok <- is.finite(f0)
+  # a field whose sd the likelihood does not read is absent, and its length
+  # scale undefined: the standard-error check says so (se_edge_sd())
+  if (ok) {
+    q <- p
+    q[pos[1L]] <- q[pos[1L]] - se_edge_step
+    d <- fn(q) - f0
+    ok <- is.finite(d) && abs(d) > se_edge_tol
+  }
+  short <- FALSE
+  for (j in seq_along(pos)[-1L]) {
+    if (!ok) break
+    at <- function(t) {
+      q <- p
+      q[pos[j]] <- q[pos[j]] + t
+      fn(q) - f0
+    }
+    for (t in c(se_edge_step, se_edge_step + se_sd_far)) {
+      if (!ok) break
+      d <- at(-t)
+      ok <- is.finite(d) && abs(d) <= se_edge_tol
+    }
+    # outward to where the kernel reaches the gate, at most 10 steps
+    t <- 0
+    for (k in seq_len(10L)) {
+      if (short || !is.finite(f0)) break
+      t <- t + se_edge_step
+      tj <- th[ti]
+      tj[j] <- tj[j] + t
+      d <- at(t)
+      if (is.finite(d) && d < -se_edge_tol) {
+        ok <- FALSE
+        short <- TRUE
+      }
+      if (!gp_exact_white_gate(bk, tj)) break
+    }
+  }
+  if (short) ok <- structure(ok, short = TRUE)
+  if (is.environment(fit$cache)) {
+    fit$cache$gp_white[[key]] <- list(par = p, value = ok)
+  }
+  ok
+}
+
+#' Whether an exact gp() block's kernel at `theta` (its own: log sdgp, then
+#' the log length scales) correlates no two distinct positions by more
+#' than `gp_exact_white_corr`.
+#'
+#' @noRd
+gp_exact_white_gate <- function(bk, theta) {
+  if (!all(is.finite(theta))) return(FALSE)
+  D2 <- Reduce(`+`, bk[["aux_D2"]])
+  if (NROW(D2) < 2L) return(FALSE)
+  K <- tryCatch(gp_corr(theta, bk), error = function(e) NULL)
+  if (is.null(K) || !all(dim(K) == dim(D2))) return(FALSE)
+  off <- K[D2 > 0]
+  length(off) > 0L && all(is.finite(off)) &&
+    max(abs(off)) <= gp_exact_white_corr
+}
+
+# The largest correlation between two distinct positions at which an exact
+# field counts as white (gp_exact_white()): the approximate field's gate,
+# where its spectral density falls 5 percent across the basis
+# (gp_basis_white_frac).
+gp_exact_white_corr <- 0.05
+
 #' The ridges of an approximate gp() block, over its own parameters (log
 #' sdgp, then the log length scales): for an isotropic block in D
 #' dimensions one, log sdgp up D/2 and the log length scale down 1; for an
@@ -1897,7 +2161,10 @@ gp_white_ridge_dirs <- function(bk) {
 #' way to the limit, their standard errors stay and read the prior or the
 #' stop, not the field; at a stop in the white plateau short of a maximum
 #' at larger length scales it says so. A fit with a convergence warning
-#' (`fit$cache$conv_classes`, check_convergence()) keeps the warning too.
+#' (`fit$cache$conv_classes`, check_convergence()) keeps the warning too,
+#' and so does a separated fit, whose estimates run toward infinity: at
+#' code 1 it got the message beside the separation warning on 2 of 8
+#' seeds (dev/reviews/2026-11-18-rel084.md, F4 a).
 #'
 #' @noRd
 gp_basis_message <- function(fit) {
@@ -1907,8 +2174,7 @@ gp_basis_message <- function(fit) {
   prod <- character(0)
   th <- fit$estimates[["theta"]]
   cvec <- NULL
-  conv <- any(startsWith(fit$cache$conv_classes %||% character(0),
-                         "frmtmb_conv_"))
+  conv <- gp_stop_doubted(fit)
   for (bk in fit$frame[["re_blocks"]] %||% list()) {
     if (!identical(bk[["covstruct"]], "hsgp")) next
     if (!gp_basis_white(bk, th[bk[["theta_idx"]]])) next
@@ -2202,5 +2468,75 @@ gp_end_messages <- function(fit) {
   if (!is.null(m)) {
     out[[length(out) + 1L]] <- list(text = m, class = "frmtmb_gp_laplace")
   }
-  c(out, tryCatch(gp_basis_message(fit), error = function(e) list()))
+  c(out, tryCatch(gp_basis_message(fit), error = function(e) list()),
+    tryCatch(gp_exact_white_message(fit), error = function(e) list()))
+}
+
+#' Whether check_convergence() doubted the stop (`fit$cache$conv_classes`):
+#' a convergence warning, separation, whose estimates run toward infinity,
+#' or a quantile_elf() fit on a local maximum of its Laplace sawtooth. None
+#' of these is a maximum the gp() white-limit conditions can certify.
+#'
+#' @noRd
+gp_stop_doubted <- function(fit) {
+  cc <- fit$cache$conv_classes %||% character(0)
+  any(startsWith(cc, "frmtmb_conv_") |
+        cc %in% c("frmtmb_separation", "frmtmb_laplace_sawtooth"))
+}
+
+#' The conditions for exact gp() terms whose length scales ran below the
+#' distances between their positions (gp_exact_white()): a list of up to
+#' two `list(text, class, message)`. A term at its white limit gets a
+#' message, as a boundary fit, and its length scales have no standard
+#' error; one that stopped on the way there, short of a maximum at a
+#' longer length scale, gets a warning. A doubted stop (a convergence
+#' warning or separation, gp_basis_message()) gets neither: its warning
+#' already says the estimates are not a maximum.
+#'
+#' @noRd
+gp_exact_white_message <- function(fit) {
+  if (gp_stop_doubted(fit)) {
+    return(list())
+  }
+  white <- character(0)
+  short <- character(0)
+  for (bk in fit$frame[["re_blocks"]] %||% list()) {
+    if (!identical(bk[["covstruct"]], "gp")) next
+    v <- gp_exact_white(fit, bk)
+    nm <- bk[["group_name"]] %||% bk[["term_label"]]
+    if (isTRUE(v)) white <- c(white, nm)
+    if (isTRUE(attr(v, "short"))) short <- c(short, nm)
+  }
+  terms <- function(h) {
+    paste0(if (length(h) > 1L) "terms " else "term ",
+           paste(h, collapse = ", "))
+  }
+  out <- list()
+  if (length(white)) {
+    more <- length(white) > 1L
+    out[[1L]] <- list(
+      text = paste0(
+        "Boundary fit: the length scale of the exact gp() ", terms(white),
+        " ran below the distances between ",
+        if (more) "their" else "its", " positions, and the likelihood ",
+        "stays level from there to a length scale of 0. The field is then ",
+        "an independent effect per position with standard deviation sdgp, ",
+        "and the length scale has no standard error (NaN in summary(), ",
+        "vcov() and confint()). The fitted field at the positions holds; ",
+        "between them it falls back to its mean"),
+      # frmtmb_gp_basis: the class a nonlinear fit's restart holds for the
+      # fit it keeps (nl_fit_probed())
+      class = c("frmtmb_gp_white", "frmtmb_gp_basis", "frmtmb_boundary_fit"),
+      message = TRUE)
+  }
+  if (length(short)) {
+    out[[length(out) + 1L]] <- list(
+      text = paste0(
+        "The length scale of the exact gp() ", terms(short), " ran below ",
+        "the distances between its positions, but the likelihood still ",
+        "rises toward longer length scales, so the fit stopped short of ",
+        "its maximum: refit from a longer length scale (start =)"),
+      class = c("frmtmb_gp_white", "frmtmb_gp_basis"), message = FALSE)
+  }
+  out
 }

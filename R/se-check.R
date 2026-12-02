@@ -426,10 +426,12 @@ cov_from_hessian0 <- function(fit, H, E = NULL, exact = FALSE) {
     }
   }
   # a fit reported at the pre-fit's optimum: the covariance of the
-  # pre-fit's curvature taken through the exact map (prefit_cov())
+  # pre-fit's curvature taken through the exact map (prefit_cov()), with
+  # an exact gp() field's white limit applied, which se_edge_sd() below
+  # would have
   if (!any(ec)) {
     pc <- tryCatch(prefit_cov(fit, H), error = keep_missing(NULL))
-    if (!is.null(pc)) return(pc)
+    if (!is.null(pc)) return(prefit_cov_gp_white(fit, pc))
   }
   V <- try(solve(H), silent = TRUE)
   tier1 <- if (cov_usable(V)) {
@@ -522,6 +524,55 @@ cov_from_hessian0 <- function(fit, H, E = NULL, exact = FALSE) {
   }
   # a re-measured span is not the Hessian sdreport() inverted
   if (!length(an$lost) && lazy && !isTRUE(an$remeasured)) tier1 else an
+}
+
+#' prefit_cov()'s covariance with the white-limit verdict of every exact
+#' gp() field applied (gp_exact_white()), as se_edge_sd() applies it on
+#' the other paths: the field's length scales lose their standard error
+#' ("flat", which se_relabel() makes "boundary"), held at their estimates
+#' in what predictions read, as sdr_sep_lost() holds a separated
+#' coefficient. On a fit whose random slope autoscale centers, the
+#' pre-fit's return came before se_edge_sd(), so the length scale kept a
+#' standard error of 300.9 on the log scale while frm() said it had none
+#' (release review of 0.86.0, M1; dev/reviews/rel086-rv/probe4.R, seed
+#' 4). `pc` unchanged where no field is at its limit.
+#'
+#' @noRd
+prefit_cov_gp_white <- function(fit, pc) {
+  np <- NROW(pc$V)
+  if (!se_edge_probed(fit) || !is.null(fit$importance)) return(pc)
+  th <- fit$estimates[["theta"]]
+  om <- outer_par_map(fit)
+  thpos <- which(om$comp == "theta")
+  if (!length(th) || length(thpos) != length(th) ||
+        length(om$names) != np) {
+    return(pc)
+  }
+  j <- integer(0)
+  for (bk in fit$frame[["re_blocks"]] %||% list()) {
+    if (!identical(bk[["covstruct"]], "gp")) next
+    ti <- bk[["theta_idx"]]
+    ti <- ti[!is.na(ti) & ti >= 1L & ti <= length(th)]
+    if (length(ti) < 2L) next
+    if (isTRUE(tryCatch(gp_exact_white(fit, bk),
+                        error = keep_missing(FALSE)))) {
+      j <- c(j, thpos[ti[-1L]])
+    }
+  }
+  j <- unique(j)
+  if (!length(j)) return(pc)
+  V <- pc$V
+  V[j, ] <- 0
+  V[, j] <- 0
+  shown <- pc$V
+  shown[j, ] <- NaN
+  shown[, j] <- NaN
+  root <- pc$root
+  if (!is.null(root)) root[j, ] <- 0
+  list(V = V, shown = shown,
+       lost = stats::setNames(rep("flat", length(j)), om$names[j]),
+       null = diag(1, np)[, j, drop = FALSE], flat = NULL, tier = 3L,
+       root = root, ev = pc$ev)
 }
 
 #' Could se_tier3() remove a parameter from this Hessian? Asked before
@@ -627,6 +678,14 @@ se_edge_sd <- function(fit, H) {
     other <- setdiff(ti, sd_i)
     if (length(other) == 1L && any(out[thpos[intersect(ti, sd_i)]])) {
       out[thpos[other]] <- TRUE
+    }
+    # an exact field's length scales at its white limit, whatever their
+    # rows read: 5.2e-6 there kept a standard error of 437.7 on the log
+    # scale (gp_exact_white())
+    if (identical(bk[["covstruct"]], "gp") &&
+          isTRUE(tryCatch(gp_exact_white(fit, bk),
+                          error = keep_missing(FALSE)))) {
+      out[thpos[ti[-1L]]] <- TRUE
     }
   }
   out
@@ -3648,6 +3707,13 @@ se_boundary_names <- function(fit, lost) {
       und <- setdiff(cand, edge[edge %in% sd_i])
       k <- k[edge %in% sd_i]
       k <- c(k, stats::setNames(rep("undefined", length(und)), thn[und]))
+    } else if (identical(bk[["covstruct"]], "gp") &&
+                 gp_exact_white(fit, bk)) {
+      # an exact field's length scale at its white limit, in data units
+      # and so of either sign (gp_exact_white())
+      ls <- intersect(cand, ti[-1L])
+      k <- c(k[setdiff(names(k), thn[ls])],
+             stats::setNames(rep("limit", length(ls)), thn[ls]))
     } else if (length(cand) == length(ti) && gp_basis_white(bk, th[ti])) {
       # an approximate field under its basis's spacing is at a boundary
       # only where the ridge is proved level out to the white limit
@@ -4096,6 +4162,8 @@ se_deferred_report <- function(fit, sdr) {
   if (is.null(act) || se_muffled_inside()) return(invisible(NULL))
   fit$cache$se_deferred <- NULL
   se_report(fit, sdr$se_lost, act)
+  # a family check that reads the covariance waited with it
+  fit_end_deferred_checks(fit)
 }
 
 #' Is this call running inside a suppressWarnings() that frmtmb or one of
@@ -4125,7 +4193,8 @@ se_muffled_inside <- function() {
 #'
 #' @noRd
 se_flush_deferred <- function(fit) {
-  if (is.environment(fit$cache) && !is.null(fit$cache$se_deferred)) {
+  if (is.environment(fit$cache) && (!is.null(fit$cache$se_deferred) ||
+                                      !is.null(fit$cache$fit_end_deferred))) {
     tryCatch(sdr_of(fit), error = keep_missing(NULL))
   }
   invisible(NULL)

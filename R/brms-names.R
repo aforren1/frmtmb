@@ -749,8 +749,11 @@ brms_basis_labels <- function(fit) {
       bk <- blocks[[e$blocks[k]]]
       if (!identical(bk[["covstruct"]], "gp")) next
       n <- length(bk[["b_idx"]])
+      # brms puts a repeated label's suffix after the index (gp_brms_terms())
+      dup <- e$dup[k] %||% ""
       base <- sub("^sdgp_", "zgp_", e$sdgp[k])
-      out[[e$blocks[k]]] <- paste0(base, "[", seq_len(n), "]")
+      base <- substr(base, 1L, nchar(base) - nchar(dup))
+      out[[e$blocks[k]]] <- paste0(base, "[", seq_len(n), "]", dup)
     }
   }
   out

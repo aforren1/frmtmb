@@ -64,6 +64,33 @@
 #' Compare several `k`. A smooth trend written as fixed effects also lowers what
 #' the field has to carry.
 #'
+#' The exact `gp()` has a white limit too. Where its length scale runs so far
+#' below the distances between its positions that the kernel correlates no two
+#' of them by more than 0.05, and the likelihood stays level from there to a
+#' length scale of 0, the field is an independent effect per position with
+#' standard deviation `sdgp`. The length scale then has no standard error, and
+#' `frm()` tells it with a message of class `frmtmb_gp_white`,
+#' `frmtmb_gp_basis` and `frmtmb_boundary_fit`. Where the likelihood still
+#' rises toward a longer length scale, the fit stopped short of its maximum,
+#' and `frm()` warns with class `frmtmb_gp_white`.
+#'
+#' Beside a predictor of another parameter, as in `bf(y ~ gp(x), sigma ~ z)`,
+#' the likelihood can have maxima that differ in the length scale and in that
+#' predictor's coefficients together, which no start for the field alone
+#' reaches. On such a model `frm()` reads the profile of the exact field's
+#' length scale at its optimum, in steps of 1.5 down to half the median
+#' distance between neighboring positions and two steps up, and descends
+#' again from the first step that is higher. This runs on your own call
+#' without `start`, not in `refit()`. On one simulated grid of 150 fits of
+#' `bf(y ~ gp(x), sigma ~ z)` it reached the higher maximum on the 7 that
+#' had stopped 1.4 to 24 below it, and it multiplied the time of a fit by
+#' 2.1 to 2.6 (n 40 to 160), and at n 40 and 80, under
+#' `sigma ~ s(z, k = 5)` by 2.1 to 2.3 and for a Gamma response with
+#' `shape ~ z` by 3.1 to 4.0.
+#' Short stops remain: other noise can leave a fit short, and
+#' `gp(by = )` fits can stop short by much more for another reason, so
+#' compare fits from other starts (`start = list(theta = )`).
+#'
 #' @section Kernels:
 #' `cov =` takes brms's four kernels: `"exp_quad"` (the default), `"matern52"`,
 #' `"matern32"` and `"exponential"`, which `"matern12"` also names. Each is
@@ -113,6 +140,7 @@
 #'   itself documents the term and returns nothing.
 #' @name frmtmb-gp
 #' @aliases frmtmb_gp_nugget frmtmb_gp_laplace frmtmb_gp_basis
+#' @aliases frmtmb_gp_white
 #' @seealso [frm()], [frmtmb_control()], `vignette("brms-migration")`
 #' @examples
 #' set.seed(1)
@@ -314,10 +342,34 @@ gp_brms_terms <- function(fit) {
       paste0("lscale_", brms_usc(e$pre, meta$sfx2))
     out[[key]] <- e
   }
-  lapply(unname(out), function(e) {
+  out <- lapply(unname(out), function(e) {
     e$lscale <- do.call(rbind, e$lscale)
     e
   })
+  # two terms on the same covariates share brms's label, and brms 2.23.0
+  # repairs the names it gets with make.unique(sep = "__")
+  # (repair_stanfit()): gp(x1, k = 10) + gp(x1, k = 5) has sdgp_gpx1 and
+  # sdgp_gpx1__1 (dev/gp-findings.md, 5006). `dup` is the suffix a block
+  # took, which a z name puts after its index, as brms's does
+  sd_all <- unlist(lapply(out, `[[`, "sdgp"))
+  ls_all <- unlist(lapply(out, function(e) as.vector(e$lscale)))
+  if (anyDuplicated(sd_all) || anyDuplicated(ls_all)) {
+    sd_u <- make.unique(sd_all, sep = "__")
+    ls_u <- make.unique(ls_all, sep = "__")
+    at_sd <- 0L
+    at_ls <- 0L
+    for (i in seq_along(out)) {
+      ns <- length(out[[i]]$sdgp)
+      nl <- length(out[[i]]$lscale)
+      out[[i]]$dup <- substring(sd_u[at_sd + seq_len(ns)],
+                                nchar(out[[i]]$sdgp) + 1L)
+      out[[i]]$sdgp <- sd_u[at_sd + seq_len(ns)]
+      out[[i]]$lscale[] <- ls_u[at_ls + seq_len(nl)]
+      at_sd <- at_sd + ns
+      at_ls <- at_ls + nl
+    }
+  }
+  out
 }
 
 #' brms's `sdgp_` and `lscale_` values of every `gp()` term at one

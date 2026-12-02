@@ -128,3 +128,45 @@ test_that("a dpar predictor counts as a fixed effect for nesting", {
   c0 <- frm(bf(y ~ x) + gaussian(), data = dd)
   expect_no_warning(anova(c0, a))
 })
+
+test_that("anova() refuses the same y under other cens() or weights()", {
+  # through 0.84.0 the same-data check read the response values only, so
+  # y | cens(c1) against y | cens(c2) compared: a censored row
+  # contributes a probability where an exact row contributes a density
+  set.seed(11)
+  n <- 80
+  d <- data.frame(x = stats::rnorm(n))
+  d$y <- d$x + stats::rnorm(n)
+  d$c1 <- ifelse(d$y > 1, "right", "none")
+  d$c2 <- "none"
+  d$ci <- ifelse(d$y < -1, "interval", "none")
+  d$ya <- d$y + 0.5
+  d$yb <- d$y + 0.7
+  d$w <- stats::runif(n, 0.5, 2)
+  d$one <- 1
+  msg <- "anova() needs fits of the same data"
+  c1 <- frm(y | cens(c1) ~ 1, data = d)
+  expect_error(anova(c1, frm(y | cens(c2) ~ x, data = d)),
+               "reads other cens() values", fixed = TRUE)
+  expect_error(anova(c1, frm(y ~ x, data = d)), msg, fixed = TRUE)
+  expect_error(anova(frm(y | cens(ci, ya) ~ 1, data = d),
+                     frm(y | cens(ci, yb) ~ x, data = d)),
+               "reads other cens() values", fixed = TRUE)
+  expect_error(anova(frm(y | weights(w) ~ 1, data = d), frm(y ~ x, data = d)),
+               "reads other weights() values", fixed = TRUE)
+  # the guard's condition absent: the same censoring, in another row
+  # order; censoring that censors nothing; weights of 1; and the terms
+  # that leave the likelihood a density of the same rows
+  expect_no_error(anova(c1, frm(y | cens(c1) ~ x,
+                                data = d[rev(seq_len(n)), ])))
+  expect_no_error(anova(frm(y | cens(c2) ~ 1, data = d),
+                        frm(y ~ x, data = d)))
+  expect_no_error(anova(frm(y | cens(ci, ya) ~ 1, data = d),
+                        frm(y | cens(ci, ya) ~ x, data = d)))
+  expect_no_error(anova(frm(y | weights(one) ~ 1, data = d),
+                        frm(y ~ x, data = d)))
+  expect_no_error(anova(frm(y | weights(w) ~ 1, data = d),
+                        frm(y | weights(w) ~ x, data = d)))
+  expect_no_error(anova(frm(y | trunc(lb = -5) ~ 1, data = d),
+                        frm(y ~ x, data = d)))
+})

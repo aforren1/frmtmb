@@ -2819,12 +2819,17 @@ re_cov_ctx <- function(object) {
     # inverse in the user's coordinates loses what centering kept; the
     # exact form is V = K Qc^-1 K' (sdr_centered_joint())
     cen <- sdr$joint_center
-    K <- if (!is.null(cen$Qc) && identical(dim(cen$K), dim(Q))) cen$K
+    # only a fit re_centered_exact() passed reads Qc; [[ ]], as `cen$K`
+    # partly matches `Ki` where `K` is absent
+    K <- if (centered) cen[["K"]]
+    # CHOLMOD warns before it fails on a Q that is not positive definite;
+    # such a fit falls to route "jc" below, and the warning is not the
+    # user's (release review of 0.86.0, L4)
     L <- tryCatch(if (is.null(K)) {
       Matrix::Cholesky(Q, LDL = FALSE)
     } else {
       Matrix::Cholesky(Matrix::forceSymmetric(cen$Qc), LDL = FALSE)
-    }, error = function(e) NULL)
+    }, warning = function(w) NULL, error = function(e) NULL)
     if (!is.null(L)) {
       nm <- rownames(Q)
       dv <- rep(NA_real_, length(nm))
@@ -2879,11 +2884,30 @@ re_cov_ctx <- function(object) {
 #' joint_lossy_warn() asks it too, so that its message names ranef() and
 #' coef() only where they read the lossy joint.
 #'
+#' The route needs `K` in the dimensions of the joint precision and a
+#' `Qc` that factors. Without either it would factor the mapped `Q` in
+#' the user's coordinates with no reader check, or fall to route "jc",
+#' while joint_lossy_warn() said ranef() kept its digits (short checks of
+#' the 0.85.0 release, L3 and N1). So both are part of the answer, and
+#' such a fit takes the routes of a fit that is not centered. Before, a
+#' missing `K` was not seen at all: `cen$K` matched `cen$Ki` partly, and
+#' the route solved with `Ki`.
+#'
 #' @noRd
 re_centered_exact <- function(object, sdr) {
-  !is.null(sdr$joint_center$Qc) && !length(sdr$se_lost) &&
-    is.null(sdr$cov_fixed_prop) && is.null(object$beta_whiten) &&
-    !length(frame_latres(object$frame))
+  cen <- sdr$joint_center
+  if (is.null(cen$Qc) || length(sdr$se_lost) ||
+        !is.null(sdr$cov_fixed_prop) || !is.null(object$beta_whiten) ||
+        length(frame_latres(object$frame))) {
+    return(FALSE)
+  }
+  # [[ ]], not $: `cen$K` partly matches `Ki` where `K` is absent
+  if (!identical(dim(cen[["K"]]), dim(sdr$jointPrecision))) return(FALSE)
+  # CHOLMOD warns, then fails, on a Qc that is not positive definite
+  L <- tryCatch(Matrix::Cholesky(Matrix::forceSymmetric(cen$Qc),
+                                 LDL = FALSE),
+                warning = function(w) NULL, error = function(e) NULL)
+  !is.null(L)
 }
 
 #' The largest number of joint parameters for which ranef() and coef()

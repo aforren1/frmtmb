@@ -2631,7 +2631,9 @@ sdr_centered_joint <- function(sdr, cj, fit) {
 #'
 #' @noRd
 joint_probe <- function(jc, idx, W, L = NULL) {
-  K <- jc$K[idx, idx, drop = FALSE]
+  # [[ ]]: `jc$K` partly matches `Ki` where `K` is absent
+  if (is.null(jc[["K"]])) return(NULL)
+  K <- jc[["K"]][idx, idx, drop = FALSE]
   Qc <- Matrix::forceSymmetric(jc$Qc[idx, idx, drop = FALSE])
   n <- length(idx)
   if (!identical(dim(W), c(n, n))) return(NULL)

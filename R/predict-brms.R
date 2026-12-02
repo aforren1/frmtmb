@@ -182,26 +182,55 @@ predict_type_retired <- c(
 #'   every linear predictor, a sigma's among them, are not. On the
 #'   random-slope fits that fire, the likelihood is flat toward a slope
 #'   variance of 0, and weights by it made predictions worse on 10 of
-#'   12. A warning of class `frmtmb_draw_wide_tail` names the parameter
-#'   and says that the normal law's far tail along it is too wide. Where
+#'   12. Instead, the side of the direction with the largest excess is
+#'   narrowed, as the first check narrows a steep side of one
+#'   parameter: a draw along that direction (the parameter and the
+#'   parameters correlated with it) goes no further than where the
+#'   log-likelihood falls as the normal law says it does. The other
+#'   directions that fire are then read under that narrowed law in
+#'   turn, and narrowed where they still need it. The other
+#'   side, and the rest of each draw, keep the normal law. A message of
+#'   class `frmtmb_draw_narrowed` says so, once per fit; reading a side
+#'   costs up to about 60 evaluations of the log-likelihood, once per
+#'   fit. Where no side is steep enough to be narrowed, a
+#'   warning of class `frmtmb_draw_wide_tail` names the parameter and
+#'   says that the normal law's far tail along it is too wide. Where
 #'   another direction fires too, the draws are reweighted. A weakness
 #'   spread over many directions, each only a little off the normal law,
 #'   can still go unflagged and keep the normal law's draws.
 #'
 #' Where the second check fires, or the third on any other direction,
-#' each draw is weighted by the likelihood over the density it was
-#' drawn from. The weights are Pareto smoothed with `loo::psis()` and
-#' the draws are resampled by them. A parameter that the first check
-#' holds at its estimate in part of the draws keeps that part. A
-#' message of class
-#' `frmtmb_draw_reweighted` gives the Pareto k. Where k is above 0.7 the
-#' weights are not reliable and a warning of class `frmtmb_draw_pareto`
-#' says so: `frmtmb.sample::frm_sample()` draws from the posterior
-#' itself, though its `posterior_predict()` cannot yet predict a
-#' grouping level the fit did not see, and the warning says so where the
-#' prediction is for one. Whether k passes 0.7 depends on `ndraws`.
-#' Neither check uses the random number stream, and where neither fires
-#' the draws are not changed.
+#' the draws are reweighted. The log-likelihood is evaluated once per
+#' fit, at each of a pool of 4000 draws of the law above taken from a
+#' random number stream of its own. Each call weights the pool's
+#' proposals by the likelihood over the density they were drawn from,
+#' Pareto smoothed with `loo::psis()`, and resamples its draws from them,
+#' so a later call costs no evaluation of the log-likelihood. Calls with
+#' different seeds resample the same proposals, as brms's calls read one
+#' set of posterior draws. A call for more draws than the pool holds
+#' adds that many proposals to it first. The first call costs 4000
+#' evaluations of the log-likelihood, an inner optimization each on a
+#' model with random effects. A parameter that the first check holds at
+#' its estimate in part of the draws keeps that part. A message of class
+#' `frmtmb_draw_reweighted` gives the Pareto k and the effective sample
+#' size of the proposals the call read, which sets the scale of the
+#' Monte Carlo error of every interval of the draws. Where k is above
+#' 0.5 (0.7, loo's bound, less a margin for the pool's own seed) the
+#' weights are treated as not reliable and a warning of class
+#' `frmtmb_draw_pareto` says so:
+#' `frmtmb.sample::frm_sample()` draws from the posterior itself,
+#' though its `posterior_predict()` cannot yet predict a grouping level
+#' the fit did not see, and the warning says so where the prediction is
+#' for one. k is read once, on the pool's first 4000 proposals, so
+#' `ndraws` does not change which is said. The margin is a heuristic
+#' for the pool's own seed, not a proof: where the pool did not reach
+#' the tail its k read 0.42 below a k of 16000 proposals, so the
+#' message does not show that the weights are reliable. A call of n
+#' draws reads the pool's first max(4000, n) proposals, so its draws
+#' do not depend on calls made before it. The checks do not use the
+#' caller's random number stream, the resampling takes one uniform from
+#' it per stratum of the draws, and where no check fires the draws are
+#' not changed.
 #'
 #' @section predict() and fitted() can disagree on the mean:
 #' [fitted()] is the expected response at the estimates. The mean of
@@ -213,6 +242,17 @@ predict_type_retired <- c(
 #' `propagate_error = FALSE` gives draws whose mean is `fitted()`'s. brms
 #' has no such difference, because its `fitted()` is itself a mean over
 #' the draws.
+#'
+#' A few draws can decide that mean. A mixture fitted to data from one
+#' component has a near-empty component whose slope the data barely
+#' bound: on two such fits the rows' predictive means were 17.8 and 342
+#' from the truth, where `fitted()` was 0.27 and 0.14 off, and a brms
+#' posterior with its default priors reaches slopes of 240. Nothing
+#' warns of it: a tail that heavy in the expected response over the
+#' draws also comes from correct models, such as a new level of a
+#' log-link model with a large group standard deviation. `robust = TRUE`
+#' gives the median and the median absolute deviation, which such draws
+#' do not move.
 #'
 #' A level the fit did NOT see is different: there is no conditional
 #' law to draw from, so `allow_new_levels = TRUE` draws its effect from
@@ -790,6 +830,11 @@ predict_simulate <- function(object, rspecs, newdata, re_formula,
   # the draw check's warning sends a user to frm_sample(), whose
   # posterior_predict() cannot yet predict a level the fit did not see
   new_lv <- any(vapply(nls, function(x) length(x) > 0L, TRUE))
+  # an unseen level the call does not allow is refused before the draw
+  # law is read, whose warnings would otherwise come first (backlog 5514)
+  if (propagate_error && !is.null(newdata) && !allow_new_levels) {
+    predict_route_check(object, rspecs, newdata, re_formula)
+  }
   draw <- predict_par_drawer(object, propagate_error, ndraws,
                              new_levels = new_lv)
   seeds <- sample.int(.Machine$integer.max, ndraws)
@@ -882,6 +927,40 @@ predict_simulate <- function(object, rspecs, newdata, re_formula,
   predict_report_masked(out, masked, ndraws)
   predict_report_sim_na(simna[setdiff(names(simna), na_said)], ndraws)
   out
+}
+
+#' Route `newdata`'s grouping levels at the estimates, so that an unseen
+#' level `allow_new_levels = FALSE` refuses is refused here. Only that
+#' refusal is raised: any other condition of the design is the
+#' replicates' to raise, once, where it always was.
+#'
+#' @noRd
+predict_route_check <- function(object, rspecs, newdata, re_formula) {
+  # the caller's stream is the replicates': this reading takes nothing
+  # from it, whatever the design draws
+  genv <- globalenv()
+  if (exists(".Random.seed", envir = genv, inherits = FALSE)) {
+    old <- get(".Random.seed", envir = genv)
+    on.exit(assign(".Random.seed", old, envir = genv), add = TRUE)
+  } else {
+    on.exit(if (exists(".Random.seed", envir = genv, inherits = FALSE)) {
+      rm(".Random.seed", envir = genv)
+    }, add = TRUE)
+  }
+  for (rspec in rspecs) {
+    for (dnm in names(rspec$dpars)) {
+      # caught, then raised outside the tryCatch(): raised from its own
+      # handler it would meet the error handler around it
+      r <- tryCatch(
+        suppressMessages(suppressWarnings(
+          frm_linpred(object, newdata = newdata, dpar = dnm,
+                      resp = rspec$resp_name, re_formula = re_formula,
+                      type = "link", allow_new_levels = FALSE))),
+        error = function(e) e)
+      if (inherits(r, "frmtmb_new_levels")) frm_stop(r)
+    }
+  }
+  invisible(NULL)
 }
 
 #' Say which rows the simulator left NA or infinite at finite parameters.
@@ -1816,7 +1895,15 @@ draw_root <- function(V) {
 #'
 #' @noRd
 draw_edge_apply <- function(law, L, Z) {
-  delta <- crossprod(law$Lc %||% L, Z)
+  draw_edge_mapx(law, crossprod(law$Lc %||% L, Z))
+}
+
+#' The side law's map applied to normal deviations `delta` already
+#' formed, `crossprod(law$Lc %||% L, Z)`: the per-direction reading
+#' needs that product itself too, and forms it once (backlog 5471).
+#'
+#' @noRd
+draw_edge_mapx <- function(law, delta) {
   one <- function(v) length(v) == 1L && v == 1
   for (j in which(!vapply(law$lo, one, TRUE) | !vapply(law$hi, one, TRUE))) {
     x <- delta[j, ]
@@ -1858,21 +1945,24 @@ draw_edge_apply <- function(law, L, Z) {
 #' verdict belongs to the fit: it is cached, and where it does not fire
 #' the draws are returned untouched.
 #'
-#' Where it fires, each draw gets the importance ratio exp(-objective) /
-#' proposal density, Pareto smoothed (loo::psis()), and the draws are
-#' resampled by those weights (draw_resample()). Above a Pareto k of
+#' Where it fires, each draw of a pool kept with the fit (draw_pool())
+#' gets the importance ratio exp(-objective) / proposal density, Pareto
+#' smoothed (loo::psis()), and the caller's draws are resampled from the
+#' pool by those weights, each within its stratum. Above a Pareto k of
 #' `draw_pareto_tol` no normal-based proposal reaches the likelihood, and
 #' a warning says so and names frmtmb.sample::frm_sample().
 #'
 #' Where only directions of variance components fire the per-direction
-#' reading (`warn_only`), the draws are returned as they came and a
-#' warning says so (draw_tail_say()): on 12 random-slope fires the
-#' reweighted draws made the in-sample predictive means worse against
-#' the truth on 10, and narrowed a new level's 90% interval to 0.89 of a
-#' sampled posterior's, while the normal law's 90% interval matched it;
-#' the likelihood's flat side toward a variance of 0 leaves the
-#' reweighting a target with no proper mass (dev/drawdir-findings.md,
-#' section 12).
+#' reading (`warn_only`), the draws are not reweighted: on 12 random-slope
+#' fires the reweighted draws made the in-sample predictive means worse
+#' against the truth on 10, and narrowed a new level's 90% interval to
+#' 0.89 of a sampled posterior's, while the normal law's 90% interval
+#' matched it; the likelihood's flat side toward a variance of 0 leaves
+#' the reweighting a target with no proper mass (dev/drawdir-findings.md,
+#' section 12). The steep side of the largest firing direction is
+#' narrowed instead (draw_dir_law()), and where that side is not steep
+#' enough to narrow, the draws are returned as they came and a warning
+#' says so (draw_tail_say()).
 #'
 #' @noRd
 draw_reweight <- function(object, dw) {
@@ -1880,8 +1970,13 @@ draw_reweight <- function(object, dw) {
   chk <- draw_check(object, dw)
   if (!isTRUE(chk$fire)) return(dw$D)
   if (isTRUE(chk$warn_only)) {
-    draw_tail_say(chk, isTRUE(dw$new_levels))
-    return(dw$D)
+    dl <- draw_dir_law(object, dw, chk)
+    if (is.null(dl)) {
+      draw_tail_say(chk, isTRUE(dw$new_levels))
+      return(dw$D)
+    }
+    draw_dir_say(object, chk)
+    return(draw_dir_points(dw, draw_dir_map(dl, dw$Z)))
   }
   if (!requireNamespace("loo", quietly = TRUE)) {
     frm_warning(draw_check_said_what(chk), ", and the draws need the loo ",
@@ -1889,11 +1984,123 @@ draw_reweight <- function(object, dw) {
                 "loo", class = "frmtmb_draw_pareto", call. = FALSE)
     return(dw$D)
   }
-  r <- draw_logratio(object, dw, dw$D, dw$Z)
-  if (is.null(r)) return(dw$D)
-  rs <- draw_resample(r$lw, r$stratum)
-  draw_reweight_say(object, chk, rs$k, ncol(dw$D), isTRUE(dw$new_levels))
-  dw$D[, rs$idx, drop = FALSE]
+  # a call of n draws reads the pool's first max(draw_pool_n, n)
+  # proposals alone, weighted over them, so its draws are a function of
+  # the fit, n and the seed, whatever calls came before it: weights over
+  # a pool a larger earlier call had grown moved a 400-draw call's
+  # Estimates by up to 7.7% (the short review of 2026-11-30)
+  M <- max(draw_pool_n, ncol(dw$Z))
+  pool <- draw_pool(object, dw, M)
+  if (is.null(pool) || ncol(pool$D) < M) return(dw$D)
+  pre <- seq_len(M)
+  sp <- pool$stratum[pre]
+  w <- draw_weights(pool$lw[pre], sp)$w
+  ess <- sum(vapply(split(w, sp), function(x) 1 / sum(x^2), 0))
+  # the caller's draws keep their strata and their count; each is
+  # replaced by a draw of its own stratum resampled from the prefix
+  st <- draw_logratio(object, dw, dw$D, dw$Z, m = numeric(ncol(dw$Z)),
+                      fn = FALSE)$stratum
+  D <- dw$D
+  for (s in unique(st)) {
+    j <- which(st == s)
+    jp <- which(sp == s)
+    # a stratum the pool never drew keeps the caller's draws as they came
+    if (!length(jp)) next
+    D[, j] <- pool$D[, jp[draw_systematic(w[jp], length(j))], drop = FALSE]
+  }
+  draw_reweight_say(object, chk, pool$k, M, isTRUE(dw$new_levels),
+                    ess = ess)
+  D
+}
+
+#' The proposals the reweighting resamples from, kept in the fit's
+#' cache: at least `draw_pool_n` draws of the draw law from a private
+#' stream, and as many as the largest `ndraws` asked so far, with their
+#' log importance ratios `lw`, their strata, and the Pareto k `k`. Every
+#' proposal is an objective evaluation, an inner solve on a fit with
+#' random effects (33.9 s per 1000 on a poisson GLMM with 2000 levels,
+#' 99.8 s on a zinb GLMM with 300; backlog 6486), so each is taken once
+#' per fit and not on every call. A call asking for more draws than the
+#' pool holds adds proposals; the stream's first columns are the same,
+#' so the pool only grows, and a call of n draws reads its first
+#' max(draw_pool_n, n) (draw_reweight()), so it reads as many
+#' proposals as 0.85.0 drew for it: a fixed pool held a mixture's 20000
+#' draws to 393 distinct parameter vectors at an effective size of 14.8
+#' (the review of 2026-11-30). `k`, which decides between the message
+#' and the warning, is read once, on the first `draw_pool_n` proposals,
+#' so it is the fit's and not the call's (backlog 5464: 4 of 8 fires
+#' warned at 200 draws and 8 at 20000). `NULL` where the objective
+#' cannot be read.
+#'
+#' @noRd
+draw_pool <- function(object, dw, n_need = draw_pool_n) {
+  cache <- object$cache
+  pool <- if (is.environment(cache)) cache[["draw_pool"]]
+  n_have <- if (is.null(pool)) 0L else ncol(pool$D)
+  M <- max(draw_pool_n, n_need)
+  if (n_have >= M) return(pool)
+  # the whole stream again: its first n_have columns are the pool's own
+  Z <- draw_check_z(length(dw$v0), M, draw_pool_seed)
+  new <- seq.int(n_have + 1L, M)
+  Zn <- Z[, new, drop = FALSE]
+  D <- dw$v0 + if (is.null(dw$law)) crossprod(dw$L, Zn) else
+    draw_edge_apply(dw$law, dw$L, Zn)
+  if (length(dw$held)) D[dw$held, ] <- dw$v0[dw$held]
+  r <- draw_logratio(object, dw, D, Zn)
+  if (is.null(r)) return(pool)
+  lw <- c(pool$lw, r$lw)
+  stratum <- c(pool$stratum, r$stratum)
+  k <- pool$k %||% {
+    j <- seq_len(draw_pool_n)
+    draw_weights(lw[j], stratum[j])$k
+  }
+  pool <- list(D = cbind(pool$D, D), lw = lw, stratum = stratum, k = k)
+  if (is.environment(cache)) cache[["draw_pool"]] <- pool
+  pool
+}
+
+#' Pareto-smoothed importance weights, normalized within each stratum,
+#' and the largest Pareto k of the strata, `Inf` where one has too few
+#' draws to fit it.
+#'
+#' @noRd
+draw_weights <- function(lw, stratum) {
+  w <- numeric(length(lw))
+  k <- -Inf
+  for (st in unique(stratum)) {
+    j <- which(stratum == st)
+    if (!any(is.finite(lw[j]))) {
+      k <- Inf
+      w[j] <- 1 / length(j)
+      next
+    }
+    ps <- suppressWarnings(loo::psis(lw[j], r_eff = 1))
+    kj <- ps$diagnostics$pareto_k
+    # loo returns Inf where every weight of its tail is the same; such
+    # weights are bounded, which is k at most 0, not too few draws
+    tl <- utils::tail(sort(lw[j]), ceiling(min(0.2 * length(j),
+                                               3 * sqrt(length(j)))))
+    if (!is.finite(kj) && length(j) >= 25L && all(is.finite(tl)) &&
+          diff(range(tl)) <= 1e-12 * max(1, abs(tl[1]))) {
+      kj <- 0
+    }
+    k <- max(k, kj)
+    lwj <- as.numeric(ps$log_weights)
+    wj <- exp(lwj - max(lwj))
+    w[j] <- wj / sum(wj)
+  }
+  list(w = w, k = k)
+}
+
+#' `n` indices into weights `w` (summing to 1) by systematic resampling,
+#' one uniform from the caller's stream.
+#'
+#' @noRd
+draw_systematic <- function(w, n) {
+  cw <- cumsum(w)
+  cw[length(cw)] <- 1
+  u <- (stats::runif(1) + seq_len(n) - 1) / n
+  findInterval(u, cw) + 1L
 }
 
 #' The fit's verdict on its draw law, cached: `list(fire, excess, rel,
@@ -1944,6 +2151,9 @@ draw_check <- function(object, dw) {
           chk$dir_n <- dd$n
           chk$fire <- isTRUE(dd$stat > draw_dir_tol)
           chk$warn_only <- chk$fire && isTRUE(dd$vc_only)
+          chk$say_dir <- dd$say_stat
+          chk$say_par <- dd$say_par
+          chk$ends <- dd$ends
         }
       }
     }
@@ -1997,7 +2207,7 @@ draw_check <- function(object, dw) {
 #' direction above the threshold and each end read again; once per fit.
 #'
 #' @noRd
-draw_check_dirs <- function(object, dw) {
+draw_check_dirs <- function(object, dw, block = draw_dir_block) {
   obj <- object$obj
   p <- object$opt$par
   np <- length(p)
@@ -2011,16 +2221,40 @@ draw_check_dirs <- function(object, dw) {
   R <- setdiff(pos[sv[pos] > 0], c(dw$held, dw$law$edge))
   k <- length(R)
   if (!k) return(NULL)
-  B <- Lf[, R, drop = FALSE]
-  U <- B / rep(sqrt(sv[R]), each = nrow(B))
   ck <- draw_edge_k
-  Z <- cbind(ck * U, -ck * U)
-  D <- dw$v0 + if (is.null(dw$law)) crossprod(dw$L, Z) else
-    draw_edge_apply(dw$law, dw$L, Z)
-  if (length(dw$held)) D[dw$held, ] <- dw$v0[dw$held]
-  r <- draw_logratio(object, dw, D, Z)
-  if (is.null(r)) return(NULL)
-  eA <- r$e
+  dws <- dw
+  dws$sv <- sv
+  # the excess at the ends ii (1..k the + sides of R's directions, k + 1
+  # to 2k the - sides) read at t of the distance, a block of directions
+  # at a time: all 2k at once held 400 MB of deviates at p = 5000
+  # (backlog 5457), and each direction is read on its own, so a block
+  # changes no value. A direction's product with the factor is formed
+  # once for both its sides (backlog 5471), and its Mahalanobis distance
+  # is (t * draw_edge_k)^2 by construction: it lies in the span of the
+  # factor's columns R
+  blk <- max(1L, floor(block / (2 * NROW(Lf))))
+  read_ends <- function(ii, t) {
+    e <- rep(NA_real_, length(ii))
+    j_all <- unique((ii - 1L) %% k + 1L)
+    for (jb in split(j_all, ceiling(seq_along(j_all) / blk))) {
+      Ub <- Lf[, R[jb], drop = FALSE] /
+        rep(sqrt(sv[R[jb]]), each = NROW(Lf))
+      Xb <- (t * ck) * crossprod(Lf, Ub)
+      want <- c(jb, k + jb)
+      keep <- which(want %in% ii)
+      Z <- cbind(Ub, -Ub)[, keep, drop = FALSE] * (t * ck)
+      X <- cbind(Xb, -Xb)[, keep, drop = FALSE]
+      D <- dw$v0 + if (is.null(dw$law)) X else draw_edge_mapx(dw$law, X)
+      if (length(dw$held)) D[dw$held, ] <- dw$v0[dw$held]
+      r <- draw_logratio(object, dws, D, Z, X = X,
+                         m = rep((t * ck)^2, length(keep)))
+      if (is.null(r)) return(NULL)
+      e[match(want[keep], ii)] <- r$e
+    }
+    e
+  }
+  eA <- read_ends(seq_len(2L * k), 1)
+  if (is.null(eA)) return(NULL)
   n <- 2L * k
   # the share of draw_edge_k each direction was read at; the excess is
   # put on draw_edge_k's scale by 1 / t^2, as a quadratic misfit scales
@@ -2028,14 +2262,10 @@ draw_check_dirs <- function(object, dw) {
   for (t in draw_dir_back) {
     bad <- which(!is.finite(eA))
     if (!length(bad)) break
-    Zt <- t * Z[, bad, drop = FALSE]
-    Dt <- dw$v0 + if (is.null(dw$law)) crossprod(dw$L, Zt) else
-      draw_edge_apply(dw$law, dw$L, Zt)
-    if (length(dw$held)) Dt[dw$held, ] <- dw$v0[dw$held]
-    rt <- draw_logratio(object, dw, Dt, Zt)
-    if (is.null(rt)) break
+    et <- read_ends(bad, t)
+    if (is.null(et)) break
     n <- n + length(bad)
-    eA[bad] <- rt$e / t^2
+    eA[bad] <- et / t^2
     at[bad] <- t
   }
   # a direction the objective cannot read even near the estimate is left
@@ -2044,7 +2274,7 @@ draw_check_dirs <- function(object, dw) {
   stat <- eA
   cand <- which(eA > draw_dir_tol)
   if (length(cand)) {
-    csd <- draw_dirs_csd(B)
+    csd <- draw_dirs_csd(Lf[, R, drop = FALSE])
     saved <- obj_state_save(obj)
     on.exit(obj_state_restore(obj, saved), add = TRUE)
     f0 <- tryCatch(obj$fn(p), error = function(e) NA_real_)
@@ -2068,16 +2298,33 @@ draw_check_dirs <- function(object, dw) {
   i <- which.max(stat)
   if (!length(i) || !is.finite(stat[i])) return(NULL)
   lab <- dw$labels %||% character(0)
-  par <- if (length(lab) >= R[(i - 1L) %% k + 1L]) {
-    lab[R[(i - 1L) %% k + 1L]]
-  } else {
-    NA_character_
+  lab_of <- function(i) {
+    pj <- R[(i - 1L) %% k + 1L]
+    if (length(lab) >= pj) lab[pj] else NA_character_
   }
-  fired <- R[(which(stat > draw_dir_tol) - 1L) %% k + 1L]
+  ends <- which(stat > draw_dir_tol)
+  fired <- R[(ends - 1L) %% k + 1L]
   comp <- dw$comps %||% character(0)
-  vc <- length(fired) > 0L && length(comp) >= max(fired) &&
-    all(comp[fired] %in% draw_vc_comps)
-  list(stat = stat[i], par = par, n = n, vc_only = vc)
+  isvc <- if (length(fired) && length(comp) >= max(fired)) {
+    comp[fired] %in% draw_vc_comps
+  } else {
+    rep(FALSE, length(fired))
+  }
+  vc <- length(fired) > 0L && all(isvc)
+  # on a mixed fire the draws are reweighted because of a direction that
+  # is no variance component's, so that one is named: naming the largest,
+  # a variance component's, read as contradicting ?predict.frmtmb_fit
+  # (backlog 5497)
+  say <- if (length(ends) && !vc) {
+    nv <- ends[!isvc]
+    nv[which.max(stat[nv])]
+  } else {
+    i
+  }
+  list(stat = stat[i], par = lab_of(i), n = n, vc_only = vc,
+       say_stat = stat[say], say_par = lab_of(say),
+       ends = data.frame(pos = fired, side = ifelse(ends > k, -1, 1),
+                         stat = stat[ends], at = at[ends]))
 }
 
 #' Each column's conditional standard deviation given the others, under
@@ -2100,13 +2347,16 @@ draw_dirs_csd <- function(B) {
 #' @noRd
 draw_check_said_what <- function(chk) {
   if (isTRUE(chk$dir > draw_dir_tol)) {
+    # the direction that decides what is done with the draws
+    st <- chk$say_dir %||% chk$dir
+    par <- chk$say_par %||% chk$dir_par
     return(paste0(
       "predict(): along one direction of the normal law of vcov(), the one ",
-      "that moves ", if (is.na(chk$dir_par)) "a parameter" else {
-        paste0("`", chk$dir_par, "`")
+      "that moves ", if (is.na(par)) "a parameter" else {
+        paste0("`", par, "`")
       }, " and the parameters correlated with it, the log-likelihood ",
       "falls further than that law says at ", draw_edge_k, " standard ",
-      "deviations (an excess of ", format(chk$dir, digits = 3), " after ",
+      "deviations (an excess of ", format(st, digits = 3), " after ",
       "the excess of that parameter moved alone, nearer the estimate, is ",
       "taken off)"))
   }
@@ -2115,9 +2365,135 @@ draw_check_said_what <- function(chk) {
          format(chk$excess, digits = 3), " over ", chk$n, " test draws)")
 }
 
-#' The warning where only variance components' directions fired: the
-#' draws are the normal law's, said on every call, as the Pareto warning
-#' is.
+#' The side laws along the firing directions of the law, for a fit where
+#' only variance components' directions fire the per-direction reading
+#' (`warn_only`): a list of `list(u, side, v)`, or `NULL` where no side is
+#' steep enough to narrow. Kept in the fit's cache.
+#'
+#' The normal law's far tail along such a direction is too wide: on
+#' random-slope fits whose slope sd and correlation are weakly
+#' identified together, its 98% interval for a new level was 1.21 to
+#' 1.68 times a brms 2.23.0 posterior's (default priors), its 90%
+#' interval 1.02 to 1.11 times. Reweighting by the likelihood
+#' overshot (90% 0.89 of the posterior's) and made in-sample predictions
+#' worse on 10 of 12, as the likelihood is flat toward a variance of 0.
+#' So the steep side alone is narrowed, as the side law (draw_edge_law())
+#' narrows a steep side of one parameter: along the firing direction `u`
+#' (the parameter moved by its standard deviations, the others by their
+#' regression on it, a unit vector of the deviates), the distances at
+#' which the log-likelihood falls by `z^2 / 2`, z = 1 to 4, through the
+#' side law, and a draw's coordinate along `u` on that side mapped
+#' through draw_edge_map(). The other side and the rest of the draw are
+#' the normal law's.
+#'
+#' The firing directions of these fits are one weak combination
+#' (cosines 0.66 to 0.91 between them). Each read under the normal law
+#' and each narrowed in turn narrowed that combination twice, to 0.86 of
+#' the posterior's 98% width; the largest alone was sometimes too near
+#' the threshold to narrow while the next was not (98% 1.41 times the
+#' posterior's). So the directions are taken in order of their excess,
+#' each read under the law the ones before it narrowed: a direction the
+#' earlier ones already mended reads as the normal law and adds nothing
+#' (dev/drawlaw-findings.md).
+#'
+#' Cost: up to about 60 objective evaluations per firing direction, once
+#' per fit.
+#'
+#' @noRd
+draw_dir_law <- function(object, dw, chk) {
+  cache <- object$cache
+  dl <- if (is.environment(cache)) cache[["draw_dir_law"]]
+  if (is.null(dl)) {
+    dl <- draw_dir_law_build(object, dw, chk) %||% FALSE
+    if (is.environment(cache)) cache[["draw_dir_law"]] <- dl
+  }
+  if (isFALSE(dl)) NULL else dl
+}
+
+#' @noRd
+draw_dir_law_build <- function(object, dw, chk) {
+  e <- chk$ends
+  obj <- object$obj
+  p <- object$opt$par
+  if (!NROW(e) || is.null(obj) || !is.function(obj$fn)) return(NULL)
+  Lf <- dw$law$Lc %||% dw$L
+  pos <- dw$off + seq_along(p)
+  saved <- obj_state_save(obj)
+  on.exit(obj_state_restore(obj, saved), add = TRUE)
+  f0 <- tryCatch(obj$fn(p), error = function(e) NA_real_)
+  if (!is.finite(f0)) return(NULL)
+  maps <- list()
+  for (i in order(-e$stat)) {
+    j <- e$pos[i]
+    s2 <- sum(Lf[, j]^2)
+    if (!is.finite(s2) || s2 <= 0) next
+    u <- Lf[, j] / sqrt(s2)
+    side <- e$side[i]
+    at <- function(t) {
+      D <- draw_dir_points(dw, draw_dir_map(maps, matrix(t * side * u)))
+      obj_state_restore(obj, saved)
+      f1 <- tryCatch(suppressWarnings(obj$fn(D[pos, 1L])),
+                     error = function(e) NA_real_)
+      if (is.finite(f1)) f1 - f0 else Inf
+    }
+    v <- cummax(vapply(1:4, function(z) draw_edge_reach(at, z^2 / 2, z), 0))
+    # a side the blend leaves at the normal law is no narrowing
+    if (draw_edge_blend(v) > 0) {
+      maps[[length(maps) + 1L]] <- list(u = u, side = side, v = v)
+    }
+  }
+  if (length(maps)) maps
+}
+
+#' The deviates `Z` with each draw's coordinate along each direction law's
+#' `u`, on its steep side, mapped through that side's law, in turn.
+#'
+#' @noRd
+draw_dir_map <- function(maps, Z) {
+  for (dl in maps) {
+    w <- drop(crossprod(dl$u, Z))
+    on <- which(sign(w) == dl$side)
+    if (!length(on)) next
+    g <- dl$side * draw_edge_map(abs(w[on]), 1, dl$v)
+    Z[, on] <- Z[, on, drop = FALSE] + outer(dl$u, g - w[on])
+  }
+  Z
+}
+
+#' The draws the law in `dw` makes of the deviates `Z`.
+#'
+#' @noRd
+draw_dir_points <- function(dw, Z) {
+  D <- dw$v0 + if (is.null(dw$law)) crossprod(dw$L, Z) else
+    draw_edge_apply(dw$law, dw$L, Z)
+  if (length(dw$held)) D[dw$held, ] <- dw$v0[dw$held]
+  D
+}
+
+#' The message where the direction law narrowed the draws, once per fit.
+#'
+#' @noRd
+draw_dir_say <- function(object, chk) {
+  cache <- object$cache
+  if (is.environment(cache) && isTRUE(cache[["draw_dir_said"]])) {
+    return(invisible(NULL))
+  }
+  if (is.environment(cache)) cache[["draw_dir_said"]] <- TRUE
+  who <- if (is.na(chk$dir_par)) "a variance component" else {
+    paste0("`", chk$dir_par, "`, a variance component,")
+  }
+  frm_message(draw_check_said_what(chk), ". The draws along it are ",
+              "narrowed on that side, to where the log-likelihood falls ",
+              "as the normal law says it does, as a steep side of one ",
+              "parameter is (the draws are not reweighted: toward a ",
+              "variance of 0 the likelihood of ", who, " is flat). ",
+              "Said once per fit", class = "frmtmb_draw_narrowed")
+  invisible(NULL)
+}
+
+#' The warning where only variance components' directions fired and the
+#' direction law did not narrow them: the draws are the normal law's,
+#' said on every call, as the Pareto warning is.
 #'
 #' @noRd
 draw_tail_say <- function(chk, new_levels = FALSE) {
@@ -2170,11 +2546,12 @@ draw_check_verdict <- function(e, m) {
        near = ok && a >= 0.5 && b >= 0.5 && (a <= 2 || b <= 2))
 }
 
-#' Standard normal deviates for draw_check()'s test draws, from a fixed
-#' seed, leaving the caller's stream (and its generator kind) as it was.
+#' Standard normal deviates for draw_check()'s test draws and the pool of
+#' draw_pool(), from a fixed seed, leaving the caller's stream (and its
+#' generator kind) as it was.
 #'
 #' @noRd
-draw_check_z <- function(p, n) {
+draw_check_z <- function(p, n, seed = draw_check_seed) {
   genv <- globalenv()
   had <- exists(".Random.seed", envir = genv, inherits = FALSE)
   old <- if (had) get(".Random.seed", envir = genv)
@@ -2183,7 +2560,7 @@ draw_check_z <- function(p, n) {
   } else if (exists(".Random.seed", envir = genv, inherits = FALSE)) {
     rm(".Random.seed", envir = genv)
   }, add = TRUE)
-  set.seed(draw_check_seed, kind = "Mersenne-Twister",
+  set.seed(seed, kind = "Mersenne-Twister",
            normal.kind = "Inversion", sample.kind = "Rejection")
   matrix(stats::rnorm(p * n), p, n)
 }
@@ -2205,7 +2582,7 @@ draw_check_z <- function(p, n) {
 #' the fixed effects keep their conditional law given them.
 #'
 #' @noRd
-draw_logratio <- function(object, dw, D, Z) {
+draw_logratio <- function(object, dw, D, Z, X = NULL, m = NULL, fn = TRUE) {
   obj <- object$obj
   p <- object$opt$par
   np <- length(p)
@@ -2214,29 +2591,34 @@ draw_logratio <- function(object, dw, D, Z) {
     return(NULL)
   }
   pos <- off + seq_len(np)
-  saved <- obj_state_save(obj)
-  on.exit(obj_state_restore(obj, saved), add = TRUE)
-  f0 <- tryCatch(obj$fn(p), error = function(e) NA_real_)
-  if (!is.finite(f0)) return(NULL)
-  drop <- vapply(seq_len(ncol(D)), function(s) {
-    # every inner solve starts from the estimates' modes: a far draw left
-    # as the start of the next one can send that one astray
-    obj_state_restore(obj, saved)
-    f1 <- tryCatch(suppressWarnings(obj$fn(D[pos, s])),
-                   error = function(e) NA_real_)
-    if (is.finite(f1)) f1 - f0 else Inf
-  }, 0)
+  # fn = FALSE: the strata and the law's side alone, no evaluation
+  drop <- if (!fn) numeric(ncol(D)) else {
+    saved <- obj_state_save(obj)
+    on.exit(obj_state_restore(obj, saved), add = TRUE)
+    f0 <- tryCatch(obj$fn(p), error = function(e) NA_real_)
+    if (!is.finite(f0)) return(NULL)
+    vapply(seq_len(ncol(D)), function(s) {
+      # every inner solve starts from the estimates' modes: a far draw
+      # left as the start of the next one can send that one astray
+      obj_state_restore(obj, saved)
+      f1 <- tryCatch(suppressWarnings(obj$fn(D[pos, s])),
+                     error = function(e) NA_real_)
+      if (is.finite(f1)) f1 - f0 else Inf
+    }, 0)
+  }
   law <- dw$law
   L <- law$Lc %||% dw$L
-  X <- crossprod(L, Z)
-  sv <- colSums(L^2)
+  X <- X %||% crossprod(L, Z)
+  sv <- dw$sv %||% colSums(L^2)
   edge <- law$edge %||% integer(0)
   R <- setdiff(pos[sv[pos] > 0], c(dw$held, edge))
-  m <- numeric(ncol(Z))
-  if (length(R)) {
-    qf <- qr(L[, R, drop = FALSE])
-    if (qf$rank > 0L) {
-      m <- colSums(qr.qty(qf, Z)[seq_len(qf$rank), , drop = FALSE]^2)
+  if (is.null(m)) {
+    m <- numeric(ncol(Z))
+    if (length(R)) {
+      qf <- qr(L[, R, drop = FALSE])
+      if (qf$rank > 0L) {
+        m <- colSums(qr.qty(qf, Z)[seq_len(qf$rank), , drop = FALSE]^2)
+      }
     }
   }
   # la, the log Jacobian itself, is the proposal's; lj, anchored to 0 at
@@ -2302,44 +2684,36 @@ draw_edge_slope <- function(z, v) {
 #' @noRd
 draw_resample <- function(lw, stratum) {
   idx <- seq_along(lw)
-  k <- -Inf
+  ws <- draw_weights(lw, stratum)
   for (st in unique(stratum)) {
     j <- which(stratum == st)
-    if (!any(is.finite(lw[j]))) {
-      k <- Inf
-      next
-    }
-    ps <- suppressWarnings(loo::psis(lw[j], r_eff = 1))
-    kj <- ps$diagnostics$pareto_k
-    # loo returns Inf where every weight of its tail is the same; such
-    # weights are bounded, which is k at most 0, not too few draws
-    tl <- utils::tail(sort(lw[j]), ceiling(min(0.2 * length(j),
-                                               3 * sqrt(length(j)))))
-    if (!is.finite(kj) && length(j) >= 25L && all(is.finite(tl)) &&
-          diff(range(tl)) <= 1e-12 * max(1, abs(tl[1]))) {
-      kj <- 0
-    }
-    k <- max(k, kj)
-    lwj <- as.numeric(ps$log_weights)
-    w <- exp(lwj - max(lwj))
-    cw <- cumsum(w / sum(w))
-    cw[length(cw)] <- 1
-    u <- (stats::runif(1) + seq_along(j) - 1) / length(j)
-    idx[j] <- j[findInterval(u, cw) + 1L]
+    if (!any(is.finite(lw[j]))) next
+    idx[j] <- j[draw_systematic(ws$w[j], length(j))]
   }
-  list(idx = idx, k = k)
+  list(idx = idx, k = ws$k)
 }
 
 #' @noRd
-draw_reweight_say <- function(object, chk, k, ndraws, new_levels = FALSE) {
+draw_reweight_say <- function(object, chk, k, ndraws, new_levels = FALSE,
+                              ess = NULL) {
+  # from the pool the verdict takes a margin for the pool's own seed
+  tol <- if (is.null(ess)) draw_pareto_tol else {
+    draw_pareto_tol - draw_pool_k_margin
+  }
+  # the effective sample size is the Monte Carlo error of every interval
+  # of the draws, which more draws from the same pool do not lower
   head <- paste0(draw_check_said_what(chk), ", so the draws are reweighted ",
                  "by likelihood over proposal density (Pareto-smoothed ",
-                 "importance sampling)")
-  if (!is.finite(k) || k > draw_pareto_tol) {
+                 "importance sampling",
+                 if (!is.null(ess)) {
+                   paste0(", from ", ndraws, " proposals with an effective ",
+                          "sample size of ", format(round(ess, 1)))
+                 }, ")")
+  if (!is.finite(k) || k > tol) {
     frm_warning(head, ", but ",
                 if (is.finite(k)) {
                   paste0("the weights' Pareto k is ", format(k, digits = 3),
-                         ", above ", draw_pareto_tol, ": no normal law ",
+                         ", above ", tol, ": no normal law ",
                          "reaches this likelihood, and")
                 } else {
                   paste0(ndraws, " draws are too few to judge the weights,",
@@ -2457,6 +2831,23 @@ draw_check_n <- 20L
 #' @noRd
 draw_check_seed <- 20261113L
 
+#' The fewest proposals the reweighting's pool holds (draw_pool()), the
+#' ones its Pareto k is read on, and the seed of their private stream.
+#' The k of 1000 proposals moved with that seed by a standard deviation
+#' of 0.15 to 0.22 on five mixture and random-slope fits, and on slpw:12
+#' of the review (mean 0.84) fell below 0.7 for 2 of 8 seeds, so the
+#' message or the warning was one seed's; at 4000 the deviation was 0.08
+#' to 0.14, and `draw_pool_k_margin` covers the rest
+#' (dev/drawlaw-findings.md). 4000 is
+#' also brms's default number of draws. It costs 4000 objective
+#' evaluations on the first call that reweights, once per fit.
+#'
+#' @noRd
+draw_pool_n <- 4000L
+
+#' @noRd
+draw_pool_seed <- 20261130L
+
 #' The median excess drop (draw_logratio()) above which draw_check()
 #' fires, the first of its two conditions (the second is
 #' `draw_check_rel`; draw_check_verdict()). On 430 fits (310 GLMs and
@@ -2505,6 +2896,12 @@ draw_dir_tol <- draw_edge_k^2 / 2 * (1 / draw_edge_c^2 - 1)
 #' @noRd
 draw_dir_back <- c(0.75, 0.5)
 
+#' How many doubles one block of draw_check_dirs()'s deviates may hold:
+#' 2^22, 32 MB (backlog 5457).
+#'
+#' @noRd
+draw_dir_block <- 2^22
+
 #' The template components whose outer parameters are covariance-
 #' structure parameters, on their unconstrained scale. `theta` holds the
 #' parameters of every random-effect block: log sds and correlations,
@@ -2532,6 +2929,22 @@ draw_vc_comps <- c("theta", "thetaac", "thetar", "logsdme", "thetame")
 #'
 #' @noRd
 draw_pareto_tol <- 0.7
+
+#' How far below `draw_pareto_tol` the pool's k must be for the message
+#' rather than the warning. Over 8 pool seeds of 4000 proposals the k of
+#' five mixture and random-slope fits moved by a standard deviation of
+#' 0.08 to 0.14 (at 1000, 0.15 to 0.22), and two of them had a mean
+#' within 0.2 of 0.7 (0.775 and 0.864), so at 0.7 their verdict was
+#' one seed's on one (5 of 8 above). 0.2 is about two such deviations:
+#' every seed of every one of those fits lies above 0.5, so each gets
+#' the same verdict on every seed (dev/drawlaw-findings.md). It is a
+#' heuristic, not a proof: against a k of 16000 proposals from another
+#' seed, the pool's k differed by more than 0.2 on 17 of 56 reweighted
+#' fits, and one read 0.467 against 0.887 and gets the message (the
+#' short review of 2026-11-30).
+#'
+#' @noRd
+draw_pool_k_margin <- 0.2
 
 #' The replicate's group effects at the levels the fit SAW, drawn from
 #' their conditional law given the data and the replicate's parameters.
@@ -2665,17 +3078,28 @@ gp_drawn_b <- function(fit) {
 
 #' What gp_field_draw() needs of the exact gp() blocks among the drawn
 #' coefficients `gov`: where their z sit in the objective's full vector
-#' and in `gov`. `NULL` where the replicate's parameters are not the
-#' objective's outer vector: under `REML = TRUE` or `profile = TRUE` beta
-#' is inner and drawn as well, and under quadrature or importance
-#' sampling there is no inner mode. Those keep the first-order draw.
+#' and in `gov`. `NULL` under quadrature or importance sampling, which
+#' leave no inner mode: those keep the first-order draw.
+#'
+#' Under `REML = TRUE` or `profile = TRUE` beta is inner, so the tape's
+#' inner solve would move beta too, away from the replicate's own drawn
+#' beta. There the field's mode is taken by gp_field_newton() only, at
+#' the replicate's beta, and its deviation is drawn from the field's own
+#' rows of the joint precision (`dev`, z given beta) in place of the joint
+#' draw over beta and z. The first-order draw spread the field at a fitted
+#' position 1.36 (profile) and 1.72 (REML) where the ML route reads 0.246
+#' and brms 0.242 (dev/gp-findings.md, 6403). Where gp_field_newton() does
+#' not apply, the plan is `NULL`.
 #'
 #' @noRd
 gp_field_draw_plan <- function(fit, gov) {
-  if (isTRUE(fit$REML) || isTRUE(fit$control$profile) ||
-        isTRUE(fit$quadrature) || !is.null(fit$importance) ||
+  if (isTRUE(fit$quadrature) || !is.null(fit$importance) ||
         !is.null(fit$beta_whiten) || is.null(fit$obj)) {
     return(NULL)
+  }
+  if (isTRUE(fit$REML) || isTRUE(fit$control$profile)) {
+    return(tryCatch(gp_field_draw_plan_inner(fit, gov),
+                    error = function(e) NULL))
   }
   bnames <- which(names(fit$obj$env$last.par) == "b")
   blocks <- list()
@@ -2691,6 +3115,30 @@ gp_field_draw_plan <- function(fit, gov) {
   }
   list(obj = fit$obj, blocks = blocks,
        newton = tryCatch(gp_field_newton_plan(fit), error = function(e) NULL))
+}
+
+#' gp_field_draw_plan() where beta is inner (`REML = TRUE`, `profile =
+#' TRUE`): the Newton plan, and the factor of the field's rows of the joint
+#' precision for its deviation given beta, or `NULL`.
+#'
+#' @noRd
+gp_field_draw_plan_inner <- function(fit, gov) {
+  nt <- gp_field_newton_plan(fit)
+  if (is.null(nt)) return(NULL)
+  bk <- nt$bk
+  at <- match(bk[["b_idx"]], gov)
+  if (anyNA(at)) return(NULL)
+  Q <- joint_precision(fit)
+  if (is.null(Q)) return(NULL)
+  rb <- which(rownames(Q) == "b")
+  if (length(rb) != length(fit$estimates[["b"]])) return(NULL)
+  rf <- rb[bk[["b_idx"]]]
+  Qff <- methods::as(Matrix::forceSymmetric(Q[rf, rf, drop = FALSE]),
+                     "CsparseMatrix")
+  ch <- Matrix::Cholesky(Qff, perm = TRUE, LDL = FALSE)
+  list(obj = fit$obj, newton = nt,
+       blocks = list(list(b_idx = bk[["b_idx"]], at = at, pos = NULL)),
+       dev = list(ch = ch, n = length(rf)))
 }
 
 #' What gp_field_newton() needs, or `NULL` where it does not apply: one exact
@@ -2823,12 +3271,21 @@ gp_field_draw <- function(fs, plan, xn) {
     zn <- tryCatch(gp_field_newton(fs, plan$newton), error = function(e) NULL)
     if (!is.null(zn) && all(is.finite(zn$z))) {
       g <- plan$blocks[[1L]]
-      fs$estimates[["b"]][g$b_idx] <- zn$z + xn[g$at]
+      dz <- xn[g$at]
+      # beta inner: z given the replicate's own beta (gp_field_draw_plan())
+      if (!is.null(plan$dev)) {
+        ch <- plan$dev$ch
+        dz <- as.numeric(Matrix::solve(ch, Matrix::solve(
+          ch, stats::rnorm(plan$dev$n), system = "Lt"), system = "Pt"))
+      }
+      fs$estimates[["b"]][g$b_idx] <- zn$z + dz
       # the factor at this replicate's theta, which its field reads next
       fs$frame[["re_blocks"]][[1L]][["gp_factor_cache"]] <- zn$cache
       return(fs)
     }
   }
+  # the tape's inner solve would move beta too
+  if (!is.null(plan$dev)) return(fs)
   obj <- plan$obj
   env <- obj$env
   par <- outer_from_template(fs$estimates, obj, fs$frame)

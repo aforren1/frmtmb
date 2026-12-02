@@ -1,0 +1,15 @@
+frmtmb tests/testthat/test-gp-profile.R
+frmtmb tests/testthat/test-gp-exact-white.R
+frmtmb tests/testthat/test-gp-influence.R
+frmtmb tests/testthat/test-gp-separation.R
+frmtmb tests/testthat/test-gp-draw-inner.R
+frmtmb tests/testthat/test-gp-names.R
+frmtmb tests/testthat/test-brms-agreement.R
+frmtmb tests/testthat/test-brms-lik-gp-exact.R
+frmtmb tests/testthat/test-brms-likelihood.R
+frmtmb tests/testthat/test-emmeans.R
+frmtmb tests/testthat/test-gp-by.R
+frmtmb.sample extensions/frmtmb.sample/tests/testthat/test-brms-draws-order.R
+frmtmb.sample extensions/frmtmb.sample/tests/testthat/test-default-priors-brms.R
+frmtmb.sample extensions/frmtmb.sample/tests/testthat/test-gp-by-draws.R
+frmtmb.sample extensions/frmtmb.sample/tests/testthat/test-reparam.R

@@ -1,3 +1,255 @@
+# frmtmb 0.86.0
+
+## Families
+
+* The log density of `gen_extreme_value()` on the fitted objective was
+  wrong far into its tails, where `xi x` passes about 1e16: at
+  `xi = -0.9` and `x = -1e19` it was `+1e19`, where the exact value is
+  `-1.15e21`, so the likelihood rose without bound far off. The
+  tape-safe minimum that clamps `xi x` to 1 lost the bound there, and
+  now returns it exactly. The density, CDF and log survivor are
+  unchanged bit for bit wherever the old clamp was exact. At `xi`
+  within about 1e-16 of 0 and more than about 6e18 scale units below
+  the location, the log density is still wrong (`+1e19` at `xi = 0`,
+  `x = -1e19`).
+* The log survivor of `gen_extreme_value()` and `frechet()` on the
+  fitted objective was `-Inf`, with a `NaN` gradient, where `exp(-w)`
+  underflows (for the GEV near `xi = 0`, about 745 scale units above
+  the location), and its Hessian had non-finite entries from about
+  `w = 698`. One right-censored row there made the objective infinite
+  or the standard errors `NaN`. Past `w = 600` it is now `-w`, with a
+  finite gradient and Hessian; its value is unchanged bit for bit up
+  to `w = 710`. The value `log_lik()` reports was already right.
+
+## Model comparison
+
+* BREAKING: `anova()` refuses fits whose likelihoods read the same
+  response values under other `cens()` codes, other upper ends of a
+  `cens()` interval, or other `weights()`. A censored row contributes a
+  probability where an exact row contributes a density, and a weight
+  counts its row that many times, so such likelihoods are of other data
+  and their difference is not a likelihood-ratio statistic. The error
+  names the term. A `cens()` that censors no row and `weights()` that
+  are all 1 compare with a fit without the term. `trunc()`, `se()`,
+  `trials()` and `rate()` leave the likelihood a density (or mass) of
+  the same rows, and fits that differ in them still compare. brms reads
+  `se()` and `trials()` as response data in `loo_compare()` and warns
+  there; a refusal here would turn away comparisons that are valid.
+
+## Conditional effects
+
+* BREAKING: `conditional_effects(band = "boot")` at an observed level of
+  a group-level term (`re_formula = NULL` with the group set in
+  `conditions`, or varied as an effect) now carries the level's
+  conditional variance. Each replicate redraws the term and adds its
+  prediction error at the level to the fit's prediction. Before, the
+  replicates held the term at its fitted effects, so the band showed
+  the spread of the level's estimate and not the uncertainty of the
+  level's effect. On 30 groups of 2 rows the band was 55 to 61 percent
+  as wide as the Wald band; it is now 94 to 102 percent, and brms
+  2.23.0's posterior band is 93 to 97 percent. A call whose rows read
+  one term at an observed level and at a new level is no longer
+  refused.
+
+## Fitting
+
+* BREAKING: A fit whose positive case weights have a mean below 1 now
+  optimizes the objective divided by that mean. The restarts and the
+  Newton steps after the optimizer count per unit of mean weight too.
+  The path of `nlminb()` depends on the scale of the objective, although
+  its stopping test does not. So on a model whose likelihood constant
+  weights only scale (no random effects and no prior), weights below 1
+  no longer change where the fit stops. Before,
+  `mixture(cumulative(), sratio())` with weights of 1/1000 on every row
+  stopped 0.226 per unit of weight below the same fit with weights 1,
+  at another maximum, and with weights 1/500 a `mixture(cumulative(),
+  cumulative())` fit stopped short with a lost threshold.
+  - Weights with a mean above 1 (frequency or survey weights) are left
+    as they were. A run per unit of weight is only as accurate as the
+    fit at weights 1, which there is coarser than the convergence check:
+    such runs stopped up to 0.7 short in log-likelihood and warned.
+  - With random effects or a prior, constant weights change the model
+    itself, so the fit still moves with them.
+  - Under `quadrature = TRUE` and `importance =`, the Laplace fit that
+    gives the warm start is divided, and the final objective is not. A
+    custom optimizer (`frmtmb_control(optimizer = )`) gets the objective
+    as before.
+  - A fit without weights, or whose positive weights have a mean of 1
+    or more, is unchanged. A mean that is 1 in exact arithmetic can
+    round to just below 1 and take the divided path: such a fit can
+    differ from before in the last digits (at most 7.6e-10 in
+    log-likelihood on the fits measured). Rows of weight 0 do not enter
+    the mean.
+
+## Ordinal mixtures
+
+* An ordinal mixture whose fit-end standard-error check waits for the
+  first standard-error use (a fit with random effects, where the
+  covariance is built at the fit only when that is cheap against the
+  fit) now tests its thresholds at that first use. Before, such a fit
+  had no covariance at the fit, so a threshold the data do not place
+  passed in silence, and `summary()` said nothing either: a
+  `mixture(cumulative(), sratio())` fit with `(1 | g)` stopped at a
+  threshold standard error of 4495 without a warning. Now the first
+  `summary()`, `vcov()`, `confint()` or other standard-error use gives
+  the degenerate-boundary warning that names the threshold.
+
+* An ordinal mixture whose fit has two thresholds of a component at the
+  same number no longer stops with "NA/NaN gradient evaluation" when it
+  has random effects. The floor that keeps the category between them
+  above probability 0 is now 1e-60 times the latent density, not
+  1e-300: at 1e-300 the second derivative of its log is infinite, so
+  the Laplace gradient and the Hessian were not defined there. Before,
+  7 of 320 fits with `(1 | g)` or `(1 + x | g)` stopped with that error;
+  now each ends with the degenerate-boundary warning. The floor binds
+  only at such a tie, so other fits are unchanged.
+
+* When a component of an ordinal mixture ends at a degenerate boundary
+  and another component that the warning does not name has lost a
+  threshold's standard error, the standard-error warning now names
+  that threshold. Before, the degenerate warning counted as the
+  explanation of every lost standard error, so nothing said that the
+  other component's thresholds had none.
+
+## Predictions
+
+* BREAKING: Where every direction that fires `predict()`'s
+  per-direction draw check belongs to a variance component, the draws
+  are now narrowed on the steep side of that direction, and no longer
+  kept as the normal law's with a warning. A random-slope model whose
+  slope variance and correlation are weakly identified together fires
+  there. The normal law's 98% interval for a new level was 1.21 to 1.68
+  times a brms 2.23.0 posterior's (default priors) on four such fits,
+  and 1.44 times on a fifth. The narrowing acts along the direction
+  with the largest excess: the parameter moved by its standard
+  deviations, and the parameters correlated with it moved by their
+  regression on it. Along it, a draw now goes no further than where the
+  log-likelihood falls as the normal law says it does, as the side law
+  narrows a steep side of one parameter. The other side and the rest of
+  each draw keep the normal law. The
+  other firing directions are then read under that narrowed law, and a
+  direction it already mends is left as it is. A message of class
+  `frmtmb_draw_narrowed` says so, once per fit. On those five fits the 98%
+  width is now 0.97 to 1.06 times brms's, and the 90% width 0.95 to
+  1.00 times (it was 1.02 to 1.11); the in-sample predictive means
+  moved by less than 2% on all but one random-slope poisson fit (10%).
+  Reweighting, which these fits do not get, had made the 90% width 0.89
+  of brms's. The warning of class `frmtmb_draw_wide_tail` is given only
+  where the side is too near the threshold to be narrowed.
+
+* BREAKING: Where `predict()` reweights its draws, the log-likelihood
+  is now evaluated once per fit, at each of a pool of 4000 draws from a
+  random number stream of their own, and each call weights the pool's
+  proposals and resamples its draws from them. Before, every call
+  evaluated the log-likelihood at each of its draws: 1000 draws cost
+  33.9 s on a poisson GLMM with 2000 levels and 99.8 s on a
+  zero-inflated negative binomial GLMM with 300. The first call now
+  costs 4000 evaluations (116 s on that GLMM), and a later call none.
+  A call for more draws than the pool holds adds proposals to it, so a
+  call of n draws reads n proposals, as it did before this change. A
+  call of n draws weights and resamples the pool's first max(4000, n)
+  proposals, so its draws depend on the fit, its arguments and the
+  seed, not on calls made before it. Calls with different seeds
+  resample the same proposals, as brms's calls read one set of
+  posterior draws. The
+  Pareto k that decides between the message and the warning is read
+  once, on the pool's first 4000 proposals, so it no longer depends on
+  `ndraws`. The message needs k at most 0.5, a margin below loo's 0.7:
+  over 8 pool seeds k moved by a standard deviation of 0.08 to 0.14 at
+  4000 proposals (0.15 to 0.22 at 1000). The margin is a heuristic, not
+  a proof: against 16000 proposals of another seed the pool's k
+  differed by more than 0.2 on 17 of 56 reweighted fits, and the
+  message does not show that the weights are reliable. The message and
+  the warning give the effective sample size.
+
+* `predict()` refuses a grouping level that `allow_new_levels = FALSE`
+  does not allow before it reads the draw law. Before, a fit whose
+  draw check fired gave that check's warning first and then the
+  refusal.
+
+* Where both a variance component's direction and another direction
+  fire the per-direction draw check, the draws are reweighted because
+  of the other one, and the message and the warning now name it. Before,
+  they named the direction with the largest excess, which could be the
+  variance component's.
+
+* The per-direction draw check reads its directions in blocks of at
+  most 32 MB of deviates, and forms each direction's product with the
+  factor of the covariance once. At 5000 parameters all directions at
+  once held 400 MB.
+
+## Gaussian processes
+
+* BREAKING: An exact `gp()` beside a predictor of another parameter, as
+  in `bf(y ~ gp(x), sigma ~ z)`, now gets a second start from the
+  profile of its length scale at the fit's optimum, with that
+  predictor's coefficients optimized at each step. The likelihood there
+  can have maxima that differ in the length scale and in sigma's
+  coefficients together, which no start for the field alone reaches. On
+  one simulated grid of 150 fits of `bf(y ~ gp(x), sigma ~ z)`, 7
+  stopped 1.4 to 24 below a higher maximum at convergence code 0 with no
+  warning; with the start these 7 reach it, and no fit ended lower. On
+  `sigma ~ s(z, k = 5)` it reaches the same maximum, and on Gamma rows
+  with `shape ~ z` 3 silent short fits of 40 reach theirs. Short stops
+  remain: on fresh noise for one of those rows the cold fit stays 2.19
+  below a warm refit, and `gp(by = )` fits stay silently short by up to
+  71, a separate cause the start does not reach. The start runs on the
+  user's own call without `start =` (not in `refit()`). It multiplies
+  the time of such a fit by 2.1 to 2.6 under `sigma ~ z` (n 40 to 160;
+  2.9 on the fits it moved). At n 40 and 80 it multiplies it by 2.1 to
+  2.3 under `sigma ~ s(z)`, and by 3.1 to 4.0 for Gamma with
+  `shape ~ z`.
+
+* BREAKING: An exact `gp()` whose length scale ran so far below the
+  distances between its positions that the kernel correlates no two of
+  them by more than 0.05, with the likelihood level from there to a
+  length scale of 0, is now a boundary fit. The field there is an
+  independent effect per position. The length scale has no standard
+  error (`NaN`), with reason "boundary", and `frm()` says so in a
+  message of class `frmtmb_gp_white` (also `frmtmb_gp_basis` and
+  `frmtmb_boundary_fit`), which `frmtmb_control(check_se = )` governs.
+  Before, the verdict depended on what the session had evaluated before
+  the standard errors were read: on an independent effect per position
+  with 3 rows each, the same fit kept a standard error of 437.7 on the
+  log length scale in a fresh session and lost it as "concave" in
+  another, each time with no condition. A fit that stopped there while
+  the likelihood still rises toward a longer length scale gets a warning
+  of class `frmtmb_gp_white`.
+
+* BREAKING: A separated fit (warning `frmtmb_separation`) no longer gets
+  the boundary-fit message for an approximate `gp(k = )` field at the
+  white limit of its basis. The estimates of a separated fit run toward
+  infinity, so they are no maximum to certify; the field's condition is
+  a warning of class `frmtmb_gp_basis` there. Before, the message came
+  beside the separation warning on 6 of 8 simulated bernoulli fits.
+
+* BREAKING: `influence()` keeps the scale of a `gp()` term from the fit
+  in every deletion refit: the largest distance between its positions
+  and, for `gp(k = )`, the center and boundary of its basis. Before,
+  they were computed again from the rows that stayed, so a deletion
+  held a change of basis: on 30 rows and `gp(x, k = 8, c = 1.5)`,
+  deleting the row at the largest `x` moved the intercept by 0.13 more
+  than the refit on the fit's own basis does.
+
+* BREAKING: `predict()` on a fit with `REML = TRUE` or
+  `frmtmb_control(profile = TRUE)`, where an exact `gp()` field is the
+  model's only group-level term, now draws the field at its mode given
+  each draw's own coefficients, as it does on the maximum-likelihood
+  route. Before, the field was drawn to first order there, and at a
+  fitted position it spread 1.36 (profile) and 1.72 (REML) where the
+  noise is 0.2 and brms reads 0.24. Beside another group-level term,
+  as in `y ~ gp(x) + (1 | g)`, the draw is unchanged and still first
+  order: at fitted positions it spreads 1.29 to 1.64 where the
+  maximum-likelihood route reads 0.28 to 0.31.
+
+* BREAKING: Two `gp()` terms on the same covariates, such as
+  `gp(x1, k = 10) + gp(x1, k = 5)`, get brms 2.23.0's names: the second
+  term's are `sdgp_gpx1__1`, `lscale_gpx1__1` and `zgp_gpx1[i]__1`, as
+  brms repairs a repeated name. Before, both terms were named
+  `sdgp_gpx1` and `lscale_gpx1`, and `hypothesis()` on either stopped
+  with an internal error. Two such terms that differ only in `cov =` are
+  now two terms; before, they were read as one.
+
 # frmtmb 0.85.0
 
 ## Methods

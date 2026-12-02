@@ -1,0 +1,12 @@
+# Review of lane drawlaw: compare the unfired fits' draws and streams
+# saved by drawlaw-rv-route.R on the lane and base builds.
+a <- readRDS("C:/Users/adf44/source/r/frmtmb-wt-drawlaw/dev/reviews/drawlaw-rv-out/route-lane.rds")
+b <- readRDS("C:/Users/adf44/source/r/frmtmb-wt-drawlaw/dev/reviews/drawlaw-rv-out/route-base.rds")
+for (nm in names(a)) {
+  x <- a[[nm]]; y <- b[[nm]]
+  rel <- function(u, v) max(abs(u - v) / pmax(abs(v), 1e-300))
+  cat(sprintf("%-12s draws identical %s (max rel %.2e) | summary identical %s | stream after identical %s %s\n",
+              nm, identical(x$a, y$a), rel(x$a, y$a), identical(x$s, y$s),
+              identical(x$ra, y$ra), identical(x$rs, y$rs)))
+}
+cat("DONE\n")

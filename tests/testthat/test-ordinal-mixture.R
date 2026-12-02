@@ -642,6 +642,11 @@ test_that("strong predictors are not a degenerate boundary", {
                         control = omx_one_start))
   expect_true(any(grepl("a step function of its predictors", w,
                         fixed = TRUE)))
+  # the other component keeps every standard error, so the warning
+  # explains the lost ones and no list follows it (backlog 5611's
+  # absent case, dev/ordmix-r86-absent5611.R)
+  expect_false(any(grepl("Standard errors are not available", w,
+                         fixed = TRUE)))
 })
 
 test_that("a threshold prior does not place the hu and theta direction", {
@@ -780,6 +785,42 @@ test_that("constant weights do not keep the jittered starts off", {
   expect_lt(abs(500 * as.numeric(logLik(b)) - lla), 1e-6 * abs(lla))
 })
 
+test_that("constant weights do not move the optimizer's stop", {
+  # backlog 5653: nlminb's path moves with the objective's scale. At
+  # weights 1/1000 the default cum_sratio fit stopped 0.226 per unit of
+  # weight below the fit at weights 1, from the same swapped start, and
+  # at weights 1/500 the cum_cum fit above stopped 0.0019 per unit lower
+  # with a lost threshold (dev/ordmix-r86-wprobe.R, -wcc.R). Every
+  # optimizer run now steps on the objective per unit of mean weight
+  skip_on_cran()
+  per_unit <- function(fit, w) as.numeric(logLik(fit)) / w
+  fam <- mixture(cumulative(), sratio())
+  # the data of omx_flat_data(2, n = 1000), which is defined further down
+  set.seed(2)
+  d <- data.frame(x = rnorm(1000), z = rnorm(1000))
+  cls <- stats::rbinom(1000, 1, 0.4)
+  lat <- ifelse(cls == 1, 1.5 * d$x + 1, -0.8 * d$x - 1) +
+    stats::rlogis(1000)
+  d$y <- 1L + (lat > -1 + 0.1 * d$z) + (lat > 0) + (lat > 1 - 0.1 * d$z)
+  ll <- vapply(c(1, 1 / 1000), function(w) {
+    d$w <- w
+    per_unit(suppressMessages(frm(bf(y | weights(w) ~ x + z),
+                                  family = fam, data = d)), w)
+  }, 0)
+  expect_lt(abs(ll[2] - ll[1]), 1e-8 * abs(ll[1]))
+  ll <- vapply(c(1, 1 / 500), function(w) {
+    f <- frm(bf(y | weights(w) ~ x), family = mixture(cumulative(),
+                                                      cumulative()),
+             data = omx_wdata(3, 500, w), control = omx_one_start)
+    per_unit(f, w)
+  }, 0)
+  expect_lt(abs(ll[2] - ll[1]), 1e-8 * abs(ll[1]))
+  # the scale the optimizer divides by, and none without weights
+  f <- frm(bf(y ~ x), family = mixture(cumulative(), cumulative()),
+           data = omx_wdata(3, 300, 1), control = omx_one_start)
+  expect_identical(frmtmb:::opt_fn_scale(f$obj, "nlminb"), 1)
+})
+
 test_that("the degenerate check says only what it found", {
   # three components on two-class data (dev/ordmix-cum3two.R): one
   # component gives NaN for a category on every row, and the check's
@@ -893,6 +934,88 @@ test_that("a threshold the data do not place warns", {
   }
 })
 
+# omx_flat_data() with a group effect on the latent scale, drawn after the
+# rest (dev/ordstarts-run.R, design "int")
+omx_re_data <- function(seed, n = 300, G = 20) {
+  set.seed(seed)
+  d <- data.frame(x = rnorm(n), z = rnorm(n))
+  cls <- stats::rbinom(n, 1, 0.4)
+  lat <- ifelse(cls == 1, 1.5 * d$x + 1, -0.8 * d$x - 1) + stats::rlogis(n)
+  g <- rep_len(seq_len(G), n)
+  lat <- lat + stats::rnorm(G, 0, 0.5)[g]
+  d$y <- 1L + (lat > -1 + 0.1 * d$z) + (lat > 0) + (lat > 1 - 0.1 * d$z)
+  d$g <- factor(g)
+  d
+}
+
+# the fit-end checks of `fit` again, on a fresh cache and with no counted
+# evaluations, so that the standard-error check waits whatever the
+# optimizer's path (se_check_at_fit()); the warnings they give
+omx_waiting <- function(fit) {
+  g <- fit
+  g$cache <- new.env(parent = emptyenv())
+  g$opt$evals <- 0L
+  expect_false(frmtmb:::se_check_at_fit(g))
+  w <- omx_warnings({
+    frmtmb:::fit_end_checks(g)
+    frmtmb:::se_check(g, g$control)
+  })
+  expect_false(is.null(g$cache$se_deferred))
+  list(fit = g, w = w)
+}
+
+test_that("a fit whose standard-error check waits still tests its thresholds", {
+  # backlog 5582: with random effects the check can wait for the first
+  # standard-error use, and the threshold test had no covariance at the
+  # fit. cum_sratio seed 38 waited and passed in silence at a threshold
+  # standard error of 4490, and summary() said nothing either
+  # (dev/ordmix-r86-defer.R)
+  skip_on_cran()
+  fam <- mixture(cumulative(), sratio())
+  w_fit <- omx_warnings(fit <- frm(bf(y ~ x + z + (1 | g)), family = fam,
+                                   data = omx_re_data(38)))
+  w_sum <- omx_warnings(summary(fit))
+  cut <- frmtmb:::mixture_ord_se_cut
+  flat <- omx_thres_se(fit) > cut
+  # any ending is valid that says a flat threshold once, at the fit or at
+  # the first summary(), and nothing where there is none
+  said <- grepl("do not place", c(w_fit, w_sum), fixed = TRUE)
+  expect_identical(sum(said), as.integer(flat))
+  # the same fit with the check made to wait: the first standard-error
+  # use says it, once
+  wt <- omx_waiting(fit)
+  expect_false(any(grepl("degenerate boundary", wt$w, fixed = TRUE)))
+  w1 <- omx_warnings(summary(wt$fit))
+  expect_identical(any(grepl("do not place", w1, fixed = TRUE)), flat)
+  if (flat) {
+    expect_true(any(grepl("component 2 (", w1, fixed = TRUE)))
+  }
+  expect_length(omx_warnings(summary(wt$fit)), 0L)
+  # a waiting fit whose standard-error check returns early, as it does
+  # on a stop short of the maximum (se_explained "convergence"): the
+  # deferred threshold test still runs at the first standard-error use
+  # (review of 2026-11-30, item 5)
+  g <- fit
+  g$cache <- new.env(parent = emptyenv())
+  g$opt$evals <- 0L
+  omx_warnings(frmtmb:::fit_end_checks(g))
+  g$cache$se_explained <- "convergence"
+  frmtmb:::se_check(g, g$control)
+  expect_null(g$cache$se_deferred)
+  w1 <- omx_warnings(summary(g))
+  expect_identical(any(grepl("do not place", w1, fixed = TRUE)), flat)
+  expect_length(omx_warnings(summary(g)), 0L)
+  # the guard's condition absent: a waiting fit whose thresholds the data
+  # place (largest standard error 1.04) stays silent at both
+  fit <- frm(bf(y ~ x + z + (1 | g)), family = mixture(cumulative(),
+                                                       cumulative()),
+             data = omx_re_data(2))
+  wt <- omx_waiting(fit)
+  w1 <- omx_warnings(summary(wt$fit))
+  expect_false(any(grepl("degenerate boundary", c(wt$w, w1), fixed = TRUE)))
+  expect_lt(omx_thres_se(fit), cut)
+})
+
 test_that("two thresholds the same up to rounding are collapsed", {
   # backlog 5167: the test was exact equality, so cum_cum seed 5's tied
   # default warned and a point 1e-15 apart, of the same likelihood, did
@@ -947,6 +1070,39 @@ test_that("an exact reader reads a closed category as -Inf", {
   expect_true(is.finite(fit$obj$fn(p)))
 })
 
+test_that("the gap floor leaves the curvature finite at tied thresholds", {
+  # backlog 5597: at the floor of 1e-300 the log's second derivative is
+  # infinite, so the exact Hessian, and the Laplace gradient, which takes
+  # third derivatives, were NaN wherever two thresholds of a component
+  # were the same double; 7 of 320 fits with (1 | g) or (1 + x | g)
+  # stopped with "NA/NaN gradient evaluation" (dev/ordmix-r86-nan3.R)
+  tie <- function(fit) {
+    p <- fit$opt$par
+    p[which(names(p) == "tau_raw1")[2L]] <- -800
+    p
+  }
+  fit <- frm(bf(y ~ x + z), family = mixture(cumulative(), cumulative()),
+             data = omx_flat_data(7), control = omx_one_start)
+  p <- tie(fit)
+  expect_true(is.finite(fit$obj$fn(p)))
+  expect_true(all(is.finite(fit$obj$gr(p))))
+  expect_true(all(is.finite(fit$obj$he(p))))
+  # with a group term, the Laplace gradient at the same kind of point
+  fit <- frm(bf(y ~ x + z + (1 | g)), family = mixture(cumulative(),
+                                                       cumulative()),
+             data = omx_re_data(2), control = omx_one_start)
+  p <- tie(fit)
+  expect_true(is.finite(fit$obj$fn(p)))
+  expect_true(all(is.finite(fit$obj$gr(p))))
+  # the guard's condition absent: away from a tie the floor does not
+  # bind, and the value is the unfloored one to the bit
+  set.seed(1)
+  b <- stats::runif(2000, -40, 40)
+  a <- b + 10^stats::runif(2000, -12, log10(50))
+  expect_identical(frmtmb:::ord_log_interior(a, b, TRUE),
+                   frmtmb:::ord_log_interior(a, b, FALSE))
+})
+
 test_that("a threshold with no standard error is said so, beside the SE list", {
   # review of 2026-11-13, F3: on the review sweep's cs_sr_acat seed 1 the
   # degenerate warning quoted a standard error of 334, "flat along it",
@@ -967,17 +1123,27 @@ test_that("a threshold with no standard error is said so, beside the SE list", {
   # every ending: a quoted standard error is never one summary() lacks
   expect_false(lost && any(grepl("its standard error is", degen,
                                  fixed = TRUE)))
-  # where the warning names the component of the lost thresholds. The
-  # other ending, a step function of component 1 at -399.3975 (code 1),
-  # which the default reaches since it runs no jittered starts (backlog
-  # 6136) and 0.83.0 reached with starts = 0, says nothing of component
-  # 2's lost thresholds: filed in the round of 2026-11-16 (lane
-  # ordstarts)
+  # where the warning names the component of the lost thresholds
   if (lost && any(grepl("component 2 (", degen, fixed = TRUE))) {
     expect_true(any(grepl("has no standard error", degen, fixed = TRUE)))
     expect_true(any(grepl("Standard errors are not available", w,
                           fixed = TRUE)))
   }
+  # The other ending, a step function of component 1 at -399.3975 (code
+  # 1), which the default reaches since it runs no jittered starts
+  # (backlog 6136): the warning names component 1 only, and through
+  # 0.84.0 it explained every lost standard error, so no warning named
+  # component 2's two lost thresholds (backlog 5611). The standard-error
+  # check's list now stands beside it and names them
+  if (lost && !any(grepl("component 2 (", degen, fixed = TRUE))) {
+    se_w <- grep("Standard errors are not available", w, value = TRUE,
+                 fixed = TRUE)
+    expect_length(se_w, 1L)
+    expect_true(grepl("tau_raw2_", se_w[1L], fixed = TRUE))
+  }
+  # the guard's condition absent, a step function whose other component
+  # keeps every standard error: test "strong predictors are not a
+  # degenerate boundary"
   # the point 0.83.0's starts chose (logLik -404.9916), reached from its
   # own estimates (dev/ordstarts-f3point.R): both are said there
   skip_on_cran()

@@ -1196,11 +1196,16 @@ ce_boot_draws <- function(x, grids, categorical, resp, dpar, boot,
   }, 1L)
   tot <- sum(lens)
   nkey <- ce_plan_key(plan)
-  # the blocks some row reads at an OBSERVED level are held at their
-  # fitted effects in the simulation, so each refit estimates THOSE
-  # groups again; simulated with fresh effects, the refit's level was a
-  # different group in every replicate and the band sat on the
-  # population curve.
+  # the blocks some row reads at an OBSERVED level. Each replicate draws
+  # their effects afresh, as every other block's, and its draw at such a
+  # level is the fit's prediction plus the replicate's prediction error,
+  # refit minus the replicate's own true effect. Through 0.85.0 these
+  # blocks were held at their fitted effects instead, so a draw was the
+  # refit's mode of an effect that every replicate shared: it carried
+  # the mode's sampling spread and none of the level's conditional
+  # variance, and the band was 55 to 61 percent of the Wald band on 30
+  # groups of 2 rows, where brms 2.23.0's is 93 to 97 percent
+  # (dev/smallsilent-findings.md, item 6254)
   kept <- if (is.null(plan)) integer(0) else ce_plan_kept(plan)
   key <- ce_boot_key(grids, categorical, resp, dpar, lens, plan, kept,
                      re_form)
@@ -1235,15 +1240,15 @@ ce_boot_draws <- function(x, grids, categorical, resp, dpar, boot,
                  # the grids are byte identical here too: a population
                  # grid holds a factor at its first level, which is an
                  # observed-level grid's value as well
-                 paste0("refits of a different simulation: ",
+                 paste0("draws of another kind: ",
                         if (length(kept)) {
                           paste0("this call reads observed groups, whose ",
-                                 "refits keep the fitted group effects, ",
-                                 "and those redrew them")
+                                 "draws carry each replicate's prediction ",
+                                 "error there, and those draws do not")
                         } else {
-                          paste0("those refits kept the fitted effects of ",
-                                 "observed groups, and this call needs ",
-                                 "refits that redraw them")
+                          paste0("those draws carry the prediction errors ",
+                                 "of observed groups, and this call reads ",
+                                 "none")
                         })
                } else if (!is.null(boot$ce_re) &&
                           !identical(boot$ce_re, ce_re_key(re_form))) {
@@ -1270,7 +1275,21 @@ ce_boot_draws <- function(x, grids, categorical, resp, dpar, boot,
              "frmtmb_boot object; got ", class(boot)[1L], call. = FALSE)
   }
   nsim <- if (is.null(boot)) 200L else as.integer(boot)
+  # the observed blocks' effects in each simulation, which boot_refits()
+  # and sim_fit_draws() fill in (rec$b[[s]] for replicate rec$s)
+  rec <- new.env(parent = emptyenv())
+  rec$idx <- unlist(lapply(x$frame[["re_blocks"]][kept], `[[`, "b_idx")) %||%
+    integer(0)
+  rec$b <- list()
+  b_fit <- x$estimates[["b"]][rec$idx]
   FUN <- function(f) {
+    if (!is.null(rec$s) && length(rec$idx)) {
+      # the refit's mode moved by the fit's mode minus the replicate's
+      # true effect: the display then reads the fit's prediction plus
+      # this replicate's prediction error at every observed level
+      f$estimates[["b"]][rec$idx] <- f$estimates[["b"]][rec$idx] +
+        (b_fit - rec$b[[rec$s]])
+    }
     # a new level is drawn ONCE per replicate and per written level, so
     # every row and panel that names it shares it
     cache <- new.env(parent = emptyenv())
@@ -1295,14 +1314,9 @@ ce_boot_draws <- function(x, grids, categorical, resp, dpar, boot,
                 "cheaper run, or boot = attr(ce, \"boot\") to reuse this one.")
   }
   # frm_bootstrap()'s own rule, which holds every smooth and redraws the
-  # group-level terms, except that a term the grid reads at an observed
-  # level is held as well: a set of held terms read off the grid, which
-  # no single re_formula spells when the display mixes them
+  # group-level terms
   re_plan <- sim_re_plan(x, NA)
-  held <- unlist(lapply(x$frame[["re_blocks"]][kept], `[[`, "b_idx"))
-  re_plan$redraw <- setdiff(re_plan$redraw, held)
-  re_plan$blocks <- setdiff(re_plan$blocks, kept)
-  re_plan$every <- FALSE
+  if (length(rec$idx)) re_plan$record <- rec
   bs <- boot_refits(x, FUN, nsim, seed, NA, re_plan)
   bs$ce_key <- key
   # kept beside the key so a mismatch can say WHICH part differs
@@ -1778,19 +1792,18 @@ ce_profile_eta_ci <- function(x, lp, nd, v1, n1, n2, prob,
 #'   simulated with every smooth, `gp()` and `hsgp()` curve held at its
 #'   fit, a smooth indexed by a grouping factor included, as
 #'   `frm_bootstrap()` holds them: brms's band is the posterior of the
-#'   smooth coefficients, not their prior. A group-level term is redrawn
-#'   fresh, unless the grid reads it at an OBSERVED level (see
-#'   `re_formula`): then it is held at its fitted effects too, so that
-#'   every refit estimates the same group again; responses simulated
-#'   with fresh effects for it would make the refit's level a different
-#'   group each time and center the band on the population curve. A
-#'   term the grid reads at an observed level in some rows and at a new
-#'   level in others needs both simulations at once, and that call is
-#'   refused by name; `band = "wald"` answers it. Draws taken under
+#'   smooth coefficients, not their prior. Every group-level term is
+#'   redrawn fresh. Where the grid reads a term at an OBSERVED level
+#'   (see `re_formula`), a replicate's draw is the fit's prediction plus
+#'   that replicate's prediction error at the level: the refit's
+#'   prediction minus the one at the replicate's own simulated effect.
+#'   So the band carries the level's conditional variance, as the Wald
+#'   band and brms's posterior do, and the rows of one call can read a
+#'   term at observed levels and at new levels alike. Draws taken under
 #'   `re_formula = NULL` carry a new group's effects and draws taken
-#'   without it do not, and draws simulated with a group held are not
-#'   draws simulated with it redrawn, so `boot =` refuses either swap
-#'   by name rather than returning the wrong band.
+#'   without it do not, and draws that carry an observed group's
+#'   prediction errors are not population draws, so `boot =` refuses
+#'   either swap by name rather than returning the wrong band.
 #'
 #' A Student-t random-effect block enters either band as a GAUSSIAN
 #' with the t variance, `nu / (nu - 2)` times the scale matrix: the
@@ -1870,9 +1883,6 @@ ce_profile_eta_ci <- function(x, lp, nd, v1, n1, n2, prob,
 #'   `"98"`) read different new levels, each drawn on its own, as two
 #'   unseen levels of `(1 | g)` are. brms 2.23.0 gives them one shared
 #'   draw, because it numbers unseen values per member, not by value.
-#'   With `band = "boot"`, a row with one member at an observed level
-#'   and one at a new level of the same block is refused by name, as
-#'   are rows that mix the two.
 #' - `mm(g1, g2, by = cbind(f1, f2))` is one block per by-level. A
 #'   member at an observed group reads the block that holds the group,
 #'   and a new member reads the block of its own by-value, where its

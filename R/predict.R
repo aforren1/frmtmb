@@ -7493,6 +7493,9 @@ sim_fit_draws <- function(object, nsim = 1, seed = NULL, re_formula = NULL,
   out <- vector("list", nsim)
   for (s in seq_len(nsim)) {
     b_use <- sim_draw_b(object, plan)
+    # conditional_effects(band = "boot") reads a replicate's true effects
+    rec <- plan[["record"]]
+    if (!is.null(rec)) rec$b[[s]] <- b_use[rec$idx]
     if (is.null(newdata)) {
       dp <- with_cs_offsets(object, rspec, eval_dpars(object, b = b_use))
       dp <- dp[[rspec$resp_name]]

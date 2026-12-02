@@ -1765,6 +1765,9 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
   ob <- opt_basis(frame, obj, control$optimizer)
   if (!is.null(ob)) obj$env$.frmtmb_opt_basis <- ob
   obj$env$.frmtmb_basis_note <- NULL
+  # constant case weights scale the objective, not the model, so every
+  # optimizer run on it sees it per unit of mean weight (optimize_obj())
+  obj$env$.frmtmb_fn_scale <- frame_weight_scale(frame)
   # the optimizer trace rides on the optimizer's own control list, so
   # keep it out of the control stored on the fit (refit and friends
   # reuse that list and must not inherit a trace)
@@ -3091,7 +3094,13 @@ sdr_of <- function(fit) {
   if (is.null(cache$sdr)) cache$sdr <- autoscale_sdreport(fit)
   # a fit whose check waited reports at its first standard-error use,
   # which may come after one that ran under suppressWarnings()
-  if (!is.null(cache$se_deferred)) se_deferred_report(fit, cache$sdr)
+  if (!is.null(cache$se_deferred)) {
+    se_deferred_report(fit, cache$sdr)
+  } else if (!is.null(cache$fit_end_deferred) && !se_muffled_inside()) {
+    # a check left by fit_end_defer() on a fit whose standard-error check
+    # returned early (a stop short of the maximum) and so never waited
+    fit_end_deferred_checks(fit)
+  }
   cache$sdr
 }
 
@@ -3485,7 +3494,13 @@ sdr_of <- function(fit) {
 #'   Refits that warm-start from a fit, [frm_bootstrap()],
 #'   [influence()] and [refit()] among them, run no swapped start and no
 #'   jittered starts unless `starts` is a number: then every replicate
-#'   runs that many, as costly as the fit's. [frm_allfit()] runs neither,
+#'   runs that many, as costly as the fit's: on 4 fits with `(1 | g)`
+#'   and 300 rows, [influence()] over the groups took 3185 seconds with
+#'   `starts = 10` and 52 without. Without them a replicate starts at
+#'   the fit's point and often stops short of a better proper maximum:
+#'   12 of 40 bootstrap replicates and 47 of 80 deletion refits of 8 such
+#'   fits ended below the same replicate with `starts = 10`.
+#'   [frm_allfit()] runs neither,
 #'   so that its optimizers' spread still shows a second maximum. Under
 #'   `autoscale` they run in the fit that is reported, not in its
 #'   pre-fit. The draws come from a private stream with a named generator
@@ -4204,9 +4219,17 @@ optimize_obj <- function(obj, control,
   gr_q <- if (is.null(cs$basis)) gr_c else {
     function(q) cs$grad(gr_c(cs$to_p(q)))
   }
+  # nlminb's path moves with the objective's scale: from one start,
+  # cum_sratio at weights 1/1000 ended 0.226 per unit of weight below its
+  # end at weights 1, and the objective divided by 1/1000 retraced the
+  # weights-1 run, 68 iterations to 3.4e-7 (dev/ordmix-r86-wprobe.R).
+  # Only below weights 1 (opt_fn_scale())
+  fs <- opt_fn_scale(obj, optimizer)
+  fn_s <- if (fs == 1) fn_q else function(q) fn_q(q) / fs
+  gr_s <- if (fs == 1) gr_q else function(q) gr_q(q) / fs
   run <- function(par) {
     q <- cs$to_q(par)
-    res <- tryCatch(run_optimizer(optimizer, q, fn_q, gr_q,
+    res <- tryCatch(run_optimizer(optimizer, q, fn_s, gr_s,
                                   cs$lower, cs$upper, control$optCtrl,
                                   cs$units, tally),
                     error = function(e) {
@@ -4214,10 +4237,11 @@ optimize_obj <- function(obj, control,
                                           list(lower = cs$lower,
                                                upper = cs$upper),
                                           control, cs$units, verbose,
-                                          tally, fn = fn_q, gr = gr_q,
+                                          tally, fn = fn_s, gr = gr_s,
                                           to_q = cs$to_q)
                     })
     res$par <- cs$to_p(res$par)
+    if (fs != 1) res$objective <- res$objective * fs
     res
   }
   held <- open_end_hold(bounds, length(start_par), optimizer)
@@ -4233,7 +4257,7 @@ optimize_obj <- function(obj, control,
   if (verbose) vb_stage("optimize", t0, vb_opt_detail(opt))
   for (i in seq_len(control$restarts)) {
     if (!is.null(opt$rescue_error)) break
-    g <- max(abs(cs$grad(obj$gr(opt$par)) * (cs$units %||% 1)))
+    g <- max(abs(cs$grad(obj$gr(opt$par)) * (cs$units %||% 1))) / fs
     if (is.finite(g) && g < control$grad_tol) break
     if (verbose) t0 <- vb_now()
     saved <- obj_state_save(obj)
@@ -4279,6 +4303,52 @@ optimize_obj <- function(obj, control,
   if (identical(optimizer, "nlminb")) opt$nonfinite_trials <- tally$n
   opt$evals <- tally$evals
   opt
+}
+
+#' The scale optimize_obj() and newton_polish() divide the objective by:
+#' the frame's mean case weight (`frame_weight_scale()`), which frm()
+#' puts on the objective, where it is below 1. 1 for a custom optimizer,
+#' which gets the objective as it is, and for an objective that carries
+#' none.
+#'
+#' The PORT routines behind nlminb() test convergence relative to the
+#' objective, but their path depends on its scale as well: from one
+#' start the same cum_sratio mixture took 46 iterations at weights 1,
+#' 74 at weights 1/1000 and 72 at weights 10, and from another start the
+#' run at 1/1000 ended at another maximum (dev/ordmix-r86-wprobe.R).
+#' Above 1 the objective is left as it is, because the convergence check
+#' reads it as it is: a run per unit of weight is only as accurate as the
+#' fit at weights 1, and at a mean weight of 1.6e4 such runs stopped 0.02
+#' to 0.7 short of 0.84.0 and warned (review of 2026-11-30, item 1).
+#' Below 1 that run is the more accurate one.
+#'
+#' @noRd
+opt_fn_scale <- function(obj, optimizer) {
+  s <- if (is.environment(obj$env)) obj$env$.frmtmb_fn_scale
+  if (user_optimizer(optimizer) || !is.numeric(s) || length(s) != 1L ||
+        !is.finite(s) || s <= 0) {
+    return(1)
+  }
+  min(s, 1)
+}
+
+#' The mean case weight of a frame, averaged over its responses (1 for a
+#' response without weights): the unit of the objective that constant
+#' weights leave the model unchanged in. Only positive weights count: a
+#' weight of 0 takes its row out of the likelihood, and a fit with such
+#' rows is the fit without them, which must step as that fit does
+#' (test-mi-rows-read.R, "a reader's weight of 0 does not read", parted
+#' by 1.2e-5 relative when the zeros entered the mean).
+#'
+#' @noRd
+frame_weight_scale <- function(frame) {
+  w <- vapply(names(frame[["y"]]), function(r) {
+    v <- as.numeric(frame[["aterm_values"]][[r]][["weights"]])
+    v <- v[is.finite(v) & v > 0]
+    if (!length(v)) 1 else mean(v)
+  }, 0)
+  m <- if (length(w)) mean(w) else 1
+  if (is.finite(m) && m > 0) m else 1
 }
 
 #' Coordinates for the optimizer in which each ill-conditioned fixed
@@ -5709,6 +5779,10 @@ newton_polish <- function(obj, opt, bounds, par_units = NULL,
   lower <- rep_len(bounds$lower %||% -Inf, np)
   upper <- rep_len(bounds$upper %||% Inf, np)
   u <- rep_len(par_units %||% 1, np)
+  # gains count per unit of mean case weight below weights 1, as
+  # optimize_obj() steps: at weights 1/500 a sound cum_cum fit took no
+  # step where weights 1 gained 6.5e-5 per unit (dev/ordmix-r86-wcc2.R)
+  fs <- opt_fn_scale(obj, control$optimizer)
   # On a fixed design ill-conditioned enough that the natural Hessian
   # has no digits along its weakest direction, the steps are taken in
   # the design's coordinates (reparam_basis()), the ones the standard
@@ -5753,7 +5827,7 @@ newton_polish <- function(obj, opt, bounds, par_units = NULL,
       keep <- seq_len(np)
       if (length(g) == np && all(is.finite(g))) {
         keep <- which(!headroom_flat_rows(Hs, g, u,
-                                          control$grad_tol %||% 1e-3))
+                                          fs * (control$grad_tol %||% 1e-3)))
       }
       if (!all(is.finite(Hs[keep, keep]))) return(NULL)
       if (length(keep) >= 2L &&
@@ -5840,7 +5914,7 @@ newton_polish <- function(obj, opt, bounds, par_units = NULL,
     lin <- -sum(gs * st)
     quad <- if (length(held)) sum((R %*% st)^2) else lin
     gain <- if (length(held)) lin - quad / 2 else -sum(gs * st) / 2
-    if (!is.finite(gain) || gain <= 1e-6) return(NULL)
+    if (!is.finite(gain) || gain <= 1e-6 * fs) return(NULL)
     vq <- tryCatch(obj$fn(q), error = keep_missing(NA_real_))
     t <- 1
     if (!is.null(rp$M)) {
@@ -7559,6 +7633,10 @@ check_convergence <- function(fit, control) {
       }
     }
     frm_warning(sep$message, call. = FALSE, class = "frmtmb_separation")
+    # a run toward infinity is no maximum for the gp() condition to certify
+    if (is.environment(fit$cache)) {
+      fit$cache$conv_classes <- "frmtmb_separation"
+    }
     if (!isTRUE(fit$opt$convergence == 0)) {
       return(invisible(list(grad = NA_real_, warnings = sep$message)))
     }
@@ -7742,7 +7820,10 @@ check_convergence <- function(fit, control) {
   }
   # kept for the end-of-fit gp() condition, which a doubted stop turns
   # back into a warning (gp_basis_message())
-  if (is.environment(fit$cache)) fit$cache$conv_classes <- names(msgs)
+  if (is.environment(fit$cache)) {
+    fit$cache$conv_classes <- c(if (!is.null(sep)) "frmtmb_separation",
+                                names(msgs))
+  }
   # the stop warnings carry a class, which nl_stop_warning() reads
   for (i in seq_along(msgs)) {
     cl <- names(msgs)[i]

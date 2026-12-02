@@ -127,3 +127,24 @@ test_that("the sparse route holds on every rounding of the response", {
               label = k)
   }
 })
+
+test_that("a centered joint that cannot be read exactly is not route sparse", {
+  # The sparse route needs K in the dimensions of the joint precision and
+  # a Qc that factors. Without either it factored the mapped Q with no
+  # reader check, or fell to route "jc", while joint_lossy_warn() said
+  # ranef() kept its digits (short checks of the 0.85.0 release, L3, N1).
+  d <- centered_year(1, 1)
+  for (how in c("K", "Qc")) {
+    fd <- allow_at_max(frm(y ~ x + (1 + x | g), data = d))
+    sdr <- sdr_joint_of(fd)
+    expect_true(re_centered_exact(fd, sdr), label = how)
+    if (how == "K") {
+      sdr$joint_center$K <- NULL
+    } else {
+      sdr$joint_center$Qc <- -sdr$joint_center$Qc
+    }
+    fd$cache$sdr <- sdr
+    expect_false(re_centered_exact(fd, sdr_of(fd)), label = how)
+    expect_identical(re_cov_ctx(fd)$route, "jc", label = how)
+  }
+})

@@ -35,17 +35,44 @@ test_that("a level the fit never saw is a new group, and keeps its name", {
   expect_gt(min(width(b) / width(unseen)), 0.5)
 })
 
-test_that("rows mixing a level and NA read one each, or boot says why not", {
+test_that("rows mixing a level and NA read one each, on either band", {
   s <- lvl_fit()
   cond <- data.frame(g = factor(c("2", NA), levels = levels(s$d$g)))
   rownames(cond) <- c("lev2", "unset")
   mixed <- at_g(s$fit, cond)
   expect_equal(mixed$upper__[mixed$cond__ == "unset"],
                at_g(s$fit, list())$upper__)
-  expect_equal(mixed$upper__[mixed$cond__ == "lev2"],
-               at_g(s$fit, list(g = factor("2", levels = 1:8)))$upper__)
-  expect_error(at_g(s$fit, cond, band = "boot", boot = 5, seed = 1),
-               "observed level in some grid rows and at a new level")
+  lev2 <- at_g(s$fit, list(g = factor("2", levels = 1:8)))
+  expect_equal(mixed$upper__[mixed$cond__ == "lev2"], lev2$upper__)
+  # through 0.84.0 the bootstrap refused this call, because its observed
+  # rows held the term at its fitted effects in the simulation; every
+  # replicate now redraws it, so one bootstrap serves both kinds of row.
+  # The new rows draw what the unset call draws, in the same order
+  bm <- at_g(s$fit, cond, band = "boot", boot = 30, seed = 1)
+  bu <- at_g(s$fit, list(), band = "boot", boot = 30, seed = 1)
+  expect_identical(bm$upper__[bm$cond__ == "unset"], bu$upper__)
+  r <- width(bm[bm$cond__ == "lev2", ]) / width(lev2)
+  expect_gt(min(r), 0.6)
+  expect_lt(max(r), 1.6)
+})
+
+test_that("an observed level's boot band carries its conditional variance", {
+  # 30 groups of 2 rows, sd_g 1, sigma 2: strong shrinkage. Through
+  # 0.84.0 each replicate held the level's effect at its fitted value,
+  # and the band was 55 to 61 percent of the Wald band (boot 400); the
+  # Wald band and brms 2.23.0's posterior band agree within 7 percent
+  # here (dev/smallsilent-findings.md, item 6254)
+  set.seed(100)
+  d <- data.frame(x = stats::rnorm(60), g = factor(rep(1:30, each = 2)))
+  d$y <- 1 + 0.5 * d$x + stats::rnorm(30)[d$g] + stats::rnorm(60, sd = 2)
+  fit <- frm(bf(y ~ x + (1 | g)), family = gaussian(), data = d)
+  cond <- data.frame(g = "10")
+  w <- at_g(fit, cond)
+  b <- at_g(fit, cond, band = "boot", boot = 100, seed = 2)
+  r <- width(b) / width(w)
+  expect_gt(min(r), 0.7)
+  expect_lt(max(r), 1.33)
+  expect_true(all(b$lower__ <= w$estimate__ & w$estimate__ <= b$upper__))
 })
 
 test_that("a nested term set at its parent draws a new level within it", {
@@ -129,14 +156,15 @@ test_that("a group only another parameter reads does not refuse the band", {
 test_that("a population bootstrap is not reused for an observed group", {
   s <- lvl_fit()
   # the same grid and the same conditions, read at the population level
-  # and at an observed group: only the simulation tells them apart, so
-  # only the key's `kept` field can refuse the swap
+  # and at an observed group: only the draws tell them apart (an observed
+  # group's carry its prediction errors), so only the key's `kept`
+  # field can refuse the swap
   cond <- list(g = factor("1", levels = levels(s$d$g)))
   pop <- conditional_effects(s$fit, "x", resolution = 3, conditions = cond,
                              band = "boot", boot = 5, seed = 2)
   expect_identical(pop$x$g, at_g(s$fit, cond)$g)
   expect_error(at_g(s$fit, cond, band = "boot", boot = attr(pop, "boot")),
-               "refits of a different simulation")
+               "draws of another kind")
   # and the other way round
   obs <- conditional_effects(s$fit, "x", resolution = 3, re_formula = NULL,
                              conditions = cond, band = "boot", boot = 5,
@@ -144,7 +172,7 @@ test_that("a population bootstrap is not reused for an observed group", {
   expect_error(conditional_effects(s$fit, "x", resolution = 3,
                                    conditions = cond, band = "boot",
                                    boot = attr(obs, "boot")),
-               "refits of a different simulation")
+               "draws of another kind")
 })
 
 test_that("a grouping variable varied as an effect is an observed group", {
@@ -278,9 +306,16 @@ test_that("an mm() term's members are grouping variables", {
   bn <- mm_at(list(), band = "boot", boot = 60, seed = 5)
   expect_gt(min(width(bn) / width(new)), 0.8)
   expect_lt(max(width(bn) / width(new)), 1.25)
-  # one member observed and one new in the same row
-  expect_error(mm_at(list(g1 = "2"), band = "boot", boot = 5, seed = 1),
-               "different members of one row")
+  # one member observed and one new in the same row: refused through
+  # 0.84.0, when the observed member held the term in the simulation;
+  # each replicate now redraws it, and the row reads the observed
+  # member's prediction error beside the new member's draw
+  w1 <- mm_at(list(g1 = "2"))
+  b1 <- mm_at(list(g1 = "2"), band = "boot", boot = 60, seed = 5)
+  expect_true(all(b1$lower__ <= w1$estimate__ &
+                    w1$estimate__ <= b1$upper__))
+  expect_gt(min(width(b1) / width(w1)), 0.6)
+  expect_lt(max(width(b1) / width(w1)), 1.6)
 })
 
 test_that("mm() beside (1 | g1) shares g1's placeholder when both are new", {

@@ -8,7 +8,7 @@
   "codeRepository": "https://github.com/aforren1/frmtmb",
   "issueTracker": "https://github.com/aforren1/frmtmb/issues",
   "license": "https://spdx.org/licenses/GPL-2.0",
-  "version": "0.85.0",
+  "version": "0.86.0",
   "programmingLanguage": {
     "@type": "ComputerLanguage",
     "name": "R",
@@ -323,6 +323,18 @@
         "url": "https://cran.r-project.org"
       },
       "sameAs": "https://CRAN.R-project.org/package=minqa"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "identifier": "mitml",
+      "name": "mitml",
+      "provider": {
+        "@id": "https://cran.r-project.org",
+        "@type": "Organization",
+        "name": "Comprehensive R Archive Network (CRAN)",
+        "url": "https://cran.r-project.org"
+      },
+      "sameAs": "https://CRAN.R-project.org/package=mitml"
     },
     {
       "@type": "SoftwareApplication",
@@ -689,7 +701,7 @@
     },
     "SystemRequirements": null
   },
-  "fileSize": "13591.669KB",
+  "fileSize": "13720.072KB",
   "citation": [
     {
       "@type": "SoftwareSourceCode",
@@ -703,7 +715,7 @@
       ],
       "name": "frmtmb: Formula-Based Regression Models via RTMB",
       "url": "https://github.com/aforren1/frmtmb",
-      "description": "R package version 0.85.0"
+      "description": "R package version 0.86.0"
     }
   ],
   "releaseNotes": "https://github.com/aforren1/frmtmb/blob/main/NEWS.md",

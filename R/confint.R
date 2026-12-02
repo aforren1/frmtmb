@@ -2424,6 +2424,25 @@ anova.frmtmb_fit <- function(object, ..., refit = FALSE) {
              "(other rows, or the rows of another data set). Fit the ",
              "models to the same rows", call. = FALSE)
   }
+  # the same y under other cens() codes or weights() is other data
+  akeys <- lapply(fits, loglik_aterms_key)
+  for (k in seq_along(akeys)[-1L]) {
+    at <- loglik_aterms_diff(akeys[[1L]], akeys[[k]])
+    if (is.null(at)) next
+    frm_stop("anova() needs fits of the same data: model ", k, "'s ",
+             "likelihood reads other ", at, "() values than model 1's ",
+             "on the same response values. ",
+             if (at == "cens") {
+               paste0("A censored row contributes a probability where an ",
+                      "exact one contributes a density, so the ",
+                      "likelihoods are of other data. ")
+             } else {
+               paste0("A weight counts its row that many times, so the ",
+                      "likelihoods are of other data. ")
+             },
+             "Fit the models with the same ", at, "() values",
+             call. = FALSE)
+  }
   # A me() term adds its noisy variable's measurements to the
   # likelihood, so two fits with different me() calls are likelihoods of
   # different data even over the same rows

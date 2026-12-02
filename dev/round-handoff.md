@@ -11,12 +11,52 @@ releases, 2026-09-30 at the 0.67.0 release, 2026-10-06 at the
 0.78.0 release, 2026-11-04 at the 0.79.0 release, 2026-11-07 at the
 0.80.0 release, 2026-11-10 at the 0.81.0 release, 2026-11-12 at the
 0.82.0 release, 2026-11-14 at the 0.83.0 release, 2026-11-18 at the
-0.84.0 release and 2026-12-01 at the 0.85.0 release. Read this, then
+0.84.0 release, 2026-12-01 at the 0.85.0 release and 2026-12-01 at
+the 0.86.0 release. Read this, then
 `dev/extension-gaps-plan.md`, then `dev/organizer-rules.md` and
 `dev/lane-rules.md`. Read `dev/machine-library.md` BEFORE you run
 anything: the library has been lost NINE times, the ninth on
 2026-11-29 at a restart, with no known cause; the file records each
 loss and its restore.
+
+## The 0.86.0 round, opened 2026-11-30, consolidated 2026-12-01
+
+`dev/round-20261130.md` is this round's record, and `dev/rel086-log.md` the
+consolidator's running log. Four lanes (smallsilent, ordmix, drawlaw, gp) started
+on `00c68f48` while 0.85.0 was consolidated, and main moved them onto `cdef52b7` on
+2026-12-01 by a fast-forward plus a 3-way merge of overlapping files. Each has
+`dev/<lane>-findings.md` and its reviews in `dev/reviews/` (2026-11-30 and
+2026-12-01, all ending SHIP; gp after a third fix round). The release tree is
+`f4dddeef` (0.85.0 plus the mitml test fix) with the four merged
+(`dev/rel086-merge.sh`, `-backlog.pl`, `-release-fix.sh`): 0 conflicts, the five
+shared files in separate functions. The consolidation fixed the 0.85.0 short
+checks' L3 and N1 in `re_centered_exact()`, and its new test found that
+`cen$K` partly matched `cen$Ki` when `K` was absent. The survey's headline stays
+89.3, Wald [84.8, 93.9], with 0 verdict changes; the ported suite moves no row.
+
+Versions: frmtmb **0.86.0**; no extension changed or bumped. The library is
+`C:/Users/adf44/source/r/rellib-r25`; `rellib-r24` keeps 0.85.0.
+
+### What to know next time
+
+- A lane moved onto a new base can have an index that lags its HEAD. List its
+  paths against HEAD's tree (`dev/rel086-list.sh`), and stage from the working
+  tree; the commit script's take_list does both.
+- `$` on a list matches a prefix: `cen$K` returns `cen$Ki` when `K` is absent. Read
+  a list element whose name is a prefix of another with `[[ ]]`. A test that
+  removes the element is what found it.
+- CHOLMOD warns ("not positive definite") before `Matrix::Cholesky()` fails; a
+  `tryCatch(error = )` lets the warning escape into a test.
+- Roxygen of `frmtmb-draws-deprecated.Rd` depends on what the session loaded
+  first (alone: gratia's `posterior_samples()` signature; after core's roxygen:
+  the tracked text). Filed LOW; until then, put the file back to HEAD's after an
+  install's roxygen.
+- A lane's key-table numbers can come from an earlier build of the lane than the
+  one that shipped (ordmix's llobj 38 of 422, drawlaw's fires `said` field).
+  Read expected.md's build column before calling a row moved.
+- A cost ratio measured beside two other R processes moves by up to 0.24 against
+  the lane's (gp n 40: 1.82 against 2.06) while every row is identical with the
+  wall masked: timing on a loaded machine is not a code result.
 
 ## The 0.85.0 round, opened 2026-11-22, consolidated 2026-11-30 to 2026-12-01
 

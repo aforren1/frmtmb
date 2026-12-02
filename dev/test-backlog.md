@@ -4884,6 +4884,274 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed at the 0.86.0 release (2026-12-01)
+
+### From lane smallsilent
+
+- LOW. **`anova()`'s same-data check does not read a registered data
+  term** such as frmtmb.eam's `dec()`: two wiener fits of the same
+  times under other `dec()` values are likelihoods of other data and
+  compare. `loglik_aterms_key()` (`R/frame.R`) reads `cens()` and
+  `weights()` only; a registered term would need a declaration that it
+  is observation data and not a covariate (`vreal()`, `vint()` are
+  covariates of a custom family). Owner: the same-data check.
+- LOW. **The pooled `anova()` of two `frm_multiple()` fits compares the
+  row counts per imputation only** (`pooled_order()`, `R/multiple.R`):
+  not the rows the likelihoods read (5246's rule) and not `cens()` or
+  `weights()` (6128's). Owner: the pooled comparison.
+- LOW. **`conditional_effects(band = "boot")` could now honor
+  `sample_new_levels = "uncertainty"` and `"old_levels"` on a fit**
+  (6240, 6262): each replicate redraws every term and the observed
+  levels' draws carry the replicate's prediction error
+  (`ce_boot_draws()`), so a lent observed level, read with its error,
+  carries its conditional variance. Not built in the round of
+  2026-11-30; the refusal (`ce_snl_fit()`) still says a refit holds the
+  mode only. Owner: conditional effects.
+- LOW. **`ad_min()` and `ad_max()` lose the bound when `x` lies past
+  about `2^53 |m|` beyond it** (`x - (x - m)` keeps the rounding of
+  `x - m`; 0 there). Item 6062 moved the GEV's clamp of `xi x` to the
+  exact `ad_min_far()`; the other 24 direct callers were not audited
+  for an unbounded `x`. In the first form of that fix, which made every
+  caller exact, the Gamma CDF and log survivor at y = 1e17 changed (3
+  rows each, `dev/smallsilent-callers-cmp.R`); whether the old values
+  there are wrong was not measured. `exp_neg_capped()`'s
+  `ad_max(w, -700)` reads 0 past `w = -6e18`, which a GEV row reaches
+  only at |xi| below about 1e-16; the exact form there made the
+  outside-row Hessian NaN (`test-family-fitend.R`): at xi = 0 and
+  x = -1e19 the tape lpdf is still +1e19 and the cdf `exp(-1)`. Also
+  (review of the round, `dev/reviews/smallsilent-rv-farcdf.R`, base and
+  lane alike): the negbinomial tape cdf and lccdf are NaN, with
+  non-finite gradients, at q = 1e17 and 1e19, and the student (nu 3)
+  tape cdf and lccdf are NaN at |q| = 1e300. Owner: the `ad_*` helpers
+  (`R/families.R`) and those families' CDF pairs.
+- LOW. **The boot band at an observed level of a Poisson model covers
+  2 to 5 points of 200 less than the Wald band** (183 180 176 against
+  187 186 186, 20 groups of 5, review of the round,
+  `dev/reviews/smallsilent-rv-cover.R`), and its midpoint sits 0.19
+  widths above the estimate. The draw is the fit plus the replicate's
+  prediction error, a percentile pivot; on a skewed error the basic
+  pivot (fit minus the error) was not tried. Not a regression: the
+  base band covered less. Owner: conditional effects.
+- LOW. **A boot band's simulation stream depends on the other rows of
+  the call**: `boot_refits()` evaluates `t0 = FUN(fit)` after
+  `set.seed(seed)`, and on a grid with new levels `FUN` draws them, so
+  the observed rows' band moves with the grid's composition (seed 6,
+  boot 30: upper ends 4.30, 3.86, 4.63 and 4.85 at x = 1 over four row
+  sets; `dev/reviews/smallsilent-rv-mixdiag.R`). Monte Carlo noise,
+  not a wrong value. Take `t0` off the stream. Owner: the bootstrap.
+### From lane ordmix
+
+- **LOW. Below weights 1 the convergence verdict is looser than the
+  optimizer.** Below a mean case weight of 1 the optimizer, its restart
+  test and `newton_polish()` count per unit of mean weight (backlog
+  5653); `check_convergence()`'s gradient tests and the standard-error
+  check's flat-direction tests read the gradient and Hessian as they
+  are, so at constant weights 1/1000 a stop with a gradient 1000 times
+  `grad_tol` per unit passes. The optimizer stops stricter than that, so
+  no false warning follows; a stop the verdict should catch at such
+  weights was not constructed. Above weights 1 both read the objective
+  as it is (the first version divided there too and made 25 of 432
+  heavy-weight fits warn; review of 2026-11-30, item 1).
+- **LOW. The quadrature and importance-sampling objectives carry no
+  weight scale.** `obj$env$.frmtmb_fn_scale` is set on the Laplace and
+  fixed-effect objective that frm() builds; `quad_fit()`,
+  `quad_nest_fit()` and `importance_fit()` optimize objectives of their
+  own, which keep the scale of the weights. Not measured.
+- **LOW. A mixture with component-wise random slopes stops where its
+  Laplace gradient is not the objective's** (what is left of 5604).
+  `(1 + x | g)` in `mixture(cumulative(), cumulative())` (n = 300, 20
+  groups) stops at "false convergence" with an AD gradient 1e2 to 1e5
+  times the central differences of the objective, which are themselves
+  231 to 47480; the inner Hessian's smallest eigenvalue is 2e-6 to 7e-4.
+  AD and central differences agree to 1e-8 at the start and 0.05 off
+  the stop, and a single `cumulative()` converges, so the tape is right.
+  `mixture(gaussian(), gaussian())` with `(1 + x | g)` stops the same
+  way, and `(1 + x || g)` too. The convergence warning says so on each
+  fit; the remedy is in the inner problem (dev/ordmix-r86-fc.R,
+  -fc2.R).
+- **LOW. A bare "NaNs produced" from summary().** On rellib-r23,
+  summary() of `dev/ordstarts-run.R`'s cum_sratio slope n300 seed 18
+  default fit raised a base R "NaNs produced" warning
+  (`dev/ordmix-r86-defer.R`, sum_wc `simpleWarning`). Not traced; the
+  lane build was not run on that design.
+- **LOW. Gaussian REML with constant weights times 1e-3 stops with
+  "NA/NaN gradient evaluation".** Found by the review of 2026-11-30
+  (`dev/reviews/ordmix-rv-w.R`, logs `w-*-W.log`): the review's REML
+  model at weights scaled by 0.001 fails on 9 of 9 fits (three weight
+  patterns, seeds 1 to 3) on rellib-r23 and on the lane build alike;
+  the same data at weights 1 fit. Not traced.
+- **LOW. A fit's objective is the scaled one multiplied back.** On a
+  weighted fit `opt$objective` is `(f / s) * s` for the mean weight
+  `s`, so it can differ from `obj$fn(opt$par)` in the last bit: 11 of
+  422 weighted fits, at most 1.12e-15 relative, on the 0.86.0 build
+  (`dev/reviews/ordmix-rv-llobj.R`, rerun at consolidation). The 38 of
+  422 of the review of 2026-11-30, item 7, came from the lane's first
+  build, which divided every weighted fit. `-logLik()` equals
+  `opt$objective` exactly. Harmless; an `identical()` test against
+  `obj$fn()` would see it.
+### From lane drawlaw
+
+Record: `dev/drawlaw-findings.md`.
+
+- **LOW. The direction law cuts prsp:10's steep side to 3% of the
+  law's reach.** On the review's poisson random-slope fit prsp:10 the
+  firing direction falls by 6.4 at half a standard deviation where the
+  normal law says 0.125, so `draw_dir_law()` narrows that side almost
+  to the estimate, and the in-sample MAE of the predictive mean goes
+  from 0.566 to 0.623 against brms 2.23.0's 0.526 (the reweighting of
+  0.84.0's first build gave 0.918). A normal law that misreads the
+  likelihood that close to the estimate is a Hessian or Laplace
+  question, not a tail one; not read further (`dev/drawlaw-fires.R`,
+  log `dev/drawlaw-out/fires-lane.txt`).
+- **LOW. The first call that reweights costs 4000 objective
+  evaluations.** The pool of `draw_pool_n` = 4000 proposals, which
+  keeps the Pareto k's verdict from following one seed (sd 0.08 to 0.14
+  over pool seeds at 4000, 0.15 to 0.22 at 1000), is paid on the first
+  reweighted call whatever `ndraws` is: on a poisson GLMM with 2000
+  levels that is about 4 times 0.84.0's 33.9 s for a default call, once
+  per fit, after which calls evaluate nothing. Reweighting fired on no
+  GLMM with many levels in the lanes' corpora.
+- **LOW. The pool's k margin is a heuristic, not a proof.** The message
+  needs the pool's k at most 0.5 (`draw_pool_k_margin` 0.2 below 0.7),
+  set on the spread of 8 pool seeds of five fits. Against a k of 16000
+  proposals from another seed, the 4000-proposal k differed by more
+  than 0.2 on 17 of 56 reweighted fits (zinb seeds 1 to 20 and three
+  mixture designs), and mixture_poisson:boundary:20 read 0.467 against
+  0.887 and gets the message; mixture_cumulative:interior:19 read 0.686
+  against 0.964 and warns only because of the margin
+  (`dev/reviews/drawlaw-rv-fr1k.R`, the short review of 2026-11-30). 55
+  of the 56 warn either way (backlog 6494).
+- **LOW. The direction law depends on the order of its ends.** The
+  ends are read in order of their excess, and two near-equal excesses
+  decide it: reversing the order changes the new level's 98% width by
+  -12% on S0.1:16 (excess 29.03 against 25.68), +7% on S0.1:24 and
+  slpw:18, -1% and -2% on slpw:14 and slp10:10. No rounding swaps the
+  order (gaps of 0.9 or more), but across neighboring data sets the
+  width steps where two excesses cross, as `draw_edge_blend()` was built
+  to stop for one side (backlog 4932). A blend of the two orders by
+  their gap is one route (`dev/reviews/drawlaw-rv-order.R`).
+- **LOW. On the sleepstudy-like fires the narrowed new level covers
+  below nominal.** Over slpw seeds 21 to 60, the five fires cover 0.871
+  at 90% and 0.974 at 98% under the known-parameter law, against the
+  normal law's 0.904 and 0.985 (down to 0.848 and 0.972 on slpw:56);
+  every other design stays at or above nominal on its fires
+  (`dev/reviews/drawlaw-rv-cov.R`). brms 2.23.0 itself covers 0.84 to
+  0.95 at 90% on this lane's slpw fires.
+- **LOW. On poisson and binomial(10) random-slope fires the narrowed 90%
+  width is 0.83 to 0.86 of brms's.** On 4 of 5 GLMM fires
+  (`dev/reviews/drawlaw-rv-brms.R`, widths of counts, so coarse) where
+  the gaussian fires were 0.94 to 1.03; brms's prior widens these fits
+  and the direction law follows the likelihood. Known-law coverage on
+  those designs' fires is 0.928/0.992 (poisson) and 0.949/0.999
+  (binomial(10)), only pslope:23 below nominal (0.851/0.956).
+- **LOW. The per-direction reading's time is not capped.** It still
+  costs 2p objective evaluations once per fit (p 3001: 19.7 s on a
+  gaussian GLM; an inner solve each on a fit with random effects). Its
+  memory is now bounded (blocks of 32 MB); a cap on p would drop the
+  reading where dilution is worst. The remainder of backlog 5457.
+### From lane gp
+
+- **HIGH. `gp(by = g)` fits stop silently short, by up to 71 nats.**
+  Pre-existing (0.84.0 and the lane build alike). On the data of the
+  gsigma grid (seed 74000 + 31 seed + n, five curves, n 40 and 80, seeds
+  1 to 4), g two levels drawn with `sample()` after z and the noise:
+  `bf(y ~ g + gp(x, by = g))` with a constant sigma is short of the best
+  of 10 theta starts per block on 14 of 40 rows, all silent (code 0, no
+  warning), worst `wig 80 1` -95.845431 against -25.096163 (70.75 nats);
+  with `sigma ~ z` the lane is short on 7 of 40 (0.84.0 on 12), all
+  silent, worst `wig 80 4` -83.506393 against -43.456097 (40.05).
+  Forcing the profile start on (gp_profile_applies() TRUE) leaves the 14
+  rows short. A second mechanism beside 6390's, not a start for one
+  field (review of lane gp, 2026-11-30, finding 2;
+  dev/reviews/gp-rv-scope2.R, gp-rv-scope.R class `by`, gp-rv-force.R
+  byc).
+- **MEDIUM. predict() under `REML = TRUE` or `profile = TRUE` keeps the
+  first-order draw of an exact field beside another random effect.**
+  The field's mode at each replicate's own beta (gp_field_draw_plan_inner())
+  needs gp_field_newton(): one exact gp() block, the model's only random
+  effect, in a predictor that is no body's. Elsewhere the tape's inner
+  solve would move beta too, so the first-order draw stays. Measured on
+  `y ~ gp(x) + (1 | g)` (the 6403 data, set.seed(9200), 30 rows, a group
+  of 5 levels; predict at rows 5 and 15, ndraws 4000, set.seed(1)): sd
+  REML 1.636 and 1.619, profile 1.285 and 1.310, where ML reads 0.309 and
+  0.277 and the noise is 0.20; the profile fit has the ML estimates. The
+  size of the defect 6403 closed (review of lane gp, finding 3;
+  dev/reviews/gp-rv-draw2.R).
+- **LOW. Under `REML = TRUE` the group effects' deviation is drawn from
+  the joint draw over beta and b, while beta is drawn on its own.** For
+  an exact field this double counted the beta-field tradeoff
+  (dev/gp-findings.md, 6403: the field's own rows of the joint precision
+  fixed it there). For a `(1 | g)` block the same construction holds in
+  predict_b_drawer(), the draw-law owner's function; on a plain
+  `y ~ x + (1 | g)` (12 levels by 5 rows, set.seed(6403)) it does not
+  show: predict sd at rows 1 and 2 ML 0.306 0.309, REML 0.310 0.312,
+  profile 0.306 0.309 (dev/reviews/gp-rv-remlre.R).
+- **LOW. `refit()` does not run the gp() profile start, and can stay
+  short of a cold fit.** The start runs on the user's own cold call
+  only, so `refit(fit, newresp = )` keeps the warm start. On the gsigma
+  rows (n 40 and 80, seeds 1 to 10, 100 rows, a fresh response y2 = f(x)
+  + 0.02 N(0, 1)) the refit is below a cold `frm()` on y2 by more than
+  1e-3 on 2 of 100, both silent: `step 40 1` 25.140293 against 31.769915
+  (6.63), `step 80 7` 50.165074 against 51.461374 (1.30); and a cold fit
+  below the warm refit once (`step 40 2` 9.980858 against 12.169095,
+  2.19). A simulation that refits is not held to the cold fit's search
+  (review of lane gp, findings 4 and 5; dev/reviews/gp-rv-refit.R).
+- **LOW. On the late path the gp() conditions are said before the late
+  sawtooth scan.** By reading only, not built: on a model with a
+  nonlinear body whose returned fit is an unannounced refit, R/fit.R:1178
+  runs `elf_scan_late(gp_end_warn(...))`, so the gp() conditions are said
+  before the late scan, and elf_scan_late() does not add its class to
+  `conv_classes`. A quantile_elf() model with a nonlinear body, a group sd
+  and a gp() field at its white limit could get the boundary message
+  beside the sawtooth warning. Fix: swap the two calls and have
+  elf_scan_late() append `"frmtmb_laplace_sawtooth"` to
+  `fit$cache$conv_classes` (gp_stop_doubted() then withholds the
+  message). No quantile_elf() gp() fit was measured (short check 3 of
+  lane gp, 2026-12-01, dev/reviews/2026-12-01-gp-short3.md).
+
+### From the consolidation
+
+Record: `dev/round-20261130.md`.
+
+- **MEDIUM. Cut the cost of the gp() profile start on classes that are
+  not gaussian**: on Gamma rows with `shape ~ z` the start multiplies the
+  time of a fit by 3.1 at n 40 and 4.0 at n 80 (3.059 and 4.029), against
+  the same fits with the start mocked off, where the gaussian
+  `sigma ~ z` class it targets costs 2.1 to 2.6 (2.061, 2.082 and 2.560 at
+  n 40, 80 and 160). Logs: `dev/gp-findings.md` (the 0.85.0 cost and scope
+  runs, `dev/gp-out/r85-gscost-all.txt` and `r85-scope-*.txt` in lane gp's
+  tree). The user accepted up to 3.57 on 0.84.0, shipped 0.86.0 at 4.0,
+  and asked for this item on 2026-12-02.
+- **LOW. Eleven `Matrix::Cholesky()` calls catch only the error**:
+  CHOLMOD warns ("not positive definite") before it fails, and a
+  `tryCatch(error = )` lets that warning reach the user before the
+  caller's fallback (release review of 0.86.0, L4;
+  `dev/reviews/rel086-rv/probe.R` part B). `re_cov_ctx()` and
+  `re_centered_exact()` catch it now. Not audited: `R/autocor-latent.R`
+  1015, `R/autoscale.R` 2595, `R/gp-start.R` 1747 and 2311,
+  `R/interop.R` 938 and 1127, `R/joint-sparse.R` 111,
+  `R/predict-brms.R` 3034 and 3138, `R/predict.R` 307,
+  `R/se-reparam.R` 540. For each, say whether a matrix that is not
+  positive definite can reach it, and catch the warning where it can.
+- **LOW. Roxygen writes frmtmb.sample's `frmtmb-draws-deprecated.Rd` by
+  what its session loaded first**: run on the extensions alone (the
+  install, `dev/rel086-install.sh`) it takes
+  `gratia::posterior_samples()`'s signature (`posterior_samples(model,
+  ...)`) and moves the `...` item, where the tracked file has the
+  package's own (`posterior_samples(x, pars = NA, ...)`); run after core's
+  roxygen in one session (the docs check) it writes the tracked text. Lane
+  smallsilent and the 0.85.0 and 0.86.0 consolidations put the file back
+  by hand (`dev/rel086-log.md`, Install). Fix: give the block an `@usage`,
+  so that the output does not depend on the session.
+- **LOW. `prefit_cov_gp_white()` runs on every centered fit before it
+  looks for a gp() block** (short check of the 0.86.0 release review,
+  `dev/reviews/2026-12-02-rel086-short.md`): its call at
+  `R/se-check.R:434` is outside the `tryCatch` that guards
+  `prefit_cov()`, and it calls `se_edge_probed()` and `outer_par_map()`
+  before it tests for an exact gp() block. Both already run unguarded on
+  every fit that reaches the tiers, so the risk is small. Fix: test for a
+  gp() block first, so that a fit without one never reaches them.
+
 ## Filed at the 0.85.0 release (2026-11-30)
 
 ### From lane cumse
@@ -5521,6 +5789,12 @@ Record: `dev/round-20261122.md`.
   `re_cov_ctx()` should return the route it took (or
   `re_centered_exact()` also require that `Qc` factors), so that
   `joint_lossy_warn()`'s message and the route cannot disagree.
+  CLOSED in the round of 2026-11-30 (consolidation): re_centered_exact()
+  is TRUE only where `K` has the joint precision's dimensions and `Qc`
+  factors, so such a fit takes a not-centered fit's routes and
+  joint_lossy_warn() reads the same answer. Before, `cen$K` matched `Ki`
+  by partial matching, so a missing `K` was solved with `Ki`;
+  test-ranef-centered.R.
 
 ## Filed at the 0.84.0 release (2026-11-16)
 
@@ -5646,6 +5920,9 @@ Record: `dev/gpselimit-findings.md`.
   5.2e-6, above the empty-row floor, so tier 3 is not reached; a rule
   like se_edge_sd()'s for a log sd at zero (level toward the end, two
   moves) would decide it on the likelihood.
+  CLOSED in the round of 2026-11-30 (lane gp): gp_exact_white() certifies the
+  white limit; the length scale is "boundary" (kind limit) in every process
+  state, with message frmtmb_gp_white
 - **LOW. Two gp() terms on one covariate share brms's names.**
   `y ~ gp(x1, k = 10) + gp(x1, k = 5)` names both terms' parameters
   `sdgp_gpx1` and `lscale_gpx1`, and `hypothesis()` on either stops with
@@ -5654,6 +5931,9 @@ Record: `dev/gpselimit-findings.md`.
   G-two-white). It predates the white-limit message, which only repeats
   the name. Check what brms 2.23.0 names such a model before choosing a
   suffix.
+  CLOSED in the round of 2026-11-30 (lane gp): brms 2.23.0's repaired names
+  (sdgp_gpx1__1, lscale_gpx1__1, zgp_gpx1[i]__1); terms keyed by place, so
+  gp(x) + gp(x, cov = "matern32") are two terms
 - **LOW. A separated fit at a nonzero code leaves no convergence verdict
   for the gp() white-limit gate.** check_convergence() returns early when
   it finds separation and the optimizer's code is not 0, before it sets
@@ -5663,6 +5943,7 @@ Record: `dev/gpselimit-findings.md`.
   warning. Found by code read in the short check of this lane's fix
   round (dev/reviews/gpselimit-short.md); not reproduced. Setting the
   classes (or a separation marker) before that return would close it.
+  CLOSED in the round of 2026-11-30 (lane gp): with 5679
 ### From lane slopetrig
 
 - **HIGH. The default, and `autoscale = TRUE`, stay short where
@@ -6139,6 +6420,7 @@ Record: `dev/drawdir-findings.md`.
   and 8 at 20000 (slpw:12 k 0.56 at 200, 0.80 at 20000;
   `dev/reviews/2026-11-17-drawdir.md` section 6). The same holds on the
   summed check's path since 0.83.0.
+  CLOSED in the round of 2026-11-30 (lane drawlaw): the Pareto k is read once, on the first 4000 proposals of the pool (draw_pool()), so ndraws does not move it; over pool seeds its sd is 0.08 to 0.14; the random-slope fires are narrowed, not reweighted (dev/drawlaw-findings.md section 3)
 - **LOW. The deviates' product is formed twice at large p.**
   `draw_check_dirs()` forms `crossprod(L, Z)` (through
   `draw_edge_apply()` or directly) and `draw_logratio()` forms it again
@@ -6146,6 +6428,7 @@ Record: `dev/drawdir-findings.md`.
   1.80 s (`qr.qty` 0.37 s, `qr` 0.13 s; the review's
   `dev/reviews/drawdir-review-cost.R`). Passing the product in would
   halve the largest part.
+  CLOSED in the round of 2026-11-30 (lane drawlaw): the product is formed once for both sides of each direction, and the QR is gone (an identity); p 1001 2.95 s to 0.63 s, p 2001 38.07 s to 7.82 s (dev/drawlaw-findings.md section 3)
 - **MEDIUM. A variance component's too-wide far tail is said, not
   mended.** Where only variance components' directions fire the
   per-direction reading, predict() now warns and keeps the normal
@@ -6165,6 +6448,7 @@ Record: `dev/drawdir-findings.md`.
   check the new-level 90% and 98% widths against the posterior on the
   review's fits (`dev/reviews/drawdir-review-fires.txt`,
   `dev/reviews/drawdir-review-mcmc.txt`, `dev/drawdir-fires12.txt`).
+  CLOSED in the round of 2026-11-30 (lane drawlaw): option (c) built, each firing direction's steep side narrowed in turn (draw_dir_law()); 98% width 1.21-1.68 to 0.97-1.06 of brms 2.23.0's on the S fits, 90% 0.95-1.00 (dev/drawlaw-findings.md section 1)
 - **LOW. On a mixed fire the message names the wrong direction.** Where
   both a variance component's direction and another one fire, the
   draws are reweighted (the other one decides), but the message and
@@ -6175,6 +6459,7 @@ Record: `dev/drawdir-findings.md`.
   says a variance component's fire is not reweighted
   (`dev/reviews/drawdir-short.md` section 2). Name the largest
   non-variance direction when the draws are reweighted.
+  CLOSED in the round of 2026-11-30 (lane drawlaw): the message names the largest direction that is not a variance component's where the draws are reweighted (dev/drawlaw-findings.md section 4)
 - **LOW. A direction non-finite at 1, 0.75 and 0.5 of its distance is
   left unread.** `draw_check_dirs()` reads a non-finite end again at
   `draw_dir_back` and leaves the direction unread if none is finite. A
@@ -6190,6 +6475,7 @@ Record: `dev/drawdir-findings.md`.
   in grouping factor `g`" (`tests/testthat/test-gr-by.R`, the refusal
   test). The draw law is read before new data are routed (0.83.0's
   order); routing first would refuse without the warning.
+  CLOSED in the round of 2026-11-30 (lane drawlaw): new data are routed at the estimates before the draw law is read (predict_route_check()); test-gr-by.R asserts no warning (dev/drawlaw-findings.md section 4)
 ### From lane ordstarts
 
 - **MEDIUM. The jittered starts of an ordinal mixture rank a point as
@@ -6250,6 +6536,7 @@ Record: `dev/drawdir-findings.md`.
   at a step function; it does not say that they are also short of
   better proper maxima this often, nor what an inherited `starts`
   costs. Docs, or a `starts` argument for the refit paths.
+  CLOSED in the round of 2026-11-30 (lane ordmix): on docs only, not remeasured; the `starts` help now quotes the ordstarts lane's influence() cost (3185 s against 52 s) and short replicates (12 of 40, 47 of 80); no refit argument added.
 - **LOW. How often an ordinal mixture with random effects defers the
   standard-error check, measured** (the open LOW item "The
   ordinal-mixture threshold standard-error test needs the fit-end
@@ -6265,6 +6552,7 @@ Record: `dev/drawdir-findings.md`.
   evaluations count toward `se_check_at_fit()`; so on 3 of those 4 the
   starts arm gains the degenerate warning at the same logLik, without
   moving.
+  CLOSED in the round of 2026-11-30 (lane ordmix): on 0.84.0 1 of the 4 still waits (cum_sratio int n300 seed 38, threshold SE 4495, silent); the degenerate check now runs again at the first standard-error use, and summary() names the threshold (dev/ordmix-r86-defer.R).
 - **LOW. 7 of 320 ordinal mixtures with random effects stop with an
   error.** "The optimizer failed on this model ... NA/NaN gradient
   evaluation" on `dev/ordstarts-run.R` cum_cum int n300 seed 29, cum_cum
@@ -6272,6 +6560,7 @@ Record: `dev/drawdir-findings.md`.
   int n300 seed 10, cum_sratio slope n300 seeds 16 and 24. Not
   investigated (the lane measured the starts, which run after the
   default fit and so never ran on these).
+  CLOSED in the round of 2026-11-30 (lane ordmix): the gap floor of 1e-300 had an infinite second log derivative, so the Laplace gradient was NaN at tied thresholds; the floor is 1e-60 (ord_gap_lo) and all 7 fits end with the degenerate warning (dev/ordmix-r86-nan3.R).
 - **LOW. `(1 + x | g)` in an ordinal mixture stops at false convergence
   on most fits.** 138 of 160 default fits of `dev/ordstarts-run.R`
   (two families, n = 300 with 20 groups and n = 1000 with 50) end at
@@ -6290,6 +6579,7 @@ Record: `dev/drawdir-findings.md`.
   jittered starts it is the default ending, and the point -404.9916
   that 0.83.0's starts chose is flat to the fixed ranking (a lost
   threshold). `dev/ordstarts-f3.R`.
+  CLOSED in the round of 2026-11-30 (lane ordmix): the degenerate warning leaves the standard-error list standing when a component it does not flag lost a threshold; that list now names tau_raw2_1 and tau_raw2_2 (dev/ordmix-r86-diag.R).
 - **LOW. The swap's check costs four refits where it is kept.** A kept
   swap cost a median 7.1 times the fit with random effects, against 2.1
   to 4.1 times where it ran and was not kept (`dev/ordstarts-sum6.R`).
@@ -6336,6 +6626,7 @@ Record: `dev/drawdir-findings.md`.
   weight since the build fix round; the optimizer's stopping rule does
   not (short check of 2026-11-18, `dev/reviews/ordstarts-short-p9.txt`,
   `-p10.txt`, `-p11.txt`).
+  CLOSED in the round of 2026-11-30 (lane ordmix): the cause is general, nlminb's path moves with the objective's scale; below a mean positive weight of 1 the optimizer runs, the restart test and newton_polish() now count per unit of mean weight (above 1 nothing changes); at weights 1/1000 cum_sratio differs from weights 1 on 0 of 20 seeds, and both cum_cum cases at 1/500 end at the weights-1 point (dev/ordmix-r86-wsweep.R, -wcc.R).
 - **LOW. Futile swaps on unconverged one-family fits with random
   effects.** On mixtures of one family with random effects, the
   objective test of `mixture_swap_distinct()` misses the label switch
@@ -6363,6 +6654,9 @@ Record: `dev/drawdir-findings.md`.
   found on that route. LOW: the separation warning already says the
   estimates do not exist (dev/reviews/2026-11-18-rel084.md, F4 a;
   dev/reviews/rel084-review-sepgp2.R, rel084-review-sepgp.R).
+  CLOSED in the round of 2026-11-30 (lane gp): separation is recorded in
+  conv_classes on either code, so the field gets the warning, not the
+  boundary message (6 of 8 seeds had it, code 0 too)
 - **MEDIUM. asym_laplace() with a binding bound on the quantile or sigma
   warns "may not have converged" on a correct fit.** With
   `set_prior(lb =, ub =)` holding the estimated quantile at its bound
@@ -6747,6 +7041,8 @@ Lane record: `dev/selimit2-findings.md`.
   likelihood that rises without bound far off is a runaway an
   optimizer can follow. Owner: the GEV family (`R/families-extreme.R`)
   and the `ad_*` helpers (`R/families.R`).
+  CLOSED in the round of 2026-11-30 (lane smallsilent): log1p_ratio() clamps
+  with the exact ad_min_far(); 0 of 246 points off evd::dgev() (was 96).
 - LOW. **A negbinomial fit at its poisson limit that stops at code 1
   gets the convergence warnings and no limit message** (owner: the SE
   check's limit rule). Under OpenBLAS 0.3.26 LAPACK, the
@@ -6769,6 +7065,8 @@ Lane record: `dev/selimit2-findings.md`.
   `exp(-h)` underflows; the reader's path has `log_surv_exp_neg()` for
   this, the tape does not. A right-censored row there makes the
   objective infinite. Owner: the GEV family (`R/families-extreme.R`).
+  CLOSED in the round of 2026-11-30 (lane smallsilent): log_surv_exp_neg_ad(),
+  switch at w = 600; value, gradient and Hessian finite on 590 to 710.
 ### From lane silent2
 
 - **LOW. `print()` of a draws object lists the parameters in the stored
@@ -6802,9 +7100,12 @@ Lane record: `dev/selimit2-findings.md`.
   fit (n = 1000, 50 groups, seeds 2 and 3; seed 1 builds it anyway;
   `dev/silent2-recost.R`), so it was not taken. Not measured how often
   an ordinal mixture with random effects defers.
+  CLOSED in the round of 2026-11-30 (lane ordmix): with 5582; the threshold test of a waiting fit runs at the first standard-error use (fit_end_defer()); it waited on 92 of 313 default fits of dev/ordstarts-run.R on 0.84.0.
 - **LOW. `anova()`'s same-data check does not read `cens()`.** The
   same y under `cens(c1)` and `cens(c2)` are likelihoods of different
   data and compare (review of 2026-11-13, `silent2-review-core.R`).
+  CLOSED in the round of 2026-11-30 (lane smallsilent): cens() codes and ends
+  and weights() refused by name; test-confint-anova.R.
 - **LOW. The ordinal-mixture "collapsed" test still depends on the
   rounding path above 8 ulps** (what remains of 5167). Two thresholds
   1e-12 or 1e-8 apart, with the likelihood of a tie, pass silently where
@@ -6818,6 +7119,7 @@ Lane record: `dev/selimit2-findings.md`.
   available for 4 of 15 parameters" there, so the fit is not silent,
   but the message does not say the component is degenerate
   (`dev/silent2-out/ord-sweep-base.tsv`).
+  Note from the round of 2026-11-30 (lane ordmix), still open: the instance moved on 0.84.0 (seed 4 now ends at -391.3687 with component 2 a step function, which the degenerate warning names; dev/ordmix-r86-diag.R), but the check did not change, and a flat cs() coefficient short of a step function was not constructed.
 ### From lane arspat2
 
 - **LOW.** A registered residual term without a `margin` slot gets its
@@ -6877,6 +7179,9 @@ Lane record: `dev/selimit2-findings.md`.
   deletion table equals a fresh fit on the n - 1 rows, so a `gp(x, k =
   )` deletion holds a change of basis: the class of defect this round
   fixed for `s()` with `smooth_map` (review of 2026-11-13, 3434).
+  CLOSED in the round of 2026-11-30 (lane gp): influence() passes the fit's
+  gp() scales (gp_map_of()); deletion table equals the zero-weight refit on
+  the fit's scale exactly
 - **LOW: after `refit()`, the `marginaleffects_modeldata` of a
   `cbind(Ya, Yb, Yc)` response holds the old raw columns.** `refit()`
   writes the new response into the frame's matrix column (`Y.a` ...
@@ -6936,6 +7241,8 @@ Lane record: `dev/selimit2-findings.md`.
   seed 2, at `conditions = data.frame(g = l)`: level 10 Wald 3.391 3.143
   3.169 against boot 2.077 1.727 1.807; level 3 Wald 3.524 3.327 3.389
   against boot 2.078 1.812 1.942 (dev/reviews/2026-11-13-parity2-short.md).
+  CLOSED in the round of 2026-11-30 (lane smallsilent): each replicate redraws
+  the term and adds its prediction error; 3.334 3.195 3.157 at level 10.
 - **LOW. `conditional_effects()` of a fit refuses `sample_new_levels =
   "old_levels"` on the Wald band**, which could honor it by `fitted()`'s
   route: pick one seen level per call and evaluate at it.
@@ -7072,6 +7379,10 @@ Record: `dev/wcheck2-findings.md`.
   fit's theta, and the objective at the other theta with the fit's other
   values reads 6.19, 28 below (dev/gpfield-dbg2.R, dbg3.R). A start for
   the field cannot reach it; a joint start for sigma's coefficients could.
+  CLOSED in the round of 2026-11-30 (lane gp): the profile ladder of the
+  length scales at the optimum (gp_profile_relin()) moves sigma's
+  coefficients with it; 7 of 7 silent short rows of the 150-row gsigma grid
+  reached (dev/gp-findings.md, 6390)
 - **LOW. The Laplace check (`frmtmb_gp_laplace`) reads one response whose
   random effects all sit in the field's linear predictor**, with no
   residual term and at most 2000 distinct rows of the field's design.
@@ -7082,6 +7393,10 @@ Record: `dev/wcheck2-findings.md`.
   beta is inner and drawn). On the ML route that spread the field at a
   fitted position 1.38 where the noise is 0.2 before the replicate's own
   inner mode was taken; the REML route is not measured.
+  CLOSED in the round of 2026-11-30 (lane gp): measured wrong (profile 1.36,
+  REML 1.72 at a fitted position where ML reads 0.246, brms 0.242); the
+  field's mode is now taken at each replicate's own beta, its deviation given
+  beta (gp_field_draw_plan_inner())
 - **LOW. `frm_extra_cov_deriv()` refuses a Matern `gp()` term.** Matern
   5/2 has two mean-square derivatives and 3/2 one; their kernels'
   derivatives are not the Hermite polynomials the squared exponential
@@ -7168,6 +7483,7 @@ Record: `dev/predraw2-findings.md`.
   calls. The check itself adds 20 evaluations once per fit: 0.59 s and
   2.05 s on those fits, beside the side law's 3.73 s and 1.47 s
   (backlog 4924, still open).
+  CLOSED in the round of 2026-11-30 (lane drawlaw): the log-likelihood is evaluated once per fit, at a pool of 4000 proposals that grows with ndraws, and each call weights the prefix it reads; a later call evaluates nothing (33.7 s to 7.7 s on the item's GLMM, the rest simulation) (dev/drawlaw-findings.md section 3)
 - **LOW. The reweighted draws of a weakly identified mixture mostly
   have Pareto k above 0.7.** 40 of the 44 fired fits of three mixture
   designs (40 seeds each): the warning is the usual outcome there. A
