@@ -84,7 +84,9 @@ jobs:
           use-public-rspm: true
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::covr, any::xml2
+          # brms pinned 2026-12-02: 2.24.0 changed posterior_predict()'s
+          # arguments and the Cox bhaz() knots; unpin in the 2.24 parity round.
+          extra-packages: any::covr, any::xml2, brms@2.23.0
           needs: coverage
           # its own, so that no other workflow's library is restored here
           cache-version: coverage-core-1
@@ -184,7 +186,9 @@ jobs:
       # the core's dependencies, which installing core below needs
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::covr, any::xml2
+          # brms pinned 2026-12-02: 2.24.0 changed posterior_predict()'s
+          # arguments and the Cox bhaz() knots; unpin in the 2.24 parity round.
+          extra-packages: any::covr, any::xml2, brms@2.23.0
           needs: coverage
           cache-version: coverage-${{ matrix.pkg }}-1
       # frmtmb.eam suggests rtdists, which imports gsl, which links the

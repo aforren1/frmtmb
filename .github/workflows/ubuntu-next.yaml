@@ -46,7 +46,9 @@ jobs:
           use-public-rspm: true
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::rcmdcheck
+          # brms pinned 2026-12-02: 2.24.0 changed posterior_predict()'s
+          # arguments and the Cox bhaz() knots; unpin in the 2.24 parity round.
+          extra-packages: any::rcmdcheck, brms@2.23.0
           needs: check
       # which BLAS, LAPACK and compiler the check ran with, so that a
       # failure on one image can be reproduced with
@@ -124,11 +126,13 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         id: deps
         with:
+          # brms pinned 2026-12-02: 2.24.0 changed posterior_predict()'s
+          # arguments and the Cox bhaz() knots; unpin in the 2.24 parity round.
           extra-packages: |
             any::BH
             any::RcppEigen
             any::rstan
-            any::brms
+            brms@2.23.0
             any::testthat
             any::pkgload
             any::lme4

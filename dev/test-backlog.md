@@ -5152,6 +5152,23 @@ Record: `dev/round-20261130.md`.
   every fit that reaches the tiers, so the risk is small. Fix: test for a
   gp() block first, so that a fit without one never reaches them.
 
+### After the release
+
+- **HIGH. CI pins brms 2.23.0; match brms 2.24.0 and remove the pin**:
+  brms 2.24.0 (CRAN, 2026-12-01) turned 0.86.0's CI red in two
+  extensions. `test-draws-spellings.R:306` (frmtmb.sample):
+  `posterior_predict()` has a new argument `output` at position 12.
+  `test-cox-bhaz.R:340` (frmtmb.survival): Cox models place the
+  baseline-hazard knots at event times only, so the basis is off by up
+  to 1.06. Every workflow that installs brms installs `brms@2.23.0`
+  (search `.github/workflows/` for "brms pinned 2026-12-02"; user
+  decision of 2026-12-02). The pin hides every other 2.24.0 change from
+  CI: the ordinal log scale, truncation and censoring, com_poisson,
+  `gr(cov = )` with negative Cholesky entries, `refcat = NA` for
+  mixtures, the ordbeta family and gp(by = ) predictions (brms NEWS
+  2.24.0). Fix: the next round matches brms 2.24.0, then removes the
+  pin.
+
 ## Filed at the 0.85.0 release (2026-11-30)
 
 ### From lane cumse
