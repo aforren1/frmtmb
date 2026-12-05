@@ -1,3 +1,11 @@
+# frmtmb.latent (development version)
+
+* BREAKING: the standard error of a predicted mixing weight of
+  `mixture_mvn()` (`fitted(dpar = "theta<k>")`) takes the delta method
+  through every theta predictor, with their joint covariance, as
+  frmtmb's `mixture()` does. It took it through the predictor of
+  `theta<k>` alone, which is wrong from three components on.
+
 # frmtmb.latent 0.7.5
 
 Needs frmtmb 0.83.0: a test reads the escape from an `hmm()` state

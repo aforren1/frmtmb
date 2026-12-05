@@ -90,10 +90,12 @@ on the internal (log / Cholesky) scale, matching \verb{$pooled}. No model
 is refit: each imputation's objective is re-evaluated at the pooled
 vector, which costs one Laplace solve.
 
-\code{mice::D3()} instead fixes the pooled coefficients as an offset and
-re-estimates every remaining parameter, so it can differ by a few
-percent; \code{mitml::testModels(method = "D3")} uses the plug-in form
-implemented here. Note also that \code{df.residual()} counts the
+\code{mice::D3()} from mice 3.20.0, and \code{mitml::testModels(method = "D3")}, pool the residual variance of an \code{lm()} fit on the variance
+scale instead. On 200 rows and 6 imputations the statistic differed
+from theirs by 0.02 percent and the relative increase in variance by
+0.1 percent. For a poisson GLM, which has no such parameter, D3 here
+is \code{mice::D3()}'s from mice 3.20.0; mitml has no D3 for a GLM. Note
+also that \code{df.residual()} counts the
 dispersion parameter of a gaussian fit, which \code{lm()} does not, so
 \code{dfcom} is one smaller than mice's default; pass \code{dfcom} explicitly
 to reproduce mice exactly.

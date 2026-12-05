@@ -4884,6 +4884,77 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-12-03
+
+### From lane misc
+
+- MEDIUM. **`frmtmb_control(optimizer = "optim")` drops optim's own
+  options in silence.** `optimize_obj()` (`R/fit.R`) always runs
+  L-BFGS-B and passes only `maxit`, `factr`, `pgtol`, `trace` and
+  `REPORT`, so `method = "BFGS"`, `reltol`, `abstol`, `parscale`,
+  `ndeps` and `lmm` are ignored, and the fit says nothing. `reltol` and
+  `abstol` still turn `newton_polish()` off, which reads any named
+  tolerance as the caller's stopping rule. test-pooled-anova.R asked
+  for BFGS to `reltol = 1e-14` this way and got L-BFGS-B at
+  `factr = 1e7`, 2.3e-6 short in its coefficients
+  (`dev/misc-findings.md`, item 1). Fix: refuse an `optCtrl` name the
+  chosen built-in optimizer does not read, or pass `method` through.
+  CLOSED in the round of 2026-12-03 (lane misc, fix round 1): refused by
+  name (`optim_lbfgsb_ctrl()`, `R/fit.R`); test-optim-ctrl.R.
+- QUESTION. **Pooled D3 pools a gaussian sigma on the log scale; mice
+  3.20.0 and mitml pool sigma^2.** On 200 rows and 6 imputations the D3
+  statistic differs by 0.02 percent and the RIV by 0.1 percent from both
+  (`dev/misc-mice-d3.R`). Meng and Rubin (1992) leave the scale open;
+  the lane recommends keeping the log scale, which is defined for every
+  family's parameters (`dev/misc-findings.md`, item 1).
+  CLOSED in the round of 2026-12-03 (lane misc): the user kept the log scale;
+  ?anova.frmtmb_multiple states the difference.
+- QUESTION. **`mixture(refcat = NA)` (brms 2.24.0, #1450) is not
+  supported.** Without a reference category the likelihood is flat
+  along a common shift of every `theta<k>` predictor, which brms
+  identifies only through priors. Options and a recommendation are in
+  `dev/misc-findings.md`, item 4.
+  CLOSED in the round of 2026-12-03 (lane misc): added as brms writes it
+  (the user chose option A); test-mixture-refcat-na.R.
+- LOW. **The summary of a smooth at a zero sd prints a negative edf.**
+  `frm(bf(y ~ s(X, by = L, k = 5)))` with a numeric matrix `X` prints
+  "edf of the penalized part -0.38" where the sd is at the boundary
+  (`dev/misc-mrf-trace2.R`, `misc-out/mrf-trace2.txt`). An edf is
+  not negative.
+- LOW. **`predict()` on a `mixture(refcat = NA)` fit without a prior
+  draws at the estimates.** It warns "the covariance of the estimates
+  could not be recovered from the Hessian, so the draws are taken at
+  the estimates alone": the draws are of every parameter, and the theta
+  coefficients have no covariance along the flat direction
+  (`dev/misc-wse-predict.R`). The predicted weights themselves are
+  right: since fix round 1 of the round of 2026-12-03 (review finding
+  1), `fitted(dpar = "theta<k>")` takes the delta method through every
+  theta predictor, and on such a fit gives the reference-category fit's
+  standard error to 2.2e-5 relative, with no warning
+  (`dev/misc-wse-noprior.R`; before the fix it was NaN, or with a
+  prior 20 to 30 times too large). Fix: draw the identified directions
+  only (the reference-category parameterization).
+- LOW. **`AIC()` and `BIC()` of a `mixture(refcat = NA)` fit count the
+  unidentified theta coefficients**: one more parameter per shared
+  coefficient than the same model with a reference component, so AIC is
+  larger (2483.9 against 2479.9 on three components with
+  `theta<k> ~ x`, `dev/misc-refcat-probe3.R`). Documented in `?mixture`.
+- LOW. **Character `newdata` for the grouping factor of an `re` or `fs`
+  smooth stops in mgcv.** `s(g, bs = "re")` with `g = c("a", "b")` in
+  newdata: "'names' attribute [1] must be the same length as the vector
+  [0]"; `s(x, g, bs = "fs")`: "'names' attribute [2] ...", also with
+  `allow_new_levels = TRUE`. brms 2.24.0 builds `standata(newdata = )`
+  for the `re` case (`dev/reviews/misc-rv-smooth.R` section 6,
+  `misc-rv-out/brms224.txt`). Pre-existing. Fix: read a character
+  grouping variable as the fitted factor before
+  `smooth_newdata_check()`, keeping its new-level rule.
+- LOW. **Fixed mixing proportions fail with the wrong message.**
+  `bf(y ~ 1, theta1 = 0.3, theta2 = 0.7)` with `mixture(gaussian(),
+  gaussian())`, with or without `refcat = NA`, stops with "dpar(s) not
+  available ... theta2"; brms 2.24.0 builds both
+  (`dev/reviews/misc-rv-brms.R`, `misc-rv-out/brms224.txt`).
+  Pre-existing.
+
 ## Filed at the 0.86.0 release (2026-12-01)
 
 ### From lane smallsilent

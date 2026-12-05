@@ -300,6 +300,7 @@ mixture_mvn <- function(K, D, model = "VVV") {
       # the same softmax reporting scale mixture() gives its mixing
       # weights, for the same reason
       dpar_response = list(
+        softmax = TRUE,
         dpars = paste0("theta", seq_len(K - 1L)),
         value = function(dpars, dnm) {
           exp(log_pi(dpars)[[as.integer(sub("^theta", "", dnm))]])

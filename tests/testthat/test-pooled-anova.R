@@ -4,8 +4,8 @@
 # covariance coincide with the reference fit's: a poisson GLM has no
 # dispersion parameter, so ML beta-hat, the inverse-information vcov and
 # df.residual all match glm() exactly. D3 is checked against the
-# Meng-Rubin formula written out by hand, because mice::D3() re-estimates
-# the nuisance parameters instead of plugging the pooled ones in.
+# Meng-Rubin formula written out by hand, because mice::D3() and mitml
+# pool a gaussian sigma^2 where frmtmb pools log sigma.
 
 # Deterministic MAR imputations of a single predictor: draw the missing
 # values from the observed marginal. Good enough to give the pooling
@@ -28,7 +28,7 @@ make_imps <- function(d, var, m, seed) {
   })
 }
 
-test_that("D1 and D2 match mice on a poisson GLM", {
+test_that("D1, D2 and D3 match mice on a poisson GLM", {
   skip_if_not_installed("mice")
   # mice 3.20.0 moved mitml to Suggests, but D1() and D2() still call it
   skip_if_not_installed("mitml")
@@ -39,16 +39,27 @@ test_that("D1 and D2 match mice on a poisson GLM", {
   dp$x[runif(n) < 0.2] <- NA
   imp <- mice::mice(dp, m = 8, seed = 3, printFlag = FALSE)
   cmp <- mice::complete(imp, "all")
-  # nlminb stops ~4e-06 from the IRLS optimum here, which is the whole
-  # residual disagreement below; BFGS to reltol 1e-14 removes it and
-  # leaves the pooling algebra as the only thing under test
-  ctl <- frmtmb_control(optimizer = "optim",
-                        optCtrl = list(method = "BFGS", maxit = 1000,
-                                       reltol = 1e-14))
+  # Both sides run to their optimum, so that the pooling algebra is the
+  # only thing under test. nlminb and L-BFGS-B stop with coefficients up
+  # to 1e-5 from it, and the RIV, a variance of the coefficients across
+  # imputations, turns that into 2e-5 in D1. optim()'s BFGS, passed as
+  # an optimizer function, gets to 1e-6.
+  # glm() at its default epsilon returns the covariance at the iterate
+  # before its last, 3e-5 from the one at its optimum.
+  bfgs <- function(par, fn, gr, lower, upper, control) {
+    r <- stats::optim(par, fn, gr, method = "BFGS",
+                      control = list(reltol = 1e-15, maxit = 1000))
+    list(par = r$par, objective = r$value, convergence = r$convergence,
+         message = "")
+  }
+  ctl <- frmtmb_control(optimizer = bfgs)
   m1 <- frm_multiple(bf(y ~ x + z) + poisson(), data = cmp, control = ctl)
   m0 <- frm_multiple(bf(y ~ x) + poisson(), data = cmp, control = ctl)
-  g1 <- with(imp, glm(y ~ x + z, family = poisson))
-  g0 <- with(imp, glm(y ~ x, family = poisson))
+  # spelled out in the call, which mice::D3() evaluates again elsewhere
+  g1 <- with(imp, glm(y ~ x + z, family = poisson,
+                      control = glm.control(epsilon = 1e-14, maxit = 100)))
+  g0 <- with(imp, glm(y ~ x, family = poisson,
+                      control = glm.control(epsilon = 1e-14, maxit = 100)))
 
   # no dispersion parameter, so mice's dfcom convention is ours too
   expect_equal(df.residual(m1$fits[[1]]),
@@ -67,6 +78,14 @@ test_that("D1 and D2 match mice on a poisson GLM", {
   # intercept, so the constraint set is the slopes
   expect_rel_equal(anova(m1, constraint = c("x", "z"), method = "D1"),
                    as.numeric(mice::D1(g1)$result), tol = 1e-5)
+  # a poisson GLM has no nuisance parameter, so the pooled point is the
+  # pooled coefficients alone, in mice as here. mice 3.19.0 evaluated
+  # the deviance elsewhere: its mean deviance difference was 16.124
+  # where the one at the pooled coefficients is 16.119, and its RIV 14
+  # percent below the formula's
+  skip_if_not_installed("mice", minimum_version = "3.20.0")
+  expect_rel_equal(anova(m1, m0, method = "D3"),
+                   as.numeric(mice::D3(g1, g0)$result), tol = 1e-5)
 })
 
 test_that("D3 reproduces the Meng-Rubin formula written out by hand", {

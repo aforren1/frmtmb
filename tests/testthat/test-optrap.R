@@ -238,17 +238,18 @@ test_that("a Newton step needs a positive definite Hessian", {
 })
 
 test_that("a caller's optimizer tolerance leaves the fit where it stopped", {
-  # optim's own names count as nlminb's do (the review of lane optrap,
-  # r4); the design is the one newton_polish() steps on in the natural
-  # coordinates, which the optimizer no longer stops short in by default
-  # (opt_basis())
+  # L-BFGS-B's own tolerances count as nlminb's do (the review of lane
+  # optrap, r4; optim's reltol is refused since the round of
+  # 2026-12-03); the design is the one newton_polish() steps on in the
+  # natural coordinates, which the optimizer no longer stops short in by
+  # default (opt_basis())
   withr::local_options(frmtmb.opt_basis = FALSE)
   set.seed(6001)
   d <- data.frame(x = runif(200, 1, 2))
   d$y <- sin(3 * d$x) + rnorm(200, 0, 0.2)
   for (j in 1:6) d[[paste0("x", j)]] <- d$x^j
   fo <- y ~ x1 + x2 + x3 + x4 + x5 + x6
-  for (ctl in list(list(reltol = 1e-8), list(factr = 1e7))) {
+  for (ctl in list(list(pgtol = 1e-8), list(factr = 1e7))) {
     f <- suppressWarnings(frm(fo, data = d, control = frmtmb_control(
       optimizer = "optim", optCtrl = ctl)))
     expect_null(f$opt$polish)

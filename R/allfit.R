@@ -128,6 +128,14 @@ frm_allfit <- function(fit, optimizers = NULL, start_from_mle = TRUE, ...) {
         !identical(ctl$optimizer, "optim")) {
       ctl$optCtrl <- list()
     }
+    # the fit's nlminb tolerances are not L-BFGS-B's, which refuses them
+    # by name (optim_lbfgsb_ctrl())
+    if (identical(ctl$optimizer, "optim")) {
+      ctl$optCtrl <- ctl$optCtrl[names(ctl$optCtrl) %in%
+                                   c("maxit", "factr", "pgtol", "trace",
+                                     "REPORT", "lmm", "parscale", "fnscale",
+                                     "ndeps", "iter.max", "eval.max")]
+    }
     t0 <- proc.time()[3]
     r <- tryCatch(
       suppressWarnings(fit_assembled(

@@ -2214,6 +2214,11 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
 #' `get_response()` reads, keeps the matrix. `NULL` for any other fit,
 #' which carries nothing.
 #'
+#' A factor matrix, such as the nodes of `s(node, by = weight, bs =
+#' "mrf")`, is split into factor columns first: [data.frame()] reads it
+#' as one long factor and drops its `dim`, so the fit of that model
+#' stopped here with "invalid 'row.names' length".
+#'
 #' @noRd
 me_modeldata <- function(frame) {
   mf <- frame[["data_frame"]]
@@ -2221,7 +2226,17 @@ me_modeldata <- function(frame) {
   wide <- vapply(mf, function(v) length(dim(v)) == 2L && ncol(v) > 1L, NA)
   if (!any(wide)) return(NULL)
   d <- fit_refit_data(list(frame = frame)) %||% mf
-  out <- do.call(data.frame, c(unclass(d), check.names = FALSE,
+  cols <- lapply(unclass(d), function(v) {
+    if (!is.factor(v) || length(dim(v)) != 2L) return(v)
+    codes <- matrix(unclass(v), nrow(v))
+    out <- lapply(seq_len(ncol(codes)), function(j) {
+      factor(levels(v)[codes[, j]], levels = levels(v),
+             ordered = is.ordered(v))
+    })
+    names(out) <- colnames(v) %||% seq_len(ncol(codes))
+    as.data.frame(out, check.names = FALSE)
+  })
+  out <- do.call(data.frame, c(cols, check.names = FALSE,
                                stringsAsFactors = FALSE))
   rownames(out) <- rownames(d)
   out
@@ -3122,7 +3137,13 @@ sdr_of <- function(fit) {
 #'   frm(..., control = frmtmb_control(optimizer = nlopt))
 #'   ```
 #' @param optCtrl Control list passed to the built-in optimizers
-#'   ([stats::nlminb()] / [stats::optim()]).
+#'   ([stats::nlminb()] / [stats::optim()]). `optimizer = "optim"` runs
+#'   the `"L-BFGS-B"` method, and passes `maxit`, `factr`, `pgtol`,
+#'   `trace`, `REPORT`, `lmm`, `parscale`, `fnscale` and `ndeps`. It
+#'   reads nlminb's `iter.max` as `maxit` when `maxit` is not given, and
+#'   it does not read `eval.max`. It refuses every other name, such as
+#'   `method` or `reltol`. For another [stats::optim()] method, pass a
+#'   function as `optimizer`.
 #' @param restarts Number of times to restart the optimizer from the
 #'   current optimum while the gradient remains above `grad_tol`.
 #' @param grad_tol How close to its optimum a fit has to stop. Read
@@ -3703,6 +3724,8 @@ frmtmb_control <- function(optimizer = "nlminb",
              "optCtrl = list(iter.max = 1000), not ", arg_desc(optCtrl),
              call. = FALSE)
   }
+  # refused here as at the fit, before any work
+  if (identical(optimizer, "optim")) optim_lbfgsb_ctrl(optCtrl)
   # verbose stays NULL when unset, which is how frm(verbose =) knows an
   # explicit control value must win over its own shortcut
   list(optimizer = optimizer, optCtrl = optCtrl, restarts = restarts,
@@ -3931,6 +3954,32 @@ nlminb_best_par <- function(res, fnw) {
   res
 }
 
+#' The control list `optimizer = "optim"` hands to L-BFGS-B: every name
+#' L-BFGS-B reads, `iter.max` (the default `optCtrl`'s nlminb name) as
+#' `maxit` when `maxit` is not given, and `eval.max` read by nobody.
+#' Any other name is refused by name. Through the round of 2026-12-03
+#' every name but five was dropped in silence, so `method = "BFGS"` and
+#' `reltol = 1e-14` gave the default L-BFGS-B fit bit for bit, with no
+#' word (review of that round, finding 2).
+#'
+#' @noRd
+optim_lbfgsb_ctrl <- function(control) {
+  reads <- c("maxit", "factr", "pgtol", "trace", "REPORT", "lmm",
+             "parscale", "fnscale", "ndeps")
+  nm <- names(control) %||% character(0)
+  bad <- setdiff(nm, c(reads, "iter.max", "eval.max"))
+  if (length(bad)) {
+    frm_stop("optimizer = \"optim\" runs optim()'s L-BFGS-B, which does ",
+             "not read optCtrl ", paste0("`", bad, "`", collapse = ", "),
+             ". It reads ", paste0("`", reads, "`", collapse = ", "),
+             ". For another optim() method, pass a function as ",
+             "`optimizer` (see ?frmtmb_control)", call. = FALSE)
+  }
+  ctl <- control[intersect(nm, reads)]
+  ctl$maxit <- ctl$maxit %||% control[["iter.max"]] %||% 1000
+  ctl
+}
+
 #' One optimizer invocation, normalized to nlminb's result shape.
 #' par_units (autoscale) carries per-parameter magnitudes into nlminb's
 #' scaling hook; the custom-optimizer contract is unchanged.
@@ -3964,11 +4013,7 @@ run_optimizer <- function(optimizer, par, fn, gr, lower, upper, control,
       res
     },
     optim = {
-      ctl <- control[names(control) %in%
-                       c("maxit", "factr", "pgtol", "trace", "REPORT")]
-      if (is.null(ctl$maxit)) ctl$maxit <- 1000
-      # L-BFGS-B ignores parscale (see ?optim); par_units still govern
-      # the gradient-based convergence checks
+      ctl <- optim_lbfgsb_ctrl(control)
       r <- stats::optim(par, fn, gr, method = "L-BFGS-B",
                         lower = lower, upper = upper, control = ctl)
       list(par = r$par, objective = r$value,
@@ -5715,10 +5760,12 @@ obj_state_at <- function(obj, par) {
 #' only for up to 100 parameters, where the Hessian costs at most 100
 #' gradient sweeps.
 #' A fit whose `optCtrl` sets one of the optimizer's tolerances (nlminb's
-#' `rel.tol`, `x.tol`, `abs.tol`, `xf.tol`; optim's `reltol`, `abstol`,
-#' and L-BFGS-B's `factr`, `pgtol`), or whose optimizer is a function of
-#' the caller's, is left where it stopped: that caller chose the stopping
-#' rule.
+#' `rel.tol`, `x.tol`, `abs.tol`, `xf.tol`; L-BFGS-B's `factr`, `pgtol`),
+#' or whose optimizer is a function of the caller's, is left where it
+#' stopped: that caller chose the stopping rule. optim's `reltol` and
+#' `abstol` are not among them: `optimizer = "optim"` refuses them
+#' (optim_lbfgsb_ctrl()), and nlminb ignores them with a warning, so
+#' under neither do they choose where the fit stops.
 #'
 #' A step needs a Cholesky factor of the Hessian in natural units, so it
 #' only goes where the quadratic model has a minimum. Without the check a
@@ -5762,8 +5809,7 @@ newton_polish <- function(obj, opt, bounds, par_units = NULL,
                           control = NULL, ill = FALSE, frame = NULL) {
   p <- opt$par
   np <- length(p)
-  tols <- c("rel.tol", "x.tol", "abs.tol", "xf.tol", "reltol",
-            "abstol", "factr", "pgtol")
+  tols <- c("rel.tol", "x.tol", "abs.tol", "xf.tol", "factr", "pgtol")
   re <- length(obj$env$random) > 0L
   # a stop nlminb did not call converged is stepped from only in the
   # design's coordinates (below): y ~ x with x on [1e5, 1e5 + 1] stopped

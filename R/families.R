@@ -6151,12 +6151,8 @@ mixture_mu_start <- function(y, aterms, p, bounded) {
 #' predictors, so `frm_linpred(type = "response", dpar = "theta1")` is a
 #' probability while `type = "link"` stays the predictor the density
 #' works on. Under `se.fit = TRUE` that probability's standard error is
-#' the delta method through its OWN predictor, `p (1 - p)` times the
-#' predictor's standard error. For two components that is exact. For
-#' three or more the softmax also moves with the other components'
-#' predictors, and those terms are dropped, so the standard error is
-#' CONSERVATIVE: measured 5.5% to 26.1% wider than the joint delta
-#' method on a three-component fit, never narrower.
+#' the delta method through every theta predictor, `d p_k / d theta_j =
+#' p_k (delta_kj - p_j)`, with their joint covariance.
 #'
 #' The likelihood is a parameter-branch-free logsumexp, so Laplace
 #' machinery is untouched; the usual finite-mixture ML caveats apply
@@ -6267,6 +6263,42 @@ mixture_mu_start <- function(y, aterms, p, bounded) {
 #' mclust), is `mixture_mvn()` in the extension package frmtmb.latent:
 #' run `library(frmtmb.latent)` first.
 #'
+#' @section Mixing weights without a reference component:
+#' By default, a formula for the mixing weights is written for all of
+#' `theta1` ... `thetaK` except one. The component without a formula is
+#' the reference: its linear predictor is 0. With `refcat = NA`, as in
+#' brms 2.24.0, you write a formula for every `theta<k>`, and no
+#' component is the reference. The weight of component `k` is then
+#' `exp(theta<k>) / sum(exp(theta<j>))`.
+#'
+#' This model has a flat direction. If you add the same value to every
+#' `theta<k>`, the weights do not change, and the likelihood does not
+#' change. Thus the data do not identify the coefficients that all
+#' `theta<k>` formulas share: with `theta1 ~ x` and `theta2 ~ x`, the
+#' two intercepts can move up together, and so can the two slopes of
+#' `x`. The fit stops at one point on this flat direction. The
+#' standard-error check names the flat parameters and gives a warning.
+#' The log-likelihood, the mixing weights and the fitted values are
+#' identified, so you can use them. The theta coefficients are not
+#' identified, so do not interpret them. Their standard errors are
+#' `NaN`. A predicted weight (`fitted(dpar = "theta<k>")`) has a
+#' standard error, the same as in the fit with a reference component,
+#' because it does not move along the flat direction. `predict()` takes
+#' its draws at the estimates and gives a warning, because it draws all
+#' the parameters. brms recommends informative priors on the theta
+#' parameters for this model. A prior with a density on the shared
+#' coefficients of
+#' one or more `theta<k>` (`frm(prior = )`) removes the flat direction
+#' from the fit. `frm_sample()` (frmtmb.sample) on a `refcat = NA` fit
+#' samples an improper posterior unless each coefficient that the theta
+#' formulas share has a proper prior in one or more `theta<k>`: brms's
+#' default priors, which it uses, are proper on the theta intercepts but
+#' flat on the slopes. `logLik()` counts
+#' every theta coefficient in its
+#' degrees of freedom, so `AIC()` and `BIC()` are larger than for the
+#' same model with a reference component. If no theta has a formula,
+#' `refcat = NA` has no effect, as in brms.
+#'
 #' @param ... Two or more component families.
 #' @param groups Optional one-sided formula naming the latent-class
 #'   grouping factor.
@@ -6276,6 +6308,11 @@ mixture_mu_start <- function(y, aterms, p, bounded) {
 #'   other value is refused as invalid, in brms's words. With ordinal
 #'   components, `"mu"` or `TRUE` gives the components one shared
 #'   threshold vector, as in brms (see "Ordinal components").
+#' @param refcat brms's argument. `NULL` (the default) makes one
+#'   component the reference for the mixing weights. `NA` uses no
+#'   reference component, and every `theta<k>` then needs a formula (see
+#'   "Mixing weights without a reference component"). Any other value is
+#'   refused, in brms's words.
 #' @return A `frmtmb_family`.
 #' @examples
 #' # two well-separated gaussian components
@@ -6314,7 +6351,7 @@ mixture_mu_start <- function(y, aterms, p, bounded) {
 #' head(mixture_probs(fg))   # one row per group, not per observation
 #' }
 #' @export
-mixture <- function(..., groups = NULL, order = NULL) {
+mixture <- function(..., groups = NULL, order = NULL, refcat = NULL) {
   named <- ...names()
   named <- named[!is.na(named) & nzchar(named)]
   if (length(named)) {
@@ -6322,10 +6359,16 @@ mixture <- function(..., groups = NULL, order = NULL) {
     # read as a component it came back as "not a supported family"
     frm_stop("mixture() has no argument ", paste0("`", named, "`",
                                                     collapse = ", "),
-             ". It takes the component families, unnamed, `groups` and ",
-             "`order`. brms's `nmix` is not supported: repeat a ",
-             "component to use it twice", call. = FALSE)
+             ". It takes the component families, unnamed, `groups`, ",
+             "`order` and `refcat`. brms's `nmix` is not supported: ",
+             "repeat a component to use it twice", call. = FALSE)
   }
+  # brms's rule and words: a mixture has no named reference to choose
+  if (!is.null(refcat) && !(length(refcat) == 1L && is.na(refcat))) {
+    frm_stop("For mixture models, 'refcat' can only be NULL or NA.",
+             call. = FALSE)
+  }
+  refcat_na <- !is.null(refcat)
   comps <- lapply(list(...), as_frmtmb_family)
   K <- length(comps)
   if (K < 2L) {
@@ -6337,7 +6380,7 @@ mixture <- function(..., groups = NULL, order = NULL) {
     identical(cp[["type"]], "ordinal")
   }, NA))
   order <- mixture_check_order(order, ordinal)
-  if (ordinal) return(mixture_ordinal(comps, groups, order))
+  if (ordinal) return(mixture_ordinal(comps, groups, order, refcat_na))
   for (cp in comps) {
     if (!is.null(cp$extra_pars) || isTRUE(cp$drop_intercept)) {
       frm_stop("mixture() does not support component family '", cp$family,
@@ -6347,7 +6390,7 @@ mixture <- function(..., groups = NULL, order = NULL) {
       frm_stop("mixture() components need a 'mu' parameter", call. = FALSE)
     }
   }
-  mixture_build(comps, groups, ref = K)
+  mixture_build(comps, groups, ref = K, refcat_na = refcat_na)
 }
 
 #' brms's `mixture(order = )`, validated as brms validates it, and
@@ -6405,6 +6448,11 @@ mixture_check_order <- function(order, ordinal = FALSE) {
 #' is returned unchanged, against its last component, where brms's
 #' simplex `theta1 ... thetaK` is read off it (`brms_coef_table()`).
 #'
+#' Under `mixture(refcat = NA)` brms 2.24.0 needs a formula for every
+#' theta and holds none at 0, so the family is rebuilt with no
+#' reference (`ref = NA`); with no theta written, `refcat` does nothing,
+#' as in brms.
+#'
 #' @noRd
 mixture_theta_reference <- function(fam, written) {
   rebuild <- fam[["mix_rebuild"]]
@@ -6415,6 +6463,17 @@ mixture_theta_reference <- function(fam, written) {
   ids <- unique(as.integer(sub("^theta", "", th)))
   # a theta past K is not this family's, and the dpar check names it
   if (any(ids < 1L | ids > K)) return(fam)
+  if (isTRUE(fam[["mix"]][["refcat_na"]])) {
+    if (length(ids) != K) {
+      frm_stop("When 'refcat = NA', all mixing proportions must be ",
+               "predicted: a mixture of ", K, " components under ",
+               "refcat = NA takes a formula for each of theta1 ... theta",
+               K, ", as in brms. This formula has ",
+               paste(sort(th), collapse = ", "), call. = FALSE)
+    }
+    if (is.na(fam[["mix"]][["ref"]])) return(fam)
+    return(rebuild(NA_integer_))
+  }
   if (length(ids) != K - 1L) {
     frm_stop("Can only predict all but one mixing proportion: a mixture of ",
              K, " components takes a formula for ", K - 1L, " of theta1 ",
@@ -6436,8 +6495,11 @@ mixture_theta_reference <- function(fam, written) {
 #' brms's rule (`mixture_theta_reference()`), and the family is rebuilt
 #' through `mix_rebuild` with the same components.
 #'
+#' `ref = NA` is brms 2.24.0's `refcat = NA`: every component has a
+#' `theta<k>` and none is held at 0 (`refcat_na`, which a rebuild keeps).
+#'
 #' @noRd
-mixture_build <- function(comps, groups, ref) {
+mixture_build <- function(comps, groups, ref, refcat_na = FALSE) {
   K <- length(comps)
   dpars <- character(0)
   links <- list()
@@ -6448,7 +6510,7 @@ mixture_build <- function(comps, groups, ref) {
       links[[nm]] <- comps[[k]]$links[[dp]]
     }
   }
-  theta_ids <- setdiff(seq_len(K), ref)
+  theta_ids <- if (is.na(ref)) seq_len(K) else setdiff(seq_len(K), ref)
   for (k in theta_ids) {
     nm <- paste0("theta", k)
     dpars <- c(dpars, nm)
@@ -6466,7 +6528,7 @@ mixture_build <- function(comps, groups, ref) {
   log_pi <- function(dpars_all) {
     Ts <- vector("list", K)
     for (k in theta_ids) Ts[[k]] <- dpars_all[[paste0("theta", k)]]
-    Ts[[ref]] <- 0 * dpars_all$mu1
+    if (!is.na(ref)) Ts[[ref]] <- 0 * dpars_all$mu1
     lse <- Ts[[1L]]
     for (k in seq.int(2L, K)) lse <- RTMB::logspace_add(lse, Ts[[k]])
     lapply(Ts, function(t_) t_ - lse)
@@ -6594,6 +6656,9 @@ mixture_build <- function(comps, groups, ref) {
       # every consumer that feeds dpar values to lpdf(), sim() or
       # mean_fn() reads them through dpars_natural().
       dpar_response = list(
+        # a softmax over every theta: frm_linpred() takes the delta
+        # method through all of them (softmax_dpar_se())
+        softmax = TRUE,
         dpars = paste0("theta", theta_ids),
         value = function(dpars, dnm) {
           exp(log_pi(dpars)[[as.integer(sub("^theta", "", dnm))]])
@@ -6663,11 +6728,15 @@ mixture_build <- function(comps, groups, ref) {
       sk(dpars_k, aterms, n)
     },
     log_pi = log_pi,
-    ref = ref
+    ref = ref,
+    refcat_na = refcat_na
   )
+  if (refcat_na) fam[["refcat"]] <- NA
   # the same components against another reference, for a formula that
   # leaves a different theta unwritten (mixture_theta_reference())
-  fam[["mix_rebuild"]] <- function(r) mixture_build(comps, groups, r)
+  fam[["mix_rebuild"]] <- function(r) {
+    mixture_build(comps, groups, r, refcat_na)
+  }
   if (is.null(groups)) {
     # A rowwise mixture still refuses the two fitting options that
     # expand about a single inner mode, and that refusal is a property
@@ -6704,7 +6773,7 @@ mixture_build <- function(comps, groups, ref) {
 #' held at 1 unless modeled.
 #'
 #' @noRd
-mixture_ordinal <- function(comps, groups, order) {
+mixture_ordinal <- function(comps, groups, order, refcat_na = FALSE) {
   if (!is.null(groups)) {
     frm_stop("mixture(groups = ) does not take ordinal components: a ",
              "latent-class ordinal mixture is not implemented. brms has ",
@@ -6732,7 +6801,8 @@ mixture_ordinal <- function(comps, groups, order) {
                "thresholds of its own", call. = FALSE)
     }
   }
-  mixture_build_ordinal(comps, ref = length(comps), order = order)
+  mixture_build_ordinal(comps, ref = length(comps), order = order,
+                        refcat_na = refcat_na)
 }
 
 #' An ordinal mixture family: brms's `mixture()` of `cumulative()`,
@@ -6760,7 +6830,7 @@ mixture_ordinal <- function(comps, groups, order) {
 #'
 #' @noRd
 mixture_build_ordinal <- function(comps, ref, order, y = NULL,
-                                  aterms = NULL) {
+                                  aterms = NULL, refcat_na = FALSE) {
   K <- length(comps)
   shared <- identical(order, "mu")
   final <- !is.null(y)
@@ -6783,7 +6853,7 @@ mixture_build_ordinal <- function(comps, ref, order, y = NULL,
     hd <- cf[[k]][["hidden_fixed_dpars"]] %||% character(0)
     if (length(hd)) hidden <- c(hidden, paste0(hd, k))
   }
-  theta_ids <- setdiff(seq_len(K), ref)
+  theta_ids <- if (is.na(ref)) seq_len(K) else setdiff(seq_len(K), ref)
   for (k in theta_ids) {
     nm <- paste0("theta", k)
     dpars <- c(dpars, nm)
@@ -6808,7 +6878,7 @@ mixture_build_ordinal <- function(comps, ref, order, y = NULL,
   log_pi <- function(dpars_all) {
     Ts <- vector("list", K)
     for (k in theta_ids) Ts[[k]] <- dpars_all[[paste0("theta", k)]]
-    Ts[[ref]] <- 0 * dpars_all[["mu1"]]
+    if (!is.na(ref)) Ts[[ref]] <- 0 * dpars_all[["mu1"]]
     lse <- Ts[[1L]]
     for (k in seq.int(2L, K)) lse <- RTMB::logspace_add(lse, Ts[[k]])
     lapply(Ts, function(t_) t_ - lse)
@@ -6909,7 +6979,8 @@ mixture_build_ordinal <- function(comps, ref, order, y = NULL,
                                    use.names = FALSE)),
     exclusive_aterms = mixture_exclusive_aterms(cf),
     family_finalize = function(fam, y, aterms) {
-      mixture_build_ordinal(comps, fam[["mix"]][["ref"]], order, y, aterms)
+      mixture_build_ordinal(comps, fam[["mix"]][["ref"]], order, y, aterms,
+                            refcat_na)
     },
     dpars = dpars,
     links = links,
@@ -6931,6 +7002,9 @@ mixture_build_ordinal <- function(comps, ref, order, y = NULL,
         }
       },
       dpar_response = list(
+        # a softmax over every theta: frm_linpred() takes the delta
+        # method through all of them (softmax_dpar_se())
+        softmax = TRUE,
         dpars = paste0("theta", theta_ids),
         value = function(dpars, dnm) {
           exp(log_pi(dpars)[[as.integer(sub("^theta", "", dnm))]])
@@ -6988,11 +7062,15 @@ mixture_build_ordinal <- function(comps, ref, order, y = NULL,
     comp_dpars = comp_dpars,
     log_pi = log_pi,
     ref = ref,
+    refcat_na = refcat_na,
     ord = list(K = K, shared = shared, order = order,
                tau_names = tau_names, comps = cf, views = views,
                ordered_sh = ordered_sh, type_sh = type_sh, final = final)
   )
-  fam[["mix_rebuild"]] <- function(r) mixture_build_ordinal(comps, r, order)
+  if (refcat_na) fam[["refcat"]] <- NA
+  fam[["mix_rebuild"]] <- function(r) {
+    mixture_build_ordinal(comps, r, order, refcat_na = refcat_na)
+  }
   fam[["structure"]] <- frmtmb_structure(
     latent_probs = function(fit, block) mixture_posterior(fit),
     supports = structure_supports_all(reml = FALSE, profile = FALSE),

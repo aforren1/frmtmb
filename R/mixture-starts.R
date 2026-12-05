@@ -620,6 +620,8 @@ mixture_ord_swap_starts <- function(fit, resp) {
   nm <- outer_par_map(fit)$names
   if (length(nm) != length(p) || K < 2L) return(list())
   ref <- fam[["mix"]][["ref"]] %||% K
+  # refcat = NA: every component has its weight coefficients
+  is_ref <- function(k) !is.na(ref) && k == ref
   dps <- unique(sub("[0-9]+$", "",
                     setdiff(fam[["dpars"]], paste0("theta", seq_len(K)))))
   # per component: its parameters by dpar and suffix, its blocks and its
@@ -658,7 +660,7 @@ mixture_ord_swap_starts <- function(fit, resp) {
   thpos <- which(names(p) == "theta")
   # the weights' coefficients per component, none for the reference
   wt <- lapply(seq_len(K), function(k) {
-    if (k == ref) integer(0) else grep(paste0("^theta", k, "_"), nm)
+    if (is_ref(k)) integer(0) else grep(paste0("^theta", k, "_"), nm)
   })
   wkey <- lapply(setdiff(seq_len(K), ref), function(k) {
     sub("^theta[0-9]+_", "", nm[wt[[k]]])
@@ -666,7 +668,7 @@ mixture_ord_swap_starts <- function(fit, resp) {
   same_w <- length(wkey) && all(vapply(wkey, identical, NA, wkey[[1L]])) &&
     length(wkey[[1L]]) > 0L
   eta <- function(k) {
-    if (k == ref) rep(0, length(wkey[[1L]])) else p[wt[[k]]]
+    if (is_ref(k)) rep(0, length(wkey[[1L]])) else p[wt[[k]]]
   }
   # the random-effect modes, moved block for block with their sds, as the
   # inner problem's start (mixture_swap_inner()); only where the random
@@ -693,7 +695,7 @@ mixture_ord_swap_starts <- function(fit, resp) {
     # the weights: each coefficient of eta_k, against the reference
     if (same_w) {
       for (k in setdiff(seq_len(K), ref)) {
-        s[wt[[k]]] <- eta(sg[k]) - eta(sg[ref])
+        s[wt[[k]]] <- eta(sg[k]) - if (is.na(ref)) 0 else eta(sg[ref])
       }
     }
     out[[length(out) + 1L]] <- list(

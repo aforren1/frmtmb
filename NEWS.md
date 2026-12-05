@@ -1,3 +1,71 @@
+# frmtmb (development version)
+
+## Families
+
+* `mixture()` takes `refcat = NA`, as brms 2.24.0 does (brms #1450).
+  Then every `theta<k>` has a formula, and no component is the
+  reference: the weights are the softmax of all K predictors.
+  `refcat` takes only `NULL` or `NA`, and `refcat = NA` with a formula
+  for only some of the thetas is refused, in brms's words. The
+  parameters have brms's names (`theta1_Intercept`, `theta1_x`, ...).
+  The likelihood does not change when the same value is added to every
+  `theta<k>`, so the coefficients that the theta formulas share are not
+  identified. The fit stops at one point on this flat direction, and
+  the standard-error check names those parameters in a warning. The
+  log-likelihood, the mixing weights and the fitted values are those of
+  the same model with a reference component. A prior with a density on
+  the shared coefficients of one or more `theta<k>` removes the flat
+  direction. `?mixture` describes this.
+
+## Smooths
+
+* An `mrf` smooth over a factor matrix, `s(node, by = weight, bs =
+  "mrf")`, fits. `frm()` stopped in its last step with "invalid
+  'row.names' length".
+* BREAKING: `predict()` and `fitted()` with `newdata` read each factor
+  variable of a smooth by label against the fitted levels, as brms
+  2.24.0 does (brms #1935). A factor matrix keeps its matrix structure,
+  a character vector or matrix of a factor `by` variable or of an `mrf`
+  term is read as the factor, and a level that `newdata` uses and the
+  fit did not see is refused by name, with the term as written. A new
+  level of a factor `by` variable (`s(x, by = f)`) was predicted in
+  silence with no smooth contribution. Characters, and new levels of an
+  `mrf` term, stopped with an error from mgcv. A level that is only
+  among a factor's levels is not refused. The grouping factor of an
+  `fs` or `re` smooth is not changed: characters there still stop with
+  an error from mgcv, and new levels keep their own rule
+  (`allow_new_levels`).
+
+## Mixing weights
+
+* BREAKING: the standard error of a predicted mixing weight
+  (`fitted(dpar = "theta<k>")` and the other outputs of a `theta<k>` on
+  the response scale) takes the delta method through every theta
+  predictor, with their joint covariance. It took it through the
+  predictor of `theta<k>` alone, which is right only for two
+  components with a reference component. With three components it was
+  4 to 53 percent off in the cases measured. Under `mixture(refcat =
+  NA)` with a prior on the theta coefficients it was about 20 to 30
+  times too large, and could be above 1. `mixture_mvn()` in
+  frmtmb.latent uses the same rule.
+
+## Fitting
+
+* BREAKING: `frmtmb_control(optimizer = "optim")` refuses, by name, an
+  `optCtrl` entry that its `"L-BFGS-B"` method does not read, such as
+  `method` or `reltol`. These were dropped in silence, so `method =
+  "BFGS"` gave the default fit. It passes `lmm`, `parscale`, `fnscale`
+  and `ndeps` too, and it reads nlminb's `iter.max` (in the default
+  `optCtrl`) as `maxit`. For another `optim()` method, pass a function
+  as `optimizer`.
+
+## Model comparison
+
+* `?anova.frmtmb_multiple` states how D3 pools a gaussian residual
+  variance: on the log scale of sigma, where `mice::D3()` (from mice
+  3.20.0) and `mitml::testModels()` pool sigma^2. A model without such
+  a parameter, such as a poisson GLM, gives mice's D3.
+
 # frmtmb 0.86.0
 
 ## Families
