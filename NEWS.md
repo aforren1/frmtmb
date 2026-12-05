@@ -1,3 +1,52 @@
+# frmtmb (development version)
+
+## Ordinal and categorical families
+
+* The densities of `cumulative()`, `sratio()`, `cratio()`, `acat()` and
+  `hurdle_cumulative()` are finite, with a finite gradient, wherever a
+  category's log probability is a double (#1962, #1192). This is true
+  with or without `thres(gr = )`, as in brms 2.24.0, with three
+  exceptions below. Before, a `cauchit` category was `-Inf` once the
+  linear predictor was about 1e8 beyond a threshold. Under `cloglog`, a
+  row about 710 below the first threshold was `NaN` in `log_lik()` of
+  draws, and its gradient was `NaN` on the fitted objective, where its
+  log probability is 0; the other links did the same near 1e16. Each
+  category is now formed on its own rows, rather than masked by a 0 on
+  the others. `acat()` off the logit reads its categories as brms's
+  log-linear form through the link's log odds. Under `cauchit`, each
+  tail and each category between two thresholds is one `atan2()`
+  angle. A tail keeps every digit out to |eta| = 1e300. A category
+  between two thresholds keeps every digit while its probability is a
+  double (|eta| up to about 2e154). Elsewhere the values agree with
+  the old ones to rounding. The exceptions: under `softit`, a category
+  between two thresholds that are one ulp apart in `tau - eta` (near
+  |eta| = 1e16) is `-Inf`, as in brms 2.24.0. Under `cauchit`, a
+  category between two thresholds whose probability is below the
+  double range (|eta| past about 2e154) is `-Inf`, where its log
+  probability (about -737 at 1e160) is a double. Under `cloglog`, a
+  log probability below -1.4e217, `-exp(eta)` past eta = 500, is a
+  finite stand-in, where brms 2.24.0 is exact down to -1.8e308. An
+  ordinal `cauchit` fit takes about as long as before.
+* The one-step densities of the ordinal families, which
+  `residuals(type = "osa")` reads, are formed in log space as the data
+  path's are. They were `-Inf` or `NaN` at a linear predictor of 40
+  under the logit, and of 20 under the probit and the cloglog.
+* BREAKING: under the `probit` link the ordinal families read the
+  normal tail's log term past a linear predictor of 1000, as brms
+  2.24.0's `log_Phi()` does, so an ordinal fit that reaches past 1000
+  moves. The leading term alone, used before and still by the
+  binomial-type densities, was 2.3 off at 1e4 (4.6e-8 relative), and
+  its derivative 1e-6 off at 1000. Inside 1000 it is unchanged bit for
+  bit.
+* `dirichlet()` and `dirichlet_multinomial()` are finite where a
+  category's softmax underflows, at a gap of about 745 between two
+  category predictors. The concentration of that category was 0 there,
+  and the log density `-Inf` where it is an ordinary number, about
+  -2098 at a gap of 1400.
+* `simulate()` and `predict()` of a `multinomial()` fit take the largest
+  category predictor out before `exp()`. A predictor above 709 gave
+  `NaN` probabilities and stopped every draw.
+
 # frmtmb 0.86.0
 
 ## Families

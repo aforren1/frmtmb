@@ -4787,7 +4787,6 @@ fam_cumulative <- function(link = "logit", link_disc = "log",
   # brms allows softit here and not for the sequential pair
   lk <- ord_link(link, "cumulative")
   lk_disc <- dpar_link(link_disc, "disc", "cumulative", dpar_links_positive)
-  Fcdf <- lk$linkinv
   make_lpdf <- function(tmap) {
     force(tmap)
     function(y, dpars, aterms, extra) {
@@ -4795,21 +4794,10 @@ fam_cumulative <- function(link = "logit", link_disc = "log",
       eta <- dpars[["mu"]]
       disc <- dpars[["disc"]] %||% 1
       K1 <- length(tau)
-      K <- K1 + 1L
       cs <- dpars[[".cs"]]
       ov <- osa_unwrap(y)
       if (!is.null(ov)) {
-        # OSA re-tape: pick the category probability arithmetically.
-        # A cs() row reads tau_k - cs_ik, as the data path does
-        sel <- ord_cat_sel(ov$y, K)
-        Fk <- lapply(seq_len(K1), function(k) {
-          Fcdf(disc * (tau[k] - (if (is.null(cs)) 0 else cs[, k]) - eta))
-        })
-        dens <- sel[[1]] * Fk[[1]]
-        if (K1 > 1) {
-          for (k in 2:K1) dens <- dens + sel[[k]] * (Fk[[k]] - Fk[[k - 1]])
-        }
-        return(log(dens + sel[[K]] * (1 - Fk[[K1]])) * ov$keep)
+        return(ord_cumulative_osa(ov, eta, tau, lk, disc, cs, K1))
       }
       # `.gap_floor` is set by an ordinal mixture for its components
       ord_cumulative_logpmf(y, eta, tau, lk, disc, cs = cs,
@@ -4913,57 +4901,236 @@ cs_target_family <- function(fam, dpar) {
 #'
 #' `cs`, the `n x (K - 1)` matrix of `cs()` offsets, moves each row's
 #' thresholds to `tau_k - cs_ik`, as brms reads `Intercept -
-#' transpose(mucs[n])`; `ord_cumulative_logpmf_cs()` does that case.
-#' `gap_floor` holds an interior category's probability away from an
-#' exact zero (`ord_log_interior()`), which an ordinal mixture asks for.
+#' transpose(mucs[n])`. `gap_floor` holds an interior category's
+#' probability away from an exact zero (`ord_log_interior()`), which an
+#' ordinal mixture asks for.
+#'
+#' Each category is formed on its own rows, `ord_cum_cat_lp()` on
+#' `which(y == k)`; the row sets are data, so the loop over categories
+#' is resolved at tape time. A masked form, which evaluates every
+#' category's term on every row and multiplies the others by 0, carries
+#' every term that is not finite into the rows outside it: `0 * -Inf`
+#' is NaN on doubles, and RTMB's `logspace_sub()` passes a NaN
+#' derivative through the folded mask into the gradient. Such terms are
+#' real: a `cs()` pair that crosses, two thresholds that round to one
+#' double at |eta| = 1e16, and a cloglog log probability of 1 - F that
+#' is not a double (cumulative("cloglog") at y = 1 and eta = -1000
+#' read NaN where its log probability is 0; dev/ordinal-r87-probe.R).
 #'
 #' @noRd
 ord_cumulative_logpmf <- function(y, eta, tau, lk, disc = 1, cs = NULL,
                                   gap_floor = FALSE) {
-  if (!is.null(cs)) return(ord_cumulative_logpmf_cs(y, eta, tau, cs, lk,
-                                                    disc, gap_floor))
-  Fcdf <- lk$linkinv
-  # Any link carrying `logit_eta` has an exact log-space difference
-  # (see below), because that field turns its CDF into a logistic one.
-  # cauchit is the ordinal link that does not, and does not need one:
-  # its tails are polynomial, so the plain difference never saturates.
-  q <- lk[["logit_eta"]]
+  "[<-" <- RTMB::ADoverload("[<-")
+  n <- length(y)
+  if (length(eta) < n) eta <- eta + numeric(n)
+  if (length(disc) < n) disc <- disc + numeric(n)
+  pc <- ord_cum_pieces(lk)
   K1 <- length(tau)
-  K <- K1 + 1L
-  iK <- as.numeric(y == K)
-  i1 <- as.numeric(y == 1)
-  if (is.null(q)) {
-    up <- Fcdf(disc * (tau[pmin(y, K1)] - eta)) * (1 - iK) + iK
-    lo <- Fcdf(disc * (tau[pmax(y - 1, 1)] - eta)) * (1 - i1)
-    return(log(ord_gap_floor(up - lo, gap_floor)))
-  }
-  # log(F(a) - F(b)) entirely in log space. `q` is the log odds of F,
-  # so F is the logistic of it exactly, and for a logistic
-  # F(a) - F(b) = (e^-qb - e^-qa) / ((1 + e^-qa)(1 + e^-qb)). The
-  # difference of two saturated CDFs loses every digit from |eta| = 20
-  # and is exactly 0 by 40; this form has no such point. For the logit
-  # q is the identity and the two arguments of logspace_sub differ by
-  # disc (tau_k - tau_{k-1}), which does not move with eta; for the
-  # others the gap does move with eta, so the conditioning is merely
-  # good rather than fixed.
-  out <- i1 * log_inv_logit(q(disc * (tau[1] - eta))) +
-    iK * log1m_inv_logit(q(disc * (tau[K1] - eta)))
-  if (K1 >= 2L) {
-    # data-only clamp into the interior categories, so the masked rows
-    # still evaluate a threshold pair. The clamped pair of an end row
-    # can be tied (thresholds that are the same double, as a sampler's
-    # draw can reach), where log(F(a) - F(b)) is -Inf and the mask's
-    # 0 * -Inf is NaN on doubles; the tape folds the masked product away
-    # (rtmb-pitfalls item 22), so only numeric evaluation saw it. One
-    # added to `a` on the end rows alone, a data constant that is 0 on
-    # the interior rows, makes their pair strictly ordered and leaves
-    # every interior value and derivative as it was.
-    ym <- pmin(pmax(y, 2L), K1)
-    a <- q(disc * (tau[ym] - eta)) + (i1 + iK)
-    b <- q(disc * (tau[ym - 1L] - eta))
-    out <- out + (1 - i1 - iK) * ord_log_interior(a, b, gap_floor)
+  out <- 0 * eta
+  for (k in seq_len(K1 + 1L)) {
+    rows <- which(y == k)
+    if (!length(rows)) next
+    out[rows] <- ord_cum_cat_lp(k, rows, eta, tau, cs, pc, disc, K1,
+                                gap_floor)
   }
   out
+}
+
+#' The three pieces a cumulative category is made of, for the link
+#' `lk`: `lF(x)` and `l1mF(x)`, the log of F and of 1 - F at one
+#' threshold, for the first and the last category, and
+#' `mid(xa, xb, g, gap_floor, crossable)`, an interior category's log
+#' probability from its upper and lower arguments and their gap
+#' `g = xa - xb`, formed from the thresholds themselves.
+#'
+#' A link with `ord_log_gap` (cauchit) reads a category through it and
+#' its tails through `ord_lF` and `ord_l1mF`; every other link through
+#' its log odds `ord_q()` (`ord_log_interior()`), which never reads `g`,
+#' so `g` is not formed on the tape for it.
+#'
+#' `gap_floor` holds a category of an ordinal mixture away from an
+#' exact zero. `crossable` (the `cs()` case) makes a touch undefined
+#' instead (`ord_touch_nan()`); see `ord_cum_cat_lp()`.
+#'
+#' @noRd
+ord_cum_pieces <- function(lk) {
+  gf <- lk[["ord_log_gap"]]
+  if (!is.null(gf)) {
+    return(list(lF = lk[["ord_lF"]], l1mF = lk[["ord_l1mF"]],
+                mid = function(xa, xb, g, gap_floor, crossable) {
+                  if (gap_floor && !crossable && !ord_gap_exact(g)) {
+                    g <- ord_gap_lo + 0.5 * ((g - ord_gap_lo) +
+                                               abs(g - ord_gap_lo))
+                  }
+                  v <- gf(xa, xb, g)
+                  if (gap_floor && crossable) v + ord_touch_nan(g) else v
+                }))
+  }
+  q <- ord_q(lk)
+  list(lF = function(x) log_inv_logit(q(x)),
+       l1mF = function(x) log1m_inv_logit(q(x)),
+       mid = function(xa, xb, g, gap_floor, crossable) {
+         a <- q(xa)
+         b <- q(xb)
+         if (!crossable) return(ord_log_interior(a, b, gap_floor))
+         v <- RTMB::logspace_sub(-b, -a) + log_inv_logit(a) +
+           log_inv_logit(b)
+         if (gap_floor) v + ord_touch_nan(a - b) else v
+       })
+}
+
+#' The log-odds form an ordinal family reads its thresholds through: the
+#' link's `ord_logit_eta` where it has one, otherwise its `logit_eta`.
+#' Every link `ord_link()` admits has one of the two.
+#'
+#' cauchit, cloglog and probit carry a form for the ordinal families
+#' only, so the binomial-type densities, whose `robust_logit()` reads
+#' `logit_eta`, do not pay for it on every row. cauchit's plain round
+#' trip holds eight digits to |eta| = 3.2e9 for one probability; an
+#' ordinal category, a difference of two, is lost from 1e8. cloglog's
+#' upper clamp makes a certain category's derivative 0 rather than
+#' NaN, and probit's reads the tail's log term past 1000
+#' (dev/ordinal-r87-fx-prof2.R has the cost per row). cauchit's
+#' cumulative categories and sequential hazards do not go through the
+#' log odds at all (`ord_cum_pieces()`, `ord_log_cdf_pair()`).
+#'
+#' @noRd
+ord_q <- function(lk) lk[["ord_logit_eta"]] %||% lk[["logit_eta"]]
+
+#' The one-step density of a cumulative model, the response on the tape
+#' (`ov`, from `osa_unwrap()`).
+#'
+#' The category cannot be selected by indexing, because `y` is on the
+#' tape, so each category's term is multiplied by its indicator from
+#' `ord_cat_sel()`, 1 on its own rows and exactly 0 on the others. A
+#' term that is not finite then poisons the rows that do not take it:
+#' a `cs()` pair that crosses gave `log` of a negative number, NaN, and
+#' `0 * NaN` is NaN, so every row and every residual was lost (300 of
+#' 300 rows of a fit with two crossed rows; the review's
+#' dev/reviews/ordinal-rv-osa.R). Each category's term is therefore the
+#' signed probability on a scale shifted to the observed category:
+#'
+#' `P_k = s_k exp(L_k)`, with `L_k` the log of `|P_k|` and `s_k` its
+#' sign, and the density `m + log(sum_k sel_k s_k exp(min(L_k - m, 0)))`
+#' with `m = sum_k sel_k L_k`, the observed category's `L`. Every term
+#' is finite, so a 0 indicator gives 0; the observed category's term is
+#' `s_k`, so its log is `L_k` when the category is a probability, NaN
+#' when its thresholds cross and `-Inf` when they touch, as the data
+#' path gives. An interior `L_k` reads `|1 - e^(qb - qa)|`, with
+#' `1e-300` added so that a touching pair it is not observed in stays
+#' finite.
+#'
+#' A link with `ord_log_gap` (cauchit) takes its tails and its interior
+#' categories from the same pieces as the data path
+#' (`ord_cum_pieces()`), the gap's sign as `s_k` and `1e-300` added to
+#' `|g|` for the touch. Through the log odds its category was 4.3e-9
+#' off (relative) at |eta| = 1e8, where the data path is exact.
+#'
+#' @noRd
+ord_cumulative_osa <- function(ov, eta, tau, lk, disc, cs, K1) {
+  n <- length(ov$y)
+  if (length(eta) < n) eta <- eta + numeric(n)
+  if (length(disc) < n) disc <- disc + numeric(n)
+  K <- K1 + 1L
+  sel <- ord_cat_sel(ov$y, K)
+  th <- function(j) if (is.null(cs)) tau[j] else tau[j] - cs[, j]
+  L <- vector("list", K)
+  s <- vector("list", K)
+  gf <- lk[["ord_log_gap"]]
+  if (!is.null(gf)) {
+    xk <- lapply(seq_len(K1), function(j) disc * (th(j) - eta))
+    L[[1L]] <- lk$ord_lF(xk[[1L]])
+    s[[1L]] <- 1
+    L[[K]] <- lk$ord_l1mF(xk[[K1]])
+    s[[K]] <- 1
+    if (K1 >= 2L) {
+      for (k in 2:K1) {
+        g <- disc * (th(k) - th(k - 1L))
+        L[[k]] <- gf(xk[[k]], xk[[k - 1L]], abs(g) + 1e-300)
+        s[[k]] <- sign(g)
+      }
+    }
+    return(ord_osa_combine(L, s, sel, K, ov$keep))
+  }
+  q <- ord_q(lk)
+  qk <- lapply(seq_len(K1), function(j) q(disc * (th(j) - eta)))
+  L[[1L]] <- log_inv_logit(qk[[1L]])
+  s[[1L]] <- 1
+  L[[K]] <- log1m_inv_logit(qk[[K1]])
+  s[[K]] <- 1
+  if (K1 >= 2L) {
+    for (k in 2:K1) {
+      d <- qk[[k - 1L]] - qk[[k]]
+      L[[k]] <- log_inv_logit(qk[[k]]) + log1m_inv_logit(qk[[k - 1L]]) +
+        log(abs(expm1(d)) + 1e-300)
+      s[[k]] <- -sign(d)
+    }
+  }
+  ord_osa_combine(L, s, sel, K, ov$keep)
+}
+
+#' `ord_cumulative_osa()`'s density from each category's log magnitude
+#' `L`, sign `s` and indicator `sel`.
+#'
+#' @noRd
+ord_osa_combine <- function(L, s, sel, K, keep) {
+  m <- 0
+  for (k in seq_len(K)) m <- m + sel[[k]] * L[[k]]
+  tot <- 0
+  for (k in seq_len(K)) {
+    r <- L[[k]] - m
+    tot <- tot + sel[[k]] * s[[k]] * exp(r - 0.5 * (r + abs(r)))
+  }
+  (m + log(tot)) * keep
+}
+
+#' `log P(Y = k)` of a cumulative model on the rows `rows`, from the
+#' pieces `pc` of its link (`ord_cum_pieces()`), with the `cs()` offsets
+#' `cs` (or `NULL`) taken off each row's thresholds. Below, `q` is the
+#' log-odds form the pieces of every link but the cauchit read.
+#'
+#' `log(F(a) - F(b))` is formed entirely in log space. `q` is the log
+#' odds of F, so F is the logistic of it exactly, and for a logistic
+#' F(a) - F(b) = (e^-qb - e^-qa) / ((1 + e^-qa)(1 + e^-qb)). The
+#' difference of two saturated CDFs loses every digit from |eta| = 20
+#' and is exactly 0 by 40; this form has no such point. For the logit q
+#' is the identity and the two arguments of logspace_sub differ by
+#' disc (tau_k - tau_{k-1}), which does not move with eta; for the
+#' others the gap does move with eta, so the conditioning is merely good
+#' rather than fixed.
+#'
+#' Without `cs()` an interior category takes `ord_log_interior()`, with
+#' its floor when `gap_floor`. With `cs()` the pair can cross, and a
+#' category whose two thresholds cross has a negative "probability", as
+#' in brms (its `log_inv_logit_diff()` is then undefined).
+#'
+#' A crossing stays undefined in an ordinal mixture too, which sets
+#' `gap_floor`: the floor of `ord_log_interior()` there would let a
+#' component cross its thresholds on the rows another component
+#' carries, and a crossed row's other categories then read
+#' probabilities summing past one. Measured, that raised the
+#' log-likelihood of `mixture(cumulative(), sratio())` with `cs(z)` by
+#' up to 115 units on degenerate components (dev/optima-findings.md).
+#' What a mixture needs instead is the TOUCH made undefined as well: at
+#' thresholds that are the same double the component's log-probability
+#' is `-Inf`, the mixture's value stays finite through the other
+#' component, and its gradient is NaN. nlminb's line search, backing
+#' off the undefined crossed side, converges onto that boundary and
+#' then asks for the gradient there ("NA/NaN gradient evaluation", 1 of
+#' 20 data sets of dev/optima-csmix.R once `nlminb_best_par()` was in).
+#' `ord_touch_nan()` makes the touch NaN, which the optimizer
+#' maps to `+Inf` like the crossing.
+#'
+#' @noRd
+ord_cum_cat_lp <- function(k, rows, eta, tau, cs, pc, disc, K1, gap_floor) {
+  e <- eta[rows]
+  dk <- disc[rows]
+  th <- function(j) if (is.null(cs)) tau[j] else tau[j] - cs[rows, j]
+  if (k == 1L) return(pc$lF(dk * (th(1L) - e)))
+  if (k == K1 + 1L) return(pc$l1mF(dk * (th(K1) - e)))
+  # the gap is a promise: only a link that reads it forms it
+  pc$mid(dk * (th(k) - e), dk * (th(k - 1L) - e),
+         dk * (th(k) - th(k - 1L)), gap_floor, !is.null(cs))
 }
 
 #' `log(F(a) - F(b))` for an interior category, `a` and `b` its two
@@ -4987,7 +5154,7 @@ ord_cumulative_logpmf <- function(y, eta, tau, lk, disc = 1, cs = NULL,
 #'
 #' Only for `a >= b`: the minimum form loses `cap` to rounding once
 #' `b - a` is positive and returns `log(0)`, so a crossed `cs()` pair
-#' must not reach it (`ord_cumulative_logpmf_cs()` keeps them apart).
+#' must not reach it (`ord_cum_cat_lp()` keeps them apart).
 #'
 #' @noRd
 ord_log_interior <- function(a, b, gap_floor = FALSE) {
@@ -5002,7 +5169,7 @@ ord_log_interior <- function(a, b, gap_floor = FALSE) {
   -b + RTMB::logspace_sub(0 * z, z) + log_inv_logit(a) + log_inv_logit(b)
 }
 
-#' The floor of `ord_log_interior()` and `ord_gap_floor()`. Where it
+#' The floor of `ord_log_interior()`. Where it
 #' binds, the floored value has a zero derivative, but the log's own
 #' derivatives at the floor still enter the products of the tape, and
 #' the `k`-th is about `lo^-k`. At 1e-300 the second is infinite, so
@@ -5037,17 +5204,6 @@ ord_touch_nan <- function(g) {
   log(g + abs(g)) - log(2 * abs(g))
 }
 
-#' A category probability held at `ord_gap_lo` or above when `on`: the
-#' plain-difference form of `ord_log_interior()`, for a link with no
-#' log-odds form (the cauchit).
-#'
-#' @noRd
-ord_gap_floor <- function(p, on) {
-  if (!on || ord_gap_exact(p)) return(p)
-  lo <- ord_gap_lo
-  lo + 0.5 * ((p - lo) + abs(p - lo))
-}
-
 #' Whether the gap floor of an ordinal mixture's interior category is
 #' left off for an exact reader: on plain doubles when
 #' `row_lpdf(exact = TRUE)` asks (`exact_support()`), so `log_lik()` of
@@ -5059,71 +5215,6 @@ ord_gap_floor <- function(p, on) {
 ord_gap_exact <- function(...) {
   exact_support() &&
     !any(vapply(list(...), function(v) inherits(v, "advector"), NA))
-}
-
-#' `ord_cumulative_logpmf()` with `cs()` offsets: row `i` reads the
-#' thresholds `tau_k - cs[i, k]`.
-#'
-#' Those can cross, which they cannot without `cs()`, and a category
-#' whose two thresholds cross has a negative "probability", as in brms
-#' (its `log_inv_logit_diff()` is then undefined). So the clamp of the
-#' plain path, which evaluates an interior pair on every row and masks
-#' it off, would put that undefined value into rows that are not in the
-#' category. Each category is formed on its own rows instead; the row
-#' sets are data, so the loop over categories is resolved at tape time.
-#'
-#' A crossing stays undefined in an ordinal mixture too, which sets
-#' `gap_floor`: the floor of `ord_log_interior()` there would let a
-#' component cross its thresholds on the rows another component
-#' carries, and a crossed row's other categories then read
-#' probabilities summing past one. Measured, that raised the
-#' log-likelihood of `mixture(cumulative(), sratio())` with `cs(z)` by
-#' up to 115 units on degenerate components (dev/optima-findings.md).
-#' What a mixture needs instead is the TOUCH made undefined as well: at
-#' thresholds that are the same double the component's log-probability
-#' is `-Inf`, the mixture's value stays finite through the other
-#' component, and its gradient is NaN. nlminb's line search, backing
-#' off the undefined crossed side, converges onto that boundary and
-#' then asks for the gradient there ("NA/NaN gradient evaluation", 1 of
-#' 20 data sets of dev/optima-csmix.R once `nlminb_best_par()` was in).
-#' `ord_touch_nan()` makes the touch NaN, which the optimizer
-#' maps to `+Inf` like the crossing.
-#'
-#' @noRd
-ord_cumulative_logpmf_cs <- function(y, eta, tau, cs, lk, disc = 1,
-                                     gap_floor = FALSE) {
-  "[<-" <- RTMB::ADoverload("[<-")
-  n <- length(y)
-  if (length(eta) < n) eta <- eta + numeric(n)
-  if (length(disc) < n) disc <- disc + numeric(n)
-  Fcdf <- lk$linkinv
-  q <- lk[["logit_eta"]]
-  K1 <- length(tau)
-  out <- 0 * eta
-  for (k in seq_len(K1 + 1L)) {
-    rows <- which(y == k)
-    if (!length(rows)) next
-    e <- eta[rows]
-    dk <- disc[rows]
-    up <- if (k <= K1) dk * (tau[k] - cs[rows, k] - e)
-    lo <- if (k >= 2L) dk * (tau[k - 1L] - cs[rows, k - 1L] - e)
-    out[rows] <- if (is.null(q)) {
-      p <- (if (k <= K1) Fcdf(up) else 1) - (if (k >= 2L) Fcdf(lo) else 0)
-      if (gap_floor && k >= 2L && k <= K1) {
-        log(p) + ord_touch_nan(p)
-      } else log(p)
-    } else if (k == 1L) {
-      log_inv_logit(q(up))
-    } else if (k == K1 + 1L) {
-      log1m_inv_logit(q(lo))
-    } else {
-      a <- q(up)
-      b <- q(lo)
-      v <- RTMB::logspace_sub(-b, -a) + log_inv_logit(a) + log_inv_logit(b)
-      if (gap_floor) v + ord_touch_nan(a - b) else v
-    }
-  }
-  out
 }
 
 #' Hurdle cumulative (brms 2.23.0 `hurdle_cumulative`), dpars `mu`, `hu`
@@ -5147,15 +5238,14 @@ fam_hurdle_cumulative <- function(link = "logit", link_hu = "logit",
     force(tmap)
     function(y, dpars, aterms, extra) {
       tau <- tmap(extra$tau_raw)
-      i0 <- as.numeric(y == 0)
       g <- dpar_log_complement(dpars, "hu", lk_hu)
-      # a zero row reads category 1 in the ordinal term, which carries
-      # weight 0 there
+      # a zero row reads category 1 in the ordinal term, and then the
+      # hurdle alone
       base <- ord_cumulative_logpmf(pmax(y, 1), dpars[["mu"]], tau, lk,
                                     dpars[["disc"]] %||% 1,
                                     cs = dpars[[".cs"]],
                                     gap_floor = isTRUE(dpars[[".gap_floor"]]))
-      i0 * g$l + (1 - i0) * (g$l1m + base)
+      hurdle_cum_combine(y, g, base)
     }
   }
   make_sim <- function(tmap) {
@@ -5174,10 +5264,9 @@ fam_hurdle_cumulative <- function(link = "logit", link_hu = "logit",
   make_glpdf <- function(lay, ordered) {
     base_g <- thres_lpdf("cumulative", lay, ordered, lk)
     function(y, dpars, aterms, extra) {
-      i0 <- as.numeric(y == 0)
       g <- dpar_log_complement(dpars, "hu", lk_hu)
       base <- base_g(pmax(y, 1), dpars, aterms, extra)
-      i0 * g$l + (1 - i0) * (g$l1m + base)
+      hurdle_cum_combine(y, g, base)
     }
   }
   make_gsim <- function(lay, ordered) {
@@ -5247,6 +5336,25 @@ hurdle_cum_draw <- function(P, dpars, n) {
   # only under cs(), as in ord_sim(): ordered thresholds a few ulp apart
   # can give -1e-16 through pnorm()'s rounding
   if (!is.null(dpars[[".cs"]])) out[rowSums(!(P >= 0)) > 0] <- NA_integer_
+  out
+}
+
+#' A hurdle cumulative row's log-probability: `log hu` on a zero row,
+#' and `log(1 - hu)` plus the ordinal term `base` on the others. `g`
+#' is `dpar_log_complement()` of `hu`.
+#'
+#' `base` is formed on every row, a zero row reading category 1, and a
+#' zero row's value is then replaced rather than masked: the masked
+#' form `i0 * log(hu) + (1 - i0) * (log(1 - hu) + base)` was NaN on
+#' doubles wherever a zero row's category-1 term was not finite
+#' (0 * -Inf), as at eta = 1e16 (dev/ordinal-r87-probe.R).
+#'
+#' @noRd
+hurdle_cum_combine <- function(y, g, base) {
+  "[<-" <- RTMB::ADoverload("[<-")
+  out <- g$l1m + base
+  z <- which(y == 0)
+  if (length(z)) out[z] <- (g$l + numeric(length(out)))[z]
   out
 }
 
@@ -5468,9 +5576,15 @@ ord_eta_mat <- function(eta, tau, n, K1) {
 #' Column-at-a-time so nothing indexes an advector and nothing needs the
 #' n x (K-1) matrices, which the data path builds for speed.
 #'
+#' `lg` is the family's log-space pair (`ord_log_cdf_pair()`, read the
+#' family's way round): the plain `log(1 - F)` it replaced was `-Inf` at
+#' |eta| = 40 on the logit and 20 on the probit
+#' (dev/ordinal-r87-probe.R). Each term is a log hazard of stopping or
+#' going on, finite for a finite log odds, so the 0 indicators of the
+#' other rows meet finite numbers.
+#'
 #' @noRd
-ord_seq_lpdf_ad <- function(y, eta, tau, K1, cs, Fcdf, stopping,
-                            disc = 1) {
+ord_seq_lpdf_ad <- function(y, eta, tau, K1, cs, lg, disc = 1) {
   sel <- ord_cat_sel(y, K1 + 1L)
   below <- ord_cat_below(sel, K1 + 1L)
   out <- 0
@@ -5478,8 +5592,7 @@ ord_seq_lpdf_ad <- function(y, eta, tau, K1, cs, Fcdf, stopping,
     Mj <- tau[j] - eta
     if (!is.null(cs)) Mj <- Mj - cs[, j]
     Mj <- disc * Mj
-    Pj <- if (stopping) Fcdf(Mj) else 1 - Fcdf(-Mj)
-    out <- out + sel[[j]] * log(Pj) + below[[j]] * log(1 - Pj)
+    out <- out + sel[[j]] * lg$lF(Mj) + below[[j]] * lg$l1mF(Mj)
   }
   out
 }
@@ -5649,41 +5762,71 @@ acat_link <- function(link) {
 #' The unnormalized log category probabilities of brms's `acat` off the
 #' logit, `brms:::inv_link_acat()`: category `k` of `K` is
 #' `prod_{j < k} F(x_j) * prod_{j >= k} (1 - F(x_j))`, with
-#' `x_j = disc * (eta + cs_j - tau_j)`. Written as the running sum
-#' `E_1 = sum_j log(1 - F(x_j))`, `E_k = E_{k-1} + log F(x_{k-1}) -
-#' log(1 - F(x_{k-1}))`, one threshold at a time, so it tapes and works
-#' on plain doubles alike. Under the logit `log F - log(1 - F)` is `x`
-#' itself, which is why the log-linear form is the same model there.
+#' `x_j = disc * (eta + cs_j - tau_j)`. Dividing every category by the
+#' common `prod_j (1 - F(x_j))` leaves `E_k = sum_{j < k} q(x_j)`, with
+#' `q = log F - log(1 - F)` the link's log odds: brms's log-linear form
+#' with `x_j` read through `q`, which is the same model exactly. The
+#' common factor in log form is a sum of `log(1 - F)`, which is `-Inf`
+#' once one of them is (cloglog's, -exp(eta), past eta = 709.8), and
+#' every category was then `-Inf + Inf` = NaN where the top category's
+#' log-probability is 0 (dev/ordinal-r87-probe.R).
 #'
 #' `xs` is the list of the `K - 1` columns `x_j`, `live` (optional) the
 #' list of data masks that switch a threshold position off for a row
-#' whose own vector is shorter (grouped thresholds). Log space through
-#' the link's log-odds form where it has one, and the plain logarithms
-#' otherwise.
+#' whose own vector is shorter (grouped thresholds). It tapes and works
+#' on plain doubles alike.
 #'
 #' @noRd
 acat_general_E <- function(xs, lk, live = NULL) {
-  lg <- ord_log_cdf_pair(lk)
-  if (is.null(lg)) {
-    Fcdf <- lk$linkinv
-    lg <- list(lF = function(v) log(Fcdf(v)),
-               l1mF = function(v) log(1 - Fcdf(v)))
-  }
+  q <- ord_q(lk)
   K1 <- length(xs)
-  lF <- lapply(xs, lg$lF)
-  l1 <- lapply(xs, lg$l1mF)
-  if (!is.null(live)) {
-    lF <- Map(`*`, lF, live)
-    l1 <- Map(`*`, l1, live)
-  }
   E <- vector("list", K1 + 1L)
-  E1 <- l1[[1L]]
-  if (K1 > 1L) for (j in 2:K1) E1 <- E1 + l1[[j]]
-  E[[1L]] <- E1
+  E[[1L]] <- 0 * xs[[1L]]
   for (k in 2:(K1 + 1L)) {
-    E[[k]] <- E[[k - 1L]] + lF[[k - 1L]] - l1[[k - 1L]]
+    qk <- q(xs[[k - 1L]])
+    if (!is.null(live)) qk <- qk * live[[k - 1L]]
+    E[[k]] <- E[[k - 1L]] + qk
   }
   E
+}
+
+#' `log P(Y = k)` of `acat()` off the logit, from the log-odds
+#' `qs[[j]] = q(x_j)` of its thresholds (`acat_general_E()`): minus the
+#' log of the sum over the categories `m` of `exp(E_m - E_k)`.
+#'
+#' Each difference `E_m - E_k` is the partial sum of the `q(x_j)`
+#' between `k` and `m`, formed directly rather than as a difference of
+#' two running sums, and the log-sum starts from the category's own
+#' term, 0. So a log-odds past the double range (cloglog's is about
+#' 1.8e308 there) makes another category's term `-Inf`, a weight of 0,
+#' and never makes the sum `Inf - Inf`. `top` (optional) is each row's
+#' own number of categories under grouped thresholds; a category above
+#' it is left out of the sum.
+#'
+#' @noRd
+acat_general_lp <- function(qs, k, top = NULL) {
+  K1 <- length(qs)
+  den <- 0 * qs[[1L]]
+  d <- den
+  if (k <= K1) {
+    for (m in (k + 1L):(K1 + 1L)) {
+      d <- d + qs[[m - 1L]]
+      if (is.null(top)) {
+        den <- RTMB::logspace_add(den, d)
+      } else {
+        on <- as.numeric(m <= top)
+        den <- on * RTMB::logspace_add(den, d) + (1 - on) * den
+      }
+    }
+  }
+  d <- 0 * qs[[1L]]
+  if (k >= 2L) {
+    for (m in (k - 1L):1L) {
+      d <- d - qs[[m]]
+      den <- RTMB::logspace_add(den, d)
+    }
+  }
+  -den
 }
 
 #' Record the distribution function an ordinal family reads its
@@ -5793,8 +5936,9 @@ ord_sim <- function(family, link, tmap) {
   }
 }
 
-#' The log hazard pair an ordinal family's robust branch needs, or
-#' `NULL` when the link has no exact log-odds form.
+#' The log hazard pair an ordinal family's densities read: the link's
+#' own `ord_lF` and `ord_l1mF` where it has them (cauchit, each tail
+#' through atan2()), otherwise from its log odds `ord_q()`.
 #'
 #' `logit_eta` turns the link's own CDF into a logistic one: if `q` is
 #' the log odds of `F(x)` then `F(x)` is `plogis(q(x))` exactly, so
@@ -5804,8 +5948,10 @@ ord_sim <- function(family, link, tmap) {
 #'
 #' @noRd
 ord_log_cdf_pair <- function(lk) {
-  q <- lk[["logit_eta"]]
-  if (is.null(q)) return(NULL)
+  if (!is.null(lk[["ord_lF"]])) {
+    return(list(lF = lk[["ord_lF"]], l1mF = lk[["ord_l1mF"]]))
+  }
+  q <- ord_q(lk)
   list(lF = function(x) log_inv_logit(q(x)),
        l1mF = function(x) log1m_inv_logit(q(x)))
 }
@@ -5818,12 +5964,24 @@ ord_log_cdf_pair <- function(lk) {
 #' the flat vector and would drop the dimensions the indicator matrices
 #' need.
 #'
+#' Each term is formed on the rows that read it and on no others. A
+#' term masked by a 0 is still evaluated, and where it is not finite
+#' the mask's `0 * -Inf` makes the row NaN on doubles: a log probability
+#' of continuing that is not a double (cloglog's, -exp(eta), past
+#' eta = 709.8) made sratio("cloglog") at y = 1 and eta = -1000 NaN
+#' where its log probability is 0 (dev/ordinal-r87-probe.R). Each row
+#' adds the same terms in the same order as the masked sum, so a finite
+#' value is the same to the bit.
+#'
 #' @noRd
 ord_log_hazard_sum <- function(M, ind, K1, lstop, lgo) {
-  out <- 0
+  "[<-" <- RTMB::ADoverload("[<-")
+  out <- 0 * M[, 1L]
   for (j in seq_len(K1)) {
-    Mj <- M[, j]
-    out <- out + ind$sel[, j] * lstop(Mj) + ind$below[, j] * lgo(Mj)
+    s <- which(ind$sel[, j] == 1)
+    if (length(s)) out[s] <- out[s] + lstop(M[s, j])
+    b <- which(ind$below[, j] == 1)
+    if (length(b)) out[b] <- out[b] + lgo(M[b, j])
   }
   out
 }
@@ -5865,7 +6023,6 @@ fam_sequential <- function(name, link, link_disc, threshold) {
   threshold <- ord_threshold_arg(threshold, name)
   lk <- ord_link(link, name)
   lk_disc <- dpar_link(link_disc, "disc", name, dpar_links_positive)
-  Fcdf <- lk$linkinv
   lgm <- ord_log_cdf_pair(lk)
   # sratio's h_j = F(M) is read at M itself. cratio reads its CDF at -M,
   # and the pair has to be read there too. The logit-only version relied
@@ -5873,7 +6030,7 @@ fam_sequential <- function(name, link, link_disc, threshold) {
   # logistic, the normal, the Cauchy and the cubic of probit_approx, and
   # false of the cloglog. Composing with the negation costs nothing and
   # holds for an asymmetric CDF.
-  lg <- if (is.null(lgm) || stopping) lgm else {
+  lg <- if (stopping) lgm else {
     list(lF = function(x) lgm$l1mF(-x), l1mF = function(x) lgm$lF(-x))
   }
   make_lpdf <- function(tmap) {
@@ -5886,29 +6043,17 @@ fam_sequential <- function(name, link, link_disc, threshold) {
       ov <- osa_unwrap(y)
       if (!is.null(ov)) {
         return(ord_seq_lpdf_ad(ov$y, dpars[["mu"]], tau, K1,
-                               dpars[[".cs"]], Fcdf, stopping = stopping,
-                               disc = disc) * ov$keep)
+                               dpars[[".cs"]], lg, disc = disc) * ov$keep)
       }
       M <- ord_eta_mat(dpars[["mu"]], tau, n, K1)   # tau_j - eta
       if (!is.null(dpars[[".cs"]])) M <- M - dpars[[".cs"]]
       # column-wise recycling: row i is scaled by disc_i
       M <- M * disc
       ind <- ord_indicators(y, K1)
-      if (!is.null(lg)) {
-        # log F and log(1 - F) straight out of logspace_add: the naive
-        # pair is -Inf on whichever side the CDF saturated, which for
-        # sratio is the negative eta tail and for cratio its mirror
-        return(ord_log_hazard_sum(M, ind, K1, lg$lF, lg$l1mF))
-      }
-      ones <- rep(1, K1)   # rowSums strips the advector class
-      if (stopping) {
-        P <- Fcdf(M)
-        return(as.vector((log(P) * ind$sel) %*% ones) +
-                 as.vector((log(1 - P) * ind$below) %*% ones))
-      }
-      P <- Fcdf(-M)                            # F(disc (eta + cs - tau))
-      as.vector((log(1 - P) * ind$sel) %*% ones) +
-        as.vector((log(P) * ind$below) %*% ones)
+      # log F and log(1 - F) straight out of logspace_add: the naive pair
+      # is -Inf on whichever side the CDF saturated, which for sratio is
+      # the negative eta tail and for cratio its mirror
+      ord_log_hazard_sum(M, ind, K1, lg$lF, lg$l1mF)
     }
   }
   make_sim <- function(tmap) ord_sim(name, link = lk, tmap = tmap)
@@ -6019,14 +6164,17 @@ fam_acat <- function(link = "logit", link_disc = "log",
   ord_family_tail(fam, lk, threshold, make_lpdf, make_sim)
 }
 
-#' The log-density of `acat()` off the logit, from `acat_general_E()`,
-#' on the data path and on the one-step path alike: the category is
-#' picked by indicators rather than by indexing, and the normalizer is
-#' a log-space fold over the categories.
+#' The log-density of `acat()` off the logit. With the link's log-odds
+#' form, which every acat link has, each category is
+#' `acat_general_lp()`: on its own rows on the data path, and picked by
+#' indicators on the one-step path. Without it, from
+#' `acat_general_E()`, the category picked by indicators rather than by
+#' indexing, and the normalizer a log-space fold over the categories.
 #'
 #' @noRd
 acat_general_lpdf <- function(tmap, lk) {
   force(tmap)
+  q <- ord_q(lk)
   function(y, dpars, aterms, extra) {
     tau <- tmap(extra$tau_raw)
     K1 <- length(tau)
@@ -6038,21 +6186,25 @@ acat_general_lpdf <- function(tmap, lk) {
       if (!is.null(cs)) v <- v + cs[, j]
       disc * v
     })
-    E <- acat_general_E(xs, lk)
     ov <- osa_unwrap(y)
-    sel <- if (is.null(ov)) {
-      lapply(seq_len(K1 + 1L), function(k) as.numeric(y == k))
-    } else {
-      ord_cat_sel(ov$y, K1 + 1L)
+    n <- length(if (is.null(ov)) y else ov$y)
+    qs <- lapply(xs, function(x) q(x + numeric(n)))
+    if (!is.null(ov)) {
+      sel <- ord_cat_sel(ov$y, K1 + 1L)
+      out <- 0
+      for (k in seq_len(K1 + 1L)) {
+        out <- out + sel[[k]] * acat_general_lp(qs, k)
+      }
+      return(out * ov$keep)
     }
-    num <- 0
-    den <- NULL
+    "[<-" <- RTMB::ADoverload("[<-")
+    out <- 0 * qs[[1L]]
     for (k in seq_len(K1 + 1L)) {
-      num <- num + sel[[k]] * E[[k]]
-      den <- if (is.null(den)) E[[k]] else RTMB::logspace_add(den, E[[k]])
+      rows <- which(y == k)
+      if (!length(rows)) next
+      out[rows] <- acat_general_lp(lapply(qs, function(v) v[rows]), k)
     }
-    out <- num - den
-    if (is.null(ov)) out else out * ov$keep
+    out
   }
 }
 
@@ -8614,12 +8766,23 @@ fam_multinomial_impl <- function(cats, refcat = NULL, link = "logit",
     # no overdispersion, where that loss is all the optimizer would see
     ll <- lgamma(nvec + 1) - rowSums(lgamma(y + 1)) -
       lgamma_shift_diff(phi, nvec)
+    lphi <- log(phi)
     for (k in seq_len(K)) {
       j <- match(k, pred)
       # alpha_k from the log probability, so a category whose softmax
       # underflows on the probability scale still has a concentration
-      a <- phi * exp(if (is.na(j)) -lden else dpars[[dpn[j]]] - lden)
-      ll <- ll + lgamma_shift_diff(a, y[, k])
+      lp <- if (is.na(j)) -lden else dpars[[dpn[j]]] - lden
+      la <- lphi + lp
+      a <- phi * exp(lp)
+      # lgamma(y + a) - lgamma(a) through a + 1, as the shift from a + 1
+      # less log1p(y / a), and log1p(y / a) = log(y + a) - log(a) from
+      # log(a): once a underflows to 0, from a predictor gap of about
+      # 745, the shift from a itself is -Inf where the density is an
+      # ordinary number (-2136 at a gap of 1420; dev/ordinal-r87-softmax.R).
+      # A count of 0 adds 0.
+      ly <- log(y[, k]) + 0 * la
+      ll <- ll + lgamma_shift_diff(1 + a, y[, k]) -
+        (RTMB::logspace_add(ly, la) - la)
     }
     ll
   }
@@ -8678,13 +8841,10 @@ fam_multinomial_impl <- function(cats, refcat = NULL, link = "logit",
           probs(dpars, n) * rep(as.numeric(dpars[["phi"]]), length.out = n),
           cats)
       } else {
-        denom <- if (has_ref) 1 else 0
-        for (k in dpn) denom <- denom + exp(dpars[[k]])
-        P <- matrix(0, n, K)
-        if (has_ref) P[, ri$ref] <- rep(1 / denom, length.out = n)
-        for (j in seq_along(dpn)) {
-          P[, pred[j]] <- rep(exp(dpars[[dpn[j]]]) / denom, length.out = n)
-        }
+        # the row maximum out before exp(): the plain sum overflowed at a
+        # predictor of 710 and every draw stopped in rmultinom() on NaN
+        # probabilities (dev/ordinal-r87-softmax.R)
+        P <- probs(dpars, n)
       }
       size <- rep(size, length.out = n)
       out <- matrix(0L, n, K)

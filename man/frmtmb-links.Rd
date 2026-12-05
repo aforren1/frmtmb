@@ -161,9 +161,12 @@ linear predictor directly: \code{logit_eta} gives the log odds and
 \code{log_eta} the log mean.
 
 The field is present only where the plain round trip measurably
-saturates AND an exact form exists. \code{cauchit} has neither the
-problem nor a cure: its tails are polynomial, so the plain round
-trip keeps eight digits out to a linear predictor of 3.2e9.
+saturates AND an exact form exists. \code{cauchit} has no such field: its
+tails are polynomial, so the plain round trip keeps eight digits out
+to a linear predictor of 3.2e9. The difference of two of its values,
+an ordinal category's probability, is lost from 1e8, so the ordinal
+families read each tail of the Cauchy distribution function
+directly.
 \code{inverse} and \code{1/mu^2} cannot overflow or underflow at any
 representable positive linear predictor.
 

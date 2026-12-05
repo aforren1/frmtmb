@@ -39,7 +39,10 @@ autotest 0.2.0, emmeans 2.0.4, drmTMB 0.7.0, hmmTMB 1.1.2, ordinal
   program's process exits 139 under `rstan::log_prob()` in the survey's
   instrument, and with the test patched to `nthres + 1` the log density equals
   frm()'s (5.7e-14, `dev/reviews/2026-11-02-nlfix.md`, "The segfault").
-- Status: not reported.
+- Status: not reported. Fixed in brms 2.24.0 (#1952): confirmed
+  2026-12-03 by lane ordinal, whose stancode() of the repro and of
+  `yh ~ cs(x)` tests `y == nthres + 1` (dev/ordinal-r87-stanc.R);
+  row 16h and test-ordinal-mixture-brms.R now check the logit link.
 
 ### brms-2. The softit link does not compile
 
@@ -56,7 +59,10 @@ autotest 0.2.0, emmeans 2.0.4, drmTMB 0.7.0, hmmTMB 1.1.2, ordinal
   same reason, so acat softit is checked against brms's R side
   (`brms:::dacat()`) instead (`dev/ordinal-findings.md`, "brms 2.23.0
   defects met", item 3).
-- Status: not reported.
+- Status: not reported. Fixed in brms 2.24.0 (#1962): confirmed
+  2026-12-03 by lane ordinal: stanc accepts the bernoulli, cumulative,
+  acat and hurdle_cumulative softit programs (dev/ordinal-r87-stanc.R),
+  and row 22c is now the identity check against them.
 
 ### brms-3. `posterior_predict()` for `hurdle_negbinomial` does not draw the zero-truncated NB
 
@@ -141,7 +147,10 @@ autotest 0.2.0, emmeans 2.0.4, drmTMB 0.7.0, hmmTMB 1.1.2, ordinal
   `test-ordinal-disc-thres.R` checks its acat against brms's formula
   with `Phi_approx` (`dev/ordinal-findings.md`, "brms 2.23.0 defects
   met", item 5).
-- Status: not reported.
+- Status: not reported. Still in brms 2.24.0 (lane ordinal,
+  2026-12-03): its new R-side `log_cdf()` and `log_ccdf()`, which
+  `log_lik()` reads, take `pnorm()` for `probit_approx`, and its Stan
+  program `log_inv_logit()` of the cubic.
 
 ### brms-9. The comment on `cholesky_cor_ar1()` misdescribes what it returns
 
@@ -233,7 +242,10 @@ autotest 0.2.0, emmeans 2.0.4, drmTMB 0.7.0, hmmTMB 1.1.2, ordinal
   seed 20260930 has 8.75).
 - Record: `dev/ordinal-findings.md`, "brms 2.23.0 defects met", item 1,
   and punch round 1, m3; output `dev/ordinal-log-brms-defects.txt`.
-- Status: not reported.
+- Status: not reported. Fixed in brms 2.24.0 (#1962): on seed 20260930,
+  brms 2.23.0 gives 4 of 6 gradient entries NaN and brms 2.24.0 none
+  (max 1.89e-4), both at lp - logLik = 0 (lane ordinal, 2026-12-03,
+  dev/ordinal-r87-brms15.R); row 12e now runs this shape on that seed.
 
 ### brms-16. `cumulative(threshold = "sum_to_zero")` with the logit link does not compile
 
@@ -249,7 +261,8 @@ autotest 0.2.0, emmeans 2.0.4, drmTMB 0.7.0, hmmTMB 1.1.2, ordinal
   modeled disc for this structure.
 - Record: `dev/ordinal-findings.md`, "brms 2.23.0 defects met", item 2;
   `dev/ordinal-brms-defects.R`.
-- Status: not reported.
+- Status: not reported. Still in brms 2.24.0: stanc refuses the same
+  program (lane ordinal, 2026-12-03, dev/ordinal-r87-stanc.R).
 
 ### brms-17. Equidistant thresholds in a multivariate or mixture model declare `delta` twice
 
@@ -331,7 +344,10 @@ autotest 0.2.0, emmeans 2.0.4, drmTMB 0.7.0, hmmTMB 1.1.2, ordinal
 - Workaround: none needed; frmtmb's densities are written in log
   space.
 - Record: `dev/ordmix-findings.md`, "brms 2.23.0 defects met".
-- Status: not reported.
+- Status: not reported. Fixed in brms 2.24.0 (#1962): the repro's
+  gradient is NaN under brms 2.23.0 and 2.79e-4 under 2.24.0, the
+  log density equal to frmtmb's in both (lane ordinal, 2026-12-03,
+  dev/ordinal-r87-brms20.R acat_probit).
 
 ### brms-21. `posterior_linpred(incl_thres = TRUE)` on `hurdle_cumulative()` returns no linear predictor
 

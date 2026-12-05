@@ -1623,6 +1623,7 @@ CLOSED in the round of 2026-11-11 (lane sampfront): quoted; both defined.
 
 - brms 2.23.0 `hurdle_cumulative_logit_lpmf()` tests `y == nthres + 2`
   where the top category is `nthres + 1` (lane fams2).
+  CLOSED in the round of 2026-12-03 (lane ordinal): brms 2.24.0 tests nthres + 1 (#1952); row 16h and test-ordinal-mixture-brms.R check the logit.
 - RTMB 2.0: `pbeta()`, `pbinom()` and `pnbinom()` have non-finite third
   derivatives at ordinary points, and `dbeta()` a `NaN` gradient past a
   shape sum of about 1e3 (lane fams2).
@@ -4883,6 +4884,46 @@ none is a regression of this release.
   package does not declare (inferred by the review, not run). The skip
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
+
+## Filed in the round of 2026-12-03
+
+### From lane ordinal
+
+- LOW. **The one-step density of `acat("cloglog")` is NaN from a linear
+  predictor of 1000.** It sums every category times a 0 or 1
+  indicator, and there the other categories' log probabilities are
+  below -1.8e308 and come out `-Inf`; the data path is finite
+  (`dev/ordinal-findings.md`, round of 2026-12-03, item 2).
+  CLOSED in the round of 2026-12-03 (lane ordinal): the cloglog clamp at 500 keeps those categories near -1.4e217, finite; the review's osa2.txt has 0 non-finite to eta = 1e8.
+- LOW. **Under `softit`, a category between two thresholds that are
+  one ulp apart in `tau - eta` is `-Inf`** (at |eta| = 1e16, where the
+  reference is about -74). brms 2.24.0's `log_lik()` is `-Inf` there
+  too; only a closed-form difference of the two CDF values would
+  recover it. `cauchit` is exact there since the round of 2026-12-03
+  (its category is one `atan2()` angle: -74.1343056811 at
+  (1e16 + 2, 1e16), equal to Rmpfr; `dev/reviews/ordinal-rv-out/atan2.txt`).
+- LOW. **Under `cauchit`, an ordinal category between two thresholds
+  is `-Inf` once its probability is below the double range**, from
+  |eta| of about 2e154, where its log probability is a double. In
+  `ord_log_gap()` the scaled `(a s) b` overflows once |a b| passes about
+  1.8e308 / s, and the angle is `atan2(finite, Inf) = 0`. The short
+  check's `dev/reviews/ordinal-rv-out/atan2.txt`,
+  `cumulative("cauchit")` with thresholds (-1, 0.5, 2): categories 2
+  and 3 are -709.94 at |eta| = 1e154 and `-Inf` at 1e160, 1e200 and
+  1e300, where the true values are about -737, -921 and -1382. No angle
+  form holds a probability below about 1e-308; 0.86.0's form was `-Inf`
+  there too. Fix route: in that region take the log probability from
+  the asymptotic form log g - log|a| - log|b| - log(pi) (the angle is
+  about g / (a b)), switched on |a b|, so the category is finite
+  wherever its log probability is a double. Filed in the round of
+  2026-12-03 (lane ordinal, short check round 2, finding MEDIUM D).
+- LOW. **The plain-difference branches of the ordinal densities are
+  unreachable.** Every link `ord_link()` admits now has a log-odds
+  form, so the `is.null(q)` branches of `ord_cumulative_logpmf()`,
+  `fam_sequential()`, `acat_general_E()` and `thres_lpdf()` run only for
+  a link the constructors refuse. Remove them or keep them as the
+  custom-link route, by decision.
+  CLOSED in the round of 2026-12-03 (lane ordinal): removed with ord_gap_floor() and ord_cumulative_logpmf_cs(), as the review asked (no custom-link route exists).
 
 ## Filed at the 0.86.0 release (2026-12-01)
 

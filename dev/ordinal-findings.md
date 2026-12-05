@@ -1,3 +1,439 @@
+# Lane ordinal, round of 2026-12-03: brms 2.24.0's ordinal fixes
+
+Base: 51f65ffe (frmtmb 0.86.0), branch `wt-r87-ordinal`, uncommitted.
+Brief: `round-briefs/r087-ordinal.md` (brms 2.24.0 #1962, #1192,
+#1951, #1952, and the CI failure of row 22c). Reference: brms 2.24.0
+from `uplib-r87`, its source in `dev/brms-suite/brms-2.24.0/`, and a
+256-bit Rmpfr evaluation. "Before" is rellib-r25 (0.86.0) with brms
+2.24.0; "after" is the lane library. Logs are in `dev/ordinal-r87-out/`
+(gitignored); every number below is pasted from them.
+
+## Fix round 2 (short check after fix round 1)
+
+The answers are in `dev/reviews/2026-12-03-ordinal-fix.md`, section
+"Fix round 2". In short:
+
+- Ordinal cauchit is now read through `atan2()`: pi F(x) =
+  atan2(1, -x), pi (1 - F(x)) = atan2(1, x), and a category between
+  two thresholds is atan2(g s, s + (a s) b) / pi with g the threshold
+  gap and s = 1 / (1 + |g|). Value error 2.04e-16 or less at every
+  point and pair tested, |x| from 1e-300 to 1e300, 1 + a b at 0 and
+  below it, one ulp apart at 1e16, and |a b| past 1.8e308
+  (`fx2-cauchy.txt`). The derivative of each tail is within 1e-12
+  relative at every point below |x| = 1e160 (0 included), and of the
+  gap within 3.1e-16 at every pair whose true derivative is above
+  1e-145. Past 1e160 it is 0 where the true value is 1e-145 or less.
+  The tape costs 14.3 operations per row against 0.86.0's 16.9
+  (`fx2-ctime.txt`), and the
+  short check's fits with `(1 | grp)` take 1.01x (acat) to 1.14x
+  (sratio) of base, means of two interleaved runs each
+  (`fx2b/cauchit-*.txt`). Form A (4.5x on the tape, 10x to 12x on
+  these fits) is gone.
+- The unscaled gap, atan2(g, 1 + a b), was exact on the first list of
+  pairs but is `-Inf` once |a b| passes 1.8e308 (true -369.56 at
+  a = 1e160, b = 5e159; -689.72 at 1e300, 1e299), with a NaN
+  derivative there. It also reads the derivative as 0 where x^2 + y^2
+  overflows inside atan2(): 0.393 and 0.723 when one threshold is near
+  and the other 1e300 away, 9.9e-99 at a = 1e100, b = 9.9e99
+  (`fx2-cauchy-unscaled.txt`). The scale s fixes all of these; it
+  costs 3.2 operations per row.
+- The scale does not hold a category whose probability is below the
+  double range (short check round 2, MEDIUM D). With an ordinary gap,
+  `(a s) b` overflows once |a b| passes about 1.8e308 / s, the angle is
+  atan2(finite, Inf) = 0, and the category is `-Inf`. The review's
+  `dev/reviews/ordinal-rv-out/atan2.txt`, `cumulative("cauchit")` with
+  thresholds (-1, 0.5, 2): categories 2 and 3 are -709.94 at
+  |eta| = 1e154 and `-Inf` at 1e160, 1e200 and 1e300, where the true
+  log probabilities are about -737, -921 and -1382. My pairs did not
+  reach it: their categories near 1e160 and 1e300 have large gaps and
+  probabilities of 1e-160 and 1e-300. No angle form holds a
+  probability below about 1e-308, and form A and 0.86.0 were `-Inf`
+  there too. NEWS now names it as an exception, and the backlog has
+  the fix route (the asymptotic log g - log|a| - log|b| - log(pi)).
+  Tails, sratio, cratio and acat are finite to 1e300 (0 of 60
+  non-finite each, same file).
+- Driver 5 found one failure: test-ordinal-tails.R, "every ordinal
+  density is finite where its log probability is", cumulative cauchit
+  one-step value 4.25e-9 off the data path (tolerance 1e-12). The
+  one-step density still read cauchit through the log odds, which
+  holds an interior category to 1.5e-8 of tau - eta at |eta| = 1e8;
+  the data path now reads the exact gap. `ord_cumulative_osa()` now
+  takes the link and, for a link with `ord_log_gap`, reads the data
+  path's pieces: `ord_lF`, `ord_l1mF`, and the gap with its sign as
+  the signed term (|g| + 1e-300 for the touch, as the log-odds form
+  adds 1e-300). Driver 5's probe shows the same thing at 1e16: the
+  one-step density -70.564 where the data path is -74.4220.
+  The probe's own "error" of 3.88e-3 for cumulative cauchit at
+  |eta| = 1e16 is its reference, not the density: it forms tau - eta
+  in doubles, where 0.5 - 1e16 and 2 - 1e16 are 2 apart, and the
+  lane uses the thresholds' own gap 1.5. log(1.5) - 2 log(1e16) -
+  log(pi) = -74.42199 is the value for the stated tau and eta; the
+  reference's -74.13431 is log(2) in its place.
+- Recorded, not fixed (short check round 2, LOW F): `ord_log_gap()` is
+  `NaN` when a threshold is infinite, `ord_log_gap(Inf, 0, Inf)` and
+  `ord_log_gap(0, -Inf, Inf)`, through Inf * 0 in the scaled
+  arguments. A threshold is infinite only when a raw threshold
+  increment passes about 709, through `exp()`. The tails are right
+  at +-Inf: `ord_lF(Inf) = 0`, `ord_l1mF(Inf) = -Inf`.
+- NEWS: the first sentence is split, the one-ulp exception now names
+  softit only, a cauchit interior category past about |eta| = 2e154 is
+  a third exception, a tail keeps every digit to |eta| = 1e300 and an
+  interior category while its probability is a double, and the cost
+  sentence says a cauchit fit takes about as long as before.
+- The stale acat("cloglog") backlog item is closed, and the matching
+  sentences are out of the fix document and these findings.
+- Recorded, not fixed: `ord_cumulative_osa()` on doubles is `NaN` on
+  every row of a call when a `cs()` crossing the row does not observe
+  is wider than about 709 on the log-odds scale. That category's
+  log term holds expm1() of the log-odds gap, which overflows to Inf.
+  Its shifted exponent is then Inf - Inf, NaN, and its 0 selector
+  does not remove a NaN (the review's `ordinal-rv-out/osa3.txt`,
+  cs_2 = -1000: osa NaN on all four rows under logit and probit, where
+  the data path is finite on three). On doubles at an observed crossed
+  row it also warns "NaNs produced". `residuals(type = "osa")` reads
+  the tape, which is finite on those rows (same file, "osa tape").
+- Recorded, not fixed (short check round 3, LOW G): on plain doubles
+  the cauchit one-step density is NaN for every category from about
+  |eta| = 2e154. The interior angle underflows, its log is -Inf, and
+  the combine step forms -Inf + Inf. The tape is finite there and
+  equals the data path.
+
+The answers, with every number, are in
+`dev/reviews/2026-12-03-ordinal-fix.md`. In short:
+
+- HIGH 1: the cumulative one-step density with `cs()` lost every row
+  (300 of 300 residuals) through `0 * NaN` from a crossed category it
+  did not observe. Each category's term is now a signed probability on
+  a scale shifted to the observed category (`ord_cumulative_osa()`),
+  finite in every case, so the fit loses only its two crossed rows,
+  as 0.86.0 does. Two new tests, seen failing on the first build's
+  one-step code (6 of 12 and 1 of 2; 300 of 300).
+- MEDIUM 2: the per-row density was already cheaper; the cost was in
+  the link fields that every binomial-type fit reads. The new forms
+  are a separate field, `ord_logit_eta`, read only by the ordinal
+  families (`ord_q()`). `logit_eta` is 0.86.0's for probit and cloglog
+  and absent for cauchit, so the binomial-type densities are 0.86.0's
+  tape. Ordinal fits run 0.63x to 1.16x of base (the review's
+  `ordinal-rv-perf.R`, interleaved). The exception was ordinal
+  cauchit, 4.5x on its tape: no exact form tried was cheaper, and the
+  cheaper form proposed is not exact in its derivative (NaN at x = 0).
+  Fix round 2 replaced it with the atan2() forms (above).
+- LOW 3: the cloglog ordinal clamp is at 500, with finite derivatives
+  where 0.86.0 was Inf and the first build NaN. NEWS names both places
+  where a representable log probability is not formed: one-ulp
+  threshold gaps and the cloglog stand-in below -1.4e217. The probit's
+  derivative at exactly |eta| = 1000 had the wrong sign through
+  abs()'s taped derivative at 0, and is fixed.
+- LOW 4: dirichlet's value error at phi = e^12 is now 7.3e-12, below
+  base's 5.1e-11.
+- LOW 5 to 9: NEWS marks the probit BREAKING. The dead branches are
+  removed (backlog closed). Item 2's log_lik() with two categories and
+  one draw is already matched (the review's ll.txt).
+  test-ordinal-tails.R runs in 25 s. Provenance is out of the
+  comments.
+
+Item 2's verdict on log_lik() with two categories and with a single
+draw (#1192): already matched. The review's `ordinal-rv-ll.R`
+(frmtmb.sample, lane core): cumulative("probit"), sratio("cloglog"),
+acat("cauchit") and cumulative() with 2 and 3 categories. `log_lik()`
+gives 100 x 120 and is finite; `ndraws = 1` gives 1 x 120 and is
+finite; `posterior_epred(ndraws = 1)` gives 1 x 120 x K.
+
+The sections below are the first pass. Where fix round 1 changed a
+statement, the fix document says so. The cauchit and cloglog forms
+described in item 2 are now `ord_logit_eta`. The probit continuation
+keeps the series' log term, not four terms of it. The cumulative
+one-step density is the signed form, not the gap floor.
+
+## Verdicts
+
+| Item | Verdict |
+|---|---|
+| 1. #1962 softit and nonlinear cauchit compile | brms fixed; frmtmb had no defect. Row 22c rewritten as the identity check; softit rows added to 12h and 22c, logit rows to 16h; nonlinear cauchit rows added to test-nl-brms.R |
+| 2. #1962, #1192 log-scale ordinal densities | FIXED: frmtmb had the defect, on other links and in other places than brms |
+| 3. #1951 log_softmax() | categorical, multinomial densities already matched; FIXED the dirichlet pair's density and the multinomial simulator, which underflowed or overflowed |
+| 4. #1952 hurdle_cumulative logit | brms fixed; frmtmb fits both shapes; logit rows added (16h, test-ordinal-mixture-brms.R) |
+
+## Item 2: where frmtmb's ordinal densities were not finite
+
+`dev/ordinal-r87-probe.R` scores every family x link x category at
+eta in {+-1e16, +-1e8, +-1e4, +-1000, +-200, +-60, +-40, +-20, 0} with
+thresholds (-1, 0.5, 2) and disc 1: frmtmb's density on doubles (what
+`logLik()` and `log_lik()` of draws read), its one-step (OSA) density,
+the taped density and its derivative in eta, and brms 2.24.0's R-side
+`log_lik_<family>()` on a hand-built prep, against the Rmpfr reference
+read at the same doubles `tau - eta`. "nf" counts points where the
+reference is a double and the path is not; "max" is the largest
+relative error (absolute where |ref| < 1). 2006 points, 1924 with a
+representable reference. Totals (`probe-before.txt`, `probe-after.txt`):
+
+    before: TOTAL nf_frm 87 nf_osa 1125 nf_tape 37 nf_grad 73 nf_brms 6
+    after:  TOTAL nf_frm 6 nf_osa 491 nf_tape 6 nf_grad 6 nf_brms 6
+
+The OSA counts include every hurdle_cumulative point (83 or 72 per
+link), because the hurdle has no one-step density on either build: its
+`pmax(y, 1)` stops on the osa object. One tape over all categories at
+one eta (`MULTI` lines):
+
+    before: MULTI points 476 all-representable 434 non-finite value 10 non-finite gradient 10 max grad rel err 0.000116
+    after:  MULTI points 476 all-representable 434 non-finite value 0 non-finite gradient 0 max grad rel err 4.7e-09
+
+The defects found on 0.86.0, by cause:
+
+1. cauchit had no log-odds form, so its categories were differences of
+   `0.5 + atan(eta) / pi`, which keeps only 0.5's absolute precision:
+   `-Inf` from |eta| = 1e8 (cumulative cauchit y = 2 at eta = -1e8:
+   ref -37.5806, frmtmb -Inf, brms 2.24.0 -37.5806), and 2.25e-2
+   relative off at y = 3. Fix: `logit_eta` for cauchit,
+   `log(atan(exp(asinh(x)))) - log(atan(exp(-asinh(x))))`, each tail
+   read directly as brms 2.24.0's `log_inv_cauchit()` reads it through
+   `atan2()`.
+2. cloglog's log-odds overflowed to `Inf` past x = 709.78, and the
+   derivative of log F (0 there) was `0 * Inf = NaN`: cumulative
+   cloglog y = 1 at eta = -1000 had value NaN on doubles and gradient
+   NaN on the tape, where the log probability is 0. Fix: read at 709.78
+   and continued with slope 1 (exact wherever exp(x) is a double); the
+   upper clamp is taken twice (at 1000, then at 709.78) and the lower
+   once more, because a clamp lands within half an ulp of the input of
+   its bound, and that ulp exceeds the margin past 1e14.
+3. Masked terms: every category's term was evaluated on every row and
+   multiplied by a 0 on the rows outside it. Where the masked term was
+   not finite (two thresholds that round to one double at |eta| = 1e16;
+   the cloglog overflow of 2) the doubles were `0 * -Inf = NaN`, and on
+   the tape RTMB's `logspace_sub()` passed its NaN partial through the
+   folded mask into the gradient (`dev/ordinal-r87-dbg1.R`: `0 *
+   logspace_sub(-b, -a)` at a == b has value 0 and gradient NaN; a plain
+   `0 * log(x - 1)` does not, `dev/ordinal-r87-tapemask.R`). Fix: each
+   category on its own rows (`ord_cumulative_logpmf_cs()` for every
+   cumulative model, `ord_log_hazard_sum()` and `thres_lpdf_seq()` by
+   `which()`, `thres_lpdf_cumulative()`'s end categories, and
+   `hurdle_cum_combine()`, which replaces the zero rows rather than
+   masking them).
+4. `acat()` off the logit summed `log(1 - F)` over every threshold and
+   added `log F - log(1 - F)` back one threshold at a time; once one
+   `log(1 - F)` was `-Inf` (cloglog, 2) every category was `-Inf + Inf`.
+   Fix: brms's log-linear form with x_j read through the link's log
+   odds, `E_k = sum_{j<k} q(x_j)`, which is the same model exactly, and
+   each category as minus the log-sum of the partial sums between it
+   and the others, folded from its own term (`acat_general_lp()`).
+5. probit's log odds past |eta| = 1000 kept only the tail's leading
+   term: 2.3 off at 1e4 (4.61e-08 relative), derivative 1e-6 off at
+   1000 and 1.16e-04 at 1e16 (the last from the tape's derivative of
+   the clamp, 2e-17 rather than 0, times the huge tail;
+   `dev/ordinal-r87-dbg2.R`). Fix: the asymptotic series (four terms,
+   exact past 1000), switched by `sign(eta)`. Unchanged bit for bit
+   inside 1000. After: max derivative error 4.44e-11, the RTMB
+   `pnorm(log.p = TRUE)` derivative near 1000 that lane optima recorded.
+6. The OSA densities were differences of CDF values on the probability
+   scale: `-Inf` or NaN at eta = 40 (logit) and 20 (probit, cloglog).
+   Fix: the same log-space category values, selected by the Lagrange
+   indicators; an interior category at a threshold tie takes the
+   mixture's gap floor so that its 0 indicator does not meet `-Inf`.
+
+What is left (after):
+
+- 6 points, all at |eta| = 1e16 where the gap 1.5 between two
+  thresholds is one ulp of tau - eta: cumulative cauchit y = 3 (ref
+  -74.13), cumulative softit y = 3 (ref -72.99) and the hurdle's same
+  two. brms 2.24.0's `log_lik()` is `-Inf` at all 6 (nf_brms 6): no
+  log-scale form recovers a probability that lives in the last ulp. Its
+  OSA value there is the gap floor's (relative error 1.38).
+- probit_approx against brms's R side (max_brms 1.00): brms-8, brms's
+  R side reads pnorm(), its Stan program Phi_approx(); frmtmb follows
+  the Stan program (unchanged, recorded).
+
+The test is `tests/testthat/test-ordinal-tails.R`: the same grid
+without |eta| = 1e16, the plain and grouped (`thres(gr = )`) densities,
+one tape over every representable point with a common shift of eta, each
+point's derivative, the OSA density, brms 2.24.0's own new test values
+("ordinal log_lik is finite for improbable categories"), and brms
+2.24.0's `log_lik_<family>()` far out. Before (`t-tails-before.txt`):
+`RESULT test-ordinal-tails.R pass=385 fail=109 error=0 skip=0` (an
+earlier revision of the file; the final one is rerun on the base build
+by the driver, phase 0); after: `RESULT test-ordinal-tails.R pass=494
+fail=0 error=0 skip=0 warn=0` (`targeted.log`).
+
+Targeted batch, after, one file per process (`targeted.log`): 32 of 32
+files ran, fail 0, error 0, warn 0; skips only in the three gated
+files (test-ordinal-mixture-brms.R 3, test-refcat-brms.R 6,
+test-simplex-brms.R 6), which the driver's gated phase runs.
+Base build, before: test-softmax-tails.R pass=22 fail=6 error=1;
+test-numerical-robustness.R pass=781 fail=10 error=1 (the probit tail,
+cauchit and cloglog tests); after 32/0/0 and 797/0/0.
+
+## Item 3: softmax
+
+`dev/ordinal-r87-softmax.R`, predictors (0, m, m + 0.5, -m) with m in
+{1, 10, 100, 700, 710, 800, 1e4, 1e6}:
+
+    before: SOFTMAX representable 56 non-finite frm 10 non-finite tape 10 non-finite grad or sim 14 max rel err Inf
+    after:  SOFTMAX representable 56 non-finite frm 0 non-finite tape 0 non-finite grad or sim 0 max rel err 3.73e-11
+
+frmtmb has no `log_softmax()` function (the brief names one in
+`R/ad-env.R`; that file only records that brms's `softmax()` and
+`log_softmax()` take a vector and so no nonlinear body can call them).
+Its categorical and multinomial densities already folded the
+denominator with `logspace_add()` and matched brms 2.24.0 to rounding
+(3.73e-11 relative at m = 1e6 is an ulp of the predictor, on both
+builds). Two paths did not:
+
+- `dirichlet()` and `dirichlet_multinomial()` formed the concentration
+  `phi exp(lp)`, which is 0 once the category's softmax underflows (a
+  predictor gap of about 745), and `lgamma(0) = Inf`: -Inf at m = 700
+  where the reference is -2097.59 (dirichlet) and -2105.70
+  (dirichlet_multinomial). Fix: `lgamma(a)` as `lgamma(1 + a) - log a`
+  with `log a` from the log probability, and `lgamma(y + a) -
+  lgamma(a)` through `a + 1` less `log1p(y / a)` in log form.
+- `multinomial()`'s simulator summed `exp()` of the predictors: NaN
+  probabilities from 710, and `rmultinom()` stopped. Fix: the mean's
+  max-shifted probabilities.
+
+brms 2.24.0's own dirichlet log density at m = 800 is also not finite
+(`dcategorical()` then `ddirichlet()` on a 0 concentration); frmtmb's
+is, which is better than brms, not a divergence from a correct brms.
+
+## Items 1 and 4: brms's programs
+
+`dev/ordinal-r87-stanc.R` (stanc only) under brms 2.23.0 and 2.24.0
+(`stanc-223.txt`, `stanc-224.txt`):
+
+| program | 2.23.0 | 2.24.0 |
+|---|---|---|
+| bernoulli, cumulative, acat, hurdle_cumulative softit | STANC ERROR (`-p / (p - 1)`) | OK |
+| nonlinear cumulative, hurdle_cumulative, acat cauchit | STANC ERROR (`inv_cauchit()` on a real) | OK |
+| nonlinear sratio, cratio cauchit | OK | OK |
+| hurdle_cumulative logit with disc ~ 0 + z, with cs(x) | compiles, tests `y == nthres + 2` | tests `y == nthres + 1` |
+| cumulative logit sum_to_zero (brms-16) | STANC ERROR | STANC ERROR |
+
+Rows: row 22c is now the softit identity (bernoulli, cumulative with
+and without disc, hurdle_cumulative); row 12h adds acat("softit") with
+disc; row 16h is the logit hurdle with disc and with cs();
+test-ordinal-mixture-brms.R adds the logit to its thres(gr = ) + disc
+and cs() + disc hurdle checks; test-nl-brms.R adds the nonlinear
+cauchit cumulative, acat and hurdle_cumulative. Gated results
+(`gated.log`, `FRMTMB_BRMS_FIT_TESTS=true`, after, brms 2.24.0): 18 of
+18 files, fail 0, error 0, warn 0; test-brms-likelihood.R pass=565
+(8323 s), test-nl-brms.R pass=97, test-ordinal-mixture-brms.R pass=28,
+test-brms-methods.R pass=1016, test-latres-brms.R pass=281. The only
+skips are test-drmtmb-agreement.R's 13, behind its own gate; with
+`FRMTMB_DRMTMB_FIT_TESTS=true` it passes 131/0 (`drm.log`).
+
+Rerun under both brms (`brms15-*.txt`, `brms20-*.txt`):
+
+    brms-15 2.23.0: BRMS15 seed=20260930 logLik=-441.1943809182 lp-logLik=0 nan_grad=4 of 6 max|finite grad|=6.69e-05
+    brms-15 2.24.0: BRMS15 seed=20260930 logLik=-441.1943809182 lp-logLik=0 nan_grad=0 of 6 max|finite grad|=0.000189
+    brms-20 2.23.0: GRAD case=acat_probit max|grad brms at frmtmb opt|=NaN npar=9
+    brms-20 2.24.0: GRAD case=acat_probit max|grad brms at frmtmb opt|=0.000279 npar=9
+
+Both are fixed in brms 2.24.0 (#1962). Row 12e now runs
+cratio("cloglog") on its common seed 20260930. That check is the one
+the brms-15 script made (lp - logLik 0 < 1e-6 * 441, gradient 1.89e-4
+< 1e-3), so the edited row was not rerun as a whole file.
+
+Bin2 ledger row `distributions:238/cumulative-equivalent`
+(`d238-before.txt`, `d238-after.txt`, brms 2.24.0's helpers):
+"cumulative equivalent holds in 16 of 32 iterations" on both builds.
+The verdict and count do not move. The note's "categories 1 and 2 are
+NaN" may now read only the crossed category, since a category no
+longer reads another's masked term.
+
+## Every file, one process each (`full.log`)
+
+566 of 566 files of core and the eight extensions ran (after): pass
+38535, fail 11, error 0, warn 1, skips 296 (gates and platform
+skips). The 11 failures are the four CI failures that other lanes own,
+none in this lane's code:
+
+- test-guardrail1.R (1): brms's family list has `ordbeta`. Lane ordbeta.
+- test-pooled-anova.R (3): D1, D2 against mice 3.20.0. Lane misc.
+- frmtmb.sample test-draws-spellings.R (1): `posterior_predict(output
+  = )`. Lane ppout.
+- frmtmb.survival test-cox-bhaz.R (6): Cox knots. Lane cox.
+
+The escaped warning was this lane's: test-nonfinite-gradient.R's
+three-component ordinal mixture ends on its degenerate component at
+logLik -539.2458847796 on the lane build and -539.2459171436 on the
+base, and on the lane build also names two flat thresholds ("Standard
+errors are not available for 2 of 14 parameters"; `mix3-before.txt`,
+`mix3-after.txt`). Both are the valid degenerate end the test accepts;
+the test now allows that warning too and passes 5/0/0, warn 0
+(`fix.log`).
+
+## Files
+
+R: `R/links.R` (cauchit `logit_eta`; cloglog upper clamp; probit
+asymptotic tail), `R/families.R` (`ord_cumulative_logpmf()`, new
+`ord_cum_cat_lp()`, `ord_cumulative_logpmf_cs()`, the cumulative OSA
+density, new `hurdle_cum_combine()` and the two hurdle densities,
+`ord_seq_lpdf_ad()`, `ord_log_hazard_sum()`, `acat_general_E()`, new
+`acat_general_lp()`, `acat_general_lpdf()`, the dirichlet_multinomial
+density and the multinomial simulator), `R/thres.R`
+(`thres_lpdf_cumulative()`, `thres_lpdf_seq()`,
+`thres_lpdf_acat_general()`), `R/families-simplex.R` (the dirichlet
+density). `man/frmtmb-links.Rd` (roxygen). `NEWS.md`.
+
+Tests: new `test-ordinal-tails.R`, `test-softmax-tails.R`; changed
+`test-brms-likelihood.R` (rows 12e, 12h, the 16g comment, new 16h,
+22c), `test-ordinal-mixture-brms.R`, `test-nl-brms.R`,
+`test-numerical-robustness.R`, `test-nonfinite-gradient.R`.
+
+dev: this file, `dev/upstream-bugs.md` (status of brms-1, -2, -8, -15,
+-16, -20), `dev/test-backlog.md`, and the scripts `dev/ordinal-r87-*`.
+
+## Not done, and why
+
+- frmtmb's dead plain-difference branches (`q` NULL) in the ordinal
+  densities are kept: every ordinal link now has a log-odds form, so
+  they are unreachable through `ord_link()`, but removing them is not
+  this lane's change and would widen the diff.
+- The tie at |eta| = 1e16 (above): brms has the same limit.
+
+## Needs the user
+
+Nothing. The floor: this lane's gated rows need brms (>= 2.24.0): row
+22c, 12h's softit, 16h, the logit hurdle checks, the nonlinear cauchit
+checks, row 12e's seed, and the brms `log_lik()` comparison in
+test-ordinal-tails.R. No version switch was written.
+
+## OpenBLAS, sessions, R CMD check
+
+OpenBLAS with LAPACK (`dev/ciharden-openblas.sh <ver> lapack`, 4
+threads), 14 files (`blas0.3.26.log`, `blas0.3.32.log`): 14 of 14 ran
+under each version, fail 0 and error 0 under each. One escaped warning
+under both, in test-ordinal-mixture.R, "simulate() draws from the
+fitted category distribution": the fit ends on its degenerate
+component, and the standard-error check also names a collapsed
+threshold. That is a rounding-decided branch on 0.86.0 too. Under
+OpenBLAS 0.3.26 with x moved by k * 2e-15 relative, k = 0..19
+(`dev/ordinal-r87-omx.R`, `omx-before-ob26.txt`, `omx-after-ob26.txt`),
+7 of 20 fits on 0.86.0 and 3 of 20 on the lane build give that warning.
+All 40 name the degenerate component, and all end at logLik -380.1897
+(from -380.18985662 to -380.18972993). The unmoved data happen not to
+give it on 0.86.0 (`t-mix-before-0.3.26.txt`, `-0.3.32.txt`: warn 0).
+The test now allows it, and passes 155/0/0, warn 0, under 0.3.26,
+0.3.32 and the reference BLAS (`t-mix-after-*.txt`).
+`dev/ciharden-out/` was deleted afterwards.
+
+Sessions (`r87sess.log`, the lane's copy of run-sessions.sh with
+brms 2.24.0): 27 of 27 sessions ran. Every failure is in one of the four
+other lanes' files above (core 4 per order, frmtmb.sample 1,
+frmtmb.survival 6); err 0 and warn 0 in all 27. Core counts 353 of 366
+files and frmtmb.sample 87 of 92. The missing files are brms-gated
+files that skip at file level and so leave no row (test-brms-suite-*,
+test-latres-newrow-brms.R, test-linpred-layers-brms.R,
+test-me-newdata-brms.R). 70 LEAK lines, every one tagged "with load
+of" or "extension session state"; none is untagged.
+
+R CMD check --as-cran of core (`dev/ordinal-check/core/check.log`,
+R_LIBS lane library, uplib-r87, rellib-r25, user library):
+`Status: 1 ERROR, 1 NOTE`. The NOTE is the HTML manual's. The ERROR is
+the tests, `[ FAIL 4 | WARN 0 | SKIP 640 | PASS 22343 ]`, whose four
+failures are test-guardrail1.R:170:3 (ordbeta) and
+test-pooled-anova.R:57:3, :59:3 and :68:3 (misc). Row 22c is gated and
+skips under the check; it passes in the gated run. The check ran
+before the test-ordinal-mixture.R edit, which only widens that test's
+allowed warnings.
+
 # Lane ordinal: disc, threshold structures and acat links
 
 Base: 57c25589 (frmtmb 0.66.0), branch `wt-ordinal`, uncommitted.

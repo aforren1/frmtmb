@@ -364,7 +364,11 @@ test_that("simulate() draws from the fitted category distribution", {
   # (dev/ci701-findings.md)
   # A degenerate boundary is named in the fit-end warning or, where a
   # jittered start passed over one, in the step-start message, a message
-  # since the user's decision of 2026-11-13
+  # since the user's decision of 2026-11-13. Whether the standard-error
+  # check also names a collapsed threshold is rounding too: under
+  # OpenBLAS 0.3.26, 7 and 3 of 20 ulp-moved fits on two builds that
+  # differ only in the rounding of the ordinal density, all at logLik
+  # -380.1897 to 1e-6 relative (dev/ordinal-r87-omx.R)
   said <- character(0)
   fit <- allow_warnings(
     withCallingHandlers(
@@ -375,7 +379,8 @@ test_that("simulate() draws from the fitted category distribution", {
         invokeRestart("muffleMessage")
       },
       warning = function(w) said <<- c(said, conditionMessage(w))),
-    c("degenerate boundary", "did not report convergence"))
+    c("degenerate boundary", "did not report convergence",
+      "Standard errors are not available"))
   expect_true(any(grepl("degenerate boundary", said, fixed = TRUE)))
   # the collapsed thresholds have no standard error, so the rows whose
   # probabilities move with them get none either, said once (lane
