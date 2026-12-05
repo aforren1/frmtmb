@@ -452,12 +452,16 @@
 #' For a family that declares `cdf_log`, every censored row and every
 #' truncation window is the mass of a window `(lo, hi]` (`row_lpdf()`),
 #' and core forms it on the log scale from both tails of the family's
-#' CDF: from `lS = log S` where `S(lo) >= 1/2`, as
-#' `lS(lo) + log(1 - exp(lS(hi) - lS(lo)))`, and from `lF = log F` below
-#' that. A log near zero keeps every digit of its
-#' complement, so each form keeps the digits the other loses. A window
-#' open above is `lS(lo)` and one open below is `lF(hi)`, so a
-#' right-censored row and `trunc(lb = )` read the log survivor itself.
+#' CDF, in the small tail at the lower edge, as brms 2.24.0 does: from
+#' `lS = log S` where `S(lo) < 1/2`, as
+#' `lS(lo) + log(1 - exp(lS(hi) - lS(lo)))`, and from `lF = log F`
+#' otherwise. Neither form then subtracts two probabilities near one,
+#' so a window far out in either tail keeps its digits as long as the
+#' small tail does. A window open above is `lS(lo)` and one open below
+#' is `lF(hi)`, so a right-censored row and `trunc(lb = )` read the log
+#' survivor itself. A `cdf_log` pair must therefore hold each tail to
+#' relative accuracy where it is the small one; a log near zero needs
+#' only absolute accuracy.
 #'
 #' The probability scale cannot do this. A double cannot represent the
 #' complement of a probability that has rounded to one, so `log(1 - F)`
@@ -476,9 +480,8 @@
 #'   500 \tab -Inf \tab -125007.13
 #' }
 #'
-#' Every built-in family with a CDF declares `cdf_log` except
-#' [exponential()], [weibull()], [frechet()],
-#' [gen_extreme_value()] and [discrete_weibull()]. A family without it
+#' Every built-in family with a CDF declares `cdf_log`, and so does a
+#' [mixture()] of such families. A family without it
 #' is read through `cdf` and `lccdf` as before: a right-censored row is
 #' `lccdf` (or `log(1 - cdf)` without it), a left-censored row
 #' `log(F(y) - F(lb))`, an interval `log(F(y2) - F(y))`, the window
@@ -499,8 +502,14 @@
 #' Owen's `T` as an angle integral for [skew_normal()], the density's
 #' own angle integral for [von_mises()], and `pnorm()`'s two log tails
 #' for [gaussian()] and [lognormal()]. [inverse.gaussian()] and
-#' [exgaussian()] are log-scale differences. A zero-inflated or hurdle
-#' family is built from its base family's pair. Two are complements in
+#' [exgaussian()] are log-scale differences. [exponential()],
+#' [weibull()], [frechet()], [gen_extreme_value()] and
+#' [discrete_weibull()] have the closed form `F = exp(-exp(-w))` or
+#' `S = exp(-exp(w))`, and both logs are formed from `w`: one as
+#' `-exp(-w)`, the other as `log(1 - exp(-exp(-w)))`, each exact in its
+#' own small tail (brms 2.24.0, #1899). A mixture's tails are the
+#' log-sums of its components'. A zero-inflated or hurdle family is
+#' built from its base family's pair. Two are complements in
 #' part of the range: [brmsfamily("com_poisson")][brmsfamily()], whose
 #' support has no top, takes its survivor as the complement of the
 #' summed CDF until that is below about `1e-3` and as an upper sum
@@ -3050,21 +3059,6 @@ fam_geometric <- function(link = "log") {
   )
 }
 
-#' The argument of a CDF slot for a family with support `y > 0`, where
-#' `F` is 0 and `S` is 1 at and below 0. A `trunc(lb = )` at or below 0
-#' reaches the slot there, and is no truncation at all. `q` is data, so
-#' the rows below 0 are resolved off the tape: `q` held at 0 from below,
-#' `at` with those rows read at 1 instead, and `on`, 1 above 0 and 0 at
-#' or below, the weight of a term that is 0 there but not finite or not
-#' differentiable at `q <= 0` itself. A `q` on the tape is left as it is.
-#'
-#' @noRd
-positive_cdf_q <- function(q) {
-  if (inherits(q, "advector")) return(list(q = q, at = q, on = 1))
-  pos <- q > 0
-  list(q = pmax(q, 0), at = ifelse(pos, q, 1), on = as.numeric(pos))
-}
-
 #' Exponential family in the mean parameterization, single dpar `mu`
 #' (the mean, that is one over the rate). It supplies a CDF and a
 #' truncated mean.
@@ -3080,15 +3074,12 @@ fam_exponential <- function(link = "log") {
     lpdf = function(y, dpars, aterms) {
       -log(dpars[["mu"]]) - y / dpars[["mu"]]
     },
-    # q is held at 0 from below, where F is 0 and S is 1: a trunc(lb = )
-    # below 0 is no truncation, and read at q itself it took |lb| / mu
-    # off every row (positive_cdf_q())
-    cdf = function(q, dpars, aterms) {
-      1 - exp(-positive_cdf_q(q)[["q"]] / dpars[["mu"]])
-    },
-    # log S = -q / mu in closed form: no complement is ever formed
-    lccdf = function(q, dpars, aterms) {
-      -positive_cdf_q(q)[["q"]] / dpars[["mu"]]
+    # a q at or below 0 has F = 0 and S = 1: a trunc(lb = ) below 0 is no
+    # truncation, and read at q itself it took |lb| / mu off every row.
+    # log F is log(1 - exp(-q / mu)) from log(q / mu), so that it keeps
+    # its digits where q / mu is below 1e-16 (positive_pair())
+    cdf_log = function(q, dpars, aterms) {
+      weibull_cdf_log(q, log(dpars[["mu"]]), 1)
     },
     valid_y = positive_y("exponential"),
     init_dpars = list(mu = function(y, aterms) mean(y)),
@@ -3131,18 +3122,12 @@ fam_weibull <- function(link = "log", link_shape = "log") {
       sc <- dpars[["mu"]] / exp(lgamma(1 + 1 / dpars[["shape"]]))
       RTMB::dweibull(y, shape = dpars[["shape"]], scale = sc, log = TRUE)
     },
-    # (q / sc)^shape is 0 at q <= 0, read at q = 1 and weighted 0, so
+    # (q / sc)^shape is 0 at q <= 0, read at q = 1 and set to F = 0, so
     # that a negative q is not a NaN and q = 0 not a NaN gradient in the
-    # shape (positive_cdf_q())
-    cdf = function(q, dpars, aterms) {
-      sc <- dpars[["mu"]] / exp(lgamma(1 + 1 / dpars[["shape"]]))
-      pq <- positive_cdf_q(q)
-      1 - exp(-pq[["on"]] * (pq[["at"]] / sc)^dpars[["shape"]])
-    },
-    lccdf = function(q, dpars, aterms) {
-      sc <- dpars[["mu"]] / exp(lgamma(1 + 1 / dpars[["shape"]]))
-      pq <- positive_cdf_q(q)
-      -pq[["on"]] * (pq[["at"]] / sc)^dpars[["shape"]]
+    # shape (positive_pair())
+    cdf_log = function(q, dpars, aterms) {
+      k <- dpars[["shape"]]
+      weibull_cdf_log(q, log(dpars[["mu"]]) - lgamma(1 + 1 / k), k)
     },
     valid_y = positive_y("weibull"),
     init_dpars = list(
@@ -6509,6 +6494,7 @@ mixture_build <- function(comps, groups, ref) {
   # family) leaves the mixture undeclared too: a union with "every
   # term" is every term.
   comp_acc <- lapply(comps, accepted_aterm_names)
+  comps_log <- all(vapply(comps, function(cp) !is.null(cp[["cdf_log"]]), NA))
   fam <- frmtmb_family(
     paste0("mixture(", paste(vapply(comps, `[[`, "", "family"),
                              collapse = ", "), ")"),
@@ -6525,9 +6511,23 @@ mixture_build <- function(comps, groups, ref) {
     accepts_aterms = if (!any(vapply(comp_acc, is.null, NA))) {
       setdiff(unique(unlist(comp_acc, use.names = FALSE)), "se")
     },
-    # the mixture of the components' tails, brms's censored mixture
-    cdf = if (all(vapply(comps, function(cp) !is.null(fam_cdf_slot(cp)),
-                         NA))) {
+    # the mixture of the components' tails, brms's censored mixture, on
+    # the log scale where every component has its pair; the one-tail
+    # slots are then derived from it (frmtmb_family())
+    cdf_log = if (comps_log) {
+      function(q, dpars, aterms) {
+        pairs <- lapply(seq_len(K), function(k) {
+          pf <- comps[[k]][["cdf_log"]]
+          dk <- comp_dpars(dpars, k)
+          if (length(formals(pf)) >= 4L) pf(q, dk, aterms, NULL) else
+            pf(q, dk, aterms)
+        })
+        mixture_cdf_log(pairs, log_pi(dpars))
+      }
+    },
+    cdf = if (!comps_log &&
+                all(vapply(comps, function(cp) !is.null(fam_cdf_slot(cp)),
+                           NA))) {
       function(q, dpars, aterms) {
         lp <- log_pi(dpars)
         out <- 0
@@ -6538,7 +6538,8 @@ mixture_build <- function(comps, groups, ref) {
         out
       }
     },
-    lccdf = if (all(vapply(comps, function(cp) !is.null(cp$lccdf), NA))) {
+    lccdf = if (!comps_log &&
+                  all(vapply(comps, function(cp) !is.null(cp$lccdf), NA))) {
       function(q, dpars, aterms) {
         lp <- log_pi(dpars)
         out <- NULL

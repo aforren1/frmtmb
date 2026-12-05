@@ -4884,6 +4884,21 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-12-03
+
+### From lane trunc
+
+- LOW. **`log_sum_exp()` and `log_diff_exp()` in a nonlinear body are
+  `NaN` on the tape where both arguments are infinite**, where Stan's
+  are `-Inf` (`log_sum_exp(-Inf, -Inf)`, `log_diff_exp(-Inf, -Inf)`)
+  or `Inf` (`log_sum_exp(Inf, Inf)`). On doubles and with one argument
+  a data column they are Stan's (`R/ad-env.R`). A body reaches it when
+  two terms it computes on the tape are both `log(0)`. A fix needs a
+  comparison on the tape (`TapeConfig(comparison = "tape")`, which
+  frmtmb has not adopted). Test: a body `log_sum_exp(b + log(x),
+  b + log(x))` on a row with `x = 0`, against Stan's `-Inf`
+  (`dev/trunc-findings.md`, item 4).
+
 ## Filed at the 0.86.0 release (2026-12-01)
 
 ### From lane smallsilent

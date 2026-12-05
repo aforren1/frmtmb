@@ -433,9 +433,14 @@ test_that("log_lik() refuses in-model imputation and unknown responses", {
 
   uf <- frm(bf(y ~ z), family = gaussian(), data = dd[!is.na(dd$x), ],
             dry_run = "objective")
-  # brms ignores `resp` on a univariate model (test-readers-resp-me.R)
-  expect_identical(log_lik(fake_draws(uf), resp = "nope"),
-                   log_lik(fake_draws(uf)))
+  # brms ignores `resp` on a univariate model (test-readers-resp-me.R).
+  # The fake draws put sigma at 0, so every cell is -Inf and log_lik()
+  # gives brms 2.24.0's warning on it
+  inf_w <- "Infinite values were found in the log-likelihood"
+  expect_identical(allow_warnings(log_lik(fake_draws(uf), resp = "nope"),
+                                  inf_w, require = inf_w),
+                   allow_warnings(log_lik(fake_draws(uf)), inf_w,
+                                  require = inf_w))
 })
 
 test_that("log_lik() refuses laplace-marginalized draws", {

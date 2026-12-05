@@ -1388,9 +1388,9 @@ compat_hand_rules_tbl <- function() {
       "The likelihood and simulate() work; fitted() and residuals(type = \"response\") refuse a truncated response, as brms 2.23.0 does: it has no truncated mean for this family.")
   }
   r("cens()", "inverse.gaussian", "works",
-    "Left and interval censoring are brms's likelihood exactly. A RIGHT-censored row is not: brms 2.23.0's inv_gaussian_lccdf() adds the second term of the survivor where it should subtract it, log(Phi(-a) + exp(2 shape / mu) Phi(-b)) for log(Phi(-a) - exp(2 shape / mu) Phi(-b)), so at y = 2, mu = 2, shape = 4 it gives -0.466 where the survivor is -0.988. frmtmb's is the survivor, formed in logs, so a right-censored fit differs from brms's.")
+    "All four censoring codes are brms 2.24.0's likelihood. Through brms 2.23.0 its inv_gaussian_lccdf() added the second term of the survivor where it should subtract it (-0.466 for -0.988 at y = 2, mu = 2, shape = 4); brms 2.24.0 takes log1m_exp() of its lcdf, which is right. frmtmb forms the survivor in logs, so it also keeps its digits far in the upper tail.")
   r("trunc()", "inverse.gaussian", "works",
-    "Supported through the whole surface, as for the other families with a CDF. brms 2.23.0 scores a window with a lower bound and no upper one through its inv_gaussian_lccdf(), whose second term has the wrong sign (see the cens() row), so such a fit differs from brms's; a window with both bounds reads the cdf and agrees.")
+    "Supported through the whole surface, as for the other families with a CDF, and brms 2.24.0's normalizer, with a lower bound alone too (see the cens() row).")
   r("cens()", "von_mises", "works",
     "Stan's and brms's convention: F(y) = P(-pi <= Y <= y) on the response's own interval, wherever the mean direction is, so a left-censored row at y is the mass from -pi to y and a right-censored one the mass from y to pi.")
   r("trunc()", "poisson", "works",

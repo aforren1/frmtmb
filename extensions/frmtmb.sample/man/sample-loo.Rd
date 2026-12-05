@@ -142,9 +142,11 @@ such a cell. \code{loo()}, \code{waic()}, \code{psis()}, the \verb{loo_*()} func
 \code{frmtmb_loglik_not_finite} that gives the number of cells, draws and
 observations. A \code{NaN} or \code{+Inf} cell stops them in the same way. brms
 also stops there: its density is \code{NaN} outside a support, and the loo
-package refuses \code{NaN}. Draws that \code{\link[=frm_sample]{frm_sample()}} makes put no
-observation outside its support in practice; a draws object built or
-edited by hand can.
+package refuses \code{NaN}. \code{\link[frmtmb:log_lik]{frmtmb::log_lik()}} itself returns such a
+matrix with brms 2.24.0's warning (class \code{frmtmb_loglik_infinite}),
+so the estimators give the warning before the error, as brms's do.
+Draws that \code{\link[=frm_sample]{frm_sample()}} makes put no observation outside its
+support in practice; a draws object built or edited by hand can.
 }
 
 \examples{

@@ -1,3 +1,11 @@
+# frmtmb.sample (development version)
+
+* BREAKING: `log_lik()` of draws warns, with brms 2.24.0's text, where
+  the matrix holds an infinite value (#1899). Such a cell is a draw
+  that gives the row no probability, and `loo()`, `waic()` and `psis()`
+  stopped there with no word from `log_lik()` itself. The warning has
+  class `frmtmb_loglik_infinite`.
+
 # frmtmb.sample 0.30.1
 
 Needs frmtmb 0.85.0: its tests read `ranef()` and `coef()` in

@@ -369,7 +369,8 @@ draws_row_loglik <- function(fit, resp) {
 #'   observation (the rows the model was fitted on, or the rows of
 #'   `newdata` that is a subset of them); with `combine = FALSE` on a
 #'   multivariate model without `rescor`, an array with one layer per
-#'   response.
+#'   response. A cell is `-Inf` where a draw gives the row no
+#'   probability, and then the method warns, as brms 2.24.0 does.
 #' @seealso [frmtmb::loo()], [frmtmb::waic()], [frmtmb::bayes_R2()]
 #' @examples
 #' \donttest{
@@ -507,9 +508,11 @@ log_lik.frmtmb_draws <- function(object, newdata = NULL,
     layers <- lapply(want, function(r) {
       draws_loglik_matrix(object, rows, idx, r, cols)
     })
+    draws_warn_infinite(layers)
     return(draws_resp_stack(fit, want, layers, "log_lik()"))
   }
   out <- draws_loglik_matrix(object, rows, idx, resp, cols)
+  draws_warn_infinite(list(out))
   attr(out, "chain_id") <- if (identical(rows, seq_len(nrow(object$draws)))) {
     draws_chain_id(object)
   }
@@ -522,6 +525,23 @@ log_lik.frmtmb_draws <- function(object, newdata = NULL,
     attr(out, "unit") <- unit
   }
   out
+}
+
+#' brms 2.24.0's warning (#1899) where a `log_lik()` matrix in `mats`
+#' holds an infinite cell, which a caller would otherwise meet only as
+#' the error of `loo()` and the other estimators (`loo_check_finite()`).
+#' The text is brms's.
+#'
+#' @noRd
+draws_warn_infinite <- function(mats) {
+  if (any(vapply(mats, function(m) any(is.infinite(m)), NA))) {
+    frm_warning("Infinite values were found in the log-likelihood. Most ",
+                "commonly\nthis happens in truncated or censored models ",
+                "when the bounds\ncontain no probability mass under some ",
+                "posterior draws.", call. = FALSE,
+                class = "frmtmb_loglik_infinite")
+  }
+  invisible(NULL)
 }
 
 #' The draws x columns matrix of `log_lik()` for the draws `rows` and the
@@ -635,9 +655,11 @@ logLik.frmtmb_draws <- function(object, newdata = NULL, re_formula = NULL,
 #' `frmtmb_loglik_not_finite` that gives the number of cells, draws and
 #' observations. A `NaN` or `+Inf` cell stops them in the same way. brms
 #' also stops there: its density is `NaN` outside a support, and the loo
-#' package refuses `NaN`. Draws that [frm_sample()] makes put no
-#' observation outside its support in practice; a draws object built or
-#' edited by hand can.
+#' package refuses `NaN`. [frmtmb::log_lik()] itself returns such a
+#' matrix with brms 2.24.0's warning (class `frmtmb_loglik_infinite`),
+#' so the estimators give the warning before the error, as brms's do.
+#' Draws that [frm_sample()] makes put no observation outside its
+#' support in practice; a draws object built or edited by hand can.
 #'
 #' @param x A `frmtmb_draws` from [frm_sample()], or (for
 #'   `loo_compare()`) already-computed criteria.

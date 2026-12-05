@@ -192,17 +192,111 @@ nl_stan_funs <- list(
     s <- sign(x)
     1 + s / 2 - s * s / 2
   },
-  log1p_exp = function(x) RTMB::logspace_add(0 * x, x),
-  log1m_exp = function(x) RTMB::logspace_sub(0 * x, x),
+  log1p_exp = function(x) {
+    if (nl_on_doubles(x)) return(stan_log1p_exp(x))
+    RTMB::logspace_add(0 * x, x)
+  },
+  log1m_exp = function(x) {
+    if (nl_on_doubles(x)) return(stan_log1m_exp(x))
+    RTMB::logspace_sub(0 * x, x)
+  },
   log_diff_exp = function(x, y) {
-    RTMB::logspace_sub(x + 0 * y, y + 0 * x)
+    if (nl_on_doubles(x, y)) return(stan_log_diff_exp(x, y))
+    RTMB::logspace_sub(x + nl_zero(y), y + nl_zero(x))
   },
   log_sum_exp = function(x, y) {
-    RTMB::logspace_add(x + 0 * y, y + 0 * x)
+    if (nl_on_doubles(x, y)) return(stan_log_sum_exp(x, y))
+    RTMB::logspace_add(x + nl_zero(y), y + nl_zero(x))
   },
-  log_inv_logit = function(x) -RTMB::logspace_add(0 * x, -x),
-  log1m_inv_logit = function(x) -RTMB::logspace_add(0 * x, x)
+  log_inv_logit = function(x) {
+    if (nl_on_doubles(x)) return(stats::plogis(x, log.p = TRUE))
+    -RTMB::logspace_add(0 * x, -x)
+  },
+  log1m_inv_logit = function(x) {
+    if (nl_on_doubles(x)) {
+      return(stats::plogis(x, lower.tail = FALSE, log.p = TRUE))
+    }
+    -RTMB::logspace_add(0 * x, x)
+  }
 )
+
+# The log-space names on doubles follow Stan's definitions at their
+# edges, which the tape forms reach through `0 * x`: on doubles that is
+# NaN at an infinite `x`, so log_sum_exp(-Inf, 2) was NaN where Stan
+# gives 2, and a data column at -Inf beside a parameter made the
+# objective NaN (dev/trunc-findings.md, item 4). On the tape `0 * x`
+# folds to the constant 0 and is harmless; a double beside a parameter
+# is broadcast with zeros instead.
+
+#' Is every argument of a body's Stan function a plain double?
+#'
+#' @noRd
+nl_on_doubles <- function(...) {
+  !any(vapply(list(...), inherits, NA, what = "advector"))
+}
+
+#' A zero of `v`'s length that is 0, not NaN, where a double `v` is
+#' infinite.
+#'
+#' @noRd
+nl_zero <- function(v) {
+  if (inherits(v, "advector")) 0 * v else numeric(length(v))
+}
+
+#' Stan's `log1p_exp()` on doubles.
+#'
+#' @noRd
+stan_log1p_exp <- function(x) {
+  out <- ifelse(x > 0, x + log1p(exp(-x)), log1p(exp(x)))
+  out[is.na(x)] <- x[is.na(x)]
+  out
+}
+
+#' Stan's `log1m_exp()` on doubles: NaN above 0, `-Inf` at 0, and
+#' Maechler's two arms below, the arms the tape's `logspace_sub()` takes.
+#' brms 2.24.0's R version is NaN at 0.
+#'
+#' @noRd
+stan_log1m_exp <- function(x) {
+  near <- log(-expm1(pmin(x, 0)))
+  far <- log1p(-exp(pmin(x, -log(2))))
+  out <- ifelse(x > -log(2), near, far)
+  out[which(x > 0)] <- NaN
+  out[is.na(x)] <- x[is.na(x)]
+  out
+}
+
+#' Stan's `log_diff_exp()` on doubles: `-Inf` where `x == y` and both are
+#' below `Inf`, NaN where `x < y` or both are `Inf`.
+#'
+#' @noRd
+stan_log_diff_exp <- function(x, y) {
+  n <- max(length(x), length(y))
+  x <- rep_len(x, n)
+  y <- rep_len(y, n)
+  out <- x + stan_log1m_exp(y - x)
+  le <- which(x <= y)
+  out[le] <- ifelse(x[le] == y[le] & x[le] < Inf, -Inf, NaN)
+  out
+}
+
+#' Stan's `log_sum_exp()` on doubles: an argument at `-Inf` gives the
+#' other, so two give `-Inf`, and an argument at `Inf` beside a number
+#' gives `Inf`.
+#'
+#' @noRd
+stan_log_sum_exp <- function(x, y) {
+  n <- max(length(x), length(y))
+  x <- rep_len(x, n)
+  y <- rep_len(y, n)
+  out <- pmax(x, y) + log1p(exp(-abs(x - y)))
+  i <- which(x == -Inf)
+  out[i] <- y[i]
+  i <- which(y == -Inf)
+  out[i] <- x[i]
+  out[which((x == Inf & !is.na(y)) | (y == Inf & !is.na(x)))] <- Inf
+  out
+}
 
 #' `x^y` with Stan's value and gradient where a data `x` is 0.
 #'

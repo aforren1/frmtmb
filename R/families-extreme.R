@@ -322,19 +322,11 @@ fam_frechet <- function(link = "log", link_nu = "logm1") {
       if (is.null(ov)) ll else ll * ov$keep
     },
     # at q <= 0, where F is 0 and log S is 0, both are read at q = 1 and
-    # weighted 0: log(q) there is -Inf or NaN (positive_cdf_q())
-    cdf = function(q, dpars, aterms) {
-      pq <- positive_cdf_q(q)
-      w <- dpars[["nu"]] * logz(pq[["at"]], dpars)
-      pq[["on"]] * exp(-exp_neg_capped(w))
-    },
-    lccdf = function(q, dpars, aterms) {
-      pq <- positive_cdf_q(q)
-      w <- dpars[["nu"]] * logz(pq[["at"]], dpars)
-      if (!inherits(w, "advector") && exact_support()) {
-        return(pq[["on"]] * log_surv_exp_neg(w))
-      }
-      pq[["on"]] * log_surv_exp_neg_ad(w)
+    # replaced: log(q) there is -Inf or NaN (positive_pair())
+    cdf_log = function(q, dpars, aterms) {
+      positive_pair(q, function(qq) {
+        gumbel_tails_log(dpars[["nu"]] * logz(qq, dpars))
+      })
     },
     valid_y = positive_y("frechet"),
     init_dpars = list(
@@ -925,23 +917,20 @@ fam_gev_impl <- function(link, link_sigma, link_xi, chart) {
   }
   lpdf <- function(y, dpars, aterms) core_lpdf(y, dpars) + xi_guard(dpars)
   # outside the support the distribution function is 0 below the lower
-  # end and 1 above the upper end, where x > 0
-  cdf <- function(q, dpars, aterms) {
+  # end and 1 above the upper end, where x > 0. Both logs come from
+  # h = log(t) / xi, F = exp(-exp(-h)) (gumbel_tails_log())
+  cdf_log <- function(q, dpars, aterms) {
     if (gev_exact(q, dpars)) {
       g <- gev_parts_exact(q, dpars)
-      return(ifelse(g[["inside"]], exp(-exp(-g[["h"]])),
-                    as.numeric(g[["x"]] > 0)) + xi_guard(dpars))
+      lF <- ifelse(g[["inside"]], -exp(-g[["h"]]),
+                   ifelse(g[["x"]] > 0, 0, -Inf))
+      lS <- ifelse(g[["inside"]], log_surv_exp_neg(g[["h"]]),
+                   ifelse(g[["x"]] > 0, -Inf, 0))
+      return(list(lF = lF + xi_guard(dpars), lS = lS + xi_guard(dpars)))
     }
-    exp(-exp_neg_capped(gev_parts(q, dpars)[["h"]])) + xi_guard(dpars)
-  }
-  lccdf <- function(q, dpars, aterms) {
-    if (gev_exact(q, dpars)) {
-      g <- gev_parts_exact(q, dpars)
-      return(ifelse(g[["inside"]], log_surv_exp_neg(g[["h"]]),
-                    ifelse(g[["x"]] > 0, -Inf, 0)) + xi_guard(dpars))
-    }
-    log_surv_exp_neg_ad(gev_parts(q, dpars)[["h"]]) +
-      xi_guard(dpars)
+    h <- gev_parts(q, dpars)[["h"]]
+    list(lF = -exp_neg_capped(h) + xi_guard(dpars),
+         lS = log_surv_exp_neg_ad(h) + xi_guard(dpars))
   }
   links <- list(mu = lk, sigma = lk_sigma, xi = lk_xi)
   if (identical(chart, "tmp")) {
@@ -954,8 +943,7 @@ fam_gev_impl <- function(link, link_sigma, link_xi, chart) {
       dpars[["xi"]] <- frmtmb_gev_xi
       core_lpdf(y, dpars)
     }
-    cdf <- NULL
-    lccdf <- NULL
+    cdf_log <- NULL
     links$xi <- get_link("identity", dpar = "xi")
   }
   frmtmb_family(
@@ -964,8 +952,7 @@ fam_gev_impl <- function(link, link_sigma, link_xi, chart) {
     dpars = c("mu", "sigma", "xi"),
     links = links,
     lpdf = lpdf,
-    cdf = cdf,
-    lccdf = lccdf,
+    cdf_log = cdf_log,
     init_dpars = list(
       # the Gumbel moments: xi = 0 has unbounded support, so every data
       # set is inside it at the start
@@ -1267,11 +1254,14 @@ fam_discrete_weibull <- function(link = "logit", link_shape = "log") {
       ll <- a + log(-expm1(L * (dw_pow(yy + 1, k) - dw_pow(yy, k))))
       if (is.null(ov)) ll else ll * ov$keep
     },
-    cdf = function(q, dpars, aterms) {
-      -expm1(dpar_log(dpars, "mu", lk) * dw_pow(q + 1, dpars[["shape"]]))
-    },
-    lccdf = function(q, dpars, aterms) {
-      dpar_log(dpars, "mu", lk) * dw_pow(q + 1, dpars[["shape"]])
+    # S(q) = mu^((q + 1)^k) = exp(-exp(v)), v = log(-log mu) + k log(q + 1),
+    # both logs from v (gumbel_tails_log()); a q below 0 has F = 0
+    cdf_log = function(q, dpars, aterms) {
+      lm <- log(-dpar_log(dpars, "mu", lk))
+      k <- dpars[["shape"]]
+      positive_pair(q, function(qq) {
+        swap_tails(gumbel_tails_log(-(lm + k * log(qq + 1))))
+      }, below = q < 0)
     },
     valid_y = count_y("discrete_weibull"),
     init_dpars = list(

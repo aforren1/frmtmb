@@ -39,13 +39,24 @@ fam_log_pair <- function(fam, q, dpv, av, extra, n) {
 #' is open on that side.
 #'
 #' With both edges present the mass is a difference of two tails, and
-#' it is taken in the tail the lower edge leaves more of: as
-#' `S(lo) - S(hi)` where `S(lo) >= 1/2` and as `F(hi) - F(lo)` below
-#' that, each on the log scale. A log near zero keeps every digit of
-#' its complement, so either form keeps the digits the other loses: the
-#' probability-scale `F(hi) - F(lo)` had both terms round toward one
-#' above the median, and a hurdle's `(0, y2]` was `(hu + tiny) - hu`
+#' it is taken in the small tail at the lower edge, as brms 2.24.0 takes
+#' it (#1956): as `S(lo) - S(hi)` where `S(lo) < 1/2` and as
+#' `F(hi) - F(lo)` otherwise, each on the log scale. Both terms are then
+#' at most one half, or the difference is at least about `F(hi) - 1/2`,
+#' so neither form subtracts two numbers near one: the probability-scale
+#' `F(hi) - F(lo)` had both terms round toward one above the median, and
+#' a hurdle's `(0, y2]` was `(hu + tiny) - hu`
 #' (dev/reviews/2026-10-20-cdfs.md, finding 3).
+#'
+#' Through frmtmb 0.86.0 the rule was the other way round, the large
+#' tail at the lower edge, on the ground that a log near zero keeps the
+#' digits of its complement. That holds only while the complement is
+#' above the doubles' smallest number: past about `1e-308` the log
+#' rounds to 0 and the window's log mass was the floor of
+#' `log1m_exp_ad()`, -690.8, with a zero gradient (gaussian `(40, 41]`,
+#' -804.6). And a family whose log near zero is only absolutely
+#' accurate lost it far sooner: student's `(1e6, 2e6]` at `nu = 4`,
+#' -54.2, was the floor too (dev/trunc-findings.md, item 1).
 #'
 #' A zero-inflated or hurdle pair also carries its base family's pair
 #' (`base`), the log weight of the base part (`lw`) and the rows whose
@@ -89,7 +100,16 @@ log_window <- function(pl, ph, lo_abs, hi_abs, rows) {
 }
 
 #' `log P(lo < Y <= hi)` on rows `r` with both edges present, in the
-#' tail the lower edge leaves more of (`log_window()`).
+#' small tail at the lower edge (`log_window()`).
+#'
+#' The small tail is used because it keeps its digits however far out
+#' the window lies, where the large tail's log rounds to 0 past `1e-308`
+#' (or sooner for a family whose log near 0 is only absolutely
+#' accurate). It costs a factor `|log S(lo)|` on a window narrow against
+#' the scale, because it subtracts two logs of that size: gaussian
+#' `(3, 3 + 1e-9]` is 1.3e-8 relative where the large tail gave 2.0e-9,
+#' a cost of at most about 37 where the large tail still works
+#' (`S = 1e-16`). Do not switch back to the large tail for that.
 #'
 #' A family whose window is not a difference of its two tails anywhere
 #' supplies `lmass` with its pair, which this calls instead: a von Mises
@@ -102,7 +122,7 @@ log_window_two <- function(pl, ph, r) {
   if (is.function(pl[["lmass"]])) return(pl[["lmass"]](pl, ph, r))
   lSl <- pl[["lS"]][r]
   lFh <- ph[["lF"]][r]
-  w <- 0.5 * (1 + sign_pos(lSl - log(0.5)))
+  w <- 0.5 * (1 + sign_pos(log(0.5) - lSl))
   viaS <- lSl + log1m_exp_ad(ph[["lS"]][r] - lSl)
   viaF <- lFh + log1m_exp_ad(pl[["lF"]][r] - lFh)
   w * viaS + (1 - w) * viaF

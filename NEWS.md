@@ -1,3 +1,47 @@
+# frmtmb (development version)
+
+## Censoring and truncation
+
+* BREAKING: a `trunc()` window or a `cens()` interval is now formed in
+  the small tail at its lower edge, as brms 2.24.0 does (#1956): from
+  the survivor where the lower edge is above the median, and from the
+  distribution function below it. It was formed in the large tail, on
+  the log scale, and that loses the window once the small tail passes
+  below about `1e-308`, where the large tail's log rounds to 0: the log
+  mass was then the floor -690.8 with a zero gradient (-804.6 for a
+  standard normal's `(40, 41]`). For `student()` it was lost from a
+  tail of about `1e-24` (`(1e6, 2e6]` at `nu = 4`, -54.2). Every family
+  with a CDF was affected, in both tails, and a fit with such a window
+  can end at another maximum. Elsewhere the log density changes by
+  rounding only, about 1e-15 relative.
+* BREAKING: `exponential()`, `weibull()`, `frechet()`,
+  `gen_extreme_value()` and `discrete_weibull()` now give both tails of
+  their CDF on the log scale, as brms 2.24.0 does for the Frechet, the
+  GEV and the discrete Weibull (#1899). Their window was
+  `log(F(hi) - F(lo))` on the probability scale, `-Inf` with a `NaN`
+  gradient once both edges were above `F = 1 - 1e-16`, and for the
+  exponential and the Weibull also once both were below `F = 1e-16`.
+  Elsewhere their log density changes by rounding only, as above.
+* A `mixture()` whose components all have a CDF now gives both tails on
+  the log scale too, as the log-sums of its components' tails, so a
+  censored row of a mixture keeps its digits far in a tail.
+* brms 2.24.0 now agrees with frmtmb on a right-censored
+  `inverse.gaussian()` row: its `inv_gaussian_lccdf()` had the sign of
+  one term wrong through brms 2.23.0.
+
+## Nonlinear formulas
+
+* `log_sum_exp()`, `log_diff_exp()`, `log1m_exp()`, `log1p_exp()`,
+  `log_inv_logit()` and `log1m_inv_logit()` in a nonlinear body now give
+  Stan's values at their edges, as brms 2.24.0 asks (#1899):
+  `log_sum_exp(-Inf, -Inf)` is `-Inf`, `log_sum_exp(-Inf, 2)` is 2,
+  `log1m_exp(0)` is `-Inf`, and an infinite argument no longer makes the
+  other one `NaN`. Every one of these was `NaN` on plain doubles, which
+  the post-fit methods evaluate, and a parameter beside a data column at
+  `-Inf` made the fitted objective `NaN`. Where both arguments are
+  infinite on the fitted objective, `log_sum_exp()` and
+  `log_diff_exp()` are still `NaN` where Stan's are infinite.
+
 # frmtmb 0.86.0
 
 ## Families

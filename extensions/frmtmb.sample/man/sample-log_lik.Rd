@@ -90,7 +90,8 @@ A numeric matrix with one row per draw and one column per
 observation (the rows the model was fitted on, or the rows of
 \code{newdata} that is a subset of them); with \code{combine = FALSE} on a
 multivariate model without \code{rescor}, an array with one layer per
-response.
+response. A cell is \code{-Inf} where a draw gives the row no
+probability, and then the method warns, as brms 2.24.0 does.
 }
 \description{
 The \verb{ndraws x nobs} matrix of per-observation log-densities, each row

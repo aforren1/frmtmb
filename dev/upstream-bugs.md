@@ -599,7 +599,10 @@ autotest 0.2.0, emmeans 2.0.4, drmTMB 0.7.0, hmmTMB 1.1.2, ordinal
   fit differs from brms's.
 - Record: `dev/cdfs-findings.md`, section 6;
   `tests/testthat/test-brms-lik-cdfs.R`.
-- Status: not reported.
+- Status: not reported. Fixed in brms 2.24.0 (#1899): the function is
+  now `log1m_exp(inv_gaussian_lcdf(y | mu, shape))`
+  (`inst/chunks/fun_inv_gaussian.stan`; lane trunc, round of
+  2026-12-03, `dev/trunc-findings.md`, item 3).
 
 ### brms-34. A censored row under `trunc()` is the event over the whole line, divided by the window
 
@@ -626,7 +629,11 @@ autotest 0.2.0, emmeans 2.0.4, drmTMB 0.7.0, hmmTMB 1.1.2, ordinal
   (`row_lpdf()`, `log_window()`), so such a fit differs from brms's.
 - Record: `dev/cdfs-findings.md`, Fix round 2;
   `tests/testthat/test-cens-trunc.R`.
-- Status: not reported.
+- Status: not reported. Seen again in 2.24.0 (lane trunc, round of
+  2026-12-03): `stan_log_lik_cens()` still writes `lccdf(Y) + tr`, and
+  `log_lik_censor()` still ignores the bounds (lane compois measured
+  -6.917638947931 for brms against frmtmb's -6.917642000960 on one
+  com_poisson row; `dev/trunc-findings.md`).
 
 ### brms-35. `rdirichlet()` underflows at a small concentration
 
@@ -1076,6 +1083,55 @@ Numbering is settled at consolidation. Not reported.
 - Record: `dev/samplers-findings.md`, Q1 "brms mock backend". brms-53
   was the next free number in this worktree when filed; another lane of
   the round may have taken it.
+- Status: not reported.
+
+### brms-54. `log_lik()` of a far window is infinite for several families
+
+- Seen: 2.24.0, 2026-12-03 (lane trunc, `dev/trunc-tails.R`, log
+  `dev/trunc-out/tails-lane.txt`; `dev/trunc-brms-warn.R`).
+- Repro: `brms:::log_lik_<family>(1, prep)` on a hand-built prep, one
+  row, a `trunc(lb, ub)` window or a `cens()` interval whose small tail
+  is past `e^-700`, against 2000-bit Rmpfr. Infinite: weibull
+  (mu 1, shape 2) on `(1e-170, 2e-170]`; asym_laplace (0, 1, 0.3)
+  `trunc(3000, 3010)` and `trunc(-1300, -1290)`; skew_normal
+  (0, 1, 3) on `(30, 31]`; beta_binomial (0.1, 50, 1000 trials) on
+  `[900, 910]`; discrete_weibull (0.5, 1.5) `trunc(120, 125)`. Off:
+  frechet (2, 3) `trunc(1e107, 2e107)` 4.4e-6 relative,
+  gen_extreme_value (0, 1, 0.2) `trunc(5e64, 1e65)` 7.8e-7,
+  skew_normal `trunc(-12, -11.5)` 7.3e-6. Also infinite on the
+  hand-built prep, not confirmed on a brmsfit: every lower-tail row of
+  hurdle_lognormal, hurdle_gamma and zero_inflated_beta, from a small
+  tail of `e^-50` (`dev/trunc-out/tails2-lane.txt`). A Fixed_param
+  brmsfit at the asym_laplace point gives every cell infinite, the new
+  warning, and `loo()` stops.
+- Expected: brms's NEWS for 2.24.0 says families whose CDF is not
+  accurate on the log scale are not covered yet, so this is known in
+  kind; the list is what was measured. The R p-functions go through the
+  probability scale (`pweibull()` of `(q / scale)^k` that underflows,
+  `pasym_laplace()`), and `ddiscrete_weibull(log = TRUE)` is the log
+  of a difference of two underflowed numbers.
+- Workaround: none needed; frmtmb's log pairs hold every row to 3e-11
+  relative.
+- Record: `dev/trunc-findings.md`, item 1. brms-54 was the next free
+  number in this worktree when filed; another lane may have taken it.
+- Status: not reported.
+
+### brms-55. R-side `log1m_exp()` and `log_sum_exp()` are not Stan's at the edges
+
+- Seen: 2.24.0, 2026-12-03 (lane trunc, `dev/trunc-logspace.R`, log
+  `dev/trunc-out/logspace-lane.txt`).
+- Repro: `brms:::log1m_exp(0)` is `NaN`, Stan's `log1m_exp(0)` is
+  `-Inf`; `brms:::log_sum_exp(Inf, 1)`, `(Inf, Inf)` and `(-Inf, Inf)`
+  are `NaN`, Stan's are `Inf`. Stan's values from generated quantities
+  of a compiled program in the same probe.
+- Expected: Stan's values, which brms 2.24.0's NEWS says these follow
+  (#1899). Its own comment on `log_sum_exp()` names the infinite cases;
+  `log1m_prob()` covers `log1m_exp(0)` for its own callers only. An
+  `nlf()` body that reaches them on the R side reads a value the Stan
+  program does not.
+- Workaround: none needed; frmtmb's body functions take Stan's values
+  on doubles (`stan_log1m_exp()`, `stan_log_sum_exp()` in `R/ad-env.R`).
+- Record: `dev/trunc-findings.md`, item 4.
 - Status: not reported.
 
 ## RTMB

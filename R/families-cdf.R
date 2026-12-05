@@ -271,6 +271,99 @@ cdf_edges <- function(lp, below, above = NULL) {
 #' @noRd
 cdf_rows <- function(v, n) if (length(v) == n) v else v + numeric(n)
 
+#' Both log tails of `F = exp(-exp(-w))`: `lF = -exp(-w)` and
+#' `lS = log(1 - exp(-exp(-w)))`, each exact where it is the small tail.
+#' The Frechet and the GEV are this in their own `w`; the exponential,
+#' the Weibull and the discrete Weibull, whose survivor is
+#' `exp(-exp(v))`, are it at `w = -v` with the two tails swapped
+#' (`swap_tails()`).
+#'
+#' Through frmtmb 0.86.0 these five families had no `cdf_log`: a window
+#' was `log(F(hi) - F(lo))` on the probability scale, `-Inf` once both
+#' edges were past `F = 1 - 1e-16` or below `F = 1e-16` for the three
+#' whose `F` was `1 - exp(.)`, with a `NaN` gradient
+#' (dev/trunc-findings.md, item 1).
+#'
+#' On the tape `exp(-w)` is held at `exp(700)` and the log survivor is
+#' continued with slope -1 past `w = 600` (`exp_neg_capped()`,
+#' `log_surv_exp_neg_ad()`); a reader on doubles gets the exact value
+#' (`exact_support()`).
+#'
+#' @noRd
+gumbel_tails_log <- function(w) {
+  if (!inherits(w, "advector") && exact_support()) {
+    return(list(lF = -exp(-w), lS = log_surv_exp_neg(w)))
+  }
+  list(lF = -exp_neg_capped(w), lS = log_surv_exp_neg_ad(w))
+}
+
+#' A pair with its two tails exchanged: the pair of `-Y` read at `-q`.
+#'
+#' @noRd
+swap_tails <- function(p) list(lF = p[["lS"]], lS = p[["lF"]])
+
+#' A pair `f(q)` for a support that starts at 0: a `q` (data) at or below
+#' the edge (`below`) is read at `q = 1` and set to `F = 0`, `S = 1`
+#' (`cdf_edges()`), so that `log(q)` is never taken there and a
+#' `trunc(lb = )` at or below 0 is no truncation. A `q` on the tape
+#' cannot be compared and is read as it is.
+#'
+#' @noRd
+positive_pair <- function(q, f, below = q <= 0) {
+  if (inherits(q, "advector")) return(f(q))
+  lp <- f(ifelse(below, 1, q))
+  n <- max(length(q), length(lp[["lF"]]), length(lp[["lS"]]))
+  cdf_edges(list(lF = cdf_rows(lp[["lF"]], n), lS = cdf_rows(lp[["lS"]], n)),
+            rep_len(below, n))
+}
+
+#' The exponential's and the Weibull's pair, `S = exp(-(q / scale)^k)`,
+#' with the log scale `lsc`.
+#'
+#' @noRd
+weibull_cdf_log <- function(q, lsc, k) {
+  positive_pair(q, function(qq) {
+    swap_tails(gumbel_tails_log(-k * (log(qq) - lsc)))
+  })
+}
+
+#' A mixture's pair from its components' pairs, `lp` the log weights:
+#' `lF = log sum_k pi_k F_k` and the same for `lS`, as log-sums.
+#'
+#' A component's tail is `-Inf` beyond its support, and `logspace_add()`
+#' of two `-Inf` is `NaN` on the tape. So on the tape the sum starts from
+#' -1e300, which a finite term replaces exactly (its exponential is 0)
+#' and which stands for `-Inf` where every term is: a window then reads
+#' it as zero mass to the bit. On doubles the sum is Stan's
+#' `log_sum_exp()`, which is `-Inf` there.
+#'
+#' @noRd
+mixture_cdf_log <- function(pairs, lp) {
+  vals <- lp
+  for (p in pairs) vals <- c(vals, list(p[["lF"]], p[["lS"]]))
+  advs <- Filter(function(v) inherits(v, "advector"), vals)
+  if (!length(advs)) {
+    lF <- -Inf
+    lS <- -Inf
+    for (k in seq_along(pairs)) {
+      lF <- stan_log_sum_exp(lF, lp[[k]] + pairs[[k]][["lF"]])
+      lS <- stan_log_sum_exp(lS, lp[[k]] + pairs[[k]][["lS"]])
+    }
+    return(list(lF = lF, lS = lS))
+  }
+  # a constant zero on the tape, one per row: 0 * x is folded to the
+  # constant whatever x holds, and it makes every term an advector of
+  # the same length, as logspace_add() needs
+  z <- 0 * advs[[1L]][1L] + numeric(max(lengths(vals)))
+  lF <- z - 1e300
+  lS <- z - 1e300
+  for (k in seq_along(pairs)) {
+    lF <- RTMB::logspace_add(lF, lp[[k]] + pairs[[k]][["lF"]] + z)
+    lS <- RTMB::logspace_add(lS, lp[[k]] + pairs[[k]][["lS"]] + z)
+  }
+  list(lF = lF, lS = lS)
+}
+
 #' Student-t log CDF and log survivor at the standardized `z`.
 #'
 #' The tail beyond `|z|` is `I_x(nu / 2, 1 / 2) / 2` with
@@ -1413,8 +1506,8 @@ sim_cdf_pair <- function(fam, q, dp, av, extra) {
 
 #' Draws of the rows `idx` from their family truncated to `[lb, ub]`, by
 #' inverting the CDF: a uniform point of the window's mass, then
-#' bisection on `q`. The point is placed in the tail the window's lower
-#' edge leaves more of, on the log scale, as `log_window()` forms the
+#' bisection on `q`. The point is placed in the small tail at the
+#' window's lower edge, on the log scale, as `log_window()` forms the
 #' window, so a window deep in an upper tail is still drawn to its own
 #' digits. A count is drawn as the smallest value whose CDF reaches the
 #' point. `sim_response()` falls back to this for the rows rejection
