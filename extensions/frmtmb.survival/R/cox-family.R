@@ -10,8 +10,9 @@
 #' chart a `mo()` simplex uses (see "Monotonic effects" in
 #' [frmtmb::frm()]); [cox_baseline()] returns the simplex itself. The
 #' default basis is brms's: `df = 5` cubic M-splines with an intercept,
-#' internal knots on response quantiles and boundary knots just outside
-#' the observed range.
+#' internal knots on quantiles of the event times (the rows that are
+#' not censored) and boundary knots just outside the range of all
+#' observed times.
 #'
 #' The hazard is `h0(t) exp(eta)`, so a coefficient is a log hazard
 #' ratio, exactly as in `survival::coxph()`. Right, left, and interval
@@ -54,7 +55,7 @@
 #' are all the family needs from core.
 #'
 #' @section brms's bhaz() addition term:
-#' brms 2.23.0 sets the baseline basis on the response side:
+#' brms 2.24.0 sets the baseline basis on the response side:
 #' `time | cens(c) + bhaz(df = 6) ~ x` with `family = cox()`. This
 #' package takes that spelling as well. `bhaz(df =, degree =,
 #' intercept =, knots =, Boundary.knots =)` sets the argument of the
@@ -97,13 +98,13 @@
 #' `knots`, `deg =` for `degree`) is read the same way here.
 #' `warn.outside` is taken and has no effect, as in brms.
 #'
-#' brms 2.23.0's `cox()` has no `bhaz =` argument (brms before 2.22.0
+#' brms 2.24.0's `cox()` has no `bhaz =` argument (brms before 2.22.0
 #' took the basis that way). `cox(bhaz = )` stops and names the two
 #' spellings above.
 #'
 #' @param link The link for the hazard ratio `mu`: `"log"` (the
 #'   default), `"identity"`, `"softplus"` or `"squareplus"`, the set
-#'   brms 2.23.0 allows. Quoted or not.
+#'   brms 2.24.0 allows. Quoted or not.
 #' @param df The number of M-spline basis functions in the baseline
 #'   hazard (brms's `bhaz(df = 5)` default). With `knots`, it is
 #'   `length(knots) + degree + intercept`, and need not be given.
@@ -112,15 +113,26 @@
 #'   lower boundary knot.
 #' @param knots The internal knots of the basis. The default, `NULL`,
 #'   puts `df - degree - intercept` of them on equally spaced quantiles
-#'   of the observed times, as brms and `splines2::mSpline()` do. Given,
-#'   they must be distinct and lie strictly inside the boundary knots.
+#'   of the event times, as brms 2.24.0 does through
+#'   `splines2::mSpline()`, and with splines2's arithmetic. A censored
+#'   time is not used, because it says only that the event came before
+#'   or after it. Where the quantiles repeat, which tied event times can
+#'   make them do, or where one reaches a boundary knot (for example one
+#'   given in `Boundary.knots`), the knots are spaced evenly between the
+#'   boundary knots instead, with a warning, as in brms. Some tied times,
+#'   such as 1.7, cannot be stored exactly in binary. There, splines2's
+#'   arithmetic can give two quantiles that differ in the last stored
+#'   digit. They are then distinct and are kept, as brms keeps them.
+#'   Where no row is an exact event, the quantiles are of
+#'   all the times, with a warning, as in brms. Given, the knots must be
+#'   distinct and lie strictly inside the boundary knots.
 #' @param Boundary.knots The two boundary knots. The default, `NULL`,
 #'   is brms's: the range of the observed times widened by 1/50 of its
 #'   width at each end, with the lower knot not below zero, and the
 #'   upper knot widened further to an interval-censoring upper bound or
 #'   a `trunc(ub = )` bound past that. Given, they must cover every
 #'   observed time and every such upper bound.
-#' @param bhaz Not an argument of brms 2.23.0's `cox()`. Given, it is
+#' @param bhaz Not an argument of brms 2.24.0's `cox()`. Given, it is
 #'   refused with the spellings to use instead.
 #' @return A `frmtmb_family` object, ready for [frmtmb::frm()].
 #' @seealso [cox_baseline()] for the fitted baseline weights,
@@ -140,7 +152,7 @@ cox <- function(link = "log", df = 5, degree = 3, intercept = TRUE,
                 knots = NULL, Boundary.knots = NULL, bhaz = NULL) {
   if (!missing(bhaz)) {
     frm_stop("cox(bhaz = ) is the spelling of brms before 2.22.0, and ",
-             "brms 2.23.0's cox() has no such argument. Set the basis ",
+             "brms 2.24.0's cox() has no such argument. Set the basis ",
              "in cox() itself, cox(df = 6), or with brms's addition ",
              "term, time | bhaz(df = 6) ~ x", call. = FALSE)
   }
@@ -242,7 +254,7 @@ cox_build <- function(link, args, where, check_df = TRUE) {
 
 #' brms's `bhaz()` addition term, as the option of `cox()` it is
 #' (`frmtmb_register_aterm(option =)`): `bhaz(gr = NA, df = 5, ...)` in
-#' brms 2.23.0 (`resp_bhaz()`), whose `...` reaches
+#' brms 2.24.0 (`resp_bhaz()`), whose `...` reaches
 #' `splines2::mSpline()`. The arguments are named as brms names them
 #' (`cox_bhaz_args()`), so an unnamed first argument is `gr`.
 #'
@@ -305,7 +317,7 @@ cox_bhaz_option <- function(family, call, env) {
   out
 }
 
-#' The arguments of a `bhaz()` call, named as brms 2.23.0 names them,
+#' The arguments of a `bhaz()` call, named as brms 2.24.0 names them,
 #' as unevaluated expressions. Not `match.call()`: R's partial matching
 #' there takes `int =` for `intercept`, while brms never does
 #' (`dev/bhaz-brms-partial.R`). brms matches in two steps:
@@ -444,7 +456,7 @@ cox_num_text <- function(x) {
   paste(vapply(x, function(v) format(v, digits = 7L), ""), collapse = ", ")
 }
 
-#' The links brms 2.23.0 allows for `cox()`'s mean, its default first:
+#' The links brms 2.24.0 allows for `cox()`'s mean, its default first:
 #' `brms:::.family_cox()$links`. `test-cox-links.R` reads the installed
 #' brms and fails if this has drifted.
 #'
@@ -511,17 +523,19 @@ bspline_basis <- function(x, knots, order) {
 }
 
 #' The knot placement brms uses for the Cox baseline: internal knots on
-#' equally spaced response quantiles, boundary knots just outside the
-#' observed range so every observation sits strictly inside the basis
-#' (`splines2`'s default through brms's `bhaz_basis_matrix()`). Knots
-#' and boundary knots the user gave (`cox(knots =, Boundary.knots =)`,
-#' or brms's `bhaz()`) replace the ones placed here. `reads` are the
-#' upper bounds the likelihood also reads (cox_read_bounds()): the
-#' default upper knot widens to them, and a given one must cover them.
+#' equally spaced quantiles of the event times (`bhaz_internal_knots()`),
+#' boundary knots just outside the range of ALL observed times so every
+#' observation sits strictly inside the basis (`splines2`'s default
+#' through brms's `bhaz_basis()`). Knots and boundary knots the user
+#' gave (`cox(knots =, Boundary.knots =)`, or brms's `bhaz()`) replace
+#' the ones placed here. `reads` are the upper bounds the likelihood
+#' also reads (cox_read_bounds()): the default upper knot widens to
+#' them, and a given one must cover them. `events` are the times of the
+#' rows that are exact events.
 #'
 #' @noRd
 bhaz_spec <- function(y, df, degree, intercept, knots = NULL,
-                      boundary = NULL, reads = numeric(0)) {
+                      boundary = NULL, reads = numeric(0), events = y) {
   n_int <- df - degree - as.integer(intercept)
   # cox(df =) alone reaches here unchecked (cox_build(check_df = FALSE))
   if (n_int < 0L) cox_stop_df("cox()", df, degree, intercept)
@@ -578,13 +592,80 @@ bhaz_spec <- function(y, df, degree, intercept, knots = NULL,
                 intercept = intercept, df = df))
   }
   internal <- if (n_int > 0L) {
-    p <- seq(0, 1, length.out = n_int + 2L)[-c(1L, n_int + 2L)]
-    unname(stats::quantile(y, probs = p))
+    bhaz_internal_knots(events, y, n_int, boundary)
   } else {
     numeric(0)
   }
   list(internal = internal, boundary = boundary, degree = degree,
        intercept = intercept, df = df)
+}
+
+#' The default internal knots of the baseline basis, as brms 2.24.0
+#' places them through `splines2::mSpline()`: equally spaced quantiles
+#' of the event times. A censoring time says only that the event came
+#' later (or earlier), so it does not say where the hazard changes;
+#' brms 2.23.0 put the knots on all times, and on data censored far
+#' past the last event that put a knot where no event is (#1898).
+#' Every event lies inside the boundary knots here (`bhaz_spec()`
+#' refuses knots that do not cover the data), which are the times
+#' splines2 takes quantiles of.
+#'
+#' @noRd
+bhaz_internal_knots <- function(events, y, n_int, boundary) {
+  if (!length(events)) {
+    # quantiles of no times are no knots; brms falls back the same way
+    frm_warning("cox(): no row is an exact event, so the internal knots ",
+                "of the baseline basis are placed at quantiles of all ",
+                "the (censored) times, as brms places them. Lower df, ",
+                "or give knots =, if the baseline is poorly identified",
+                call. = FALSE)
+    events <- y
+  }
+  p <- seq(0, 1, length.out = n_int + 2L)[-c(1L, n_int + 2L)]
+  q <- bhaz_s2_quantile(events, p)
+  if (anyDuplicated(q) || any(q <= boundary[1L] | q >= boundary[2L])) {
+    # Tied event times give a repeated quantile. A repeated knot lowers
+    # the smoothness of the basis there, and degree + 2 of them leave an
+    # M-spline with no support to normalize over. splines2, and so
+    # brms, spaces the knots evenly between the boundary knots instead.
+    frm_warning("cox(): equally spaced quantiles of the event times ",
+                "give the internal knots ", cox_num_text(q), ", which ",
+                if (anyDuplicated(q)) "repeat" else
+                  "reach a boundary knot",
+                ". The internal knots are spaced evenly between the ",
+                "boundary knots instead, as brms (through splines2) ",
+                "places them. Give knots = to place them yourself, or ",
+                "lower df", call. = FALSE)
+    q <- seq(boundary[1L], boundary[2L],
+             length.out = n_int + 2L)[-c(1L, n_int + 2L)]
+  }
+  # inside a tied run the interpolation can put a later quantile an ulp
+  # below an earlier one; brms's basis holds its knots sorted
+  sort(q)
+}
+
+#' splines2 0.5.4's type-7 quantile (`utils.h`, `quantile()`), which
+#' places brms's default knots. It interpolates between neighbors even
+#' where they are equal, and `stats::quantile()` returns the value itself
+#' there. Inside a run of tied times at a value that is not dyadic,
+#' `(1 - h) * x + h * x` can differ from `x` by an ulp, so splines2 sees
+#' two distinct knots and keeps them where `stats::quantile()` gives an
+#' exact repeat. That decides whether brms spaces the knots evenly, so
+#' the arithmetic must be splines2's: three events tied at 1.7 with
+#' `df = 6` give brms the knots 1.6999999999999997 and 1.7.
+#'
+#' @noRd
+bhaz_s2_quantile <- function(x, probs) {
+  n <- length(x)
+  xs <- sort(x)
+  vapply(probs, function(p) {
+    nppm <- 1 + p * (n - 1)
+    j <- floor(nppm + .Machine$double.eps)
+    h <- nppm - j
+    if (j == 0) return(xs[1L])
+    if (j >= n) return(xs[n])
+    (1 - h) * xs[j] + h * xs[j + 1L]
+  }, 0)
 }
 
 #' The full knot vector of a baseline-hazard spec: boundary knots
@@ -728,8 +809,15 @@ fam_cox <- function(link = "log", df = 5, degree = 3, intercept = TRUE,
     # from the observed times and ride with the response's addition
     # terms
     aterm_data = function(y, aterms) {
-      sp <- bhaz_spec(y, df, degree, intercept, knots, boundary,
-                      reads = cox_read_bounds(aterms))
+      cen <- aterms[["cens"]]
+      # refit() hands back the fit's own spec: a new response is fitted
+      # on the fit's knots, as brms 2.24.0 keeps them after fitting
+      held <- aterms[["bhaz_spec"]]
+      sp <- if (!is.null(held)) cox_held_spec(y, held) else {
+        bhaz_spec(y, df, degree, intercept, knots, boundary,
+                  reads = cox_read_bounds(aterms),
+                  events = if (is.null(cen)) y else y[cen == 0])
+      }
       out <- list(Zbhaz = mspline_design(y, sp), bhaz_spec = sp,
                   cox_cb = list(cox_cb_entry(y, sp)))
       for (nm in c("cens_y2", "trunc_lb", "trunc_ub")) {
@@ -747,6 +835,27 @@ fam_cox <- function(link = "log", df = 5, degree = 3, intercept = TRUE,
   )
   fam[["cox_sbhaz"]] <- sbhaz
   fam
+}
+
+#' The fit's baseline spec, for a new response on the same model
+#' (`refit()`). The basis is not defined outside its boundary knots, so
+#' a new time there is refused rather than read as zero hazard.
+#'
+#' @noRd
+cox_held_spec <- function(y, sp) {
+  y <- as.numeric(y)
+  out <- y <= 0 | y < sp$boundary[1L] | y > sp$boundary[2L]
+  if (any(out)) {
+    frm_stop("refit(): the new response has ", sum(out), " time(s) ",
+             "that are not positive or lie outside the boundary knots ",
+             "of the fit's baseline, ", cox_num_text(sp$boundary),
+             " (the first is ", cox_num_text(y[out][1L]),
+             "). A refit keeps the fit's ",
+             "knots, and the basis is not defined past them. Fit the ",
+             "new times with frm(), or give cox(Boundary.knots = ) that ",
+             "cover them", call. = FALSE)
+  }
+  sp
 }
 
 #' The upper bounds other than the response at which the likelihood

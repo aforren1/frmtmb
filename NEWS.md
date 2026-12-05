@@ -1,3 +1,14 @@
+# frmtmb (development version)
+
+* BREAKING: `refit()` calls a family's `frmtmb_family(aterm_data = )`
+  again with the new response. It also hands the family the data that
+  the fit built. The family can then keep fixed what the fit fixed,
+  such as knots or a grid, and build the rows again. Before, a refit
+  kept the data built from the old response. A family whose data
+  follows the response was then refitted as another model, without a
+  warning. This changed the results of `refit()` for the
+  frmtmb.survival `cox()` baseline and frmtmb.eam's `gddm()`.
+
 # frmtmb 0.86.0
 
 ## Families

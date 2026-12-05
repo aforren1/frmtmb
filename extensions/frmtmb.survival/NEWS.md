@@ -1,3 +1,30 @@
+# frmtmb.survival (development version)
+
+* BREAKING: `cox()` places the default internal knots of its baseline
+  hazard on quantiles of the event times only, as brms 2.24.0 does
+  (#1898). Before, the quantiles were of all times, censored ones too,
+  so heavy censoring, or censoring far past the last event, moved the
+  knots to where no event is. The boundary knots still span all times.
+  The basis equals brms 2.24.0's `standata()` (`Zbhaz`, `Zcbhaz` and
+  the knots), and the log likelihood equals brms 2.24.0's `log_lik()`
+  at brms's draws, on designs with most rows censored and with
+  censoring times far past the last event.
+* BREAKING: The quantiles are computed as `splines2::mSpline()`
+  computes them, which brms uses. Where they repeat exactly, which
+  tied event times can make them do, or where one reaches a boundary
+  knot, `cox()` spaces the internal knots evenly between the boundary
+  knots and warns, as brms does. Before, it kept the repeated knots.
+  Some tied times, such as three events at 1.7, cannot be stored
+  exactly in binary. There, splines2's arithmetic can give two
+  quantiles that differ in the last stored digit. They are then
+  distinct, and are kept, as brms keeps them.
+* Where no row is an exact event, `cox()` places the knots on
+  quantiles of all the times and warns, as brms 2.24.0 does.
+* BREAKING: `refit()` of a `cox()` fit builds the baseline's rows
+  again from the new response, on the fit's knots. Before, it kept the old times'
+  rows, so the refit was silently another model. A new time outside
+  the fit's boundary knots is refused.
+
 # frmtmb.survival 0.4.1
 
 Needs frmtmb 0.85.0: its tests read `ranef()` in

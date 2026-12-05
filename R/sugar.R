@@ -241,7 +241,12 @@ prior_summary.frmtmb_fit <- function(object, ...) {
 #' @param ... Refused: an argument the method does not have is an
 #'   error naming it, rather than silently changing nothing.
 #' @return A new `frmtmb_fit`.
-#' @details A refit does not repeat the warning [frm()] gives when a
+#' @details A family's data built from the response
+#'   (`frmtmb_family(aterm_data = )`) is built again from `newresp`. The
+#'   family then reads the fit's own values of it, so it keeps what the
+#'   fit fixed: a `cox()` baseline keeps the fit's knots.
+#'
+#'   A refit does not repeat the warning [frm()] gives when a
 #'   nonlinear model's likelihood is flat at the optimum along a
 #'   combination of its parameters' coefficients. The design, and so the
 #'   flat direction, is the original fit's, which already warned; a
@@ -313,6 +318,18 @@ refit.frmtmb_fit <- function(object, newresp, start = NULL, ...) {
     if (!is.null(lv)) newresp <- refit_bernoulli_codes(newresp, lv, kind)
   }
   frame[["y"]][[1L]] <- newresp
+  # Family data built from the response (frmtmb_family(aterm_data =)),
+  # such as a Cox baseline's bases at the observed times, must follow
+  # the new response, or the refit reads the old times' rows. The family
+  # gets the fit's addition terms, which still hold what it built at the
+  # fit, so it can keep the model's structure (the knots) fixed.
+  rs <- frame[["spec"]]$responses[[1L]]
+  if (is.function(rs$family[["aterm_data"]])) {
+    av <- frame[["aterm_values"]][[rs$resp_name]]
+    new <- rs$family[["aterm_data"]](newresp, av)
+    av[names(new)] <- new
+    frame[["aterm_values"]][[rs$resp_name]] <- av
+  }
   fit_assembled(object$spec, frame, object$bform, object$call,
                 REML = object$REML, start = start,
                 control = object$control %||% frmtmb_control(),

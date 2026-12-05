@@ -4884,6 +4884,60 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-12-03
+
+### From lane cox
+
+- LOW. **`influence()` places a `cox()` baseline's knots again on each
+  deletion refit.** `influence.frmtmb_fit()` rebuilds the frame from the
+  kept rows (`R/influence.R`), and keeps the fit's `s()` basis
+  (`smooth_map`) and `gp()` scale (`gp_map`) because a basis that moves
+  with the deletion is a change of model, not of data. The `cox()`
+  baseline basis has no such map, so `aterm_data()` places its knots on
+  the kept rows: on `dev/cox-probe-influence.R` (seed 5, 60 rows) the
+  internal knot is 0.7076669 on all rows and 0.7058677 without group
+  1. brms 2.24.0's `kfold()` also places the knots again in each fold's
+  refit, so this is a design choice, not a parity defect. Fix, if
+  wanted: a family data map in `assemble_frame()` that `influence()`
+  passes, as it passes `smooth_map`.
+- LOW. **`cox()`'s check on too few distinct times names event times
+  and counts all times.** `valid_y` in `fam_cox()` refuses "fewer
+  distinct event times (n) than baseline basis functions", with `n`
+  the distinct observed times, censored ones included. Since the
+  knots are placed on the event times only, the message reads as a
+  count of events. Fix: say "observed times", or count the events if
+  a basis with fewer distinct events than `df` is shown to be
+  unidentified (brms has no such check). `test-cox.R:191` matches the
+  current wording.
+- HIGH. **`refit()` keeps a family's data built from the OLD
+  response.** `refit.frmtmb_fit()` (`R/sugar.R`) replaced `frame$y` and
+  kept `frame$aterm_values`, where `frmtmb_family(aterm_data = )`
+  stores data that is a function of the response. Silent: no warning.
+  Measured on rellib-r25 (0.86.0):
+  - frmtmb.survival `cox()`: the baseline's `Zbhaz`, `Zcbhaz` and
+    `cox_cb` stay at the old times. `dev/reviews/cox-rv-paths.R`, seed
+    77: refit b_x 0.5125 where the new times on the fit's knots give
+    0.1240. `test-cox.R` "refit() fits a new response on the fit's own
+    knots" fails 5 ways on rellib-r25 (`dev/cox-out/before-cox3.txt`).
+  - frmtmb.eam `gddm()`: the rows' time-grid indices (`.gddm$i1`, `i2`,
+    `w`) stay at the old times. `dev/cox-probe-eamrefit.R` (seed 5,
+    120 rows, new times `rt * 1.05`): refit logLik -19.02928368, the
+    ORIGINAL fit's value, where a fresh fit on the new times gives
+    -24.20692637.
+  - frmtmb.eam `wiener()` with interval censoring: `cens_ylo` (an
+    interval's lower edge) stays at the old times. Same script (seed 29,
+    300 rows, 50 interval rows, new times `rt * 1.05`): the logLik still
+    equals a fresh fit's (difference 8.92e-12), so no wrong value was
+    found on this design, but the stale data is there.
+  CLOSED in the round of 2026-12-03 (lane cox): refit() calls aterm_data() again on the new response, with the fit's values in reach; gddm then equals a fresh fit (1.93e-12), wiener's cens_ylo is the new response; no frmtmb.eam code changed, and frmtmb.eam has no refit() test yet.
+- MEDIUM. **frmtmb.eam has no test that `refit()` of a `gddm()` or
+  interval-censored `wiener()` fit equals a fresh fit on the new
+  response.** The core fix above reaches both through their
+  `aterm_data()`, and is measured by `dev/cox-probe-eamrefit.R` only.
+  Fix: port that script's two cases into frmtmb.eam's tests, each seen
+  to fail on rellib-r25.
+  CLOSED in the round of 2026-12-03 (lane cox): gddm case added as frmtmb.eam test-gddm-refit.R, 2 of 4 fail on rellib-r25 (refit logLik off by 5.177642689), 4 of 4 pass on the lane; the wiener interval case showed no wrong value and is not tested.
+
 ## Filed at the 0.86.0 release (2026-12-01)
 
 ### From lane smallsilent

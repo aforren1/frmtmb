@@ -1078,6 +1078,35 @@ Numbering is settled at consolidation. Not reported.
   the round may have taken it.
 - Status: not reported.
 
+### brms-54. `bhaz()` reads a numeric literal to 15 significant digits
+
+- Seen: 2.24.0, 2026-12-03 (lane cox, round of 2026-12-03).
+- Repro (`dev/cox-probe-basis.R`, design "bhaz18 bk range"): write the
+  observed range of the times as `bhaz(Boundary.knots = c(a, b))`, with
+  `a` and `b` printed by `sprintf("%.17g", range(time))`, and call
+  `standata(bf(time | cens(cens) + bhaz(...) ~ x), family = cox())`.
+- Expected: boundary knots equal to the range, every time inside them.
+  Actual: brms builds the addition terms from deparsed text
+  (`terms_ad()` calls `str2formula()`), which keeps 15 significant
+  digits, so the lower knot moved by about 9 ulps above the smallest
+  time. splines2 warns "Some 'x' values beyond boundary knots", leaves
+  that time out of the knot quantiles (internal knot 0.7292036 where
+  the range gives 0.722256), and extrapolates the basis at it. The same
+  data with times rounded to 6 decimals, whose range survives 15
+  digits, gives brms's knots equal to frmtmb's (design "bk range
+  rounded").
+- Also: a variable cannot carry the knots, `bhaz(Boundary.knots = bk)`
+  stops with "The following variables can neither be found in 'data'
+  nor in 'data2': 'bk'". frmtmb evaluates `bhaz()`'s arguments in the
+  formula's environment.
+- Consequence: a corner case. Boundary knots written exactly at the
+  data's range, to more than 15 digits, fit another basis than written.
+- Workaround: write boundary knots past the data.
+- Record: `dev/cox-findings.md`, item 1. brms-54 was the next free
+  number in this worktree when filed; another lane of the round may
+  have taken it.
+- Status: not reported.
+
 ## RTMB
 
 ### RTMB-1. `pbeta()`, `pbinom()` and `pnbinom()` have non-finite third derivatives

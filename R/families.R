@@ -261,7 +261,10 @@
 #'   response at frame assembly (step 3 of "Slot call order") and added
 #'   to the addition terms every slot receives. It is for a quantity
 #'   that is a function of the observed response and not a parameter,
-#'   such as a spline basis over the observed times.
+#'   such as a spline basis over the observed times. [refit()] calls it
+#'   again with the new response, and `aterms` then also holds what it
+#'   returned at the fit, so that it can keep fixed what the fit fixed
+#'   (knots, a grid) and rebuild only the rows.
 #' @param simplex_pars Optional named character vector that declares
 #'   which extra parameters (`extra_pars`) are simplexes. A name is the
 #'   simplex's brms name, which is its prior class and the stem of its
