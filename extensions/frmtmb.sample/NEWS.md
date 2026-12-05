@@ -1,3 +1,38 @@
+# frmtmb.sample (development version)
+
+Needs the frmtmb that carries `pp_output_draw()` and the other
+`pp_output_*()` functions of the sampling API.
+
+* `posterior_predict()` takes brms 2.24.0's `output`, `q`, `p`,
+  `lower.tail`, `log.p` and `log`, in brms's positions. BREAKING:
+  `output` is now twelfth, where `cores` was.
+* `"probability"`, `"pit"`, `"density"` and `"quantile"` return a
+  quantity per draw and row: the CDF, the probability integral transform
+  or the density at `q`, or the quantile at `p`. `q` is the observed
+  response by default. Each is computed at the draw's parameters, from
+  R's own `p` and `q` functions, a closed form or the family's CDF, as
+  for frmtmb's `predict()`. They agree with brms 2.24.0 to within
+  1e-12 relative on the core families brms supports. The quantiles of
+  von_mises, inverse.gaussian and exgaussian differ by up to 5.2e-7,
+  because brms finds them with `uniroot()`.
+* A count's PIT is brms's randomized PIT. Its uniforms come from the
+  random number stream in brms's order.
+* `predict()` takes `output` too, after `probs`, and summarizes it. The
+  differences from brms and the refusals are those of frmtmb's
+  `predict()`; see "Outputs other than random draws" in
+  `?posterior_predict`.
+* `bayes_R2()` takes brms 2.24.0's `method`, in third position.
+  `"model"` divides by the model's residual variance. For a gaussian
+  response that is the square of the mean of the draw's `sigma` over the
+  observations. For a bernoulli response it is the mean of
+  `mu (1 - mu)`. `"residual"` divides by the variance of `y - mu`, the
+  only form before.
+* BREAKING: the default `method = NULL` is now `"model"` for gaussian
+  and bernoulli responses, as in brms 2.24.0. Any other family takes
+  `"residual"`, with brms's warning that it falls back. `"model"` reads
+  no response, so `newdata` need not carry one. A positional `summary`
+  or `robust` moves one place right, as in brms.
+
 # frmtmb.sample 0.30.1
 
 Needs frmtmb 0.85.0: its tests read `ranef()` and `coef()` in

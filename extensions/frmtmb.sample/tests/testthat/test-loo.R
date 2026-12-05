@@ -380,16 +380,26 @@ test_that("the deprecated capitalized spellings name their replacement", {
 
 ## ---- bayes_R2() -----------------------------------------------------
 
-test_that("bayes_R2() is the residual-based estimator of Gelman et al", {
+test_that("bayes_R2() is the estimator of Gelman et al, as brms 2.24.0", {
   cs <- ll_case()
   R2 <- bayes_R2(cs$ds, summary = FALSE)
   expect_equal(dim(R2), c(nrow(cs$ds$draws), 1L))
   expect_true(all(R2 > 0 & R2 < 1))
 
+  # a gaussian's residual variance is the model's: the draw's sigma,
+  # averaged over the rows and squared (brms 2.24.0's .var_res_gaussian())
   ep <- posterior_epred(cs$ds)
   vp <- apply(ep, 1, stats::var)
+  vm <- rowMeans(posterior_epred(cs$ds, dpar = "sigma"))^2
+  expect_equal(as.numeric(R2), vp / (vp + vm), tolerance = 1e-12)
+  # brms 2.23.0's residual form is method = "residual"
   ve <- apply(sweep(ep, 2, cs$dd$y), 1, stats::var)
-  expect_equal(as.numeric(R2), vp / (vp + ve), tolerance = 1e-12)
+  expect_equal(as.numeric(bayes_R2(cs$ds, method = "residual",
+                                   summary = FALSE)),
+               vp / (vp + ve), tolerance = 1e-12)
+  # the two are different numbers on this fit, so neither test above
+  # passes by reading the other
+  expect_gt(max(abs(vm - ve) / ve), 0.01)
 
   s <- bayes_R2(cs$ds)
   expect_equal(colnames(s), c("Estimate", "Est.Error", "Q2.5", "Q97.5"))
@@ -934,13 +944,15 @@ test_that("bayes_R2() of draws takes brms's newdata and re_formula", {
   ep <- posterior_epred(cs$ds, newdata = nd, re_formula = NA)
   vp <- apply(ep, 1L, stats::var)
   ve <- apply(sweep(ep, 2L, nd$y), 1L, stats::var)
-  r2 <- bayes_R2(cs$ds, newdata = nd, re_formula = NA, summary = FALSE)
+  r2 <- bayes_R2(cs$ds, newdata = nd, re_formula = NA, method = "residual",
+                 summary = FALSE)
   expect_equal(unname(r2[, 1]), unname(vp / (vp + ve)))
   expect_equal(dim(bayes_R2(cs$ds, newdata = nd, re_formula = NA)),
                c(1L, 4L))
   # conditioning on the groups explains more of these rows than the
   # population curve does
-  r2g <- bayes_R2(cs$ds, newdata = nd, summary = FALSE)
+  r2g <- bayes_R2(cs$ds, newdata = nd, method = "residual",
+                  summary = FALSE)
   expect_gt(stats::median(r2g), stats::median(r2))
   # brms's row brmsfit-methods:120 reads newdata off model.frame() of
   # the draws, which stats' default could not rebuild
@@ -950,9 +962,12 @@ test_that("bayes_R2() of draws takes brms's newdata and re_formula", {
   # in sample, unchanged
   expect_equal(bayes_R2(cs$ds), bayes_R2(cs$ds, newdata = NULL))
   nd$y <- NULL
-  expect_error(bayes_R2(cs$ds, newdata = nd),
+  expect_error(bayes_R2(cs$ds, newdata = nd, method = "residual"),
                "Response variables must be specified in 'newdata'.",
                fixed = TRUE)
+  # the model form reads no response, so newdata need not carry one, as
+  # in brms 2.24.0
+  expect_equal(dim(bayes_R2(cs$ds, newdata = nd)), c(1L, 4L))
 })
 
 # Fix round 1 (review): two models fitted to different responses with

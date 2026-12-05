@@ -1078,6 +1078,119 @@ Numbering is settled at consolidation. Not reported.
   the round may have taken it.
 - Status: not reported.
 
+### brms-ppout-1. `posterior_predict(output = , q = )` reads a vector `q` per draw, not per observation
+
+- Seen: 2.24.0, 2026-12-03 (`dev/ppout-brms-probe.R`, log
+  `dev/ppout-out/brms-probe.txt`, "q of length nobs").
+- Repro: `fit <- brms::rename_pars(brms:::brmsfit_example3)`;
+  `posterior_predict(fit, output = "probability", q = seq_len(nobs(fit)),
+  draw_ids = 1:3)[, 1:4]` against the same call with `q = qv[i]` for
+  observation `i` alone.
+- Expected: column `i` evaluated at `q[i]`. Actual: the whole vector
+  reaches every observation's `predict_*_helper()` through `...`, and
+  `p<dist>(q, <draws>)` recycles it over the DRAWS: draw `s` of every
+  observation is evaluated at `q[s]` (column 1 of the vector call
+  equals `pnorm(1:30, ...)` down the draws). A `q` whose length is not
+  the draw count is recycled with R's warning. `p` behaves the same
+  under `output = "quantile"`.
+- Workaround: frmtmb reads a vector `q` or `p` as one value per row and
+  refuses any length other than 1 or the row count.
+- Status: not reported.
+
+### brms-ppout-2. `posterior_predict(output = )` leaves `[0, 1]` outside a truncation window
+
+- Seen: 2.24.0, 2026-12-03 (`dev/ppout-out/brms-probe.txt`,
+  "trunc pois [2,6]" and "trunc gaussian [0,1]").
+- Repro: a prep with `poisson()`, `mu = 3`, `lb = 2`, `ub = 6` and
+  `Y = c(0, 2, 5, 9)`: `brms:::posterior_predict.brmsprep(prep,
+  output = "probability")`.
+- Expected: 0 below the window and 1 above it. Actual: `pp_cdf()`
+  returns `(F(q) - F(lb - 1)) / (F(ub) - F(lb - 1))` for every `q`:
+  -0.195 at `q = 0` and 1.042 at `q = 9`; with `lower.tail = FALSE`,
+  1.195 and -0.042. A truncated gaussian on `[0, 1]` gives -1 at
+  `q = -1`. The density is set to 0 there (`pp_density()`), the CDF
+  is not.
+- Workaround: frmtmb returns 0 and 1 there.
+- Status: not reported.
+
+### brms-ppout-3. `predict(output = "quantile")` always stops
+
+- Seen: 2.24.0, 2026-12-03 (`dev/ppout-out/brms-probe.txt`).
+- Repro: `predict(fit, output = "quantile", p = 0.5)` on
+  `brmsfit_example3`.
+- Expected: the summarized quantiles. Actual: "Argument 'p' must be
+  specified when output = 'quantile'." `predict.brmsfit()` has no `p`;
+  `p = 0.5` matches its `probs` partially, and its `...` goes to
+  `prepare_predictions()`, never to `posterior_predict()`, so no
+  spelling reaches the quantile. `q`, `lower.tail`, `log.p` and `log`
+  are lost the same way, so `predict(output = )` always reads `q = Y`
+  and the lower tail.
+- Workaround: frmtmb's `predict()` methods take `q`, `p`, `lower.tail`,
+  `log.p` and `log` by name, after the dots.
+- Status: not reported.
+
+### brms-ppout-4. `log.p` and `lower.tail = FALSE` lose the tail in `posterior_predict(output = )`
+
+- Seen: 2.24.0, 2026-12-03 (`dev/ppout-out/brms-probe.txt`, "gaussian
+  probability lower.tail = FALSE log.p at q = 40").
+- Repro: a gaussian prep with `mu = 0`, `sigma = 1`, `Y = 40`:
+  `output = "probability", lower.tail = FALSE, log.p = TRUE`.
+- Expected: `pnorm(40, lower.tail = FALSE, log.p = TRUE)`, -804.6.
+  Actual: `-Inf`, because `pp_cdf()` forms `log(1 - F)`. The quantile
+  under `lower.tail = FALSE` goes through `1 - p` the same way for the
+  brms-defined families, which costs relative digits at a `p` near 0:
+  frmtmb's upper-tail quantiles at `p = 1e-12` differ from brms's by up
+  to 1.5e-5 relative on `hurdle_lognormal()`, `frechet()`,
+  `inverse.gaussian()`, `exgaussian()` and
+  `zero_inflated_asym_laplace()` (`dev/ppout-out/parity-after3.txt`,
+  `quant_up_tiny`).
+- Workaround: frmtmb reads each tail from the family's log tails.
+- Status: not reported.
+
+### brms-ppout-5. `qdiscrete_weibull(0)` is -1
+
+- Seen: 2.24.0, 2026-12-03 (`dev/ppout-out/parity-after3.txt`,
+  `discrete_weibull quant_0`).
+- Repro: `brms:::qdiscrete_weibull(c(0, 1e-12, 0.5), mu = 0.5, shape = 1.5)`
+  (`dev/ppout-dwq.R`): `-1 0 0`, where `pdiscrete_weibull(-1)` is 0.
+- Expected: 0, the smallest count. Actual: -1, a value the response
+  cannot take; `posterior_predict(output = "quantile", p = 0)` returns
+  it for every draw.
+- Workaround: frmtmb returns 0.
+- Status: not reported.
+
+### brms-ppout-6. `posterior_epred()` of a truncated count caps a finite `ub` at `3 * max(mu)`
+
+- Seen: 2.24.0 (and 2.23.0), 2026-12-03 (`dev/ppout-geomcap.R`).
+- Repro: a `geometric()` fit with `trunc(lb = 1, ub = 15)` whose
+  largest `mu` is 4.64; `posterior_epred_trunc_geometric()` on it.
+- Expected: `E[Y | 1 <= Y <= 15]`. Actual: brms replaces `ub` by
+  `3 * max(mu)` = 13.9 wherever `ub` is larger
+  (`posterior_epred_trunc_poisson()`, `_negbinomial()`,
+  `_negbinomial2()`, `_geometric()`), so the mean is that of the
+  window `[1, 13]`: 5.6 percent below the window's own mean on the
+  worst row, and equal to frmtmb's computed on `[1, 13]` to 2.8e-16.
+  An absent `ub` is capped the same way, and an absent `lb` or `ub`
+  stops "lb and ub must be finite" first.
+- Workaround: frmtmb sums the window the model has.
+- Status: not reported.
+
+### brms-ppout-7. DUPLICATE of lane ordbeta's brms-54: `posterior_predict(output = )` returns random draws for `ordbeta`
+
+- Duplicate: the same report as brms-54 of lane ordbeta
+  (`frmtmb-wt-ordbeta/dev/upstream-bugs.md`), with the same repro. The
+  consolidation keeps one entry and drops this one.
+- Seen: 2.24.0, 2026-12-03 (`dev/ppout-out/brms-probe.txt`, "output =
+  'pit' on ordbeta"); filed first by lane ordbeta.
+- Repro: an `ordbeta()` prep; `output = "probability"`.
+- Expected: the CDF at `Y`, or a refusal. Actual: draws of the response
+  (0 and 1 here): `posterior_predict_ordbeta()` has no `output` formal,
+  so the argument falls into `...` and is ignored, and `ordbeta` is not
+  in `pp_output_random_only_families`.
+- Workaround: frmtmb reads every family's CDF slot, so a family with
+  one answers each output and a family without one is refused by name.
+- Status: not reported.
+
 ## RTMB
 
 ### RTMB-1. `pbeta()`, `pbinom()` and `pnbinom()` have non-finite third derivatives

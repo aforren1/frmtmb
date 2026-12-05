@@ -61,7 +61,13 @@ posterior_predict(object, ...)
   draw_ids = NULL,
   sort = FALSE,
   ntrys = NULL,
+  output = "random",
+  q = NULL,
+  p = NULL,
   cores = NULL,
+  lower.tail = TRUE,
+  log.p = FALSE,
+  log = FALSE,
   point_estimate = NULL,
   ndraws_point_estimate = 1,
   ...
@@ -147,6 +153,29 @@ sign convention for its own wiener family.}
 brms call lands where brms lands it. Both are refused by name: the
 rejection limit of a \code{trunc()}ed draw is the family simulator's
 own, and the draws are replayed in one process.}
+
+\item{output}{For \code{posterior_predict()}: what to return for each draw
+and row, as brms 2.24.0 takes it. \code{"random"} (the default) is a
+predicted response; \code{"probability"} is the CDF at \code{q}, \code{"pit"} the
+probability integral transform at \code{q}, \code{"density"} the density or
+probability mass at \code{q}, and \code{"quantile"} the quantile at \code{p}. See
+\emph{Outputs other than random draws}.}
+
+\item{q}{For \code{posterior_predict()} with \code{output} \code{"probability"},
+\code{"pit"} or \code{"density"}: the value at which to evaluate, one for
+every row or one per row. The default is the observed response.}
+
+\item{p}{For \code{posterior_predict()} with \code{output = "quantile"}, which
+needs it: the probability of the quantile, one for every row or one
+per row.}
+
+\item{lower.tail, log.p}{For \code{posterior_predict()} with \code{output}
+\code{"probability"}, \code{"pit"} or \code{"quantile"}: \code{lower.tail = FALSE}
+reads the upper tail, \code{P(Y > q)}, and \code{log.p = TRUE} gives (or, for
+a quantile, takes) the probability on the log scale.}
+
+\item{log}{For \code{posterior_predict()} with \code{output = "density"}: the
+log density.}
 }
 \value{
 A draws-by-observations matrix; for a categorical outcome
@@ -206,6 +235,55 @@ including the structured families (\code{frmtmb.latent::hmm()}, \code{mixture(gr
 draws section of \code{\link[frmtmb:simulate.frmtmb_fit]{frmtmb::simulate.frmtmb_fit()}}. A structured family indexes
 the rows the model was fitted on, so \code{newdata} is refused for it. A residual
 correlation term is drawn on the groups and times of \code{newdata}.
+}
+
+\section{Outputs other than random draws}{
+
+\code{posterior_predict(output = )} returns, per draw and row, a quantity
+of the row's predictive distribution at that draw's parameters, as
+brms 2.24.0 does. A family that is one of R's distributions
+(\code{gaussian()}, \code{poisson()}, \code{Gamma()} and the like) takes its CDF,
+quantile and count mass from R's own \code{p}, \code{q} and \code{d} functions.
+\code{zero_one_inflated_beta()} and \code{xbeta()} take the closed forms brms
+takes. Any other family takes the CDF that \code{cens()} and \code{trunc()}
+read, with its log tails, and a quantile inverts it by bisection.
+The density is the family's own. An ordinal or categorical response
+sums its category probabilities, as brms's \code{pordinal()} and
+\code{pcategorical()} do. On a count or a category, a quantile compares in
+the tail \code{p} names, and a \code{p} within 64 ulps of an attained CDF value
+is that value, as in R's \code{qpois()}, so the quantile at
+\code{probability(k)} is \code{k}.
+\itemize{
+\item \code{"pit"} is the CDF on a continuous response. On a count or a
+category it is brms's randomized PIT, \code{F(q - 1) + v (F(q) - F(q - 1))}, with one uniform \code{v} per row shared by the draws, drawn from
+the random number stream as brms draws it.
+\item Under \code{trunc()}, each output is that of the truncated
+distribution, the window \verb{lb <= Y <= ub} the likelihood normalizes
+by, with the lower bound of a count inclusive. Below the window the
+CDF is 0 and above it 1, and the density is 0 outside it. brms
+2.24.0 returns values below 0 and above 1 there.
+\item \code{cens()} is not read: the quantity is of the response's
+distribution at \code{q}, as in brms.
+\item A vector \code{q} or \code{p} is one value per row. brms passes the whole
+vector to every row and recycles it over the draws, so its draw \code{s}
+reads element \code{s}; only a single value means the same thing in
+both.
+\item The upper tail and the log scale are computed from the family's log
+tails, so \verb{lower.tail = FALSE, log.p = TRUE} keeps its digits far
+into the tail, where brms's \code{log(1 - F)} is \code{-Inf}.
+\item An output is refused where the family has no way to give it: a
+family with no CDF (\code{tweedie()} and \code{huber()}) gives only
+\code{"density"} and \code{"random"};
+an extension's family, a family whose draws are structured, a
+response that is a row of values and a residual correlation term
+give only \code{"random"}, as brms refuses its wiener, cox,
+multivariate, compositional and autocorrelated families. So does
+the joint draw of a \code{set_rescor(TRUE)} model; name one response
+with \code{resp}. A \code{mixture()} whose components have CDFs is answered,
+where brms refuses every mixture.
+\item An argument the chosen output does not read is refused rather than
+ignored, so \code{q} without an \code{output} does not return random draws.
+}
 }
 
 \section{Argument spellings}{

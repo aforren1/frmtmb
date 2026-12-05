@@ -350,6 +350,25 @@ predict_type_retired <- c(
 #'   deviation. brms's argument, and it is answerable here because these
 #'   draws exist.
 #' @param probs Probabilities of the quantile columns.
+#' @param output What each replicate gives per row, as brms 2.24.0's
+#'   `predict()` and `posterior_predict()` take it: `"random"` (the
+#'   default) a simulated response; `"probability"`, `"pit"` and
+#'   `"density"` the CDF, the probability integral transform and the
+#'   density at `q`; `"quantile"` the quantile at `p`. Each is computed
+#'   at the replicate's parameters, from R's own `p` and `q` functions, a
+#'   closed form or the family's CDF, and is summarized as numbers, a
+#'   category response too.
+#'   The rules are those of `posterior_predict()` in frmtmb.sample, in
+#'   its section on outputs other than random draws.
+#' @param q,p,lower.tail,log.p,log The arguments of `output`, by name
+#'   only. `q` is where the CDF, PIT or density is taken, one for every
+#'   row or one per row, the observed response by default; `p` the
+#'   probability of the quantile, which `output = "quantile"` needs;
+#'   `lower.tail = FALSE` reads the upper tail; `log.p = TRUE` gives or
+#'   takes the probability on the log scale; `log = TRUE` gives the log
+#'   density. brms's `predict()` passes none of these on, and its `p`
+#'   matches `probs` partially, so its `output = "quantile"` always
+#'   stops; here they reach the output.
 #' @param allow_new_levels Predict rows whose grouping-factor level the
 #'   fit never saw, instead of erroring. Each replicate draws that
 #'   level's effect from the block's estimated covariance.
@@ -412,15 +431,19 @@ predict.frmtmb_fit <- function(object, newdata = NULL, re_formula = NULL,
                                draw_ids = NULL, sort = FALSE, ntrys = 100L,
                                cores = NULL, summary = TRUE,
                                robust = FALSE, probs = c(0.025, 0.975),
+                               output = "random",
                                ..., allow_new_levels = FALSE,
                                sample_new_levels = NULL,
-                               propagate_error = TRUE) {
+                               propagate_error = TRUE, q = NULL, p = NULL,
+                               lower.tail = TRUE, log.p = FALSE,
+                               log = FALSE) {
   require_structure_packages(object)
   # its draws are taken at sigma's value
   autocor_check_fit(object)
   frm_check_dots(..., .unsupported = predict_type_retired)
   require_fitted(object, "predict()")
   check_flag(summary, "summary")
+  ospec <- pp_output_spec(output, q, p, lower.tail, log.p, log, "predict()")
   check_flag(robust, "robust")
   check_flag(negative_rt, "negative_rt")
   check_flag(allow_new_levels, "allow_new_levels")
@@ -483,26 +506,46 @@ predict.frmtmb_fit <- function(object, newdata = NULL, re_formula = NULL,
   # is TRUE, as brms asks (R/subset.R)
   subset_resp_check(object, resp, "predict()")
   newdata <- subset_newdata(object, resp, newdata)
-  if (length(rspecs) > 1L) predict_mv_refuse(object, rspecs)
+  random <- identical(ospec$output, "random")
+  if (!random) {
+    if (isTRUE(object$spec[["rescor"]]) && length(rspecs) > 1L) {
+      frm_stop("predict(): output \"", ospec$output, "\" is not available ",
+               "for the joint draw of a set_rescor(TRUE) model, as in ",
+               "brms. Name one response with resp = for its own ",
+               "distribution", call. = FALSE)
+    }
+    for (rs in rspecs) {
+      pp_output_support(object, rs, ospec$output, "predict()")
+    }
+    ospec$y <- lapply(rspecs, function(rs) {
+      if (ospec$output %in% c("probability", "pit", "density") &&
+            is.null(ospec$q)) {
+        pp_output_y(object, rs, newdata, "predict()")
+      }
+    })
+  }
+  if (length(rspecs) > 1L && random) predict_mv_refuse(object, rspecs)
   # once, here: every replicate then predicts on the reduced design, and
   # the group-effect draw sees which blocks are left in it
   rr <- re_resolve(object, re_formula, "predict()")
   object <- rr$fit
   re_formula <- rr$re_formula
-  na_said <- if (summary) {
+  na_said <- if (summary && random) {
     names(rspecs)[vapply(rspecs, function(rs) {
       ord_response_has_cs(object, rs)
     }, TRUE)]
   }
   ds <- predict_simulate(object, rspecs, newdata, re_formula,
                          allow_new_levels, ndraws, ntrys, propagate_error,
-                         sample_new_levels, na_said = na_said %||% character(0))
+                         sample_new_levels, na_said = na_said %||% character(0),
+                         ospec = if (!random) ospec)
   if (!is.null(transform)) ds <- lapply(ds, match.fun(transform))
   if (!summary) {
     return(if (length(ds) == 1L) pp_dimnames(ds[[1L]]) else
       predict_stack(ds))
   }
   per <- lapply(seq_along(ds), function(i) {
+    if (!random) return(brms_summarize_draws(ds[[i]], probs, robust))
     cross <- predict_cross_rows(object, rspecs[[i]], newdata, re_formula,
                                 allow_new_levels)
     predict_summarize_one(object, rspecs[[i]], ds[[i]], probs, robust,
@@ -755,7 +798,7 @@ predict_simulate <- function(object, rspecs, newdata, re_formula,
                              allow_new_levels, ndraws, ntrys,
                              propagate_error,
                              sample_new_levels = "gaussian",
-                             na_said = character(0)) {
+                             na_said = character(0), ospec = NULL) {
   av <- list()
   nls <- list()
   # brms's "old_levels" choice is one per call and grouping factor,
@@ -838,6 +881,13 @@ predict_simulate <- function(object, rspecs, newdata, re_formula,
   draw <- predict_par_drawer(object, propagate_error, ndraws,
                              new_levels = new_lv)
   seeds <- sample.int(.Machine$integer.max, ndraws)
+  # an output other than "random": its per-row arguments, and the PIT's
+  # one uniform per row, taken up front with the rest
+  orows <- if (!is.null(ospec)) {
+    lapply(stats::setNames(names(rspecs), names(rspecs)), function(nm) {
+      predict_output_args(object, rspecs[[nm]], newdata, ospec, nm)
+    })
+  }
   # the stream is captured HERE, before the group-effect draw takes its
   # own seeds, so that draw costs the caller nothing: a conditional
   # predict() leaves .Random.seed exactly where the parameter draws and
@@ -889,6 +939,9 @@ predict_simulate <- function(object, rspecs, newdata, re_formula,
       if (!any(ok)) next
       ys <- if (joint) {
         ys_all[[nm]]
+      } else if (!is.null(ospec)) {
+        predict_output_rows(fs, rspecs[[nm]], dps[[nm]], av[[nm]], ok,
+                            ospec, orows[[nm]])
       } else {
         predict_sim_rows(fs, rspecs[[nm]], dps[[nm]], av[[nm]], ok, ntrys)
       }
@@ -917,6 +970,9 @@ predict_simulate <- function(object, rspecs, newdata, re_formula,
         out[[nm]][s, ok] <- as.numeric(ys)
         bad <- !is.finite(as.numeric(ys))
       }
+      # an output's infinities are its values (a log density of -Inf, the
+      # quantile at p = 1), not a simulator's failure
+      if (!is.null(ospec)) next
       # finite parameters the simulator gave no finite draw for
       # (thresholds that overflow, cs() offsets that cross, a process
       # with no end in its window): counted, never silent
@@ -1058,6 +1114,57 @@ predict_sim_rows <- function(fs, rspec, dpv, av, ok, ntrys) {
                      max_iter = ntrys)
   if (rowwise) ctx[["autocor"]] <- NULL
   sim_draw(ctx)
+}
+
+#' One response's per-row arguments of `predict(output = )`: `q`, `p`,
+#' the PIT's uniforms and the category codes.
+#'
+#' @noRd
+predict_output_args <- function(object, rspec, newdata, ospec, nm) {
+  n <- if (is.null(newdata)) {
+    NROW(object$frame[["y"]][[rspec$resp_name]])
+  } else {
+    nrow(newdata)
+  }
+  fam <- rspec$family
+  out <- list()
+  if (ospec$output %in% c("probability", "pit", "density")) {
+    out$q <- pp_output_len(ospec$q %||% ospec$y[[nm]], n, "q", "predict()")
+  }
+  if (identical(ospec$output, "quantile")) {
+    out$p <- pp_output_len(ospec$p, n, "p", "predict()")
+  }
+  if (identical(ospec$output, "pit") &&
+        (identical(fam[["type"]], "discrete") || pp_finite_support(fam))) {
+    out$v <- stats::runif(n)
+  }
+  av <- if (is.null(newdata)) {
+    object$frame[["aterm_values"]][[rspec$resp_name]]
+  } else {
+    aterms_for_newdata(rspec, newdata)
+  }
+  out$prep <- pp_output_prep(object, rspec, av, out$q, n)
+  out
+}
+
+#' One replicate's `predict(output = )` values on the rows whose
+#' parameters are finite, the rows `predict_sim_rows()` draws.
+#'
+#' @noRd
+predict_output_rows <- function(fs, rspec, dpv, av, ok, ospec, oa) {
+  rowwise <- autocor_is_cond(fs$frame[["autocor"]][[rspec$resp_name]])
+  if (!all(ok)) {
+    dpv <- lapply(dpv, subset_rows, keep = ok)
+    av <- lapply(av %||% list(), subset_rows, keep = ok)
+  }
+  ctx <- sim_context(fs, rspec, dpv, aterms = av, n = sum(ok),
+                     extra = fit_extras(fs, rspec$resp_name))
+  if (rowwise) ctx[["autocor"]] <- NULL
+  prep <- oa$prep
+  for (nm in c("q", "valid", "unbounded")) {
+    if (!is.null(prep[[nm]])) prep[[nm]] <- prep[[nm]][ok]
+  }
+  pp_output_draw(ctx, ospec, oa$q[ok], oa$p[ok], oa$v[ok], prep)
 }
 
 #' One replicate's JOINT draw of the responses of a `rescor` fit.

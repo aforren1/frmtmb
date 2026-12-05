@@ -32,9 +32,11 @@ Imports:
     utils
 Suggests:
     bayesplot,
+    betareg,
     bridgesampling,
     brms,
     coda,
+    extraDistr,
     frmtmb.eam,
     frmtmb.latent (>= 0.7.0),
     frmtmb.ode,

@@ -859,6 +859,53 @@ hypothesis.frmtmb_draws <- function(x, hypothesis, class = "b", group = "",
 #' the rows the model was fitted on, so `newdata` is refused for it. A residual
 #' correlation term is drawn on the groups and times of `newdata`.
 #'
+#' @section Outputs other than random draws:
+#' `posterior_predict(output = )` returns, per draw and row, a quantity
+#' of the row's predictive distribution at that draw's parameters, as
+#' brms 2.24.0 does. A family that is one of R's distributions
+#' (`gaussian()`, `poisson()`, `Gamma()` and the like) takes its CDF,
+#' quantile and count mass from R's own `p`, `q` and `d` functions.
+#' `zero_one_inflated_beta()` and `xbeta()` take the closed forms brms
+#' takes. Any other family takes the CDF that `cens()` and `trunc()`
+#' read, with its log tails, and a quantile inverts it by bisection.
+#' The density is the family's own. An ordinal or categorical response
+#' sums its category probabilities, as brms's `pordinal()` and
+#' `pcategorical()` do. On a count or a category, a quantile compares in
+#' the tail `p` names, and a `p` within 64 ulps of an attained CDF value
+#' is that value, as in R's `qpois()`, so the quantile at
+#' `probability(k)` is `k`.
+#'
+#' * `"pit"` is the CDF on a continuous response. On a count or a
+#'   category it is brms's randomized PIT, `F(q - 1) + v (F(q) - F(q -
+#'   1))`, with one uniform `v` per row shared by the draws, drawn from
+#'   the random number stream as brms draws it.
+#' * Under `trunc()`, each output is that of the truncated
+#'   distribution, the window `lb <= Y <= ub` the likelihood normalizes
+#'   by, with the lower bound of a count inclusive. Below the window the
+#'   CDF is 0 and above it 1, and the density is 0 outside it. brms
+#'   2.24.0 returns values below 0 and above 1 there.
+#' * `cens()` is not read: the quantity is of the response's
+#'   distribution at `q`, as in brms.
+#' * A vector `q` or `p` is one value per row. brms passes the whole
+#'   vector to every row and recycles it over the draws, so its draw `s`
+#'   reads element `s`; only a single value means the same thing in
+#'   both.
+#' * The upper tail and the log scale are computed from the family's log
+#'   tails, so `lower.tail = FALSE, log.p = TRUE` keeps its digits far
+#'   into the tail, where brms's `log(1 - F)` is `-Inf`.
+#' * An output is refused where the family has no way to give it: a
+#'   family with no CDF (`tweedie()` and `huber()`) gives only
+#'   `"density"` and `"random"`;
+#'   an extension's family, a family whose draws are structured, a
+#'   response that is a row of values and a residual correlation term
+#'   give only `"random"`, as brms refuses its wiener, cox,
+#'   multivariate, compositional and autocorrelated families. So does
+#'   the joint draw of a `set_rescor(TRUE)` model; name one response
+#'   with `resp`. A `mixture()` whose components have CDFs is answered,
+#'   where brms refuses every mixture.
+#' * An argument the chosen output does not read is refused rather than
+#'   ignored, so `q` without an `output` does not return random draws.
+#'
 #' @section Argument spellings:
 #' One rule decides every name in this package: where lme4 or glmmTMB
 #' and brms disagree, brms wins. The random-effect switch is therefore
@@ -943,6 +990,24 @@ hypothesis.frmtmb_draws <- function(x, hypothesis, class = "b", group = "",
 #'   threshold predictors times `1 - hu` there, which is the linear
 #'   predictor of nothing. An ordinal mixture is refused, in brms's
 #'   words: "'incl_thres' is not supported for mixture models."
+#' @param output For `posterior_predict()`: what to return for each draw
+#'   and row, as brms 2.24.0 takes it. `"random"` (the default) is a
+#'   predicted response; `"probability"` is the CDF at `q`, `"pit"` the
+#'   probability integral transform at `q`, `"density"` the density or
+#'   probability mass at `q`, and `"quantile"` the quantile at `p`. See
+#'   *Outputs other than random draws*.
+#' @param q For `posterior_predict()` with `output` `"probability"`,
+#'   `"pit"` or `"density"`: the value at which to evaluate, one for
+#'   every row or one per row. The default is the observed response.
+#' @param p For `posterior_predict()` with `output = "quantile"`, which
+#'   needs it: the probability of the quantile, one for every row or one
+#'   per row.
+#' @param lower.tail,log.p For `posterior_predict()` with `output`
+#'   `"probability"`, `"pit"` or `"quantile"`: `lower.tail = FALSE`
+#'   reads the upper tail, `P(Y > q)`, and `log.p = TRUE` gives (or, for
+#'   a quantile, takes) the probability on the log scale.
+#' @param log For `posterior_predict()` with `output = "density"`: the
+#'   log density.
 #' @param negative_rt For `posterior_predict()`: refused. It is brms's
 #'   sign convention for its own wiener family.
 #' @param transform For `posterior_predict()`: a function applied to
@@ -1362,12 +1427,17 @@ posterior_predict.frmtmb_draws <- function(object, newdata = NULL,
                                            negative_rt = FALSE,
                                            ndraws = NULL,
                                            draw_ids = NULL, sort = FALSE,
-                                           ntrys = NULL, cores = NULL,
+                                           ntrys = NULL, output = "random",
+                                           q = NULL, p = NULL, cores = NULL,
+                                           lower.tail = TRUE, log.p = FALSE,
+                                           log = FALSE,
                                            point_estimate = NULL,
                                            ndraws_point_estimate = 1, ...) {
   object <- draws_me_stores(object)
   resp <- draws_resp_read(object, resp)
   frm_check_dots(..., .allow = draws_new_level_args)
+  spec <- pp_output_spec(output, q, p, lower.tail, log.p, log,
+                         "posterior_predict()")
   re_form <- re_form_arg(re_formula, re.form, "posterior_predict()")
   object <- draws_refuse_new_levels(object, newdata, list(...),
                                     "posterior_predict()", re_form)
@@ -1389,11 +1459,41 @@ posterior_predict.frmtmb_draws <- function(object, newdata = NULL,
   # subset(): one response at a time, on newdata's rows where its subset
   # is TRUE, as brms asks
   subset_resp_check(fit, want, "posterior_predict()")
+  if (!identical(spec$output, "random")) {
+    if (isTRUE(fit$spec$rescor) && length(want) > 1L) {
+      # brms refuses its gaussian_mv and student_mv; the responses here
+      # are one joint draw, so a row of one response has no law alone
+      # unless it is asked for alone
+      frm_stop("posterior_predict(): output \"", spec$output, "\" is not ",
+               "available for the joint draw of a set_rescor(TRUE) model, ",
+               "as in brms. Name one response with resp = for its own ",
+               "distribution", call. = FALSE)
+    }
+    for (r in want) {
+      pp_output_support(fit, fit$spec$responses[[r]], spec$output,
+                        "posterior_predict()")
+    }
+  }
   idx <- draws_index(object)
   rows <- draws_subsample(object, ndraws, draw_ids)
   sets <- lapply(want, function(r) {
     draws_pp_setup(object, fit, r, newdata, re_form, rows, idx)
   })
+  if (!identical(spec$output, "random")) {
+    layers <- lapply(sets, function(s) {
+      draws_pp_output(object, fit, s, rows, idx, newdata, spec)
+    })
+    out <- if (length(want) == 1L) {
+      layers[[1L]]
+    } else {
+      draws_resp_stack(fit, want, layers, "posterior_predict()")
+    }
+    if (!is.null(transform)) {
+      warn_transform_deprecated()
+      out <- match.fun(transform)(out)
+    }
+    return(out)
+  }
   out <- if (length(want) == 1L) {
     # brms's dimnames on one response's matrix: list(NULL, NULL), not
     # none, which identical() against brms's draws reads
@@ -1667,6 +1767,51 @@ draws_pp_one <- function(object, s, rows, idx) {
       }
     }
     if (arr) out[k, , ] <- ys else out[k, ] <- ys
+  }
+  out
+}
+
+#' One response's `posterior_predict(output = )` other than `"random"`:
+#' at each draw's parameters, the quantity core's `pp_output_draw()`
+#' computes, through the same per-draw parameters `draws_pp_one()`
+#' simulates from.
+#'
+#' The PIT's uniforms are drawn once, one per row, before the first
+#' draw, as brms draws one per row; a discrete PIT is the only output
+#' that reads the random stream.
+#'
+#' @noRd
+draws_pp_output <- function(object, fit, s, rows, idx, newdata, spec) {
+  rspec <- s$rspec
+  fam <- rspec$family
+  what <- "posterior_predict()"
+  out <- NULL
+  q <- p <- v <- prep <- NULL
+  for (k in seq_along(rows)) {
+    one <- s$watch(function(fill) s$idx_at(rows[k], fill),
+                   function(o) o$dp)
+    dp <- one$dp
+    n <- max(vapply(dp, NROW, 1L))
+    if (is.null(out)) {
+      if (spec$output %in% c("probability", "pit", "density")) {
+        q <- pp_output_len(spec$q %||% pp_output_y(fit, rspec, newdata,
+                                                    what), n, "q", what)
+      }
+      if (identical(spec$output, "quantile")) {
+        p <- pp_output_len(spec$p, n, "p", what)
+      }
+      if (identical(spec$output, "pit") &&
+            (identical(fam[["type"]], "discrete") ||
+               pp_finite_support(fam))) {
+        v <- stats::runif(n)
+      }
+      prep <- pp_output_prep(fit, rspec, s$av, q, n)
+      out <- matrix(NA_real_, length(rows), n, dimnames = list(NULL, NULL))
+    }
+    ctx <- sim_context(one$sh, rspec, dp, aterms = s$av, n = n,
+                       extra = fit_extras(one$sh))
+    if (s$arma_cond) ctx[["autocor"]] <- NULL
+    out[k, ] <- pp_output_draw(ctx, spec, q, p, v, prep)
   }
   out
 }
@@ -4019,6 +4164,13 @@ parnames.frmtmb_draws <- function(x, ...) {
 #' @param robust If `TRUE`, the median and MAD instead of the mean and
 #'   standard deviation.
 #' @param probs Probabilities of the quantile columns.
+#' @param output,q,p,lower.tail,log.p,log For `predict()`, the quantity
+#'   to summarize, as [posterior_predict()] takes them: `output` in
+#'   brms's position, and the rest by name only. brms's `predict()`
+#'   cannot pass `p`, which its `probs` matches partially, so its
+#'   `output = "quantile"` always stops; here `p` reaches it.
+#'   A quantity other than `"random"` is summarized as numbers, also
+#'   for a category response.
 #' @param ... Passed to the draws method, which is where brms's
 #'   `point_estimate` and `ndraws_point_estimate` are answered.
 #' @return With `summary = TRUE` an observations-by-four matrix, or an
@@ -4083,14 +4235,29 @@ predict.frmtmb_draws <- function(object, newdata = NULL,
                                  draw_ids = NULL, sort = FALSE,
                                  ntrys = NULL, cores = NULL,
                                  summary = TRUE, robust = FALSE,
-                                 probs = c(0.025, 0.975), ...) {
+                                 probs = c(0.025, 0.975), output = "random",
+                                 ..., q = NULL, p = NULL, lower.tail = TRUE,
+                                 log.p = FALSE, log = FALSE) {
   resp <- draws_resp_read(object, resp)
   draws_refuse_sort(sort, "predict()")
   draws_refuse_ntrys_cores(ntrys, cores, "predict()")
   draws_refuse_new_levels(object, newdata, list(...), "predict()",
                           re_formula)
   check_flag(summary, "summary")
+  spec <- pp_output_spec(output, q, p, lower.tail, log.p, log, "predict()")
   fit <- draws_base_fit(object)
+  if (!identical(spec$output, "random")) {
+    # a quantity per draw rather than a predicted response: summarized as
+    # numbers, where brms's posterior_table() of an ordinal response
+    # would count how often each probability equals a category code
+    out <- draws_as_caller("predict()", posterior_predict(
+      object, newdata = newdata, re_formula = re_formula,
+      transform = transform, resp = resp, negative_rt = negative_rt,
+      ndraws = ndraws, draw_ids = draw_ids, output = spec$output,
+      q = q, p = p, lower.tail = lower.tail, log.p = log.p, log = log,
+      ...))
+    return(draws_summarize_or_not(out, summary, probs, robust))
+  }
   if (summary && draws_resp_stacks(fit, resp)) {
     # a category's summary is a table of category proportions (below),
     # which has no place beside another response's mean and quantiles.

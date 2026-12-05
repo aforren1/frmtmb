@@ -4884,6 +4884,53 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-12-03
+
+### From lane ppout
+
+- MEDIUM. **`xbeta()` and `zero_one_inflated_beta()` have no CDF
+  slot**, so `posterior_predict(output = )` and `predict(output = )`
+  refuse `"probability"`, `"pit"` and `"quantile"` for them where brms
+  2.24.0 answers (`pxbeta()`, `pzero_one_inflated_beta()`); `cens()`
+  and `trunc()` cannot reach them either. Owner: the families' CDFs.
+  CLOSED in the round of 2026-12-03 (lane ppout): the outputs take the closed forms brms uses (`pp_fast_zoib()`, `pp_fast_xbeta()`); `cens()` and `trunc()` are the next item.
+- LOW. **`xbeta()` and `zero_one_inflated_beta()` still have no CDF
+  slot**, so `cens()` and `trunc()` cannot reach them. Their closed
+  forms are in `R/pp-output.R` for the outputs; a `cdf_log` slot built
+  from them would serve the likelihood too. Owner: the families' CDFs.
+- LOW. **`exponential()` and `weibull()` CDF slots form `1 - exp(-z)`**,
+  so their lower tail has 1e-16 absolute steps: the quantile output at
+  `p = 1e-12` is 3.3e-5 and 2.0e-5 relative from `qexp()` and
+  `qweibull()` (`dev/ppout-out/parity-after3.txt`, `quant_tiny`). A
+  `cdf_log` pair with `log(-expm1(-z))` would fix both.
+- LOW. **A family without R's own `p` and `q` functions bisects its
+  quantile once per draw** and evaluates its tape-written CDF slots on
+  doubles: the doubles paths of fix round 1 (`pp_fast()`) cover
+  gaussian, student, lognormal, Gamma, exponential, weibull, beta, the
+  negative binomials, geometric, poisson, binomial, bernoulli,
+  zero_one_inflated_beta and xbeta. Stacking the draws of a family
+  without `extra_pars` into one vector would cut the rest's R overhead.
+- LOW. **An ordinal output evaluates the family's log density once per
+  category on doubles**, where `RTMB::logspace_add()` dispatches per call
+  (40 percent of a cumulative probability output,
+  `dev/ppout-out/prof2.txt`). `fitted()` (`ord_probs_from_eta()`) pays
+  the same cost. A doubles form of the ordinal densities would close
+  both. Owner: the ordinal densities.
+- LOW. **student()'s quantile output takes R's `qt()`**, which far in a
+  tail loses digits: at `log p = log(1e-300)` it is 2.0e-11 off in log p
+  (about 3.5e-9 relative in `x` at `nu = 4`), where a bisection on the
+  family's CDF is 3.3e-16.
+  brms 2.24.0 calls `qt()` too, so the outputs match brms.
+  Bisecting the tail beyond `|p| < 1e-100` would recover the digits.
+- LOW. **Two inversions of a truncated CDF**: `sim_trunc_inverse()`
+  (`R/families-cdf.R`) draws by inversion and `pp_quantile_out()`
+  (`R/pp-output.R`) finds a quantile; one could serve both, with the
+  uniform as an argument.
+- LOW. **com_poisson's outputs are not measured against brms 2.24.0**:
+  frmtmb's `compois()` takes the mean, brms's `com_poisson()` another
+  parameter (#1927), so a brms prep needs the conversion lane compois
+  owns.
+
 ## Filed at the 0.86.0 release (2026-12-01)
 
 ### From lane smallsilent

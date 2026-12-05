@@ -1357,7 +1357,7 @@ compat_hand_rules_tbl <- function() {
     r("trunc()", f, "conditional", paste0(
       "As for poisson: trunc(lb = k) is P(Y >= k), brms's ", stan, "_lccdf(lb - 1), and lb <= 0 is no truncation. ",
       if (tmean) {
-        "fitted() reports the truncated mean with the same inclusive lower bound; brms's posterior_epred_trunc_*() sums from lb + 1, which disagrees with its own likelihood."
+        "fitted() reports the truncated mean with the same inclusive lower bound; as brms 2.24.0's posterior_epred_trunc_*() does (brms#1923; 2.23.0 summed from lb + 1). brms caps a finite ub above 3 * max(mu) at that value for poisson, negbinomial and geometric, and frmtmb does not."
       } else {
         "fitted() and residuals(type = \"response\") refuse a truncated response, as brms 2.23.0 does: it has no truncated mean for this family. The likelihood and simulate() work."
       }))

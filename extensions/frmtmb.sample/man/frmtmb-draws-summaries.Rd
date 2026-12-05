@@ -39,7 +39,13 @@
   summary = TRUE,
   robust = FALSE,
   probs = c(0.025, 0.975),
-  ...
+  output = "random",
+  ...,
+  q = NULL,
+  p = NULL,
+  lower.tail = TRUE,
+  log.p = FALSE,
+  log = FALSE
 )
 
 \method{residuals}{frmtmb_draws}(
@@ -82,6 +88,14 @@ standard deviation.}
 \item{negative_rt, ntrys, cores, sort}{brms's remaining arguments,
 carried so that a positional brms call asks the same question; each
 is passed on or refused by the method it belongs to.}
+
+\item{output, q, p, lower.tail, log.p, log}{For \code{predict()}, the quantity
+to summarize, as \code{\link[=posterior_predict]{posterior_predict()}} takes them: \code{output} in
+brms's position, and the rest by name only. brms's \code{predict()}
+cannot pass \code{p}, which its \code{probs} matches partially, so its
+\code{output = "quantile"} always stops; here \code{p} reaches it.
+A quantity other than \code{"random"} is summarized as numbers, also
+for a category response.}
 
 \item{method}{For \code{residuals()}, which predictive distribution the
 error is taken against.}

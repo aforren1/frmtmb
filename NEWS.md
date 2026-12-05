@@ -1,3 +1,39 @@
+# frmtmb (development version)
+
+## Predictions
+
+* `predict()` takes brms 2.24.0's `output` argument, in brms's position
+  after `probs`. `"random"` (the default) summarizes simulated
+  responses. `"probability"`, `"pit"` and `"density"` summarize the
+  CDF, the probability integral transform and the density at `q`, per
+  replicate. `"quantile"` summarizes the quantile at `p`. `q`, `p`,
+  `lower.tail`, `log.p` and `log` are taken by name.
+* A family that is one of R's distributions takes its CDF and quantile
+  from R's own `p` and `q` functions. `zero_one_inflated_beta()` and
+  `xbeta()` take the closed forms brms 2.24.0 uses. Any other family
+  takes the CDF that `cens()` and `trunc()` read, and its quantile
+  inverts that CDF. The density is the family's own.
+* A count's quantile compares in the tail that `p` names, with the
+  64-ulp tolerance of R's `qpois()`. So the quantile at an attained CDF
+  value is that value. An ordinal or categorical response sums its
+  category probabilities.
+* Under `trunc()` each output is that of the truncated distribution.
+  The lower bound of a count is included, as brms 2.24.0 includes it.
+* These outputs differ from brms 2.24.0 on purpose:
+  - A vector `q` or `p` gives one value per row. brms recycles it over
+    the draws.
+  - Below a truncation window the CDF is 0, and above it 1. brms
+    returns values outside the unit interval there.
+  - The upper tail and the log scale keep their digits far into the
+    tail, where brms's `log(1 - F)` is `-Inf`.
+  - `p` reaches the quantile. brms's `predict()` matches `p` to `probs`
+    and stops.
+* An output that a family cannot give is refused by name. `tweedie()`
+  and `huber()` have no CDF, so they give only `"density"` and
+  `"random"`. An extension's family, a structured family, a residual
+  correlation term and the joint draw of a `set_rescor(TRUE)` model give
+  only `"random"`.
+
 # frmtmb 0.86.0
 
 ## Families

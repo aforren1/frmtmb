@@ -646,7 +646,11 @@ test_that("a missing mi() response is no observation on draws", {
   pe <- predictive_error(ds, ndraws = 20)
   expect_true(all(is.na(pe[, miss])))
   expect_false(anyNA(pe[, !miss]))
-  expect_true(all(is.na(bayes_R2(ds, summary = FALSE))))
+  # the residual form reads the response, as brms's does; the model form
+  # brms 2.24.0 takes for a gaussian reads none, so it has a value
+  expect_true(all(is.na(bayes_R2(ds, method = "residual",
+                                 summary = FALSE))))
+  expect_false(anyNA(bayes_R2(ds, summary = FALSE)))
   # punch round 2, R2: a loo type died inside bayesplot on "One of 'lw'
   # and 'psis_object' must be specified"; log_lik() refuses mi() fits
   skip_if_not_installed("bayesplot")
