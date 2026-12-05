@@ -198,6 +198,68 @@ test_that("xbeta's density is brms's, at both ends and inside, on the tape", {
   }
 })
 
+test_that("xbeta's interior density keeps its digits at a large phi", {
+  # the written-out log density cancelled terms of about phi log 2, so
+  # it lost digits in proportion to phi: 79 to 6000 times the bound
+  # below at phi 1e4 to 1e7, where the deviance form is within 0.6 of
+  # it. The bound is how far dbeta() itself moves when z moves by one or
+  # two ulps, which the rounding of z alone can cost either side
+  fam <- xbeta()
+  set.seed(3)
+  mu <- 0.3
+  kappa <- 0.5
+  d <- 1 + 2 * kappa
+  for (phi in 10^(4:7)) {
+    # draws of the latent beta itself, all inside (0, 1) once stretched
+    y <- stats::rbeta(50, mu * phi, (1 - mu) * phi) * d - kappa
+    expect_true(all(y > 0 & y < 1))
+    zz <- (y + kappa) / d
+    ref <- ref_xbeta(y, mu, phi, kappa)
+    got <- fam$lpdf(y, list(mu = rep(mu, 50), phi = rep(phi, 50),
+                            kappa = rep(kappa, 50)), list())
+    ulp <- max(vapply(c(-2, -1, 1, 2), function(k) {
+      max(abs(stats::dbeta(zz * (1 + k * .Machine$double.eps), mu * phi,
+                           (1 - mu) * phi, log = TRUE) - log(d) - ref))
+    }, 0))
+    expect_lt(max(abs(got - ref)), 4 * ulp, label = paste("phi", phi))
+  }
+})
+
+test_that("xbeta's interior density holds at a small phi and mu near 0, 1", {
+  # below phi 100 the density is the written-out form: the deviance form
+  # alone was up to 9.5e-14 off there (about 400 ulps), against 3 ulps
+  fam <- xbeta()
+  kappa <- 0.1
+  d <- 1 + 2 * kappa
+  y <- c(1e-6, 0.3, 0.9, 1 - 1e-6)
+  zz <- (y + kappa) / d
+  for (phi in c(1e-6, 0.5, 1)) for (mu in c(1e-9, 0.4, 1 - 1e-9)) {
+    ref <- stats::dbeta(zz, mu * phi, (1 - mu) * phi, log = TRUE) - log(d)
+    got <- fam$lpdf(y, list(mu = rep(mu, 4), phi = rep(phi, 4),
+                            kappa = rep(kappa, 4)), list())
+    expect_lt(max(abs(got - ref) / pmax(1, abs(ref))), ULPS,
+              label = paste("phi", phi, "mu", mu))
+  }
+  # a first shape below 1.2e-307 overflowed 12 / x in Binet's remainder
+  # to NaN, below the band (phi e^-7) through the blend's weight of 0;
+  # held at 1e-300 instead, it moved the density by 0.47 inside the band
+  # (e^5) and 1.1 above it (e^7). The reference is lgamma(), exact enough
+  # at these shapes
+  for (e in c(-700, -705, -708)) for (lphi in c(-7, 5, 7)) {
+    m <- stats::plogis(e)
+    phi <- exp(lphi)
+    z <- (0.3 + kappa) / d
+    a <- m * phi
+    b <- stats::plogis(-e) * phi
+    ref <- (a - 1) * log(z) + (b - 1) * log1p(-z) -
+      (lgamma(a) + lgamma(b) - lgamma(a + b)) - log(d)
+    got <- fam$lpdf(0.3, list(mu = m, .eta_mu = e, phi = phi,
+                              kappa = kappa), list())
+    expect_lt(abs(got - ref) / abs(ref), ULPS,
+              label = paste("eta", e, "log phi", lphi))
+  }
+})
+
 test_that("kappa running to 0 warns, and nothing else does", {
   # PIN: without this check the fit ran kappa to exp(-22.9) with a
   # standard error of 1.1e4 on the log scale and said nothing

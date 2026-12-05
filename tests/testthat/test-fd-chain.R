@@ -37,15 +37,26 @@ fdc_count <- function(expr) {
 # pair per outer parameter and per group effect. At fitted()'s own step
 # (1e-5) its truncation error, which falls as the step squared, reached
 # 1.2e-5 relative on a gp(x) + (1 | g) fixture, where the chain route
-# moves by 3e-9 across steps from 1e-3 to 1e-6
-# (dev/reviews/2026-10-05-gpby.md, m10). At a step of 1e-7 its
-# truncation is about 1e-9 and its rounding about eps / 1e-7 = 2e-9, so
-# it is the accurate route, and a bound of 1e-7 sits fifty times above
-# both while staying far below any defect the tests pin
+# moves by 3e-9 across steps from 1e-3 to 1e-6.
 fdc_plain <- function(fit, nd, re_formula, b_idx = smooth_b_idx(fit),
-                      eps = 1e-7) {
+                      eps) {
   f <- function(x) fitted_point(x, nd, re_formula)
   fit_fd_se(fit, f, eps = eps, b_idx = b_idx)
+}
+
+# The same route extrapolated to a step of 0 (Richardson): the error
+# that falls as the step squared cancels, so steps of 1e-4 and 5e-5 can
+# be used, far above the rounding. A single step of 1e-7 is NOT an
+# accurate reference: one outer parameter moves the category
+# probabilities with a rounding noise of 4.5e-14 relative, so its
+# difference over 1e-7 carried 9.8e-8 relative on Windows and 1.2e-7 on
+# macOS, while the chain route itself is within 1.2e-10 of this
+# reference, and the reference within 2e-11 of the same at steps of
+# 1e-3 and 5e-4
+fdc_rich <- function(fit, nd, re_formula, b_idx = smooth_b_idx(fit),
+                     eps = 1e-4) {
+  (4 * fdc_plain(fit, nd, re_formula, b_idx, eps / 2) -
+     fdc_plain(fit, nd, re_formula, b_idx, eps)) / 3
 }
 
 # A kriging row holds Ks K^-1, about 1e4 at a kernel condition of 1e13, so a
@@ -74,14 +85,14 @@ test_that("the chain rule gives the per-coefficient derivative", {
   # route and the per-coefficient route difference the same function
   nd <- o$d[c(1, 5, 9), "x", drop = FALSE]
   fv <- fitted(o$fit, newdata = nd, re_formula = NA)
-  ref <- fdc_plain(o$fit, nd, NA)
+  ref <- fdc_rich(o$fit, nd, NA)
   expect_lt(max(abs(fv[, "Est.Error", ] / ref - 1)), fdc_tol)
   # and a Hilbert-space gp() in sample, every row loading every column
   fh <- suppressWarnings(frm(bf(y ~ gp(x, k = 12)), family = cumulative(),
                              data = o$d))
   k <- fdc_count(fh_fv <- fitted(fh, re_formula = NA))
   expect_identical(k, 2L + 2L * length(outer_par_names(fh)) + 2L)
-  ref <- fdc_plain(fh, NULL, NA)
+  ref <- fdc_rich(fh, NULL, NA)
   expect_lt(max(abs(fh_fv[, "Est.Error", ] / ref - 1)), fdc_tol)
   # and the reviewer's fixture, a gp() beside a group term at a seen
   # level, where the step-1e-5 reference was 1.2e-5 away

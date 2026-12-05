@@ -373,8 +373,17 @@ test_that("zero_one_inflated_beta() and xbeta() take their closed forms", {
   pm <- as.numeric(ppo_at_est(fz, output = "probability", q = 0.5))
   expect_equal(as.numeric(ppo_at_est(fz, output = "quantile", p = pm)),
                rep(0.5, n), tolerance = 1e-12)
-  fx <- allow_warnings(frm(bf(y ~ x), family = xbeta(), data = d),
-                       "kappa ran to 0")
+  # xbeta data, so that the fit has an interior maximum: a beta with
+  # point masses added is not xbeta data, and its fit ran out along a
+  # flat ridge (phi and kappa growing together) to an end that rounding
+  # decided, with a warning on some platforms
+  set.seed(20261203)
+  n <- 200
+  dx <- data.frame(x = stats::runif(n, -1, 1))
+  mx <- stats::plogis(0.2 + 0.6 * dx$x)
+  z <- stats::rbeta(n, mx * 6, (1 - mx) * 6)
+  dx$y <- pmin(pmax(1.3 * z - 0.15, 0), 1)
+  fx <- frm(bf(y ~ x), family = xbeta(), data = dx)
   dp <- eval_dpars(fx)[[1L]]
   a <- r(dp[["mu"]]) * r(dp[["phi"]])
   b <- (1 - r(dp[["mu"]])) * r(dp[["phi"]])

@@ -614,3 +614,35 @@ test_that("reading the directions in blocks changes no value", {
   expect_identical(one$n, all$n)
   expect_lt(abs(one$stat / all$stat - 1), 1e-10)
 })
+
+test_that("systematic resampling takes weights whose sum rounds above 1", {
+  # weights normalized in floating point sum to a few ulps either side of
+  # 1; here the second partial sum is 1 + 2^-52. With the last partial
+  # sum set to 1 the cumulative weights were unsorted and findInterval()
+  # stopped, as it did on macOS arm64, where cumsum() adds in double
+  w <- c(0.5, 0.5 + .Machine$double.eps, 1e-300)
+  expect_gt(sum(w[1:2]), 1)
+  set.seed(1)
+  i <- draw_systematic(w, 1000L)
+  expect_true(all(i %in% 1:2))
+  # the shares are the weights' to within one draw of the 1000
+  expect_lte(abs(sum(i == 1L) - 500), 1)
+})
+
+test_that("a weight that is not finite stops as an internal error", {
+  skip_on_cran()
+  skip_if_not_installed("loo")
+  # psis() stops on a NaN or +Inf log ratio, so only a defect of the
+  # weighting can leave such a weight; it must not reach findInterval()
+  real <- draw_weights
+  local_mocked_bindings(draw_weights = function(lw, stratum) {
+    r <- real(lw, stratum)
+    r$w[1] <- NaN
+    r
+  })
+  fit <- pdc_mix_fit()
+  set.seed(1)
+  expect_error(predict(fit, ndraws = 400, summary = FALSE),
+               "Internal error: predict()'s importance weights are not all",
+               fixed = TRUE)
+})

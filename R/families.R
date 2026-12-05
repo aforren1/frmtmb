@@ -3729,13 +3729,13 @@ fam_xbeta <- function(link = "logit", link_phi = "log", link_kappa = "log") {
       # a boundary row is moved to the middle for the interior term, which
       # carries weight 0 there, so that the density is not read at an edge
       z <- (y * (1 - ib) + 0.5 * ib + kap) / d
-      # The beta log density written out rather than RTMB::dbeta(): with
-      # its first argument on the tape (z moves with kappa) that returns
-      # a NaN gradient once the shapes pass about 1e3, and every xbeta fit
-      # that reached phi 1e4 stopped at "NA/NaN gradient evaluation"
-      # (dev/fams2-p1-dbeta.R, dev/reviews/2026-09-29-fams2.md, B1)
-      out <- (1 - ib) * ((a - 1) * log(z) + (b - 1) * log1p(-z) -
-                           lbeta_ad(a, b) - log(d))
+      zc <- ((1 - y) * (1 - ib) + 0.5 * ib + kap) / d
+      # The beta log density is formed here rather than by
+      # RTMB::dbeta(): with z on the tape (it moves with kappa) that
+      # returns a NaN gradient once the shapes pass about 1e3, and its
+      # lgamma() form loses digits in proportion to phi
+      # (log_dbeta_blend())
+      out <- (1 - ib) * (log_dbeta_blend(z, zc, mp$p, mp$q, phi) - log(d))
       # The incomplete beta is taken on the boundary rows alone, at about
       # 15 us a row in a gradient sweep; log_ibeta_half() says why it is
       # not RTMB::pbeta().
@@ -4110,6 +4110,82 @@ lbeta_ad <- function(a, b) {
   w <- ad_smooth01((b - a) / (0.2 * (a + b)) + 0.5)
   w * (lgamma(a) - lgamma_shift_diff(b, a)) +
     (1 - w) * (lgamma(b) - lgamma_shift_diff(a, b))
+}
+
+#' The log of the beta density with shapes `p phi` and `q phi` (`q` the
+#' complement of `p`) at `z`, with `zc` the complement of `z` formed on
+#' its own, for the tape: the written-out form below `phi = 100`, the
+#' deviance form (`log_dbeta_dev()`) above `phi = 10^2.5`, and a blend
+#' in `log(phi)` between, as `lbeta_ad()` blends its two orderings.
+#'
+#' The written-out form `(a - 1) log z + (b - 1) log zc - log B(a, b)`
+#' cancels terms of about `phi log 2` to leave one of about `log phi`, so
+#' it loses digits in proportion to `phi`. Below the band the density is
+#' the written-out form bit for bit, so a fit there is unchanged.
+#' Against 256 bits, the largest error over `p` from 1e-12 to
+#' `1 - 1e-12` and `z` from 1e-300 to `1 - 1e-9`, relative to
+#' `max(1, |log density|)`, at every half decade of `phi`: 4.8e-15 from
+#' `phi = 1e-8` to 10 and 8.2e-15 to 100; 3.4e-14 inside the band,
+#' never above the worse of the two forms; 1.2e-14 above it to
+#' `phi = 1e8` (6.7e-16 at 1e8), where the written-out form alone was
+#' 1.5e-12 at `phi = 1e4` and 1.5e-8 at 1e8. The deviance form alone is
+#' within 1.7e-14 at every `phi` measured. The band sits where both forms
+#' are within 1e-13.
+#'
+#' @noRd
+log_dbeta_blend <- function(z, zc, p, q, phi) {
+  w <- ad_smooth01((log(phi) - log(100)) / (0.5 * log(10)))
+  a <- p * phi
+  b <- q * phi
+  w * log_dbeta_dev(z, zc, p, q, phi) +
+    (1 - w) * ((a - 1) * log(z) + (b - 1) * log(zc) - lbeta_ad(a, b))
+}
+
+#' The log of the beta density in the deviance form R's `dbeta()` takes
+#' (Loader's saddle point), with the arguments of `log_dbeta_blend()`:
+#' `-phi (z f(p / z) + zc f(q / zc)) - log(z zc) + log(p q phi / (2 pi))
+#' / 2 - m(p phi) - m(q phi) + m(phi)`, with `f(r) = r log r + (1 - r)`
+#' and `m()` Binet's remainder (`lgamma_binet_any()`). Each term of `f()`
+#' is about `r - 1` and their sum is about `(r - 1)^2 / 2`, so `1 - r` is
+#' added last: `r log r + 1` first loses the sum to the rounding of 1.
+#'
+#' @noRd
+log_dbeta_dev <- function(z, zc, p, q, phi) {
+  r1 <- p / z
+  r2 <- q / zc
+  -phi * (z * (r1 * log(r1) + (1 - r1)) + zc * (r2 * log(r2) + (1 - r2))) -
+    log(z) - log(zc) + 0.5 * (log(p) + log(q) + log(phi) - log(2 * pi)) -
+    lgamma_binet_any(p * phi) - lgamma_binet_any(q * phi) +
+    lgamma_binet_any(phi)
+}
+
+#' Binet's remainder `lgamma(x) - (x - 1/2) log x + x - log(2 pi) / 2`
+#' at any `x > 0`, for the tape.
+#'
+#' From `x = 1` up it is `lgamma_binet()` at `x + 12`, carried down by
+#' the recurrence in the form that cancels nothing large, as in
+#' `lgamma_shift_diff()`; below `x = 0.1` it is the definition itself,
+#' whose terms are then small; between, a blend in `log(x)`. The
+#' recurrence alone is weak at a small `x` (4.3e-14 at 1e-10), and below
+#' about 1.2e-307 `12 / x` overflows to NaN; held at 1e-300 instead, it
+#' moved the beta log density by up to 1.1 where a shape is below that.
+#' So each branch reads its argument held inside its own range, and the
+#' branch the blend weighs by 0 stays finite. Against 256 bits the
+#' error is 0 at `x = 1e-300`, 1.4e-14 at 1e-100 (of a value of 114),
+#' 1.8e-15 at 1e-10 and at most 2.1e-15 from 1e-3 to 1e15.
+#'
+#' @noRd
+lgamma_binet_any <- function(x) {
+  w <- ad_smooth01(log(x / 0.1) / log(10))
+  xl <- ad_max(x, 0.1)
+  m <- 12L
+  acc <- 0
+  for (j in seq_len(m - 1L)) acc <- acc + log1p(j / xl)
+  big <- lgamma_binet(xl + m) + (xl + m - 0.5) * log1p(m / xl) - m - acc
+  # ad_min() returns 0 past 2^53, where lgamma(0) is Inf
+  xs <- ad_min_far(x, 1)
+  small <- lgamma(xs) - (xs - 0.5) * log(xs) + xs - 0.5 * log(2 * pi)
+  w * big + (1 - w) * small
 }
 
 #' `log I_x(a, b)` from the continued fraction alone, valid for

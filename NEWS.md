@@ -1,3 +1,22 @@
+# frmtmb 0.87.1
+
+* The interior density of `xbeta()` keeps its digits at a large `phi`.
+  Its written-out log density cancelled terms of about `phi log 2`, so
+  it lost digits in proportion to `phi`: 1.1e-11 of the log density at
+  `phi = 1e4` and 2.3e-7 at `phi = 1e8`. Above `phi = 316` the density
+  is now formed as R's `dbeta()` forms it, from the deviance of each
+  shape (Loader's saddle point): 9.8e-15 and 3.6e-12 there. Below
+  `phi = 100` it is the written-out form, as before, and between the
+  two a smooth blend. Fits, `log_lik()` and
+  `posterior_predict(output = "density")` read it.
+* `predict()` on a fit whose draws it reweights no longer stops with
+  "'vec' must be sorted non-decreasingly" from `findInterval()`. The
+  systematic resampling set its last cumulative weight to 1, and where
+  the weights summed to just above 1 in floating point and the last
+  weight was tiny, the cumulative weight before it was above 1. That
+  happens mostly where `cumsum()` adds in double precision, as on macOS
+  arm64; the cumulative weights are now divided by their total.
+
 # frmtmb 0.87.0
 
 * frmtmb now matches brms 2.24.0. Where an item below names brms

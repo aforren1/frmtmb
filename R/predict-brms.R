@@ -2102,6 +2102,15 @@ draw_reweight <- function(object, dw) {
   pre <- seq_len(M)
   sp <- pool$stratum[pre]
   w <- draw_weights(pool$lw[pre], sp)$w
+  # psis() stops on a NaN or +Inf log ratio and draw_weights() scales
+  # each stratum to a largest weight of 1, so no fit reaches this; a
+  # weight that is not finite and nonnegative would be a defect of the
+  # weighting, and resampling by it would return draws no weight describes
+  if (!all(is.finite(w) & w >= 0)) {
+    frm_stop("Internal error: predict()'s importance weights are not all ",
+             "finite and nonnegative; this is a bug in frmtmb",
+             call. = FALSE)
+  }
   ess <- sum(vapply(split(w, sp), function(x) 1 / sum(x^2), 0))
   # the caller's draws keep their strata and their count; each is
   # replaced by a draw of its own stratum resampled from the prefix
@@ -2204,8 +2213,15 @@ draw_weights <- function(lw, stratum) {
 #'
 #' @noRd
 draw_systematic <- function(w, n) {
+  # weights that sum to 1 in exact arithmetic sum to a few ulps either
+  # side of it in floating point. Setting the last partial sum to 1 left
+  # the one before it above 1 where the last weight was tiny, and
+  # findInterval() refused the unsorted vector; dividing keeps the order
+  # (rounded division is monotone) and ends at exactly 1. Where cumsum()
+  # adds in long double, as on x86_64, the sum lands on 1 far more often
+  # than where long double is double, as on macOS arm64
   cw <- cumsum(w)
-  cw[length(cw)] <- 1
+  cw <- cw / cw[length(cw)]
   u <- (stats::runif(1) + seq_len(n) - 1) / n
   findInterval(u, cw) + 1L
 }
