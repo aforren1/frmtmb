@@ -1881,14 +1881,14 @@ ce_profile_eta_ci <- function(x, lp, nd, v1, n1, n2, prob,
 #'   example, two unset members) read one new level, and their weights
 #'   add, as in brms. Members with different unseen values (`"99"` and
 #'   `"98"`) read different new levels, each drawn on its own, as two
-#'   unseen levels of `(1 | g)` are. brms 2.23.0 gives them one shared
+#'   unseen levels of `(1 | g)` are. brms 2.24.0 gives them one shared
 #'   draw, because it numbers unseen values per member, not by value.
 #' - `mm(g1, g2, by = cbind(f1, f2))` is one block per by-level. A
 #'   member at an observed group reads the block that holds the group,
 #'   and a new member reads the block of its own by-value, where its
 #'   new level is drawn with that by-level's covariance. Two new
 #'   members with the same value and the same by-value read one new
-#'   level, and their weights add. brms 2.23.0 cannot draw a new level
+#'   level, and their weights add. brms 2.24.0 cannot draw a new level
 #'   of such a term; it stops.
 #' - A factor-smooth (`s(x, g, bs = "fs")`) or a smooth with a `by`
 #'   factor has no curve for a level that the fit did not see. When
@@ -1984,7 +1984,7 @@ ce_profile_eta_ci <- function(x, lp, nd, v1, n1, n2, prob,
 #' A response whose predictor reads `mi(x, idx = )` is refused by name.
 #' Such a term reads `x` on the row whose `index()` value equals the
 #' row's `idx` value, and a display grid holds both at one reference
-#' value, so every grid row names the same row. brms 2.23.0 stops on
+#' value, so every grid row names the same row. brms 2.24.0 stops on
 #' the same grid. Predict over rows you build, with
 #' `fitted(newdata = )`.
 #' @examples
@@ -2270,7 +2270,7 @@ ce_mi_idx_check <- function(x, resp) {
                " on the row whose index(", deparse1(ix), ") equals its ",
                deparse1(m$idx_expr), ". The display grid holds both at ",
                "one reference value, so every grid row names the same ",
-               "row and the index cannot be matched. brms 2.23.0 stops ",
+               "row and the index cannot be matched. brms 2.24.0 stops ",
                "on the same grid (\"Index of response '", m$var,
                "' contains duplicated values.\"). Predict over rows you ",
                "build, with fitted(newdata = ), where the index names ",

@@ -643,6 +643,13 @@
 #' @aliases mo_frame_terms
 #' @aliases simplex_frame_terms
 #' @aliases summary_mo_frame
+#' @aliases pp_output_spec
+#' @aliases pp_output_len
+#' @aliases pp_output_support
+#' @aliases pp_output_y
+#' @aliases pp_output_draw
+#' @aliases pp_output_prep
+#' @aliases pp_finite_support
 #' @aliases cs_build
 #' @aliases cs_coef
 #' @aliases cs_frame
@@ -706,7 +713,9 @@
 #'   arma_cond_fill_epred, response_codes_newdata, subset_resp_check,
 #'   subset_newdata, mo_simplex, mo_coords, mo_chart_frame, mo_frame_terms,
 #'   simplex_frame_terms,
-#'   summary_mo_frame, check_weights_unbounded)
+#'   summary_mo_frame, check_weights_unbounded,
+#'   pp_output_spec, pp_output_len, pp_output_support, pp_output_y,
+#'   pp_output_draw, pp_output_prep, pp_finite_support)
 NULL
 
 # ---- the prior-defaults registry -------------------------------------

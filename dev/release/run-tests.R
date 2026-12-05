@@ -20,9 +20,11 @@ local({
 # FRMTMB_RELLIB puts a library ahead of the release one, for a "before"
 # arm that holds core alone (dev/rel068-mutants.R); the release library
 # stays behind it for the extensions
-LIB <- "C:/Users/adf44/source/r/rellib-r25"
+LIB <- "C:/Users/adf44/source/r/rellib-r26"
 .libPaths(c(if (nzchar(Sys.getenv("FRMTMB_RELLIB"))) {
-  Sys.getenv("FRMTMB_RELLIB")
+  # several libraries separated by ";", such as a lane's and an
+  # upstream one holding a newer brms
+  strsplit(Sys.getenv("FRMTMB_RELLIB"), ";", fixed = TRUE)[[1L]]
 }, LIB, "C:/Users/adf44/AppData/Local/R/win-library/4.6"))
 
 # The StanHeaders 2.32.10 pin is gone (2026-09-17). Its two reasons were a
@@ -53,6 +55,13 @@ cat("lib: ", p, " ", as.character(utils::packageVersion(p)), " ",
     dirname(find.package(p)), "; frmtmb ",
     as.character(utils::packageVersion("frmtmb")), " ",
     dirname(find.package("frmtmb")), "\n", sep = "")
+# the upstream versions the parity tests compare against: the user
+# library can hold an older brms or mice than the one a release targets
+for (q in c("brms", "mice")) {
+  cat("upstream: ", q, " ", if (nzchar(system.file(package = q))) {
+    paste(utils::packageVersion(q), dirname(find.package(q)))
+  } else "absent", "\n", sep = "")
+}
 
 # Tests must run with the package NAMESPACE as parent, the way
 # test_check() does under R CMD check. From the global environment an

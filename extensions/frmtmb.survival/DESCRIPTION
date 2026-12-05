@@ -1,6 +1,6 @@
 Package: frmtmb.survival
 Title: Survival Families for 'frmtmb' Models
-Version: 0.4.1
+Version: 0.5.0
 Authors@R:
     person("Alex", "Forrence", email = "alex.forrence@gmail.com",
            role = c("aut", "cre"),
@@ -26,12 +26,12 @@ Language: en-US
 Roxygen: list(markdown = TRUE)
 Depends:
     R (>= 4.1),
-    frmtmb (>= 0.85.0)
+    frmtmb (>= 0.87.0)
 Imports:
     RTMB (>= 1.9),
     stats
 Suggests:
-    brms,
+    brms (>= 2.24.0),
     flexsurv,
     knitr,
     rmarkdown,

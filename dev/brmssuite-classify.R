@@ -1,5 +1,6 @@
-# Assigns a bin to every test_that block in brms 2.23.0's own suite and
-# emits the counts the audit quotes. The counts are GENERATED here and
+# Assigns a bin to every test_that block in brms's own suite (the
+# release dev/brmsport-suite.R names; 2.23.0 when the audit was written)
+# and emits the counts the audit quotes. The counts are GENERATED here and
 # pasted verbatim, never typed, because a hand-typed total in a sentence
 # is what no verifier checks.
 #
@@ -19,7 +20,9 @@
 #
 # Tier says which package the block can run against: core frmtmb, the
 # frmtmb.sample draws tier, or both.
-dir <- "dev/brms-suite/brms/tests/testthat"
+source("dev/brmsport-suite.R")
+brms_suite_check()
+dir <- brms_suite_tests
 files <- sort(list.files(dir, pattern = "[.]R$", full.names = TRUE))
 
 blocks <- list()
@@ -62,12 +65,24 @@ file_rule <- c(
   "tests.posterior_predict.R"  = "2P|both",
   "tests.distributions.R"      = "2P|core",
   "tests.posterior_epred.R"    = "3I|-",
-  "tests.stancode.R"           = "3S|-"
+  "tests.stancode.R"           = "3S|-",
+  # files new in brms 2.24.0. com_poisson and distributions_analytical
+  # check brms's d/p/q functions of its families against references,
+  # as tests.distributions.R does. distributions_relations asserts
+  # only through the family registry of brms's helper-distributions.R
+  # and numeric-helpers reads brms:::log1m_exp() and siblings: neither
+  # has a frmtmb counterpart.
+  "tests.com_poisson.R"        = "2P|core",
+  "tests.distributions_analytical.R" = "2P|core",
+  "tests.distributions_relations.R" = "3I|-",
+  "tests.numeric-helpers.R"    = "3I|-"
 )
 
 # block-level rules: file, regex on the description, bin|tier
 blk_rule <- list(
   c("tests.brm.R", "mock backend", "3S|-"),
+  # brms 2.24.0's stanli backend blocks fit through Stan
+  c("tests.brm.R", "stanli backend", "3S|-"),
   c("tests.brm.R", "expected errors", "1|core"),
   c("tests.brmsterms.R", "fixed auxiliary parameters", "1|both"),
   c("tests.brmsterms.R", "unused variables", "1|core"),

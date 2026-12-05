@@ -5,7 +5,7 @@
 # zero, so the two likelihoods agree on the censored rows and share the
 # maximum.
 #
-# frmtmb reads a discrete censoring or truncation bound as brms 2.23.0
+# frmtmb reads a discrete censoring or truncation bound as brms 2.24.0
 # does (?frmtmb_family, "Censoring a discrete response"), so brms is
 # given the same data frame frmtmb is.
 #
@@ -73,17 +73,20 @@ test_that("continuous families: censored rows are brms's likelihood", {
          brms::rvon_mises(n, 0.5, 3)),
     list("Gamma", Gamma(link = "log"), Gamma(link = "log"),
          stats::rgamma(n, 3, 3 / 2)),
-    list("inverse.gaussian", inverse.gaussian(), stats::inverse.gaussian(),
-         brms::rinv_gaussian(n, 2, 4))
+    # the families whose log tails come from a closed form in w,
+    # F = exp(-exp(-w)) (gumbel_tails_log()). gen_extreme_value() is not
+    # here: brms's program samples a tmp_xi that the translator does
+    # not map, and brms deprecates the family with a warning
+    list("weibull", weibull(), brms::weibull(),
+         stats::rweibull(n, 1.5, 2)),
+    list("exponential", exponential(), brms::exponential(),
+         stats::rexp(n, 0.5)),
+    list("frechet", frechet(), brms::frechet(),
+         brms::rfrechet(n, 2, 1, 4))
   )
   for (k in cases) {
     d <- cdfs_lp_data(k[[4]], 7, FALSE)
     if (k[[1]] == "von_mises") d$y2 <- pmin(d$y + 0.4, pi)
-    # brms's inv_gaussian_lccdf() has the sign of its second term
-    # wrong (log(Phi(-a) + e Phi(-b)) for log(Phi(-a) - e Phi(-b))), so a
-    # right-censored row is not brms's likelihood there; left and
-    # interval rows read its cdf, which is right (dev/cdfs-brms-ig.R)
-    if (k[[1]] == "inverse.gaussian") d$cc[d$cc == 1] <- 0
     r <- cdfs_lp_case(k[[2]], k[[3]], d, FALSE,
                       fd = k[[1]] == "Gamma")
     expect_true(is.finite(r$lp), info = k[[1]])
@@ -92,6 +95,18 @@ test_that("continuous families: censored rows are brms's likelihood", {
   d <- cdfs_lp_data(stats::rbeta(n, 2, 3), 8, FALSE)
   d$y2 <- pmin(d$y + 0.1, 0.999)
   cdfs_lp_case(Beta(), brms::Beta(), d, FALSE)
+})
+
+test_that("inverse.gaussian's censored rows, right-censored too, are brms's", {
+  skip_unless_brms_fit()
+  # brms 2.23.0's inv_gaussian_lccdf() had the sign of a term wrong
+  # (brms-33 in dev/upstream-bugs.md); 2.24.0 takes log1m_exp() of the lcdf
+  skip_if_not_installed("brms", "2.24.0")
+  set.seed(106)
+  d <- cdfs_lp_data(brms::rinv_gaussian(150, 2, 4), 7, FALSE)
+  expect_true(any(d$cc == 1))
+  r <- cdfs_lp_case(inverse.gaussian(), stats::inverse.gaussian(), d, FALSE)
+  expect_true(is.finite(r$lp))
 })
 
 test_that("the asymmetric Laplace's censored rows are brms's likelihood", {
@@ -121,7 +136,10 @@ test_that("discrete families: censored rows are brms's likelihood", {
     list(binomial(), stats::binomial(), stats::rbinom(n, 12, 0.35), 12),
     list(beta_binomial(), brms::beta_binomial(),
          brms::rbeta_binomial(n, 12, 0.35, 5), 12),
-    list(poisson(), stats::poisson(), stats::rpois(n, 3), NULL)
+    list(poisson(), stats::poisson(), stats::rpois(n, 3), NULL),
+    list(discrete_weibull(), brms::brmsfamily("discrete_weibull"),
+         ceiling((log1p(-stats::runif(n)) / log(0.6))^(1 / 1.3)) - 1,
+         NULL)
   )
   for (k in cases) {
     d <- cdfs_lp_data(k[[3]], 11, TRUE)
@@ -215,4 +233,11 @@ test_that("trunc(): the window is brms's normalizer", {
                 d, fit)
   fit <- frm(y | trunc(lb = 0) ~ x, family = poisson(), data = d)
   brms_lp_check(brms::bf(y | trunc(lb = 0) ~ x), stats::poisson(), d, fit)
+  # a two-sided window on a family whose tails are closed forms
+  y <- stats::rweibull(n, 1.5, 2)
+  d <- data.frame(y = y, x = stats::rnorm(n))
+  d <- d[d$y > 0.5 & d$y < 4, ]
+  fit <- frm(y | trunc(lb = 0.5, ub = 4) ~ x, family = weibull(), data = d)
+  brms_lp_check(brms::bf(y | trunc(lb = 0.5, ub = 4) ~ x), brms::weibull(),
+                d, fit)
 })

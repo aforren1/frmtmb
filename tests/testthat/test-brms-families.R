@@ -365,7 +365,7 @@ test_that("brmsfamily() follows brms's spelling rules and refuses the rest", {
   expect_error(brmsfamily("poisson", link_sigma = "log"),
                "has no argument `link_sigma`", fixed = TRUE)
   expect_identical(brmsfamily("gaussian", "softplus")$link, "softplus")
-  expect_identical(brmsfamily("com_poisson")$family, "compois")
+  expect_identical(brmsfamily("com_poisson")$family, "com_poisson")
   expect_false(exists("frm_family", envir = asNamespace("frmtmb")))
 })
 

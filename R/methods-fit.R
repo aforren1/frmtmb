@@ -182,7 +182,7 @@ brms_summary_args <- c(
   # for something it would not get in either package
   waic = paste("WAIC averages the pointwise likelihood over posterior",
                "draws, and a maximum likelihood fit has none (brms",
-               "2.23.0's summary() has no `waic` either, and ignores it).",
+               "2.24.0's summary() has no `waic` either, and ignores it).",
                "The summary already prints AIC and BIC, the maximum",
                "likelihood comparison; for WAIC, sample first:",
                "waic(frmtmb.sample::frm_sample(fit))")

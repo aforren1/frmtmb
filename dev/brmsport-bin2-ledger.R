@@ -97,8 +97,12 @@ for (bin in c("2T", "2P")) {
   }
 }
 led <- do.call(rbind, rows)
-stopifnot(sum(led$n[led$bin == "2T"]) == 59L,
-          sum(led$n[led$bin == "2P"]) == 270L, !anyDuplicated(led$id))
+# the release's totals, from the classification (2.23.0: 494, 59, 270)
+n_1 <- brms_suite_n("1")
+n_2t <- brms_suite_n("2T")
+n_2p <- brms_suite_n("2P")
+stopifnot(sum(led$n[led$bin == "2T"]) == n_2t,
+          sum(led$n[led$bin == "2P"]) == n_2p, !anyDuplicated(led$id))
 
 problems <- character()
 out_v <- list()
@@ -317,7 +321,7 @@ if (file.exists(splf)) {
     led <- rbind(led[seq_len(i - 1L), ], new,
                  led[seq_len(nrow(led))[-seq_len(i)], ])
   }
-  stopifnot(sum(led$n) == 329L)
+  stopifnot(sum(led$n) == n_2t + n_2p)
 }
 
 # What a pass asserts. brms wrote most of these blocks as "runs without
@@ -416,12 +420,12 @@ fit_v[grepl("fit=TRUE", fit2t$held)] <- "pass"
 pv <- sum(L$n[L$outcome %in% "pass" & L$kind == "value"])
 pa <- sum(L$n[L$outcome %in% "pass" & L$class == "adapted-input"])
 md <- c(md, "",
-        sprintf(paste("Bin 2T passes: %d of 59 (%.1f%%), judged on the",
-                      "target object."), p2t, 100 * p2t / 59),
-        sprintf(paste("Bin 2P: %d of 270 assertions run through the",
+        sprintf(paste("Bin 2T passes: %d of %d (%.1f%%), judged on the",
+                      "target object."), p2t, n_2t, 100 * p2t / n_2t),
+        sprintf(paste("Bin 2P: %d of %d assertions run through the",
                       "adapter, %d of them pass (the rest it refused or",
                       "they failed); the other %d are classified from the",
-                      "survey."), ported2p, p2p, 270L - ported2p),
+                      "survey."), ported2p, n_2p, p2p, n_2p - ported2p),
         sprintf(paste("Of the %d bin-2 passes, %d compare a value and %d",
                       "check only a shape, length, names or type."),
                 p2t + p2p, pv, p2t + p2p - pv),
@@ -429,8 +433,9 @@ md <- c(md, "",
                       "(class adapted-input: the port replaced brms's",
                       "input, which frmtmb refuses by design); %d are",
                       "literal."), pa, p2t + p2p - pa),
-        sprintf(paste("The 58 methods rows of 2T on the maximum-likelihood",
+        sprintf(paste("The %d methods rows of 2T on the maximum-likelihood",
                       "fit (the restatement, not counted): %s."),
+                nrow(fit2t),
                 paste(sprintf("%s %d", names(table(fit_v)), table(fit_v)),
                       collapse = ", ")))
 
@@ -476,7 +481,8 @@ md <- c(md, "",
 # compose with bin 1, whose cannot-transfer classes map the same way
 b1 <- utils::read.delim("dev/brmsport-ledger.tsv", quote = "",
                         stringsAsFactors = FALSE)
-stopifnot(nrow(b1) == 494L)
+stopifnot(nrow(b1) == n_1)
+n_all <- n_1 + n_2t + n_2p
 b1$n <- 1L
 b1$ct_kind <- ""
 c1 <- b1$outcome == "cannot transfer"
@@ -508,13 +514,13 @@ for (r in rows) {
                       sum(v)))
 }
 md <- c(md, sprintf("| **total** | **%d** | **%d** | **%d** | **%d** |",
-                    nrow(b1), 59L, 270L, nrow(b1) + 329L))
+                    nrow(b1), n_2t, n_2p, nrow(b1) + n_2t + n_2p))
 np <- tot[["pass"]]
 nd <- tot[["cannot transfer: no counterpart (decision)"]]
 ng <- tot[["cannot transfer: absent (gap)"]]
 nc <- tot[["cannot transfer: not ported (cost)"]]
 na <- tot[["cannot transfer: port artifact"]]
-stopifnot(sum(unlist(tot)) == 823L)
+stopifnot(sum(unlist(tot)) == n_all)
 # the classes the rate leaves out, read from the rows, so the sentence
 # cannot name a class that holds none
 all_ct <- rbind(b1[c("class", "ct_kind", "n")],
@@ -522,15 +528,15 @@ all_ct <- rbind(b1[c("class", "ct_kind", "n")],
 ex <- tapply(all_ct$n[all_ct$ct_kind == "decision"],
              all_ct$class[all_ct$ct_kind == "decision"], sum)
 md <- c(md, "",
-        sprintf(paste("Bins 1 and 2 pass: %d of 823 (%.1f%%); bin 1 alone",
-                      "%d of 494, as dev/brmsport-ledger.tsv records it",
+        sprintf(paste("Bins 1 and 2 pass: %d of %d (%.1f%%); bin 1 alone",
+                      "%d of %d, as dev/brmsport-ledger.tsv records it",
                       "(regenerated once at consolidation)."),
-                np, 100 * np / 823, cell(b1, "pass")),
+                np, n_all, 100 * np / n_all, cell(b1, "pass"), n_1),
         sprintf(paste("Over every assertion but the %d that frmtmb has no",
                       "counterpart for by decision, %d of %d pass",
                       "(%.1f%%). The %d gaps, %d rows not ported (cost) and",
                       "%d port artifacts stay in that denominator."),
-                nd, np, 823L - nd, 100 * np / (823 - nd), ng, nc, na),
+                nd, np, n_all - nd, 100 * np / (n_all - nd), ng, nc, na),
         sprintf(paste("The rate's denominator excludes exactly the",
                       "\"cannot transfer\" rows of these classes: %s."),
                 paste(sprintf("%s %d", names(ex), ex), collapse = ", ")))

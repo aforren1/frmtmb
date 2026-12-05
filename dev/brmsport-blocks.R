@@ -1,22 +1,16 @@
-# Locate brms 2.23.0's bin-1 blocks and every assertion inside them, by
-# parsing, and check the count against the audit's 494 in 95 blocks.
+# Locate the bin-1 blocks of brms's suite (the release
+# dev/brmsport-suite.R names) and every assertion inside them, by
+# parsing, and check each block's count against the classification.
 # Sourced by dev/brmsport-gen.R; run alone it prints the census.
 #
 # A block is matched to dev/brmssuite-classified.tsv by FILE and by its
 # ORDINAL among that file's test_that() calls, because two files repeat
-# a label (tests.stop2.R) and a label alone would be ambiguous.
-suite <- "dev/brms-suite/brms/tests/testthat"
-stopifnot(dir.exists(suite))
-local({
-  # the sha256 recorded in dev/brms-suite-audit.md section 1; the
-  # extracted tree is trusted only because it came from this tarball
-  tb <- "dev/brms-suite/brms_2.23.0.tar.gz"
-  h <- digest::digest(file = tb, algo = "sha256")
-  if (!identical(h, paste0("b5f5bb5604ec3f87b3ad99f0da4e6a37",
-                           "d8c5488221e8abe459171340992c37a5"))) {
-    stop("brms tarball sha256 mismatch: ", h)
-  }
-})
+# a label (tests.stop2.R) and a label alone would be ambiguous. The
+# ordinals are one release's, so dev/brmssuite-classify.R runs again
+# whenever the release changes.
+source("dev/brmsport-suite.R")
+suite <- brms_suite_tests
+brms_suite_check()
 
 is_expect_name <- function(nm) {
   grepl("^expect_[a-z0-9_]+$", nm) & !grepl("^expected", nm)

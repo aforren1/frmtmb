@@ -12,7 +12,7 @@
 # 2T, lane postfix (item h of dev/postfix-findings.md):
 # - eight rows of frmtmb.sample's methods file hold (bayes_R2(newdata =),
 #   logLik() of draws, loo() and waic() of several models);
-# - brmsfit-methods:469 held hollowly on a NULL newdata that loo()
+# - brmsfit-methods:475 held hollowly on a NULL newdata that loo()
 #   swallowed, and now fails at its setup on the refusal of `newdata`
 #   by name: a divergence, policy.
 # 2P, lane famuni:
@@ -33,7 +33,7 @@
 #   categorical (records: "prep$dpars has no 'mu'", "the prep carries
 #   lncor"): not ported (cost). The dirichlet_multinomial rows stay
 #   absent;
-# - the G1 frechet and gen_extreme_value rows (distributions:92 to 141):
+# - the G1 frechet and gen_extreme_value rows (distributions:115 to 166):
 #   lane famuni added the families, but brms's d/p/r functions of them
 #   are not shimmed (`brms_g1_shims` covers the families it was built
 #   for): not ported (cost).
@@ -48,11 +48,11 @@ function(V, part) {
   }
   if (part == "2t") {
     S <- "frmtmb.sample"
-    hold <- paste0("brmsfit-methods:", c(121, 434, 446, 447, 448, 449,
-                                         1015, 1016))
+    hold <- paste0("brmsfit-methods:", c(127, 440, 452, 453, 454, 455,
+                                         1027, 1028))
     stopifnot(all(hold %in% V$id[V$pkg == S]))
     V <- V[!(V$id %in% hold & V$pkg == S), , drop = FALSE]
-    V <- set_row(V, "brmsfit-methods:469", S, "divergence", "policy", paste(
+    V <- set_row(V, "brmsfit-methods:475", S, "divergence", "policy", paste(
       "loo() of draws refuses newdata by name, as log_lik() of draws",
       "does: draws are evaluated on the fitted objective's frame, and a",
       "frame rebuilt from newdata would rebuild a smooth's basis on it",
@@ -74,9 +74,9 @@ function(V, part) {
       "support the two agree (-1.55396; dev/rel071-gev-probe.R). Lane",
       "famuni's documented choice"))
     for (id in c("log_lik:516", "log_lik:523", "log_lik:534",
-                 "posterior_predict:360", "posterior_predict:361",
-                 "posterior_predict:368", "posterior_predict:369",
-                 "posterior_predict:380", "posterior_predict:381")) {
+                 "posterior_predict:380", "posterior_predict:381",
+                 "posterior_predict:388", "posterior_predict:389",
+                 "posterior_predict:400", "posterior_predict:401")) {
       V <- set_row(V, id, F, "cannot transfer", "not-ported", paste(
         "dirichlet, dirichlet2 and logistic_normal are frmtmb families",
         "since 0.71.0 (lane famsimplex), but brms's prep holds one",
@@ -85,12 +85,12 @@ function(V, part) {
         "mu', 'the prep carries lncor'), as for categorical: transferable",
         "at a cost"))
     }
-    for (id in c("log_lik:510", "posterior_predict:355")) {
+    for (id in c("log_lik:510", "posterior_predict:375")) {
       V <- set_row(V, id, F, "cannot transfer", "absent", paste(
         "dirichlet_multinomial is not a frmtmb family ('not a supported",
         "family'): a gap, not a decision"))
     }
-    for (k in c(92, 95, 97, 100, 102, 134, 137, 139, 141)) {
+    for (k in c(115, 118, 120, 123, 125, 159, 162, 164, 166)) {
       V <- set_row(V, paste0("distributions:", k), F, "cannot transfer",
         "not-ported", paste(
         "frechet and gen_extreme_value are frmtmb families since 0.71.0",

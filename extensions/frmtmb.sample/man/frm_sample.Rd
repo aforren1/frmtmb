@@ -134,7 +134,7 @@ already assembled, so nothing would read them. \code{fit_control} is not
 the sampler's control list; \code{control} is. \code{drop_unused_levels = FALSE} today keeps an unused factor level in the model frame
 (\code{draws$data}) only: \code{frm()} gives it no group-level effect and no
 column of the fixed-effect design, so the sampled model is the one
-without the level. brms 2.23.0 keeps it in both, and its draws hold
+without the level. brms 2.24.0 keeps it in both, and its draws hold
 that level's effect, drawn from its prior.}
 
 \item{control}{The SAMPLER's control list, brms's spelling and
@@ -204,7 +204,7 @@ formula).
 }
 \details{
 \strong{Both routes sample a posterior under the same default priors} (see
-Default priors), brms 2.23's own weakly-informative ones. What the
+Default priors), brms 2.24's own weakly-informative ones. What the
 fit adds is a starting point, not a different density: the ML mode
 anchors the chains and shortens warmup, and the model is the one the
 fit already carries.
@@ -428,7 +428,7 @@ is the one a maximum-likelihood fit gives, and a message says so.
 
 \section{Default priors}{
 
-Both routes default to brms 2.23's own weakly-informative
+Both routes default to brms 2.24's own weakly-informative
 priors, read off \code{brms::default_prior()} on matched models, family by
 family. Write \verb{y*} for the response transformed by a link and
 \verb{s = max(2.5, round(mad(y*), 1))}:\tabular{lll}{
@@ -449,15 +449,22 @@ family. Write \verb{y*} for the response transformed by a link and
    \code{shape} of the negative binomials \tab \code{inv_gamma(0.4, 0.3)} \tab natural \cr
    \code{sigma} of \code{brmsfamily("negbinomial2")}, \code{1 / shape} \tab \code{gamma(0.4, 0.3)} \tab natural \cr
    \code{nu} \tab \code{gamma(2, 0.1)} \tab natural \cr
-   \code{kappa} \tab \code{gamma(2, 0.01)}; \code{gamma(0.01, 0.01)} for \code{xbeta()} \tab natural \cr
+   \code{kappa} \tab \code{gamma(2, 0.01)}; \code{gamma(0.01, 0.01)} for \code{xbeta()} and \code{ordbeta()} \tab natural \cr
    \code{beta} (exgaussian) \tab \code{gamma(1, 0.1)} \tab natural \cr
    \code{zi}, \code{hu}, \code{zoi}, \code{coi}, \code{bias}, \code{quantile} \tab \code{beta(1, 1)} \tab natural \cr
    \code{bs} \tab \code{gamma(1, 1)} \tab natural \cr
    \code{ndt} \tab \code{uniform(0, min(y))} \tab natural \cr
    \code{alpha} \tab \code{normal(0, 4)} \tab natural \cr
    \code{xi} \tab \code{normal(0, 2.5)} on \code{tmp_xi} \tab see below \cr
+   \code{xi} of \code{ordbeta()} \tab \code{student_t(3, 0, 2.5)} \tab natural \cr
 }
 
+
+\code{ordbeta()} states its own defaults, as \code{xbeta()} does, and they hold
+with a formula too: \code{student_t(3, 0, 2.5)} on the intercept of \code{xi}
+under either link, and on the intercept of \code{kappa} under any link but
+the identity, where it is \code{gamma(0.01, 0.01)}. A mixture component
+takes the class defaults instead, as below.
 
 The rows marked natural are for a parameter without a formula: the
 density is on the parameter itself, with the Jacobian of its link,
@@ -472,13 +479,15 @@ a mixture weight, \code{normal(-0.6, 1.3)} for \code{bs}, \code{normal(0, 4)} fo
 \code{xi} and \code{alpha}, and \code{normal(0, 1)} for an ordinal \code{disc}
 (\code{lognormal(0, 1)} under its identity link). \code{ndt} with a formula
 stays flat, as in brms. A family brms does not have takes the
-default of the dpar's name, which is what brms gives a custom family.
+default of the dpar's name, which is what brms gives a custom family,
+with one exception: the dispersion \code{nu} of \code{\link[frmtmb:compois]{frmtmb::compois()}},
+a mean-form family brms does not have, takes the defaults of \code{shape},
+the name brms's \code{com_poisson()} gives the same quantity. brms's \code{nu}
+defaults are for student's degrees of freedom.
 
 For \code{sigma} without a formula \verb{y*} is the response itself (logged for
 a log-scale family), whatever the \code{mu} link: brms reads \code{sigma}'s
-own link there, which is the identity. \code{com_poisson()}'s dispersion,
-frmtmb's \code{nu}, takes brms's \code{shape} default, because it is the same
-quantity under brms's name. A mixture component's dpars take the
+own link there, which is the identity. A mixture component's dpars take the
 class's default (\code{sigma2} is class \code{sigma}) and no family's own: brms
 asks the mixture, which states none.
 

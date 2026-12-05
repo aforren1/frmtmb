@@ -480,7 +480,8 @@ test_that("every registry field tapes with a finite value and gradient", {
     lk <- frmtmb:::frmtmb_links[[nm]]
     e0 <- link_etas(nm)[1]
     if (nm %in% c("inverse", "log", "sqrt", "1/mu^2")) e0 <- 0.7
-    for (f in c("linkfun", "linkinv", "mu_eta", "logit_eta", "log_eta")) {
+    for (f in c("linkfun", "linkinv", "mu_eta", "logit_eta",
+                "ord_logit_eta", "log_eta")) {
       if (is.null(lk[[f]])) next
       x0 <- if (identical(f, "linkfun")) start[[nm]] %||% 0.9 else e0
       tp <- RTMB::MakeTape(function(p) sum(lk[[f]](p)), x0)
@@ -542,6 +543,38 @@ test_that("probit's log-odds holds where the round trip has saturated", {
   expect_lt(max(abs(q / (far^2 / 2) - 1)), 1e-4)
 })
 
+test_that("probit's ordinal log-odds is the tail series past 1000", {
+  probit <- frmtmb:::frmtmb_links$probit
+  qo <- probit$ord_logit_eta
+  # the same number as logit_eta inside 1000
+  e0 <- c(-1000, -37, -3, 0, 0.5, 40, 999.5, 1000)
+  expect_identical(qo(e0), probit$logit_eta(e0))
+  # past 1000 the tail's series to its log term, increasing and odd, and
+  # R's own pnorm() tail to the first term it leaves out, 1 / eta^2 at
+  # 1000: the quadratic alone is 2.3 off at eta = 1e4 (4.6e-8 relative),
+  # where brms 2.24.0's log_Phi() is exact
+  far <- c(1001, 2000, 1e4, 1e6, 1e8)
+  q <- qo(far)
+  expect_true(all(diff(c(qo(1000), q)) > 0))
+  expect_identical(qo(-far), -q)
+  ref <- stats::pnorm(-far, log.p = TRUE)
+  left_out <- 1 / 1000^2
+  # and the rounding of numbers as large as -5e15
+  expect_lt(max(abs(qo(-far) - ref) - 4 * .Machine$double.eps * abs(ref)),
+            2 * left_out)
+  # and so is its derivative, -dlog(pnorm(-x)) / dx = dnorm(x) /
+  # pnorm(-x), x + 1 / x - 2 / x^3 to double precision here; the
+  # quadratic's is x, 1e-6 off at 1000, and the term left out is
+  # 2 / x^3. At +-1000 itself too, where the tape's derivative of abs()
+  # at 0 once put the wrong sign on it
+  x <- c(far, 1000, -1000, -far)
+  tp <- RTMB::MakeTape(function(p) qo(p), far[1])
+  g <- vapply(x, function(z) as.numeric(tp$jacobian(z)), 0)
+  ax <- abs(x)
+  want <- ax + 1 / ax - 2 / ax^3
+  expect_lt(max(abs(g - want) / want - 2 / ax^4), 16 * .Machine$double.eps)
+})
+
 test_that("probit_approx's log-odds is the cubic and never saturates", {
   pa <- frmtmb:::frmtmb_links$probit_approx
   for (e0 in c(-3, -0.5, 0, 0.5, 3)) {
@@ -573,17 +606,91 @@ test_that("softit's log-odds is the softplus's log", {
   expect_true(is.finite(frmtmb:::log1m_inv_logit(s$logit_eta(1e17))))
 })
 
-test_that("cauchit needs no robust field and says so by having none", {
+test_that("cauchit's ordinal log-odds reads each tail directly", {
   cc <- frmtmb:::frmtmb_links$cauchit
-  expect_null(cc$logit_eta)
   expect_null(cc$log_eta)
-  # the Cauchy tail is polynomial: 1 - mu is 1 / (pi eta) to leading
-  # order, so the plain round trip is still good to 1e-10 relative at a
-  # linear predictor no optimizer will ever reach
-  for (e0 in c(1e3, 1e6)) {
-    expect_equal(log1p(-cc$linkinv(e0)),
-                 stats::pcauchy(e0, lower.tail = FALSE, log.p = TRUE),
-                 tolerance = 1e-10)
+  # the binomial-type densities keep the plain round trip, which holds
+  # 8 digits of one probability to 3.2e9
+  expect_null(cc$logit_eta)
+  q <- cc$ord_logit_eta
+  e <- c(-1e300, -1e16, -1e8, -1e3, -7, -0.5, 0, 0.5, 7, 1e3, 1e8, 1e16,
+         1e300)
+  # R's pcauchy() reads each tail directly as well
+  want <- stats::pcauchy(e, log.p = TRUE) -
+    stats::pcauchy(e, lower.tail = FALSE, log.p = TRUE)
+  expect_lt(max(abs(q(e) - want) / pmax(1, abs(want))),
+            8 * .Machine$double.eps)
+  expect_identical(q(-e), -q(e))
+  # through the log-odds an ordinal category's probability survives where
+  # the difference of two CDF values does not: 0.5 + atan(eta) / pi
+  # keeps only 0.5's absolute precision, so at eta = 1e8 the category
+  # between two thresholds 1.5 apart is a whole ulp of 1, 2.3 times its
+  # value, or 0
+  a <- 1e8 + 1.5
+  b <- 1e8
+  # atan(a) - atan(b) = atan((a - b) / (1 + a b)): no cancellation
+  p <- atan((a - b) / (1 + a * b)) / pi
+  expect_gt(abs(cc$linkinv(a) - cc$linkinv(b) - p) / p, 1)
+  rob <- RTMB::logspace_sub(-q(b), -q(a)) +
+    frmtmb:::log_inv_logit(q(a)) + frmtmb:::log_inv_logit(q(b))
+  ref <- log(p)
+  # the doubles' own conditioning: q(a) and q(b) carry an ulp each, and
+  # their difference is a 1.5e-8 sliver of either
+  qa <- q(a)
+  tol <- 16 * .Machine$double.eps * qa / (qa - q(b))
+  expect_lt(abs(rob - ref), tol)
+})
+
+test_that("cauchit's ordinal category is one atan2() angle at any scale", {
+  # 1 + a b overflowed past |a b| = 1.8e308 (the angle -Inf) and the
+  # derivative read a near threshold as 0 when the other was 1e300 away
+  # (dev/ordinal-r87-fx2-cauchy.R has the 256-bit reference)
+  gf <- frmtmb:::frmtmb_links$cauchit$ord_log_gap
+  a <- c(1e8 + 1.5, 1e16 + 2, 1e160, 0.5, -0.5)
+  b <- c(1e8, 1e16, 5e159, -1e300, -1e300)
+  # each closed form is exact to rounding at its own pair; F(-1e300) is
+  # 3e-301, below 0.5's ulp
+  want <- c(log(atan(1.5 / (1 + a[1] * b[1]))),
+            log(2) - log(a[2]) - log(b[2]),
+            log(1 / b[3] - 1 / a[3]),
+            log(atan2(1, -0.5)), log(atan2(1, 0.5))) - log(pi)
+  expect_equal(gf(a, b, a - b), want, tolerance = 8 * .Machine$double.eps)
+  tp <- RTMB::MakeTape(function(p) gf(p, b, p - b), a)
+  expect_equal(as.numeric(tp(a)), want, tolerance = 8 * .Machine$double.eps)
+  # d/da log(F(a) - F(b)) = 1 / ((1 + a^2) pi (F(a) - F(b))); the pair
+  # at 1e160 has 1e-160 there, lost to x^2 + y^2 overflowing, as in
+  # each tail past 1e160
+  d <- diag(as.matrix(tp$jacobian(a)))
+  dwant <- 1 / ((1 + a^2) * exp(want + log(pi)))
+  keep <- -3L
+  expect_equal(d[keep], dwant[keep], tolerance = 1e-12)
+  expect_true(is.finite(d[3]))
+})
+
+test_that("cloglog's ordinal log-odds stays finite, with its derivative", {
+  # exp(eta) overflows at 709.78: the log-odds was Inf beyond, and the
+  # derivative of log F, 0 there, came out 0 * Inf = NaN
+  # (dev/ordinal-r87-probe.R)
+  cl <- frmtmb:::frmtmb_links$cloglog
+  q <- cl$ord_logit_eta
+  # the same number as logit_eta up to the clamp at 500, where
+  # log(1 - F) = -exp(eta) is exact
+  for (e0 in c(-50, -3, 0, 1, 40, 499.5)) {
+    expect_identical(q(e0), cl$logit_eta(e0))
+  }
+  expect_equal(-frmtmb:::log1m_inv_logit(q(499.5)), exp(499.5),
+               tolerance = 4 * .Machine$double.eps)
+  # past it a finite stand-in, with the derivative of a certain category
+  # 0, also at an eta whose ulp is 256 or 1024, where the clamp lands on
+  # the multiple of that ulp nearest 500
+  for (e0 in c(500.5, 709.5, 709.79, 1000, 1e16, 2^60 + 2^9,
+               2^62 + 2^11, 1e300)) {
+    expect_true(is.finite(q(e0)), label = paste("q at", e0))
+    expect_identical(frmtmb:::log_inv_logit(q(e0)), 0)
+    tp <- RTMB::MakeTape(function(p) frmtmb:::log_inv_logit(q(p)), e0)
+    expect_identical(as.numeric(tp$jacobian(e0)), 0, label = paste(e0))
+    tp <- RTMB::MakeTape(function(p) frmtmb:::log1m_inv_logit(q(p)), e0)
+    expect_true(is.finite(as.numeric(tp$jacobian(e0))), label = paste(e0))
   }
 })
 

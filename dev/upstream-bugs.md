@@ -39,7 +39,13 @@ autotest 0.2.0, emmeans 2.0.4, drmTMB 0.7.0, hmmTMB 1.1.2, ordinal
   program's process exits 139 under `rstan::log_prob()` in the survey's
   instrument, and with the test patched to `nthres + 1` the log density equals
   frm()'s (5.7e-14, `dev/reviews/2026-11-02-nlfix.md`, "The segfault").
-- Status: not reported.
+- Status: not reported. Fixed in brms 2.24.0 (#1952): confirmed
+  2026-12-03 by lane ordinal, whose stancode() of the repro and of
+  `yh ~ cs(x)` tests `y == nthres + 1` (dev/ordinal-r87-stanc.R);
+  row 16h and test-ordinal-mixture-brms.R now check the logit link.
+  Confirmed at the 0.87.0 release
+  by a source read: `stan_log_lik_hurdle_cumulative()`
+  tests `nthres + 1` (`R/stan-likelihood.R`).
 
 ### brms-2. The softit link does not compile
 
@@ -56,7 +62,13 @@ autotest 0.2.0, emmeans 2.0.4, drmTMB 0.7.0, hmmTMB 1.1.2, ordinal
   same reason, so acat softit is checked against brms's R side
   (`brms:::dacat()`) instead (`dev/ordinal-findings.md`, "brms 2.23.0
   defects met", item 3).
-- Status: not reported.
+- Status: not reported. Fixed in brms 2.24.0 (#1962): confirmed
+  2026-12-03 by lane ordinal: stanc accepts the bernoulli, cumulative,
+  acat and hurdle_cumulative softit programs (dev/ordinal-r87-stanc.R),
+  and row 22c is now the identity check against them.
+  Confirmed at the 0.87.0 release
+  by a source read: the vector overloads of
+  `fun_softit.stan` divide elementwise (`./`).
 
 ### brms-3. `posterior_predict()` for `hurdle_negbinomial` does not draw the zero-truncated NB
 
@@ -71,7 +83,13 @@ autotest 0.2.0, emmeans 2.0.4, drmTMB 0.7.0, hmmTMB 1.1.2, ordinal
   (`R/families.R:2378`).
 - Record: `dev/fams-findings.md` "Defects found and not fixed" item 1;
   `dev/round-handoff.md` "Upstream reports".
-- Status: not reported.
+- Status: not reported. Fixed in brms 2.24.0, with no NEWS line: it
+  draws by `qhurdle_negbinomial(runif())` (`R/distributions.R`). At
+  mu 1.5, shape 0.8, hu 0, 2e5 draws give P(Y = 1 given Y > 0) 0.3915
+  against the exact 0.3930, about 1.4 standard errors (Monte Carlo
+  noise; 0.5680 under 2.23.0's rule). On a grid of 2e6 uniforms the
+  2.24.0 draws give the exact hurdle masses to 3e-7 (the 0.87.0 release
+  review). Confirmed at the 0.87.0 release by a source read.
 
 ### brms-4. The expected ordinal category of `hurdle_cumulative` is off by one
 
@@ -141,7 +159,10 @@ autotest 0.2.0, emmeans 2.0.4, drmTMB 0.7.0, hmmTMB 1.1.2, ordinal
   `test-ordinal-disc-thres.R` checks its acat against brms's formula
   with `Phi_approx` (`dev/ordinal-findings.md`, "brms 2.23.0 defects
   met", item 5).
-- Status: not reported.
+- Status: not reported. Still in brms 2.24.0 (lane ordinal,
+  2026-12-03): its new R-side `log_cdf()` and `log_ccdf()`, which
+  `log_lik()` reads, take `pnorm()` for `probit_approx`, and its Stan
+  program `log_inv_logit()` of the cubic.
 
 ### brms-9. The comment on `cholesky_cor_ar1()` misdescribes what it returns
 
@@ -164,7 +185,10 @@ autotest 0.2.0, emmeans 2.0.4, drmTMB 0.7.0, hmmTMB 1.1.2, ordinal
   before you file.
 - Workaround: frmtmb refuses factor multipliers.
 - Record: `dev/me-findings.md`, near line 37.
-- Status: not reported.
+- Status: not reported. Does not reproduce on brms 2.24.0: its
+  `stancode()` reads `Csp_1`, `Csp_2` and `Csp_3`, one per column, where
+  2.23.0 reads `Csp_1` for all three. Fixed by brms PR #1913
+  (`R/formula-sp.R`), with no NEWS line. Confirmed at the 0.87.0 release.
 
 ### brms-11. The `hurdle_negbinomial` normalizer loses precision at a small mean
 
@@ -233,7 +257,13 @@ autotest 0.2.0, emmeans 2.0.4, drmTMB 0.7.0, hmmTMB 1.1.2, ordinal
   seed 20260930 has 8.75).
 - Record: `dev/ordinal-findings.md`, "brms 2.23.0 defects met", item 1,
   and punch round 1, m3; output `dev/ordinal-log-brms-defects.txt`.
-- Status: not reported.
+- Status: not reported. Fixed in brms 2.24.0 (#1962): on seed 20260930,
+  brms 2.23.0 gives 4 of 6 gradient entries NaN and brms 2.24.0 none
+  (max 1.89e-4), both at lp - logLik = 0 (lane ordinal, 2026-12-03,
+  dev/ordinal-r87-brms15.R); row 12e now runs this shape on that seed.
+  Confirmed at the 0.87.0 release
+  by a source read: `fun_cloglog.stan` forms the
+  cloglog's logs as `log_inv_cloglog()` and `log1m_inv_cloglog()`.
 
 ### brms-16. `cumulative(threshold = "sum_to_zero")` with the logit link does not compile
 
@@ -249,7 +279,8 @@ autotest 0.2.0, emmeans 2.0.4, drmTMB 0.7.0, hmmTMB 1.1.2, ordinal
   modeled disc for this structure.
 - Record: `dev/ordinal-findings.md`, "brms 2.23.0 defects met", item 2;
   `dev/ordinal-brms-defects.R`.
-- Status: not reported.
+- Status: not reported. Still in brms 2.24.0: stanc refuses the same
+  program (lane ordinal, 2026-12-03, dev/ordinal-r87-stanc.R).
 
 ### brms-17. Equidistant thresholds in a multivariate or mixture model declare `delta` twice
 
@@ -331,7 +362,13 @@ autotest 0.2.0, emmeans 2.0.4, drmTMB 0.7.0, hmmTMB 1.1.2, ordinal
 - Workaround: none needed; frmtmb's densities are written in log
   space.
 - Record: `dev/ordmix-findings.md`, "brms 2.23.0 defects met".
-- Status: not reported.
+- Status: not reported. Fixed in brms 2.24.0 (#1962): the repro's
+  gradient is NaN under brms 2.23.0 and 2.79e-4 under 2.24.0, the
+  log density equal to frmtmb's in both (lane ordinal, 2026-12-03,
+  dev/ordinal-r87-brms20.R acat_probit).
+  Confirmed at the 0.87.0 release
+  by a source read: `acat_probit` sums `log_Phi()`
+  terms with `log_sum_exp()`.
 
 ### brms-21. `posterior_linpred(incl_thres = TRUE)` on `hurdle_cumulative()` returns no linear predictor
 
@@ -412,7 +449,13 @@ autotest 0.2.0, emmeans 2.0.4, drmTMB 0.7.0, hmmTMB 1.1.2, ordinal
 - Record: `dev/remeasure-findings.md` R6; `dev/reviews/2026-10-13-remeasure.md`
   section C, `dev/remeasure-rev-compois.R` (brms fit: 2 chains of 1000,
   seed 20261013).
-- Status: not reported.
+- Status: fixed upstream in brms 2.24.0 (brms#1927): both sides are
+  the mode parameterization, and agree to 5.4e-13 in the log density
+  (`dev/compois-probe2.R`). frmtmb's `brmsfamily("com_poisson")` follows
+  it since the round of 2026-12-03 (`dev/compois-findings.md`).
+  Confirmed at the 0.87.0 release
+  by a source read: `fun_com_poisson.stan` writes
+  `nu * (y * log_mu - lgamma(y + 1))`.
 
 ### brms-25. The simplex response check is a mean over rows
 
@@ -577,7 +620,10 @@ autotest 0.2.0, emmeans 2.0.4, drmTMB 0.7.0, hmmTMB 1.1.2, ordinal
   (`nbinom_trunc_mean()`, `binomial_trunc_mean()`, poisson's
   `trunc_mean_fn`).
 - Record: `dev/cdfs-findings.md`.
-- Status: not reported.
+- Status: filed by others as brms#1923, fixed in brms 2.24.0:
+  `posterior_epred()` starts the sum at `lb` and reads `cdf(lb - 1)`; the
+  repro gives 3.3868613139 (3.9587628866 on 2.23.0).
+  Confirmed at the 0.87.0 release.
 
 ### brms-33. `inv_gaussian_lccdf()` adds the second term it should subtract
 
@@ -599,7 +645,13 @@ autotest 0.2.0, emmeans 2.0.4, drmTMB 0.7.0, hmmTMB 1.1.2, ordinal
   fit differs from brms's.
 - Record: `dev/cdfs-findings.md`, section 6;
   `tests/testthat/test-brms-lik-cdfs.R`.
-- Status: not reported.
+- Status: not reported. Fixed in brms 2.24.0 (#1899): the function is
+  now `log1m_exp(inv_gaussian_lcdf(y | mu, shape))`
+  (`inst/chunks/fun_inv_gaussian.stan`; lane trunc, round of
+  2026-12-03, `dev/trunc-findings.md`, item 3).
+  Confirmed at the 0.87.0 release
+  by a source read; at y = 2, mu = 2, shape = 4 it
+  gives -0.9880, as statmod does.
 
 ### brms-34. A censored row under `trunc()` is the event over the whole line, divided by the window
 
@@ -626,7 +678,11 @@ autotest 0.2.0, emmeans 2.0.4, drmTMB 0.7.0, hmmTMB 1.1.2, ordinal
   (`row_lpdf()`, `log_window()`), so such a fit differs from brms's.
 - Record: `dev/cdfs-findings.md`, Fix round 2;
   `tests/testthat/test-cens-trunc.R`.
-- Status: not reported.
+- Status: not reported. Seen again in 2.24.0 (lane trunc, round of
+  2026-12-03): `stan_log_lik_cens()` still writes `lccdf(Y) + tr`, and
+  `log_lik_censor()` still ignores the bounds (lane compois measured
+  -6.917638947931 for brms against frmtmb's -6.917642000960 on one
+  com_poisson row; `dev/trunc-findings.md`).
 
 ### brms-35. `rdirichlet()` underflows at a small concentration
 
@@ -668,7 +724,8 @@ autotest 0.2.0, emmeans 2.0.4, drmTMB 0.7.0, hmmTMB 1.1.2, ordinal
   (`cox_cb_entry()`), and its interval rows are scored at both ends.
 - Record: `dev/reviews/2026-10-24-bhaz.md`, "Outside this lane";
   `dev/bhaz-findings.md`, fix round 1.
-- Status: not reported.
+- Status: filed by others as brms#1948 (open), which also covers
+  `trunc()` on `cox()`.
 
 ### brms-37. `sar()` passes complex eigenvalues of a row-standardized matrix to Stan
 
@@ -1078,7 +1135,250 @@ Numbering is settled at consolidation. Not reported.
   the round may have taken it.
 - Status: not reported.
 
-## RTMB
+### brms-54. `log_lik()` of a far window is infinite for several families
+
+- Seen: 2.24.0, 2026-12-03 (lane trunc, `dev/trunc-tails.R`, log
+  `dev/trunc-out/tails-lane.txt`; `dev/trunc-brms-warn.R`).
+- Repro: `brms:::log_lik_<family>(1, prep)` on a hand-built prep, one
+  row, a `trunc(lb, ub)` window or a `cens()` interval whose small tail
+  is past `e^-700`, against 2000-bit Rmpfr. Infinite: weibull
+  (mu 1, shape 2) on `(1e-170, 2e-170]`; asym_laplace (0, 1, 0.3)
+  `trunc(3000, 3010)` and `trunc(-1300, -1290)`; skew_normal
+  (0, 1, 3) on `(30, 31]`; beta_binomial (0.1, 50, 1000 trials) on
+  `[900, 910]`; discrete_weibull (0.5, 1.5) `trunc(120, 125)`. Off:
+  frechet (2, 3) `trunc(1e107, 2e107)` 4.4e-6 relative,
+  gen_extreme_value (0, 1, 0.2) `trunc(5e64, 1e65)` 7.8e-7,
+  skew_normal `trunc(-12, -11.5)` 7.3e-6. Also infinite on the
+  hand-built prep, not confirmed on a brmsfit: every lower-tail row of
+  hurdle_lognormal, hurdle_gamma and zero_inflated_beta, from a small
+  tail of `e^-50` (`dev/trunc-out/tails2-lane.txt`). A Fixed_param
+  brmsfit at the asym_laplace point gives every cell infinite, the new
+  warning, and `loo()` stops.
+- Expected: brms's NEWS for 2.24.0 says families whose CDF is not
+  accurate on the log scale are not covered yet, so this is known in
+  kind; the list is what was measured. The R p-functions go through the
+  probability scale (`pweibull()` of `(q / scale)^k` that underflows,
+  `pasym_laplace()`), and `ddiscrete_weibull(log = TRUE)` is the log
+  of a difference of two underflowed numbers.
+- Workaround: none needed; frmtmb's log pairs hold every row to 3e-11
+  relative.
+- Record: `dev/trunc-findings.md`, item 1. brms-54 was the next free
+  number in this worktree when filed; another lane may have taken it.
+- Status: not reported.
+
+### brms-55. R-side `log1m_exp()` and `log_sum_exp()` are not Stan's at the edges
+
+- Seen: 2.24.0, 2026-12-03 (lane trunc, `dev/trunc-logspace.R`, log
+  `dev/trunc-out/logspace-lane.txt`).
+- Repro: `brms:::log1m_exp(0)` is `NaN`, Stan's `log1m_exp(0)` is
+  `-Inf`; `brms:::log_sum_exp(Inf, 1)`, `(Inf, Inf)` and `(-Inf, Inf)`
+  are `NaN`, Stan's are `Inf`. Stan's values from generated quantities
+  of a compiled program in the same probe.
+- Expected: Stan's values, which brms 2.24.0's NEWS says these follow
+  (#1899). Its own comment on `log_sum_exp()` names the infinite cases;
+  `log1m_prob()` covers `log1m_exp(0)` for its own callers only. An
+  `nlf()` body that reaches them on the R side reads a value the Stan
+  program does not.
+- Workaround: none needed; frmtmb's body functions take Stan's values
+  on doubles (`stan_log1m_exp()`, `stan_log_sum_exp()` in `R/ad-env.R`).
+- Record: `dev/trunc-findings.md`, item 4.
+### brms-56. `posterior_predict(output = )` returns random draws for `ordbeta`
+
+- Seen: 2.24.0, 2026-12-03 (lane ordbeta, round of 2026-12-03).
+- Repro (`dev/ordbeta-probe7.R`, log `dev/ordbeta-out/probe7.txt`): a
+  `brmsprep` with `mu = 0.6`, `phi = 5`, `xi = -1.5`, `kappa = 3` and
+  `family$fun = "ordbeta"`, then
+  `brms:::posterior_predict.brmsprep(prep, output = "probability", q = 0.5)`.
+- Expected: `pordbeta(0.5, 0.6, 5, -1.5, 3)`, 0.323161, in every cell,
+  or the refusal "Output 'probability' is not yet implemented for
+  family 'ordbeta'". Actual: random values in `[0, 1]`, exact 0s and 1s
+  among them, for `"probability"`, `"pit"`, `"density"` and
+  `"quantile"` alike. `posterior_predict_ordbeta(i, prep, ...)` takes
+  no `output` and calls `rordbeta()`, and `ordbeta` is not in
+  `pp_output_random_only_families`, so `validate_pp_output_support()`
+  lets the request through.
+- Workaround: none needed. frmtmb's `ordbeta()` carries a CDF, which
+  frmtmb's own outputs read.
+- Record: `dev/ordbeta-findings.md`, item 3. Filed as brms-54 to brms-56 in lane
+  ordbeta's tree; renumbered at the 0.87.0 release.
+- Also seen by lane ppout (`dev/ppout-out/brms-probe.txt`, "output =
+  'pit' on ordbeta"), filed there as brms-ppout-7 and merged here at
+  the 0.87.0 release.
+- Status: not reported.
+
+### brms-57. A censored or truncated mixture with an `ordbeta` component does not compile
+
+- Seen: 2.24.0, 2026-12-03 (lane ordbeta).
+- Repro (`dev/ordbeta-probe7.R`):
+  `stancode(bf(y | cens(cen) ~ x), data = d, family = mixture(ordbeta(), "gaussian"))`.
+- Expected: Stan code that compiles, or the refusal brms gives for
+  `ordbeta()` alone ("Argument 'cens' is not supported for family
+  'ordbeta(logit)'"). Actual: the code calls `ordbeta_lccdf()` and
+  `ordbeta_lcdf()`, which `fun_ordbeta.stan` does not define, so the
+  model cannot compile. A mixture's addition terms are the union of its
+  components' (`combine_family_info()`), so the gaussian component
+  admits `cens()` for the ordbeta one.
+- Workaround: none needed. frmtmb fits the model from `ordbeta()`'s CDF.
+- Record: `dev/ordbeta-findings.md`, item 4.
+- Status: not reported.
+
+### brms-58. `dordbeta()` and `ordbeta_lpdf()` lose digits in the tails
+
+- Seen: 2.24.0, 2026-12-03 (lane ordbeta).
+- Repro (`dev/ordbeta-probe5.R`, log `dev/ordbeta-out/probe5.txt`):
+  `dordbeta(0.5, plogis(0), 5, 40, 3, log = TRUE)`, and 2000 rows drawn
+  per link with the predictor's sd 3, against the density in 200-bit
+  arithmetic (Rmpfr).
+- Expected: `-40 + log1p(-exp(-3)) + dbeta(0.5, 2.5, 2.5, log = TRUE)`,
+  -39.52. Actual: `-Inf`. The interior probability is
+  `plogis(xi + kappa - m) - plogis(xi - m)`, a difference that rounds
+  to 0 when both cutpoints are far above `m`, and loses digits well
+  before that: on the probit rows the log density is off by up to
+  2.7e-3 (39 of 1989 rows off by more than 1e-10), where the exact
+  product `plogis(b) (1 - plogis(a)) (1 - exp(-kappa))` is within
+  3.0e-16. `log(1 - plogis(b))` rounds to 0 the same way. The Stan
+  function in `fun_ordbeta.stan` uses the same difference.
+- Workaround: frmtmb forms the product.
+- Record: `dev/ordbeta-findings.md`, item 3.
+- Status: not reported.
+
+### brms-59. `bhaz()` reads a numeric literal to 15 significant digits
+
+- Seen: 2.24.0, 2026-12-03 (lane cox, round of 2026-12-03).
+- Repro (`dev/cox-probe-basis.R`, design "bhaz18 bk range"): write the
+  observed range of the times as `bhaz(Boundary.knots = c(a, b))`, with
+  `a` and `b` printed by `sprintf("%.17g", range(time))`, and call
+  `standata(bf(time | cens(cens) + bhaz(...) ~ x), family = cox())`.
+- Expected: boundary knots equal to the range, every time inside them.
+  Actual: brms builds the addition terms from deparsed text
+  (`terms_ad()` calls `str2formula()`), which keeps 15 significant
+  digits, so the lower knot moved by about 9 ulps above the smallest
+  time. splines2 warns "Some 'x' values beyond boundary knots", leaves
+  that time out of the knot quantiles (internal knot 0.7292036 where
+  the range gives 0.722256), and extrapolates the basis at it. The same
+  data with times rounded to 6 decimals, whose range survives 15
+  digits, gives brms's knots equal to frmtmb's (design "bk range
+  rounded").
+- Also: a variable cannot carry the knots, `bhaz(Boundary.knots = bk)`
+  stops with "The following variables can neither be found in 'data'
+  nor in 'data2': 'bk'". frmtmb evaluates `bhaz()`'s arguments in the
+  formula's environment.
+- Consequence: a corner case. Boundary knots written exactly at the
+  data's range, to more than 15 digits, fit another basis than written.
+- Workaround: write boundary knots past the data.
+- Record: `dev/cox-findings.md`, item 1. Filed as brms-54 in lane cox's
+  tree; renumbered at the 0.87.0 release.
+- Status: not reported.
+
+### brms-60. `posterior_predict(output = , q = )` reads a vector `q` per draw, not per observation
+
+- Seen: 2.24.0, 2026-12-03 (`dev/ppout-brms-probe.R`, log
+  `dev/ppout-out/brms-probe.txt`, "q of length nobs").
+- Repro: `fit <- brms::rename_pars(brms:::brmsfit_example3)`;
+  `posterior_predict(fit, output = "probability", q = seq_len(nobs(fit)),
+  draw_ids = 1:3)[, 1:4]` against the same call with `q = qv[i]` for
+  observation `i` alone.
+- Expected: column `i` evaluated at `q[i]`. Actual: the whole vector
+  reaches every observation's `predict_*_helper()` through `...`, and
+  `p<dist>(q, <draws>)` recycles it over the DRAWS: draw `s` of every
+  observation is evaluated at `q[s]` (column 1 of the vector call
+  equals `pnorm(1:30, ...)` down the draws). A `q` whose length is not
+  the draw count is recycled with R's warning. `p` behaves the same
+  under `output = "quantile"`.
+- Workaround: frmtmb reads a vector `q` or `p` as one value per row and
+  refuses any length other than 1 or the row count.
+- Status: not reported.
+
+### brms-61. `posterior_predict(output = )` leaves `[0, 1]` outside a truncation window
+
+- Seen: 2.24.0, 2026-12-03 (`dev/ppout-out/brms-probe.txt`,
+  "trunc pois [2,6]" and "trunc gaussian [0,1]").
+- Repro: a prep with `poisson()`, `mu = 3`, `lb = 2`, `ub = 6` and
+  `Y = c(0, 2, 5, 9)`: `brms:::posterior_predict.brmsprep(prep,
+  output = "probability")`.
+- Expected: 0 below the window and 1 above it. Actual: `pp_cdf()`
+  returns `(F(q) - F(lb - 1)) / (F(ub) - F(lb - 1))` for every `q`:
+  -0.195 at `q = 0` and 1.042 at `q = 9`; with `lower.tail = FALSE`,
+  1.195 and -0.042. A truncated gaussian on `[0, 1]` gives -1 at
+  `q = -1`. The density is set to 0 there (`pp_density()`), the CDF
+  is not.
+- Workaround: frmtmb returns 0 and 1 there.
+- Status: not reported.
+
+### brms-62. `predict(output = "quantile")` always stops
+
+- Seen: 2.24.0, 2026-12-03 (`dev/ppout-out/brms-probe.txt`).
+- Repro: `predict(fit, output = "quantile", p = 0.5)` on
+  `brmsfit_example3`.
+- Expected: the summarized quantiles. Actual: "Argument 'p' must be
+  specified when output = 'quantile'." `predict.brmsfit()` has no `p`;
+  `p = 0.5` matches its `probs` partially, and its `...` goes to
+  `prepare_predictions()`, never to `posterior_predict()`, so no
+  spelling reaches the quantile. `q`, `lower.tail`, `log.p` and `log`
+  are lost the same way, so `predict(output = )` always reads `q = Y`
+  and the lower tail.
+- Workaround: frmtmb's `predict()` methods take `q`, `p`, `lower.tail`,
+  `log.p` and `log` by name, after the dots.
+- Status: not reported.
+
+### brms-63. `log.p` and `lower.tail = FALSE` lose the tail in `posterior_predict(output = )`
+
+- Seen: 2.24.0, 2026-12-03 (`dev/ppout-out/brms-probe.txt`, "gaussian
+  probability lower.tail = FALSE log.p at q = 40").
+- Repro: a gaussian prep with `mu = 0`, `sigma = 1`, `Y = 40`:
+  `output = "probability", lower.tail = FALSE, log.p = TRUE`.
+- Expected: `pnorm(40, lower.tail = FALSE, log.p = TRUE)`, -804.6.
+  Actual: `-Inf`, because `pp_cdf()` forms `log(1 - F)`. The quantile
+  under `lower.tail = FALSE` goes through `1 - p` the same way for the
+  brms-defined families, which costs relative digits at a `p` near 0:
+  frmtmb's upper-tail quantiles at `p = 1e-12` differ from brms's by up
+  to 1.5e-5 relative on `hurdle_lognormal()`, `frechet()`,
+  `inverse.gaussian()`, `exgaussian()` and
+  `zero_inflated_asym_laplace()` (`dev/ppout-out/parity-after3.txt`,
+  `quant_up_tiny`).
+- Workaround: frmtmb reads each tail from the family's log tails.
+- Status: not reported.
+
+### brms-64. `qdiscrete_weibull(0)` is -1
+
+- Seen: 2.24.0, 2026-12-03 (`dev/ppout-out/parity-after3.txt`,
+  `discrete_weibull quant_0`).
+- Repro: `brms:::qdiscrete_weibull(c(0, 1e-12, 0.5), mu = 0.5, shape = 1.5)`
+  (`dev/ppout-dwq.R`): `-1 0 0`, where `pdiscrete_weibull(-1)` is 0.
+- Expected: 0, the smallest count. Actual: -1, a value the response
+  cannot take; `posterior_predict(output = "quantile", p = 0)` returns
+  it for every draw.
+- Workaround: frmtmb returns 0.
+- Status: not reported.
+
+### brms-65. `posterior_epred()` of a truncated count caps a finite `ub` at `3 * max(mu)`
+
+- Seen: 2.24.0 (and 2.23.0), 2026-12-03 (`dev/ppout-geomcap.R`).
+- Repro: a `geometric()` fit with `trunc(lb = 1, ub = 15)` whose
+  largest `mu` is 4.64; `posterior_epred_trunc_geometric()` on it.
+- Expected: `E[Y | 1 <= Y <= 15]`. Actual: brms replaces `ub` by
+  `3 * max(mu)` = 13.9 wherever `ub` is larger
+  (`posterior_epred_trunc_poisson()`, `_negbinomial()`,
+  `_negbinomial2()`, `_geometric()`), so the mean is that of the
+  window `[1, 13]`: 5.6 percent below the window's own mean on the
+  worst row, and equal to frmtmb's computed on `[1, 13]` to 2.8e-16.
+  An absent `ub` is capped the same way, and an absent `lb` or `ub`
+  stops "lb and ub must be finite" first.
+- Workaround: frmtmb sums the window the model has.
+- Status: not reported.
+
+### brms-66. A truncated count's quantile at `p = 1` can lie above `ub`
+
+- Seen: 2.24.0, 2026-12-04 (the 0.87.0 consolidation,
+  `dev/rel087-kt/ms3-chain.R`, log `dev/rel087-kt/out/ms3-chain.txt`).
+- Repro: `posterior_predict.brmsprep(prep, output = "quantile", p = 1)`
+  for `brmsfamily("com_poisson")` with `trunc(lb = 1, ub = 8)`.
+- Expected: 8, the largest count in the window. Actual: 9.
+  `pp_quantile()` (`R/posterior_predict.R`) inverts
+  `p * (F(ub) - F(lb - 1)) + F(lb - 1)`, which can round above `F(ub)`,
+  and it caps the result at `lb` only, not at `ub`.
+- Workaround: frmtmb's quantile output stays inside the window.
+- Status: not reported.
 
 ### RTMB-1. `pbeta()`, `pbinom()` and `pnbinom()` have non-finite third derivatives
 
@@ -1304,7 +1604,8 @@ Numbering is settled at consolidation. Not reported.
   shapes clamped to 150 or more and blended; a whole `nu / 2` is
   frmtmb's own start for the student-t (`nu = 4`).
 - Record: `dev/cdfs-findings.md`, section 3.
-- Status: not reported.
+- Status: filed by others as RTMB#93 (closed); the fix is not in CRAN
+  RTMB 2.0.
 
 ### RTMB-9. `pgamma()`'s third derivatives are not finite at half of all points
 
@@ -1324,7 +1625,8 @@ Numbering is settled at consolidation. Not reported.
   `pgamma()`: a series, a continued fraction and Gauss-Legendre
   quadrature, blended.
 - Record: `dev/cdfs-findings.md`, section 3.
-- Status: not reported.
+- Status: not reported. Partly covered by RTMB#95 (closed) and #100
+  (open); check RTMB's master before filing.
 
 ## RTMBdist
 
@@ -1363,7 +1665,8 @@ Numbering is settled at consolidation. Not reported.
   and `von_mises_cdf_log()` (the tail as a quadrature of the density)
   in `R/families-cdf.R`.
 - Record: `dev/cdfs-findings.md`, section 3.
-- Status: not reported.
+- Status: not reported. Fixed in RTMBdist 1.2.1: `pskewnorm()` and
+  `pvm()` tape.
 
 ### RTMBdist-4. `dexgauss()` is a gaussian approximation from `lambda sigma` of about 20
 
@@ -1551,6 +1854,53 @@ Numbering is settled at consolidation. Not reported.
 - Record: `dev/quadseam2-findings.md`, items 4846 and 561.
 - Status: not reported.
 
+### TMB-8. `compois_calc_logZ()` is a Laplace approximation, 2e-6 off, in part of its range
+
+- Seen: TMB 1.9.25 and RTMB 2.0, 2026-12-03 (lane compois, source read
+  and a measurement).
+- Repro: `-RTMB::dcompois(0, mu, nu, log = TRUE)` is the log
+  normalizing constant of the mode parameterization. Where `mu > 100`,
+  `mu * nu > 200` and `nu < 2 * mu` (`tiny_ad/compois/compois.hpp`) it
+  is a Laplace approximation with a Poisson correction. Against a long
+  series (checked against Rmpfr at 200 bits) it is too large by up to
+  1.94e-6 (mu 100.5, nu 50) and by 9.15e-7 at mu 100, nu 3, and it
+  jumps by that much across mu = 100: -9.7e-13 at 100 - 1e-9,
+  9.15e-7 at 100 + 1e-9 (`dev/compois-probe2.R`,
+  `dev/compois-probe3.R`; logs `dev/compois-out/probe2-before.txt`,
+  `probe3.txt`).
+- Expected: the constant to near double precision, as brms 2.24.0's
+  rule gives (within 1.5e-10 on the same grid), and no jump.
+- Effect: `dcompois()` and `dcompois2()` (whose mean solve reads the
+  same constant) carry the error into every log-likelihood in the
+  region; a complement `1 - F` multiplies it by `F / S`.
+- Workaround: frmtmb's `compois_cdf_sum()` cancels the constant out of
+  F and S where its window holds the upper mass; the density keeps it
+  (documented in `?frmtmb-families`).
+- Record: `dev/compois-findings.md`, item 2.
+- Status: not reported.
+
+### TMB-9. `compois_calc_logZ()` stops its series at 1e4 terms per side, silently
+
+- Seen: TMB 1.9.25 and RTMB 2.0, 2026-12-03 (lane compois).
+- Repro: `-RTMB::dcompois(0, 1, 1e-4, log = TRUE)` is 1.94e-4 below
+  the long-series log constant (`dev/compois-probe6.R`, log
+  `dev/compois-out/probe6-after.txt`; the case is brms 2.24.0's
+  tests.com_poisson.R block "sums allow broad distributions beyond the
+  old work limit"). `iter_max = 1e4` per side, and the geometric tail
+  bound added after it uses `rho^index`, the absolute index, where the
+  remainder after the last term is `T * rho / (1 - rho)`.
+- Expected: a sum to its tolerance, or an error, as brms 2.24.0 gives
+  ("failed to converge within M terms").
+- Effect: `dcompois2()` reads the same series, in its density and in
+  the derivative its mean solve takes, so frmtmb's `compois()` (the
+  mean parameterization) has this limit and TMB-8's as well: its log
+  density is 1.2e-6 off at mean 150, nu 3, inside TMB-8's region, and
+  within 2.2e-10 elsewhere on the grid of `dev/compois-probe11.R`
+  (`calc_loglambda()` stops at a relative step of 1e-9).
+- Workaround: none; documented in `?frmtmb-families`.
+- Record: `dev/compois-findings.md`, item 2.
+- Status: not reported.
+
 ## tmbstan
 
 ### tmbstan-1. tmbstan 1.2.0 built against StanHeaders 2.39 samples a standard normal
@@ -1564,7 +1914,8 @@ Numbering is settled at consolidation. Not reported.
   (`extensions/frmtmb.sample/R/sample.R:2483`); CI needs tmbstan >= 1.2.1.
 - Record: `dev/prior-dropping-investigation.md`;
   `dev/tmbstan121-findings.md`.
-- Status: reported by the user, kaskr/tmbstan#33, closed. Nothing to file.
+- Status: reported by the user, kaskr/tmbstan#33, closed. Fixed in
+  tmbstan 1.2.1. Nothing to file.
 
 ## rstan and StanHeaders
 
@@ -1579,7 +1930,8 @@ Numbering is settled at consolidation. Not reported.
 - Workaround: none needed in frmtmb, which does not read this code. A brms fit
   from a large `phi` meets it.
 - Record: `dev/reviews/2026-11-02-nlfix.md`, R3 (`dev/review-nlfix-c4.R`).
-- Status: not reported.
+- Status: filed by others as stan-dev/math#2508, #3153 and #3434
+  (open).
 
 ### rstan-1. rstan 2.32.7 cannot compile a Stan program against StanHeaders 2.39.1
 
@@ -1880,7 +2232,7 @@ RTMBode 1.0 (`5242257`) with RTMB 1.9 and deSolve 1.42. Check on RTMB
 - Workaround: `sub_specials()` aliases special-named calls
   (`R/parse.R:1338`).
 - Record: `dev/rtmb-pitfalls.md` item 9.
-- Status: not reported.
+- Status: not reported. The same cause as reformulas#18 (open).
 
 ### reformulas-2. `x * (1 | g)` is silently fitted as `x + (1 | g)`
 
@@ -1905,7 +2257,8 @@ RTMBode 1.0 (`5242257`) with RTMB 1.9 and deSolve 1.42. Check on RTMB
 - Workaround: `purl = FALSE` on the chunk
   (`vignettes/bayesian-cognitive-modeling.Rmd:10`).
 - Record: `dev/rtmb-pitfalls.md` item 19.
-- Status: not reported.
+- Status: filed by others as knitr#1753, fixed by #2466; the regex is
+  still in CRAN knitr 1.52.
 
 ## typetracer
 
@@ -2018,7 +2371,8 @@ Seen on 0.2.5. All four are patched with `assignInNamespace()` in
 - Workaround: frmtmb.spline sets `eps` per order and scales it by the
   covariate range (`extensions/frmtmb.spline/R/curve-deriv.R:8`).
 - Record: `dev/spline-findings.md` section 4.
-- Status: not reported.
+- Status: not reported. Fixed in gratia 0.12.1: `derivative_step()`
+  picks `eps` by order and range.
 
 ## drmTMB
 
@@ -2163,7 +2517,8 @@ Seen on 0.2.5. All four are patched with `assignInNamespace()` in
 - Workaround: `.github/pkgcheck.Rprofile` wraps `checks_to_markdown()`
   to `unlist()` a list result.
 - Record: this file; pkgcheck run logs of 8159568e.
-- Status: reported upstream by others, pkgcheck issue #444 (open).
+- Status: reported upstream by others, pkgcheck issues #444 and #465
+  (open).
 
 ### pkgcheck-2. The CI check fails when its anonymous GitHub API request fails
 

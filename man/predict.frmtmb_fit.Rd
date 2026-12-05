@@ -19,10 +19,16 @@
   summary = TRUE,
   robust = FALSE,
   probs = c(0.025, 0.975),
+  output = "random",
   ...,
   allow_new_levels = FALSE,
   sample_new_levels = NULL,
-  propagate_error = TRUE
+  propagate_error = TRUE,
+  q = NULL,
+  p = NULL,
+  lower.tail = TRUE,
+  log.p = FALSE,
+  log = FALSE
 )
 }
 \arguments{
@@ -73,6 +79,17 @@ draws exist.}
 
 \item{probs}{Probabilities of the quantile columns.}
 
+\item{output}{What each replicate gives per row, as brms 2.24.0's
+\code{predict()} and \code{posterior_predict()} take it: \code{"random"} (the
+default) a simulated response; \code{"probability"}, \code{"pit"} and
+\code{"density"} the CDF, the probability integral transform and the
+density at \code{q}; \code{"quantile"} the quantile at \code{p}. Each is computed
+at the replicate's parameters, from R's own \code{p} and \code{q} functions, a
+closed form or the family's CDF, and is summarized as numbers, a
+category response too.
+The rules are those of \code{posterior_predict()} in frmtmb.sample, in
+its section on outputs other than random draws.}
+
 \item{...}{Refused. An argument this method does not have is an
 error naming it, and \code{type}, \code{se.fit}, \code{dpar} and \code{scale} are
 refused with the name of the function that took over each one.}
@@ -89,7 +106,7 @@ call as brms chooses it, and every term of that factor reads the
 same seen level (within the row's by-level for \code{gr(by = )}),
 from each replicate's draw of the group effects. One choice serves
 every response of a multivariate call. Two different unseen values
-of one \code{mm()} term read two seen levels; brms 2.23.0 gives them
+of one \code{mm()} term read two seen levels; brms 2.24.0 gives them
 one, because it numbers unseen values per member rather than by
 value. \code{"uncertainty"}
 mixes the two per posterior draw, and a maximum-likelihood fit has
@@ -104,6 +121,16 @@ is the only way to include a group's own effect and still treat it
 as known; \code{re_formula} cannot say that, because it chooses which
 terms are in the prediction and not whether their error is
 carried.}
+
+\item{q, p, lower.tail, log.p, log}{The arguments of \code{output}, by name
+only. \code{q} is where the CDF, PIT or density is taken, one for every
+row or one per row, the observed response by default; \code{p} the
+probability of the quantile, which \code{output = "quantile"} needs;
+\code{lower.tail = FALSE} reads the upper tail; \code{log.p = TRUE} gives or
+takes the probability on the log scale; \code{log = TRUE} gives the log
+density. brms's \code{predict()} passes none of these on, and its \code{p}
+matches \code{probs} partially, so its \code{output = "quantile"} always
+stops; here they reach the output.}
 }
 \value{
 With \code{summary = TRUE} (the default) an \verb{nrow x 4} matrix with

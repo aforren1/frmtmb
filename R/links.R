@@ -4,7 +4,7 @@
 #' be used. Every family constructor takes a `link` argument for the
 #' mean and a `link_<dpar>` argument for each of its other
 #' distributional parameters, so `student(link_sigma = "softplus")`
-#' puts sigma on a softplus. The roster follows brms 2.23.0: a model
+#' puts sigma on a softplus. The roster follows brms 2.24.0: a model
 #' ported from brms is fitted through the same inverse link.
 #'
 #' A link is defined here over plain arithmetic that RTMB overloads,
@@ -49,7 +49,7 @@
 #'
 #' @section Links for the mean:
 #'
-#' Each family constructor takes, for `mu`, the links brms 2.23.0 takes
+#' Each family constructor takes, for `mu`, the links brms 2.24.0 takes
 #' for that family, and refuses the rest by name with the set it
 #' allows: `bernoulli("sqrt")` is an error, as in brms, because a
 #' probability on `eta^2` is not bounded by one. The sets are read out
@@ -65,9 +65,9 @@
 #' range the mean has. [frmtmb_family()] checks no set at all, because
 #' an extension family is free to mean something else by its own `mu`.
 #'
-#' `nbinom1`, `tweedie` and `huber` have no brms family. They take the
-#' set of the nearest brms family: `negbinomial`, `Gamma` and
-#' `gaussian`, in that order.
+#' `nbinom1`, `tweedie`, `huber` and `compois` have no brms family.
+#' They take the set of the nearest brms family: `negbinomial`,
+#' `Gamma`, `gaussian` and `com_poisson`, in that order.
 #'
 #' | Family | Links for `mu` |
 #' |---|---|
@@ -75,13 +75,14 @@
 #' | `lognormal`, `shifted_lognormal`, `hurdle_lognormal` | `identity`, `inverse` |
 #' | `Gamma`, `weibull`, `exponential`, `hurdle_gamma` | `log`, `identity`, `inverse`, `softplus`, `squareplus` |
 #' | `asym_laplace`, `exgaussian`, `zero_inflated_asym_laplace` | `identity`, `log`, `inverse`, `softplus`, `squareplus` |
-#' | `poisson`, `negbinomial`, `negbinomial2` (through `brmsfamily()`), `geometric`, `compois`, and the zero-inflated and hurdle counts | `log`, `identity`, `sqrt`, `softplus`, `squareplus` |
+#' | `poisson`, `negbinomial`, `negbinomial2` (through `brmsfamily()`), `geometric`, `compois`, `com_poisson` (through `brmsfamily()`), and the zero-inflated and hurdle counts | `log`, `identity`, `sqrt`, `softplus`, `squareplus` |
 #' | `binomial`, `bernoulli`, `Beta`, `xbeta`, `zero_inflated_binomial`, `zero_inflated_beta`, `zero_inflated_beta_binomial`, `zero_one_inflated_beta` | `logit`, `probit`, `probit_approx`, `cloglog`, `cauchit`, `softit`, `identity`, `log` |
 #' | `beta_binomial` | the same list WITHOUT `log`: brms's own table for this one family stops at `identity` |
 #' | `inverse.gaussian` | `1/mu^2`, `inverse`, `identity`, `log`, `softplus`, `squareplus` |
 #' | `von_mises` | `tan_half`, `identity` |
 #' | `cumulative`, `hurdle_cumulative`, `acat` | `logit`, `probit`, `probit_approx`, `cloglog`, `cauchit`, `softit` |
 #' | `sratio`, `cratio` | `logit`, `probit`, `probit_approx`, `cloglog`, `cauchit` |
+#' | `ordbeta` | `logit`, `probit`, `probit_approx`, `cloglog`, `cauchit` |
 #' | `categorical`, `multinomial`, `dirichlet_multinomial`, `dirichlet` | `logit` |
 #' | `logistic_normal` | `identity` |
 #' | `dirichlet2`, through `brmsfamily()` | `log`, `softplus`, `squareplus`, `identity`, `logm1` |
@@ -114,6 +115,7 @@
 #' | `zi`, `hu`, `zoi`, `coi`, `quantile` | `link_zi`, `link_hu`, `link_zoi`, `link_coi`, `link_quantile` | `logit`, `identity` |
 #' | `alpha` of `skew_normal` | `link_alpha` | `identity`, `log`, `softplus`, `squareplus` |
 #' | `xi` of `gen_extreme_value` | `link_xi` | `log1p`, `identity` |
+#' | `xi` of `ordbeta` | `link_xi` | `identity`, `log1p` |
 #'
 #' `identity` is in every one of those sets because brms puts it there.
 #' It lets a parameter that must stay positive go negative, which the
@@ -142,9 +144,12 @@
 #' `log_eta` the log mean.
 #'
 #' The field is present only where the plain round trip measurably
-#' saturates AND an exact form exists. `cauchit` has neither the
-#' problem nor a cure: its tails are polynomial, so the plain round
-#' trip keeps eight digits out to a linear predictor of 3.2e9.
+#' saturates AND an exact form exists. `cauchit` has no such field: its
+#' tails are polynomial, so the plain round trip keeps eight digits out
+#' to a linear predictor of 3.2e9. The difference of two of its values,
+#' an ordinal category's probability, is lost from 1e8, so the ordinal
+#' families read each tail of the Cauchy distribution function
+#' directly.
 #' `inverse` and `1/mu^2` cannot overflow or underflow at any
 #' representable positive linear predictor.
 #'
@@ -201,11 +206,10 @@ NULL
 # true log-density is a perfectly ordinary -40. The linear predictor
 # never saturated, so these recover the log-odds (`logit_eta`) or the
 # log mean (`log_eta`) from it directly, which is the quantity every
-# such density actually needs. A link with no exact form, and a link
-# whose tails are polynomial rather than exponential and so never
-# saturate anywhere an optimizer can reach, leaves the field absent and
-# the family keeps the plain round trip. Each entry below states which
-# it is and at what linear predictor the measurement put the boundary.
+# such density actually needs. A link with no exact form leaves the
+# field absent and the family keeps the plain round trip. Each entry
+# below states which it is and at what linear predictor the measurement
+# put the boundary.
 frmtmb_links <- list(
   identity = list(
     name    = "identity",
@@ -257,6 +261,29 @@ frmtmb_links <- list(
       e <- eta + 0.5 * ((lo - eta) + abs(lo - eta))
       t <- exp(e)
       log(-expm1(-t)) + t + (eta - e)
+    },
+    # The ordinal families' log odds: also read at 500 above and
+    # continued with slope one. Past 709.78 exp(eta) overflows, and an
+    # infinite log odds gave the derivative of log F, which is 0 there,
+    # as 0 * Inf = NaN: a certain category, cumulative("cloglog") at
+    # y = 1 and eta = -1000, had a NaN gradient (dev/ordinal-r87-probe.R).
+    # Below 709.78 too, because the reverse sweep forms products of
+    # exp(eta) with its own adjoints, which overflowed from 709.4 (the
+    # review's dev/reviews/ordinal-rv-cll.R). And at 500 because the
+    # clamp lands on the multiple of eta's ulp nearest its bound: from
+    # 500 that is below 709.78 for every eta, where from 700 it is 768
+    # at eta near 2^60. So log(1 - F) = -exp(eta) is exact down to
+    # -1.4e217, and a finite stand-in below, where the derivative of a
+    # certain category is 0 as it should be. Kept off logit_eta because
+    # the binomial-type densities gain nothing from it and would pay for
+    # it on every row (dev/ordinal-r87-fx-prof2.R).
+    ord_logit_eta = function(eta) {
+      lo <- -40
+      hi <- 500
+      e <- eta + 0.5 * ((lo - eta) + abs(lo - eta))
+      h <- e - 0.5 * ((e - hi) + abs(e - hi))
+      t <- exp(h)
+      log(-expm1(-t)) + t + (eta - e) + (e - h)
     }
   ),
   # The standard normal CDF: probit regression, and signal detection
@@ -296,6 +323,33 @@ frmtmb_links <- list(
       e <- e + 0.5 * ((-cap - e) + abs(-cap - e))
       RTMB::pnorm(e, log.p = TRUE) - RTMB::pnorm(-e, log.p = TRUE) +
         0.5 * (eta - e) * (eta + e) * e / cap
+    },
+    # The ordinal families' log odds continues past 1000 with the tail's
+    # asymptotic (Mills ratio) series, log pnorm(-a) = -a^2 / 2 - log(a)
+    # - log(2 pi) / 2 + log1p(s(a)), written as its change from 1000:
+    # the quadratic and the log term. The quadratic alone, logit_eta's,
+    # is 2.3 off at eta = 1e4 (4.6e-8 relative), and its derivative 1e-6
+    # off at 1000 (dev/ordinal-r87-probe.R); brms 2.24.0's log_Phi()
+    # reads the same series. The rest, s(a) - s(1000) with
+    # s(a) = -1 / a^2 + 3 / a^4 - ..., is under 1e-6 in value (2e-12
+    # relative) and is left out. It is kept off logit_eta because the
+    # binomial-type densities would pay for it on every row
+    # (dev/ordinal-r87-fx-prof2.R). sign() rather than e / cap: the
+    # tape's derivative of the clamped e is 0 only to rounding, 2e-17,
+    # and times the quadratic that put 1e-4 into the derivative at
+    # eta = 1e16.
+    ord_logit_eta = function(eta) {
+      cap <- 1000
+      e <- eta - 0.5 * ((eta - cap) + abs(eta - cap))
+      e <- e + 0.5 * ((-cap - e) + abs(-cap - e))
+      # |eta| - 1000 outside, exactly 0 inside. Formed as sign(eta) times
+      # eta - e rather than as abs(eta - e): the tape's derivative of
+      # abs() at 0 is 1, which at eta = -1000 itself put the wrong sign
+      # on the derivative (-1000.001 for +1000.001)
+      s <- sign(eta)
+      ad <- s * (eta - e)
+      RTMB::pnorm(e, log.p = TRUE) - RTMB::pnorm(-e, log.p = TRUE) +
+        s * (0.5 * ad * (ad + 2 * cap) + log1p(ad / cap))
     }
   ),
   # brms's probit_approx. Its Stan program uses Phi_approx(), which is
@@ -319,17 +373,51 @@ frmtmb_links <- list(
     # round trip is past 1e-8 by eta = 5.9.
     logit_eta = function(eta) 0.07056 * eta^3 + 1.5976 * eta
   ),
-  # The standard Cauchy CDF. No logit_eta: the Cauchy tail is
-  # polynomial, not exponential - 1 - mu is 1 / (pi eta) to leading
-  # order - so the plain round trip keeps 1e-8 relative accuracy out to
-  # eta = 3.2e9 and there is nothing for a robust field to rescue. Nor
-  # would one be writable: the exact upper tail atan(1 / eta) / pi holds
-  # only above zero, and below it the same expression is off by pi.
+  # The standard Cauchy CDF. Its tail is polynomial, 1 - mu is
+  # 1 / (pi eta) to leading order, so the plain round trip saturates
+  # late, but it does: 0.5 + atan(eta) / pi keeps only the absolute
+  # precision of 0.5, so a category probability of an ordinal model
+  # (a difference of two such values) was -Inf from |eta| = 1e8, where
+  # its log is -37.6 (dev/ordinal-r87-probe.R).
   cauchit = list(
     name    = "cauchit",
     linkfun = function(mu) tan(pi * (mu - 0.5)),
     linkinv = function(eta) 0.5 + atan(eta) / pi,
-    mu_eta  = function(eta) 1 / (pi * (1 + eta^2))
+    mu_eta  = function(eta) 1 / (pi * (1 + eta^2)),
+    # The ordinal families read the Cauchy distribution through
+    # atan2(), as brms 2.24.0's log_inv_cauchit() does: pi F(x) is
+    # atan2(1, -x) and pi (1 - F(x)) is atan2(1, x), each exact in its
+    # own small tail, with the derivative 1 / (1 + x^2) at every x,
+    # 0 included. A category between two thresholds is one angle, the
+    # one between (-b, 1) and (-a, 1):
+    #   F(a) - F(b) = atan2(g, 1 + a b) / pi,  g = a - b,
+    # where g is formed from the two thresholds themselves rather than
+    # as a difference of a and b, so a category whose thresholds are
+    # one ulp apart in tau - eta (|eta| = 1e16) is still exact. atan2()
+    # takes the branch past 1 + a b < 0 (a and b of opposite sign and
+    # both large) itself, and a crossed pair (g < 0) gives a negative
+    # angle, an undefined category, as the other links' crossing does.
+    # A category then costs one atan2, one log and eight cheap
+    # operations, against two atan and one log for the plain difference
+    # of CDF values, which loses a category from |eta| = 1e8
+    # (dev/ordinal-r87-fx2-cauchy.R). These
+    # are ord_* fields, not logit_eta: one probability keeps 8 digits to
+    # 3.2e9 through the plain form, so the binomial-type densities keep
+    # it.
+    ord_logit_eta = function(eta) {
+      log(RTMB::atan2(1, -eta)) - log(RTMB::atan2(1, eta))
+    },
+    ord_lF = function(eta) log(RTMB::atan2(1, -eta)) - log(pi),
+    ord_l1mF = function(eta) log(RTMB::atan2(1, eta)) - log(pi),
+    # atan2() ignores a common positive scale. Dividing both arguments
+    # by 1 + |g| stops 1 + a b overflowing past |a b| = 1.8e308, where
+    # the angle was lost (-Inf for a category near 1e-155), and keeps
+    # x^2 + y^2 in atan2()'s derivative finite where one threshold is
+    # near and the other 1e300 away (an O(1) derivative read as 0).
+    ord_log_gap = function(a, b, g) {
+      s <- 1 / (1 + abs(g))
+      log(RTMB::atan2(g * s, s + (a * s) * b)) - log(pi)
+    }
   ),
   # brms's softit: a softplus squashed onto (0, 1).
   softit = list(

@@ -423,6 +423,9 @@ sim_specs <- list(
   list(nm = "compois", fam = quote(compois()),
        eta = c(0.6, 1.4), dp = list(nu = 1.5), kind = "disc", hi = 60,
        ydummy = 1L),
+  list(nm = "com_poisson", fam = quote(brmsfamily("com_poisson")),
+       eta = c(0.6, 1.4), dp = list(shape = 1.5), kind = "disc", hi = 60,
+       ydummy = 1L),
 
   # the atom families: the cell test runs on the continuous part alone
   # and the atom gets its own binomial check
@@ -441,6 +444,13 @@ sim_specs <- list(
   # the two atoms are the latent beta's mass beyond each stretched end
   list(nm = "xbeta", fam = quote(xbeta()),
        eta = c(-0.4, 0.5), dp = list(phi = 6, kappa = 0.15),
+       kind = "cont", atom0 = TRUE, atom1 = TRUE, ydummy = c(0, 0.5, 1),
+       lo = function(mu, d) 0,
+       hi = function(mu, d) 1 - .Machine$double.eps),
+  # the two atoms are the logistic mass beyond each cutpoint around
+  # qlogis(mu)
+  list(nm = "ordbeta", fam = quote(ordbeta()),
+       eta = c(-0.4, 0.5), dp = list(phi = 6, xi = -1.5, kappa = 3),
        kind = "cont", atom0 = TRUE, atom1 = TRUE, ydummy = c(0, 0.5, 1),
        lo = function(mu, d) 0,
        hi = function(mu, d) 1 - .Machine$double.eps),

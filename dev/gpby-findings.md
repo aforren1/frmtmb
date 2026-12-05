@@ -1,4 +1,405 @@
-# Lane gpby: `gp(x, by = f)` and exact `gp()` prediction at new positions
+# Lane gpby, round of 2026-12-03 (brms 2.24.0)
+
+Branch `wt-r87-gpby`, worktree `frmtmb-wt-gpby`, base 51f65ffe (frmtmb
+0.86.0). Library `wt-gpby-lib`. Arms: "after" = `wt-gpby-lib`,
+`uplib-r87` (brms 2.24.0), `rellib-r25`; "before" = `uplib-r87`,
+`rellib-r25` (frmtmb 0.86.0, brms 2.24.0); "brms223" = `rellib-r25` and
+the user library (frmtmb 0.86.0, brms 2.23.0). Scripts are
+`dev/gpby-r87-*.R` and `.sh`; logs are in `dev/gpby-r87-out/` (local,
+gitignored). Nothing is committed.
+
+STATUS: fix round 1 done; dev/reviews/2026-12-03-gpby-fix.md is the record
+of it (the joint maximum is now a second start beside the base start,
+from the best 3 steps of the joint sweep; 660-fit union grid; warning
+changes; L1 to L5). Where item 2 below differs from it (the start
+replaced by the joint maximum, m = 1, "no fit ended lower", "no warning or
+code changed", the floor), the fix round supersedes it.
+
+## Item 1. brms #1979: gp(by = factor) predictions beside other gp() terms
+
+**Verdict: already matched.** frmtmb never had the defect; brms 2.23.0
+did, and brms 2.24.0 now agrees with frmtmb. No package code changed. A
+gated test pins the parity (it fails on brms 2.23.0).
+
+**What brms changed.** `diff` of `R/predictor.R` between the two trees:
+brms 2.23.0's `predictor_gp()` did `eta[, Igp] <- .predictor_gp(gp[[j]])`
+for each level of a factor `by`, which ASSIGNS the level's field to its
+rows and so drops every gp() term that came before the by-term in the
+loop; brms 2.24.0 writes `eta[, Igp] <- eta[, Igp] + ...`. A by-term
+written first, or alone, was right in brms 2.23.0 too. No brms test was
+added or changed for #1979 (`diff -r` of the two `tests/` trees: the only
+gp() lines are in a new `update()` basis test of `tests.brm.R`). No
+ledger row (`dev/brmsport-*`) or frmtmb parity test held a gp() model
+beside a by-term, so nothing compared against brms 2.23.0's wrong values.
+
+**Why frmtmb was right.** Each sub-GP of `gp(x, by = f)` is its own block
+(`R/gp-by.R`), and `pred_design()` (`R/predict.R`) gives each block its
+own columns of the random design, zero off its level's rows; the blocks
+add through the design product. There is no per-term assignment.
+
+**Measured.** `dev/gpby-r87-pred2.R` (seed 19790, n 90, three levels; log
+`dev/gpby-r87-out/pred2-<arm>.log`). Per model: frmtmb's
+`frm_linpred()`, `fitted()`, `conditional_effects("x:g")`, and brms's
+`posterior_epred()` and `conditional_effects()` of a Fixed_param brmsfit
+whose draws are frmtmb's estimates (`brms_fixed_fit()`,
+`tests/testthat/helper-brms-methods.R`), all against a direct sum of each
+block's own field (Hilbert-space basis rebuilt from the block's
+coefficients; exact field at seen positions, kriging mean at unseen ones
+from a squared exponential kernel written in the script). Each number is
+`max |a - direct| / max |direct|`; at new data the exact form's brms
+value is the mean of 4000 conditional draws, with its largest z-score
+against the kriging mean. Abridged from the two logs by `awk`
+(`dev/gpby-r87-out/pred2-excerpt.txt`), nothing typed:
+
+    [before]
+    ARM before | frmtmb 0.86.0 at .../rellib-r25/frmtmb | brms 2.24.0 at .../uplib-r87/brms
+    == hs_z_by y ~ gp(z, k = 20) + gp(x, by = g, k = 20)
+        in-sample  frm_linpred vs direct rel 2.779e-16
+      in-sample  brms epred (draw 1) vs direct rel 1.985e-16 | draws identical TRUE
+      newdata    brms epred (draw 1) vs direct rel 1.929e-16
+      CE x:g     frm estimate vs direct rel 0.000e+00 | brms estimate vs direct rel 1.146e-16
+    == hs_by_z y ~ gp(x, by = g, k = 20) + gp(z, k = 20)
+        in-sample  frm_linpred vs direct rel 3.176e-16
+      in-sample  brms epred (draw 1) vs direct rel 1.787e-16 | draws identical TRUE
+      newdata    brms epred (draw 1) vs direct rel 1.929e-16
+      CE x:g     frm estimate vs direct rel 1.146e-16 | brms estimate vs direct rel 4.584e-16
+    == hs_x_by y ~ gp(x, k = 20) + gp(x, by = g, k = 20)
+        in-sample  frm_linpred vs direct rel 1.148e-16
+      in-sample  brms epred (draw 1) vs direct rel 1.148e-16 | draws identical TRUE
+      newdata    brms epred (draw 1) vs direct rel 2.274e-16
+      CE x:g     frm estimate vs direct rel 6.076e-17 | brms estimate vs direct rel 1.215e-16
+    == hs_by_x y ~ gp(x, by = g, k = 20) + gp(x, k = 20)
+        in-sample  frm_linpred vs direct rel 2.296e-16
+      in-sample  brms epred (draw 1) vs direct rel 2.296e-16 | draws identical TRUE
+      newdata    brms epred (draw 1) vs direct rel 2.274e-16
+      CE x:g     frm estimate vs direct rel 6.076e-17 | brms estimate vs direct rel 1.215e-16
+    == ex_z_by y ~ gp(z) + gp(x, by = g)
+        in-sample  frm_linpred vs direct rel 1.261e-16
+      in-sample  brms epred (draw 1) vs direct rel 9.059e-12 | draws identical TRUE
+      newdata    brms epred mean over 4000 draws vs direct: max |z| 1.379 | max |diff| / max |direct| 9.324e-03
+      CE x:g     frm estimate vs direct rel 9.706e-17 | brms estimate vs direct rel 5.666e-06
+    == ex_by_z y ~ gp(x, by = g) + gp(z)
+        in-sample  frm_linpred vs direct rel 1.260e-16
+      in-sample  brms epred (draw 1) vs direct rel 8.675e-12 | draws identical TRUE
+      newdata    brms epred mean over 4000 draws vs direct: max |z| 2.51 | max |diff| / max |direct| 1.724e-02
+      CE x:g     frm estimate vs direct rel 2.067e-16 | brms estimate vs direct rel 9.770e-06
+    == ex_x_by y ~ gp(x) + gp(x, by = g)
+        in-sample  frm_linpred vs direct rel 2.048e-16
+      in-sample  brms epred (draw 1) vs direct rel 5.901e-12 | draws identical TRUE
+      newdata    brms epred mean over 4000 draws vs direct: max |z| 1.696 | max |diff| / max |direct| 3.121e-03
+      CE x:g     frm estimate vs direct rel 1.050e-16 | brms estimate vs direct rel 4.373e-06
+    == ex_by_x y ~ gp(x, by = g) + gp(x)
+        in-sample  frm_linpred vs direct rel 2.048e-16
+    [brms223]
+    ARM brms223 | frmtmb 0.86.0 at .../rellib-r25/frmtmb | brms 2.23.0 at .../win-library/4.6/brms
+    == hs_z_by y ~ gp(z, k = 20) + gp(x, by = g, k = 20)
+      in-sample  brms epred (draw 1) vs direct rel 3.196e-01 | draws identical TRUE
+      newdata    brms epred (draw 1) vs direct rel 3.892e-01
+      CE x:g     frm estimate vs direct rel 0.000e+00 | brms estimate vs direct rel 1.450e-01
+    == hs_by_z y ~ gp(x, by = g, k = 20) + gp(z, k = 20)
+      in-sample  brms epred (draw 1) vs direct rel 1.787e-16 | draws identical TRUE
+      newdata    brms epred (draw 1) vs direct rel 1.929e-16
+    == hs_x_by y ~ gp(x, k = 20) + gp(x, by = g, k = 20)
+      in-sample  brms epred (draw 1) vs direct rel 2.042e-09 | draws identical TRUE
+      newdata    brms epred (draw 1) vs direct rel 1.641e-09
+      CE x:g     frm estimate vs direct rel 6.076e-17 | brms estimate vs direct rel 1.490e-09
+    == hs_by_x y ~ gp(x, by = g, k = 20) + gp(x, k = 20)
+      in-sample  brms epred (draw 1) vs direct rel 2.296e-16 | draws identical TRUE
+    == ex_z_by y ~ gp(z) + gp(x, by = g)
+      in-sample  brms epred (draw 1) vs direct rel 4.601e-01 | draws identical TRUE
+      newdata    brms epred mean over 4000 draws vs direct: max |z| 1.96 | max |diff| / max |direct| 5.043e-04
+      CE x:g     frm estimate vs direct rel 9.706e-17 | brms estimate vs direct rel 1.048e+00
+    == ex_by_z y ~ gp(x, by = g) + gp(z)
+      in-sample  brms epred (draw 1) vs direct rel 8.675e-12 | draws identical TRUE
+    == ex_x_by y ~ gp(x) + gp(x, by = g)
+      in-sample  brms epred (draw 1) vs direct rel 1.502e-01 | draws identical TRUE
+      newdata    brms epred mean over 4000 draws vs direct: max |z| 25.4 | max |diff| / max |direct| 3.975e-05
+      CE x:g     frm estimate vs direct rel 1.050e-16 | brms estimate vs direct rel 1.541e-01
+
+(The brms 2.23.0 block drops the frmtmb lines, which are the same
+numbers as in the first block, and the lines that equal brms 2.24.0's.)
+brms 2.23.0's exact new-data path read the kriging mean on `gp(z) +
+gp(x, by = g)` (|z| 1.96) where its in-sample path did not; that path
+of brms 2.23.0 was not studied further.
+
+The exact form uses its own data on a coarse grid of positions: on
+continuous positions (`dev/gpby-r87-pred.R`, `pred1-before.log`) brms
+2.24.0 read 1.8e-3 of the field off, because brms rebuilds the field
+from `zgp` through its own kernel factor and the kernel's condition
+(up to 2e18 here) amplifies the two programs' rounding and nugget; the
+by-term is not involved (the same 1.2e-3 on `gp(x) + gp(x, by = g)`
+either way round). The exact `conditional_effects()` of brms at 5.7e-6
+is the median of its draws at a held `z`.
+
+`y ~ gp(x, by = g) + gp(x)` (exact) could not be compared: the test
+helper cannot start brms at that fit, whose by-level sds are 7e-5 and
+whose plain gp(x) lscale is 3.7e-143 (rstan: "no more scalars to read",
+`dev/gpby-r87-byx.R`, `byx2.log`). The Hilbert-space form of that order
+is compared above.
+
+**Test.** `test-gp-by.R`, "a gp(by = ) term's field adds to the gp()
+terms beside it" (gated, `FRMTMB_BRMS_FIT_TESTS`): frmtmb against brms
+2.24.0 in-sample and at new data on `gp(z, k = 20) + gp(x, by = g, k =
+20)` and `gp(x, k = 20) + gp(x, by = g, k = 20)` (bound `1e-10 *
+max|brms|`), and in-sample on the exact `gp(z) + gp(x, by = g)` (bound
+`1e-6 * max|brms|`, measured 9.1e-12). Seen failing on rellib-r25 with
+brms 2.23.0 (`GPBY_ARM=brms223`, `t-gpby-brms223.log`): all 5 of its
+assertions, 0.894, 0.896, 4.0e-9, 3.2e-9 and 0.810 against their
+bounds. It passes on rellib-r25 with brms 2.24.0 (`t-gpby-before.log`),
+since frmtmb did not change. It needs brms >= 2.24.0 (see Floor).
+
+**Found, not mine.** frmtmb's `conditional_effects()` refuses
+`conditions = NULL` ("must be a named list"), brms's default; filed LOW.
+On the base build the exact `y ~ gp(z) + gp(x, by = g)` and `y ~ gp(x,
+by = g) + gp(z)`, the same model, end at -16.65865 and -16.90076, the
+second with `frmtmb_gp_white` (warned, not silent); see item 2 for the
+lane build.
+
+## Item 2. Backlog: gp(by = g) fits stop silently short
+
+**Verdict: fixed** (the mechanism found; the start now reaches the
+maximum on the item's grid, numbers below).
+
+**Mechanism.** `dev/gpby-r87-short.R` on the item's worst row, class
+`byc` (`bf(y ~ g + gp(x, by = g))`, `wig 80 1`), log
+`dev/gpby-r87-out/short-byc1.log` (base) and `short-byc1-after.log`:
+
+    ROW byc wig 80 1 | lane -95.845431 conv 0 w [] | best -25.096163 | gap -70.7493 | 0.8s
+      lane theta -0.40410  1.38246 -0.73975  0.34921 | betad -0.30651
+      best theta  0.068214 -1.366363  0.075973 -1.339663 | betad -3.9924
+      marginal start value -95.84543126 theta -0.40410  1.38246 -0.73975  0.34921 | alts 0
+      marginal at lane -95.84543126 | at best -25.09616254
+
+The fit ends exactly where the marginal start (`gp_marginal_max()`) put
+it: a local maximum of the gaussian marginal with both levels' length
+scales long (4.0 and 1.4 in x units, sigma 0.74), where the maximum has
+0.25 and 0.26 (sigma 0.018). The descent is not at fault; the start is.
+`gp_marginal_opt()` sweeps one exact block's length scale at a time and
+holds the blocks not yet swept at a quarter of their largest distance.
+The two levels share sigma, so while level a's length scale is swept,
+level b's long field leaves its rows to the noise, the best noise ratio
+is high, and a long length scale wins for level a too; level b is then
+swept against level a's long field, with the same result. Every cell
+descended from has both fields long. The profile start (6390) does not
+reach it: it only runs where another parameter's predictor varies
+(`sigma ~ z`), and from a long-field optimum.
+
+**Fix.** `gp_marginal_joint()` (R/gp-start.R): after the one-at-a-time
+sweep, a sweep that moves every exact block's length scale at once, each
+at `2^-k` of its own largest distance (k 0 to 10, with the same noise
+ratios, sd scales and AR coefficients as the other sweep), and its best
+cell is descended from as well. The cells and descents of the old sweep
+are unchanged, and the best descent is kept, so the start can only be
+the old one or a higher maximum of the marginal. It runs where the
+model has two or more exact gp() blocks, on every route that calls
+`gp_marginal_opt()`: the gaussian marginal start, the working response
+of other families (`gp_start_working()`) and the relinearization at the
+fit's optimum (`gp_mean_relin()`). On the worst row the start now reads
+-25.09616254 and the fit ends there (`short-byc1-after.log`).
+
+**The grid, before and after.** `dev/gpby-r87-scope.R` (the item's data:
+seed 74000 + 31 seed + n, five curves, n 40 and 80, seeds 1 to 4; per
+row the default fit and the best of 10 theta starts per gp() block) on
+both arms at once (`dev/gpby-r87-scope-driver.sh g1 byc,by,twoc,two,byp
+1:4`), summarized by `dev/gpby-r87-scopesum.R`
+(`dev/gpby-r87-out/scope-g1-sum.txt`, pasted). Short = more than 1e-3
+below the best of both arms' fits and references; silent = code 0 and no
+warning. The classes beside the item's two: `twoc` = `bf(y ~ gp(x) +
+gp(x2))`, `two` = the same with `sigma ~ z`, `byp` = `bf(y ~ g + gp(x,
+by = g))`, poisson, log mean `f / 2 + 1`: models the change reaches (two
+or more exact blocks) and a family that takes the working-response route.
+
+    rows before 200 after 200 joined 200
+    SUM by   rows 40 | before short 7 silent 7 worst 40.050 | after short 2 silent 2 worst 7.303 | moved up 5 down 0 | warn/code changed 0 | ref equal 40 of 40 | wall after/before 1.051 (39.5 / 37.6 s)
+      ROW by step 80 2 | before -29.939160 conv 0 [] | after -29.939160 conv 0 [] | best -22.635875
+      ROW by step 80 4 | before -35.297625 conv 0 [] | after -35.297625 conv 0 [] | best -35.136568
+      ROW by two 40 2 | before -16.340890 conv 0 [] | after -13.139743 conv 0 [] | best -13.139743
+      ROW by two 40 3 | before -20.541270 conv 0 [] | after -17.282226 conv 0 [] | best -17.282226
+      ROW by wig 40 3 | before -50.376216 conv 0 [] | after -32.233297 conv 0 [] | best -32.233297
+      ROW by wig 40 4 | before -42.589286 conv 0 [] | after -27.672928 conv 0 [] | best -27.672928
+      ROW by wig 80 4 | before -83.506393 conv 0 [] | after -43.456097 conv 0 [] | best -43.456097
+    SUM byc  rows 40 | before short 14 silent 14 worst 70.749 | after short 1 silent 1 worst 4.092 | moved up 13 down 0 | warn/code changed 0 | ref equal 40 of 40 | wall after/before 1.202 (23.3 / 19.4 s)
+      ROW byc mix 40 2 | before -68.445427 conv 0 [] | after -28.263045 conv 0 [] | best -28.263045
+      ROW byc step 80 4 | before -39.249277 conv 0 [] | after -39.249277 conv 0 [] | best -35.157407
+      ROW byc two 40 2 | before -17.441494 conv 0 [] | after -13.328638 conv 0 [] | best -13.328638
+      ROW byc two 40 3 | before -21.396013 conv 0 [] | after -17.484200 conv 0 [] | best -17.484200
+      ROW byc two 80 1 | before -32.258401 conv 0 [] | after -13.031057 conv 0 [] | best -13.031057
+      ROW byc two 80 2 | before -37.533298 conv 0 [] | after -28.187964 conv 0 [] | best -28.187964
+      ROW byc two 80 3 | before -39.230485 conv 0 [] | after -20.990722 conv 0 [] | best -20.990722
+      ROW byc two 80 4 | before -37.659532 conv 0 [] | after -27.695133 conv 0 [] | best -27.695133
+      ROW byc wig 40 3 | before -50.377650 conv 0 [] | after -32.528426 conv 0 [] | best -32.528426
+      ROW byc wig 40 4 | before -43.303162 conv 0 [] | after -27.691886 conv 0 [] | best -27.691886
+      ROW byc wig 80 1 | before -95.845431 conv 0 [] | after -25.096163 conv 0 [] | best -25.096163
+      ROW byc wig 80 2 | before -90.161946 conv 0 [] | after -41.203038 conv 0 [] | best -41.203038
+      ROW byc wig 80 3 | before -88.589505 conv 0 [] | after -33.820291 conv 0 [] | best -33.820291
+      ROW byc wig 80 4 | before -83.653694 conv 0 [] | after -43.468165 conv 0 [] | best -43.468165
+    SUM byp  rows 40 | before short 4 silent 4 worst 1.098 | after short 4 silent 4 worst 1.098 | moved up 0 down 0 | warn/code changed 0 | ref equal 40 of 40 | wall after/before 1.280 (30.7 / 23.9 s)
+      ROW byp smooth 80 1 | before -171.730126 conv 0 [] | after -171.730126 conv 0 [] | best -170.632591
+      ROW byp step 80 3 | before -159.745028 conv 0 [] | after -159.745028 conv 0 [] | best -159.625419
+      ROW byp two 80 1 | before -171.551258 conv 0 [] | after -171.551258 conv 0 [] | best -171.225961
+      ROW byp wig 40 3 | before -91.717703 conv 0 [] | after -91.717703 conv 0 [] | best -90.911070
+    SUM two  rows 40 | before short 1 silent 0 worst 1.707 | after short 1 silent 0 worst 1.707 | moved up 0 down 0 | warn/code changed 0 | ref equal 40 of 40 | wall after/before 1.058 (156.0 / 147.4 s)
+      ROW two wig 40 3 | before -30.316291 conv 0 [frmtmb_warning] | after -30.316291 conv 0 [frmtmb_warning] | best -28.609648
+    SUM twoc rows 40 | before short 0 silent 0 worst 0.000 | after short 0 silent 0 worst 0.000 | moved up 0 down 0 | warn/code changed 0 | ref equal 40 of 40 | wall after/before 1.122 (42.5 / 37.9 s)
+
+The item's counts reproduce on the base: byc 14 of 40, worst
+70.749; by 7 of 40, worst 40.050. After: byc 1, by 2, all three on the
+`step` curve at n 80, at the same values as before. No row of the 200
+moved down, no warning or code changed, and the control (the reference,
+which a theta start computes without the start scan) is equal on every
+row. The classes `twoc`, `two` and `byp` did not move at all: there is
+no grid on which nothing is short, but on these 120 rows nothing changed
+value. The wall ratios are from two processes run side by side on a
+shared machine; the cost is measured properly below.
+
+**The three rows left.** `dev/gpby-r87-short.R after byc step:80:4`
+(`short-step-after.log`): the start is again a local maximum of the
+marginal (length scales 1.09 and 0.77, sigma 0.25) where the maximum has
+0.27 and 0.21 (sigma 0.025). Descending from the best cell of more
+length-scale steps of the joint sweep (`dev/gpby-r87-jointk.R`,
+`jointk1.log`: m = 1, the build, then 2, 3 and all 11) reaches it on
+`byc step 80 4` only at m = 11, and never on the two `by` rows (`sigma ~
+z`, whose start is the working response's and the relinearization's):
+
+    JOINTK byc step 80 4 | m 1 -39.249277 conv 0 [] 1.90s | m 2 -39.249277 conv 0 [] 0.71s | m 3 -39.249277 conv 0 [] 1.14s | m 11 -35.157407 conv 0 [] 1.29s
+    JOINTK by step 80 2 | m 1 -29.939160 conv 0 [] 2.03s | m 2 -29.939160 conv 0 [] 2.07s | m 3 -29.939160 conv 0 [] 2.11s | m 11 -29.939160 conv 0 [] 3.07s
+    JOINTK by step 80 4 | m 1 -35.297625 conv 0 [] 2.44s | m 2 -35.297625 conv 0 [] 2.27s | m 3 -35.297625 conv 0 [] 2.70s | m 11 -35.297625 conv 0 [] 3.30s
+
+So the step rows are another mechanism, the step curve's short stops that
+the single gp() also has (dev/gp-findings.md), not the shared noise. I
+kept m = 1 and filed them with the 4 poisson rows (backlog, "From lane
+gpby"). No warning was built: I found no condition that tells these
+stops from a maximum without the descents that find the maximum.
+
+**Test.** `test-gp-by.R`, "the levels of gp(x, by = f) find their length
+scales together": the row `wig 80 1`, frmtmb's maximum against the
+closed-form gaussian marginal of the test file's own reference
+(`gpby_ref_cov()`, frmtmb's nugget), descended by `optim()` from short
+length scales and from the fit's own point; bound `1e-6 * |reference|`.
+Seen failing on rellib-r25 (brms 2.24.0), the final file, rerun in fix
+round 1 (`fix1-l3-before.log`; the earlier `t-gpby-before.log` was of a
+version that read `op$value`): "Actual
+comparison: 69.28491 >= 0.00003". On `y * (1 + 2e-15 k)`, k 0 to 20
+(`dev/gpby-r87-ulp.R`, `ulp-<arm>.log`): `ULPSUM after pass 21 of 21`
+(gap 2.9e-13 to 3.3e-13, the identity of the closed form at the fit's
+point), `ULPSUM before pass 0 of 21` (gap 6.928e+01 on every k).
+
+**Cost.** `dev/gpby-r87-cost-joint.R byc,by,twoc,byp 1:2` (one process;
+per row the build and gp_marginal_joint() mocked to return no cell, each
+twice in rotated order, the faster kept; `costj.log`, summed by `awk`
+into `costj-sum.txt`):
+
+    COSTJCLASS by lane 21.24 off 21.67 ratio 0.980 | ll lane>off 1 lane<off 0
+    COSTJCLASS byc lane 11.13 off 8.39 ratio 1.327 | ll lane>off 6 lane<off 0
+    COSTJCLASS byp lane 21.50 off 17.38 ratio 1.237 | ll lane>off 0 lane<off 0
+    COSTJCLASS twoc lane 20.00 off 18.34 ratio 1.091 | ll lane>off 0 lane<off 0
+    COSTJSUM by 40 lane 5.32 off 4.96 ratio 1.073
+    COSTJSUM by 80 lane 15.92 off 16.71 ratio 0.953
+    COSTJSUM byc 40 lane 2.98 off 2.28 ratio 1.307
+    COSTJSUM byc 80 lane 8.15 off 6.11 ratio 1.334
+    COSTJSUM byp 40 lane 5.49 off 4.56 ratio 1.204
+    COSTJSUM byp 80 lane 16.01 off 12.82 ratio 1.249
+    COSTJSUM twoc 40 lane 5.17 off 4.28 ratio 1.208
+    COSTJSUM twoc 80 lane 14.83 off 14.06 ratio 1.055
+
+So 1.0 to 1.3, stated in NEWS and `?frmtmb-gp`. On the rows the fix does
+not move, both arms read the same logLik in one process, so the mock is
+the base's start.
+
+## Item 3. Backlog: the cost of the gp() profile start off the gaussian
+
+**Verdict: measured, not changed** (the item is "if time"; the one cut
+the measurements support is small, and checking it needs the 150-row
+gsigma grid, the `sigma ~ s(z)` grid and the Gamma grid again).
+
+`dev/gpby-r87-cost3.R gamma 1:4 "c(40, 80)"` (the review's
+`gp-rv-cost3.R` with this lane's libraries, lane build; arms real, an
+instrumented copy, early, and the start mocked off, interleaved in one
+process; `cost3-gamma.log`), summed by `dev/gpby-r87-cost3sum.R`
+(`cost3-gamma-sum.txt`, pasted):
+
+    GAMMASUM n 40 rows 20 | wall real 21.30 off 7.66 ratio 2.781 | prof 12.67 (0.595 of real) | ladders 22 steps 177 evals 2191: first steps 898, later 1293, down past 6th 211 | rows moved 2 (real above off by 1e-3)
+    GAMMASUM n 80 rows 20 | wall real 95.55 off 25.85 ratio 3.696 | prof 68.97 (0.722 of real) | ladders 21 steps 193 evals 2437: first steps 968, later 1469, down past 6th 323 | rows moved 1 (real above off by 1e-3)
+    GAMMASUM n all rows 40 | wall real 116.85 off 33.51 ratio 3.487 | prof 81.64 (0.699 of real) | ladders 43 steps 370 evals 4628: first steps 1866, later 2762, down past 6th 534 | rows moved 3 (real above off by 1e-3)
+      MOVED two 40 2 | real 13.341088 off 9.462002 | ladders 2 steps 12 evals 159
+      MOVED two 40 3 | real 3.677070 off 0.895223 | ladders 2 steps 12 evals 188
+      MOVED two 80 3 | real 38.042365 off 18.813550 | ladders 2 steps 13 evals 178
+    lane short of off: 0
+
+What this says:
+
+- The ratio reproduces the item's (2.78 and 3.70 here against 3.06 and
+  4.03 on 0.85.0), and 0.70 of the wall is inside gp_profile_relin():
+  the ladder, not the descents after it, is the cost.
+- Each ladder is 2 steps up and up to 8 or 9 down (the room down to half
+  the median gap), and a fit the ladder moves runs a second ladder from
+  its new optimum. Every evaluation is a Laplace objective with its
+  inner solve.
+- The three rows the start fixes found their higher point at steps d4,
+  d5 and d4 (at evaluations 4, 7 and 1 of the step; step logs in
+  `cost3-gamma.log`). Down steps past the 6th hold 534 of 4628
+  evaluations (0.115): a cap of 6 down steps would cut about a tenth of
+  the ladder, the ratio from 3.49 to about 3.2. On the gsigma grid the
+  higher maxima sat up to 1/8 below the fit's length scale
+  (dev/gp-findings.md, 6390), which 6 steps of 1.5 (1/11.4) still reach;
+  that is what to check on all three grids before such a cap. The first
+  steps (1866 evaluations) cannot be cut soundly (dev/gp-findings.md,
+  short check: the `sigma ~ s(z)` row).
+- A lower cap than 5 iterations on the later steps is not safe on this
+  evidence: one fixed row read above the fit at its 7th evaluation.
+
+Left open in the backlog with a pointer to these numbers; no change.
+
+## Final runs (dev/gpby-r87-final.sh, 15:28 to 19:57)
+
+Log `dev/gpby-r87-out/final-driver.log`; every per-file and session log
+shows `wt-gpby-lib` frmtmb and brms 2.24.0 from `uplib-r87` (564 of 564
+files; 6 of 6 sessions).
+
+- Suites, one file per process, `NOT_CRAN=true` (`suite.log`, `SUITE
+  ran 564 of 564`), summed per package by `awk`:
+
+      PKG frmtmb pass 28496 fail 6 err 0 skip 244 warn 0
+      PKG frmtmb.coupling pass 551 fail 0 err 0 skip 5 warn 0
+      PKG frmtmb.eam pass 1855 fail 0 err 0 skip 5 warn 0
+      PKG frmtmb.latent pass 700 fail 0 err 0 skip 2 warn 0
+      PKG frmtmb.learn pass 474 fail 0 err 0 skip 13 warn 0
+      PKG frmtmb.ode pass 549 fail 0 err 0 skip 1 warn 0
+      PKG frmtmb.sample pass 4285 fail 1 err 0 skip 18 warn 0
+      PKG frmtmb.spatial pass 551 fail 0 err 0 skip 6 warn 0
+      PKG frmtmb.survival pass 569 fail 6 err 0 skip 0 warn 0
+
+  All 13 failures are the ones lane-env-r087.md lists for brms 2.24.0
+  and mice 3.20.0, each with another owner: test-brms-likelihood.R row
+  22c (2, ordinal), test-guardrail1.R:170 (1, ordbeta),
+  test-pooled-anova.R:57, :59, :68 (3, misc), test-draws-spellings.R
+  (1, ppout), test-cox-bhaz.R (6, cox). frmtmb.sample's
+  test-gp-by-draws.R: pass 20.
+- Core's 17 `test-*gp*.R` with `FRMTMB_BRMS_FIT_TESTS=true` (`gated.log`,
+  `GATED ran 17 of 17`): 0 fail, 0 error, 0 skip, 0 warn.
+- OpenBLAS with LAPACK, 0.3.26 and 0.3.32, both the same:
+  test-gp-by.R 72 pass, 3 skip (the gated blocks); test-gp-start.R 251;
+  test-gp-profile.R 18; test-gp-ar-start.R 49; 0 fail, 0 warn.
+- Sessions (`sessions.log`, `SESSIONS ran 6 of 6`): core forward,
+  reverse and preload fail 6 (the core failures above), frmtmb.sample
+  fail 1 (test-draws-spellings.R), warn 0; 0 LEAK lines without a
+  `[with load of ...]` or `[extension session state]` tag.
+- R CMD check --as-cran of core (`dev/gpby-r87-check/check.log`): Status:
+  1 ERROR, 1 NOTE. The ERROR is the tests: `[ FAIL 4 | WARN 0 | SKIP 636
+  | PASS 22289 ]`, the 4 failures test-guardrail1.R:170 (ordbeta) and
+  test-pooled-anova.R:57, :59, :68 (misc). The NOTE is "Skipping
+  checking math rendering: package 'V8' unavailable".
+
+## Floor and bump
+
+- brms floor: the new gated test "a gp(by = ) term's field adds to the
+  gp() terms beside it" needs brms >= 2.24.0 (it fails on 2.23.0 by
+  design). DESCRIPTION does not have that floor: Suggests lists `brms` with
+  no version (DESCRIPTION:44). The consolidation adds `brms (>= 2.24.0)`;
+  the lane does not edit DESCRIPTION.
+- Bump: minor (fitted values change on a class of models; no new API).
+
+# Lane gpby (round of 0.68.0): `gp(x, by = f)` and exact `gp()` prediction at new positions
 
 Branch `wt-gpby`, worktree `frmtmb-wt-gpby`, base 9e902909 (frmtmb
 0.67.0). Library `wt-gpby-lib`; the "before" arm is `rellib-r5`. Nothing

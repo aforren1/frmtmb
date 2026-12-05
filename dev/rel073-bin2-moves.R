@@ -29,9 +29,9 @@ function(X, kind) {
     m <- function(k) paste0("brmsfit-methods:", k)
     # lane loodraws: brms's loo_*() functions on draws. 13 of the 17
     # rows hold
-    X <- drop(X, m(c(487, 490, 497, 511, 512, 519, 522, 533, 547, 548,
-                     555, 562, 563)), S)
-    for (k in c(508, 544)) {
+    X <- drop(X, m(c(493, 496, 503, 517, 518, 525, 528, 539, 553, 554,
+                     561, 568, 569)), S)
+    for (k in c(514, 550)) {
       X <- set(X, m(k), S, "divergence", "policy", paste(
         "the loo_*() functions refuse newdata by name, as loo() does: a",
         "leave-one-out weight is the observation's own column of",
@@ -39,11 +39,11 @@ function(X, kind) {
         "brms computes the weights on the new rows' own response (this row",
         "with allow_new_levels = TRUE). Lane loodraws's decision 1"))
     }
-    X <- set(X, m(526), S, "divergence", "policy", paste(
+    X <- set(X, m(532), S, "divergence", "policy", paste(
       "loo_linpred(scale = ) is refused by name: brms 2.23.0 reads it",
       "nowhere, and its result is the default's, on a logit link too",
       "(lane loodraws, decision 3; its review re-ran brms)"))
-    X <- set(X, m(523), S, "divergence", "inherited", paste(
+    X <- set(X, m(529), S, "divergence", "inherited", paste(
       "loo_linpred() of an ordinal fit with a cs() term returns one",
       "matrix where brms returns one layer per threshold (dim(llp)[3] is",
       "3 in brms, NA here): posterior_linpred() of draws has no cs()",
@@ -53,7 +53,7 @@ function(X, kind) {
     # loodraws, and a frmtmb_draws has no $data, so the row's
     # newdata = fit6$data is NULL and the call is loo(fit6): it holds
     # hollowly (the review of lane loodraws, "Row 469 is hollow")
-    X <- set(X, m(469), S, "divergence", "hollow", paste(
+    X <- set(X, m(475), S, "divergence", "hollow", paste(
       "policy (newdata): holds hollowly. A frmtmb_draws has no $data",
       "(names stanfit, draws, fit), so fit6$data is NULL and the call is",
       "loo(fit6), which since 0.73.0 accepts brms's default newdata =",
@@ -62,14 +62,14 @@ function(X, kind) {
       "computes the elpd on newdata"))
     # on the fit (the restatement, not counted): core now has the
     # generics and refuses by name, so the reason's "absent" is stale
-    for (k in c(487, 490, 497, 508, 511, 512, 519, 522, 523, 526, 533,
-                544, 547, 548, 555, 562, 563)) {
+    for (k in c(493, 496, 503, 514, 517, 518, 525, 528, 529, 532, 539,
+                550, 553, 554, 561, 568, 569)) {
       X <- set(X, m(k), F, "divergence", "no-draws", paste(
         "a leave-one-out quantity over posterior draws, which a",
         "maximum-likelihood fit has none of: since 0.73.0 frmtmb's own",
         "generic refuses it on a fit by name and names frm_sample()"))
     }
-    for (k in 478:480) {
+    for (k in 484:486) {
       X <- set(X, m(k), F, "divergence", "no-draws", paste(
         "loo_subsample() approximates loo() over posterior draws, which a",
         "maximum-likelihood fit has none of: since 0.73.0 frmtmb's own",
@@ -79,13 +79,13 @@ function(X, kind) {
     # lane nb2dm: dirichlet_multinomial() is a frmtmb family, and both
     # of its rows hold (log_lik:510's value check holds against brms's
     # log_lik_dirichlet_multinomial(), 2.13e-14 on 400 values)
-    X <- drop(X, c("log_lik:510", "posterior_predict:355"))
+    X <- drop(X, c("log_lik:510", "posterior_predict:375"))
     # lane cdfs: the 15 p-function rows of families that gained a CDF,
     # and the censored von_mises row, hold, each with a value check
     # against brms's own function
     X <- drop(X, c(paste0("distributions:",
-                          c(6, 52, 64, 83, 125, 150, 164, 169, 174, 179,
-                            185, 195, 200, 205, 210)),
+                          c(6, 53, 74, 93, 150, 175, 190, 197, 204, 211,
+                            219, 231, 241, 250, 259)),
                    "log_lik:392"))
   }
   X

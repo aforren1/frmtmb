@@ -6,9 +6,11 @@
 # dev/brmsport-bin2/ and not in the package's test directory: it is
 # copied with that package's helper-*.R files into a scratch directory,
 # dev/brmsport-bin2-run/<package>/, and run there, so the harness is
-# the package's own and exists in one copy.
-lib <- Sys.getenv("FRMTMB_PORT_LIB", "C:/Users/adf44/source/r/rellib-r17")
-.libPaths(c(lib, "C:/Users/adf44/AppData/Local/R/win-library/4.6"))
+# the package's own and exists in one copy. FRMTMB_PORT_LIB is one
+# library or several separated by ";" (dev/brmsport-suite.R).
+source("dev/brmsport-suite.R")
+lib <- brms_suite_set_libs()
+brms_suite_header()
 mk <- "C:/Users/adf44/Documents/.R/Makevars.win"
 if (!nzchar(Sys.getenv("R_MAKEVARS_USER")) && file.exists(mk)) {
   Sys.setenv(R_MAKEVARS_USER = mk)

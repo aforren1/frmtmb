@@ -79,9 +79,7 @@ jobs:
       # so that R CMD INSTALL below has everything it needs.
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          # brms pinned 2026-12-02: 2.24.0 changed posterior_predict()'s
-          # arguments and the Cox bhaz() knots; unpin in the 2.24 parity round.
-          extra-packages: any::rcmdcheck, brms@2.23.0
+          extra-packages: any::rcmdcheck
           needs: check
       - name: Install the core package from this checkout
         run: R CMD INSTALL --no-multiarch --with-keep.source .

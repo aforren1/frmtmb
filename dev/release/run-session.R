@@ -41,9 +41,10 @@
 local({
 # The same libraries as run-tests.R: FRMTMB_RELLIB ahead of the release
 # library, for a lane's build. Change LIB in both files at a release.
-LIB <- "C:/Users/adf44/source/r/rellib-r25"
+LIB <- "C:/Users/adf44/source/r/rellib-r26"
 .libPaths(c(if (nzchar(Sys.getenv("FRMTMB_RELLIB"))) {
-  Sys.getenv("FRMTMB_RELLIB")
+  # several libraries separated by ";", as in run-tests.R
+  strsplit(Sys.getenv("FRMTMB_RELLIB"), ";", fixed = TRUE)[[1L]]
 }, LIB, "C:/Users/adf44/AppData/Local/R/win-library/4.6"))
 
 mk <- "C:/Users/adf44/Documents/.R/Makevars.win"
@@ -82,6 +83,12 @@ if (length(miss)) {
 for (q in pkgs) {
   cat("lib: ", q, " ", as.character(utils::packageVersion(q)), " ",
       dirname(find.package(q)), "\n", sep = "")
+}
+# as in run-tests.R: the upstream versions the parity tests read
+for (q in c("brms", "mice")) {
+  cat("upstream: ", q, " ", if (nzchar(system.file(package = q))) {
+    paste(utils::packageVersion(q), dirname(find.package(q)))
+  } else "absent", "\n", sep = "")
 }
 
 suppressMessages(library(testthat))

@@ -81,7 +81,10 @@ for (b in blocks) {
   }
 }
 led <- do.call(rbind, exp_rows)
-stopifnot(nrow(led) == 494L, !anyDuplicated(led$id))
+# the release's totals, from the classification (494 and 823 in 2.23.0)
+n_bin1 <- brms_suite_n("1")
+n_bins12 <- brms_suite_n(c("1", "2T", "2P"))
+stopifnot(nrow(led) == n_bin1, !anyDuplicated(led$id))
 
 pkgs_of <- function(tier) switch(tier, core = "frmtmb",
                                  sample = "frmtmb.sample",
@@ -217,9 +220,11 @@ for (a in seq_len(nrow(ctab))) for (b in seq_len(ncol(ctab))) {
 }
 np <- sum(ledger$outcome == "pass")
 lines <- c(lines, "",
-           sprintf("Bin 1 passes: %d of 494 (%.1f%%).", np, 100 * np / 494),
-           sprintf("Against bins 1 and 2: %d of 823 (%.1f%%); bin 2 was not ported.",
-                   np, 100 * np / 823),
+           sprintf("Bin 1 passes: %d of %d (%.1f%%).", np, n_bin1,
+                   100 * np / n_bin1),
+           sprintf(paste("Against bins 1 and 2: %d of %d (%.1f%%); bin 2",
+                         "was not ported."),
+                   np, n_bins12, 100 * np / n_bins12),
            # GENERATED from the messages, not typed: the rule list used
            # to be a sentence, and it went stale the day the fit-data
            # class reached zero and no run was withheld for a partial

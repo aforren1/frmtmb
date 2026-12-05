@@ -8,6 +8,7 @@
 \method{bayes_R2}{frmtmb_draws}(
   object,
   resp = NULL,
+  method = NULL,
   summary = TRUE,
   robust = FALSE,
   probs = c(0.025, 0.975),
@@ -23,6 +24,9 @@
 \item{resp}{For a multivariate model, which responses, in brms's
 spelling (\code{ya} for a column \code{y_a}). \code{NULL}, the default, is every
 response, one \verb{R2<resp>} column each, as in brms.}
+
+\item{method}{\code{"model"}, \code{"residual"} or \code{NULL}, the residual
+variance described above, in brms's third position.}
 
 \item{summary}{If \code{TRUE} (the default, as in brms), summarize the
 draws into estimate, error and quantiles; if \code{FALSE}, return the
@@ -41,7 +45,8 @@ error naming it, rather than silently changing nothing.}
 
 \item{newdata, re_formula}{brms's arguments, which brms hands to
 \code{posterior_epred()}: with \code{newdata} the R-squared is of its rows,
-against its own response column, which it must carry, and
+against its own response column, which it must carry under
+\code{method = "residual"}, and
 \code{re_formula} chooses the group-level terms of the prediction, as
 in \code{\link[=posterior_epred]{posterior_epred()}}.}
 }
@@ -51,16 +56,32 @@ A one-row summary matrix, or the matrix of draws when
 }
 \description{
 The proportion of the outcome's variance the model explains, computed
-per draw and returned as a posterior distribution. This is the
-residual-based estimator of Gelman, Goodrich, Gabry and Vehtari
-(2019), \emph{R-squared for Bayesian regression models}, The American
-Statistician 73(3), which brms implements as
-\code{var(ypred_s) / (var(ypred_s) + var(y - ypred_s))} for each draw \code{s},
-with both variances taken over the observations. frmtmb computes the
-same expression on \code{\link[=posterior_epred]{posterior_epred()}} draws, so the two agree up to
-Monte Carlo error on the same model.
+per draw and returned as a posterior distribution, after Gelman,
+Goodrich, Gabry and Vehtari (2019), \emph{R-squared for Bayesian
+regression models}, The American Statistician 73(3). For each draw
+\code{s} it is \code{var(ypred_s) / (var(ypred_s) + var_res_s)}, with
+\code{ypred_s} the \code{\link[=posterior_epred]{posterior_epred()}} draw and its variance taken over
+the observations. The residual variance \code{var_res_s} is brms 2.24.0's:
 }
 \details{
+\itemize{
+\item \code{method = "model"}: the variance the model gives. For a gaussian
+response it is the square of the mean of the draw's \code{sigma} over the
+observations (an approximation when \code{sigma} varies by row, Tjur
+2009); for a bernoulli response it is Tjur's pseudo-variance, the
+mean of \code{ypred_s (1 - ypred_s)}. Only these two families have it,
+as in brms.
+\item \code{method = "residual"}: \code{var(y - ypred_s)} over the observations,
+which is the only form brms 2.23.0 had.
+\item \code{method = NULL} (the default): \code{"model"} for gaussian and
+bernoulli, and \code{"residual"} for any other family with brms's
+warning that it falls back.
+}
+
+frmtmb computes the same expressions on its own draws, so the two
+agree up to Monte Carlo error on the same model, and exactly at the
+same draws.
+
 Because the denominator is a per-draw variance rather than a fixed
 total sum of squares, the value is bounded in \verb{(0, 1)} by
 construction and does not have the classical R-squared's habit of

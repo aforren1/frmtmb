@@ -225,21 +225,34 @@ gev_off_case <- local({
 
 test_that("log_lik() of draws is -Inf off the GEV support, with newdata too", {
   cs <- gev_off_case()
-  ll <- log_lik(cs$moved)
+  # brms 2.24.0's warning on an infinite cell (#1899), once per call
+  inf_w <- "Infinite values were found in the log-likelihood"
+  n_w <- 0L
+  ll <- withCallingHandlers(log_lik(cs$moved),
+                            frmtmb_loglik_infinite = function(w) {
+                              n_w <<- n_w + 1L
+                              invokeRestart("muffleWarning")
+                            })
+  expect_identical(n_w, 1L)
   expect_false(anyNA(cs$k))
   expect_true(all(ll[cs$k, cs$i] == -Inf))
-  # the other draws are the sampled ones, and finite everywhere
+  # the other draws are the sampled ones, and finite everywhere, and
+  # there is nothing to warn about
   expect_true(all(is.finite(ll[-cs$k, ])))
-  expect_identical(ll[-cs$k, ], log_lik(cs$ds)[-cs$k, ])
+  expect_no_warning(ll0 <- log_lik(cs$ds))
+  expect_identical(ll[-cs$k, ], ll0[-cs$k, ])
   # brms's newdata = fit$data and the data fitted reach the same reader
-  expect_identical(log_lik(cs$moved, newdata = cs$moved$data), ll)
-  expect_identical(log_lik(cs$moved, newdata = cs$d), ll)
+  expect_identical(allow_warnings(log_lik(cs$moved, newdata = cs$moved$data),
+                                  inf_w, require = inf_w), ll)
+  expect_identical(allow_warnings(log_lik(cs$moved, newdata = cs$d),
+                                  inf_w, require = inf_w), ll)
 })
 
 test_that("loo(), waic() and psis() stop on a log_lik() cell that is -Inf", {
   cs <- gev_off_case()
   skip_if_not_installed("loo")
-  ll <- log_lik(cs$moved)
+  inf_w <- "Infinite values were found in the log-likelihood"
+  ll <- allow_warnings(log_lik(cs$moved), inf_w, require = inf_w)
   ncol_bad <- sum(colSums(!is.finite(ll)) > 0L)
   counts <- sprintf("in %d cells, at %d of %d observations and 3 of %d draws",
                     sum(!is.finite(ll)), ncol_bad, ncol(ll), nrow(ll))

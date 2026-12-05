@@ -271,6 +271,99 @@ cdf_edges <- function(lp, below, above = NULL) {
 #' @noRd
 cdf_rows <- function(v, n) if (length(v) == n) v else v + numeric(n)
 
+#' Both log tails of `F = exp(-exp(-w))`: `lF = -exp(-w)` and
+#' `lS = log(1 - exp(-exp(-w)))`, each exact where it is the small tail.
+#' The Frechet and the GEV are this in their own `w`; the exponential,
+#' the Weibull and the discrete Weibull, whose survivor is
+#' `exp(-exp(v))`, are it at `w = -v` with the two tails swapped
+#' (`swap_tails()`).
+#'
+#' Through frmtmb 0.86.0 these five families had no `cdf_log`: a window
+#' was `log(F(hi) - F(lo))` on the probability scale, `-Inf` once both
+#' edges were past `F = 1 - 1e-16` or below `F = 1e-16` for the three
+#' whose `F` was `1 - exp(.)`, with a `NaN` gradient
+#' (dev/trunc-findings.md, item 1).
+#'
+#' On the tape `exp(-w)` is held at `exp(700)` and the log survivor is
+#' continued with slope -1 past `w = 600` (`exp_neg_capped()`,
+#' `log_surv_exp_neg_ad()`); a reader on doubles gets the exact value
+#' (`exact_support()`).
+#'
+#' @noRd
+gumbel_tails_log <- function(w) {
+  if (!inherits(w, "advector") && exact_support()) {
+    return(list(lF = -exp(-w), lS = log_surv_exp_neg(w)))
+  }
+  list(lF = -exp_neg_capped(w), lS = log_surv_exp_neg_ad(w))
+}
+
+#' A pair with its two tails exchanged: the pair of `-Y` read at `-q`.
+#'
+#' @noRd
+swap_tails <- function(p) list(lF = p[["lS"]], lS = p[["lF"]])
+
+#' A pair `f(q)` for a support that starts at 0: a `q` (data) at or below
+#' the edge (`below`) is read at `q = 1` and set to `F = 0`, `S = 1`
+#' (`cdf_edges()`), so that `log(q)` is never taken there and a
+#' `trunc(lb = )` at or below 0 is no truncation. A `q` on the tape
+#' cannot be compared and is read as it is.
+#'
+#' @noRd
+positive_pair <- function(q, f, below = q <= 0) {
+  if (inherits(q, "advector")) return(f(q))
+  lp <- f(ifelse(below, 1, q))
+  n <- max(length(q), length(lp[["lF"]]), length(lp[["lS"]]))
+  cdf_edges(list(lF = cdf_rows(lp[["lF"]], n), lS = cdf_rows(lp[["lS"]], n)),
+            rep_len(below, n))
+}
+
+#' The exponential's and the Weibull's pair, `S = exp(-(q / scale)^k)`,
+#' with the log scale `lsc`.
+#'
+#' @noRd
+weibull_cdf_log <- function(q, lsc, k) {
+  positive_pair(q, function(qq) {
+    swap_tails(gumbel_tails_log(-k * (log(qq) - lsc)))
+  })
+}
+
+#' A mixture's pair from its components' pairs, `lp` the log weights:
+#' `lF = log sum_k pi_k F_k` and the same for `lS`, as log-sums.
+#'
+#' A component's tail is `-Inf` beyond its support, and `logspace_add()`
+#' of two `-Inf` is `NaN` on the tape. So on the tape the sum starts from
+#' -1e300, which a finite term replaces exactly (its exponential is 0)
+#' and which stands for `-Inf` where every term is: a window then reads
+#' it as zero mass to the bit. On doubles the sum is Stan's
+#' `log_sum_exp()`, which is `-Inf` there.
+#'
+#' @noRd
+mixture_cdf_log <- function(pairs, lp) {
+  vals <- lp
+  for (p in pairs) vals <- c(vals, list(p[["lF"]], p[["lS"]]))
+  advs <- Filter(function(v) inherits(v, "advector"), vals)
+  if (!length(advs)) {
+    lF <- -Inf
+    lS <- -Inf
+    for (k in seq_along(pairs)) {
+      lF <- stan_log_sum_exp(lF, lp[[k]] + pairs[[k]][["lF"]])
+      lS <- stan_log_sum_exp(lS, lp[[k]] + pairs[[k]][["lS"]])
+    }
+    return(list(lF = lF, lS = lS))
+  }
+  # a constant zero on the tape, one per row: 0 * x is folded to the
+  # constant whatever x holds, and it makes every term an advector of
+  # the same length, as logspace_add() needs
+  z <- 0 * advs[[1L]][1L] + numeric(max(lengths(vals)))
+  lF <- z - 1e300
+  lS <- z - 1e300
+  for (k in seq_along(pairs)) {
+    lF <- RTMB::logspace_add(lF, lp[[k]] + pairs[[k]][["lF"]] + z)
+    lS <- RTMB::logspace_add(lS, lp[[k]] + pairs[[k]][["lS"]] + z)
+  }
+  list(lF = lF, lS = lS)
+}
+
 #' Student-t log CDF and log survivor at the standardized `z`.
 #'
 #' The tail beyond `|z|` is `I_x(nu / 2, 1 / 2) / 2` with
@@ -1112,43 +1205,95 @@ inverse_gaussian_cdf_edges <- function(q, mu, shape) {
 }
 
 #' COM-Poisson log CDF and log survivor at a count `q` (data), in
-#' frmtmb's mean parameterization, by summing the mass function
-#' (`discrete_sum_cdf_log()`). The mass at 0 and the log rate come from
-#' `RTMB::dcompois2()` at 0 and 1, the rest from the recursion
-#' `log f(j) = log f(0) + j log(lambda) - nu log(j!)`, so the
-#' normalizing constant is formed twice per row rather than once per
-#' support point.
+#' brms's mode parameterization (`nu` is brms's `shape`), by summing the
+#' mass function (`compois_cdf_sum()`). The mass at 0 comes from
+#' `RTMB::dcompois()`, the rest from the recursion
+#' `log f(j) = log f(0) + j log(lambda) - nu log(j!)` with
+#' `log(lambda) = nu log(mu)`, so the normalizing constant is formed
+#' once per row rather than once per support point.
 #'
-#' The support has no top. brms's `com_poisson_lccdf()` is the
-#' complement of the CDF, which is `-Inf` once the CDF rounds to one;
-#' with the floor of `log1m_exp_ad()` it was `-690.8` with a zero
-#' gradient (`-31.29` at `q = 10`, `mu = 0.1`, `nu = 0.3`). So where
-#' the complement is below about `1e-3` the survivor is the upper sum
-#' itself: `K` terms past `q`, a window whose length is data, then the
-#' rest as a geometric series at the ratio `lambda / (j + 1)^nu` of the
-#' last term, which bounds it from above because that ratio falls with
-#' `j`.
+#' @noRd
+com_poisson_cdf_log <- function(q, mu, nu, K = 100L) {
+  n <- max(length(q), length(mu), length(nu))
+  mu <- cdf_rows(mu, n)
+  nu <- cdf_rows(nu, n)
+  compois_cdf_sum(rep_len(q, n), RTMB::dcompois(numeric(n), mu, nu,
+                                                log = TRUE),
+                  nu * log(mu), nu, K)
+}
+
+#' `com_poisson_cdf_log()` for compois(), the mean parameterization of
+#' `RTMB::dcompois2()`: the mass at 0 and at 1 from `dcompois2()`, whose
+#' difference is the log rate that puts the mean at `mu`.
 #'
 #' @noRd
 compois_cdf_log <- function(q, mu, nu, K = 100L) {
   n <- max(length(q), length(mu), length(nu))
-  q <- rep_len(q, n)
   mu <- cdf_rows(mu, n)
   nu <- cdf_rows(nu, n)
   lp0 <- RTMB::dcompois2(numeric(n), mu, nu, log = TRUE)
   llam <- RTMB::dcompois2(rep(1, n), mu, nu, log = TRUE) - lp0
+  compois_cdf_sum(rep_len(q, n), lp0, llam, nu, K)
+}
+
+#' The log CDF and log survivor of a COM-Poisson at `q` (data, one per
+#' row) from its log mass at 0, `lp0`, and its log rate `llam`.
+#'
+#' The support has no top, so neither tail is a complement where it is
+#' the small one:
+#'
+#' - Below the median, `log F` is the sum of the masses `0..q`
+#'   (`discrete_sum_cdf_log()`) and `log S` its complement, which keeps
+#'   the digits of a small `F` (`log S` near `-F`). A window in the lower
+#'   tail reads them, under the large-tail and the small-tail rule of
+#'   `log_window_two()` alike.
+#' - Above the median, `log S` is the upper sum: a window of terms past
+#'   `q` and the rest as a geometric series at the ratio
+#'   `lambda / (j + 1)^nu` of the term after the window, which bounds it
+#'   from above because that ratio falls with `j`. `log F` is its
+#'   complement, so a small `S` keeps its digits there.
+#'
+#' Where the window's remainder bound is below `1e-14` of the summed
+#' mass, both tails are the sums' shares of their total, from which the
+#' normalizing constant of `RTMB::dcompois()` and `dcompois2()` cancels.
+#' That constant is a Laplace approximation where the mode passes 100
+#' and the mode times `nu` passes 200, up to `2e-6` off on the log scale,
+#' and a complement magnifies its error by `F / S`: `7e-4` in `log S` at
+#' `mu = 100`, `nu = 3`, `S = 1.3e-3`, mode form
+#' (`dev/compois-findings.md`). Where the bound is not that small, the
+#' upper sum is used below `S = 1e-3`, as brms 2.24.0 sums the smaller
+#' tail, and the complement above it.
+#'
+#' The window is `K` terms, or `40 sqrt(max(q))` up to 4000 when that is
+#' more: about 6 standard deviations of the distribution for a dispersion
+#' down to 0.02, which is what a survivor of `1e-3` needs past `q`. Its
+#' length is data, so each window term is one `logspace_add()` per row on
+#' the tape (`dev/compois-findings.md`, fix round 1, for the cost).
+#'
+#' @noRd
+compois_cdf_sum <- function(q, lp0, llam, nu, K) {
+  # rows below the support are set at the end: the blend below would
+  # read their log F of -Inf, and a zero weight times -Inf is NaN
+  below <- q < 0
+  qc <- pmax(q, 0)
+  K <- as.integer(max(K, min(4000, ceiling(40 * sqrt(max(qc, 1))))))
   lpmf <- function(j) lp0 + j * llam - nu * lgamma(j + 1)
-  lp <- discrete_sum_cdf_log(q, lpmf, top = NULL)
-  qc <- pmax(q, -1)
+  lp <- discrete_sum_cdf_log(qc, lpmf, top = NULL)
   up <- lpmf(qc + 1)
   for (k in seq.int(2L, K)) up <- RTMB::logspace_add(up, lpmf(qc + k))
   lr <- ad_min(llam - nu * log(qc + K + 1), -0.01)
-  ldir <- RTMB::logspace_add(up, lpmf(qc + K) + lr - log1m_exp_ad(lr))
+  lrem <- lpmf(qc + K) + lr - log1m_exp_ad(lr)
+  ldir <- RTMB::logspace_add(up, lrem)
+  tot <- RTMB::logspace_add(lp[["lF"]], ldir)
+  # v: the window holds the upper mass; w: the upper sum is the small
+  # tail; u: q is above the median
+  v <- ad_smooth01((log(1e-14) - (lrem - tot)) / 2)
   w <- ad_smooth01((log(1e-3) - lp[["lS"]]) / 2)
-  # F mirrors the survivor: the summed CDF is accurate only in absolute
-  # terms, and an upper-tail window needs it relatively
-  list(lF = w * log1m_exp_ad(ldir) + (1 - w) * lp[["lF"]],
-       lS = w * ldir + (1 - w) * lp[["lS"]])
+  u <- ad_smooth01((lp[["lF"]] - log(0.4)) / (log(0.6) - log(0.4)))
+  lS_up <- v * (ldir - tot) + (1 - v) * (w * ldir + (1 - w) * lp[["lS"]])
+  lF_lo <- lp[["lF"]] - v * tot
+  cdf_edges(list(lF = u * log1m_exp_ad(lS_up) + (1 - u) * lF_lo,
+                 lS = u * lS_up + (1 - u) * log1m_exp_ad(lF_lo)), below)
 }
 
 # --- The per-family pairs the family objects' slots read ---------------
@@ -1413,8 +1558,8 @@ sim_cdf_pair <- function(fam, q, dp, av, extra) {
 
 #' Draws of the rows `idx` from their family truncated to `[lb, ub]`, by
 #' inverting the CDF: a uniform point of the window's mass, then
-#' bisection on `q`. The point is placed in the tail the window's lower
-#' edge leaves more of, on the log scale, as `log_window()` forms the
+#' bisection on `q`. The point is placed in the small tail at the
+#' window's lower edge, on the log scale, as `log_window()` forms the
 #' window, so a window deep in an upper tail is still drawn to its own
 #' digits. A count is drawn as the smallest value whose CDF reaches the
 #' point. `sim_response()` falls back to this for the rows rejection

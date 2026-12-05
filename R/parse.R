@@ -2886,7 +2886,7 @@ parse_one_response <- function(bform) {
       # search path is the same missing call
       if (calls_function(b, "cs") && !nl_cs_is_helper(env)) {
         frm_stop("cs() is not supported in a nonlinear formula body: ",
-                 deparse1(b), ". brms 2.23.0 cannot compile it either. ",
+                 deparse1(b), ". brms 2.24.0 cannot compile it either. ",
                  "Category specific effects are only supported for the ",
                  "main parameter 'mu' of a linear formula", call. = FALSE)
       }

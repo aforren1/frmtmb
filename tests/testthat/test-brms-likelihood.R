@@ -466,10 +466,7 @@ test_that("row 16g: hurdle cumulative, probit, with disc ~ 0 + x", {
 
   # disc is modeled without an intercept, because the likelihood cannot
   # tell an intercept there apart from the scale of the thresholds; hu
-  # takes the natural-scale rule. The logit link is not used here: with
-  # disc modeled, brms 2.23.0's generic logit density reads
-  # thres[nthres + 1] on the top category, and Stan stops with "index out
-  # of range" (dev/fams2-brms-hc-bug.R).
+  # takes the natural-scale rule. The logit link is row 16h.
   dc <- hurdle_cum_data(18)
   fit <- frm(bf(y ~ x, disc ~ 0 + x),
              family = hurdle_cumulative("probit"), data = dc,
@@ -478,24 +475,83 @@ test_that("row 16g: hurdle cumulative, probit, with disc ~ 0 + x", {
                 brms::hurdle_cumulative("probit"), dc, fit)
 })
 
+test_that("row 16h: logit hurdle cumulative with disc or cs()", {
+  skip_unless_brms_fit()
+
+  # With disc modeled or cs() terms brms reads the logit through its
+  # generic hurdle_cumulative_logit_lpmf, whose top category brms 2.23.0
+  # tested as y == nthres + 2: it read thres[nthres + 1], and Stan stopped
+  # with "index out of range" (dev/upstream-bugs.md, brms-1). brms 2.24.0
+  # tests nthres + 1 (#1952), so the default link is checked here.
+  dc <- hurdle_cum_data(18)
+  fit <- frm(bf(y ~ x, disc ~ 0 + x), family = hurdle_cumulative(),
+             data = dc, control = lp_tight)
+  brms_lp_check(brms::bf(y ~ x, disc ~ 0 + x), brms::hurdle_cumulative(),
+                dc, fit)
+  cs_warn <- "Category specific effects for this family"
+  fit <- allow_warnings(frm(bf(y ~ cs(x)), family = hurdle_cumulative(),
+                            data = dc, control = lp_tight), cs_warn)
+  allow_warnings(brms_lp_check(brms::bf(y ~ cs(x)),
+                               brms::hurdle_cumulative(), dc, fit), cs_warn)
+})
+
+# Rows 16n and 16o: brms 2.24.0's ordered beta (brms#1852), on data with
+# rows at 0, at 1 and between. xi and kappa without a predictor take the
+# natural-scale rule; with one they are ordinary linear predictors.
+ordbeta_lp_data <- function(seed, n = 300, ngrp = 0) {
+  set.seed(seed)
+  d <- data.frame(x = rnorm(n),
+                  g = factor(rep(seq_len(max(ngrp, 1)), length.out = n)))
+  u <- if (ngrp > 0) rnorm(ngrp, 0, 0.5)[d$g] else 0
+  mu <- plogis(0.2 + 0.6 * d$x + u)
+  phi <- exp(1.6 + 0.3 * d$x)
+  m <- qlogis(mu)
+  v <- runif(n)
+  d$y <- ifelse(v < plogis(-1.8 - m), 0,
+                ifelse(v >= plogis(1.4 - m), 1,
+                       stats::rbeta(n, mu * phi, (1 - mu) * phi)))
+  d
+}
+
+test_that("row 16n: ordered beta with phi ~ x", {
+  skip_unless_brms_fit()
+  skip_if_not_installed("brms", "2.24.0")
+
+  d <- ordbeta_lp_data(19)
+  expect_gt(sum(d$y == 0), 0)
+  expect_gt(sum(d$y == 1), 0)
+  fit <- frm(bf(y ~ x, phi ~ x), family = ordbeta(), data = d,
+             control = lp_tight)
+  brms_lp_check(brms::bf(y ~ x, phi ~ x), brms::ordbeta(), d, fit)
+})
+
+test_that("row 16o: ordered beta, probit, with (1 | g) and kappa ~ x", {
+  skip_unless_brms_fit()
+  skip_if_not_installed("brms", "2.24.0")
+
+  d <- ordbeta_lp_data(20, ngrp = 20)
+  fit <- frm(bf(y ~ x + (1 | g), kappa ~ x), family = ordbeta("probit"),
+             data = d)
+  brms_lp_check(brms::bf(y ~ x + (1 | g), kappa ~ x),
+                brms::ordbeta("probit"), d, fit, joint = TRUE)
+})
+
 # Rows 12e to 12g: brms's discrimination `disc` and its threshold
 # structures on the ordinal families (dev/ordinal-findings.md). The data
 # put a covariate z on the latent scale's spread, so disc ~ 0 + z has
 # something to find; disc is modeled without an intercept because the
 # likelihood cannot tell one apart from the scale of the thresholds.
 #
-# brms 2.23.0's own program fails on two shapes, not frmtmb.
-# cratio("cloglog") with a modeled disc has a NaN gradient on data with
-# a row whose disc * (mu - thres_k) exceeds about 6.6 on a threshold
-# below its category: exp(-exp(th)) underflows, q_k is 0 and
-# log1m_exp(0) is -Inf, and that term poisons the gradient although it
-# is not returned. Seed 20260930 has one such row (th = 8.75), so the
-# cloglog row below runs on seed 20260931, whose largest is 4.70
-# (dev/ordinal-p1-cloglog.R). cumulative(threshold = "sum_to_zero")
-# under the logit link with disc held at 1 does not compile (brms passes
-# the literal 0 as the thresholds of ordered_logistic_glm_lpmf), so that
+# brms's own program fails on one shape, not frmtmb.
+# cumulative(threshold = "sum_to_zero") under the logit link with disc
+# held at 1 does not compile in brms 2.23.0 or 2.24.0 (brms passes the
+# literal 0 as the thresholds of ordered_logistic_glm_lpmf), so that
 # structure is checked on cumulative through another link or a modeled
-# disc instead.
+# disc instead. brms 2.23.0's cratio("cloglog") with a modeled disc had
+# a NaN gradient on these data (seed 20260930 has a row with
+# disc * (mu - thres_k) = 8.75, where exp(-exp(th)) underflowed), and
+# its row ran on seed 20260931; brms 2.24.0 reads it on the log scale
+# (#1962), and its gradient there is finite (dev/ordinal-r87-brms15.R).
 ord_disc_data <- function(seed, n = 300) {
   set.seed(seed)
   d <- data.frame(x = rnorm(n), z = rnorm(n),
@@ -524,7 +580,7 @@ test_that("row 12e: disc on every ordinal family", {
   ord_lp_row(dz, cumulative("probit"), d)
   ord_lp_row(dz, sratio(), d)
   ord_lp_row(dz, cratio("probit"), d)
-  ord_lp_row(dz, cratio("cloglog"), ord_disc_data(20260931))
+  ord_lp_row(dz, cratio("cloglog"), d)
   ord_lp_row(dz, acat(), d)
   # disc beside cs(), which brms subtracts from the thresholds before
   # disc scales them
@@ -589,10 +645,8 @@ test_that("row 12h: acat off the logit", {
   ord_lp_row(list(y ~ x), acat("cauchit", threshold = "equidistant"), d)
   ord_lp_row(list(y ~ x), acat("probit_approx", threshold = "sum_to_zero"),
              d)
-  # softit is checked on the R side only (test-ordinal-disc-thres.R):
-  # brms 2.23.0's softit helper divides a vector by a vector with `/`,
-  # which the installed stanc refuses, so brms's program does not
-  # compile
+  # brms 2.24.0 compiles its softit program (#1962); 2.23.0's did not
+  ord_lp_row(list(y ~ x, disc ~ 0 + z), acat("softit"), d)
   ord_lp_row(list(y | thres(gr = g) ~ x, disc ~ 0 + z), acat("probit"), d)
 })
 
@@ -1598,42 +1652,30 @@ test_that("row 22: the brms link roster on positive-mean responses", {
                 frm(bf(y ~ x) + stats::inverse.gaussian(), data = di))
 })
 
-test_that("row 22c: brms 2.23.0 cannot compile its own softit program", {
-  skip_unless_brms()
+test_that("row 22c: the softit link is brms 2.24.0's model", {
+  skip_unless_brms_fit()
 
-  # Not a divergence, and not a skip. brms emits BOTH softit helpers
-  # with a vector / vector division, which Stan rejects. stanc stops on
-  # the FORWARD helper first, at the `softit(vector)` body; the inverse
-  # link is wrong the same way one function later:
-  #
-  #   vector softit(vector p) { return log(expm1(-p / (p - 1))); }
-  #   vector inv_softit(vector y) {
-  #     return log1p_exp(y) / (1 + log1p_exp(y));
-  #   }
-  #
-  # Stan needs `./` for element-wise division of two vectors, so NO
-  # brms model with this link compiles at all in 2.23.0 and there is no
-  # program to check an identity against. frmtmb's softit is asserted
-  # against brms's R-side inv_link() instead, in
-  # test-numerical-robustness.R, where it agrees to 1.1e-16.
-  #
-  # This assertion is the row: when brms fixes the emitted code it
-  # fails, and the identity check below it can be written for real.
-  set.seed(1)
-  d <- data.frame(y = rbinom(30, 1, 0.5), x = rnorm(30))
-  code <- as.character(brms::stancode(
-    brms::bf(y ~ x), data = d, family = brms::bernoulli(link = "softit")))
-  expect_true(grepl("vector softit(vector p)", code, fixed = TRUE))
-  expect_true(grepl("log(expm1(-p / (p - 1)))", code, fixed = TRUE))
-  expect_true(grepl("log1p_exp(y) / (1 + log1p_exp(y))", code,
-                    fixed = TRUE))
-  # and neither body is the element-wise form Stan would accept. Scoped
-  # to the two helper bodies: a bare "./" would also fire on an
-  # unrelated elementwise division elsewhere in the program, and the
-  # failure would then point at softit for no reason.
-  expect_false(grepl("log(expm1(-p ./ (p - 1)))", code, fixed = TRUE))
-  expect_false(grepl("log1p_exp(y) ./ (1 + log1p_exp(y))", code,
-                     fixed = TRUE))
+  # brms 2.23.0 emitted both softit helpers with a vector / vector
+  # division, which stanc rejects, so no brms model with this link
+  # compiled and frmtmb's softit was checked against brms's R side only
+  # (dev/upstream-bugs.md, brms-2). brms 2.24.0 writes `./` (#1962), so
+  # its program is the reference: on the bernoulli, and on cumulative()
+  # and hurdle_cumulative(), whose densities brms 2.24.0 reads through
+  # its new log_inv_softit() and log1m_inv_softit(). acat("softit") is
+  # row 12h.
+  set.seed(23)
+  n <- 250
+  d <- data.frame(x = rnorm(n))
+  d$y <- rbinom(n, 1, frmtmb:::frmtmb_links$softit$linkinv(0.2 + 0.8 * d$x))
+  brms_lp_check(brms::bf(y ~ x), brms::bernoulli("softit"), d,
+                frm(bf(y ~ x) + bernoulli("softit"), data = d))
+  do <- ord_disc_data(20260930)
+  ord_lp_row(list(y ~ x), cumulative("softit"), do)
+  ord_lp_row(list(y ~ x, disc ~ 0 + z), cumulative("softit"), do)
+  fit <- frm(yh ~ x, family = hurdle_cumulative("softit"), data = do,
+             control = lp_tight)
+  brms_lp_check(brms::bf(yh ~ x), brms::hurdle_cumulative("softit"), do,
+                fit)
 })
 
 test_that("row 24: rate() on poisson, negbinomial and geometric", {

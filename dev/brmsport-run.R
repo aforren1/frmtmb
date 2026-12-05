@@ -11,10 +11,12 @@
 # spelling of this file named `brmsport-lib` and the worktree
 # `frmtmb-wt-brmsport`, neither of which outlived that lane: a later
 # round could not run the tier at all without editing the runner. Set
-# `FRMTMB_PORT_LIB` to the library holding the build under test; the
-# round's reference build is the default.
-lib <- Sys.getenv("FRMTMB_PORT_LIB", "C:/Users/adf44/source/r/rellib-r17")
-.libPaths(c(lib, "C:/Users/adf44/AppData/Local/R/win-library/4.6"))
+# `FRMTMB_PORT_LIB` to the library holding the build under test, or to
+# several separated by ";" when brms comes from another one
+# (dev/brmsport-suite.R); the round's reference build is the default.
+source("dev/brmsport-suite.R")
+lib <- brms_suite_set_libs()
+brms_suite_header()
 
 # The StanHeaders 2.32.10 pin is gone (2026-09-17); this file used to
 # assert it. What replaces it is the user Makevars flag, because a

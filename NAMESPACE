@@ -310,7 +310,9 @@ export(build_objective, gp_tape_scope, gp_tape_order,
   arma_cond_fill_epred, response_codes_newdata, subset_resp_check,
   subset_newdata, mo_simplex, mo_coords, mo_chart_frame, mo_frame_terms,
   simplex_frame_terms,
-  summary_mo_frame, check_weights_unbounded)
+  summary_mo_frame, check_weights_unbounded,
+  pp_output_spec, pp_output_len, pp_output_support, pp_output_y,
+  pp_output_draw, pp_output_prep, pp_finite_support)
 export(categorical)
 export(check_custom_family)
 export(cluster_scores)
@@ -427,6 +429,7 @@ export(niterations)
 export(nlf)
 export(num_factor)
 export(nvariables)
+export(ordbeta)
 export(par_template)
 export(parnames)
 export(posterior_summary)

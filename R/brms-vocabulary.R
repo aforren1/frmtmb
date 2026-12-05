@@ -10,7 +10,7 @@
 # and addition terms, and the brms vocabulary that test-guardrail1.R
 # checks each name of.
 
-#' brms 2.23.0's formula vocabulary: the families `brmsfamily()`
+#' brms 2.24.0's formula vocabulary: the families `brmsfamily()`
 #' accepts (its `.family_*` functions, less the `.family_info()`
 #' helper), the addition terms (its exported `resp_*()` functions), and
 #' the predictor and group-level specials it exports. Fixed data, so
@@ -28,7 +28,9 @@ brms_vocabulary <- list(
     "hurdle_cumulative", "hurdle_gamma", "hurdle_lognormal",
     "hurdle_negbinomial", "hurdle_poisson", "inverse.gaussian",
     "logistic_normal", "lognormal", "multinomial", "negbinomial",
-    "negbinomial2", "poisson", "shifted_lognormal", "skew_normal",
+    "negbinomial2",
+    "ordbeta",
+    "poisson", "shifted_lognormal", "skew_normal",
     "sratio", "student", "von_mises", "weibull", "wiener", "xbeta",
     "zero_inflated_asym_laplace", "zero_inflated_beta",
     "zero_inflated_beta_binomial", "zero_inflated_binomial",

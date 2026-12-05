@@ -209,7 +209,7 @@ bin2_numeric_helper_reason <- paste(
   "re-export them (SPEC.md: numeric d/p/q/r functions come from other",
   "packages)")
 bin2_policy_unported <- paste0("distributions:",
-  c(15, 17, 19, 20, 23, 25, 28, 31, 33, 36, 39, 42))
+  c(16, 18, 20, 21, 24, 26, 29, 32, 34, 37, 40, 43))
 # A literal pass that a reader could take for more than it shows. The
 # two rescor posterior_predict rows are frmtmb's (core) rows, as every
 # bin-2P row is; frmtmb.sample's posterior_predict() of set_rescor(TRUE)

@@ -56,6 +56,28 @@ test_that("an nl body under each ordinal family is brms's model", {
                 brms::hurdle_cumulative(), d, fit)
 })
 
+test_that("an nl body under the cauchit link is brms's model", {
+  skip_unless_brms_fit()
+  # brms 2.23.0's nonlinear cumulative, hurdle_cumulative and acat
+  # programs call inv_cauchit() on a real, which its function library
+  # defines for a vector only, and stanc refused them
+  # (dev/ordinal-r87-stanc.R); brms 2.24.0 reads them through its new
+  # log_inv_cauchit() and log1m_inv_cauchit() (#1962)
+  for (nm in c("cumulative", "acat")) {
+    d <- nlb_ord(4960 + match(nm, c("cumulative", "acat")))
+    fit <- frm(bf(y ~ b1 * x, b1 ~ 1, nl = TRUE),
+               family = get(nm, envir = asNamespace("frmtmb"))("cauchit"),
+               data = d)
+    brms_lp_check(brms::bf(y ~ b1 * x, b1 ~ 1, nl = TRUE),
+                  get(nm, envir = asNamespace("brms"))("cauchit"), d, fit)
+  }
+  d <- nlb_ord(4963, hurdle = TRUE)
+  fit <- frm(bf(y ~ b1 * x, b1 ~ 1, nl = TRUE),
+             family = hurdle_cumulative("cauchit"), data = d)
+  brms_lp_check(brms::bf(y ~ b1 * x, b1 ~ 1, nl = TRUE),
+                brms::hurdle_cumulative("cauchit"), d, fit)
+})
+
 test_that("a body from the default start reaches brms's model off the saddle", {
   skip_unless_brms_fit()
   set.seed(9202)

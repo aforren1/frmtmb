@@ -224,8 +224,9 @@ test_that("a summed CDF keeps its upper tail in a window", {
                log(0.7) + stats::dpois(31, 3, log = TRUE) -
                  log(-expm1(-3)), tolerance = 1e-12)
   lse <- function(v) max(v) + log(sum(exp(v - max(v))))
-  lm <- RTMB::dcompois2(0:200, 3, 1.5, log = TRUE)
-  expect_equal(w(brmsfamily("com_poisson"), list(mu = 3, nu = 1.5),
+  lw <- 1.5 * ((0:200) * log(3) - lgamma(1:201))
+  lm <- lw - lse(lw)
+  expect_equal(w(brmsfamily("com_poisson"), list(mu = 3, shape = 1.5),
                  c(20, 31), c(25, 33)),
                c(lse(lm[22:26]), lse(lm[33:34])), tolerance = 1e-12)
 })
@@ -255,16 +256,16 @@ test_that("trunc(lb = 31, ub = 60) on a poisson is exact away from its maximum",
   expect_equal(as.numeric(logLik(fit)), exact(fit$opt$par), tolerance = 1e-10)
 })
 
-test_that("compois interval rows have a smooth objective at large nu", {
+test_that("com_poisson interval rows have a smooth objective at large shape", {
   skip_if_not_installed("numDeriv")
-  # with interval rows in the upper tail at nu = e^3 the central
+  # with interval rows in the upper tail at shape = e^3 the central
   # differences were 3e5 and -3e7 where AD gave 1300
   set.seed(9)
   d <- data.frame(x = stats::rnorm(60))
   d$y <- stats::rpois(60, exp(1 + 0.3 * d$x))
   d$cc <- rep(c(0, 2), 30)
   d$y2 <- d$y + 2
-  ob <- frm(bf(y | cens(cc, y2) ~ x, nu ~ 1),
+  ob <- frm(bf(y | cens(cc, y2) ~ x, shape ~ 1),
             family = brmsfamily("com_poisson"), data = d,
             dry_run = "objective")$obj
   for (v in c(3, 4)) {

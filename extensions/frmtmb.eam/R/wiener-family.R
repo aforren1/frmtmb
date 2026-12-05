@@ -245,7 +245,7 @@
 #' section.
 #'
 #' @section Links, and the one difference from brms:
-#' Each parameter takes the links brms 2.23.0 allows for it, through the
+#' Each parameter takes the links brms 2.24.0 allows for it, through the
 #' argument brms uses, in brms's order: `link` for `mu`, then `link_bs`,
 #' `link_ndt` and `link_bias`. A positional call written for brms means
 #' the same thing here. A link outside brms's set is refused.
@@ -333,7 +333,7 @@
 #' observed at the upper boundary gets draws at the lower one.
 #' `predict(negative_rt = TRUE)` is refused here. brms's
 #' `posterior_epred()` is the mean response time over both boundaries,
-#' from Grasman, Wagenmakers and van der Maas (2009). brms 2.23.0 passes
+#' from Grasman, Wagenmakers and van der Maas (2009). brms 2.24.0 passes
 #' that formula the relative start point `bias` where it takes the
 #' absolute one, `bias * bs`, so its value is correct only at `bs = 1`:
 #' at `bs = 2.5` it is wrong by up to 64 percent, and at a drift of

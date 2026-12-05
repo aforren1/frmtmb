@@ -4,7 +4,7 @@
 \alias{mixture}
 \title{Finite mixture families}
 \usage{
-mixture(..., groups = NULL, order = NULL)
+mixture(..., groups = NULL, order = NULL, refcat = NULL)
 }
 \arguments{
 \item{...}{Two or more component families.}
@@ -18,6 +18,12 @@ components unordered, which is what a fit here does. \code{"mu"} or
 other value is refused as invalid, in brms's words. With ordinal
 components, \code{"mu"} or \code{TRUE} gives the components one shared
 threshold vector, as in brms (see "Ordinal components").}
+
+\item{refcat}{brms's argument. \code{NULL} (the default) makes one
+component the reference for the mixing weights. \code{NA} uses no
+reference component, and every \verb{theta<k>} then needs a formula (see
+"Mixing weights without a reference component"). Any other value is
+refused, in brms's words.}
 }
 \value{
 A \code{frmtmb_family}.
@@ -44,12 +50,7 @@ A mixing weight's RESPONSE scale is the softmax over the component
 predictors, so \code{frm_linpred(type = "response", dpar = "theta1")} is a
 probability while \code{type = "link"} stays the predictor the density
 works on. Under \code{se.fit = TRUE} that probability's standard error is
-the delta method through its OWN predictor, \code{p (1 - p)} times the
-predictor's standard error. For two components that is exact. For
-three or more the softmax also moves with the other components'
-predictors, and those terms are dropped, so the standard error is
-CONSERVATIVE: measured 5.5\% to 26.1\% wider than the joint delta
-method on a three-component fit, never narrower.
+the delta method through every theta predictor, \verb{d p_k / d theta_j = p_k (delta_kj - p_j)}, with their joint covariance.
 
 The likelihood is a parameter-branch-free logsumexp, so Laplace
 machinery is untouched; the usual finite-mixture ML caveats apply
@@ -158,6 +159,44 @@ A mixture of multivariate normal components over a matrix response,
 with one class per row (model-based clustering in the manner of
 mclust), is \code{mixture_mvn()} in the extension package frmtmb.latent:
 run \code{library(frmtmb.latent)} first.
+}
+
+\section{Mixing weights without a reference component}{
+
+By default, a formula for the mixing weights is written for all of
+\code{theta1} ... \code{thetaK} except one. The component without a formula is
+the reference: its linear predictor is 0. With \code{refcat = NA}, as in
+brms 2.24.0, you write a formula for every \verb{theta<k>}, and no
+component is the reference. The weight of component \code{k} is then
+\verb{exp(theta<k>) / sum(exp(theta<j>))}.
+
+This model has a flat direction. If you add the same value to every
+\verb{theta<k>}, the weights do not change, and the likelihood does not
+change. Thus the data do not identify the coefficients that all
+\verb{theta<k>} formulas share: with \code{theta1 ~ x} and \code{theta2 ~ x}, the
+two intercepts can move up together, and so can the two slopes of
+\code{x}. The fit stops at one point on this flat direction. The
+standard-error check names the flat parameters and gives a warning.
+The log-likelihood, the mixing weights and the fitted values are
+identified, so you can use them. The theta coefficients are not
+identified, so do not interpret them. Their standard errors are
+\code{NaN}. A predicted weight (\code{fitted(dpar = "theta<k>")}) has a
+standard error, the same as in the fit with a reference component,
+because it does not move along the flat direction. \code{predict()} takes
+its draws at the estimates and gives a warning, because it draws all
+the parameters. brms recommends informative priors on the theta
+parameters for this model. A prior with a density on the shared
+coefficients of
+one or more \verb{theta<k>} (\code{frm(prior = )}) removes the flat direction
+from the fit. \code{frm_sample()} (frmtmb.sample) on a \code{refcat = NA} fit
+samples an improper posterior unless each coefficient that the theta
+formulas share has a proper prior in one or more \verb{theta<k>}: brms's
+default priors, which it uses, are proper on the theta intercepts but
+flat on the slopes. \code{logLik()} counts
+every theta coefficient in its
+degrees of freedom, so \code{AIC()} and \code{BIC()} are larger than for the
+same model with a reference component. If no theta has a formula,
+\code{refcat = NA} has no effect, as in brms.
 }
 
 \examples{

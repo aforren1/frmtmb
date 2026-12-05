@@ -105,7 +105,7 @@ are different likelihoods, not two implementations of one.}
 
 \section{The residual-regression form (\code{cov = FALSE})}{
 
-This is the model brms 2.23.0 fits for \code{ar()}, \code{ma()} and \code{arma()}
+This is the model brms 2.24.0 fits for \code{ar()}, \code{ma()} and \code{arma()}
 when \code{cov} is not set. Within each group, in time order, let
 \eqn{r_t = y_t - \mu_t} and
 \deqn{e_t = r_t - \sum_{i=1}^{q} \theta_i e_{t-i},}
@@ -193,13 +193,13 @@ the two likelihoods differ.
 \code{fcor(M)} makes the residuals of all the rows one draw with
 covariance \eqn{\sigma^2 M}, or \eqn{D M D} with
 \eqn{D = \mathrm{diag}(\sigma_i)} under a predicted \code{sigma ~ ...}, as
-brms 2.23.0 fits it. \code{student()} gets the multivariate-t analog, with
+brms 2.24.0 fits it. \code{student()} gets the multivariate-t analog, with
 a constant \code{nu}. \code{M} is a known matrix in \code{data2} over every row of
 the data, and the rows the model drops (missing values) are dropped
 from it, as brms drops them. \code{M} may be a correlation or a
 covariance; for a covariance, \code{sigma} is a scale factor, as in brms.
 A vector is the diagonal. \code{M} must be symmetric and positive
-definite. brms 2.23.0 checks the second with
+definite. brms 2.24.0 checks the second with
 \code{min(eigen(M)$values <= 0)}, which refuses only a matrix whose
 eigenvalues are all non-positive; frmtmb refuses every matrix that is
 not positive definite. \code{se()} is refused beside it, as brms refuses it
@@ -271,7 +271,7 @@ likelihood is a Laplace approximation over the modes with the
 correlated residual density inside, which reproduces
 \code{nlme::lme(random = ~ 1 | subj, correlation = corAR1())}.
 
-Two addition terms keep the joint density, as in brms 2.23.0:
+Two addition terms keep the joint density, as in brms 2.24.0:
 \itemize{
 \item \code{se(s, sigma = TRUE)} adds \eqn{s_i^2}{s_i^2} to the diagonal of
 each group's covariance, \eqn{D R D + \mathrm{diag}(s^2)}{D R D +
@@ -299,7 +299,7 @@ does.
 \section{Latent residuals}{
 
 On a family with no residual \code{y - mu}, these terms add a latent residual
-to the linear predictor of \code{mu}, one per row, as brms 2.23.0 does:
+to the linear predictor of \code{mu}, one per row, as brms 2.24.0 does:
 \deqn{\eta_i = \dots + err_i.}
 \code{sderr} is the standard deviation of the latent residuals, with brms's
 prior class \code{"sderr"}. The terms give \code{err} its law:
@@ -406,7 +406,7 @@ known. At \code{ar[1] = -1} they read as one size per group whose sign alternate
 by row, which \code{(1 | group)} does not fit. When \code{ar[1]} and \code{ma[1]} cancel,
 the data show no correlation and neither coefficient is known.
 
-One decision that differs from brms 2.23.0, under \code{cov = FALSE} only: brms's
+One decision that differs from brms 2.24.0, under \code{cov = FALSE} only: brms's
 \code{posterior_epred()}, \code{log_lik()} and \code{predict()} read \code{err} and leave out the
 AR sum of its own Stan program, so their row densities do not add up to the
 model. Summed over the rows, brms's \code{log_lik()} misses the program's
@@ -535,7 +535,7 @@ parameter as in brms; see its section Residual correlation.
 \section{The scale of \code{sigma}}{
 
 Under the covariance form of \code{ar()}, \code{ma()} and \code{arma()}, \code{sigma} is
-the standard deviation of the innovations, as in brms 2.23.0, whose
+the standard deviation of the innovations, as in brms 2.24.0, whose
 \code{cholesky_cor_ar1()}, \code{cholesky_cor_ma1()} and \code{cholesky_cor_arma1()}
 are the autocovariance of the process at unit innovation variance.
 The marginal residual standard deviation is \code{sigma} times
@@ -571,7 +571,7 @@ ARMA structures is only possible for effects of maximal order one");
 higher \code{p} and \code{q} are supported here, with \code{sigma} the innovation sd
 there too.
 
-On a nonlinear body with \code{cov = FALSE}, brms 2.23.0's post-processing does
+On a nonlinear body with \code{cov = FALSE}, brms 2.24.0's post-processing does
 not follow its own model. Its Stan program carries the ARMA term in \code{mu},
 but \code{predictor.bprepnl()} has no \code{predictor_ac()}, so its \code{posterior_epred()}
 is the body alone and its \code{log_lik()} is the density at an ARMA coefficient

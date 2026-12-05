@@ -307,7 +307,7 @@ same_up_to_levels <- function(A, B) {
   identical(key(A), key(B))
 }
 
-test_that("every || case has brms 2.23.0's Z columns and sd prior rows", {
+test_that("every || case has brms 2.24.0's Z columns and sd prior rows", {
   skip_unless_brms()
   dd <- dbar_data()
   cases <- c("y ~ f + (1 + f || g)", "y ~ f + (0 + f || g)",

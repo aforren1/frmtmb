@@ -1,63 +1,64 @@
 id	pkg	verdict	class	reason
-brmsfit-methods:142	frmtmb.sample	cannot transfer	fixture	coef(fit4 draws)$subject is 8 x 4 x 7: brms's 8 coefficients less disc_Intercept, because fixture 4 drops disc ~ 1 (frmtmb's ordinal families have no disc). The other 7 names are brms's
-brmsfit-methods:442	frmtmb.sample	divergence	policy	LOO() is brms's deprecated spelling; frmtmb.sample refuses it by name and names loo()
-brmsfit-methods:443	frmtmb.sample	divergence	policy	LOO() is brms's deprecated spelling; frmtmb.sample refuses it by name and names loo()
-brmsfit-methods:471	frmtmb.sample	cannot transfer	upstream	loo 2.10.1's loo_compare() returns a data frame whose first column is the model name, so [2, 1] is a string and the range check is FALSE; brms 2.23.0's own fixture 6 gives the same string (dev/remeasure-bin2-probe1.R)
-brmsfit-methods:478	frmtmb.sample	divergence	policy	loo_subsample() on draws is refused by name: its point is a cheap approximation for data too large to evaluate, which a frmtmb model is not
-brmsfit-methods:479	frmtmb.sample	divergence	policy	loo_subsample() on draws is refused by name: its point is a cheap approximation for data too large to evaluate, which a frmtmb model is not
-brmsfit-methods:480	frmtmb.sample	divergence	policy	loo_subsample() on draws is refused by name: its point is a cheap approximation for data too large to evaluate, which a frmtmb model is not
-brmsfit-methods:508	frmtmb.sample	divergence	policy	the loo_*() functions refuse newdata other than the fitted rows, as loo() does: a leave-one-out weight is the observation's own column of log_lik(), so it exists only for a row the model was fitted on. brms computes the weights on the new rows' own response (this row with allow_new_levels = TRUE). Lane loodraws's decision 1
-brmsfit-methods:526	frmtmb.sample	divergence	policy	loo_linpred(scale = ) is refused by name: brms 2.23.0 reads it nowhere, and its result is the default's, on a logit link too (lane loodraws, decision 3; its review re-ran brms)
-brmsfit-methods:544	frmtmb.sample	divergence	policy	the loo_*() functions refuse newdata other than the fitted rows, as loo() does: a leave-one-out weight is the observation's own column of log_lik(), so it exists only for a row the model was fitted on. brms computes the weights on the new rows' own response (this row with allow_new_levels = TRUE). Lane loodraws's decision 1
-brmsfit-methods:1005	frmtmb.sample	divergence	policy	WAIC() is brms's deprecated spelling; frmtmb.sample refuses it by name and names waic()
-brmsfit-methods:1021	frmtmb.sample	divergence	policy	reads waic1, the result of WAIC(), refused by name (brmsfit-methods:1005); compare_ic() is brms's deprecated comparison and frmtmb has none
+brmsfit-methods:148	frmtmb.sample	cannot transfer	fixture	coef(fit4 draws)$subject is 8 x 4 x 7: brms's 8 coefficients less disc_Intercept, because fixture 4 drops disc ~ 1 (frmtmb's ordinal families have no disc). The other 7 names are brms's
+brmsfit-methods:448	frmtmb.sample	divergence	policy	LOO() is brms's deprecated spelling; frmtmb.sample refuses it by name and names loo()
+brmsfit-methods:449	frmtmb.sample	divergence	policy	LOO() is brms's deprecated spelling; frmtmb.sample refuses it by name and names loo()
+brmsfit-methods:484	frmtmb.sample	divergence	policy	loo_subsample() on draws is refused by name: its point is a cheap approximation for data too large to evaluate, which a frmtmb model is not
+brmsfit-methods:485	frmtmb.sample	divergence	policy	loo_subsample() on draws is refused by name: its point is a cheap approximation for data too large to evaluate, which a frmtmb model is not
+brmsfit-methods:486	frmtmb.sample	divergence	policy	loo_subsample() on draws is refused by name: its point is a cheap approximation for data too large to evaluate, which a frmtmb model is not
+brmsfit-methods:514	frmtmb.sample	divergence	policy	the loo_*() functions refuse newdata other than the fitted rows, as loo() does: a leave-one-out weight is the observation's own column of log_lik(), so it exists only for a row the model was fitted on. brms computes the weights on the new rows' own response (this row with allow_new_levels = TRUE). Lane loodraws's decision 1
+brmsfit-methods:532	frmtmb.sample	divergence	policy	loo_linpred(scale = ) is refused by name: brms 2.23.0 reads it nowhere, and its result is the default's, on a logit link too (lane loodraws, decision 3; its review re-ran brms)
+brmsfit-methods:550	frmtmb.sample	divergence	policy	the loo_*() functions refuse newdata other than the fitted rows, as loo() does: a leave-one-out weight is the observation's own column of log_lik(), so it exists only for a row the model was fitted on. brms computes the weights on the new rows' own response (this row with allow_new_levels = TRUE). Lane loodraws's decision 1
+brmsfit-methods:1017	frmtmb.sample	divergence	policy	WAIC() is brms's deprecated spelling; frmtmb.sample refuses it by name and names waic()
+brmsfit-methods:1033	frmtmb.sample	divergence	policy	reads waic1, the result of WAIC(), refused by name (brmsfit-methods:1017); compare_ic() is brms's deprecated comparison and frmtmb has none
 priors:130	frmtmb	divergence	policy	default_prior() describes frm(), which is flat in every slot (the policy of bin-1 priors:85); brms's student_t(3, -8, 2.5) is its sampling default for the intercept, shifted by the offset
-brmsfit-methods:119	frmtmb	divergence	no-draws	bayes_R2() is refused by name on a maximum-likelihood fit: it is computed per posterior draw
+brmsfit-methods:117	frmtmb	divergence	no-draws	bayes_R2() is refused by name on a maximum-likelihood fit: it is computed per posterior draw
 brmsfit-methods:121	frmtmb	divergence	no-draws	bayes_R2() is refused by name on a maximum-likelihood fit: it is computed per posterior draw
-brmsfit-methods:123	frmtmb	divergence	no-draws	bayes_R2() is refused by name on a maximum-likelihood fit: it is computed per posterior draw
-brmsfit-methods:138	frmtmb	divergence	no-draws	coef(summary = FALSE) is refused by name on a fit (D3)
-brmsfit-methods:433	frmtmb	divergence	no-draws	log_lik() is refused by name on a fit: it is the pointwise likelihood at every posterior draw
-brmsfit-methods:435	frmtmb	divergence	no-draws	log_lik() is refused by name on a fit: it is the pointwise likelihood at every posterior draw
-brmsfit-methods:434	frmtmb	divergence	no-draws	ndraws() is refused by name on a fit; logLik() of a fit is stats' scalar log-likelihood
-brmsfit-methods:442	frmtmb	divergence	no-draws	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
-brmsfit-methods:443	frmtmb	divergence	no-draws	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
-brmsfit-methods:446	frmtmb	divergence	no-draws	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
-brmsfit-methods:447	frmtmb	divergence	no-draws	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
+brmsfit-methods:124	frmtmb	divergence	no-draws	bayes_R2() is refused by name on a maximum-likelihood fit: it is computed per posterior draw
+brmsfit-methods:127	frmtmb	divergence	no-draws	bayes_R2() is refused by name on a maximum-likelihood fit: it is computed per posterior draw
+brmsfit-methods:129	frmtmb	divergence	no-draws	bayes_R2() is refused by name on a maximum-likelihood fit: it is computed per posterior draw
+brmsfit-methods:144	frmtmb	divergence	no-draws	coef(summary = FALSE) is refused by name on a fit (D3)
+brmsfit-methods:439	frmtmb	divergence	no-draws	log_lik() is refused by name on a fit: it is the pointwise likelihood at every posterior draw
+brmsfit-methods:441	frmtmb	divergence	no-draws	log_lik() is refused by name on a fit: it is the pointwise likelihood at every posterior draw
+brmsfit-methods:440	frmtmb	divergence	no-draws	ndraws() is refused by name on a fit; logLik() of a fit is stats' scalar log-likelihood
 brmsfit-methods:448	frmtmb	divergence	no-draws	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
 brmsfit-methods:449	frmtmb	divergence	no-draws	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
 brmsfit-methods:452	frmtmb	divergence	no-draws	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
+brmsfit-methods:453	frmtmb	divergence	no-draws	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
+brmsfit-methods:454	frmtmb	divergence	no-draws	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
 brmsfit-methods:455	frmtmb	divergence	no-draws	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
-brmsfit-methods:457	frmtmb	divergence	no-draws	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
-brmsfit-methods:460	frmtmb	divergence	no-draws	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
-brmsfit-methods:467	frmtmb	divergence	no-draws	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
-brmsfit-methods:469	frmtmb	divergence	no-draws	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
-brmsfit-methods:471	frmtmb	divergence	no-draws	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
-brmsfit-methods:478	frmtmb	divergence	no-draws	loo_subsample() approximates loo() over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name
-brmsfit-methods:479	frmtmb	divergence	no-draws	loo_subsample() approximates loo() over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name
-brmsfit-methods:480	frmtmb	divergence	no-draws	loo_subsample() approximates loo() over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name
-brmsfit-methods:487	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:490	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:497	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:508	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:511	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:512	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:519	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:522	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:523	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:526	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:533	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:544	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:547	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:548	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:555	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:562	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:563	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:971	frmtmb	divergence	no-draws	VarCorr(summary = FALSE) is refused by name on a fit (D3)
-brmsfit-methods:1005	frmtmb	divergence	no-draws	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
-brmsfit-methods:1010	frmtmb	divergence	no-draws	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
-brmsfit-methods:1015	frmtmb	divergence	no-draws	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
-brmsfit-methods:1016	frmtmb	divergence	no-draws	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
-brmsfit-methods:1018	frmtmb	divergence	no-draws	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
-brmsfit-methods:1020	frmtmb	divergence	no-draws	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
-brmsfit-methods:1021	frmtmb	divergence	no-draws	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
-brmsfit-methods:1024	frmtmb	divergence	no-draws	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
+brmsfit-methods:458	frmtmb	divergence	no-draws	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
+brmsfit-methods:461	frmtmb	divergence	no-draws	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
+brmsfit-methods:463	frmtmb	divergence	no-draws	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
+brmsfit-methods:466	frmtmb	divergence	no-draws	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
+brmsfit-methods:473	frmtmb	divergence	no-draws	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
+brmsfit-methods:475	frmtmb	divergence	no-draws	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
+brmsfit-methods:477	frmtmb	divergence	no-draws	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit)). Re-keyed from brmsfit-methods:471 at 0.87.0; text changed; verdict to recheck
+brmsfit-methods:484	frmtmb	divergence	no-draws	loo_subsample() approximates loo() over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name
+brmsfit-methods:485	frmtmb	divergence	no-draws	loo_subsample() approximates loo() over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name
+brmsfit-methods:486	frmtmb	divergence	no-draws	loo_subsample() approximates loo() over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name
+brmsfit-methods:493	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:496	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:503	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:514	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:517	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:518	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:525	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:528	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:529	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:532	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:539	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:550	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:553	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:554	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:561	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:568	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:569	frmtmb	divergence	no-draws	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:983	frmtmb	divergence	no-draws	VarCorr(summary = FALSE) is refused by name on a fit (D3)
+brmsfit-methods:1017	frmtmb	divergence	no-draws	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
+brmsfit-methods:1022	frmtmb	divergence	no-draws	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
+brmsfit-methods:1027	frmtmb	divergence	no-draws	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
+brmsfit-methods:1028	frmtmb	divergence	no-draws	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
+brmsfit-methods:1030	frmtmb	divergence	no-draws	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
+brmsfit-methods:1032	frmtmb	divergence	no-draws	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
+brmsfit-methods:1033	frmtmb	divergence	no-draws	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
+brmsfit-methods:1036	frmtmb	divergence	no-draws	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws

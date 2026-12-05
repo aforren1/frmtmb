@@ -369,7 +369,8 @@ draws_row_loglik <- function(fit, resp) {
 #'   observation (the rows the model was fitted on, or the rows of
 #'   `newdata` that is a subset of them); with `combine = FALSE` on a
 #'   multivariate model without `rescor`, an array with one layer per
-#'   response.
+#'   response. A cell is `-Inf` where a draw gives the row no
+#'   probability, and then the method warns, as brms 2.24.0 does.
 #' @seealso [frmtmb::loo()], [frmtmb::waic()], [frmtmb::bayes_R2()]
 #' @examples
 #' \donttest{
@@ -507,9 +508,11 @@ log_lik.frmtmb_draws <- function(object, newdata = NULL,
     layers <- lapply(want, function(r) {
       draws_loglik_matrix(object, rows, idx, r, cols)
     })
+    draws_warn_infinite(layers)
     return(draws_resp_stack(fit, want, layers, "log_lik()"))
   }
   out <- draws_loglik_matrix(object, rows, idx, resp, cols)
+  draws_warn_infinite(list(out))
   attr(out, "chain_id") <- if (identical(rows, seq_len(nrow(object$draws)))) {
     draws_chain_id(object)
   }
@@ -522,6 +525,23 @@ log_lik.frmtmb_draws <- function(object, newdata = NULL,
     attr(out, "unit") <- unit
   }
   out
+}
+
+#' brms 2.24.0's warning (#1899) where a `log_lik()` matrix in `mats`
+#' holds an infinite cell, which a caller would otherwise meet only as
+#' the error of `loo()` and the other estimators (`loo_check_finite()`).
+#' The text is brms's.
+#'
+#' @noRd
+draws_warn_infinite <- function(mats) {
+  if (any(vapply(mats, function(m) any(is.infinite(m)), NA))) {
+    frm_warning("Infinite values were found in the log-likelihood. Most ",
+                "commonly\nthis happens in truncated or censored models ",
+                "when the bounds\ncontain no probability mass under some ",
+                "posterior draws.", call. = FALSE,
+                class = "frmtmb_loglik_infinite")
+  }
+  invisible(NULL)
 }
 
 #' The draws x columns matrix of `log_lik()` for the draws `rows` and the
@@ -635,9 +655,11 @@ logLik.frmtmb_draws <- function(object, newdata = NULL, re_formula = NULL,
 #' `frmtmb_loglik_not_finite` that gives the number of cells, draws and
 #' observations. A `NaN` or `+Inf` cell stops them in the same way. brms
 #' also stops there: its density is `NaN` outside a support, and the loo
-#' package refuses `NaN`. Draws that [frm_sample()] makes put no
-#' observation outside its support in practice; a draws object built or
-#' edited by hand can.
+#' package refuses `NaN`. [frmtmb::log_lik()] itself returns such a
+#' matrix with brms 2.24.0's warning (class `frmtmb_loglik_infinite`),
+#' so the estimators give the warning before the error, as brms's do.
+#' Draws that [frm_sample()] makes put no observation outside its
+#' support in practice; a draws object built or edited by hand can.
 #'
 #' @param x A `frmtmb_draws` from [frm_sample()], or (for
 #'   `loo_compare()`) already-computed criteria.
@@ -1264,14 +1286,28 @@ WAIC.frmtmb_draws <- function(x, ...) {
 #' Bayesian R-squared
 #'
 #' The proportion of the outcome's variance the model explains, computed
-#' per draw and returned as a posterior distribution. This is the
-#' residual-based estimator of Gelman, Goodrich, Gabry and Vehtari
-#' (2019), *R-squared for Bayesian regression models*, The American
-#' Statistician 73(3), which brms implements as
-#' `var(ypred_s) / (var(ypred_s) + var(y - ypred_s))` for each draw `s`,
-#' with both variances taken over the observations. frmtmb computes the
-#' same expression on [posterior_epred()] draws, so the two agree up to
-#' Monte Carlo error on the same model.
+#' per draw and returned as a posterior distribution, after Gelman,
+#' Goodrich, Gabry and Vehtari (2019), *R-squared for Bayesian
+#' regression models*, The American Statistician 73(3). For each draw
+#' `s` it is `var(ypred_s) / (var(ypred_s) + var_res_s)`, with
+#' `ypred_s` the [posterior_epred()] draw and its variance taken over
+#' the observations. The residual variance `var_res_s` is brms 2.24.0's:
+#'
+#' * `method = "model"`: the variance the model gives. For a gaussian
+#'   response it is the square of the mean of the draw's `sigma` over the
+#'   observations (an approximation when `sigma` varies by row, Tjur
+#'   2009); for a bernoulli response it is Tjur's pseudo-variance, the
+#'   mean of `ypred_s (1 - ypred_s)`. Only these two families have it,
+#'   as in brms.
+#' * `method = "residual"`: `var(y - ypred_s)` over the observations,
+#'   which is the only form brms 2.23.0 had.
+#' * `method = NULL` (the default): `"model"` for gaussian and
+#'   bernoulli, and `"residual"` for any other family with brms's
+#'   warning that it falls back.
+#'
+#' frmtmb computes the same expressions on its own draws, so the two
+#' agree up to Monte Carlo error on the same model, and exactly at the
+#' same draws.
 #'
 #' Because the denominator is a per-draw variance rather than a fixed
 #' total sum of squares, the value is bounded in `(0, 1)` by
@@ -1282,6 +1318,8 @@ WAIC.frmtmb_draws <- function(x, ...) {
 #' @param resp For a multivariate model, which responses, in brms's
 #'   spelling (`ya` for a column `y_a`). `NULL`, the default, is every
 #'   response, one `R2<resp>` column each, as in brms.
+#' @param method `"model"`, `"residual"` or `NULL`, the residual
+#'   variance described above, in brms's third position.
 #' @param summary If `TRUE` (the default, as in brms), summarize the
 #'   draws into estimate, error and quantiles; if `FALSE`, return the
 #'   `ndraws x responses` matrix of R-squared draws.
@@ -1292,7 +1330,8 @@ WAIC.frmtmb_draws <- function(x, ...) {
 #'   `...` so that brms's positional slots keep brms's meaning.
 #' @param newdata,re_formula brms's arguments, which brms hands to
 #'   `posterior_epred()`: with `newdata` the R-squared is of its rows,
-#'   against its own response column, which it must carry, and
+#'   against its own response column, which it must carry under
+#'   `method = "residual"`, and
 #'   `re_formula` chooses the group-level terms of the prediction, as
 #'   in [posterior_epred()].
 #' @param ... Refused: an argument the method does not have is an
@@ -1373,19 +1412,31 @@ draws_refuse_resp <- function(valid) {
            valid, call. = FALSE)
 }
 
+#' The families brms 2.24.0's `bayes_R2()` has a model-based residual
+#' variance for (its `.var_res_<family>()` functions).
+#'
+#' @noRd
+bayes_R2_model_families <- c("gaussian", "bernoulli")
+
 #' @rdname sample-bayes_R2
 #' @exportS3Method rstantools::bayes_R2
 #' @export
-bayes_R2.frmtmb_draws <- function(object, resp = NULL, summary = TRUE,
-                                  robust = FALSE,
+bayes_R2.frmtmb_draws <- function(object, resp = NULL, method = NULL,
+                                  summary = TRUE, robust = FALSE,
                                   probs = c(0.025, 0.975), ...,
                                   ndraws = NULL, newdata = NULL,
                                   re_formula = arg_unset()) {
   resp <- draws_resp_read(object, resp)
-  # brms's slots in brms's order: `robust` is fourth, so
-  # bayes_R2(ds, NULL, TRUE, TRUE) asks for a median and MAD, as in
-  # brms, where it used to land in `probs` and return a Q100 column
+  # brms's slots in brms's order: `robust` is fifth, so
+  # bayes_R2(ds, NULL, NULL, TRUE, TRUE) asks for a median and MAD, as
+  # in brms, where it used to land in `probs` and return a Q100 column
   frm_check_dots(...)
+  if (!is.null(method) &&
+        !(is.character(method) && length(method) == 1L &&
+            method %in% c("model", "residual"))) {
+    frm_stop("bayes_R2(): `method` must be \"model\", \"residual\" or ",
+             "NULL, not ", deparse1(method), call. = FALSE)
+  }
   check_flag(summary, "summary")
   check_flag(robust, "robust")
   fit <- draws_base_fit(object)
@@ -1394,26 +1445,42 @@ bayes_R2.frmtmb_draws <- function(object, resp = NULL, summary = TRUE,
   mv <- length(resps) > 1L
   sel <- brms_resp_index(resp, stan)
   R2 <- lapply(sel, function(r) {
+    fam <- fit$spec$responses[[resps[r]]]$family[["family"]]
+    how <- method %||% if (fam %in% bayes_R2_model_families) {
+      "model"
+    } else "residual"
+    if (identical(how, "model") && !fam %in% bayes_R2_model_families) {
+      frm_stop("bayes_R2(method = \"model\") has a model-based residual ",
+               "variance for the gaussian and bernoulli families only, as ",
+               "brms 2.24.0 does, and the response '", resps[r], "' is ",
+               "'", fam, "'. Use method = \"residual\"", call. = FALSE)
+    }
     # NA at a missing mi() row, so R2 is NA, as brms's is, rather than
     # scored against the frame's placeholder. With newdata, brms reads
-    # the response off newdata's rows (those a subset() keeps)
-    y <- if (is.null(newdata)) {
+    # the response off newdata's rows (those a subset() keeps). The
+    # model-based form reads no response, as in brms
+    y <- if (identical(how, "model")) {
+      NULL
+    } else if (is.null(newdata)) {
       draws_observed_y(fit, resps[r])
     } else {
       bayes_R2_newdata_y(fit, resps[r], newdata)
     }
-    if (is.null(y) || is.matrix(y)) {
+    if (identical(how, "residual") && (is.null(y) || is.matrix(y))) {
       frm_stop("bayes_R2() needs a single numeric response column, and '",
                resps[r], "' is not one. A categorical, multinomial or ",
                "multivariate-item outcome has no residual variance to ",
                "decompose; brms refuses it for the same reason",
                call. = FALSE)
     }
-    ep <- draws_as_caller("bayes_R2()", re_formula = TRUE,
-                          posterior_epred(object, newdata = newdata,
-                                          re_formula = re_formula,
-                                          resp = resps[r],
-                                          ndraws = ndraws))
+    epred <- function(dpar = NULL) {
+      draws_as_caller("bayes_R2()", re_formula = TRUE,
+                      posterior_epred(object, newdata = newdata,
+                                      re_formula = re_formula,
+                                      resp = resps[r], dpar = dpar,
+                                      ndraws = ndraws))
+    }
+    ep <- epred()
     if (length(dim(ep)) > 2L) {
       frm_stop("bayes_R2() is not defined for an ordinal or categorical ",
                "family: posterior_epred() gives a category DISTRIBUTION per ",
@@ -1422,15 +1489,31 @@ bayes_R2.frmtmb_draws <- function(object, resp = NULL, summary = TRUE,
                "warning) makes the ratio uninterpretable. Use log_lik() and ",
                "loo() to compare such models", call. = FALSE)
     }
+    if (is.null(method) && identical(how, "residual")) {
+      # brms 2.24.0's words, once the response is one it answers for
+      frm_warning("No model-based residual variance is currently ",
+                  "implemented for family '", fam, "'\nin 'bayes_R2'. ",
+                  "Falling back to residual-based R2 computation.",
+                  call. = FALSE)
+    }
     # in-sample predictions are padded back to the original rows for an
     # na.exclude fit; the response is not. A newdata row that cannot be
     # predicted (a missing covariate) leaves both out
     keep <- !is.na(ep[1L, ])
-    if (!is.null(newdata)) y <- y[keep]
     ep <- ep[, keep, drop = FALSE]
-    y <- as.numeric(y)
     vp <- apply(ep, 1L, stats::var)
-    ve <- apply(sweep(ep, 2L, y), 1L, stats::var)
+    ve <- if (identical(how, "residual")) {
+      if (!is.null(newdata)) y <- y[keep]
+      y <- as.numeric(y)
+      apply(sweep(ep, 2L, y), 1L, stats::var)
+    } else if (identical(fam, "gaussian")) {
+      # Gelman et al. (2019): the model's residual variance, with a sigma
+      # that varies by row averaged first, as brms averages it (Tjur 2009)
+      rowMeans(epred("sigma")[, keep, drop = FALSE])^2
+    } else {
+      # bernoulli: Tjur's pseudo-variance of the predicted probabilities
+      rowMeans(ep * (1 - ep))
+    }
     vp / (vp + ve)
   })
   # brms names the column "R2" on a univariate model and "R2<resp>" on a

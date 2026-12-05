@@ -1076,6 +1076,50 @@ smooth_newdata_check <- function(si, newdata, allow_new_levels) {
   invisible(NULL)
 }
 
+#' A smooth's factor variables in `newdata`, read by label against the
+#' fitted levels, as brms's `validate_newdata()` reads every factor of
+#' the model. A factor matrix keeps its `dim` (brms #1935): it is the
+#' matrix predictor of a summed term such as `s(node, by = weight, bs =
+#' "mrf")`. A character vector or matrix becomes a factor with the
+#' fitted levels: mgcv's `PredictMat()` stopped on one with "'names'
+#' attribute must be the same length as the vector". A level
+#' that `newdata` uses and the fit did not see is refused, as brms
+#' refuses it; mgcv stopped there with "subscript out of bounds" or
+#' "`by' variable must be same dimension as smooth arguments". A level
+#' that is only among a factor's levels is not used, and is dropped.
+#' The grouping factor of an `fs` or `re` smooth is left as it is:
+#' `smooth_newdata_check()` decides its new levels.
+#'
+#' @noRd
+smooth_newdata_levels <- function(si, newdata, mf) {
+  vs <- setdiff(intersect(smooth_pred_vars(si$sm), names(newdata)),
+                si$group_var)
+  for (v in vs) {
+    old <- mf[[v]]
+    x <- newdata[[v]]
+    if (!is.factor(old) || !(is.factor(x) || is.character(x))) next
+    lev <- levels(old)
+    used <- unique(as.character(x[!is.na(x)]))
+    new <- setdiff(used, lev)
+    if (length(new)) {
+      # the term as written: a factor `by` splits it into one basis per
+      # level, whose mgcv label (`s(x):fa`) the user never wrote
+      term <- tryCatch(deparse1(str2lang(si$term)),
+                       error = function(e) NULL) %||% si$label
+      frm_stop("newdata has ", if (length(new) == 1L) "a level" else
+                 "levels", " of `", v, "` that the smooth term ", term,
+               " did not see: ", paste0("'", new, "'", collapse = ", "),
+               ". The fitted levels are ",
+               paste0("'", lev, "'", collapse = ", "), call. = FALSE)
+    }
+    d <- dim(x)
+    x <- factor(as.character(x), levels = lev, ordered = is.ordered(old))
+    if (length(d) == 2L) dim(x) <- d
+    newdata[[v]] <- x
+  }
+  newdata
+}
+
 #' The grouping columns one linear predictor's random effects need, and
 #' what to do when `newdata` does not carry them.
 #'
@@ -1194,6 +1238,7 @@ pred_design <- function(fit, lp, newdata, allow_new_levels = FALSE,
     # grouping column in newdata, and still needs a level the basis
     # knows, at re_formula = NA as much as at NULL.
     smooth_newdata_check(si, newdata, allow_new_levels)
+    newdata <- smooth_newdata_levels(si, newdata, fit$frame[["data_frame"]])
     M <- smooth_basis_at(si, newdata)
     pos <- 0L
     for (r in seq_along(si$nr)) {
@@ -2554,8 +2599,9 @@ predict_retired <- c(
 #' For a family whose mean is the `mu` dpar, `se.fit` on
 #' A dpar whose response scale is not its own link inverse, such as a
 #' `mixture()` mixing weight reporting the softmax, takes the delta
-#' method through that transform with respect to its OWN predictor. That is exact for a two-component mixture and
-#' conservative for three or more; see `?mixture`.
+#' method through that transform with respect to every predictor it
+#' reads (all the theta predictors), with their joint covariance; see
+#' `?mixture`.
 #'
 #' `type = "response"` is the usual one-predictor delta method:
 #' `|dmu/deta| * se(eta)`.
@@ -3071,9 +3117,15 @@ frm_linpred <- function(object, newdata = NULL,
   if (any(ed[["nonest"]])) se_eta[ed[["nonest"]]] <- NA_real_
   # nor is a variance along a direction the Hessian lost
   se_eta[lb$se_nonest] <- NaN
-  se_pred_warn(lb$se_nonest, fit = object)
+  softmax <- !is.null(hook) && isTRUE(hook[["softmax"]])
+  if (!softmax) se_pred_warn(lb$se_nonest, fit = object)
 
-  out <- if (!is.null(hook)) {
+  out <- if (softmax) {
+    list(fit = hook_val("value"),
+         se.fit = softmax_dpar_se(object, rspec, dpar, hook, ed, newdata,
+                                  re_formula, use_re, allow_new_levels, jc,
+                                  has_rr, rrj))
+  } else if (!is.null(hook)) {
     # the delta method through the reporting transform, with respect to
     # this dpar's own predictor: the same one-predictor rule the link
     # inverse gets below
@@ -3090,6 +3142,69 @@ frm_linpred <- function(object, newdata = NULL,
     out$se.fit <- napred(object, out$se.fit)
   }
   out
+}
+
+#' The standard error of a mixing weight that is a softmax over several
+#' predictors (a reporting hook with `softmax = TRUE`): the delta method
+#' through every one of them, `d p_k / d eta_j = p_k (delta_kj - p_j)`,
+#' with their joint covariance.
+#'
+#' The one-predictor rule, `p_k (1 - p_k)` times the standard error of
+#' `eta_k`, is exact only when `eta_k` is the one predictor the weight
+#' reads. Under `mixture(refcat = NA)` every weight reads all K, and the
+#' predictors are almost perfectly correlated along the weakly identified
+#' common shift: with a `normal(0, 5)` prior on every theta coefficient
+#' the rule gave 0.759 to 1.19 where the reference-category fit of the
+#' same model gives 0.030 to 0.042. With a reference component and
+#' K = 3 it was 4 to 10 percent off (review of the round of 2026-12-03,
+#' finding 1). A non-coefficient variance (a new group level) is taken
+#' per predictor, as if the predictors' were independent.
+#'
+#' @noRd
+softmax_dpar_se <- function(object, rspec, dpar, hook, ed, newdata,
+                            re_formula, use_re, allow_new_levels, jc,
+                            has_rr, rrj) {
+  rn <- rspec$resp_name
+  n <- ed[["n"]]
+  nat <- dpars_natural(object, rspec, newdata, re_formula, allow_new_levels)
+  keep <- if (is.null(newdata)) !is.na(napred(object, rep(1, n)))
+  wt <- function(dnm) {
+    v <- hook[["value"]](nat, dnm)
+    if (!is.null(keep) && length(v) != n) v <- v[keep]
+    rep_len(v, n)
+  }
+  pk <- wt(dpar)
+  parts <- list()
+  for (dj in hook[["dpars"]]) {
+    lpj <- object$frame[["linpreds"]][[linpred_key(rn, dj)]]
+    if (is.null(lpj) || !is.null(lpj[["constant"]])) next
+    edj <- if (identical(dj, dpar)) ed else {
+      lp_eta_design(object, lpj, newdata, use_re, allow_new_levels)
+    }
+    daj <- lp_delta_A(object, lpj, edj, newdata, use_re, jc, has_rr, rrj)
+    g <- pk * (as.numeric(identical(dj, dpar)) - wt(dj))
+    parts[[dj]] <- list(A = as.matrix(daj$A) * g, pos = daj$coef_pos,
+                        extra = g^2 * lp_extra_var_vec(object, edj, use_re),
+                        nonest = edj[["nonest"]] %||% rep(FALSE, n))
+  }
+  upos <- sort(unique(unlist(lapply(parts, `[[`, "pos"))))
+  A <- matrix(0, n, length(upos))
+  extra <- numeric(n)
+  nonest <- rep(FALSE, n)
+  for (pt in parts) {
+    cols <- match(pt$pos, upos)
+    for (cc in seq_along(cols)) {
+      A[, cols[cc]] <- A[, cols[cc]] + pt$A[, cc]
+    }
+    extra <- extra + pt$extra
+    nonest <- nonest | pt$nonest
+  }
+  lb <- lp_basis_out(object, jc, ed[["eta"]], A, upos, extra, nonest)
+  se <- sqrt(pmax(lb_rowvar(lb), 0) + extra)
+  if (any(nonest)) se[nonest] <- NA_real_
+  se[lb$se_nonest] <- NaN
+  se_pred_warn(lb$se_nonest, fit = object)
+  se
 }
 
 #' The link a dpar reports through on the response scale. A dpar's own link
@@ -4351,7 +4466,7 @@ napred <- function(fit, x) {
 #' @section A distributional parameter with no predictor:
 #' With `scale = "linear"`, `dpar` reads a distributional parameter with no
 #' predictor on its link scale, as it reads one with a predictor. This diverges
-#' from brms 2.23.0, which returns the stored natural value. For one model, brms
+#' from brms 2.24.0, which returns the stored natural value. For one model, brms
 #' reads 7.48 with `shape` unmodeled and 2.01 with `shape ~ 1`, and frmtmb reads
 #' 2.01 in both. On another fit, frmtmb reads 0.776 where brms reads 2.17.
 #' `scale = "response"` reads the natural value in both packages.
@@ -4401,7 +4516,7 @@ napred <- function(fit, x) {
 #'   level's fitted effects, and its `Est.Error` carries their
 #'   conditional variance rather than the marginal one. One choice
 #'   serves every response of a multivariate call. Two different unseen
-#'   values of one `mm()` term read two seen levels; brms 2.23.0 gives
+#'   values of one `mm()` term read two seen levels; brms 2.24.0 gives
 #'   them one, because it numbers unseen values per member rather than
 #'   by value. It acts only with `allow_new_levels = TRUE`, as in brms. `"uncertainty"` chooses a
 #'   level per posterior draw, and a maximum-likelihood fit has none, so
@@ -4973,7 +5088,7 @@ ord_thres_linpred <- function(object, newdata = NULL, resp = NULL,
     frm_stop("posterior_linpred(incl_thres = TRUE) is refused for family '",
              fam[["family"]], "'. ",
              if (identical(fam[["family"]], "hurdle_cumulative")) {
-               paste0("brms 2.23.0 returns the hurdle probability as a ",
+               paste0("brms 2.24.0 returns the hurdle probability as a ",
                       "column 0 beside the threshold predictors times ",
                       "1 - hu, which is the linear predictor of nothing. ")
              },
@@ -6405,6 +6520,7 @@ osa_point_mass_families <- c(
   "zero_inflated_poisson", "zero_inflated_negbinomial",
   "zero_inflated_binomial", "zero_inflated_beta_binomial",
   "zero_inflated_beta", "xbeta",
+  "ordbeta",
   "zero_inflated_asym_laplace", "zero_one_inflated_beta",
   "hurdle_poisson", "hurdle_negbinomial", "hurdle_gamma",
   "hurdle_lognormal", "hurdle_cumulative",

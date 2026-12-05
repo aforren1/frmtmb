@@ -80,6 +80,7 @@ reference:
   - frmtmb-families
   - frmtmb-extreme-families
   - quantile_elf
+  - ordbeta
   - frmtmb-links
   - print.frmtmb_family
   - brmsfamily

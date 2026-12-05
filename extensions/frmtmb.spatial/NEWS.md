@@ -1,3 +1,8 @@
+# frmtmb.spatial 0.5.2
+
+* The help of `sar()` names brms 2.24.0, whose `sar()` it describes;
+  brms 2.24.0 does not change it. No change to the package's code.
+
 # frmtmb.spatial 0.5.1
 
 Needs frmtmb 0.85.0, whose `ranef()` reads the conditional

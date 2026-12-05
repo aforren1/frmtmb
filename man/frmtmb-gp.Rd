@@ -107,8 +107,19 @@ had stopped 1.4 to 24 below it, and it multiplied the time of a fit by
 \code{sigma ~ s(z, k = 5)} by 2.1 to 2.3 and for a Gamma response with
 \code{shape ~ z} by 3.1 to 4.0.
 Short stops remain: other noise can leave a fit short, and
-\code{gp(by = )} fits can stop short by much more for another reason, so
-compare fits from other starts (\code{start = list(theta = )}).
+\code{gp(by = )} fits can stop short by much more, so compare fits from
+other starts (\code{start = list(theta = )}).
+
+A model with two or more exact fields, as the levels of \code{gp(x, by = g)}
+are, gets a second start. The first start moves one field's length
+scale at a time. The levels of a factor \code{by} share sigma, so the
+fields not yet moved inflate the noise, and every level can start
+long. The second start moves every field's length scale at once. The
+fit descends from both and keeps the higher end. On one simulated grid
+of 660 such fits, 139 stopped short with no warning, by up to 147.
+With the second start 62 stop short, by up to 25.9. The second start
+multiplies the time of a fit by about 1.4, and by up to about 1.6 for
+\code{gp(by = g)} with three levels or \code{iso = FALSE}.
 }
 
 \section{Kernels}{

@@ -1623,6 +1623,7 @@ CLOSED in the round of 2026-11-11 (lane sampfront): quoted; both defined.
 
 - brms 2.23.0 `hurdle_cumulative_logit_lpmf()` tests `y == nthres + 2`
   where the top category is `nthres + 1` (lane fams2).
+  CLOSED in the round of 2026-12-03 (lane ordinal): brms 2.24.0 tests nthres + 1 (#1952); row 16h and test-ordinal-mixture-brms.R check the logit.
 - RTMB 2.0: `pbeta()`, `pbinom()` and `pnbinom()` have non-finite third
   derivatives at ordinary points, and `dbeta()` a `NaN` gradient past a
   shape sum of about 1e3 (lane fams2).
@@ -3080,6 +3081,7 @@ CLOSED in the round of 2026-11-11 (lane names): confint_varcorr()$block shows a 
   2.23.0 fits the rate and post-processes another pmf (brms-24 in
   `dev/upstream-bugs.md`). The difference is documented in
   `?brmsfamily` and `?frmtmb-families` at 0.71.0.
+  CLOSED in the round of 2026-12-03 (lane compois): brms 2.24.0 is the mode parameterization on both sides (#1927), and frmtmb's brmsfamily("com_poisson") follows it, with brms's `shape`; compois() keeps the mean form R6 chose, as glmmTMB's.
 - **R7** (low): the ported-suite harness lets staleness lapse through a
   setup line that reads a stale name (`helper-brms-suite.R`); 0 held
   assertions read one today (`dev/remeasure-stale-reach.R`).
@@ -4884,6 +4886,413 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed at the 0.87.0 release (2026-12-05)
+
+### From lane trunc
+
+- LOW. **`log_sum_exp()` and `log_diff_exp()` in a nonlinear body are
+  `NaN` on the tape where both arguments are infinite**, where Stan's
+  are `-Inf` (`log_sum_exp(-Inf, -Inf)`, `log_diff_exp(-Inf, -Inf)`)
+  or `Inf` (`log_sum_exp(Inf, Inf)`). On doubles and with one argument
+  a data column they are Stan's (`R/ad-env.R`). A body reaches it when
+  two terms it computes on the tape are both `log(0)`. A fix needs a
+  comparison on the tape (`TapeConfig(comparison = "tape")`, which
+  frmtmb has not adopted). Test: a body `log_sum_exp(b + log(x),
+  b + log(x))` on a row with `x = 0`, against Stan's `-Inf`
+  (`dev/trunc-findings.md`, item 4).
+### From lane compois
+
+- **MEDIUM: the COM-Poisson normalizing constant is RTMB's Laplace
+  approximation where `mu > 100`, `mu * shape > 200`, `shape < 2 mu`.**
+  It is up to 1.94e-6 too large on the log scale and jumps by 9.15e-7
+  across `mu = 100` at shape 3 (TMB-8 in `dev/upstream-bugs.md`). Each
+  row's log-likelihood there differs from brms 2.24.0's by that much,
+  and the objective of underdispersed counts near 100 has a step of
+  n times that. Fix: an exact constant upstream, or an atomic of
+  frmtmb's own with derivatives to third order
+  (`dev/compois-findings.md`, item 2).
+- **LOW: RTMB's COM-Poisson series stops at 1e4 terms per side.** At
+  `mu = 1`, `shape = 1e-4` the log constant is 1.94e-4 too small, with
+  no warning (TMB-9). brms 2.24.0 sums to 1e5 terms or errors.
+- **LOW: the COM-Poisson upper-tail window has a length cap.** The
+  survivor's window is `40 sqrt(max(q))` terms, from 100 up to 4000:
+  about 6 sd for a dispersion down to 0.02 at counts up to 10000. A
+  broader distribution, or larger counts, leaves the geometric bound to
+  cover the rest, and below a survivor of 1e-3 that bound
+  overestimates (log S 9.9e-3 off at mu 3000, shape 0.05, with the
+  100-term window it replaced; `dev/reviews/2026-12-03-compois.md`,
+  MEDIUM 1). The window costs one `logspace_add()` per term and
+  censored row: at 200 right-censored rows near 3000 the tape took
+  3.48 s for 2.23 s and 20 gradients 4.47 s for 2.50 s
+  (`dev/compois-fix1-cost.R`). The length comes from the largest count
+  in the call, so narrow rows pay for it too (about 2200 terms at
+  counts near 3000, nu near 1, sd 55; fits 1.5x to 1.7x). Fix: a
+  per-row window from each row's own spread, a sharper remainder, or an
+  atomic.
+### From lane ordinal
+
+- LOW. **The one-step density of `acat("cloglog")` is NaN from a linear
+  predictor of 1000.** It sums every category times a 0 or 1
+  indicator, and there the other categories' log probabilities are
+  below -1.8e308 and come out `-Inf`; the data path is finite
+  (`dev/ordinal-findings.md`, round of 2026-12-03, item 2).
+  CLOSED in the round of 2026-12-03 (lane ordinal): the cloglog clamp at 500 keeps those categories near -1.4e217, finite; the review's osa2.txt has 0 non-finite to eta = 1e8.
+- LOW. **Under `softit`, a category between two thresholds that are
+  one ulp apart in `tau - eta` is `-Inf`** (at |eta| = 1e16, where the
+  reference is about -74). brms 2.24.0's `log_lik()` is `-Inf` there
+  too; only a closed-form difference of the two CDF values would
+  recover it. `cauchit` is exact there since the round of 2026-12-03
+  (its category is one `atan2()` angle: -74.1343056811 at
+  (1e16 + 2, 1e16), equal to Rmpfr; `dev/reviews/ordinal-rv-out/atan2.txt`).
+- LOW. **Under `cauchit`, an ordinal category between two thresholds
+  is `-Inf` once its probability is below the double range**, from
+  |eta| of about 2e154, where its log probability is a double. In
+  `ord_log_gap()` the scaled `(a s) b` overflows once |a b| passes about
+  1.8e308 / s, and the angle is `atan2(finite, Inf) = 0`. The short
+  check's `dev/reviews/ordinal-rv-out/atan2.txt`,
+  `cumulative("cauchit")` with thresholds (-1, 0.5, 2): categories 2
+  and 3 are -709.94 at |eta| = 1e154 and `-Inf` at 1e160, 1e200 and
+  1e300, where the true values are about -737, -921 and -1382. No angle
+  form holds a probability below about 1e-308; 0.86.0's form was `-Inf`
+  there too. Fix route: in that region take the log probability from
+  the asymptotic form log g - log|a| - log|b| - log(pi) (the angle is
+  about g / (a b)), switched on |a b|, so the category is finite
+  wherever its log probability is a double. Filed in the round of
+  2026-12-03 (lane ordinal, short check round 2, finding MEDIUM D).
+- LOW. **The plain-difference branches of the ordinal densities are
+  unreachable.** Every link `ord_link()` admits now has a log-odds
+  form, so the `is.null(q)` branches of `ord_cumulative_logpmf()`,
+  `fam_sequential()`, `acat_general_E()` and `thres_lpdf()` run only for
+  a link the constructors refuse. Remove them or keep them as the
+  custom-link route, by decision.
+  CLOSED in the round of 2026-12-03 (lane ordinal): removed with ord_gap_floor() and ord_cumulative_logpmf_cs(), as the review asked (no custom-link route exists).
+### From lane ordbeta
+
+- LOW. **The unit-interval families read `1 - mu` by subtraction
+  under the `cloglog` and `probit` links.** `dpar_complement()` and
+  `dpar_log1m()` (`R/families.R`) have an exact form only for links
+  with a log odds (`logit`, `probit_approx`, `softit`). `1 - mu` rounds
+  to 0 at a cloglog predictor of 3.6 and a probit one of 8.3, so the
+  beta part of `Beta()`, `zero_inflated_beta()`,
+  `zero_one_inflated_beta()` and `xbeta()` reads a second shape of 0
+  there, where the exact density is finite. Seen on `ordbeta()` before
+  its own exact forms (`dev/ordbeta-probe3.R`: 231 of 2000 cloglog rows
+  at `mu = 1`, every one `NaN`); not measured on the other families.
+  `ordbeta_mu_logs()` (`R/families-ordbeta.R`) has the forms:
+  `1 - mu = exp(-exp(eta))` and `pnorm(-eta)`. Owner: the robust dpar
+  accessors.
+- LOW. **The ported brms-suite rows that brms 2.24.0 added for
+  `ordbeta` need verdicts at the regeneration.** tests.families.R: the
+  links and `link_phi` rows and `print()` pass on frmtmb's `ordbeta()`
+  (`dev/ordbeta-probe9.R`); `$closed`, `$ybounds`, `$type` as `"real"`
+  and `$include` read brms fields no frmtmb family carries, as for
+  `xbeta()` (`dev/brmsport-verdicts-manual.tsv`, families:107 to 122 of
+  brms 2.23.0); `$dpars` passes. tests.log_lik.R, tests.posterior_epred.R
+  and tests.posterior_predict.R call `brms:::*_ordbeta()` on a
+  hand-built `brmsprep`, and tests.stancode.R reads Stan code. Owner: the
+  consolidation's ledger run.
+- LOW. **A `mixture()` component gets no linear predictor, so it loses
+  the exact tail of its mean.** The objective stores `.eta_mu` for a
+  plain family, but not `.eta_mu<k>` for a component, so a component's
+  density reads `mu<k>` and its saturation. The review's probe H
+  (`dev/reviews/ordbeta-rv-h.R`): `mixture(ordbeta, ordbeta)` with the
+  intercept moved by +37 has a finite objective and a non-finite
+  gradient, where `ordbeta()` alone stays finite in both. The behavior
+  is generic to mixtures, not new with ordbeta: every component that
+  reads `dpar_complement()` or `dpar_log()` is affected. Owner: the
+  mixture objective.
+### From lane misc
+
+- MEDIUM. **`frmtmb_control(optimizer = "optim")` drops optim's own
+  options in silence.** `optimize_obj()` (`R/fit.R`) always runs
+  L-BFGS-B and passes only `maxit`, `factr`, `pgtol`, `trace` and
+  `REPORT`, so `method = "BFGS"`, `reltol`, `abstol`, `parscale`,
+  `ndeps` and `lmm` are ignored, and the fit says nothing. `reltol` and
+  `abstol` still turn `newton_polish()` off, which reads any named
+  tolerance as the caller's stopping rule. test-pooled-anova.R asked
+  for BFGS to `reltol = 1e-14` this way and got L-BFGS-B at
+  `factr = 1e7`, 2.3e-6 short in its coefficients
+  (`dev/misc-findings.md`, item 1). Fix: refuse an `optCtrl` name the
+  chosen built-in optimizer does not read, or pass `method` through.
+  CLOSED in the round of 2026-12-03 (lane misc, fix round 1): refused by
+  name (`optim_lbfgsb_ctrl()`, `R/fit.R`); test-optim-ctrl.R.
+- QUESTION. **Pooled D3 pools a gaussian sigma on the log scale; mice
+  3.20.0 and mitml pool sigma^2.** On 200 rows and 6 imputations the D3
+  statistic differs by 0.02 percent and the RIV by 0.1 percent from both
+  (`dev/misc-mice-d3.R`). Meng and Rubin (1992) leave the scale open;
+  the lane recommends keeping the log scale, which is defined for every
+  family's parameters (`dev/misc-findings.md`, item 1).
+  CLOSED in the round of 2026-12-03 (lane misc): the user kept the log scale;
+  ?anova.frmtmb_multiple states the difference.
+- QUESTION. **`mixture(refcat = NA)` (brms 2.24.0, #1450) is not
+  supported.** Without a reference category the likelihood is flat
+  along a common shift of every `theta<k>` predictor, which brms
+  identifies only through priors. Options and a recommendation are in
+  `dev/misc-findings.md`, item 4.
+  CLOSED in the round of 2026-12-03 (lane misc): added as brms writes it
+  (the user chose option A); test-mixture-refcat-na.R.
+- LOW. **The summary of a smooth at a zero sd prints a negative edf.**
+  `frm(bf(y ~ s(X, by = L, k = 5)))` with a numeric matrix `X` prints
+  "edf of the penalized part -0.38" where the sd is at the boundary
+  (`dev/misc-mrf-trace2.R`, `misc-out/mrf-trace2.txt`). An edf is
+  not negative.
+- LOW. **`predict()` on a `mixture(refcat = NA)` fit without a prior
+  draws at the estimates.** It warns "the covariance of the estimates
+  could not be recovered from the Hessian, so the draws are taken at
+  the estimates alone": the draws are of every parameter, and the theta
+  coefficients have no covariance along the flat direction
+  (`dev/misc-wse-predict.R`). The predicted weights themselves are
+  right: since fix round 1 of the round of 2026-12-03 (review finding
+  1), `fitted(dpar = "theta<k>")` takes the delta method through every
+  theta predictor, and on such a fit gives the reference-category fit's
+  standard error to 2.2e-5 relative, with no warning
+  (`dev/misc-wse-noprior.R`; before the fix it was NaN, or with a
+  prior 20 to 30 times too large). Fix: draw the identified directions
+  only (the reference-category parameterization).
+- LOW. **`AIC()` and `BIC()` of a `mixture(refcat = NA)` fit count the
+  unidentified theta coefficients**: one more parameter per shared
+  coefficient than the same model with a reference component, so AIC is
+  larger (2483.9 against 2479.9 on three components with
+  `theta<k> ~ x`, `dev/misc-refcat-probe3.R`). Documented in `?mixture`.
+- LOW. **Character `newdata` for the grouping factor of an `re` or `fs`
+  smooth stops in mgcv.** `s(g, bs = "re")` with `g = c("a", "b")` in
+  newdata: "'names' attribute [1] must be the same length as the vector
+  [0]"; `s(x, g, bs = "fs")`: "'names' attribute [2] ...", also with
+  `allow_new_levels = TRUE`. brms 2.24.0 builds `standata(newdata = )`
+  for the `re` case (`dev/reviews/misc-rv-smooth.R` section 6,
+  `misc-rv-out/brms224.txt`). Pre-existing. Fix: read a character
+  grouping variable as the fitted factor before
+  `smooth_newdata_check()`, keeping its new-level rule.
+- LOW. **Fixed mixing proportions fail with the wrong message.**
+  `bf(y ~ 1, theta1 = 0.3, theta2 = 0.7)` with `mixture(gaussian(),
+  gaussian())`, with or without `refcat = NA`, stops with "dpar(s) not
+  available ... theta2"; brms 2.24.0 builds both
+  (`dev/reviews/misc-rv-brms.R`, `misc-rv-out/brms224.txt`).
+  Pre-existing.
+### From lane cox
+
+- LOW. **`influence()` places a `cox()` baseline's knots again on each
+  deletion refit.** `influence.frmtmb_fit()` rebuilds the frame from the
+  kept rows (`R/influence.R`), and keeps the fit's `s()` basis
+  (`smooth_map`) and `gp()` scale (`gp_map`) because a basis that moves
+  with the deletion is a change of model, not of data. The `cox()`
+  baseline basis has no such map, so `aterm_data()` places its knots on
+  the kept rows: on `dev/cox-probe-influence.R` (seed 5, 60 rows) the
+  internal knot is 0.7076669 on all rows and 0.7058677 without group
+  1. brms 2.24.0's `kfold()` also places the knots again in each fold's
+  refit, so this is a design choice, not a parity defect. Fix, if
+  wanted: a family data map in `assemble_frame()` that `influence()`
+  passes, as it passes `smooth_map`.
+- LOW. **`cox()`'s check on too few distinct times names event times
+  and counts all times.** `valid_y` in `fam_cox()` refuses "fewer
+  distinct event times (n) than baseline basis functions", with `n`
+  the distinct observed times, censored ones included. Since the
+  knots are placed on the event times only, the message reads as a
+  count of events. Fix: say "observed times", or count the events if
+  a basis with fewer distinct events than `df` is shown to be
+  unidentified (brms has no such check). `test-cox.R:191` matches the
+  current wording.
+- HIGH. **`refit()` keeps a family's data built from the OLD
+  response.** `refit.frmtmb_fit()` (`R/sugar.R`) replaced `frame$y` and
+  kept `frame$aterm_values`, where `frmtmb_family(aterm_data = )`
+  stores data that is a function of the response. Silent: no warning.
+  Measured on rellib-r25 (0.86.0):
+  - frmtmb.survival `cox()`: the baseline's `Zbhaz`, `Zcbhaz` and
+    `cox_cb` stay at the old times. `dev/reviews/cox-rv-paths.R`, seed
+    77: refit b_x 0.5125 where the new times on the fit's knots give
+    0.1240. `test-cox.R` "refit() fits a new response on the fit's own
+    knots" fails 5 ways on rellib-r25 (`dev/cox-out/before-cox3.txt`).
+  - frmtmb.eam `gddm()`: the rows' time-grid indices (`.gddm$i1`, `i2`,
+    `w`) stay at the old times. `dev/cox-probe-eamrefit.R` (seed 5,
+    120 rows, new times `rt * 1.05`): refit logLik -19.02928368, the
+    ORIGINAL fit's value, where a fresh fit on the new times gives
+    -24.20692637.
+  - frmtmb.eam `wiener()` with interval censoring: `cens_ylo` (an
+    interval's lower edge) stays at the old times. Same script (seed 29,
+    300 rows, 50 interval rows, new times `rt * 1.05`): the logLik still
+    equals a fresh fit's (difference 8.92e-12), so no wrong value was
+    found on this design, but the stale data is there.
+  CLOSED in the round of 2026-12-03 (lane cox): refit() calls aterm_data() again on the new response, with the fit's values in reach; gddm then equals a fresh fit (1.93e-12), wiener's cens_ylo is the new response; no frmtmb.eam code changed, and frmtmb.eam has no refit() test yet.
+- MEDIUM. **frmtmb.eam has no test that `refit()` of a `gddm()` or
+  interval-censored `wiener()` fit equals a fresh fit on the new
+  response.** The core fix above reaches both through their
+  `aterm_data()`, and is measured by `dev/cox-probe-eamrefit.R` only.
+  Fix: port that script's two cases into frmtmb.eam's tests, each seen
+  to fail on rellib-r25.
+  CLOSED in the round of 2026-12-03 (lane cox): gddm case added as frmtmb.eam test-gddm-refit.R, 2 of 4 fail on rellib-r25 (refit logLik off by 5.177642689), 4 of 4 pass on the lane; the wiener interval case showed no wrong value and is not tested.
+### From lane gpby
+
+- **HIGH. Fits with two or more exact gp() blocks still stop silently
+  short, by up to 25.9.** After the second start from the joint sweep
+  (3 steps), 62 of 660 simulated fits stop short of the best of four
+  starts and a theta-start reference by more than 1e-3, at code 0 with
+  no warning (139 on 0.86.0). By class: `gp(x, x2, by = g, iso = FALSE)`
+  13, poisson 3-level `gp(by = g)` 13, `gp(by = g) + gp(x2, k = 10)` 9,
+  `gp(x2) + gp(x, by = g)` 6, Gamma `shape ~ z` 5, bernoulli 3, poisson
+  2-level 3, gaussian 2-level 2, with `sigma ~ z` 2, 3-level unbalanced
+  2, poisson `gp(x) + gp(x2)` 2, 3-level 1, binomial 1. The worst
+  (`dev/gpby-r87-out/mg-sum.txt`, SHORTM3 lines; data of
+  `dev/reviews/gpby-rv-grid.R`, seed 91000 + 37 seed + n, and of
+  `dev/gpby-r87-scope.R`):
+
+      byiso wig 80 4    -96.853511 against -70.956040  25.897
+      byiso wig 80 2    -98.252224 against -76.182560  22.070
+      byiso wig 80 3    -80.214318 against -63.350086  16.864
+      bymix two 80 4    -49.050502 against -34.983492  14.067
+      byiso mix 40 3    -68.721198 against -57.558439  11.163
+      byiso wig 80 1    -85.700394 against -74.567846  11.133
+      zby two 80 4      -45.993630 against -36.103072   9.891
+      bymix two 80 3    -46.022770 against -37.434567   8.588
+      by step 80 2      -29.939160 against -22.635875   7.303
+      zby two 80 3      -46.471491 against -39.309760   7.162
+
+  Descending from all 11 steps of the joint sweep leaves 38 (worst
+  14.07) at 1.87 times the time of the fit (dev/gpby-r87-mgrid.R; review
+  of lane gpby, 2026-12-03, H2). Not reached: a joint sweep that also
+  moves each dimension of an `iso = FALSE` block apart.
+- **LOW. `gp(x, by = g, scale = FALSE)` stops with "incorrect number of
+  dimensions" where a level's x has one value.** brms 2.24.0's
+  `standata()` takes it (`Nsubgp_1 = 15 15 1`). With `scale = TRUE`
+  frmtmb refuses it by name, as brms does. Pre-existing on 0.86.0. The
+  stop is in `gp_corr(theta, blk)[p, p, drop = FALSE]`, beside "no
+  non-missing arguments to min" from the positions' smallest gap.
+  Reproducer `dev/gpby-r87-l5.R` (log `dev/gpby-r87-out/l5.log`):
+
+      set.seed(1)
+      d <- data.frame(x = c(runif(30, 0, 10), 5, 5, 5),
+                      g = factor(c(rep(c("a", "b"), 15), "c", "c", "c")))
+      d$y <- sin(d$x) + 0.05 * rnorm(nrow(d))
+      frm(bf(y ~ g + gp(x, by = g, scale = FALSE)), data = d)
+
+  (review of lane gpby, 2026-12-03, L5).
+- **LOW. Where the Gamma profile start's time goes, for the open item
+  "Cut the cost of the gp() profile start".** Measured on the lane
+  build (`dev/gpby-r87-cost3.R gamma 1:4`, 40 rows): 0.70 of the wall is
+  inside gp_profile_relin(); of its 4628 objective evaluations 1866 are
+  first steps, 2762 capped later steps, 534 down steps past the 6th. The
+  3 rows it fixes read above the fit at d4, d5 and d4. A cap of 6 down
+  steps would take the ratio from 3.49 to about 3.2, and needs the
+  gsigma, `sigma ~ s(z)` and Gamma grids rerun first
+  (dev/gpby-findings.md, round of 2026-12-03, item 3).
+- **LOW. `conditional_effects(conditions = NULL)` is refused.** brms's
+  default is `conditions = NULL`, and brms takes it written out; frmtmb's
+  default is `list()`, and `check_named_list()` refuses `NULL` ("must be
+  a named list, e.g. conditions = list(z = 0), not NULL"). A call ported
+  from brms that spells the default fails. Found writing
+  `dev/gpby-r87-pred2.R` (dev/gpby-findings.md, round of 2026-12-03,
+  item 1).
+- **LOW. The brms test helper cannot start brms at a degenerate exact
+  gp() fit.** `brms_fixed_fit()` on `y ~ gp(x, by = g) + gp(x)` (exact,
+  data of `dev/gpby-r87-byx.R`), where the fit put the by-levels' sds at
+  7e-5 and the plain field's length scale at 3.7e-143, stops in rstan
+  with "no more scalars to read"; the same model written `gp(x) + gp(x,
+  by = g)` ends 3.2e-7 higher (-76.1264773 against -76.12647762,
+  `dev/gpby-r87-out/pred2-before.log`) and works. Not studied further;
+  it limits only which fits the gated parity tests can read.
+### From lane ppout
+
+- MEDIUM. **`xbeta()` and `zero_one_inflated_beta()` have no CDF
+  slot**, so `posterior_predict(output = )` and `predict(output = )`
+  refuse `"probability"`, `"pit"` and `"quantile"` for them where brms
+  2.24.0 answers (`pxbeta()`, `pzero_one_inflated_beta()`); `cens()`
+  and `trunc()` cannot reach them either. Owner: the families' CDFs.
+  CLOSED in the round of 2026-12-03 (lane ppout): the outputs take the closed forms brms uses (`pp_fast_zoib()`, `pp_fast_xbeta()`); `cens()` and `trunc()` are the next item.
+- LOW. **`xbeta()` and `zero_one_inflated_beta()` still have no CDF
+  slot**, so `cens()` and `trunc()` cannot reach them. Their closed
+  forms are in `R/pp-output.R` for the outputs; a `cdf_log` slot built
+  from them would serve the likelihood too. Owner: the families' CDFs.
+- LOW. **`exponential()` and `weibull()` CDF slots form `1 - exp(-z)`**,
+  so their lower tail has 1e-16 absolute steps: the quantile output at
+  `p = 1e-12` is 3.3e-5 and 2.0e-5 relative from `qexp()` and
+  `qweibull()` (`dev/ppout-out/parity-after3.txt`, `quant_tiny`). A
+  `cdf_log` pair with `log(-expm1(-z))` would fix both.
+  CLOSED in the round of 2026-12-03 (consolidation): lane trunc gave
+  both families a log-scale `cdf_log` pair, and the outputs take R's
+  `pexp()`, `qexp()`, `pweibull()` and `qweibull()`; see the record for
+  the merged build's numbers.
+- LOW. **A family without R's own `p` and `q` functions bisects its
+  quantile once per draw** and evaluates its tape-written CDF slots on
+  doubles: the doubles paths of fix round 1 (`pp_fast()`) cover
+  gaussian, student, lognormal, Gamma, exponential, weibull, beta, the
+  negative binomials, geometric, poisson, binomial, bernoulli,
+  zero_one_inflated_beta and xbeta. Stacking the draws of a family
+  without `extra_pars` into one vector would cut the rest's R overhead.
+- LOW. **An ordinal output evaluates the family's log density once per
+  category on doubles**, where `RTMB::logspace_add()` dispatches per call
+  (40 percent of a cumulative probability output,
+  `dev/ppout-out/prof2.txt`). `fitted()` (`ord_probs_from_eta()`) pays
+  the same cost. A doubles form of the ordinal densities would close
+  both. Owner: the ordinal densities.
+- LOW. **student()'s quantile output takes R's `qt()`**, which far in a
+  tail loses digits: at `log p = log(1e-300)` it is 2.0e-11 off in log p
+  (about 3.5e-9 relative in `x` at `nu = 4`), where a bisection on the
+  family's CDF is 3.3e-16.
+  brms 2.24.0 calls `qt()` too, so the outputs match brms.
+  Bisecting the tail beyond `|p| < 1e-100` would recover the digits.
+- LOW. **Two inversions of a truncated CDF**: `sim_trunc_inverse()`
+  (`R/families-cdf.R`) draws by inversion and `pp_quantile_out()`
+  (`R/pp-output.R`) finds a quantile; one could serve both, with the
+  uniform as an argument.
+- LOW. **com_poisson's outputs are not measured against brms 2.24.0**:
+  frmtmb's `compois()` takes the mean, brms's `com_poisson()` another
+  parameter (#1927), so a brms prep needs the conversion lane compois
+  owns.
+
+### From the consolidation
+
+Record: `dev/round-20261203.md`.
+
+- LOW. **`restart_rel_tol()` read `reltol` for `optimizer = "optim"`**
+  (`R/fit.R`), which L-BFGS-B does not read and `optim_lbfgsb_ctrl()`
+  now refuses, so the branch could not be reached (lane misc's review,
+  item 2).
+  CLOSED in the round of 2026-12-03 (consolidation): the branch is
+  gone; test-optim-ctrl.R "the restart tolerance under optim reads
+  factr, not reltol".
+- LOW. **`allFit()` repeated `optim_lbfgsb_ctrl()`'s list of names**
+  (`R/allfit.R`), so the two could drift apart (lane misc's review,
+  item 2).
+  CLOSED in the round of 2026-12-03 (consolidation): both read
+  `optim_lbfgsb_names()` (`R/fit.R`); test-optim-ctrl.R "allFit()'s
+  optim names are the ones the refusal accepts".
+- LOW. **`softmax_dpar_se()` adds each theta predictor's new-level
+  variance as if the predictors were independent** (`R/predict.R`).
+  That is exact for one predictor and documented in its roxygen. With
+  correlated `|p|` group terms on two or more thetas, the standard error
+  of a mixing weight at a new level is approximate (lane misc's review,
+  item 3). Measure it against draws before a fix.
+- LOW. **brms 2.24.0 fixed brms#1828** (a factor multiplier of `mo()`):
+  `stancode(y ~ mo(x) * f)` with a three-level `f` now writes one term
+  per column (`Csp_1`, `Csp_2`), where 2.23.0 stopped with "replacement
+  has 2 rows, data has 3" (`dev/rel087-log/probe/mo-factor.R`, not
+  tracked). `test-mo-factor-re.R` still checks the log density against
+  brms's program for numeric indicator columns, and `R/frame.R`'s
+  `mo_term_entries()` doc describes 2.23.0. Compare with brms 2.24.0's
+  own program for the factor.
+- LOW. **`set_prior()` recycles an argument whose length divides the
+  longest**: lengths 2 and 4 give 4 rows, where brms 2.24.0 refuses any
+  length other than 1 or the common one ("must have length 1 or the same
+  length"; its new test tests.priors.R:163-180). Both refuse 2 and 3, in
+  their own words (`dev/rel087-log/probe/setprior.R`, not tracked; ported
+  row priors:176). Refuse as brms does.
+  CLOSED in the round of 2026-12-03 (consolidation): set_prior() refuses
+  any length other than 1 or the common one, in brms 2.24.0's words;
+  test-brms-formula-priors.R; the ported row priors:176 holds.
+- LOW. **A truncated com_poisson fit with no maximum warns about its
+  gradient, not its boundary**: 40 counts clamped into
+  `trunc(lb = 1, ub = 8)` (`dev/rel087-kt/cpclamp.R`) take `mu` to
+  1.9e-318 and `shape` to 6.5e-5 at convergence code 0. The likelihood
+  has no maximum: as `shape` goes to 0 with `shape * log(mu)` held, the
+  mass tends to `exp(c y)` on the window, whose best logLik is
+  -82.93927322 (c = -0.0477); the fit stops 2.0e-4 short of that at the
+  smallest double `mu`. `frm()` warns (`frmtmb_conv_gradient_nonfinite`,
+  "a parameter at a boundary of the likelihood") and the intercept's
+  standard error is NaN, so the fit is not silent. `compois()` on the same
+  data says "Boundary fit: nu_(Intercept) ... moving toward -Inf" and
+  reaches -82.93927323, the same on 0.86.0 and 0.87.0. Name the boundary
+  for the mode form as for the mean form. `frm_sample()` on that fit stops
+  in rstan ("no more scalars to read"; `dev/rel087-kt/ms3-chain.R`).
+
 ## Filed at the 0.86.0 release (2026-12-01)
 
 ### From lane smallsilent
@@ -5065,6 +5474,7 @@ Record: `dev/drawlaw-findings.md`.
   field (review of lane gp, 2026-11-30, finding 2;
   dev/reviews/gp-rv-scope2.R, gp-rv-scope.R class `by`, gp-rv-force.R
   byc).
+  CLOSED in the round of 2026-12-03 (lane gpby): a second start from a sweep of every exact field's length scale at once (gp_marginal_joint_max()); byc 16 -> 2 silent short, by 7 -> 2; the rest filed again (HIGH, From lane gpby).
 - **MEDIUM. predict() under `REML = TRUE` or `profile = TRUE` keeps the
   first-order draw of an exact field beside another random effect.**
   The field's mode at each replicate's own beta (gp_field_draw_plan_inner())
@@ -5168,6 +5578,9 @@ Record: `dev/round-20261130.md`.
   mixtures, the ordbeta family and gp(by = ) predictions (brms NEWS
   2.24.0). Fix: the next round matches brms 2.24.0, then removes the
   pin.
+  CLOSED in the round of 2026-12-03 (consolidation): frmtmb matches
+  brms 2.24.0 (frmtmb 0.87.0), Suggests asks for `brms (>= 2.24.0)`, and
+  the 12 workflows are again as at 0.86.0 (fa9d0a46), with no pin.
 
 ## Filed at the 0.85.0 release (2026-11-30)
 

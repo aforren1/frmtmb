@@ -689,18 +689,21 @@ set_prior <- function(prior = "", class = "b", coef = "", group = "",
                       resp = "", dpar = "", nlpar = "", lb = NA,
                       ub = NA) {
   # brms reads every argument as a column and builds one row per
-  # element, recycled the way data.frame() recycles, so
-  # class = c("b", "sd") is two specifications. A prior object is one
-  # value even though it is a list
+  # element, so class = c("b", "sd") is two specifications. As in brms
+  # 2.24.0, the arguments pair element by element: a length-1 argument
+  # is recycled, and any other length must be the common one, because a
+  # length that only divides the longest (2 against 4) would pair
+  # elements the caller did not pair. A prior object is one value even
+  # though it is a list
   args <- list(prior = if (inherits(prior, "frmtmb_prior")) list(prior)
                        else prior,
                class = class, coef = coef, group = group, resp = resp,
                dpar = dpar, nlpar = nlpar, lb = lb, ub = ub)
   n <- lengths(args)
-  if (any(n == 0L) || any(max(n) %% n != 0L)) {
-    frm_stop("set_prior() recycles its arguments into rows, so every ",
-             "argument needs a length that divides the longest; got ",
-             paste0(names(n), " = ", n, collapse = ", "), call. = FALSE)
+  if (any(n == 0L) || any(n != 1L & n != max(n))) {
+    frm_stop("Arguments of set_prior() must have length 1 or the same ",
+             "length; got ", paste0(names(n), " = ", n, collapse = ", "),
+             call. = FALSE)
   }
   rows <- lapply(seq_len(max(n)), function(i) {
     a <- lapply(args, function(v) v[[(i - 1L) %% length(v) + 1L]])

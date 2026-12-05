@@ -1,179 +1,202 @@
 id	pkg	verdict	reason
-brmsfit-methods:119	frmtmb	divergence	bayes_R2() is refused by name on a maximum-likelihood fit: it is computed per posterior draw
-brmsfit-methods:119	frmtmb.sample	pass	
+brmsfit-methods:117	frmtmb	divergence	bayes_R2() is refused by name on a maximum-likelihood fit: it is computed per posterior draw
+brmsfit-methods:117	frmtmb.sample	pass	
 brmsfit-methods:121	frmtmb	divergence	bayes_R2() is refused by name on a maximum-likelihood fit: it is computed per posterior draw
 brmsfit-methods:121	frmtmb.sample	pass	
-brmsfit-methods:123	frmtmb	divergence	bayes_R2() is refused by name on a maximum-likelihood fit: it is computed per posterior draw
-brmsfit-methods:123	frmtmb.sample	pass	
-brmsfit-methods:136	frmtmb	pass	
-brmsfit-methods:136	frmtmb.sample	pass	
-brmsfit-methods:138	frmtmb	divergence	coef(summary = FALSE) is refused by name on a fit (D3)
-brmsfit-methods:138	frmtmb.sample	pass	
-brmsfit-methods:140	frmtmb	pass	
-brmsfit-methods:140	frmtmb.sample	pass	
+brmsfit-methods:124	frmtmb	divergence	bayes_R2() is refused by name on a maximum-likelihood fit: it is computed per posterior draw
+brmsfit-methods:124	frmtmb.sample	pass	
+brmsfit-methods:127	frmtmb	divergence	bayes_R2() is refused by name on a maximum-likelihood fit: it is computed per posterior draw
+brmsfit-methods:127	frmtmb.sample	pass	
+brmsfit-methods:129	frmtmb	divergence	bayes_R2() is refused by name on a maximum-likelihood fit: it is computed per posterior draw
+brmsfit-methods:129	frmtmb.sample	pass	
 brmsfit-methods:142	frmtmb	pass	
-brmsfit-methods:142	frmtmb.sample	cannot transfer	coef(fit4 draws)$subject is 8 x 4 x 7: brms's 8 coefficients less disc_Intercept, because fixture 4 drops disc ~ 1 (frmtmb's ordinal families have no disc). The other 7 names are brms's
-brmsfit-methods:433	frmtmb	divergence	log_lik() is refused by name on a fit: it is the pointwise likelihood at every posterior draw
-brmsfit-methods:433	frmtmb.sample	pass	
-brmsfit-methods:434	frmtmb	divergence	ndraws() is refused by name on a fit; logLik() of a fit is stats' scalar log-likelihood
-brmsfit-methods:434	frmtmb.sample	pass	
-brmsfit-methods:435	frmtmb	divergence	log_lik() is refused by name on a fit: it is the pointwise likelihood at every posterior draw
-brmsfit-methods:435	frmtmb.sample	pass	
-brmsfit-methods:442	frmtmb	divergence	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
-brmsfit-methods:442	frmtmb.sample	divergence	LOO() is brms's deprecated spelling; frmtmb.sample refuses it by name and names loo()
-brmsfit-methods:443	frmtmb	divergence	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
-brmsfit-methods:443	frmtmb.sample	divergence	LOO() is brms's deprecated spelling; frmtmb.sample refuses it by name and names loo()
-brmsfit-methods:446	frmtmb	divergence	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
-brmsfit-methods:446	frmtmb.sample	pass	
-brmsfit-methods:447	frmtmb	divergence	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
-brmsfit-methods:447	frmtmb.sample	pass	
+brmsfit-methods:142	frmtmb.sample	pass	
+brmsfit-methods:144	frmtmb	divergence	coef(summary = FALSE) is refused by name on a fit (D3)
+brmsfit-methods:144	frmtmb.sample	pass	
+brmsfit-methods:146	frmtmb	pass	
+brmsfit-methods:146	frmtmb.sample	pass	
+brmsfit-methods:148	frmtmb	pass	
+brmsfit-methods:148	frmtmb.sample	cannot transfer	coef(fit4 draws)$subject is 8 x 4 x 7: brms's 8 coefficients less disc_Intercept, because fixture 4 drops disc ~ 1 (frmtmb's ordinal families have no disc). The other 7 names are brms's
+brmsfit-methods:439	frmtmb	divergence	log_lik() is refused by name on a fit: it is the pointwise likelihood at every posterior draw
+brmsfit-methods:439	frmtmb.sample	pass	
+brmsfit-methods:440	frmtmb	divergence	ndraws() is refused by name on a fit; logLik() of a fit is stats' scalar log-likelihood
+brmsfit-methods:440	frmtmb.sample	pass	
+brmsfit-methods:441	frmtmb	divergence	log_lik() is refused by name on a fit: it is the pointwise likelihood at every posterior draw
+brmsfit-methods:441	frmtmb.sample	pass	
 brmsfit-methods:448	frmtmb	divergence	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
-brmsfit-methods:448	frmtmb.sample	pass	
+brmsfit-methods:448	frmtmb.sample	divergence	LOO() is brms's deprecated spelling; frmtmb.sample refuses it by name and names loo()
 brmsfit-methods:449	frmtmb	divergence	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
-brmsfit-methods:449	frmtmb.sample	pass	
+brmsfit-methods:449	frmtmb.sample	divergence	LOO() is brms's deprecated spelling; frmtmb.sample refuses it by name and names loo()
 brmsfit-methods:452	frmtmb	divergence	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
 brmsfit-methods:452	frmtmb.sample	pass	
+brmsfit-methods:453	frmtmb	divergence	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
+brmsfit-methods:453	frmtmb.sample	pass	
+brmsfit-methods:454	frmtmb	divergence	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
+brmsfit-methods:454	frmtmb.sample	pass	
 brmsfit-methods:455	frmtmb	divergence	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
 brmsfit-methods:455	frmtmb.sample	pass	
-brmsfit-methods:457	frmtmb	divergence	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
-brmsfit-methods:457	frmtmb.sample	pass	
-brmsfit-methods:460	frmtmb	divergence	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
-brmsfit-methods:460	frmtmb.sample	pass	
-brmsfit-methods:467	frmtmb	divergence	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
-brmsfit-methods:467	frmtmb.sample	pass	
-brmsfit-methods:469	frmtmb	divergence	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
-brmsfit-methods:469	frmtmb.sample	pass	
-brmsfit-methods:471	frmtmb	divergence	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
-brmsfit-methods:471	frmtmb.sample	cannot transfer	loo 2.10.1's loo_compare() returns a data frame whose first column is the model name, so [2, 1] is a string and the range check is FALSE; brms 2.23.0's own fixture 6 gives the same string (dev/remeasure-bin2-probe1.R)
-brmsfit-methods:478	frmtmb	divergence	loo_subsample() approximates loo() over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name
-brmsfit-methods:478	frmtmb.sample	divergence	loo_subsample() on draws is refused by name: its point is a cheap approximation for data too large to evaluate, which a frmtmb model is not
-brmsfit-methods:479	frmtmb	divergence	loo_subsample() approximates loo() over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name
-brmsfit-methods:479	frmtmb.sample	divergence	loo_subsample() on draws is refused by name: its point is a cheap approximation for data too large to evaluate, which a frmtmb model is not
-brmsfit-methods:480	frmtmb	divergence	loo_subsample() approximates loo() over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name
-brmsfit-methods:480	frmtmb.sample	divergence	loo_subsample() on draws is refused by name: its point is a cheap approximation for data too large to evaluate, which a frmtmb model is not
-brmsfit-methods:487	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:487	frmtmb.sample	pass	
-brmsfit-methods:490	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:490	frmtmb.sample	pass	
-brmsfit-methods:497	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:497	frmtmb.sample	pass	
-brmsfit-methods:508	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:508	frmtmb.sample	divergence	the loo_*() functions refuse newdata other than the fitted rows, as loo() does: a leave-one-out weight is the observation's own column of log_lik(), so it exists only for a row the model was fitted on. brms computes the weights on the new rows' own response (this row with allow_new_levels = TRUE). Lane loodraws's decision 1
-brmsfit-methods:511	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:511	frmtmb.sample	pass	
-brmsfit-methods:512	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:512	frmtmb.sample	pass	
-brmsfit-methods:519	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:519	frmtmb.sample	pass	
-brmsfit-methods:522	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:522	frmtmb.sample	pass	
-brmsfit-methods:523	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:523	frmtmb.sample	pass	
-brmsfit-methods:526	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:526	frmtmb.sample	divergence	loo_linpred(scale = ) is refused by name: brms 2.23.0 reads it nowhere, and its result is the default's, on a logit link too (lane loodraws, decision 3; its review re-ran brms)
-brmsfit-methods:533	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:533	frmtmb.sample	pass	
-brmsfit-methods:544	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:544	frmtmb.sample	divergence	the loo_*() functions refuse newdata other than the fitted rows, as loo() does: a leave-one-out weight is the observation's own column of log_lik(), so it exists only for a row the model was fitted on. brms computes the weights on the new rows' own response (this row with allow_new_levels = TRUE). Lane loodraws's decision 1
-brmsfit-methods:547	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:547	frmtmb.sample	pass	
-brmsfit-methods:548	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:548	frmtmb.sample	pass	
-brmsfit-methods:555	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:555	frmtmb.sample	pass	
-brmsfit-methods:562	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:562	frmtmb.sample	pass	
-brmsfit-methods:563	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
-brmsfit-methods:563	frmtmb.sample	pass	
-brmsfit-methods:964	frmtmb	pass	
-brmsfit-methods:964	frmtmb.sample	pass	
-brmsfit-methods:966	frmtmb	pass	
-brmsfit-methods:966	frmtmb.sample	pass	
-brmsfit-methods:968	frmtmb	pass	
-brmsfit-methods:968	frmtmb.sample	pass	
-brmsfit-methods:969	frmtmb	pass	
-brmsfit-methods:969	frmtmb.sample	pass	
-brmsfit-methods:971	frmtmb	divergence	VarCorr(summary = FALSE) is refused by name on a fit (D3)
-brmsfit-methods:971	frmtmb.sample	pass	
-brmsfit-methods:972	frmtmb	pass	
-brmsfit-methods:972	frmtmb.sample	pass	
-brmsfit-methods:974	frmtmb	pass	
-brmsfit-methods:974	frmtmb.sample	pass	
-brmsfit-methods:1005	frmtmb	divergence	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
-brmsfit-methods:1005	frmtmb.sample	divergence	WAIC() is brms's deprecated spelling; frmtmb.sample refuses it by name and names waic()
-brmsfit-methods:1010	frmtmb	divergence	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
-brmsfit-methods:1010	frmtmb.sample	pass	
-brmsfit-methods:1015	frmtmb	divergence	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
-brmsfit-methods:1015	frmtmb.sample	pass	
-brmsfit-methods:1016	frmtmb	divergence	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
-brmsfit-methods:1016	frmtmb.sample	pass	
-brmsfit-methods:1018	frmtmb	divergence	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
-brmsfit-methods:1018	frmtmb.sample	pass	
-brmsfit-methods:1020	frmtmb	divergence	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
-brmsfit-methods:1020	frmtmb.sample	pass	
-brmsfit-methods:1021	frmtmb	divergence	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
-brmsfit-methods:1021	frmtmb.sample	divergence	reads waic1, the result of WAIC(), refused by name (brmsfit-methods:1005); compare_ic() is brms's deprecated comparison and frmtmb has none
-brmsfit-methods:1024	frmtmb	divergence	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
-brmsfit-methods:1024	frmtmb.sample	pass	
+brmsfit-methods:458	frmtmb	divergence	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
+brmsfit-methods:458	frmtmb.sample	pass	
+brmsfit-methods:461	frmtmb	divergence	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
+brmsfit-methods:461	frmtmb.sample	pass	
+brmsfit-methods:463	frmtmb	divergence	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
+brmsfit-methods:463	frmtmb.sample	pass	
+brmsfit-methods:466	frmtmb	divergence	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
+brmsfit-methods:466	frmtmb.sample	pass	
+brmsfit-methods:473	frmtmb	divergence	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
+brmsfit-methods:473	frmtmb.sample	pass	
+brmsfit-methods:475	frmtmb	divergence	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit))
+brmsfit-methods:475	frmtmb.sample	pass	
+brmsfit-methods:477	frmtmb	divergence	loo() and LOO() are refused by name on a maximum-likelihood fit, naming AIC() and loo(frm_sample(fit)). Re-keyed from brmsfit-methods:471 at 0.87.0; text changed; verdict to recheck
+brmsfit-methods:477	frmtmb.sample	pass	
+brmsfit-methods:484	frmtmb	divergence	loo_subsample() approximates loo() over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name
+brmsfit-methods:484	frmtmb.sample	divergence	loo_subsample() on draws is refused by name: its point is a cheap approximation for data too large to evaluate, which a frmtmb model is not
+brmsfit-methods:485	frmtmb	divergence	loo_subsample() approximates loo() over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name
+brmsfit-methods:485	frmtmb.sample	divergence	loo_subsample() on draws is refused by name: its point is a cheap approximation for data too large to evaluate, which a frmtmb model is not
+brmsfit-methods:486	frmtmb	divergence	loo_subsample() approximates loo() over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name
+brmsfit-methods:486	frmtmb.sample	divergence	loo_subsample() on draws is refused by name: its point is a cheap approximation for data too large to evaluate, which a frmtmb model is not
+brmsfit-methods:493	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:493	frmtmb.sample	pass	
+brmsfit-methods:496	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:496	frmtmb.sample	pass	
+brmsfit-methods:503	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:503	frmtmb.sample	pass	
+brmsfit-methods:514	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:514	frmtmb.sample	divergence	the loo_*() functions refuse newdata other than the fitted rows, as loo() does: a leave-one-out weight is the observation's own column of log_lik(), so it exists only for a row the model was fitted on. brms computes the weights on the new rows' own response (this row with allow_new_levels = TRUE). Lane loodraws's decision 1
+brmsfit-methods:517	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:517	frmtmb.sample	pass	
+brmsfit-methods:518	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:518	frmtmb.sample	pass	
+brmsfit-methods:525	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:525	frmtmb.sample	pass	
+brmsfit-methods:528	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:528	frmtmb.sample	pass	
+brmsfit-methods:529	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:529	frmtmb.sample	pass	
+brmsfit-methods:532	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:532	frmtmb.sample	divergence	loo_linpred(scale = ) is refused by name: brms 2.23.0 reads it nowhere, and its result is the default's, on a logit link too (lane loodraws, decision 3; its review re-ran brms)
+brmsfit-methods:539	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:539	frmtmb.sample	pass	
+brmsfit-methods:550	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:550	frmtmb.sample	divergence	the loo_*() functions refuse newdata other than the fitted rows, as loo() does: a leave-one-out weight is the observation's own column of log_lik(), so it exists only for a row the model was fitted on. brms computes the weights on the new rows' own response (this row with allow_new_levels = TRUE). Lane loodraws's decision 1
+brmsfit-methods:553	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:553	frmtmb.sample	pass	
+brmsfit-methods:554	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:554	frmtmb.sample	pass	
+brmsfit-methods:561	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:561	frmtmb.sample	pass	
+brmsfit-methods:568	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:568	frmtmb.sample	pass	
+brmsfit-methods:569	frmtmb	divergence	a leave-one-out quantity over posterior draws, which a maximum-likelihood fit has none of: since 0.73.0 frmtmb's own generic refuses it on a fit by name and names frm_sample()
+brmsfit-methods:569	frmtmb.sample	pass	
+brmsfit-methods:976	frmtmb	pass	
+brmsfit-methods:976	frmtmb.sample	pass	
+brmsfit-methods:978	frmtmb	pass	
+brmsfit-methods:978	frmtmb.sample	pass	
+brmsfit-methods:980	frmtmb	pass	
+brmsfit-methods:980	frmtmb.sample	pass	
+brmsfit-methods:981	frmtmb	pass	
+brmsfit-methods:981	frmtmb.sample	pass	
+brmsfit-methods:983	frmtmb	divergence	VarCorr(summary = FALSE) is refused by name on a fit (D3)
+brmsfit-methods:983	frmtmb.sample	pass	
+brmsfit-methods:984	frmtmb	pass	
+brmsfit-methods:984	frmtmb.sample	pass	
+brmsfit-methods:986	frmtmb	pass	
+brmsfit-methods:986	frmtmb.sample	pass	
+brmsfit-methods:1017	frmtmb	divergence	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
+brmsfit-methods:1017	frmtmb.sample	divergence	WAIC() is brms's deprecated spelling; frmtmb.sample refuses it by name and names waic()
+brmsfit-methods:1022	frmtmb	divergence	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
+brmsfit-methods:1022	frmtmb.sample	pass	
+brmsfit-methods:1027	frmtmb	divergence	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
+brmsfit-methods:1027	frmtmb.sample	pass	
+brmsfit-methods:1028	frmtmb	divergence	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
+brmsfit-methods:1028	frmtmb.sample	pass	
+brmsfit-methods:1030	frmtmb	divergence	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
+brmsfit-methods:1030	frmtmb.sample	pass	
+brmsfit-methods:1032	frmtmb	divergence	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
+brmsfit-methods:1032	frmtmb.sample	pass	
+brmsfit-methods:1033	frmtmb	divergence	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
+brmsfit-methods:1033	frmtmb.sample	divergence	reads waic1, the result of WAIC(), refused by name (brmsfit-methods:1017); compare_ic() is brms's deprecated comparison and frmtmb has none
+brmsfit-methods:1036	frmtmb	divergence	waic(), WAIC() and add_criterion('waic') are refused by name on a maximum-likelihood fit: WAIC averages over posterior draws
+brmsfit-methods:1036	frmtmb.sample	pass	
 priors:130	frmtmb	divergence	default_prior() describes frm(), which is flat in every slot (the policy of bin-1 priors:85); brms's student_t(3, -8, 2.5) is its sampling default for the intercept, shifted by the offset
 distributions:4	frmtmb	pass	
 distributions:5	frmtmb	pass	
 distributions:6	frmtmb	pass	
 distributions:8	frmtmb	divergence	divergence by policy: the row tests brms's own numeric helper API (dmulti_normal() and dmulti_student_t() with check =, rmulti_normal(), rmulti_student_t(), qstudent_t(), qskew_normal(), qfrechet(), qgen_extreme_value()). brms itself, mvtnorm and extraDistr provide them; frmtmb does not re-export them (SPEC.md: numeric d/p/q/r functions come from other packages)
 distributions:9	frmtmb	pass	
-distributions:50	frmtmb	pass	
-distributions:52	frmtmb	pass	
-distributions:54	frmtmb	pass	
-distributions:61	frmtmb	pass	
+distributions:51	frmtmb	pass	
+distributions:53	frmtmb	pass	
+distributions:58	frmtmb	cannot transfer	brms 2.24.0's q function (new in that release); no frmtmb family object carries a quantile function, and SPEC.md:153-154 puts numeric d/p/q/r functions outside frmtmb
+distributions:59	frmtmb	cannot transfer	brms 2.24.0's q function (new in that release); no frmtmb family object carries a quantile function, and SPEC.md:153-154 puts numeric d/p/q/r functions outside frmtmb
+distributions:62	frmtmb	cannot transfer	brms 2.24.0's q function (new in that release); no frmtmb family object carries a quantile function, and SPEC.md:153-154 puts numeric d/p/q/r functions outside frmtmb
 distributions:64	frmtmb	pass	
-distributions:68	frmtmb	divergence	divergence by policy: the row tests brms's own numeric helper API (dmulti_normal() and dmulti_student_t() with check =, rmulti_normal(), rmulti_student_t(), qstudent_t(), qskew_normal(), qfrechet(), qgen_extreme_value()). brms itself, mvtnorm and extraDistr provide them; frmtmb does not re-export them (SPEC.md: numeric d/p/q/r functions come from other packages)
-distributions:71	frmtmb	divergence	divergence by policy: the row tests brms's own numeric helper API (dmulti_normal() and dmulti_student_t() with check =, rmulti_normal(), rmulti_student_t(), qstudent_t(), qskew_normal(), qfrechet(), qgen_extreme_value()). brms itself, mvtnorm and extraDistr provide them; frmtmb does not re-export them (SPEC.md: numeric d/p/q/r functions come from other packages)
-distributions:73	frmtmb	pass	
-distributions:80	frmtmb	pass	
+distributions:71	frmtmb	pass	
+distributions:74	frmtmb	pass	
+distributions:78	frmtmb	divergence	divergence by policy: the row tests brms's own numeric helper API (dmulti_normal() and dmulti_student_t() with check =, rmulti_normal(), rmulti_student_t(), qstudent_t(), qskew_normal(), qfrechet(), qgen_extreme_value()). brms itself, mvtnorm and extraDistr provide them; frmtmb does not re-export them (SPEC.md: numeric d/p/q/r functions come from other packages)
+distributions:81	frmtmb	divergence	divergence by policy: the row tests brms's own numeric helper API (dmulti_normal() and dmulti_student_t() with check =, rmulti_normal(), rmulti_student_t(), qstudent_t(), qskew_normal(), qfrechet(), qgen_extreme_value()). brms itself, mvtnorm and extraDistr provide them; frmtmb does not re-export them (SPEC.md: numeric d/p/q/r functions come from other packages)
 distributions:83	frmtmb	pass	
-distributions:85	frmtmb	pass	
-distributions:92	frmtmb	divergence	brms's dfrechet() takes the Frechet scale and the row passes shape = 1; frmtmb's frechet(), like brms's frechet family, takes the mean mu = scale * gamma(1 - 1 / nu), which is infinite at shape <= 1, so there is no frmtmb parameter for it. The shim refuses the call (brms_g1_frechet_dp()) rather than hand the density mu = Inf, on which brms's length-only assertion would hold over NaN values. At shape 3 the same shims agree with brms's pfrechet() to 1.1e-16 (distributions:95 and its value check)
-distributions:95	frmtmb	pass	
-distributions:97	frmtmb	divergence	divergence by policy: the row tests brms's own numeric helper API (dmulti_normal() and dmulti_student_t() with check =, rmulti_normal(), rmulti_student_t(), qstudent_t(), qskew_normal(), qfrechet(), qgen_extreme_value()). brms itself, mvtnorm and extraDistr provide them; frmtmb does not re-export them (SPEC.md: numeric d/p/q/r functions come from other packages)
-distributions:100	frmtmb	divergence	divergence by policy: the row tests brms's own numeric helper API (dmulti_normal() and dmulti_student_t() with check =, rmulti_normal(), rmulti_student_t(), qstudent_t(), qskew_normal(), qfrechet(), qgen_extreme_value()). brms itself, mvtnorm and extraDistr provide them; frmtmb does not re-export them (SPEC.md: numeric d/p/q/r functions come from other packages)
-distributions:102	frmtmb	divergence	brms's rfrechet() takes the Frechet scale and the row passes shape = 1:10; frmtmb's frechet(), like brms's frechet family, takes the mean mu = scale * gamma(1 - 1 / nu), which is infinite at shape <= 1, so there is no frmtmb parameter for it. The shim refuses the call (brms_g1_frechet_dp()) rather than hand the density mu = Inf, on which brms's length-only assertion would hold over NaN values. At shape 3 the same shims agree with brms's pfrechet() to 1.1e-16 (distributions:95 and its value check)
-distributions:109	frmtmb	pass	
-distributions:111	frmtmb	pass	
-distributions:113	frmtmb	pass	
-distributions:123	frmtmb	pass	
-distributions:125	frmtmb	pass	
-distributions:127	frmtmb	pass	
-distributions:134	frmtmb	pass	
-distributions:137	frmtmb	pass	
-distributions:139	frmtmb	divergence	divergence by policy: the row tests brms's own numeric helper API (dmulti_normal() and dmulti_student_t() with check =, rmulti_normal(), rmulti_student_t(), qstudent_t(), qskew_normal(), qfrechet(), qgen_extreme_value()). brms itself, mvtnorm and extraDistr provide them; frmtmb does not re-export them (SPEC.md: numeric d/p/q/r functions come from other packages)
-distributions:141	frmtmb	pass	
+distributions:90	frmtmb	pass	
+distributions:93	frmtmb	pass	
+distributions:96	frmtmb	cannot transfer	brms 2.24.0's q function (new in that release); no frmtmb family object carries a quantile function, and SPEC.md:153-154 puts numeric d/p/q/r functions outside frmtmb
+distributions:100	frmtmb	cannot transfer	brms 2.24.0's q function (new in that release); no frmtmb family object carries a quantile function, and SPEC.md:153-154 puts numeric d/p/q/r functions outside frmtmb
+distributions:101	frmtmb	cannot transfer	brms 2.24.0's q function (new in that release); no frmtmb family object carries a quantile function, and SPEC.md:153-154 puts numeric d/p/q/r functions outside frmtmb
+distributions:108	frmtmb	pass	
+distributions:115	frmtmb	divergence	brms's dfrechet() takes the Frechet scale and the row passes shape = 1; frmtmb's frechet(), like brms's frechet family, takes the mean mu = scale * gamma(1 - 1 / nu), which is infinite at shape <= 1, so there is no frmtmb parameter for it. The shim refuses the call (brms_g1_frechet_dp()) rather than hand the density mu = Inf, on which brms's length-only assertion would hold over NaN values. At shape 3 the same shims agree with brms's pfrechet() to 1.1e-16 (distributions:118 and its value check)
+distributions:118	frmtmb	pass	
+distributions:120	frmtmb	divergence	divergence by policy: the row tests brms's own numeric helper API (dmulti_normal() and dmulti_student_t() with check =, rmulti_normal(), rmulti_student_t(), qstudent_t(), qskew_normal(), qfrechet(), qgen_extreme_value()). brms itself, mvtnorm and extraDistr provide them; frmtmb does not re-export them (SPEC.md: numeric d/p/q/r functions come from other packages)
+distributions:123	frmtmb	divergence	divergence by policy: the row tests brms's own numeric helper API (dmulti_normal() and dmulti_student_t() with check =, rmulti_normal(), rmulti_student_t(), qstudent_t(), qskew_normal(), qfrechet(), qgen_extreme_value()). brms itself, mvtnorm and extraDistr provide them; frmtmb does not re-export them (SPEC.md: numeric d/p/q/r functions come from other packages)
+distributions:125	frmtmb	divergence	brms's rfrechet() takes the Frechet scale and the row passes shape = 1:10; frmtmb's frechet(), like brms's frechet family, takes the mean mu = scale * gamma(1 - 1 / nu), which is infinite at shape <= 1, so there is no frmtmb parameter for it. The shim refuses the call (brms_g1_frechet_dp()) rather than hand the density mu = Inf, on which brms's length-only assertion would hold over NaN values. At shape 3 the same shims agree with brms's pfrechet() to 1.1e-16 (distributions:118 and its value check)
+distributions:132	frmtmb	pass	
+distributions:136	frmtmb	cannot transfer	brms 2.24.0's q function (new in that release); no frmtmb family object carries a quantile function, and SPEC.md:153-154 puts numeric d/p/q/r functions outside frmtmb
+distributions:138	frmtmb	pass	
 distributions:148	frmtmb	pass	
 distributions:150	frmtmb	pass	
-distributions:153	frmtmb	pass	
+distributions:152	frmtmb	pass	
+distributions:159	frmtmb	pass	
 distributions:162	frmtmb	pass	
-distributions:164	frmtmb	pass	
-distributions:167	frmtmb	pass	
-distributions:169	frmtmb	pass	
-distributions:172	frmtmb	pass	
-distributions:174	frmtmb	pass	
-distributions:177	frmtmb	pass	
-distributions:179	frmtmb	pass	
-distributions:183	frmtmb	pass	
-distributions:185	frmtmb	pass	
-distributions:193	frmtmb	pass	
+distributions:164	frmtmb	divergence	divergence by policy: the row tests brms's own numeric helper API (dmulti_normal() and dmulti_student_t() with check =, rmulti_normal(), rmulti_student_t(), qstudent_t(), qskew_normal(), qfrechet(), qgen_extreme_value()). brms itself, mvtnorm and extraDistr provide them; frmtmb does not re-export them (SPEC.md: numeric d/p/q/r functions come from other packages)
+distributions:166	frmtmb	pass	
+distributions:173	frmtmb	pass	
+distributions:175	frmtmb	pass	
+distributions:178	frmtmb	pass	
+distributions:188	frmtmb	pass	
+distributions:190	frmtmb	pass	
+distributions:192	frmtmb	cannot transfer	brms 2.24.0's q function (new in that release); no frmtmb family object carries a quantile function, and SPEC.md:153-154 puts numeric d/p/q/r functions outside frmtmb
 distributions:195	frmtmb	pass	
-distributions:198	frmtmb	pass	
-distributions:200	frmtmb	pass	
-distributions:203	frmtmb	pass	
-distributions:205	frmtmb	pass	
-distributions:208	frmtmb	pass	
-distributions:210	frmtmb	pass	
-distributions:238	frmtmb	divergence	brms's block draws its thresholds unsorted (rnorm), and at a decreasing pair brms's dcumulative() returns a NEGATIVE category probability (4 of 20 cells at seed 238), which its closed-form helper reproduces; frmtmb's cumulative builds the categories from the threshold gaps and returns NaN with a warning, in categories on either side of the decreasing pair (at draw 5 of bin2-probe3.txt categories 1 and 2 are NaN where brms's category 1 is 0.805). With sorted thresholds every cell agrees, and sratio, cratio and acat agree everywhere, to 2.2e-16 or better (dev/remeasure-bin2-probe3.R, log dev/remeasure-out/probe/bin2-probe3.txt). A fit never reaches decreasing thresholds: frmtmb's threshold map orders them
-distributions:300	frmtmb	divergence	the statement is one loop of 8 assertions; recorded whole it does not hold, and dev/brmsport-bin2-split.tsv gives each line its verdict: brms's block draws its array x = thres - eta unsorted (rnorm), so for cumulative a decreasing pair gives brms's inv_link_cumulative() a NEGATIVE probability, which frmtmb's cumulative returns as NaN: the identity holds in 16 of 32 iterations, the ordered-threshold domain limit of distributions:238. A fit never reaches decreasing thresholds
-distributions:446	frmtmb	pass	
-distributions:479	frmtmb	pass	
-distributions:527	frmtmb	pass	
-distributions:549	frmtmb	pass	
+distributions:197	frmtmb	pass	
+distributions:199	frmtmb	cannot transfer	brms 2.24.0's q function (new in that release); no frmtmb family object carries a quantile function, and SPEC.md:153-154 puts numeric d/p/q/r functions outside frmtmb
+distributions:202	frmtmb	pass	
+distributions:204	frmtmb	pass	
+distributions:206	frmtmb	cannot transfer	brms 2.24.0's q function (new in that release); no frmtmb family object carries a quantile function, and SPEC.md:153-154 puts numeric d/p/q/r functions outside frmtmb
+distributions:209	frmtmb	pass	
+distributions:211	frmtmb	pass	
+distributions:213	frmtmb	cannot transfer	brms 2.24.0's q function (new in that release); no frmtmb family object carries a quantile function, and SPEC.md:153-154 puts numeric d/p/q/r functions outside frmtmb
+distributions:217	frmtmb	pass	
+distributions:219	frmtmb	pass	
+distributions:221	frmtmb	cannot transfer	brms 2.24.0's q function (new in that release); no frmtmb family object carries a quantile function, and SPEC.md:153-154 puts numeric d/p/q/r functions outside frmtmb
+distributions:229	frmtmb	pass	
+distributions:231	frmtmb	pass	
+distributions:234	frmtmb	cannot transfer	brms 2.24.0's q function (new in that release); no frmtmb family object carries a quantile function, and SPEC.md:153-154 puts numeric d/p/q/r functions outside frmtmb
+distributions:236	frmtmb	cannot transfer	brms 2.24.0's r function of a hurdle family (new in that release); SPEC.md:153-154 puts numeric d/p/q/r functions outside frmtmb
+distributions:239	frmtmb	pass	
+distributions:241	frmtmb	pass	
+distributions:243	frmtmb	cannot transfer	brms 2.24.0's q function (new in that release); no frmtmb family object carries a quantile function, and SPEC.md:153-154 puts numeric d/p/q/r functions outside frmtmb
+distributions:245	frmtmb	cannot transfer	brms 2.24.0's r function of a hurdle family (new in that release); SPEC.md:153-154 puts numeric d/p/q/r functions outside frmtmb
+distributions:248	frmtmb	pass	
+distributions:250	frmtmb	pass	
+distributions:252	frmtmb	cannot transfer	brms 2.24.0's q function (new in that release); no frmtmb family object carries a quantile function, and SPEC.md:153-154 puts numeric d/p/q/r functions outside frmtmb
+distributions:254	frmtmb	cannot transfer	brms 2.24.0's r function of a hurdle family (new in that release); SPEC.md:153-154 puts numeric d/p/q/r functions outside frmtmb
+distributions:257	frmtmb	pass	
+distributions:259	frmtmb	pass	
+distributions:261	frmtmb	cannot transfer	brms 2.24.0's q function (new in that release); no frmtmb family object carries a quantile function, and SPEC.md:153-154 puts numeric d/p/q/r functions outside frmtmb
+distributions:263	frmtmb	cannot transfer	brms 2.24.0's r function of a hurdle family (new in that release); SPEC.md:153-154 puts numeric d/p/q/r functions outside frmtmb
+distributions:291	frmtmb	divergence	brms's block draws its thresholds unsorted (rnorm), and at a decreasing pair brms's dcumulative() returns a NEGATIVE category probability (4 of 20 cells at seed 238), which its closed-form helper reproduces; frmtmb's cumulative builds the categories from the threshold gaps and returns NaN with a warning, in categories on either side of the decreasing pair (at draw 5 of bin2-probe3.txt categories 1 and 2 are NaN where brms's category 1 is 0.805). Since 0.87.0 (each ordinal category formed on its own rows) frmtmb is NaN only in the cells where brms's probability is negative: 3 of 15 mismatches in the ledger's message, where 0.86.0 had 5. With sorted thresholds every cell agrees, and sratio, cratio and acat agree everywhere, to 2.2e-16 or better (dev/remeasure-bin2-probe3.R, log dev/remeasure-out/probe/bin2-probe3.txt). A fit never reaches decreasing thresholds: frmtmb's threshold map orders them
+distributions:353	frmtmb	divergence	the statement is one loop of 8 assertions; recorded whole it does not hold, and dev/brmsport-bin2-split.tsv gives each line its verdict: brms's block draws its array x = thres - eta unsorted (rnorm), so for cumulative a decreasing pair gives brms's inv_link_cumulative() a NEGATIVE probability, which frmtmb's cumulative returns as NaN: the identity holds in 16 of 32 iterations, the ordered-threshold domain limit of distributions:291. A fit never reaches decreasing thresholds
+distributions:499	frmtmb	pass	
+distributions:532	frmtmb	pass	
+distributions:580	frmtmb	pass	
+distributions:602	frmtmb	pass	
 log_lik:19	frmtmb	pass	
 log_lik:27	frmtmb	pass	
 log_lik:32	frmtmb	hollow	holds, but tests the adapter: the assertion is brms's log_lik_weight(), ll * weights[i], and the adapter computes that product itself (dev/brmsport-bin2-adapters.R), because frmtmb weights a row outside the family, in the objective and in log_lik() of a fit. The weighted value is not frmtmb's answer here, so it is not a pass. Removing the adapter's weights line breaks it (dev/remeasure-rev-noweights.txt), which shows exactly that
@@ -201,7 +224,7 @@ log_lik:278	frmtmb	pass
 log_lik:285	frmtmb	pass	
 log_lik:288	frmtmb	pass	
 log_lik:295	frmtmb	pass	
-log_lik:302	frmtmb	divergence	a known parameterization divergence (findings R6, fix round 2): the reference brms:::dcom_poisson() takes mu = lambda^(1 / shape), while frmtmb's compois mu is the mean (RTMB::dcompois2), so the two log densities differ at the same numbers (max 94 log units at the block's seed; at mu = 3, shape = 2 brms's mean is 2.737, dev/remeasure-bin2-probe2.R section 6). The row's text reaches brms:::, so the harness records it and does not run it
+log_lik:302	frmtmb	cannot transfer	the reference ll_com_pois is brms:::dcom_poisson(), in brms's own namespace, which the harness does not run, so the assertion reads a stale value. frmtmb's com_poisson is brms 2.24.0's mode parameterization since the round of 2026-12-03, and the adapter's value agrees with brms:::dcom_poisson() to 2.3e-13 relative on this block's construction at seeds 1 to 200 (dev/compois-probe6.R)
 log_lik:308	frmtmb	pass	
 log_lik:316	frmtmb	pass	
 log_lik:324	frmtmb	pass	
@@ -274,32 +297,32 @@ posterior_predict:208	frmtmb	pass
 posterior_predict:211	frmtmb	pass	
 posterior_predict:228	frmtmb	pass	
 posterior_predict:231	frmtmb	pass	
-posterior_predict:244	frmtmb	pass	
-posterior_predict:262	frmtmb	pass	
-posterior_predict:265	frmtmb	pass	
-posterior_predict:268	frmtmb	pass	
-posterior_predict:271	frmtmb	pass	
-posterior_predict:274	frmtmb	pass	
-posterior_predict:278	frmtmb	pass	
-posterior_predict:281	frmtmb	pass	
-posterior_predict:284	frmtmb	pass	
-posterior_predict:287	frmtmb	pass	
+posterior_predict:264	frmtmb	pass	
+posterior_predict:282	frmtmb	pass	
+posterior_predict:285	frmtmb	pass	
+posterior_predict:288	frmtmb	pass	
+posterior_predict:291	frmtmb	pass	
+posterior_predict:294	frmtmb	pass	
+posterior_predict:298	frmtmb	pass	
+posterior_predict:301	frmtmb	pass	
+posterior_predict:304	frmtmb	pass	
 posterior_predict:307	frmtmb	pass	
-posterior_predict:311	frmtmb	pass	
-posterior_predict:315	frmtmb	pass	
-posterior_predict:319	frmtmb	pass	
-posterior_predict:323	frmtmb	pass	
 posterior_predict:327	frmtmb	pass	
-posterior_predict:344	frmtmb	pass	
-posterior_predict:349	frmtmb	pass	
-posterior_predict:355	frmtmb	pass	
-posterior_predict:360	frmtmb	pass	
-posterior_predict:361	frmtmb	pass	
-posterior_predict:368	frmtmb	pass	
+posterior_predict:331	frmtmb	pass	
+posterior_predict:335	frmtmb	pass	
+posterior_predict:339	frmtmb	pass	
+posterior_predict:343	frmtmb	pass	
+posterior_predict:347	frmtmb	pass	
+posterior_predict:364	frmtmb	pass	
 posterior_predict:369	frmtmb	pass	
+posterior_predict:375	frmtmb	pass	
 posterior_predict:380	frmtmb	pass	
 posterior_predict:381	frmtmb	pass	
-posterior_predict:396	frmtmb	pass	
+posterior_predict:388	frmtmb	pass	
+posterior_predict:389	frmtmb	pass	
+posterior_predict:400	frmtmb	pass	
 posterior_predict:401	frmtmb	pass	
-posterior_predict:405	frmtmb	pass	
-posterior_predict:420	frmtmb	pass	
+posterior_predict:416	frmtmb	pass	
+posterior_predict:421	frmtmb	pass	
+posterior_predict:425	frmtmb	pass	
+posterior_predict:440	frmtmb	pass	

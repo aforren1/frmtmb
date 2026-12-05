@@ -6,11 +6,31 @@ setup	frmtmb	data-helpers:8		TRUE	FALSE			TRUE
 assert	frmtmb	data-helpers:9	own	TRUE	FALSE		New levels in grouping factor `visit`: 5. Use allow_new_levels = TRUE to predict them at the population level	FALSE
 setup	frmtmb	data-helpers:11		TRUE	FALSE			TRUE
 assert	frmtmb	data-helpers:12	divergence	FALSE	FALSE	ERROR: New levels in grouping factor `visit`: 5. Use allow_new_levels = TRUE to predict them at the population level		FALSE
-setup	frmtmb	data-helpers:17		TRUE	FALSE			TRUE
-setup	frmtmb	data-helpers:19		FALSE	FALSE	could not find function "brmsterms"		FALSE
-setup	frmtmb	data-helpers:21		FALSE	FALSE	NOT RUN: the setup line reaches brms's own namespace		FALSE
-assert	frmtmb	data-helpers:22	cannot transfer	FALSE	TRUE	STALE: reads 'mf', whose last assignment failed: NOT RUN: the setup line reaches brms's own namespace		FALSE
-setup	frmtmb	data-helpers:24		FALSE	FALSE	could not find function "brmsterms"		FALSE
-setup	frmtmb	data-helpers:25		FALSE	FALSE	NOT RUN: the setup line reaches brms's own namespace		FALSE
-assert	frmtmb	data-helpers:26	cannot transfer	FALSE	TRUE	STALE: reads 'mf', whose last assignment failed: NOT RUN: the setup line reaches brms's own namespace		FALSE
-assert	frmtmb	data-helpers:27	cannot transfer	FALSE	TRUE	STALE: reads 'mf', whose last assignment failed: NOT RUN: the setup line reaches brms's own namespace		FALSE
+setup	frmtmb	data-helpers:18		TRUE	FALSE			TRUE
+setup	frmtmb	data-helpers:19		TRUE	FALSE			TRUE
+setup	frmtmb	data-helpers:21		TRUE	FALSE			TRUE
+setup	frmtmb	data-helpers:29		TRUE	FALSE			TRUE
+setup	frmtmb	data-helpers:33		FALSE	FALSE	could not find function "brm"		FALSE
+setup	frmtmb	data-helpers:40		FALSE	FALSE	object 'fit' not found		FALSE
+assert	frmtmb	data-helpers:41	unclassified	FALSE	TRUE	STALE: reads 'newdata', whose last assignment failed: object 'fit' not found		FALSE
+assert	frmtmb	data-helpers:42	unclassified	FALSE	TRUE	STALE: reads 'newdata', whose last assignment failed: object 'fit' not found		FALSE
+setup	frmtmb	data-helpers:43		FALSE	FALSE	object 'fit' not found		FALSE
+assert	frmtmb	data-helpers:44	unclassified	FALSE	TRUE	STALE: reads 'fit', whose last assignment failed: could not find function "brm"		FALSE
+setup	frmtmb	data-helpers:47		TRUE	FALSE			TRUE
+setup	frmtmb	data-helpers:48		FALSE	FALSE	object 'fit' not found		FALSE
+assert	frmtmb	data-helpers:51	unclassified	FALSE	TRUE	STALE: reads 'sdata_new', whose last assignment failed: object 'fit' not found		FALSE
+setup	frmtmb	data-helpers:55		FALSE	FALSE	object 'fit' not found		FALSE
+assert	frmtmb	data-helpers:56	unclassified	FALSE	TRUE	STALE: reads 'sdata_sub', whose last assignment failed: object 'fit' not found		FALSE
+setup	frmtmb	data-helpers:59		FALSE	FALSE	object 'fit' not found		FALSE
+assert	frmtmb	data-helpers:60	unclassified	FALSE	TRUE	STALE: reads 'sdata_one', whose last assignment failed: object 'fit' not found		FALSE
+setup	frmtmb	data-helpers:64		TRUE	FALSE			TRUE
+setup	frmtmb	data-helpers:65		TRUE	FALSE			TRUE
+assert	frmtmb	data-helpers:66	unclassified	FALSE	TRUE	STALE: reads 'fit', whose last assignment failed: could not find function "brm"		FALSE
+setup	frmtmb	data-helpers:71		TRUE	FALSE			TRUE
+setup	frmtmb	data-helpers:73		FALSE	FALSE	could not find function "brmsterms"		FALSE
+setup	frmtmb	data-helpers:75		FALSE	FALSE	NOT RUN: the setup line reaches brms's own namespace		FALSE
+assert	frmtmb	data-helpers:76	unclassified	FALSE	TRUE	STALE: reads 'mf', whose last assignment failed: NOT RUN: the setup line reaches brms's own namespace		FALSE
+setup	frmtmb	data-helpers:78		FALSE	FALSE	could not find function "brmsterms"		FALSE
+setup	frmtmb	data-helpers:79		FALSE	FALSE	NOT RUN: the setup line reaches brms's own namespace		FALSE
+assert	frmtmb	data-helpers:80	unclassified	FALSE	TRUE	STALE: reads 'mf', whose last assignment failed: NOT RUN: the setup line reaches brms's own namespace		FALSE
+assert	frmtmb	data-helpers:81	unclassified	FALSE	TRUE	STALE: reads 'mf', whose last assignment failed: NOT RUN: the setup line reaches brms's own namespace		FALSE

@@ -282,18 +282,28 @@ test_that("set_prior allows arguments to be vectors (brms)", {
   expect_s3_class(bprior, "frmtmb_priorlist")
   expect_equal(bprior$prior, rep("normal(0, 2)", 2))
   expect_equal(bprior$class, c("b", "sd"))
-  # every argument is a column, recycled as data.frame() recycles
-  v <- set_prior(c("normal(0,1)", "normal(0,2)"), coef = c("a", "b", "c", "d"))
-  expect_equal(v$prior, rep(c("normal(0,1)", "normal(0,2)"), 2))
-  expect_equal(v$coef, c("a", "b", "c", "d"))
+  # every argument is a column; as in brms 2.24.0, a length-1 argument
+  # is recycled and the others pair element by element
+  v <- set_prior(c("normal(0,1)", "normal(0,2)"), coef = c("a", "b"),
+                 resp = c("y1", "y2"))
+  expect_equal(v$prior, c("normal(0,1)", "normal(0,2)"))
+  expect_equal(v$coef, c("a", "b"))
+  expect_equal(v$resp, c("y1", "y2"))
   expect_equal(set_prior("", lb = c(0, 1))$lb, c("0", "1"))
   expect_equal(length(unclass(set_prior("normal(0, 1)",
                                         dpar = c("mu2", "mu3")))), 2L)
+  # a length that only divides the longest is refused, as brms 2.24.0
+  # refuses it (its tests.priors.R, "set_prior handles vector
+  # arguments of different lengths"): 2 priors against 4 coefficients
+  # would pair elements the call did not pair
+  expect_error(set_prior(c("normal(0,1)", "normal(0,2)"),
+                         coef = c("a", "b", "c", "d")),
+               "must have length 1 or the same length")
   expect_error(set_prior("normal(0,1)", coef = c("a", "b", "c"),
                          class = c("b", "sd")),
-               "divides the longest")
+               "must have length 1 or the same length")
   expect_error(set_prior("normal(0,1)", class = character(0)),
-               "divides the longest")
+               "must have length 1 or the same length")
   # a prior object is one value, not a vector of its fields
   expect_equal(length(unclass(set_prior(prior_normal(0, 1),
                                         class = c("b", "sd")))), 2L)

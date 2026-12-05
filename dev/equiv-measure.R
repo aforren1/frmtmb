@@ -1,4 +1,5 @@
-# Measure one sampled pair against brms 2.23.0.
+# Measure one sampled pair against the installed brms (2.24.0 since the
+# 0.87.0 release; its version and library are in the log).
 #
 #   Rscript dev/equiv-measure.R <id> [outdir] [--force]
 #
@@ -96,6 +97,10 @@ if (length(live) != 1L || is.na(live)) {
 cat("pair", id, ":", key, "[ stratum", row$status, "| live", live, "]\n")
 cat("lib:", find.package("frmtmb"), as.character(packageVersion("frmtmb")),
     "\n")
+# the reference side: the user library can hold an older brms than the
+# one a survey targets
+cat("upstream: brms", as.character(packageVersion("brms")),
+    dirname(find.package("brms")), "\n")
 
 row_live <- row
 row_live$status <- live

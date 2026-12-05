@@ -33,9 +33,10 @@ nl_fam_response <- function(f, z) {
     shifted_lognormal = 0.1 + z$pos,
     beta = , xbeta = plogis(z$eta + z$e2),
     zero_inflated_beta = ifelse(z$zero, 0, plogis(z$eta + z$e2)),
-    zero_one_inflated_beta = ifelse(z$zero, rbinom(n, 1, 0.5),
-                                    plogis(z$eta + z$e2)),
+    zero_one_inflated_beta = ,
+    ordbeta = ifelse(z$zero, rbinom(n, 1, 0.5), plogis(z$eta + z$e2)),
     tweedie = , hurdle_gamma = , hurdle_lognormal = ifelse(z$zero, 0, z$pos),
+    com_poisson = ,
     poisson = , geometric = , compois = , discrete_weibull = z$cnt,
     # overdispersed counts: on Poisson counts the shape's maximum is at
     # infinity, so where the fit stops, and which warning it gives, was
@@ -89,10 +90,13 @@ nl_fams_single <- c(
   "gaussian", "student", "lognormal", "shifted_lognormal", "skew_normal",
   "exgaussian", "Gamma", "weibull", "exponential", "inverse.gaussian", "beta",
   "tweedie", "poisson", "negbinomial", "negbinomial2", "nbinom1", "geometric",
+  "com_poisson",
   "compois", "binomial", "bernoulli", "beta_binomial",
   "zero_inflated_beta_binomial", "zero_inflated_poisson",
   "zero_inflated_negbinomial", "zero_inflated_binomial", "zero_inflated_beta",
-  "zero_one_inflated_beta", "xbeta", "hurdle_poisson", "hurdle_negbinomial",
+  "zero_one_inflated_beta", "xbeta",
+  "ordbeta",
+  "hurdle_poisson", "hurdle_negbinomial",
   "hurdle_gamma", "hurdle_lognormal", "cumulative", "hurdle_cumulative",
   "sratio", "cratio", "acat", "von_mises", "frechet", "gen_extreme_value",
   "discrete_weibull")

@@ -332,7 +332,7 @@ section.
 
 \section{Links, and the one difference from brms}{
 
-Each parameter takes the links brms 2.23.0 allows for it, through the
+Each parameter takes the links brms 2.24.0 allows for it, through the
 argument brms uses, in brms's order: \code{link} for \code{mu}, then \code{link_bs},
 \code{link_ndt} and \code{link_bias}. A positional call written for brms means
 the same thing here. A link outside brms's set is refused.
@@ -422,7 +422,7 @@ the boundary as well and returns only the time, or, with
 observed at the upper boundary gets draws at the lower one.
 \code{predict(negative_rt = TRUE)} is refused here. brms's
 \code{posterior_epred()} is the mean response time over both boundaries,
-from Grasman, Wagenmakers and van der Maas (2009). brms 2.23.0 passes
+from Grasman, Wagenmakers and van der Maas (2009). brms 2.24.0 passes
 that formula the relative start point \code{bias} where it takes the
 absolute one, \code{bias * bs}, so its value is correct only at \code{bs = 1}:
 at \code{bs = 2.5} it is wrong by up to 64 percent, and at a drift of

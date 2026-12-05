@@ -119,7 +119,7 @@ sd_prior_data <- function() {
   dd
 }
 
-test_that("the default priors are brms 2.23's, read off brms itself", {
+test_that("the default priors are brms 2.24's, read off brms itself", {
   skip_if_not_installed("brms")
   dd <- sd_prior_data()
 

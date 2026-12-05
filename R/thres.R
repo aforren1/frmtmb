@@ -660,25 +660,15 @@ thres_pin_apply <- function(pin, resp, av) {
 #'
 #' @noRd
 thres_lpdf <- function(family, lay, ordered, link) {
-  Fcdf <- link$linkinv
-  q <- link[["logit_eta"]]
+  pc <- ord_cum_pieces(link)
   lg <- ord_log_cdf_pair(link)
   # the stopping and continuing log-probabilities as functions of the
   # `tau_j - eta` column, exactly as fam_sratio() and fam_cratio() form
-  # them: log space where the link has a log-odds form
+  # them, in log space
   hz <- switch(family,
-    sratio = if (!is.null(lg)) {
-      list(stop = lg$lF, go = lg$l1mF)
-    } else {
-      list(stop = function(x) log(Fcdf(x)),
-           go = function(x) log(1 - Fcdf(x)))
-    },
-    cratio = if (!is.null(lg)) {
-      list(stop = function(x) lg$l1mF(-x), go = function(x) lg$lF(-x))
-    } else {
-      list(stop = function(x) log(1 - Fcdf(-x)),
-           go = function(x) log(Fcdf(-x)))
-    },
+    sratio = list(stop = lg$lF, go = lg$l1mF),
+    cratio = list(stop = function(x) lg$l1mF(-x),
+                  go = function(x) lg$lF(-x)),
     NULL)
   function(y, dpars, aterms, extra) {
     "[<-" <- RTMB::ADoverload("[<-")
@@ -702,8 +692,7 @@ thres_lpdf <- function(family, lay, ordered, link) {
     nk <- lay$nthres[gi]
     out <- switch(family,
       # `.gap_floor` is set by an ordinal mixture (ord_log_interior())
-      cumulative = thres_lpdf_cumulative(y, eta, tau, s, nk, Fcdf, q,
-                                         disc,
+      cumulative = thres_lpdf_cumulative(y, eta, tau, s, nk, pc, disc,
                                          isTRUE(dpars[[".gap_floor"]])),
       acat = if (identical(link$name, "logit")) {
         thres_lpdf_acat(y, eta, tau, s, nk, gi, lay, disc)
@@ -718,51 +707,55 @@ thres_lpdf <- function(family, lay, ordered, link) {
 }
 
 #' Grouped cumulative: `F(disc (tau_y - eta)) - F(disc (tau_{y-1} -
-#' eta))` on the row's own slice, in log space for a link with a
-#' log-odds form, like `fam_cumulative()`.
+#' eta))` on the row's own slice, from the link's pieces `pc`
+#' (`ord_cum_pieces()`), like `fam_cumulative()`.
 #'
 #' @noRd
-thres_lpdf_cumulative <- function(y, eta, tau, s, nk, Fcdf, q, disc,
+thres_lpdf_cumulative <- function(y, eta, tau, s, nk, pc, disc,
                                   gap_floor = FALSE) {
   "[<-" <- RTMB::ADoverload("[<-")
-  iK <- as.numeric(y == nk + 1)
-  i1 <- as.numeric(y == 1)
-  if (is.null(q)) {
-    up <- Fcdf(disc * (tau[s + pmin(y, nk) - 1L] - eta)) * (1 - iK) + iK
-    lo <- Fcdf(disc * (tau[s + pmax(y - 1, 1) - 1L] - eta)) * (1 - i1)
-    return(log(ord_gap_floor(up - lo, gap_floor)))
+  # each end category on its own rows, as ord_cumulative_logpmf() forms
+  # them: a masked term that is not finite made the row NaN on doubles
+  out <- 0 * eta
+  r1 <- which(y == 1)
+  if (length(r1)) {
+    out[r1] <- pc$lF(disc[r1] * (tau[s[r1]] - eta[r1]))
   }
-  out <- i1 * log_inv_logit(q(disc * (tau[s] - eta))) +
-    iK * log1m_inv_logit(q(disc * (tau[s + nk - 1L] - eta)))
+  rK <- which(y == nk + 1)
+  if (length(rK)) {
+    out[rK] <- pc$l1mF(disc[rK] * (tau[s[rK] + nk[rK] - 1L] - eta[rK]))
+  }
   # the interior categories only on the rows that have one, so no row
   # evaluates a threshold pair outside its own slice
   rm <- which(y > 1 & y <= nk)
   if (length(rm)) {
-    a <- q(disc[rm] * (tau[s[rm] + y[rm] - 1L] - eta[rm]))
-    b <- q(disc[rm] * (tau[s[rm] + y[rm] - 2L] - eta[rm]))
-    # written out in its old order when off, so a plain fit's tape is
-    # the same to the bit
-    out[rm] <- if (gap_floor) {
-      out[rm] + ord_log_interior(a, b, TRUE)
-    } else {
-      out[rm] + RTMB::logspace_sub(-b, -a) +
-        log_inv_logit(a) + log_inv_logit(b)
-    }
+    up <- tau[s[rm] + y[rm] - 1L]
+    lo <- tau[s[rm] + y[rm] - 2L]
+    out[rm] <- out[rm] + pc$mid(disc[rm] * (up - eta[rm]),
+                                disc[rm] * (lo - eta[rm]),
+                                disc[rm] * (up - lo), gap_floor, FALSE)
   }
   out
 }
 
 #' Grouped sratio and cratio: one pass per threshold position up to
-#' the largest group, the positions past a row's own slice masked out.
+#' the largest group, each term formed on the rows that read it, as
+#' `ord_log_hazard_sum()` forms them, so a position past a row's own
+#' slice is never read.
 #'
 #' @noRd
 thres_lpdf_seq <- function(y, eta, tau, s, nk, K1max, hz, disc) {
-  out <- 0
+  "[<-" <- RTMB::ADoverload("[<-")
+  out <- 0 * eta
   for (j in seq_len(K1max)) {
-    Mj <- disc * (tau[s + pmin(j, nk) - 1L] - eta)
-    live <- j <= nk
-    out <- out + as.numeric(live & y == j) * hz$stop(Mj) +
-      as.numeric(live & j < y) * hz$go(Mj)
+    st <- which(j <= nk & y == j)
+    if (length(st)) {
+      out[st] <- out[st] + hz$stop(disc[st] * (tau[s[st] + j - 1L] - eta[st]))
+    }
+    go <- which(j <= nk & j < y)
+    if (length(go)) {
+      out[go] <- out[go] + hz$go(disc[go] * (tau[s[go] + j - 1L] - eta[go]))
+    }
   }
   out
 }
@@ -799,9 +792,10 @@ thres_lpdf_acat <- function(y, eta, tau, s, nk, gi, lay, disc) {
   num - den
 }
 
-#' Grouped acat off the logit: `acat_general_E()` over threshold
-#' positions up to the largest group, a position past a row's own slice
-#' switched off, and the normalizer frozen past the row's top category.
+#' Grouped acat off the logit: threshold positions up to the largest
+#' group, a position past a row's own slice switched off, and each
+#' category `acat_general_lp()` on its own rows, as `fam_acat()` forms
+#' it, its normalizer frozen past the row's top category.
 #'
 #' @noRd
 thres_lpdf_acat_general <- function(y, eta, tau, s, nk, K1max, link, disc) {
@@ -809,19 +803,17 @@ thres_lpdf_acat_general <- function(y, eta, tau, s, nk, K1max, link, disc) {
     disc * (eta - tau[s + pmin(j, nk) - 1L])
   })
   live <- lapply(seq_len(K1max), function(j) as.numeric(j <= nk))
-  E <- acat_general_E(xs, link, live)
-  num <- 0
-  den <- NULL
-  for (r in seq_len(K1max + 1L)) {
-    num <- num + as.numeric(y == r) * E[[r]]
-    if (is.null(den)) {
-      den <- E[[r]]
-    } else {
-      on <- as.numeric(r <= nk + 1L)
-      den <- on * RTMB::logspace_add(den, E[[r]]) + (1 - on) * den
-    }
+  q <- ord_q(link)
+  "[<-" <- RTMB::ADoverload("[<-")
+  qs <- Map(function(x, l) q(x) * l, xs, live)
+  out <- 0 * qs[[1L]]
+  for (k in seq_len(K1max + 1L)) {
+    rows <- which(y == k & k <= nk + 1L)
+    if (!length(rows)) next
+    out[rows] <- acat_general_lp(lapply(qs, function(v) v[rows]), k,
+                                 top = nk[rows] + 1L)
   }
-  num - den
+  out
 }
 
 #' The grouped-threshold simulator: each group's category distribution

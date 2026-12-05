@@ -337,7 +337,10 @@ list of DATA the densities read, built once from the observed
 response at frame assembly (step 3 of "Slot call order") and added
 to the addition terms every slot receives. It is for a quantity
 that is a function of the observed response and not a parameter,
-such as a spline basis over the observed times.}
+such as a spline basis over the observed times. \code{\link[=refit]{refit()}} calls it
+again with the new response, and \code{aterms} then also holds what it
+returned at the fit, so that it can keep fixed what the fit fixed
+(knots, a grid) and rebuild only the rows.}
 
 \item{simplex_pars}{Optional named character vector that declares
 which extra parameters (\code{extra_pars}) are simplexes. A name is the
@@ -515,12 +518,16 @@ what it is.
 For a family that declares \code{cdf_log}, every censored row and every
 truncation window is the mass of a window \verb{(lo, hi]} (\code{row_lpdf()}),
 and core forms it on the log scale from both tails of the family's
-CDF: from \verb{lS = log S} where \code{S(lo) >= 1/2}, as
-\code{lS(lo) + log(1 - exp(lS(hi) - lS(lo)))}, and from \verb{lF = log F} below
-that. A log near zero keeps every digit of its
-complement, so each form keeps the digits the other loses. A window
-open above is \code{lS(lo)} and one open below is \code{lF(hi)}, so a
-right-censored row and \code{trunc(lb = )} read the log survivor itself.
+CDF, in the small tail at the lower edge, as brms 2.24.0 does: from
+\verb{lS = log S} where \code{S(lo) < 1/2}, as
+\code{lS(lo) + log(1 - exp(lS(hi) - lS(lo)))}, and from \verb{lF = log F}
+otherwise. Neither form then subtracts two probabilities near one,
+so a window far out in either tail keeps its digits as long as the
+small tail does. A window open above is \code{lS(lo)} and one open below
+is \code{lF(hi)}, so a right-censored row and \code{trunc(lb = )} read the log
+survivor itself. A \code{cdf_log} pair must therefore hold each tail to
+relative accuracy where it is the small one; a log near zero needs
+only absolute accuracy.
 
 The probability scale cannot do this. A double cannot represent the
 complement of a probability that has rounded to one, so \code{log(1 - F)}
@@ -539,9 +546,8 @@ standard normal tail, one process:
 500 \tab -Inf \tab -125007.13
 }
 
-Every built-in family with a CDF declares \code{cdf_log} except
-\code{\link[=exponential]{exponential()}}, \code{\link[=weibull]{weibull()}}, \code{\link[=frechet]{frechet()}},
-\code{\link[=gen_extreme_value]{gen_extreme_value()}} and \code{\link[=discrete_weibull]{discrete_weibull()}}. A family without it
+Every built-in family with a CDF declares \code{cdf_log}, and so does a
+\code{\link[=mixture]{mixture()}} of such families. A family without it
 is read through \code{cdf} and \code{lccdf} as before: a right-censored row is
 \code{lccdf} (or \code{log(1 - cdf)} without it), a left-censored row
 \code{log(F(y) - F(lb))}, an interval \code{log(F(y2) - F(y))}, the window
@@ -562,8 +568,14 @@ past a count of 30 (a smaller count is a finite sum of its masses),
 Owen's \code{T} as an angle integral for \code{\link[=skew_normal]{skew_normal()}}, the density's
 own angle integral for \code{\link[=von_mises]{von_mises()}}, and \code{pnorm()}'s two log tails
 for \code{\link[=gaussian]{gaussian()}} and \code{\link[=lognormal]{lognormal()}}. \code{\link[=inverse.gaussian]{inverse.gaussian()}} and
-\code{\link[=exgaussian]{exgaussian()}} are log-scale differences. A zero-inflated or hurdle
-family is built from its base family's pair. Two are complements in
+\code{\link[=exgaussian]{exgaussian()}} are log-scale differences. \code{\link[=exponential]{exponential()}},
+\code{\link[=weibull]{weibull()}}, \code{\link[=frechet]{frechet()}}, \code{\link[=gen_extreme_value]{gen_extreme_value()}} and
+\code{\link[=discrete_weibull]{discrete_weibull()}} have the closed form \code{F = exp(-exp(-w))} or
+\code{S = exp(-exp(w))}, and both logs are formed from \code{w}: one as
+\code{-exp(-w)}, the other as \code{log(1 - exp(-exp(-w)))}, each exact in its
+own small tail (brms 2.24.0, brms#1899). A mixture's tails are the
+log-sums of its components'. A zero-inflated or hurdle family is
+built from its base family's pair. Two are complements in
 part of the range: \link[=brmsfamily]{brmsfamily("com_poisson")}, whose
 support has no top, takes its survivor as the complement of the
 summed CDF until that is below about \code{1e-3} and as an upper sum
@@ -581,7 +593,7 @@ now (\code{-2773.28} at \code{q = 700}, \code{lambda = 5}, where \code{log(1 - F
 
 \section{Censoring a discrete response}{
 
-A discrete response's bounds are read as brms 2.23.0 reads them:
+A discrete response's bounds are read as brms 2.24.0 reads them:
 
 \tabular{lll}{
 \strong{term} \tab \strong{means} \tab \strong{scored as} \cr
@@ -604,7 +616,7 @@ right censor at 5.
 
 Under \code{trunc()} a censored row is the event inside the window, on any
 response: right censoring at \code{y} is \verb{P(y < Y <= ub)} and left
-censoring \verb{P(lb <= Y <= y)}, each over the window's mass. brms 2.23.0
+censoring \verb{P(lb <= Y <= y)}, each over the window's mass. brms 2.24.0
 divides \code{P(Y > y)} or \code{P(Y <= y)}, the event over the whole line, by
 the window's mass, which can exceed one, so the two differ where a
 censored event reaches past a bound: right censoring with an upper

@@ -105,7 +105,7 @@ first imputation's fit.}
 
 \item{waic}{Old brms printed WAIC in \code{summary()} when it was \code{TRUE}.
 Maximum-likelihood fits have no WAIC, so \code{TRUE} is refused by name
-(brms 2.23.0 ignores the argument).}
+(brms 2.24.0 ignores the argument).}
 
 \item{effects, ...}{For \code{conditional_effects()}, passed to
 \code{\link[=conditional_effects]{conditional_effects()}} on each imputation's fit. Otherwise refused

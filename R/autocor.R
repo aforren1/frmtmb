@@ -141,7 +141,7 @@
 #' }
 #'
 #' @section The residual-regression form (`cov = FALSE`):
-#' This is the model brms 2.23.0 fits for `ar()`, `ma()` and `arma()`
+#' This is the model brms 2.24.0 fits for `ar()`, `ma()` and `arma()`
 #' when `cov` is not set. Within each group, in time order, let
 #' \eqn{r_t = y_t - \mu_t} and
 #' \deqn{e_t = r_t - \sum_{i=1}^{q} \theta_i e_{t-i},}
@@ -226,13 +226,13 @@
 #' `fcor(M)` makes the residuals of all the rows one draw with
 #' covariance \eqn{\sigma^2 M}, or \eqn{D M D} with
 #' \eqn{D = \mathrm{diag}(\sigma_i)} under a predicted `sigma ~ ...`, as
-#' brms 2.23.0 fits it. `student()` gets the multivariate-t analog, with
+#' brms 2.24.0 fits it. `student()` gets the multivariate-t analog, with
 #' a constant `nu`. `M` is a known matrix in `data2` over every row of
 #' the data, and the rows the model drops (missing values) are dropped
 #' from it, as brms drops them. `M` may be a correlation or a
 #' covariance; for a covariance, `sigma` is a scale factor, as in brms.
 #' A vector is the diagonal. `M` must be symmetric and positive
-#' definite. brms 2.23.0 checks the second with
+#' definite. brms 2.24.0 checks the second with
 #' `min(eigen(M)$values <= 0)`, which refuses only a matrix whose
 #' eigenvalues are all non-positive; frmtmb refuses every matrix that is
 #' not positive definite. `se()` is refused beside it, as brms refuses it
@@ -298,7 +298,7 @@
 #' correlated residual density inside, which reproduces
 #' `nlme::lme(random = ~ 1 | subj, correlation = corAR1())`.
 #'
-#' Two addition terms keep the joint density, as in brms 2.23.0:
+#' Two addition terms keep the joint density, as in brms 2.24.0:
 #' \itemize{
 #'   \item `se(s, sigma = TRUE)` adds \eqn{s_i^2}{s_i^2} to the diagonal of
 #'     each group's covariance, \eqn{D R D + \mathrm{diag}(s^2)}{D R D +
@@ -324,7 +324,7 @@
 #'
 #' @section Latent residuals:
 #' On a family with no residual `y - mu`, these terms add a latent residual
-#' to the linear predictor of `mu`, one per row, as brms 2.23.0 does:
+#' to the linear predictor of `mu`, one per row, as brms 2.24.0 does:
 #' \deqn{\eta_i = \dots + err_i.}
 #' `sderr` is the standard deviation of the latent residuals, with brms's
 #' prior class `"sderr"`. The terms give `err` its law:
@@ -432,7 +432,7 @@
 #' by row, which `(1 | group)` does not fit. When `ar[1]` and `ma[1]` cancel,
 #' the data show no correlation and neither coefficient is known.
 #'
-#' One decision that differs from brms 2.23.0, under `cov = FALSE` only: brms's
+#' One decision that differs from brms 2.24.0, under `cov = FALSE` only: brms's
 #' `posterior_epred()`, `log_lik()` and `predict()` read `err` and leave out the
 #' AR sum of its own Stan program, so their row densities do not add up to the
 #' model. Summed over the rows, brms's `log_lik()` misses the program's
@@ -554,7 +554,7 @@
 #'
 #' @section The scale of `sigma`:
 #' Under the covariance form of `ar()`, `ma()` and `arma()`, `sigma` is
-#' the standard deviation of the innovations, as in brms 2.23.0, whose
+#' the standard deviation of the innovations, as in brms 2.24.0, whose
 #' `cholesky_cor_ar1()`, `cholesky_cor_ma1()` and `cholesky_cor_arma1()`
 #' are the autocovariance of the process at unit innovation variance.
 #' The marginal residual standard deviation is `sigma` times
@@ -589,7 +589,7 @@
 #' higher `p` and `q` are supported here, with `sigma` the innovation sd
 #' there too.
 #'
-#' On a nonlinear body with `cov = FALSE`, brms 2.23.0's post-processing does
+#' On a nonlinear body with `cov = FALSE`, brms 2.24.0's post-processing does
 #' not follow its own model. Its Stan program carries the ARMA term in `mu`,
 #' but `predictor.bprepnl()` has no `predictor_ac()`, so its `posterior_epred()`
 #' is the body alone and its `log_lik()` is the density at an ARMA coefficient

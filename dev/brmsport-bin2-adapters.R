@@ -24,9 +24,10 @@
 # so a row that asserts the weighted value tests this line and not
 # frmtmb; its verdict says so (log_lik:32).
 
-# A frmtmb dpar whose brms name differs, per frmtmb family name. brms
-# calls com_poisson's dispersion `shape`; frmtmb's compois calls it `nu`.
-brms_adapt_dpar_names <- list(compois = c(nu = "shape"))
+# A frmtmb dpar whose brms name differs, per frmtmb family name, as
+# c(<frmtmb name> = "<brms name>"). None differs since com_poisson got
+# a family of its own with brms's `shape` (round of 2026-12-03).
+brms_adapt_dpar_names <- list()
 
 # The prep fields a univariate, independent-row family reads, plus an
 # ordinal family's thresholds (thres). The rest (ac: autocorrelation;
@@ -395,25 +396,38 @@ brms_adapt_dord <- function(fun, x, eta, thres, link = "logit") {
   out
 }
 
-# brms's tests source reference helpers from tests/testthat/helpers,
-# which dev/brms-suite/ holds. Without FRMTMB_PORT_ROOT the tree is the
-# nearest directory above the run's that holds dev/brms-suite/: a fixed
-# "../../" held only for a stage two levels under dev/, and a stage at
-# another depth failed four rows with "object 'ndraws_vec' not found"
-# instead of saying where the suite was. With neither, the path names
-# the variable, so the source() that reads it fails with the cure.
+# brms's tests source reference helpers from tests/testthat/helpers of
+# the brms release dev/brmsport-suite.R names, read from that file so
+# the adapters and the generator cannot read two releases. Without
+# FRMTMB_PORT_ROOT the tree is the nearest directory above the run's
+# that holds dev/brmsport-suite.R: a fixed "../../" held only for a
+# stage two levels under dev/, and a stage at another depth failed four
+# rows with "object 'ndraws_vec' not found" instead of saying where the
+# suite was. With neither, the path names the variable, so the source()
+# that reads it fails with the cure.
 brms_adapt_suite_dir <- local({
-  sub <- "dev/brms-suite/brms/tests/testthat"
+  key <- "dev/brmsport-suite.R"
   root <- Sys.getenv("FRMTMB_PORT_ROOT", unset = "")
-  if (nzchar(root)) return(file.path(root, sub))
-  d <- normalizePath(getwd(), winslash = "/")
-  repeat {
-    if (dir.exists(file.path(d, sub))) return(file.path(d, sub))
-    up <- dirname(d)
-    if (identical(up, d)) break
-    d <- up
+  if (!nzchar(root)) {
+    d <- normalizePath(getwd(), winslash = "/")
+    repeat {
+      if (file.exists(file.path(d, key))) {
+        root <- d
+        break
+      }
+      up <- dirname(d)
+      if (identical(up, d)) break
+      d <- up
+    }
   }
-  paste0("<no ", sub, " above ", getwd(), ": set FRMTMB_PORT_ROOT>")
+  if (!nzchar(root)) {
+    return(paste0("<no ", key, " above ", getwd(),
+                  ": set FRMTMB_PORT_ROOT>"))
+  }
+  e <- new.env()
+  sys.source(file.path(root, key), envir = e)
+  tt <- e$brms_suite_tests
+  if (grepl("^([A-Za-z]:)?[/\\\\]", tt)) tt else file.path(root, tt)
 })
 
 # Stands in for brms's skip_if_not_installed() on a package that only

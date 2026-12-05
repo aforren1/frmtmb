@@ -31,12 +31,12 @@ function(X, kind) {
     # on brms's ncat categories) now exists and both rows hold;
     # extraDistr is installed, so brms's reference dbeta_binomial() runs
     # and log_lik:267 holds
-    X <- drop(X, c("log_lik:504", "posterior_predict:349", "log_lik:267"))
+    X <- drop(X, c("log_lik:504", "posterior_predict:369", "log_lik:267"))
     # (two rows set to "absent" here, log_lik:510 and
-    # posterior_predict:355, hold since 0.73.0: dev/rel073-bin2-moves.R)
+    # posterior_predict:375, hold since 0.73.0: dev/rel073-bin2-moves.R)
   } else {
     # extraDistr is installed: the three references run, and hold
-    X <- drop(X, c("distributions:123", "distributions:177",
+    X <- drop(X, c("distributions:148", "distributions:209",
                    "log_lik:436"))
     X <- set(X, "log_lik:462", "divergence", "domain", paste(
       "cumulative with all three thresholds 0 (brms's prep): after lane",

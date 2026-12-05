@@ -84,10 +84,13 @@ test_that("tweedie: the three-parameter Tweedie matches", {
   expect_lt(abs(as.numeric(logLik(fit)) - (-opt$objective)), 1e-6)
 })
 
-test_that("compois: the mean-parameterized Conway-Maxwell-Poisson matches", {
-  # frmtmb's compois() is RTMB::dcompois2, the MEAN parameterization,
-  # which is the example's second fit. The mode parameterization
-  # (dcompois) has no family spelling.
+test_that("compois: both Conway-Maxwell-Poisson fits of the example match", {
+  # The example fits the MODE form (dcompois), which is brms 2.24.0's
+  # com_poisson, and the MEAN form (dcompois2), which is frmtmb's
+  # compois(), as glmmTMB's. With an intercept alone both reach the same
+  # maximum, so the coefficients are compared, not only the
+  # log-likelihood: exp(Intercept) is the mode in one and the mean in
+  # the other
   set.seed(123)
   nu <- .1; mode <- 10; domain <- 0:100
   prob <- dpois(domain, lambda = mode)^nu
@@ -95,14 +98,30 @@ test_that("compois: the mean-parameterized Conway-Maxwell-Poisson matches", {
   x <- sample(domain, size = 2000, replace = TRUE, prob = prob)
   dd <- data.frame(x = x)
 
-  nll_ref <- function(p) {
-    -sum(RTMB::dcompois2(dd$x, exp(p$logmu), exp(p$lognu), log = TRUE))
+  for (form in c("mode", "mean")) {
+    dens <- if (form == "mode") RTMB::dcompois else RTMB::dcompois2
+    nll_ref <- function(p) {
+      -sum(dens(dd$x, exp(p$logmu), exp(p$lognu), log = TRUE))
+    }
+    obj <- RTMB::MakeADFun(nll_ref, list(logmu = 0, lognu = 0),
+                           silent = TRUE)
+    opt <- nlminb(obj$par, obj$fn, obj$gr)
+    se <- sqrt(diag(solve(stats::optimHess(opt$par, obj$fn, obj$gr))))
+    fam <- if (form == "mode") brmsfamily("com_poisson") else compois()
+    disp <- if (form == "mode") "shape" else "nu"
+    fit <- frm(bf(x ~ 1), family = fam, data = dd)
+    expect_lt(abs(as.numeric(logLik(fit)) - (-opt$objective)), 1e-6)
+    expect_lt(abs(fixef(fit)["Intercept", "Estimate"] - opt$par[1]) /
+                se[1], 1e-3, label = form)
+    # the dispersion on its log link, as a coefficient of its own formula
+    fe <- fixef(frm(bf(stats::as.formula("x ~ 1"),
+                       stats::as.formula(paste(disp, "~ 1"))),
+                    family = fam, data = dd))
+    nm <- paste0(disp, "_Intercept")
+    expect_identical(rownames(fe), c("Intercept", nm))
+    expect_lt(abs(fe[nm, "Estimate"] - opt$par[2]) / se[2], 1e-3,
+              label = form)
   }
-  obj <- RTMB::MakeADFun(nll_ref, list(logmu = 0, lognu = 0), silent = TRUE)
-  opt <- nlminb(obj$par, obj$fn, obj$gr)
-
-  fit <- frm(bf(x ~ 1), family = compois(), data = dd)
-  expect_lt(abs(as.numeric(logLik(fit)) - (-opt$objective)), 1e-6)
 })
 
 test_that("spatial: a Poisson GLMM over an exponential covariance field", {

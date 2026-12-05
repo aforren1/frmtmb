@@ -16,7 +16,7 @@ The links frmtmb accepts, what each one maps, and where each one may
 be used. Every family constructor takes a \code{link} argument for the
 mean and a \verb{link_<dpar>} argument for each of its other
 distributional parameters, so \code{student(link_sigma = "softplus")}
-puts sigma on a softplus. The roster follows brms 2.23.0: a model
+puts sigma on a softplus. The roster follows brms 2.24.0: a model
 ported from brms is fitted through the same inverse link.
 }
 \details{
@@ -65,7 +65,7 @@ count mean anyway, and so does frmtmb.
 \section{Links for the mean}{
 
 
-Each family constructor takes, for \code{mu}, the links brms 2.23.0 takes
+Each family constructor takes, for \code{mu}, the links brms 2.24.0 takes
 for that family, and refuses the rest by name with the set it
 allows: \code{bernoulli("sqrt")} is an error, as in brms, because a
 probability on \code{eta^2} is not bounded by one. The sets are read out
@@ -81,21 +81,22 @@ brms has no such object, and a user who writes one has said what
 range the mean has. \code{\link[=frmtmb_family]{frmtmb_family()}} checks no set at all, because
 an extension family is free to mean something else by its own \code{mu}.
 
-\code{nbinom1}, \code{tweedie} and \code{huber} have no brms family. They take the
-set of the nearest brms family: \code{negbinomial}, \code{Gamma} and
-\code{gaussian}, in that order.\tabular{ll}{
+\code{nbinom1}, \code{tweedie}, \code{huber} and \code{compois} have no brms family.
+They take the set of the nearest brms family: \code{negbinomial},
+\code{Gamma}, \code{gaussian} and \code{com_poisson}, in that order.\tabular{ll}{
    Family \tab Links for \code{mu} \cr
    \code{gaussian}, \code{student}, \code{skew_normal} \tab \code{identity}, \code{log}, \code{inverse}, \code{softplus}, \code{squareplus}, and every unit-interval link \cr
    \code{lognormal}, \code{shifted_lognormal}, \code{hurdle_lognormal} \tab \code{identity}, \code{inverse} \cr
    \code{Gamma}, \code{weibull}, \code{exponential}, \code{hurdle_gamma} \tab \code{log}, \code{identity}, \code{inverse}, \code{softplus}, \code{squareplus} \cr
    \code{asym_laplace}, \code{exgaussian}, \code{zero_inflated_asym_laplace} \tab \code{identity}, \code{log}, \code{inverse}, \code{softplus}, \code{squareplus} \cr
-   \code{poisson}, \code{negbinomial}, \code{negbinomial2} (through \code{brmsfamily()}), \code{geometric}, \code{compois}, and the zero-inflated and hurdle counts \tab \code{log}, \code{identity}, \code{sqrt}, \code{softplus}, \code{squareplus} \cr
+   \code{poisson}, \code{negbinomial}, \code{negbinomial2} (through \code{brmsfamily()}), \code{geometric}, \code{compois}, \code{com_poisson} (through \code{brmsfamily()}), and the zero-inflated and hurdle counts \tab \code{log}, \code{identity}, \code{sqrt}, \code{softplus}, \code{squareplus} \cr
    \code{binomial}, \code{bernoulli}, \code{Beta}, \code{xbeta}, \code{zero_inflated_binomial}, \code{zero_inflated_beta}, \code{zero_inflated_beta_binomial}, \code{zero_one_inflated_beta} \tab \code{logit}, \code{probit}, \code{probit_approx}, \code{cloglog}, \code{cauchit}, \code{softit}, \code{identity}, \code{log} \cr
    \code{beta_binomial} \tab the same list WITHOUT \code{log}: brms's own table for this one family stops at \code{identity} \cr
    \code{inverse.gaussian} \tab \code{1/mu^2}, \code{inverse}, \code{identity}, \code{log}, \code{softplus}, \code{squareplus} \cr
    \code{von_mises} \tab \code{tan_half}, \code{identity} \cr
    \code{cumulative}, \code{hurdle_cumulative}, \code{acat} \tab \code{logit}, \code{probit}, \code{probit_approx}, \code{cloglog}, \code{cauchit}, \code{softit} \cr
    \code{sratio}, \code{cratio} \tab \code{logit}, \code{probit}, \code{probit_approx}, \code{cloglog}, \code{cauchit} \cr
+   \code{ordbeta} \tab \code{logit}, \code{probit}, \code{probit_approx}, \code{cloglog}, \code{cauchit} \cr
    \code{categorical}, \code{multinomial}, \code{dirichlet_multinomial}, \code{dirichlet} \tab \code{logit} \cr
    \code{logistic_normal} \tab \code{identity} \cr
    \code{dirichlet2}, through \code{brmsfamily()} \tab \code{log}, \code{softplus}, \code{squareplus}, \code{identity}, \code{logm1} \cr
@@ -130,6 +131,7 @@ link listed is the default.\tabular{lll}{
    \code{zi}, \code{hu}, \code{zoi}, \code{coi}, \code{quantile} \tab \code{link_zi}, \code{link_hu}, \code{link_zoi}, \code{link_coi}, \code{link_quantile} \tab \code{logit}, \code{identity} \cr
    \code{alpha} of \code{skew_normal} \tab \code{link_alpha} \tab \code{identity}, \code{log}, \code{softplus}, \code{squareplus} \cr
    \code{xi} of \code{gen_extreme_value} \tab \code{link_xi} \tab \code{log1p}, \code{identity} \cr
+   \code{xi} of \code{ordbeta} \tab \code{link_xi} \tab \code{identity}, \code{log1p} \cr
 }
 
 
@@ -161,9 +163,12 @@ linear predictor directly: \code{logit_eta} gives the log odds and
 \code{log_eta} the log mean.
 
 The field is present only where the plain round trip measurably
-saturates AND an exact form exists. \code{cauchit} has neither the
-problem nor a cure: its tails are polynomial, so the plain round
-trip keeps eight digits out to a linear predictor of 3.2e9.
+saturates AND an exact form exists. \code{cauchit} has no such field: its
+tails are polynomial, so the plain round trip keeps eight digits out
+to a linear predictor of 3.2e9. The difference of two of its values,
+an ordinal category's probability, is lost from 1e8, so the ordinal
+families read each tail of the Cauchy distribution function
+directly.
 \code{inverse} and \code{1/mu^2} cannot overflow or underflow at any
 representable positive linear predictor.
 

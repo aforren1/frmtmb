@@ -1,4 +1,4 @@
-# brms's bhaz() addition term. brms 2.23.0 writes the basis of the
+# brms's bhaz() addition term. brms 2.24.0 writes the basis of the
 # cox() baseline on the response side, time | bhaz(df = 6) ~ x, and
 # this package takes it as an option of cox() through
 # frmtmb_register_aterm(option =). Each spelling must give the fit of
@@ -226,7 +226,7 @@ test_that("bhaz() can make a cox() df valid: the basis is checked merged", {
                           family = cox(df = 3, degree = 2), data = dd))
 })
 
-test_that("bhaz() reads argument names as brms 2.23.0 reads them", {
+test_that("bhaz() reads argument names as brms 2.24.0 reads them", {
   # dev/bhaz-brms-partial.R: what brms takes, frmtmb takes; what brms
   # drops without a word, frmtmb refuses and names the argument meant
   dd <- bhaz_data(seed = 20)
@@ -318,20 +318,238 @@ test_that("cox(bhaz = ), brms's spelling before 2.22.0, is refused", {
                fixed = TRUE)
 })
 
-test_that("the bhaz() basis equals brms 2.23.0's standata()", {
-  skip_if_not_installed("brms", "2.23.0")
+# Designs on which knots at the event times and knots at all times part:
+# most rows censored, and censoring far past the last event (brms
+# 2.24.0's own test of #1898, tests.standata.R). On 0.86.0 the internal
+# knots of the second were 0.195, 0.861, 1.66 and 203.5, a knot among
+# the censoring times at 1000; on the event times they are 0.126, 0.640,
+# 1.00 and 1.84 (dev/cox-probe-basis.R).
+heavy_cens_data <- function(seed = 31, n = 200) {
+  set.seed(seed)
+  x <- stats::rnorm(n)
+  tt <- stats::rexp(n, exp(-2 + 0.7 * x))
+  ct <- stats::rexp(n, 1)
+  data.frame(time = pmin(tt, ct), cens = as.numeric(tt > ct), x = x)
+}
+far_cens_data <- function(seed = 1234) {
+  set.seed(seed)
+  data.frame(time = c(stats::rexp(80), rep(1000, 20)),
+             cens = c(rep(0, 80), rep(1, 20)), x = stats::rnorm(100))
+}
+tied_data <- function(seed = 32) {
+  d <- bhaz_data(seed = seed)
+  d$time <- pmax(round(d$time * 2) / 2, 0.5)
+  d
+}
+knots_of <- function(fo, d, fam = cox()) {
+  frm(bf(fo), family = fam, data = d,
+      dry_run = "frame")$aterm_values$time$bhaz_spec
+}
+# splines2 0.5.4's type-7 quantile, written out from its utils.h: it
+# interpolates between equal neighbors too, where stats::quantile()
+# returns the value itself, and inside a tied run at a value that is not
+# dyadic the two differ by an ulp
+quantile_knots <- function(t, n) {
+  xs <- sort(t)
+  p <- seq(0, 1, length.out = n + 2)[-c(1, n + 2)]
+  sort(vapply(p, function(pp) {
+    nppm <- 1 + pp * (length(xs) - 1)
+    j <- floor(nppm + .Machine$double.eps)
+    h <- nppm - j
+    if (j == 0) return(xs[1L])
+    if (j >= length(xs)) return(xs[length(xs)])
+    (1 - h) * xs[j] + h * xs[j + 1L]
+  }, 0))
+}
+# Two designs on which R's quantile() and splines2's part (review of
+# lane cox, H1): three events tied at 1.7 with df = 6, where brms keeps
+# the knots 1.6999999999999997 and 1.7; and a 0.1-grid design, where
+# brms keeps 3.6 (twice, an ulp apart), 5.4 and 6.4 at df = 8
+tied3_data <- function() {
+  set.seed(54)
+  n <- 80
+  x <- stats::rnorm(n)
+  tt <- stats::rexp(n, exp(-0.5 + 0.7 * x))
+  ct <- stats::rexp(n, 0.2)
+  d <- data.frame(time = pmin(tt, ct), cens = 1, x = x)
+  i <- c(3, 9, 30)
+  d$time[i] <- 1.7
+  d$cens[i] <- 0
+  d
+}
+grid_tie_data <- function(seed = 79) {
+  set.seed(seed)
+  n <- sample(c(10, 15, 20, 30, 40, 60, 100), 1)
+  k <- sample(2:8, 1)
+  vals <- round(stats::runif(k, 0.1, 9), 1)
+  ev <- sample(vals, n, replace = TRUE, prob = stats::runif(k))
+  y <- c(ev, round(stats::runif(n, 0.1, 12), 1))
+  df <- sample(5:12, 1)
+  set.seed(1)
+  list(d = data.frame(time = y, cens = rep(c(0, 1), each = n),
+                      x = stats::rnorm(2 * n)), df = df)
+}
+
+test_that("the default internal knots are quantiles of the event times", {
+  d0 <- far_cens_data()
+  # the data perturbed by a few ulps, so that no rounding decides it
+  for (k in 0:19) {
+    d <- d0
+    d$time <- d$time * (1 + 2e-15 * k)
+    sp <- knots_of(time | cens(cens) + bhaz(df = 8) ~ x, d)
+    ev <- d$time[d$cens == 0]
+    expect_identical(sp$internal, quantile_knots(ev, 4L),
+                     info = paste("k =", k))
+    # the boundary knots still span every time, censored ones too
+    expect_gt(sp$boundary[2L], max(d$time))
+    # moving the censoring times moves no internal knot, only the upper
+    # boundary knot, which covers them (brms 2.24.0's test of #1898)
+    d2 <- d
+    d2$time[d2$cens == 1] <- 2000
+    sp2 <- knots_of(time | cens(cens) + bhaz(df = 8) ~ x, d2)
+    expect_identical(sp2$internal, sp$internal, info = paste("k =", k))
+    expect_gt(sp2$boundary[2L], 2000)
+  }
+  # the absent case: with no cens() term every row is an event, and the
+  # knots are the quantiles of all the times, as before
+  sp <- knots_of(time ~ x, d0)
+  expect_identical(sp$internal, quantile_knots(d0$time, 1L))
+  # left and interval censored rows are not events either
+  d <- bhaz_data(seed = 22)
+  d$cc <- c("none", "right", "left", "interval")[rep_len(1:4, nrow(d))]
+  d$hi <- d$time * 1.5
+  sp <- knots_of(time | cens(cc, hi) ~ x, d)
+  expect_identical(sp$internal,
+                   quantile_knots(d$time[d$cc == "none"], 1L))
+})
+
+test_that("tied or absent events place the knots as brms does, and say so", {
+  # tied event times repeat a quantile: the knots are spread evenly
+  # between the boundary knots, as splines2 spreads them for brms
+  d <- tied_data()
+  sp <- allow_warnings(knots_of(time | cens(cens) + bhaz(df = 7) ~ x, d),
+                       "which repeat", require = "which repeat")
+  ev <- d$time[d$cens == 0]
+  expect_true(anyDuplicated(quantile_knots(ev, 3L)) > 0L)
+  b <- sp$boundary
+  expect_identical(sp$internal, seq(b[1L], b[2L], length.out = 5L)[2:4])
+  # a quantile that reaches a boundary knot given by hand does the same
+  d3 <- data.frame(time = c(rep(1, 30), 2:21), x = stats::rnorm(50))
+  sp <- allow_warnings(knots_of(time ~ x, d3,
+                                cox(Boundary.knots = c(1, 22))),
+                       "reach a boundary knot",
+                       require = "reach a boundary knot")
+  expect_identical(sp$internal, 11.5)
+  # no exact event: quantiles of all the times, with a warning
+  d <- bhaz_data(seed = 23)
+  d$cens <- 1
+  sp <- allow_warnings(knots_of(time | cens(cens) ~ x, d),
+                       "no row is an exact event",
+                       require = "no row is an exact event")
+  expect_identical(sp$internal, quantile_knots(d$time, 1L))
+  # the absent cases: knots given by hand, or a basis with no internal
+  # knot, read no quantile, and nothing warns
+  expect_no_warning(knots_of(time | cens(cens) ~ x, d,
+                             cox(knots = c(0.5, 1.1))))
+  expect_no_warning(knots_of(time | cens(cens) ~ x, d, cox(df = 4)))
+  expect_no_warning(knots_of(time | cens(cens) ~ x, bhaz_data(seed = 23)))
+  # and many internal knots on continuous times, where a repeat could
+  # happen if the check were wrong
+  expect_no_warning(knots_of(time | cens(cens) + bhaz(df = 9) ~ x,
+                             bhaz_data(seed = 23)))
+  skip_if_not_installed("survival")
+  lung <- survival::lung
+  lung <- data.frame(time = lung$time, cens = as.numeric(lung$status == 1),
+                     x = lung$age)
+  expect_no_warning(knots_of(time | cens(cens) + bhaz(df = 10) ~ x, lung))
+})
+
+test_that("the default knots are splines2's on non-dyadic ties", {
+  skip_if_not_installed("splines2")
+  # splines2 keeps quantiles of a tied run that differ by an ulp, and
+  # spaces the knots evenly only on an exact repeat or a boundary knot;
+  # brms 2.24.0 fits whichever it gives. Through the first fix of this
+  # round the even spacing was decided by stats::quantile(), and on
+  # tied3_data() and grid_tie_data(79) frmtmb spaced the knots evenly
+  # where splines2 does not (dev/reviews/2026-12-03-cox.md, H1).
+  cap <- function(expr) {
+    w <- character(0)
+    v <- withCallingHandlers(expr, warning = function(x) {
+      w <<- c(w, conditionMessage(x))
+      invokeRestart("muffleWarning")
+    })
+    list(v = v, warned = length(w) > 0L)
+  }
+  check <- function(ev, y, df, info) {
+    r <- range(y)
+    bk <- c(max(r[1L] - diff(r) / 50, 0), r[2L] + diff(r) / 50)
+    s2 <- cap(splines2::mSpline(ev, df = df, intercept = TRUE,
+                                Boundary.knots = bk))
+    fr <- cap(bhaz_internal_knots(ev, y, df - 4L, bk))
+    expect_identical(fr$v, sort(as.numeric(attr(s2$v, "knots"))),
+                     info = info)
+    expect_identical(fr$warned, s2$warned, info = info)
+    c(spaced = s2$warned,
+      ulp_pair = !s2$warned && any(diff(fr$v) > 0 &
+                                     diff(fr$v) < 1e-12 * max(fr$v)))
+  }
+  d <- tied3_data()
+  out <- rbind(check(d$time[d$cens == 0], d$time, 6L, "tied3"))
+  for (seed in c(79, 1:40)) {
+    g <- grid_tie_data(seed)
+    ev <- g$d$time[g$d$cens == 0]
+    out <- rbind(out, check(ev, g$d$time, g$df, paste("seed", seed)))
+  }
+  # both branches were met, and the case that tells the two quantiles
+  # apart (an ulp pair kept, not spaced) too
+  expect_true(any(out[, "spaced"]))
+  expect_true(any(!out[, "spaced"]))
+  expect_true(any(out[, "ulp_pair"]))
+})
+
+test_that("the bhaz() basis equals brms 2.24.0's standata()", {
+  skip_if_not_installed("brms", "2.24.0")
   skip_if_not_installed("splines2")
   dd <- bhaz_data(seed = 18)
-  lhs <- c("time | cens(cens) + bhaz(df = 6)",
-           paste("time | cens(cens) + bhaz(knots = c(0.5, 1.1),",
-                 "Boundary.knots = c(0, 16))"),
-           "time | cens(cens) + bhaz(df = 5, degree = 2, intercept = FALSE)",
-           "time | cens(cens)")
-  for (l in lhs) {
+  cases <- list(
+    list(dd, "time | cens(cens) + bhaz(df = 6)"),
+    list(dd, paste("time | cens(cens) + bhaz(knots = c(0.5, 1.1),",
+                   "Boundary.knots = c(0, 16))")),
+    list(dd, paste("time | cens(cens) + bhaz(df = 5, degree = 2,",
+                   "intercept = FALSE)")),
+    list(dd, "time | cens(cens)"),
+    list(dd, "time"),
+    list(dd, "time | cens(cens) + bhaz(Boundary.knots = c(0, 40))"),
+    list(heavy_cens_data(), "time | cens(cens)"),
+    list(heavy_cens_data(), "time | cens(cens) + bhaz(df = 8)"),
+    list(far_cens_data(), "time | cens(cens) + bhaz(df = 8)"),
+    list(tied_data(), "time | cens(cens)"),
+    list(tied_data(), "time | cens(cens) + bhaz(df = 7)"),
+    list(local({
+      d <- bhaz_data(seed = 23)
+      d$cens <- 1
+      d
+    }), "time | cens(cens)"),
+    list(tied3_data(), "time | cens(cens) + bhaz(df = 6)"),
+    list(grid_tie_data(79)$d, "time | cens(cens) + bhaz(df = 8)"))
+  # what each side says about tied quantiles and absent events
+  quiet <- c("Set equidistant internal knots", "No exact events were found",
+             "which repeat", "no row is an exact event")
+  for (cs in cases) {
+    l <- cs[[2L]]
     fo <- stats::as.formula(paste(l, "~ x"))
-    sd <- brms::standata(brms::bf(fo), data = dd, family = brms::cox())
-    fr <- frm(bf(fo), family = cox(), data = dd, dry_run = "frame")
+    sd <- allow_warnings(brms::standata(brms::bf(fo), data = cs[[1L]],
+                                        family = brms::cox()), quiet)
+    fr <- allow_warnings(frm(bf(fo), family = cox(), data = cs[[1L]],
+                             dry_run = "frame"), quiet)
     av <- fr$aterm_values$time
+    sp <- av$bhaz_spec
+    ref_kn <- attr(sd$Zbhaz, "knots")
+    ref_bk <- attr(sd$Zbhaz, "Boundary.knots")
+    expect_identical(length(sp$internal), length(ref_kn), info = l)
+    scale <- max(abs(ref_bk))
+    expect_lte(max(abs(c(sp$internal - ref_kn, sp$boundary - ref_bk))),
+               4 * .Machine$double.eps * scale)
     for (nm in c("Zbhaz", "Zcbhaz")) {
       ref <- matrix(as.numeric(sd[[nm]]), nrow(sd[[nm]]))
       expect_identical(dim(av[[nm]]), dim(ref), info = l)

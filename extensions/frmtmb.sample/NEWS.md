@@ -1,3 +1,62 @@
+# frmtmb.sample 0.31.0
+
+Needs frmtmb 0.87.0: brms's `com_poisson` is a family of its own
+there, the tests fit `ordbeta()`, and `posterior_predict()` calls
+`pp_output_draw()` and the other `pp_output_*()` functions of the
+sampling API.
+
+* `posterior_predict()` takes brms 2.24.0's `output`, `q`, `p`,
+  `lower.tail`, `log.p` and `log`, in brms's positions. BREAKING:
+  `output` is now twelfth, where `cores` was.
+* `"probability"`, `"pit"`, `"density"` and `"quantile"` return a
+  quantity per draw and row: the CDF, the probability integral transform
+  or the density at `q`, or the quantile at `p`. `q` is the observed
+  response by default. Each is computed at the draw's parameters, from
+  R's own `p` and `q` functions, a closed form or the family's CDF, as
+  for frmtmb's `predict()`. On the core families brms supports, they
+  agree with brms 2.24.0 as follows: the CDF, the PIT and the density
+  within 2e-12 relative, and the quantiles from brms's closed forms
+  within 4e-12. Inside a truncation window they agree within 6e-11.
+  The quantiles of von_mises, inverse.gaussian and exgaussian differ by
+  up to 5.2e-7, because brms finds them with `uniroot()`.
+* A count's PIT is brms's randomized PIT. Its uniforms come from the
+  random number stream in brms's order.
+* `predict()` takes `output` too, after `probs`, and summarizes it. The
+  differences from brms and the refusals are those of frmtmb's
+  `predict()`; see "Outputs other than random draws" in
+  `?posterior_predict`.
+* `bayes_R2()` takes brms 2.24.0's `method`, in third position.
+  `"model"` divides by the model's residual variance. For a gaussian
+  response that is the square of the mean of the draw's `sigma` over the
+  observations. For a bernoulli response it is the mean of
+  `mu (1 - mu)`. `"residual"` divides by the variance of `y - mu`, the
+  only form before.
+* BREAKING: the default `method = NULL` is now `"model"` for gaussian
+  and bernoulli responses, as in brms 2.24.0. Any other family takes
+  `"residual"`, with brms's warning that it falls back. `"model"` reads
+  no response, so `newdata` need not carry one. A positional `summary`
+  or `robust` moves one place right, as in brms.
+* brms's `com_poisson` (`brmsfamily("com_poisson")`) takes brms's
+  defaults under brms's names, `shape` among them.
+* The dispersion `nu` of frmtmb's `compois()`, the mean form brms does
+  not have, takes the default prior of brms's `shape`: it is the same
+  quantity as `shape` in brms's `com_poisson()`. brms's `nu` defaults,
+  for student's degrees of freedom, would put a prior mean of 20 on a
+  dispersion whose Poisson value is 1. This now holds in a mixture too:
+  `nu1` and `nu2` of `mixture(compois(), compois())` took
+  `gamma(2, 0.1)`, and take `gamma(0.01, 0.01)`, as brms gives
+  `shape1` and `shape2` of `mixture("com_poisson", "com_poisson")`.
+* `frm_sample()` gives `ordbeta()`'s `xi` and `kappa` the default priors
+  of brms 2.24.0: `student_t(3, 0, 2.5)` on `xi` (or on its intercept),
+  and `gamma(0.01, 0.01)` on `kappa` or on the intercept of an
+  identity-link `kappa`, `student_t(3, 0, 2.5)` on the intercept of any
+  other link. A mixture component takes the class defaults, as in brms.
+* BREAKING: `log_lik()` of draws warns, with brms 2.24.0's text, where
+  the matrix holds an infinite value (brms#1899). Such a cell is a draw
+  that gives the row no probability, and `loo()`, `waic()` and `psis()`
+  stopped there with no word from `log_lik()` itself. The warning has
+  class `frmtmb_loglik_infinite`.
+
 # frmtmb.sample 0.30.1
 
 Needs frmtmb 0.85.0: its tests read `ranef()` and `coef()` in

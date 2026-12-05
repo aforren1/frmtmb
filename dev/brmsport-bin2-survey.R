@@ -1,16 +1,27 @@
-# Survey of bin 2P: the 270 assertions of brms 2.23.0's suite that read a
-# brms object frmtmb builds differently. Groups them by the object they
-# read, says what adapter frmtmb would need, and classifies every
-# assertion that is not ported.
+# Survey of bin 2P: the assertions of brms's suite (270 in 2.23.0) that
+# read a brms object frmtmb builds differently. Groups them by the
+# object they read, says what adapter frmtmb would need, and classifies
+# every assertion that is not ported.
 #
 #   Rscript dev/brmsport-bin2-survey.R
 #
 # The names each block calls are READ from its parsed source, not typed:
-# every function name in the block that brms 2.23.0 defines is listed
-# as exported or internal. Writes dev/brmsport-bin2-groups.tsv (one row
-# per group) and dev/brmsport-bin2-survey.tsv (one row per assertion),
-# which dev/brmsport-bin2-ledger.R reads.
-.libPaths("C:/Users/adf44/AppData/Local/R/win-library/4.6")
+# every function name in the block that the installed brms defines is
+# listed as exported or internal. Writes dev/brmsport-bin2-groups.tsv
+# (one row per group) and dev/brmsport-bin2-survey.tsv (one row per
+# assertion), which dev/brmsport-bin2-ledger.R reads.
+#
+# The libraries are FRMTMB_PORT_LIB's, as the runs', so the brms read
+# here is the brms the runs load.
+source("dev/brmsport-suite.R")
+brms_suite_set_libs()
+brms_suite_header()
+# a name classified against another release's namespace is misfiled
+# silently, so the survey refuses to read across releases
+if (!identical(format(utils::packageVersion("brms")), brms_suite_version)) {
+  stop("installed brms ", format(utils::packageVersion("brms")),
+       " is not the suite's ", brms_suite_version)
+}
 source("dev/brmsport-bin2-blocks.R")
 source("dev/brmsport-bin2-adapters-spec.R")
 topic_of <- function(f) sub("^tests[.](.*)[.]R$", "\\1", f)
@@ -20,7 +31,9 @@ bexp <- getNamespaceExports("brms")
 blocks <- brms_bin_blocks("2P")
 group_of <- function(b) {
   f <- b$file; l <- b$label
-  if (f == "tests.distributions.R") {
+  # brms 2.24.0's two new files check the same d/p/q functions
+  if (f %in% c("tests.distributions.R", "tests.com_poisson.R",
+               "tests.distributions_analytical.R")) {
     if (grepl("ordinal|categorical|sratio|cratio", l)) return("G2")
     return("G1")
   }
@@ -278,7 +291,7 @@ for (b in blocks) {
   }
 }
 S <- do.call(rbind, rows)
-stopifnot(sum(S$n) == 270L, !anyDuplicated(S$id))
+stopifnot(sum(S$n) == brms_suite_n("2P"), !anyDuplicated(S$id))
 gs <- tapply(S$n, S$group, sum)
 groups$assertions <- as.integer(gs[groups$group])
 groups$blocks <- vapply(groups$group, function(g) {

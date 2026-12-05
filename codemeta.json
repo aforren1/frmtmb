@@ -8,7 +8,7 @@
   "codeRepository": "https://github.com/aforren1/frmtmb",
   "issueTracker": "https://github.com/aforren1/frmtmb/issues",
   "license": "https://spdx.org/licenses/GPL-2.0",
-  "version": "0.86.0",
+  "version": "0.87.0",
   "programmingLanguage": {
     "@type": "ComputerLanguage",
     "name": "R",
@@ -74,6 +74,7 @@
       "@type": "SoftwareApplication",
       "identifier": "brms",
       "name": "brms",
+      "version": ">= 2.24.0",
       "provider": {
         "@id": "https://cran.r-project.org",
         "@type": "Organization",
@@ -701,7 +702,7 @@
     },
     "SystemRequirements": null
   },
-  "fileSize": "13720.072KB",
+  "fileSize": "14010.443KB",
   "citation": [
     {
       "@type": "SoftwareSourceCode",
@@ -715,7 +716,7 @@
       ],
       "name": "frmtmb: Formula-Based Regression Models via RTMB",
       "url": "https://github.com/aforren1/frmtmb",
-      "description": "R package version 0.86.0"
+      "description": "R package version 0.87.0"
     }
   ],
   "releaseNotes": "https://github.com/aforren1/frmtmb/blob/main/NEWS.md",

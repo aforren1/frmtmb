@@ -38,6 +38,11 @@ parametric bootstrap: simulate responses with \code{\link[=simulate]{simulate()}
 each.
 }
 \details{
+A family's data built from the response
+(\code{frmtmb_family(aterm_data = )}) is built again from \code{newresp}. The
+family then reads the fit's own values of it, so it keeps what the
+fit fixed: a \code{cox()} baseline keeps the fit's knots.
+
 A refit does not repeat the warning \code{\link[=frm]{frm()}} gives when a
 nonlinear model's likelihood is flat at the optimum along a
 combination of its parameters' coefficients. The design, and so the

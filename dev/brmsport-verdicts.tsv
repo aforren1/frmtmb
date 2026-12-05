@@ -23,8 +23,8 @@ brm:123	frmtmb	pass
 brm:125	frmtmb	pass	
 brm:127	frmtmb	pass	
 brmsfit-helpers:17	frmtmb	cannot transfer	compares brms:::inv_link() with itself on two link names; frmtmb has no inv_link()
-brmsfit-helpers:94	frmtmb	pass	
-brmsfit-helpers:95	frmtmb	pass	
+brmsfit-helpers:110	frmtmb	pass	
+brmsfit-helpers:111	frmtmb	pass	
 brmsfit-methods:32	frmtmb.sample	pass	
 brmsfit-methods:33	frmtmb.sample	pass	
 brmsfit-methods:34	frmtmb.sample	pass	
@@ -59,195 +59,196 @@ brmsfit-methods:105	frmtmb.sample	pass
 brmsfit-methods:107	frmtmb.sample	cannot transfer	reads fit1$fit@sim$iter: in brms fit1$fit is the stanfit, here it is the frmtmb fit, which has no @sim. The warmup itself is stored now: dim(as.mcmc(fit1, inc_warmup = TRUE)[[1]]) is 75 x the variable count, brms's shape for the fixture's 1 chain of 75 with 50 warmup (dev/priordraws-findings.md, section 7)
 brmsfit-methods:112	frmtmb	pass	
 brmsfit-methods:113	frmtmb	pass	
-brmsfit-methods:151	frmtmb	pass	
-brmsfit-methods:154	frmtmb	divergence	plot(ce, rug = TRUE, plot = FALSE) returns frmtmb's base-graphics plot objects now (lane ceplot, classes frmtmb_ce_plot and frmtmb_hyp_plot), with brms's arguments; the row asserts is(object, 'ggplot'), and frmtmb does not depend on ggplot2, so it cannot return one
 brmsfit-methods:157	frmtmb	pass	
-brmsfit-methods:162	frmtmb	divergence	plot() of a surface display with plot = FALSE returns frmtmb's base-graphics plot objects now (lane ceplot, classes frmtmb_ce_plot and frmtmb_hyp_plot), with brms's arguments; the row asserts is(object, 'ggplot'), and frmtmb does not depend on ggplot2, so it cannot return one
-brmsfit-methods:164	frmtmb	divergence	plot(stype = , plot = FALSE) returns frmtmb's base-graphics plot objects now (lane ceplot, classes frmtmb_ce_plot and frmtmb_hyp_plot), with brms's arguments; the row asserts is(object, 'ggplot'), and frmtmb does not depend on ggplot2, so it cannot return one
-brmsfit-methods:167	frmtmb	cannot transfer	conditional_effects() takes spaghetti now (lane postfit2); on a maximum-likelihood fit it needs band = 'boot', one curve per refit, and this call's default Wald band is refused by name: the fit has only its estimate
-brmsfit-methods:169	frmtmb	cannot transfer	plot() of the spaghetti display of brmsfit-methods:167, whose call is refused on a maximum-likelihood fit (row 167: one curve per draw needs draws, and its Wald band is refused by name), so the line reads a stale name and plots nothing; the base-graphics plot objects against is(object, 'ggplot') are measured at brmsfit-methods:162 and :164
-brmsfit-methods:170	frmtmb	pass	
-brmsfit-methods:177	frmtmb	pass	
-brmsfit-methods:179	frmtmb	pass	
-brmsfit-methods:188	frmtmb	pass	
-brmsfit-methods:192	frmtmb	pass	
-brmsfit-methods:197	frmtmb	pass	
-brmsfit-methods:201	frmtmb	pass	
+brmsfit-methods:160	frmtmb	divergence	plot(ce, rug = TRUE, plot = FALSE) returns frmtmb's base-graphics plot objects now (lane ceplot, classes frmtmb_ce_plot and frmtmb_hyp_plot), with brms's arguments; the row asserts is(object, 'ggplot'), and frmtmb does not depend on ggplot2, so it cannot return one
+brmsfit-methods:163	frmtmb	pass	
+brmsfit-methods:168	frmtmb	divergence	plot() of a surface display with plot = FALSE returns frmtmb's base-graphics plot objects now (lane ceplot, classes frmtmb_ce_plot and frmtmb_hyp_plot), with brms's arguments; the row asserts is(object, 'ggplot'), and frmtmb does not depend on ggplot2, so it cannot return one
+brmsfit-methods:170	frmtmb	divergence	plot(stype = , plot = FALSE) returns frmtmb's base-graphics plot objects now (lane ceplot, classes frmtmb_ce_plot and frmtmb_hyp_plot), with brms's arguments; the row asserts is(object, 'ggplot'), and frmtmb does not depend on ggplot2, so it cannot return one
+brmsfit-methods:173	frmtmb	cannot transfer	conditional_effects() takes spaghetti now (lane postfit2); on a maximum-likelihood fit it needs band = 'boot', one curve per refit, and this call's default Wald band is refused by name: the fit has only its estimate
+brmsfit-methods:175	frmtmb	cannot transfer	plot() of the spaghetti display of brmsfit-methods:173, whose call is refused on a maximum-likelihood fit (row 167: one curve per draw needs draws, and its Wald band is refused by name), so the line reads a stale name and plots nothing; the base-graphics plot objects against is(object, 'ggplot') are measured at brmsfit-methods:168 and :170
+brmsfit-methods:176	frmtmb	pass	
+brmsfit-methods:183	frmtmb	pass	
+brmsfit-methods:185	frmtmb	pass	
+brmsfit-methods:194	frmtmb	pass	
+brmsfit-methods:198	frmtmb	pass	
 brmsfit-methods:203	frmtmb	pass	
-brmsfit-methods:205	frmtmb	pass	
-brmsfit-methods:207	frmtmb	pass	frmtmb's own words: Effects support at most two variables: 'Trtc:a:b' | brms: please use the 'conditions' argument
-brmsfit-methods:213	frmtmb	pass	
-brmsfit-methods:215	frmtmb	pass	
-brmsfit-methods:217	frmtmb	divergence	the ordinal default of conditional_effects() stays the per-category display, and brms's 'Predictions are treated as continuous variables' warning comes with categorical = FALSE (user decision, 2026-09-30; lane ceplot 1.5): brms's own warning calls its default display likely invalid for ordinal families and asks for categorical = TRUE, frmtmb's default
-brmsfit-methods:221	frmtmb	divergence	the object is not a brms_conditional_effects brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
-brmsfit-methods:223	frmtmb	divergence	the object is not a brms_conditional_effects brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
-brmsfit-methods:226	frmtmb	divergence	the object is not a brms_conditional_effects brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
+brmsfit-methods:207	frmtmb	pass	
+brmsfit-methods:209	frmtmb	pass	
+brmsfit-methods:211	frmtmb	pass	
+brmsfit-methods:213	frmtmb	pass	frmtmb's own words: Effects support at most two variables: 'Trtc:a:b' | brms: please use the 'conditions' argument
+brmsfit-methods:219	frmtmb	pass	
+brmsfit-methods:221	frmtmb	pass	
+brmsfit-methods:223	frmtmb	divergence	the ordinal default of conditional_effects() stays the per-category display, and brms's 'Predictions are treated as continuous variables' warning comes with categorical = FALSE (user decision, 2026-09-30; lane ceplot 1.5): brms's own warning calls its default display likely invalid for ordinal families and asks for categorical = TRUE, frmtmb's default
+brmsfit-methods:227	frmtmb	divergence	the object is not a brms_conditional_effects brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
 brmsfit-methods:229	frmtmb	divergence	the object is not a brms_conditional_effects brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
-brmsfit-methods:269	frmtmb	pass	
-brmsfit-methods:270	frmtmb	divergence	is(ms, 'brms_conditional_effects'): brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
-brmsfit-methods:273	frmtmb	cannot transfer	conditional_smooths() exists now (lane postfit2); on a maximum-likelihood fit it refuses ndraws and spaghetti by name, since the fit has no draws
+brmsfit-methods:232	frmtmb	divergence	the object is not a brms_conditional_effects brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
+brmsfit-methods:235	frmtmb	divergence	the object is not a brms_conditional_effects brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
 brmsfit-methods:275	frmtmb	pass	
-brmsfit-methods:277	frmtmb	pass	
-brmsfit-methods:282	frmtmb	divergence	family(fit) is a frmtmb_family, not a brmsfamily brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
-brmsfit-methods:283	frmtmb	divergence	family(fit6, resp = 'count') answers now, with that response's family, as brms's does; the object's class is frmtmb_family, not brmsfamily (user decision, 2026-09-17, rule 2)
-brmsfit-methods:284	frmtmb	pass	
-brmsfit-methods:285	frmtmb	pass	
-brmsfit-methods:292	frmtmb	pass	
-brmsfit-methods:293	frmtmb	pass	
-brmsfit-methods:301	frmtmb	pass	
-brmsfit-methods:305	frmtmb	pass	
-brmsfit-methods:314	frmtmb	pass	
-brmsfit-methods:317	frmtmb	pass	
-brmsfit-methods:325	frmtmb	pass	
-brmsfit-methods:326	frmtmb	pass	
-brmsfit-methods:328	frmtmb	pass	
-brmsfit-methods:329	frmtmb	pass	
-brmsfit-methods:330	frmtmb	pass	frmtmb's own words: Unknown dpar: 'inv' | brms: Invalid argument 'dpar'
+brmsfit-methods:276	frmtmb	divergence	is(ms, 'brms_conditional_effects'): brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
+brmsfit-methods:279	frmtmb	cannot transfer	conditional_smooths() exists now (lane postfit2); on a maximum-likelihood fit it refuses ndraws and spaghetti by name, since the fit has no draws
+brmsfit-methods:281	frmtmb	pass	
+brmsfit-methods:283	frmtmb	pass	
+brmsfit-methods:288	frmtmb	divergence	family(fit) is a frmtmb_family, not a brmsfamily brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
+brmsfit-methods:289	frmtmb	divergence	family(fit6, resp = 'count') answers now, with that response's family, as brms's does; the object's class is frmtmb_family, not brmsfamily (user decision, 2026-09-17, rule 2)
+brmsfit-methods:290	frmtmb	pass	
+brmsfit-methods:291	frmtmb	pass	
+brmsfit-methods:298	frmtmb	pass	
+brmsfit-methods:299	frmtmb	pass	
+brmsfit-methods:307	frmtmb	pass	
+brmsfit-methods:311	frmtmb	pass	
+brmsfit-methods:320	frmtmb	pass	
+brmsfit-methods:323	frmtmb	pass	
+brmsfit-methods:331	frmtmb	pass	
+brmsfit-methods:332	frmtmb	pass	
 brmsfit-methods:334	frmtmb	pass	
-brmsfit-methods:337	frmtmb	pass	
-brmsfit-methods:339	frmtmb	pass	
-brmsfit-methods:340	frmtmb	pass	WEAKER than brms wrote it: fitted() is brms's n x 4 matrix now, so fi[1, ] and fi[2, ] each carry Estimate plus three NA cells on this non-converging fixture, and expect_equal compares c(19.122, NA, NA, NA) with itself. Before the shapes item this compared two numbers and errored on fi[1, ]. It moved from defect to pass on that weakening, not on a fix (dev/reviews/20260918-shapes.md, m7).
-brmsfit-methods:342	frmtmb	pass	
+brmsfit-methods:335	frmtmb	pass	
+brmsfit-methods:336	frmtmb	pass	frmtmb's own words: Unknown dpar: 'inv' | brms: Invalid argument 'dpar'
+brmsfit-methods:340	frmtmb	pass	
+brmsfit-methods:343	frmtmb	pass	
 brmsfit-methods:345	frmtmb	pass	
+brmsfit-methods:346	frmtmb	pass	WEAKER than brms wrote it: fitted() is brms's n x 4 matrix now, so fi[1, ] and fi[2, ] each carry Estimate plus three NA cells on this non-converging fixture, and expect_equal compares c(19.122, NA, NA, NA) with itself. Before the shapes item this compared two numbers and errored on fi[1, ]. It moved from defect to pass on that weakening, not on a fix (dev/reviews/20260918-shapes.md, m7).
 brmsfit-methods:348	frmtmb	pass	
-brmsfit-methods:350	frmtmb	pass	
-brmsfit-methods:352	frmtmb	pass	
-brmsfit-methods:355	frmtmb	pass	
+brmsfit-methods:351	frmtmb	pass	
+brmsfit-methods:354	frmtmb	pass	
+brmsfit-methods:356	frmtmb	pass	
 brmsfit-methods:358	frmtmb	pass	
-brmsfit-methods:359	frmtmb	pass	
+brmsfit-methods:361	frmtmb	pass	
 brmsfit-methods:364	frmtmb	pass	
-brmsfit-methods:369	frmtmb	pass	
-brmsfit-methods:373	frmtmb	divergence	is.brmsformula(formula(fit1)): brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
-brmsfit-methods:389	frmtmb	pass	
-brmsfit-methods:390	frmtmb	pass	
-brmsfit-methods:391	frmtmb	divergence	plot() of a hypothesis with plot = FALSE returns frmtmb's base-graphics plot objects now (lane ceplot, classes frmtmb_ce_plot and frmtmb_hyp_plot), with brms's arguments; the row asserts is(object, 'ggplot'), and frmtmb does not depend on ggplot2, so it cannot return one
-brmsfit-methods:394	frmtmb	hollow	divergence by decision that holds only as is.numeric(NA_real_). brms's fixture was sampled with proper priors and sample_prior = 'yes', and its Evid.Ratio, 0.117, is the Savage-Dickey ratio of the kernel densities of 25 posterior and 25 prior draws at 0. This fixture is a maximum-likelihood fit: no draws and flat priors, so the ratio does not exist, and Evid.Ratio is NA, as brms's is without prior draws. On a fit with a prior the ratio needs the posterior density at the point, and the only one a fit has is the normal approximation at the mode, whose error in the tail can be orders of magnitude (2560 times the draws' ratio for a group sd), so a fit does not report a Bayes factor from it for any parameter and gives NA there too (NEWS, Hypothesis tests). hypothesis() of frm_sample(fit, sample_prior = 'yes') computes brms's ratio, identical to brms:::density_ratio() on the same draws (dev/hollow-findings.md). Marked by hand, because a rule cannot tell this NA from one that is wrong
+brmsfit-methods:365	frmtmb	pass	
+brmsfit-methods:370	frmtmb	pass	
+brmsfit-methods:375	frmtmb	pass	
+brmsfit-methods:379	frmtmb	divergence	is.brmsformula(formula(fit1)): brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
 brmsfit-methods:395	frmtmb	pass	
-brmsfit-methods:396	frmtmb	divergence	plot() of a hypothesis with ignore_prior and plot = FALSE (ignore_prior changes nothing: a fit has no prior draws) returns frmtmb's base-graphics plot objects now (lane ceplot, classes frmtmb_ce_plot and frmtmb_hyp_plot), with brms's arguments; the row asserts is(object, 'ggplot'), and frmtmb does not depend on ggplot2, so it cannot return one
-brmsfit-methods:399	frmtmb	divergence	r_visit[4,Intercept] is not a parameter of an ML fit: a group-level coefficient needs draws, the reason scope = 'ranef' is refused on a fit (D4)
-brmsfit-methods:400	frmtmb	divergence	as brmsfit-methods:399 (D4)
-brmsfit-methods:401	frmtmb	divergence	as brmsfit-methods:399 (D4)
-brmsfit-methods:407	frmtmb	divergence	hypothesis(scope = 'coef') is refused by name on a fit (D4)
-brmsfit-methods:408	frmtmb	divergence	hypothesis(scope = 'coef') is refused by name on a fit (D4)
-brmsfit-methods:410	frmtmb	pass	
-brmsfit-methods:412	frmtmb	pass	
-brmsfit-methods:414	frmtmb	pass	frmtmb's own words: `alpha` must be a single number strictly between 0 and 1 | brms: Argument 'alpha' must be a single value in [0,1]
-brmsfit-methods:417	frmtmb	pass	
-brmsfit-methods:423	frmtmb	cannot transfer	hypothesis() on as.data.frame() of posterior draws: an ML fit has no draws to coerce, and fit3's me() term is not in the fixture (D8)
-brmsfit-methods:425	frmtmb	cannot transfer	reads fit3$fit, the stanfit (D10), and fit3's me() term (D8)
-brmsfit-methods:567	frmtmb	pass	
-brmsfit-methods:578	frmtmb.sample	pass	
-brmsfit-methods:579	frmtmb.sample	pass	
-brmsfit-methods:580	frmtmb.sample	pass	
-brmsfit-methods:584	frmtmb	pass	
-brmsfit-methods:585	frmtmb	pass	
-brmsfit-methods:589	frmtmb	pass	
-brmsfit-methods:593	frmtmb.sample	pass	
-brmsfit-methods:594	frmtmb.sample	pass	
-brmsfit-methods:595	frmtmb.sample	pass	
+brmsfit-methods:396	frmtmb	pass	
+brmsfit-methods:397	frmtmb	divergence	plot() of a hypothesis with plot = FALSE returns frmtmb's base-graphics plot objects now (lane ceplot, classes frmtmb_ce_plot and frmtmb_hyp_plot), with brms's arguments; the row asserts is(object, 'ggplot'), and frmtmb does not depend on ggplot2, so it cannot return one
+brmsfit-methods:400	frmtmb	hollow	divergence by decision that holds only as is.numeric(NA_real_). brms's fixture was sampled with proper priors and sample_prior = 'yes', and its Evid.Ratio, 0.117, is the Savage-Dickey ratio of the kernel densities of 25 posterior and 25 prior draws at 0. This fixture is a maximum-likelihood fit: no draws and flat priors, so the ratio does not exist, and Evid.Ratio is NA, as brms's is without prior draws. On a fit with a prior the ratio needs the posterior density at the point, and the only one a fit has is the normal approximation at the mode, whose error in the tail can be orders of magnitude (2560 times the draws' ratio for a group sd), so a fit does not report a Bayes factor from it for any parameter and gives NA there too (NEWS, Hypothesis tests). hypothesis() of frm_sample(fit, sample_prior = 'yes') computes brms's ratio, identical to brms:::density_ratio() on the same draws (dev/hollow-findings.md). Marked by hand, because a rule cannot tell this NA from one that is wrong
+brmsfit-methods:401	frmtmb	pass	
+brmsfit-methods:402	frmtmb	divergence	plot() of a hypothesis with ignore_prior and plot = FALSE (ignore_prior changes nothing: a fit has no prior draws) returns frmtmb's base-graphics plot objects now (lane ceplot, classes frmtmb_ce_plot and frmtmb_hyp_plot), with brms's arguments; the row asserts is(object, 'ggplot'), and frmtmb does not depend on ggplot2, so it cannot return one
+brmsfit-methods:405	frmtmb	divergence	r_visit[4,Intercept] is not a parameter of an ML fit: a group-level coefficient needs draws, the reason scope = 'ranef' is refused on a fit (D4)
+brmsfit-methods:406	frmtmb	divergence	as brmsfit-methods:405 (D4)
+brmsfit-methods:407	frmtmb	divergence	as brmsfit-methods:405 (D4)
+brmsfit-methods:413	frmtmb	divergence	hypothesis(scope = 'coef') is refused by name on a fit (D4)
+brmsfit-methods:414	frmtmb	divergence	hypothesis(scope = 'coef') is refused by name on a fit (D4)
+brmsfit-methods:416	frmtmb	pass	
+brmsfit-methods:418	frmtmb	pass	
+brmsfit-methods:420	frmtmb	pass	frmtmb's own words: `alpha` must be a single number strictly between 0 and 1 | brms: Argument 'alpha' must be a single value in [0,1]
+brmsfit-methods:423	frmtmb	pass	
+brmsfit-methods:429	frmtmb	cannot transfer	hypothesis() on as.data.frame() of posterior draws: an ML fit has no draws to coerce, and fit3's me() term is not in the fixture (D8)
+brmsfit-methods:431	frmtmb	cannot transfer	reads fit3$fit, the stanfit (D10), and fit3's me() term (D8)
+brmsfit-methods:573	frmtmb	pass	
+brmsfit-methods:584	frmtmb.sample	pass	
+brmsfit-methods:585	frmtmb.sample	pass	
+brmsfit-methods:586	frmtmb.sample	pass	
+brmsfit-methods:590	frmtmb	pass	
+brmsfit-methods:591	frmtmb	pass	
+brmsfit-methods:595	frmtmb	pass	
 brmsfit-methods:599	frmtmb.sample	pass	
-brmsfit-methods:604	frmtmb	cannot transfer	brms's plot() of a fit draws posterior trace and density plots; an ML fit's plot() is a diagnostics plot and takes neither plot nor variable
-brmsfit-methods:605	frmtmb	cannot transfer	brms's plot() of a fit plots posterior draws (see brmsfit-methods:604)
-brmsfit-methods:606	frmtmb	cannot transfer	brms's plot() of a fit plots posterior draws (see brmsfit-methods:604)
-brmsfit-methods:607	frmtmb	cannot transfer	the expect_error is met only by plot() refusing the argument name variable, not by the missing variable brms refuses
-brmsfit-methods:619	frmtmb.sample	pass	
-brmsfit-methods:620	frmtmb.sample	pass	
-brmsfit-methods:627	frmtmb.sample	cannot transfer	posterior_average() exists now (lane postfit2); the setup line reaches brms:::SW and is not run
-brmsfit-methods:628	frmtmb.sample	cannot transfer	posterior_average() exists now (lane postfit2); reads the object of brmsfit-methods:627, whose setup is not run
-brmsfit-methods:633	frmtmb.sample	pass	
-brmsfit-methods:634	frmtmb.sample	pass	
-brmsfit-methods:635	frmtmb.sample	pass	
-brmsfit-methods:641	frmtmb.sample	cannot transfer	posterior_samples() on fit1$fit, the stanfit (D10)
-brmsfit-methods:646	frmtmb.sample	pass	
-brmsfit-methods:650	frmtmb.sample	pass	
-brmsfit-methods:655	frmtmb.sample	pass	
-brmsfit-methods:660	frmtmb.sample	pass	
-brmsfit-methods:674	frmtmb	pass	
-brmsfit-methods:675	frmtmb	pass	
-brmsfit-methods:676	frmtmb	pass	
-brmsfit-methods:677	frmtmb	pass	
-brmsfit-methods:679	frmtmb	pass	
-brmsfit-methods:682	frmtmb	pass	
-brmsfit-methods:685	frmtmb	divergence	pp_check(type = 'loo_pit_qq') on a maximum-likelihood fit is refused by name: a loo type weights posterior draws, and an ML fit has none. frmtmb.sample's draws method builds the PSIS weights as brms does (lane sampfix)
+brmsfit-methods:600	frmtmb.sample	pass	
+brmsfit-methods:601	frmtmb.sample	pass	
+brmsfit-methods:605	frmtmb.sample	pass	
+brmsfit-methods:610	frmtmb	cannot transfer	brms's plot() of a fit draws posterior trace and density plots; an ML fit's plot() is a diagnostics plot and takes neither plot nor variable
+brmsfit-methods:611	frmtmb	cannot transfer	brms's plot() of a fit plots posterior draws (see brmsfit-methods:610)
+brmsfit-methods:612	frmtmb	cannot transfer	brms's plot() of a fit plots posterior draws (see brmsfit-methods:610)
+brmsfit-methods:613	frmtmb	cannot transfer	the expect_error is met only by plot() refusing the argument name variable, not by the missing variable brms refuses
+brmsfit-methods:625	frmtmb.sample	pass	
+brmsfit-methods:626	frmtmb.sample	pass	
+brmsfit-methods:633	frmtmb.sample	cannot transfer	posterior_average() exists now (lane postfit2); the setup line reaches brms:::SW and is not run
+brmsfit-methods:634	frmtmb.sample	cannot transfer	posterior_average() exists now (lane postfit2); reads the object of brmsfit-methods:633, whose setup is not run
+brmsfit-methods:639	frmtmb.sample	pass	
+brmsfit-methods:640	frmtmb.sample	pass	
+brmsfit-methods:641	frmtmb.sample	pass	
+brmsfit-methods:647	frmtmb.sample	cannot transfer	posterior_samples() on fit1$fit, the stanfit (D10)
+brmsfit-methods:652	frmtmb.sample	pass	
+brmsfit-methods:656	frmtmb.sample	pass	
+brmsfit-methods:661	frmtmb.sample	pass	
+brmsfit-methods:668	frmtmb.sample	pass	
+brmsfit-methods:672	frmtmb.sample	pass	
+brmsfit-methods:686	frmtmb	pass	
+brmsfit-methods:687	frmtmb	pass	
 brmsfit-methods:688	frmtmb	pass	
-brmsfit-methods:693	frmtmb	pass	
+brmsfit-methods:689	frmtmb	pass	
+brmsfit-methods:691	frmtmb	pass	
 brmsfit-methods:694	frmtmb	pass	
-brmsfit-methods:695	frmtmb	pass	
-brmsfit-methods:697	frmtmb	pass	
-brmsfit-methods:698	frmtmb	pass	
-brmsfit-methods:699	frmtmb	pass	
-brmsfit-methods:701	frmtmb	pass	
-brmsfit-methods:702	frmtmb	pass	
-brmsfit-methods:703	frmtmb	pass	
-brmsfit-methods:708	frmtmb.sample	pass	
-brmsfit-methods:713	frmtmb.sample	pass	
-brmsfit-methods:714	frmtmb.sample	pass	
-brmsfit-methods:718	frmtmb.sample	pass	
-brmsfit-methods:719	frmtmb.sample	pass	
-brmsfit-methods:726	frmtmb	pass	
-brmsfit-methods:727	frmtmb	pass	
-brmsfit-methods:729	frmtmb	pass	
-brmsfit-methods:737	frmtmb	pass	
+brmsfit-methods:697	frmtmb	divergence	pp_check(type = 'loo_pit_qq') on a maximum-likelihood fit is refused by name: a loo type weights posterior draws, and an ML fit has none. frmtmb.sample's draws method builds the PSIS weights as brms does (lane sampfix)
+brmsfit-methods:700	frmtmb	pass	
+brmsfit-methods:705	frmtmb	pass	
+brmsfit-methods:706	frmtmb	pass	
+brmsfit-methods:707	frmtmb	pass	
+brmsfit-methods:709	frmtmb	pass	
+brmsfit-methods:710	frmtmb	pass	
+brmsfit-methods:711	frmtmb	pass	
+brmsfit-methods:713	frmtmb	pass	
+brmsfit-methods:714	frmtmb	pass	
+brmsfit-methods:715	frmtmb	pass	
+brmsfit-methods:720	frmtmb.sample	pass	
+brmsfit-methods:725	frmtmb.sample	pass	
+brmsfit-methods:726	frmtmb.sample	pass	
+brmsfit-methods:730	frmtmb.sample	pass	
+brmsfit-methods:731	frmtmb.sample	pass	
+brmsfit-methods:738	frmtmb	pass	
+brmsfit-methods:739	frmtmb	pass	
 brmsfit-methods:741	frmtmb	pass	
-brmsfit-methods:747	frmtmb	pass	
-brmsfit-methods:750	frmtmb	pass	
+brmsfit-methods:749	frmtmb	pass	
 brmsfit-methods:753	frmtmb	pass	
-brmsfit-methods:758	frmtmb	pass	
-brmsfit-methods:761	frmtmb	pass	
+brmsfit-methods:759	frmtmb	pass	
 brmsfit-methods:762	frmtmb	pass	
-brmsfit-methods:764	frmtmb	pass	
-brmsfit-methods:767	frmtmb	pass	
-brmsfit-methods:772	frmtmb	pass	
-brmsfit-methods:775	frmtmb	pass	
-brmsfit-methods:779	frmtmb.sample	pass	
+brmsfit-methods:765	frmtmb	pass	
+brmsfit-methods:770	frmtmb	pass	
+brmsfit-methods:773	frmtmb	pass	
+brmsfit-methods:774	frmtmb	pass	
+brmsfit-methods:776	frmtmb	pass	
+brmsfit-methods:779	frmtmb	pass	
 brmsfit-methods:784	frmtmb	pass	
-brmsfit-methods:794	frmtmb.sample	pass	
-brmsfit-methods:797	frmtmb.sample	pass	
-brmsfit-methods:798	frmtmb.sample	pass	
-brmsfit-methods:802	frmtmb.sample	cannot transfer	prior_draws() on fit1$fit: in brms the stanfit, here the frmtmb fit, which carries no draws. prior_draws(fit1) itself answers with brms's names and values (brmsfit-methods:794, 797 and 798 pass; dev/priordraws-findings.md, section 7)
-brmsfit-methods:806	frmtmb	divergence	prior_summary(fit) is frmtmb's prior table, not a brmsprior brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
-brmsfit-methods:811	frmtmb	pass	
-brmsfit-methods:814	frmtmb	pass	
-brmsfit-methods:817	frmtmb	pass	
-brmsfit-methods:820	frmtmb	divergence	ranef(summary = FALSE) is refused by name on a fit (D3)
-brmsfit-methods:825	frmtmb	pass	
-brmsfit-methods:828	frmtmb	pass	
-brmsfit-methods:832	frmtmb	pass	
-brmsfit-methods:835	frmtmb	pass	
-brmsfit-methods:837	frmtmb	pass	frmtmb's own words: not defined for the .sratio. family, as in brms | brms: Predictive errors are not defined for ordinal or categorical models. frmtmb refuses the same call for the same reason since lane wt-correct closed item 1 (dev/correct-findings.md section 1); the row was a defect while this package answered
+brmsfit-methods:787	frmtmb	pass	
+brmsfit-methods:791	frmtmb.sample	pass	
+brmsfit-methods:796	frmtmb	pass	
+brmsfit-methods:806	frmtmb.sample	pass	
+brmsfit-methods:809	frmtmb.sample	pass	
+brmsfit-methods:810	frmtmb.sample	pass	
+brmsfit-methods:814	frmtmb.sample	cannot transfer	prior_draws() on fit1$fit: in brms the stanfit, here the frmtmb fit, which carries no draws. prior_draws(fit1) itself answers with brms's names and values (brmsfit-methods:806, 809 and 810 pass; dev/priordraws-findings.md, section 7)
+brmsfit-methods:818	frmtmb	divergence	prior_summary(fit) is frmtmb's prior table, not a brmsprior brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
+brmsfit-methods:823	frmtmb	pass	
+brmsfit-methods:826	frmtmb	pass	
+brmsfit-methods:829	frmtmb	pass	
+brmsfit-methods:832	frmtmb	divergence	ranef(summary = FALSE) is refused by name on a fit (D3)
+brmsfit-methods:837	frmtmb	pass	
 brmsfit-methods:840	frmtmb	pass	
-brmsfit-methods:841	frmtmb	pass	
-brmsfit-methods:887	frmtmb	pass	
-brmsfit-methods:888	frmtmb	pass	
-brmsfit-methods:891	frmtmb	divergence	summary(fit)$fixed carries brms's four columns and then the Wald test this package reports, where brms writes Rhat, Bulk_ESS and Tail_ESS. Those three describe a SAMPLER and a maximum-likelihood fit has none, so the column set cannot match (item 2.6f)
-brmsfit-methods:894	frmtmb	pass	
-brmsfit-methods:896	frmtmb	pass	
-brmsfit-methods:897	frmtmb	pass	
-brmsfit-methods:900	frmtmb	divergence	summary(robust = TRUE) is refused: a median and MAD need draws (D3's reason); past it, print(summary(fit5)) does name sigma1
-brmsfit-methods:901	frmtmb	divergence	summary(robust = TRUE) is refused (D3's reason); past it, print(summary(fit5)) does name theta1
-brmsfit-methods:904	frmtmb	pass	
-brmsfit-methods:914	frmtmb	divergence	update() returns a frmtmb_fit, not a brmsfit ; the update itself succeeded brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
-brmsfit-methods:923	frmtmb	divergence	update(newdata =) returns a frmtmb_fit ; save_pars() was dropped by the shim (D10) brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
-brmsfit-methods:924	frmtmb	pass	
-brmsfit-methods:927	frmtmb	divergence	update(fit, data = new_data) refits on the new data, as stats::update(), lme4 and glmmTMB read it; brms refuses the spelling and asks for newdata, which frmtmb also takes. Refusing a spelling that means one thing would only break the lme4 idiom (lane wt-defects)
-brmsfit-methods:931	frmtmb	divergence	update() returns a frmtmb_fit brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
-brmsfit-methods:933	frmtmb	divergence	update() returns a frmtmb_fit brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
-brmsfit-methods:937	frmtmb	divergence	update() returns a frmtmb_fit brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
-brmsfit-methods:938	frmtmb	pass	frmtmb's own words: The model uses .wrong_var., which is not a column of .data. | brms: New variables found: 'wrong_var'. The same refusal of the same update in frmtmb's words: the variable is in neither the data nor the formula environment
-brmsfit-methods:942	frmtmb	divergence	update() returns a frmtmb_fit brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
+brmsfit-methods:844	frmtmb	pass	
+brmsfit-methods:847	frmtmb	pass	
+brmsfit-methods:849	frmtmb	pass	frmtmb's own words: not defined for the .sratio. family, as in brms | brms: Predictive errors are not defined for ordinal or categorical models. frmtmb refuses the same call for the same reason since lane wt-correct closed item 1 (dev/correct-findings.md section 1); the row was a defect while this package answered
+brmsfit-methods:852	frmtmb	pass	
+brmsfit-methods:853	frmtmb	pass	
+brmsfit-methods:899	frmtmb	pass	
+brmsfit-methods:900	frmtmb	pass	
+brmsfit-methods:903	frmtmb	divergence	summary(fit)$fixed carries brms's four columns and then the Wald test this package reports, where brms writes Rhat, Bulk_ESS and Tail_ESS. Those three describe a SAMPLER and a maximum-likelihood fit has none, so the column set cannot match (item 2.6f)
+brmsfit-methods:906	frmtmb	pass	
+brmsfit-methods:908	frmtmb	pass	
+brmsfit-methods:909	frmtmb	pass	
+brmsfit-methods:912	frmtmb	divergence	summary(robust = TRUE) is refused: a median and MAD need draws (D3's reason); past it, print(summary(fit5)) does name sigma1
+brmsfit-methods:913	frmtmb	divergence	summary(robust = TRUE) is refused (D3's reason); past it, print(summary(fit5)) does name theta1
+brmsfit-methods:916	frmtmb	pass	
+brmsfit-methods:926	frmtmb	divergence	update() returns a frmtmb_fit, not a brmsfit ; the update itself succeeded brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
+brmsfit-methods:935	frmtmb	divergence	update(newdata =) returns a frmtmb_fit ; save_pars() was dropped by the shim (D10) brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
+brmsfit-methods:936	frmtmb	pass	
+brmsfit-methods:939	frmtmb	divergence	update(fit, data = new_data) refits on the new data, as stats::update(), lme4 and glmmTMB read it; brms refuses the spelling and asks for newdata, which frmtmb also takes. Refusing a spelling that means one thing would only break the lme4 idiom (lane wt-defects)
+brmsfit-methods:943	frmtmb	divergence	update() returns a frmtmb_fit brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
 brmsfit-methods:945	frmtmb	divergence	update() returns a frmtmb_fit brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
 brmsfit-methods:949	frmtmb	divergence	update() returns a frmtmb_fit brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
-brmsfit-methods:953	frmtmb	divergence	update(fit2, bf(. ~ ., a + b ~ 1, nl = TRUE)) refits now, keeping the nonlinear body (lane formula2); the row asserts is(up, 'brmsfit'), and frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2), as brmsfit-methods:957
-brmsfit-methods:955	frmtmb	divergence	update(fit2, formula. = bf(count ~ a + b, nl = TRUE)) refits now, from a start the domain of Gamma("identity") allows (logLik -116.1874, code 0, with the flat-direction warning a + b deserves; dev/nlfix-u955.R); the row asserts is(up, 'brmsfit'), which rule 2 of 2026-09-17 forbids, as brmsfit-methods:957
-brmsfit-methods:957	frmtmb	divergence	update(family = acat()) returns a frmtmb_fit brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
-brmsfit-methods:959	frmtmb	divergence	update(fit3, bf(~ ., family = acat())) refits now with family acat and the old formula (lane formula2); the row asserts is(up, 'brmsfit'), which rule 2 of 2026-09-17 forbids, as brmsfit-methods:957
-brmsfit-methods:978	frmtmb	divergence	variables(fit) lists an ML fit's parameters; simo_, r_ and s_ draws and prior_ and lp__ are posterior or Stan quantities (D5, D10; dev/brmsnames-findings.md A10)
-brmsfit-methods:984	frmtmb	divergence	variables(fit2) has brms's b_, sd_ and cor_ names; the r_ and prior_ names are posterior or Stan quantities (D5, D10)
-brmsfit-methods:991	frmtmb	pass	
-brmsfit-methods:995	frmtmb	pass	
-brmsfit-methods:999	frmtmb	pass	
-brmsfit-methods:1000	frmtmb	pass	
-brmsfit-methods:1035	frmtmb	pass	
+brmsfit-methods:950	frmtmb	pass	frmtmb's own words: The model uses .wrong_var., which is not a column of .data. | brms: New variables found: 'wrong_var'. The same refusal of the same update in frmtmb's words: the variable is in neither the data nor the formula environment
+brmsfit-methods:954	frmtmb	divergence	update() returns a frmtmb_fit brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
+brmsfit-methods:957	frmtmb	divergence	update() returns a frmtmb_fit brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
+brmsfit-methods:961	frmtmb	divergence	update() returns a frmtmb_fit brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
+brmsfit-methods:965	frmtmb	divergence	update(fit2, bf(. ~ ., a + b ~ 1, nl = TRUE)) refits now, keeping the nonlinear body (lane formula2); the row asserts is(up, 'brmsfit'), and frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2), as brmsfit-methods:969
+brmsfit-methods:967	frmtmb	divergence	update(fit2, formula. = bf(count ~ a + b, nl = TRUE)) refits now, from a start the domain of Gamma("identity") allows (logLik -116.1874, code 0, with the flat-direction warning a + b deserves; dev/nlfix-u955.R); the row asserts is(up, 'brmsfit'), which rule 2 of 2026-09-17 forbids, as brmsfit-methods:969
+brmsfit-methods:969	frmtmb	divergence	update(family = acat()) returns a frmtmb_fit brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
+brmsfit-methods:971	frmtmb	divergence	update(fit3, bf(~ ., family = acat())) refits now with family acat and the old formula (lane formula2); the row asserts is(up, 'brmsfit'), which rule 2 of 2026-09-17 forbids, as brmsfit-methods:969
+brmsfit-methods:990	frmtmb	divergence	variables(fit) lists an ML fit's parameters; simo_, r_ and s_ draws and prior_ and lp__ are posterior or Stan quantities (D5, D10; dev/brmsnames-findings.md A10)
+brmsfit-methods:996	frmtmb	divergence	variables(fit2) has brms's b_, sd_ and cor_ names; the r_ and prior_ names are posterior or Stan quantities (D5, D10)
+brmsfit-methods:1003	frmtmb	pass	
+brmsfit-methods:1007	frmtmb	pass	
+brmsfit-methods:1011	frmtmb	pass	
+brmsfit-methods:1012	frmtmb	pass	
+brmsfit-methods:1047	frmtmb	pass	
 brmsformula:4	frmtmb	pass	
 brmsformula:4	frmtmb.sample	pass	
 brmsformula:6	frmtmb	pass	
@@ -292,9 +293,16 @@ brmsterms:89	frmtmb	cannot transfer	brmsterms() is a brms internal, and frm() ha
 data-helpers:7	frmtmb	pass	
 data-helpers:9	frmtmb	pass	frmtmb's own words: New levels in grouping factor .visit.: 5 | brms: Levels '5' of grouping factor 'visit' cannot be used. The same refusal of the same case in frmtmb's words
 data-helpers:12	frmtmb	divergence	brms refuses the integer codes of `fac`, a factor column of the data that no term of the model reads; frmtmb never checks such a column, since no value in it can change the prediction, and refuses this call for the new `visit` level set the line before
-data-helpers:22	frmtmb	cannot transfer	reads brms:::validate_data() and brms's internal brmsterms()
-data-helpers:26	frmtmb	cannot transfer	reads brms:::validate_data() and brms's internal brmsterms()
-data-helpers:27	frmtmb	cannot transfer	reads brms:::validate_data() and brms's internal brmsterms()
+data-helpers:41	frmtmb	cannot transfer	reads brms:::validate_newdata() of an empty brm() fit of an mrf smooth over a factor matrix (brms#1935); frmtmb's rule for that newdata is tested in test-mrf-newdata.R
+data-helpers:42	frmtmb	cannot transfer	reads brms:::validate_newdata() of an empty brm() fit (data-helpers:41)
+data-helpers:44	frmtmb	cannot transfer	compares standata() of an empty brm() fit, brms's Stan data; frmtmb builds none (its predictions on this newdata: test-mrf-newdata.R)
+data-helpers:51	frmtmb	cannot transfer	compares the Stan data Zs_1_1 of standata(newdata = ); frmtmb builds none (data-helpers:44)
+data-helpers:56	frmtmb	cannot transfer	compares the Stan data Zs_1_1 of standata(newdata = ); frmtmb builds none (data-helpers:44)
+data-helpers:60	frmtmb	cannot transfer	compares the Stan data Zs_1_1 of standata(newdata = ); frmtmb builds none (data-helpers:44)
+data-helpers:66	frmtmb	cannot transfer	compares the Stan data Zs_1_1 of standata(newdata = ); frmtmb builds none (data-helpers:44)
+data-helpers:76	frmtmb	cannot transfer	reads brms:::validate_data() and brms's internal brmsterms()
+data-helpers:80	frmtmb	cannot transfer	reads brms:::validate_data() and brms's internal brmsterms()
+data-helpers:81	frmtmb	cannot transfer	reads brms:::validate_data() and brms's internal brmsterms()
 emmeans:15	frmtmb	pass	
 emmeans:18	frmtmb	pass	
 emmeans:21	frmtmb	pass	
@@ -440,40 +448,68 @@ families:75	frmtmb	pass
 families:75	frmtmb.sample	pass	
 families:76	frmtmb	pass	
 families:76	frmtmb.sample	pass	
+families:77	frmtmb	pass	
+families:77	frmtmb.sample	pass	
+families:78	frmtmb	pass	
+families:78	frmtmb.sample	pass	
+families:79	frmtmb	pass	
+families:79	frmtmb.sample	pass	
 families:80	frmtmb	pass	
 families:80	frmtmb.sample	pass	
 families:81	frmtmb	pass	
 families:81	frmtmb.sample	pass	
-families:86	frmtmb	cannot transfer	reads brms:::family_names(), and the mixture it reads is built with nmix, which mixture() does not take (famlink ledger row 70)
-families:86	frmtmb.sample	cannot transfer	reads brms:::family_names(), and the mixture it reads is built with nmix, which mixture() does not take (famlink ledger row 70)
-families:88	frmtmb	cannot transfer	reads brms:::family_names(), and the mixture it reads is built with nmix, which mixture() does not take (famlink ledger row 71)
-families:88	frmtmb.sample	cannot transfer	reads brms:::family_names(), and the mixture it reads is built with nmix, which mixture() does not take (famlink ledger row 71)
-families:92	frmtmb	pass	
-families:92	frmtmb.sample	pass	
-families:94	frmtmb	pass	
-families:94	frmtmb.sample	pass	
-families:96	frmtmb	pass	
-families:96	frmtmb.sample	pass	
+families:85	frmtmb	pass	
+families:85	frmtmb.sample	pass	
+families:86	frmtmb	pass	
+families:86	frmtmb.sample	pass	
+families:87	frmtmb	pass	
+families:87	frmtmb.sample	pass	
+families:92	frmtmb	cannot transfer	reads brms:::family_names(), and the mixture it reads is built with nmix, which mixture() does not take (famlink ledger row 70)
+families:92	frmtmb.sample	cannot transfer	reads brms:::family_names(), and the mixture it reads is built with nmix, which mixture() does not take (famlink ledger row 70)
+families:94	frmtmb	cannot transfer	reads brms:::family_names(), and the mixture it reads is built with nmix, which mixture() does not take (famlink ledger row 71)
+families:94	frmtmb.sample	cannot transfer	reads brms:::family_names(), and the mixture it reads is built with nmix, which mixture() does not take (famlink ledger row 71)
 families:98	frmtmb	pass	
 families:98	frmtmb.sample	pass	
 families:100	frmtmb	pass	
 families:100	frmtmb.sample	pass	
 families:102	frmtmb	pass	
 families:102	frmtmb.sample	pass	
-families:107	frmtmb	cannot transfer	xbeta() exists now (lane fams2); the row reads brms's family field $closed, which no frmtmb family carries
-families:107	frmtmb.sample	cannot transfer	xbeta() exists now (lane fams2); the row reads brms's family field $closed, which no frmtmb family carries
-families:108	frmtmb	cannot transfer	xbeta() exists now (lane fams2); the row reads brms's family field $ybounds, which no frmtmb family carries
-families:108	frmtmb.sample	cannot transfer	xbeta() exists now (lane fams2); the row reads brms's family field $ybounds, which no frmtmb family carries
-families:109	frmtmb	cannot transfer	xbeta() exists now (lane fams2); the row reads brms's family field $type as 'real', where frmtmb's type is 'continuous'
-families:109	frmtmb.sample	cannot transfer	xbeta() exists now (lane fams2); the row reads brms's family field $type as 'real', where frmtmb's type is 'continuous'
-families:113	frmtmb	pass	
-families:113	frmtmb.sample	pass	
-families:117	frmtmb	cannot transfer	xbeta() exists now (lane fams2); the row prints $prior, brms's Stan prior string, which no frmtmb family carries
-families:117	frmtmb.sample	cannot transfer	xbeta() exists now (lane fams2); the row prints $prior, brms's Stan prior string, which no frmtmb family carries
-families:118	frmtmb	cannot transfer	xbeta() exists now (lane fams2); the row prints $prior, brms's Stan prior string (families:117)
-families:118	frmtmb.sample	cannot transfer	xbeta() exists now (lane fams2); the row prints $prior, brms's Stan prior string (families:117)
-families:122	frmtmb	cannot transfer	xbeta() exists now (lane fams2); the row reads $include, the Stan file brms's family includes
-families:122	frmtmb.sample	cannot transfer	xbeta() exists now (lane fams2); the row reads $include, the Stan file brms's family includes
+families:104	frmtmb	pass	
+families:104	frmtmb.sample	pass	
+families:106	frmtmb	pass	
+families:106	frmtmb.sample	pass	
+families:108	frmtmb	pass	
+families:108	frmtmb.sample	pass	
+families:110	frmtmb	pass	
+families:110	frmtmb.sample	pass	
+families:111	frmtmb	pass	
+families:111	frmtmb.sample	pass	
+families:112	frmtmb	pass	
+families:112	frmtmb.sample	pass	
+families:117	frmtmb	cannot transfer	xbeta() exists now (lane fams2); the row reads brms's family field $closed, which no frmtmb family carries
+families:117	frmtmb.sample	cannot transfer	xbeta() exists now (lane fams2); the row reads brms's family field $closed, which no frmtmb family carries
+families:118	frmtmb	cannot transfer	xbeta() exists now (lane fams2); the row reads brms's family field $ybounds, which no frmtmb family carries
+families:118	frmtmb.sample	cannot transfer	xbeta() exists now (lane fams2); the row reads brms's family field $ybounds, which no frmtmb family carries
+families:119	frmtmb	cannot transfer	xbeta() exists now (lane fams2); the row reads brms's family field $type as 'real', where frmtmb's type is 'continuous'
+families:119	frmtmb.sample	cannot transfer	xbeta() exists now (lane fams2); the row reads brms's family field $type as 'real', where frmtmb's type is 'continuous'
+families:120	frmtmb	cannot transfer	ordbeta() exists now (brms 2.24.0's family); the row reads brms's family field $closed, which no frmtmb family carries (as families:117)
+families:120	frmtmb.sample	cannot transfer	ordbeta() exists now (brms 2.24.0's family); the row reads brms's family field $closed, which no frmtmb family carries (as families:117)
+families:121	frmtmb	cannot transfer	ordbeta() exists now; the row reads brms's family field $ybounds, which no frmtmb family carries (as families:118)
+families:121	frmtmb.sample	cannot transfer	ordbeta() exists now; the row reads brms's family field $ybounds, which no frmtmb family carries (as families:118)
+families:122	frmtmb	cannot transfer	ordbeta() exists now; the row reads brms's family field $type as 'real', where frmtmb's type is 'continuous' (as families:119)
+families:122	frmtmb.sample	cannot transfer	ordbeta() exists now; the row reads brms's family field $type as 'real', where frmtmb's type is 'continuous' (as families:119)
+families:126	frmtmb	pass	
+families:126	frmtmb.sample	pass	
+families:127	frmtmb	pass	
+families:127	frmtmb.sample	pass	
+families:131	frmtmb	cannot transfer	xbeta() exists now (lane fams2); the row prints $prior, brms's Stan prior string, which no frmtmb family carries
+families:131	frmtmb.sample	cannot transfer	xbeta() exists now (lane fams2); the row prints $prior, brms's Stan prior string, which no frmtmb family carries
+families:132	frmtmb	cannot transfer	xbeta() exists now (lane fams2); the row prints $prior, brms's Stan prior string (families:131)
+families:132	frmtmb.sample	cannot transfer	xbeta() exists now (lane fams2); the row prints $prior, brms's Stan prior string (families:131)
+families:136	frmtmb	cannot transfer	xbeta() exists now (lane fams2); the row reads $include, the Stan file brms's family includes
+families:136	frmtmb.sample	cannot transfer	xbeta() exists now (lane fams2); the row reads $include, the Stan file brms's family includes
+families:137	frmtmb	cannot transfer	ordbeta() exists now; the row reads $include, the Stan file brms's family includes (as families:136)
+families:137	frmtmb.sample	cannot transfer	ordbeta() exists now; the row reads $include, the Stan file brms's family includes (as families:136)
 priors:5	frmtmb	pass	
 priors:14	frmtmb	pass	
 priors:27	frmtmb	divergence	expect_is(bprior, 'brmsprior'): the object is a frmtmb_priorlist; brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
@@ -510,6 +546,11 @@ priors:157	frmtmb	cannot transfer	set_prior() takes no tag (priorform ledger P34
 priors:158	frmtmb	cannot transfer	set_prior() takes no tag (priorform ledger P35)
 priors:159	frmtmb	cannot transfer	set_prior() takes no tag (priorform ledger P36)
 priors:160	frmtmb	cannot transfer	set_prior() takes no tag (priorform ledger P37)
+priors:167	frmtmb	divergence	nrow(prior): the object is a frmtmb_priorlist, not brms's data frame (priors:27); its rows pair coef and resp element-wise as brms 2.24.0 does: 2 rows, coef x1 x2, resp y1 y2 (dev/rel087-log/probe/setprior.R)
+priors:168	frmtmb	pass	
+priors:169	frmtmb	pass	
+priors:173	frmtmb	divergence	nrow(prior) of a frmtmb_priorlist (priors:167); a length-1 argument is recycled to 2 rows, as in brms 2.24.0
+priors:176	frmtmb	pass	
 standata:69	frmtmb	pass	
 standata:71	frmtmb	pass	
 standata:73	frmtmb	pass	
@@ -580,20 +621,20 @@ standata:928	frmtmb	divergence	y ~ . expands against the data as brms's does (la
 standata:970	frmtmb	pass	
 standata:974	frmtmb	pass	
 standata:976	frmtmb	pass	
-standata:1047	frmtmb	pass	
-standata:1060	frmtmb	pass	
-standata:1063	frmtmb	pass	
-standata:1065	frmtmb	pass	
-standata:1072	frmtmb	pass	
-standata:1073	frmtmb	pass	
-standata:1074	frmtmb	pass	
-standata:1075	frmtmb	pass	
-standata:1078	frmtmb	pass	
-standata:1079	frmtmb	pass	
-standata:1082	frmtmb	pass	
-standata:1083	frmtmb	pass	
-standata:1114	frmtmb	pass	
-standata:1115	frmtmb	pass	
-standata:1118	frmtmb	pass	frmtmb's own words: cens[(][)] upper bounds must not be NA on interval-censored rows | brms: 'y2' should not be NA for interval censored observations
-standata:1129	frmtmb	pass	
-standata:1133	frmtmb	divergence	frm(drop_unused_levels = FALSE) is accepted now (lane formrobust); the unused level's all-zero column xc is dropped with frmtmb's rank-deficiency message, as lm() drops it, where brms keeps a column that only its prior places (as standata:928)
+standata:1156	frmtmb	pass	
+standata:1169	frmtmb	pass	
+standata:1172	frmtmb	pass	
+standata:1174	frmtmb	pass	
+standata:1181	frmtmb	pass	
+standata:1182	frmtmb	pass	
+standata:1183	frmtmb	pass	
+standata:1184	frmtmb	pass	
+standata:1187	frmtmb	pass	
+standata:1188	frmtmb	pass	
+standata:1191	frmtmb	pass	
+standata:1192	frmtmb	pass	
+standata:1223	frmtmb	pass	
+standata:1224	frmtmb	pass	
+standata:1227	frmtmb	pass	frmtmb's own words: cens[(][)] upper bounds must not be NA on interval-censored rows | brms: 'y2' should not be NA for interval censored observations
+standata:1238	frmtmb	pass	
+standata:1242	frmtmb	divergence	frm(drop_unused_levels = FALSE) is accepted now (lane formrobust); the unused level's all-zero column xc is dropped with frmtmb's rank-deficiency message, as lm() drops it, where brms keeps a column that only its prior places (as standata:928)

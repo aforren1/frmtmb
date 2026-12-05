@@ -122,6 +122,13 @@
 \alias{mo_frame_terms}
 \alias{simplex_frame_terms}
 \alias{summary_mo_frame}
+\alias{pp_output_spec}
+\alias{pp_output_len}
+\alias{pp_output_support}
+\alias{pp_output_y}
+\alias{pp_output_draw}
+\alias{pp_output_prep}
+\alias{pp_finite_support}
 \alias{cs_build}
 \alias{cs_coef}
 \alias{cs_frame}

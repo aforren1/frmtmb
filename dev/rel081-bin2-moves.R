@@ -5,7 +5,7 @@
 # Why a file: lane hollow edited dev/brmsport-bin2-verdicts-manual.tsv
 # by hand (its Row 2), but dev/brmsport-bin2-all.sh rewrites that file
 # from -2t.R, so the consolidation's regeneration put the 0.80.0 rows
-# back and brmsfit-methods:469 stayed divergence (hollow). These are
+# back and brmsfit-methods:475 stayed divergence (hollow). These are
 # hollow's three rows exactly as its tree has them
 # (dev/hollow-findings.md, "Row 2" and the fix round).
 #
@@ -16,11 +16,11 @@ function(X, kind) {
   m <- function(k) paste0("brmsfit-methods:", k)
   # draws carry $data, so loo(fit6, newdata = fit6$data) is the elpd on
   # the fitted rows, which is brms's: the row holds and has no verdict
-  sel <- X$id == m(469) & X$pkg == S
+  sel <- X$id == m(475) & X$pkg == S
   stopifnot(sum(sel) == 1L)
   X <- X[!sel, , drop = FALSE]
-  cat("bin-2 2t verdicts removed (now hold):", m(469), S, "\n")
-  for (k in c(508, 544)) {
+  cat("bin-2 2t verdicts removed (now hold):", m(475), S, "\n")
+  for (k in c(514, 550)) {
     i <- which(X$id == m(k) & X$pkg == S)
     stopifnot(length(i) == 1L)
     X$reason[i] <- paste(

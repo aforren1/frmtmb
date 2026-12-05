@@ -1,12 +1,12 @@
 id	pkg	verdict	class	reason
-families:86	*	cannot transfer	brms-internal	reads brms:::family_names(), and the mixture it reads is built with nmix, which mixture() does not take (famlink ledger row 70)
-families:88	*	cannot transfer	brms-internal	reads brms:::family_names(), and the mixture it reads is built with nmix, which mixture() does not take (famlink ledger row 71)
-families:107	*	cannot transfer	brms-internal	xbeta() exists now (lane fams2); the row reads brms's family field $closed, which no frmtmb family carries
-families:108	*	cannot transfer	brms-internal	xbeta() exists now (lane fams2); the row reads brms's family field $ybounds, which no frmtmb family carries
-families:109	*	cannot transfer	brms-internal	xbeta() exists now (lane fams2); the row reads brms's family field $type as 'real', where frmtmb's type is 'continuous'
-families:117	*	cannot transfer	stan	xbeta() exists now (lane fams2); the row prints $prior, brms's Stan prior string, which no frmtmb family carries
-families:118	*	cannot transfer	stan	xbeta() exists now (lane fams2); the row prints $prior, brms's Stan prior string (families:117)
-families:122	*	cannot transfer	stan	xbeta() exists now (lane fams2); the row reads $include, the Stan file brms's family includes
+families:92	*	cannot transfer	brms-internal	reads brms:::family_names(), and the mixture it reads is built with nmix, which mixture() does not take (famlink ledger row 70)
+families:94	*	cannot transfer	brms-internal	reads brms:::family_names(), and the mixture it reads is built with nmix, which mixture() does not take (famlink ledger row 71)
+families:117	*	cannot transfer	brms-internal	xbeta() exists now (lane fams2); the row reads brms's family field $closed, which no frmtmb family carries
+families:118	*	cannot transfer	brms-internal	xbeta() exists now (lane fams2); the row reads brms's family field $ybounds, which no frmtmb family carries
+families:119	*	cannot transfer	brms-internal	xbeta() exists now (lane fams2); the row reads brms's family field $type as 'real', where frmtmb's type is 'continuous'
+families:131	*	cannot transfer	stan	xbeta() exists now (lane fams2); the row prints $prior, brms's Stan prior string, which no frmtmb family carries
+families:132	*	cannot transfer	stan	xbeta() exists now (lane fams2); the row prints $prior, brms's Stan prior string (families:131)
+families:136	*	cannot transfer	stan	xbeta() exists now (lane fams2); the row reads $include, the Stan file brms's family includes
 standata:310	frmtmb	cannot transfer	stan	reads brms's internal old_order attribute of Stan data, which exists because brms sorts rows for its autocorrelation code; frmtmb keeps the data order and has no such attribute. The setup ar(time, id) runs (brms's cov = FALSE form, ?frmtmb-autocor)
 standata:315	frmtmb	cannot transfer	stan	reads brms's internal old_order attribute of Stan data; frmtmb keeps the data order and has no such attribute. The setup ma(time, id) runs (?frmtmb-autocor)
 standata:316	frmtmb	cannot transfer	stan	reads brms's internal old_order attribute of Stan data; frmtmb keeps the data order and has no such attribute. The setup ma(time, id) runs (?frmtmb-autocor)
@@ -16,7 +16,7 @@ standata:709	frmtmb	cannot transfer	stan	Nby_1 is Stan data, which frmtmb does n
 standata:710	frmtmb	cannot transfer	stan	Jby_1 is Stan data, which frmtmb does not build; test-gr-by.R asserts the same pooled-level-to-by-level map on the fitted blocks (dev/grby-findings.md)
 standata:718	frmtmb	cannot transfer	stan	Stan data column names: brms renames poly(x, 3)1 to polyx31 to make a Stan identifier; frmtmb's brms-facing names already agree, variables() reads b_polyx31 (dev/brmsport-probe3.R)
 standata:928	frmtmb	divergence	policy	y ~ . expands against the data as brms's does (lane formula2); brms's data has x1 == x2, and frmtmb drops the aliased x2 as lm() does ('rank deficient; dropping column(s): x2'), where brms keeps a column that only its prior places
-standata:1133	frmtmb	divergence	policy	frm(drop_unused_levels = FALSE) is accepted now (lane formrobust); the unused level's all-zero column xc is dropped with frmtmb's rank-deficiency message, as lm() drops it, where brms keeps a column that only its prior places (as standata:928)
+standata:1242	frmtmb	divergence	policy	frm(drop_unused_levels = FALSE) is accepted now (lane formrobust); the unused level's all-zero column xc is dropped with frmtmb's rank-deficiency message, as lm() drops it, where brms keeps a column that only its prior places (as standata:928)
 priors:27	frmtmb	divergence	class	expect_is(bprior, 'brmsprior'): the object is a frmtmb_priorlist; brms's class name; frmtmb objects must NOT carry brms's class names (user decision, 2026-09-17, rule 2)
 priors:39	frmtmb	cannot transfer	stan	set_prior(check = FALSE) passes Stan code through, and frmtmb builds no Stan program (priorform ledger P9)
 priors:85	frmtmb	divergence	policy	default_prior() describes frm(), which is flat in every slot; the sampling route's flat rescor is a filed frmtmb.sample defect (priorform ledger P15, dev/priorform-findings.md section 6)
@@ -31,3 +31,16 @@ brmsterms:44	*	cannot transfer	brms-internal	brmsterms() is a brms internal; frm
 brmsterms:46	*	cannot transfer	brms-internal	brmsterms() is a brms internal; frm() refuses quantile = 1.5 in its own words, 'not in the range of the logit link' (dev/brmsport-probe3.R)
 brmsterms:89	frmtmb	cannot transfer	absent	brmsterms() is a brms internal, and frm() has no unused = ~ x: it is refused as an unavailable dpar (dev/brmsport-probe3.R)
 brmsfit-helpers:17	frmtmb	cannot transfer	brms-internal	compares brms:::inv_link() with itself on two link names; frmtmb has no inv_link()
+families:120	*	cannot transfer	brms-internal	ordbeta() exists now (brms 2.24.0's family); the row reads brms's family field $closed, which no frmtmb family carries (as families:117)
+families:121	*	cannot transfer	brms-internal	ordbeta() exists now; the row reads brms's family field $ybounds, which no frmtmb family carries (as families:118)
+families:122	*	cannot transfer	brms-internal	ordbeta() exists now; the row reads brms's family field $type as 'real', where frmtmb's type is 'continuous' (as families:119)
+families:137	*	cannot transfer	stan	ordbeta() exists now; the row reads $include, the Stan file brms's family includes (as families:136)
+data-helpers:41	frmtmb	cannot transfer	brms-internal	reads brms:::validate_newdata() of an empty brm() fit of an mrf smooth over a factor matrix (brms#1935); frmtmb's rule for that newdata is tested in test-mrf-newdata.R
+data-helpers:42	frmtmb	cannot transfer	brms-internal	reads brms:::validate_newdata() of an empty brm() fit (data-helpers:41)
+data-helpers:44	frmtmb	cannot transfer	stan	compares standata() of an empty brm() fit, brms's Stan data; frmtmb builds none (its predictions on this newdata: test-mrf-newdata.R)
+data-helpers:51	frmtmb	cannot transfer	stan	compares the Stan data Zs_1_1 of standata(newdata = ); frmtmb builds none (data-helpers:44)
+data-helpers:56	frmtmb	cannot transfer	stan	compares the Stan data Zs_1_1 of standata(newdata = ); frmtmb builds none (data-helpers:44)
+data-helpers:60	frmtmb	cannot transfer	stan	compares the Stan data Zs_1_1 of standata(newdata = ); frmtmb builds none (data-helpers:44)
+data-helpers:66	frmtmb	cannot transfer	stan	compares the Stan data Zs_1_1 of standata(newdata = ); frmtmb builds none (data-helpers:44)
+priors:167	frmtmb	divergence	class	nrow(prior): the object is a frmtmb_priorlist, not brms's data frame (priors:27); its rows pair coef and resp element-wise as brms 2.24.0 does: 2 rows, coef x1 x2, resp y1 y2 (dev/rel087-log/probe/setprior.R)
+priors:173	frmtmb	divergence	class	nrow(prior) of a frmtmb_priorlist (priors:167); a length-1 argument is recycled to 2 rows, as in brms 2.24.0

@@ -17,7 +17,7 @@ cox(
 \arguments{
 \item{link}{The link for the hazard ratio \code{mu}: \code{"log"} (the
 default), \code{"identity"}, \code{"softplus"} or \code{"squareplus"}, the set
-brms 2.23.0 allows. Quoted or not.}
+brms 2.24.0 allows. Quoted or not.}
 
 \item{df}{The number of M-spline basis functions in the baseline
 hazard (brms's \code{bhaz(df = 5)} default). With \code{knots}, it is
@@ -30,8 +30,19 @@ lower boundary knot.}
 
 \item{knots}{The internal knots of the basis. The default, \code{NULL},
 puts \code{df - degree - intercept} of them on equally spaced quantiles
-of the observed times, as brms and \code{splines2::mSpline()} do. Given,
-they must be distinct and lie strictly inside the boundary knots.}
+of the event times, as brms 2.24.0 does through
+\code{splines2::mSpline()}, and with splines2's arithmetic. A censored
+time is not used, because it says only that the event came before
+or after it. Where the quantiles repeat, which tied event times can
+make them do, or where one reaches a boundary knot (for example one
+given in \code{Boundary.knots}), the knots are spaced evenly between the
+boundary knots instead, with a warning, as in brms. Some tied times,
+such as 1.7, cannot be stored exactly in binary. There, splines2's
+arithmetic can give two quantiles that differ in the last stored
+digit. They are then distinct and are kept, as brms keeps them.
+Where no row is an exact event, the quantiles are of
+all the times, with a warning, as in brms. Given, the knots must be
+distinct and lie strictly inside the boundary knots.}
 
 \item{Boundary.knots}{The two boundary knots. The default, \code{NULL},
 is brms's: the range of the observed times widened by 1/50 of its
@@ -40,7 +51,7 @@ upper knot widened further to an interval-censoring upper bound or
 a \code{trunc(ub = )} bound past that. Given, they must cover every
 observed time and every such upper bound.}
 
-\item{bhaz}{Not an argument of brms 2.23.0's \code{cox()}. Given, it is
+\item{bhaz}{Not an argument of brms 2.24.0's \code{cox()}. Given, it is
 refused with the spellings to use instead.}
 }
 \value{
@@ -57,8 +68,9 @@ estimated as \code{sbhaz_raw}, their \code{Kbhaz - 1} free coordinates in the
 chart a \code{mo()} simplex uses (see "Monotonic effects" in
 \code{\link[frmtmb:frm]{frmtmb::frm()}}); \code{\link[=cox_baseline]{cox_baseline()}} returns the simplex itself. The
 default basis is brms's: \code{df = 5} cubic M-splines with an intercept,
-internal knots on response quantiles and boundary knots just outside
-the observed range.
+internal knots on quantiles of the event times (the rows that are
+not censored) and boundary knots just outside the range of all
+observed times.
 }
 \details{
 The hazard is \verb{h0(t) exp(eta)}, so a coefficient is a log hazard
@@ -105,7 +117,7 @@ are all the family needs from core.
 
 \section{brms's bhaz() addition term}{
 
-brms 2.23.0 sets the baseline basis on the response side:
+brms 2.24.0 sets the baseline basis on the response side:
 \code{time | cens(c) + bhaz(df = 6) ~ x} with \code{family = cox()}. This
 package takes that spelling as well. \code{bhaz(df =, degree =, intercept =, knots =, Boundary.knots =)} sets the argument of the
 same name of \code{cox()}, so these two models are the same model, with
@@ -145,7 +157,7 @@ that brms reads as an argument (\code{bhaz(d = 6)} for \code{df}, \verb{kn =} fo
 \code{knots}, \verb{deg =} for \code{degree}) is read the same way here.
 \code{warn.outside} is taken and has no effect, as in brms.
 
-brms 2.23.0's \code{cox()} has no \verb{bhaz =} argument (brms before 2.22.0
+brms 2.24.0's \code{cox()} has no \verb{bhaz =} argument (brms before 2.22.0
 took the basis that way). \code{cox(bhaz = )} stops and names the two
 spellings above.
 }

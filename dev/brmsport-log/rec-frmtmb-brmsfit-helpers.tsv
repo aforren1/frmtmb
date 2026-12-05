@@ -1,4 +1,4 @@
 assert	frmtmb	brmsfit-helpers:17	cannot transfer	FALSE	FALSE	NOT RUN: reaches brms's own namespace		FALSE
-setup	frmtmb	brmsfit-helpers:93		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-helpers:94	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-helpers:95	pass	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-helpers:109		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-helpers:110	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-helpers:111	unclassified	TRUE	FALSE			TRUE

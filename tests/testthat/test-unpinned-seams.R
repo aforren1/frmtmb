@@ -178,18 +178,15 @@ test_that("a reported dpar scale survives the rows na.action dropped", {
                tolerance = 1e-12)
 })
 
-test_that("a mixing weight's response-scale SE is the one-predictor rule", {
+test_that("a mixing weight's response-scale SE is the joint delta method", {
   skip_on_cran()
 
-  # DOCUMENTED LIMIT, pinned. The softmax response scale reports its
-  # standard error through the family's `deriv` hook, p (1 - p), times
-  # THIS predictor's own se_eta. At K = 2 that is exact: there is one
-  # theta predictor and nothing else the weight depends on. At K >= 3
-  # the softmax also moves with the other theta predictors
-  # (dp1/dtheta2 = -p1 p2) and those terms are dropped, so the reported
-  # standard error is WIDER than the joint delta method - conservative,
-  # never optimistic. ?mixture and ?predict.frmtmb_fit say so; this
-  # block is the measurement behind that sentence.
+  # The softmax response scale takes the delta method through EVERY
+  # theta predictor, dp1/dtheta1 = p1 (1 - p1) and dp1/dtheta2 = -p1 p2,
+  # with their joint covariance. Through the round of 2026-12-03 it took
+  # theta1's own predictor alone, 5.5% to 26.1% wider than this on the
+  # fit below; this block pinned that limit and now pins the fix. At
+  # K = 2 both rules are the same, and the last part checks that.
   set.seed(6)
   n <- 600
   x <- stats::rnorm(n)
@@ -218,25 +215,19 @@ test_that("a mixing weight's response-scale SE is the one-predictor rule", {
 
   rep_se <- as.numeric(frm_linpred(fit, type = "response", dpar = "theta1",
                                se.fit = TRUE)$se.fit)
-  # the one-predictor rule, by hand: it IS what is reported
+  # the joint delta method over BOTH theta predictors, by hand: it IS
+  # what is reported
   Gown <- p1 * (1 - p1) * X
-  Vown <- V[cn[1:2], cn[1:2], drop = FALSE]
-  one <- sqrt(pmax(rowSums((Gown %*% Vown) * Gown), 0))
-  expect_lt(max(abs(rep_se / one - 1)), 1e-10)
-
-  # the joint delta over BOTH theta predictors is smaller, everywhere
   G <- cbind(Gown, -p1 * p2 * X)
   Vt <- V[cn, cn, drop = FALSE]
   joint <- sqrt(pmax(rowSums((G %*% Vt) * G), 0))
-  expect_true(all(rep_se >= joint))
-  # measured 5.5% to 26.1% wide on this fit; the review measured
-  # 8.9% to 17.3% on its own. The pin is the DIRECTION and an order of
-  # magnitude, not a number that would move with the data.
-  expect_lt(max(rep_se / joint - 1), 0.6)
-  expect_gt(max(rep_se / joint - 1), 0.01)
+  expect_lt(max(abs(rep_se / joint - 1)), 1e-10)
+  # and it is not the one-predictor rule, which this fit tells apart
+  Vown <- V[cn[1:2], cn[1:2], drop = FALSE]
+  one <- sqrt(pmax(rowSums((Gown %*% Vown) * Gown), 0))
+  expect_gt(max(one / joint - 1), 0.01)
 
-  # and at K = 2 the same rule is exact, which is why this is a limit
-  # rather than a defect in the mechanism
+  # and at K = 2 the two rules are the same
   set.seed(9)
   d2 <- data.frame(x = stats::rnorm(400))
   p1b <- stats::plogis(0.8 + 0.5 * d2$x)

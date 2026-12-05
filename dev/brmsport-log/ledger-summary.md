@@ -6,46 +6,46 @@
 |---|---|---|---|---|
 | `tests.brm.R` | 23 | 23 | 0 | 0 |
 | `tests.brmsfit-helpers.R` | 3 | 2 | 0 | 1 |
-| `tests.brmsfit-methods.R` | 223 | 165 | 41 | 17 |
+| `tests.brmsfit-methods.R` | 224 | 166 | 41 | 17 |
 | `tests.brmsformula.R` | 16 | 16 | 0 | 0 |
 | `tests.brmsterms.R` | 5 | 0 | 0 | 5 |
-| `tests.data-helpers.R` | 6 | 2 | 1 | 3 |
+| `tests.data-helpers.R` | 13 | 2 | 1 | 10 |
 | `tests.emmeans.R` | 11 | 11 | 0 | 0 |
-| `tests.families.R` | 84 | 76 | 0 | 8 |
-| `tests.priors.R` | 36 | 28 | 2 | 6 |
+| `tests.families.R` | 98 | 86 | 0 | 12 |
+| `tests.priors.R` | 41 | 31 | 4 | 6 |
 | `tests.standata.R` | 87 | 77 | 2 | 8 |
-| **total** | **494** | **400** | **46** | **48** |
+| **total** | **521** | **414** | **48** | **59** |
 
 ### Outcome by class
 
 | outcome | class | assertions |
 |---|---|---|
-| pass | - | 370 |
+| pass | - | 384 |
 | pass | own-words | 29 |
 | pass | weak-pass | 1 |
-| divergence | class | 22 |
+| divergence | class | 24 |
 | divergence | ggplot | 5 |
 | divergence | hollow | 1 |
 | divergence | no-draws | 10 |
 | divergence | policy | 8 |
 | cannot transfer | absent | 1 |
-| cannot transfer | brms-internal | 15 |
+| cannot transfer | brms-internal | 20 |
 | cannot transfer | mcmc | 4 |
 | cannot transfer | no-draws | 4 |
-| cannot transfer | stan | 24 |
+| cannot transfer | stan | 30 |
 
-Bin 1 passes: 400 of 494 (81.0%).
-Against bins 1 and 2: 400 of 823 (48.6%); bin 2 was not ported.
+Bin 1 passes: 414 of 521 (79.5%).
+Against bins 1 and 2: 414 of 1084 (38.2%); bin 2 was not ported.
 Runs testthat alone would count as a pass and the harness does not, over both packages: 5 (1 vacuous, 4 reading a stale object); hollow passes marked by hand: 1.
 
 ### The frmtmb.sample half
 
 | file (tier) | assertions | cannot transfer | pass |
 |---|---|---|---|
-| `tests.brmsfit-methods.R (sample)` | 61 | 8 | 53 |
+| `tests.brmsfit-methods.R (sample)` | 62 | 8 | 54 |
 | `tests.brmsformula.R (both)` | 16 | 0 | 16 |
 | `tests.brmsterms.R (both)` | 4 | 4 | 0 |
-| `tests.families.R (both)` | 84 | 8 | 76 |
-| **total** | **165** | **20** | **145** |
+| `tests.families.R (both)` | 98 | 12 | 86 |
+| **total** | **180** | **24** | **156** |
 
-frmtmb.sample passes 145 of its 165 runs (87.9%): 53 of the 61 sample-tier and 92 of the 104 both-tier assertions.
+frmtmb.sample passes 156 of its 180 runs (86.7%): 54 of the 61 sample-tier and 102 of the 104 both-tier assertions.

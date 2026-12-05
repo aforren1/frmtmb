@@ -45,14 +45,13 @@ add("log_lik:267", "cannot transfer", "reference", paste(
   "side runs: against the closed form lchoose + lbeta at the block's",
   "seed it agrees to 1.7e-14 absolute (dev/remeasure-bin2-probe2.R,",
   "section 2). Installing extraDistr makes this row run"))
-add("log_lik:302", "divergence", "parameterization", paste(
-  "a known parameterization divergence (findings R6, fix round 2): the",
-  "reference brms:::dcom_poisson() takes mu = lambda^(1 / shape), while",
-  "frmtmb's compois mu is the mean (RTMB::dcompois2), so the two log",
-  "densities differ at the same numbers (max 94 log units at the",
-  "block's seed; at mu = 3, shape = 2 brms's mean is 2.737,",
-  "dev/remeasure-bin2-probe2.R section 6). The row's text reaches",
-  "brms:::, so the harness records it and does not run it"))
+add("log_lik:302", "cannot transfer", "reference", paste(
+  "the reference ll_com_pois is brms:::dcom_poisson(), in brms's own",
+  "namespace, which the harness does not run, so the assertion reads a",
+  "stale value. frmtmb's com_poisson is brms 2.24.0's mode",
+  "parameterization since the round of 2026-12-03, and the adapter's",
+  "value agrees with brms:::dcom_poisson() to 2.3e-13 relative on",
+  "this block's construction at seeds 1 to 200 (dev/compois-probe6.R)"))
 
 ## a feature frmtmb's family lacks --------------------------------------
 add("log_lik:392", "cannot transfer", "absent", paste(
@@ -74,14 +73,17 @@ d238_why <- paste(
   "helper reproduces; frmtmb's cumulative builds the categories from",
   "the threshold gaps and returns NaN with a warning, in categories on",
   "either side of the decreasing pair (at draw 5 of bin2-probe3.txt",
-  "categories 1 and 2 are NaN where brms's category 1 is 0.805). With",
+  "categories 1 and 2 are NaN where brms's category 1 is 0.805). Since",
+  "0.87.0 (each ordinal category formed on its own rows) frmtmb is NaN",
+  "only in the cells where brms's probability is negative: 3 of 15",
+  "mismatches in the ledger's message, where 0.86.0 had 5. With",
   "sorted thresholds every cell agrees, and sratio, cratio and acat",
   "agree everywhere, to 2.2e-16 or better (dev/remeasure-bin2-probe3.R,",
   "log dev/remeasure-out/probe/bin2-probe3.txt). A fit never reaches",
   "decreasing thresholds: frmtmb's threshold map orders them")
-add("distributions:238", "divergence", "domain", d238_why)
+add("distributions:291", "divergence", "domain", d238_why)
 split <- data.frame(
-  id = "distributions:238",
+  id = "distributions:291",
   part = c("cumulative-equivalent", "cumulative-dim", "sratio-equivalent",
            "sratio-dim", "cratio-equivalent", "cratio-dim",
            "acat-equivalent", "acat-dim"),
@@ -101,7 +103,7 @@ split <- data.frame(
                 "expect_equal(dim(d_cratio), c(ndraws, ncat))",
                 "expect_equivalent(d_acat, d_acat_ch)",
                 "expect_equal(dim(d_acat), c(ndraws, ncat))"))
-# fix 2b: brms's inv_link_<ordinal>() array maps (distributions:300),
+# fix 2b: brms's inv_link_<ordinal>() array maps (distributions:353),
 # one loop of 8 assertion lines, through brms_adapt_ilord(); the
 # review's dev/remeasure-rev3-g2.R (seed 300), rerun by the lane:
 # dev/remeasure-out/probe/g2-inv-link.txt
@@ -110,10 +112,10 @@ d300_why <- paste(
   "for cumulative a decreasing pair gives brms's inv_link_cumulative() a",
   "NEGATIVE probability, which frmtmb's cumulative returns as NaN: the",
   "identity holds in 16 of 32 iterations, the ordered-threshold domain",
-  "limit of distributions:238. A fit never reaches decreasing",
+  "limit of distributions:291. A fit never reaches decreasing",
   "thresholds")
 split <- rbind(split, data.frame(
-  id = "distributions:300",
+  id = "distributions:353",
   part = c("cumulative-equivalent", "cumulative-dim", "sratio-equivalent",
            "sratio-dim", "cratio-equivalent", "cratio-dim",
            "acat-equivalent", "acat-dim"),
@@ -132,7 +134,7 @@ split <- rbind(split, data.frame(
                 "expect_equal(dim(il_cratio), c(ndraws, nobsv, ncat))",
                 "expect_equivalent(il_acat, il_acat_ch)",
                 "expect_equal(dim(il_acat), c(ndraws, nobsv, ncat))")))
-add("distributions:300", "divergence", "domain", paste(
+add("distributions:353", "divergence", "domain", paste(
   "the statement is one loop of 8 assertions; recorded whole it does",
   "not hold, and dev/brmsport-bin2-split.tsv gives each line its",
   "verdict:", d300_why))
@@ -140,35 +142,52 @@ utils::write.table(split, "dev/brmsport-bin2-split.tsv", sep = "\t",
                    quote = FALSE, row.names = FALSE)
 
 ## G1 (fix round 2): brms's p and q functions, and two absent families --
-no_cdf <- c(6, 52, 64, 83, 125, 150, 164, 169, 174, 179, 185, 195, 200,
-            205, 210)
+no_cdf <- c(6, 53, 74, 93, 150, 175, 190, 197, 204, 211, 219, 231, 241,
+            250, 259)
 for (k in no_cdf) add(paste0("distributions:", k), "cannot transfer",
   "no-cdf", paste(
   "brms's p function of a family frmtmb has, and the frmtmb family has",
   "no CDF (no $cdf), so there is nothing to read: a gap.",
-  "inverse.gaussian, the one family here with a CDF, is shimmed and its",
-  "row holds (distributions:111)"))
-for (k in c(8, 68, 71)) add(paste0("distributions:", k), "cannot transfer",
+  "inverse.gaussian, the one family here with a CDF, is shimmed; its",
+  "brms 2.24.0 row is a round trip through qinv_gaussian()",
+  "(distributions:136, re-keyed from :111 at 0.87.0): no-quantile"))
+for (k in c(8, 78, 81)) add(paste0("distributions:", k), "cannot transfer",
   "no-quantile", paste(
   "decision: brms's q function; no frmtmb family object carries a",
   "quantile function, and SPEC.md:153-154 puts numeric d/p/q/r",
   "functions for post-processing outside frmtmb, in gamlss.dist or",
   "extraDistr"))
-for (k in c(92, 95, 97, 100, 102, 134, 137, 139, 141)) {
+# brms 2.24.0's new q functions (and the round trip of
+# distributions:136), and its r functions of the hurdle families
+for (k in c(58, 59, 62, 96, 100, 101, 136, 192, 199, 206, 213, 221,
+            234, 243, 252, 261)) {
+  add(paste0("distributions:", k), "cannot transfer", "no-quantile",
+      paste("brms 2.24.0's q function (new in that release); no",
+            "frmtmb family object carries a quantile function, and",
+            "SPEC.md:153-154 puts numeric d/p/q/r functions outside",
+            "frmtmb"))
+}
+for (k in c(236, 245, 254, 263)) {
+  add(paste0("distributions:", k), "cannot transfer", "absent",
+      paste("brms 2.24.0's r function of a hurdle family (new in",
+            "that release); SPEC.md:153-154 puts numeric d/p/q/r",
+            "functions outside frmtmb"))
+}
+for (k in c(115, 118, 120, 123, 125, 159, 162, 164, 166)) {
   add(paste0("distributions:", k), "cannot transfer", "absent", paste(
     "frechet and gen_extreme_value are not frmtmb families (lane famuni",
     "is adding them; the consolidation rerun may flip these rows)"))
 }
 
 ## the categorical block (fix round 2: tried with no new adapter code) --
-for (id in c("log_lik:495", "posterior_predict:344")) {
+for (id in c("log_lik:495", "posterior_predict:364")) {
   add(id, "cannot transfer", "not-ported", paste(
     "categorical: brms's prep holds one linear predictor per non-reference",
     "category (mu1, mu2), which the thin adapter does not map onto",
     "frmtmb's categorical family ('prep$dpars has no mu'); frmtmb has the",
     "family, so the row is transferable at a cost"))
 }
-for (id in c("log_lik:504", "posterior_predict:349")) {
+for (id in c("log_lik:504", "posterior_predict:369")) {
   add(id, "cannot transfer", "absent", paste(
     "multinomial: the block builds the family as brms spells it,",
     "multinomial(), which frmtmb refuses ('needs the number of",
@@ -176,10 +195,10 @@ for (id in c("log_lik:504", "posterior_predict:349")) {
     "rank 26)"))
 }
 for (id in c("log_lik:510", "log_lik:516", "log_lik:523", "log_lik:534",
-             "posterior_predict:355", "posterior_predict:360",
-             "posterior_predict:361", "posterior_predict:368",
-             "posterior_predict:369", "posterior_predict:380",
-             "posterior_predict:381")) {
+             "posterior_predict:375", "posterior_predict:380",
+             "posterior_predict:381", "posterior_predict:388",
+             "posterior_predict:389", "posterior_predict:400",
+             "posterior_predict:401")) {
   add(id, "cannot transfer", "absent", paste(
     "dirichlet, dirichlet_multinomial, dirichlet2 or logistic_normal is",
     "not a frmtmb family (lane famsimplex is adding dirichlet and",
@@ -209,11 +228,11 @@ V <- source("dev/rel071-bin2-moves.R")$value(V, "2p")
 # (pfrechet, dgen_extreme_value, pgen_extreme_value and
 # rgen_extreme_value).
 held <- c("log_lik:495", "log_lik:516", "log_lik:523", "log_lik:534",
-          "posterior_predict:344", "posterior_predict:360",
-          "posterior_predict:361", "posterior_predict:368",
-          "posterior_predict:369", "posterior_predict:380",
-          "posterior_predict:381", "distributions:95", "distributions:134",
-          "distributions:137", "distributions:141")
+          "posterior_predict:364", "posterior_predict:380",
+          "posterior_predict:381", "posterior_predict:388",
+          "posterior_predict:389", "posterior_predict:400",
+          "posterior_predict:401", "distributions:118", "distributions:159",
+          "distributions:162", "distributions:166")
 stopifnot(all(held %in% V$id))
 V <- V[!V$id %in% held, , drop = FALSE]
 bp_set <- function(V, id, verdict, class, reason) {
@@ -224,7 +243,7 @@ bp_set <- function(V, id, verdict, class, reason) {
   V$reason[i] <- reason
   V
 }
-for (id in c("log_lik:504", "posterior_predict:349")) {
+for (id in c("log_lik:504", "posterior_predict:369")) {
   V <- bp_set(V, id, "cannot transfer", "absent", paste(
     "multinomial: the block builds the family as brms spells it,",
     "multinomial(), which frmtmb 0.71.0 refuses ('needs the number of",
@@ -236,32 +255,32 @@ for (id in c("log_lik:504", "posterior_predict:349")) {
     "log_lik_multinomial() on this block's prep to 4.3e-14",
     "(multinomial(K = 3), dev/bin2port-probe1.R)"))
 }
-for (k in c(92, 102)) {
+for (k in c(115, 125)) {
   # "domain", as log_lik:349 (the GEV support): review finding 8
   V <- bp_set(V, paste0("distributions:", k), "divergence",
               "domain", paste(
     sprintf("brms's %s takes the Frechet scale and the row passes %s;",
-            if (k == 92) "dfrechet()" else "rfrechet()",
-            if (k == 92) "shape = 1" else "shape = 1:10"),
+            if (k == 115) "dfrechet()" else "rfrechet()",
+            if (k == 115) "shape = 1" else "shape = 1:10"),
     "frmtmb's frechet(), like brms's frechet family, takes the mean",
     "mu = scale * gamma(1 - 1 / nu), which is infinite at shape <= 1,",
     "so there is no frmtmb parameter for it. The shim refuses the call",
     "(brms_g1_frechet_dp()) rather than hand the density mu = Inf, on",
     "which brms's length-only assertion would hold over NaN values. At",
     "shape 3 the same shims agree with brms's pfrechet() to 1.1e-16",
-    "(distributions:95 and its value check)"))
+    "(distributions:118 and its value check)"))
 }
-for (k in c(97, 100, 139)) {
+for (k in c(120, 123, 164)) {
   V <- bp_set(V, paste0("distributions:", k), "cannot transfer",
               "no-quantile", paste(
     sprintf("decision: brms's %s; no frmtmb family object carries a",
-            if (k == 139) "qgen_extreme_value()" else "qfrechet()"),
+            if (k == 164) "qgen_extreme_value()" else "qfrechet()"),
     "quantile",
     "function, and SPEC.md:153-154 puts numeric d/p/q/r functions for",
     "post-processing outside frmtmb, in gamlss.dist or extraDistr (as",
-    "distributions:8, :68 and :71)"))
+    "distributions:8, :78 and :81)"))
 }
-# posterior_predict:420 (review finding 7, fix round 2) holds and has
+# posterior_predict:440 (review finding 7, fix round 2) holds and has
 # no manual verdict: the adapter returns brms's
 # posterior_predict_wiener() container, ndraws x 1
 # (dev/brmsport-bin2-adapters.R), and the row's nrow() then counts
@@ -276,7 +295,7 @@ for (k in c(97, 100, 139)) {
 # by policy, not a decision of "cannot transfer" (bin2_numeric_helper_reason
 # in dev/brmsport-bin2-adapters-spec.R, which also lists the unported
 # rows of the multivariate block)
-for (k in c(8, 68, 71, 97, 100, 139)) {
+for (k in c(8, 78, 81, 120, 123, 164)) {
   V <- bp_set(V, paste0("distributions:", k), "divergence", "policy",
               bin2_numeric_helper_reason)
 }
@@ -338,12 +357,12 @@ addv("log_lik:478", "divergence", "domain",
   "probability 0, which frmtmb returns as -Inf, the exact log, and",
   "brms's log_diff_exp() as NaN. With distinct thresholds the two",
   "agree to 6.0e-14 (dev/bin2port-probe2.R)"))
-for (id in c("distributions:123", "distributions:177", "log_lik:436")) {
+for (id in c("distributions:148", "distributions:209", "log_lik:436")) {
   addv(id, "cannot transfer", "reference",
        "Please install the 'extraDistr' package", paste(
     "the reference cannot run here: brms's",
     if (id == "log_lik:436") "log_lik_zero_inflated_beta_binomial()" else
-      if (id == "distributions:123") "dbeta_binomial()" else
+      if (id == "distributions:148") "dbeta_binomial()" else
         "dzero_inflated_beta_binomial()",
     "needs extraDistr, which is not installed ('Please install the",
     "'extraDistr' package'), as for log_lik:267"))
@@ -365,6 +384,10 @@ V <- mv073(V, "2p")
 mvsup <- source("dev/support-bin2-moves.R")$value
 W <- mvsup(W, "values")
 V <- mvsup(V, "2p")
+# the verdict moves of the 0.87.0 consolidation (brms 2.24.0)
+mv087 <- source("dev/rel087-bin2-moves.R")$value
+W <- mv087(W, "values")
+V <- mv087(V, "2p")
 stopifnot(!anyDuplicated(W$id), !any(grepl("\t", W$reason)),
           all(nzchar(W$msg_has)))
 utils::write.table(W, "dev/brmsport-bin2-valuechecks-manual.tsv", sep = "\t",

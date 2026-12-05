@@ -269,11 +269,20 @@ fam_dirichlet_impl <- function(cats, ref, link_phi = "log") {
       E <- simplex_eta_list(dpars, sx)
       lden <- simplex_log_denominator(E)
       phi <- dpars[["phi"]]
+      lphi <- log(phi)
       ll <- lgamma(phi)
       for (k in seq_len(K)) {
         lp <- if (is.null(E[[k]])) -lden else E[[k]] - lden
+        # lgamma(a) as lgamma(1 + a) - log(a), with log(a) taken from the
+        # log probability: a category whose softmax underflows has a = 0,
+        # and lgamma(0) = Inf made the density -Inf from a predictor gap
+        # of about 745 (dev/ordinal-r87-softmax.R). a itself is phi times
+        # the probability, as before: exp(log(phi) + lp) carries the ulp
+        # of log(phi) into a, 1.2e-9 relative at phi = e^12 (the review's
+        # dev/reviews/ordinal-rv-dm.R)
+        la <- lphi + lp
         a <- phi * exp(lp)
-        ll <- ll - lgamma(a) + (a - 1) * ly[, k]
+        ll <- ll - (lgamma(1 + a) - la) + (a - 1) * ly[, k]
       }
       ll
     },

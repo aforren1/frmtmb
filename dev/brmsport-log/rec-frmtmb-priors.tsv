@@ -65,3 +65,10 @@ assert	frmtmb	priors:157	cannot transfer	FALSE	TRUE	STALE: reads 'v', whose last
 assert	frmtmb	priors:158	cannot transfer	FALSE	TRUE	STALE: reads 'v', whose last assignment failed: object 'prior1' not found		FALSE
 assert	frmtmb	priors:159	cannot transfer	FALSE	TRUE	STALE: reads 'v', whose last assignment failed: object 'prior1' not found		FALSE
 assert	frmtmb	priors:160	cannot transfer	FALSE	TRUE	STALE: reads 'v', whose last assignment failed: object 'prior1' not found		FALSE
+setup	frmtmb	priors:165		TRUE	FALSE			TRUE
+assert	frmtmb	priors:167	divergence	FALSE	FALSE	Expected `nrow(prior)` to equal 2. Differences: `actual` is NULL `expected` is a double vector (2) 		FALSE
+assert	frmtmb	priors:168	pass	TRUE	FALSE			TRUE
+assert	frmtmb	priors:169	pass	TRUE	FALSE			TRUE
+setup	frmtmb	priors:172		TRUE	FALSE			TRUE
+assert	frmtmb	priors:173	divergence	FALSE	FALSE	Expected `nrow(prior)` to equal 2. Differences: `actual` is NULL `expected` is a double vector (2) 		FALSE
+assert	frmtmb	priors:176	divergence	TRUE	FALSE		Arguments of set_prior() must have length 1 or the same length; got prior = 1, class = 1, coef = 2, group = 1, resp = 3, dpar = 1, nlpar = 1, lb = 1, ub = 1	TRUE

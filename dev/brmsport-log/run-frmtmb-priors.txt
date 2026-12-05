@@ -1,4 +1,8 @@
+libPaths: C:/Users/adf44/source/r/rellib-r26 C:/Users/adf44/source/r/uplib-r87 C:/Users/adf44/AppData/Local/R/win-library/4.6 C:/Program Files/R/R-4.6.1/library 
+pkg: brms 2.24.0 C:/Users/adf44/source/r/uplib-r87 
+pkg: frmtmb 0.87.0 C:/Users/adf44/source/r/rellib-r26 
+brms suite: 2.24.0 dev/brms-suite/brms-2.24.0/brms 
 Warning message:
 package 'testthat' was built under R version 4.6.2 
 extensions loaded: frmtmb.coupling frmtmb.eam frmtmb.latent frmtmb.learn frmtmb.ode frmtmb.sample frmtmb.spatial frmtmb.survival 
-RESULT frmtmb test-brms-suite-priors.R pass=36 fail=0 err=0 skip=0 blocks=12
+RESULT frmtmb test-brms-suite-priors.R pass=41 fail=0 err=0 skip=0 blocks=13

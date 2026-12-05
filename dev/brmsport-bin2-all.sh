@@ -7,7 +7,8 @@
 #
 #   FRMTMB_PORT_LIB=<lib> sh dev/brmsport-bin2-all.sh
 #
-# FRMTMB_PORT_LIB defaults to rellib-r17 (dev/brmsport-bin2-run.R). The
+# FRMTMB_PORT_LIB is one library or several separated by ";", its
+# default in dev/brmsport-suite.R, which also names the brms release. The
 # ledger stops on a stale or missing verdict, so a run on another build
 # names every row that moved.
 set -e

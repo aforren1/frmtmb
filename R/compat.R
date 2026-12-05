@@ -836,11 +836,13 @@ compat_features_build <- function(extra = NULL) {
             "weibull", "exponential", "inverse.gaussian", "beta",
             "tweedie", "poisson", "negbinomial", "negbinomial2", "nbinom1",
             "geometric",
+            "com_poisson",
             "compois", "binomial", "bernoulli", "beta_binomial",
             "zero_inflated_beta_binomial",
             "multinomial", "dirichlet_multinomial", "zero_inflated_poisson",
             "zero_inflated_negbinomial", "zero_inflated_binomial",
             "zero_inflated_beta", "zero_one_inflated_beta", "xbeta",
+            "ordbeta",
             "hurdle_poisson", "hurdle_negbinomial", "hurdle_gamma",
             "hurdle_lognormal", "cumulative", "hurdle_cumulative",
             "sratio", "cratio", "acat", "categorical", "von_mises",
@@ -909,7 +911,7 @@ frmtmb_compat_special_keys <- c(mi_pred = "mi", gp_pred = "gp",
 # own; these share one pair of rows each, written in a loop, because a
 # group rule would tie with group:cdf at the same precedence.
 compat_cdf_discrete <- c("binomial", "beta_binomial", "negbinomial",
-                         "negbinomial2", "geometric", "compois",
+                         "negbinomial2", "geometric", "com_poisson",
                          "zero_inflated_poisson",
                          "zero_inflated_negbinomial",
                          "zero_inflated_binomial",
@@ -962,6 +964,7 @@ frmtmb_compat_groups_lst <- list(
                    "cs_pred()"),
   discrete = c("poisson", "negbinomial", "negbinomial2", "nbinom1",
                "geometric",
+               "com_poisson",
                "compois", "binomial", "bernoulli", "beta_binomial",
                "zero_inflated_beta_binomial",
                "zero_inflated_poisson", "zero_inflated_negbinomial",
@@ -972,6 +975,7 @@ frmtmb_compat_groups_lst <- list(
   point_mass = c("zero_inflated_poisson", "zero_inflated_negbinomial",
                  "zero_inflated_binomial", "zero_inflated_beta_binomial",
                  "zero_inflated_beta", "xbeta",
+                 "ordbeta",
                  "zero_one_inflated_beta", "hurdle_poisson",
                  "hurdle_negbinomial", "hurdle_gamma", "hurdle_lognormal",
                  "hurdle_cumulative"),
@@ -1335,19 +1339,19 @@ compat_hand_rules_tbl <- function() {
   r("cens()", "group:cdf_continuous", "works",
     "Supported through the whole surface; one-step-ahead residuals cover the uncensored rows only, see the residuals_osa rule.")
   r("cens()", "poisson", "works",
-    "brms 2.23.0's reading of the bound: right censoring at k is P(Y > k), poisson_lccdf(k), left censoring P(Y <= k), and an interval P(k < Y <= k2). Verified against brms's log density for all four codes and composed with trunc(lb = ); a censored row under both bounds is frmtmb's composition, not brms's (the cens() x trunc() row). A right-censored row is scored with the log survivor itself, the lower incomplete gamma, exact to the doubles' floor, where log(1 - F) was -Inf from P = 1e-16. A non-integer censoring bound is refused, and residuals(type = \"osa\") reads the uncensored rows inside the window the censoring points leave (the residuals_osa x cens() row).")
+    "brms 2.24.0's reading of the bound: right censoring at k is P(Y > k), poisson_lccdf(k), left censoring P(Y <= k), and an interval P(k < Y <= k2). Verified against brms's log density for all four codes and composed with trunc(lb = ); a censored row under both bounds is frmtmb's composition, not brms's (the cens() x trunc() row). A right-censored row is scored with the log survivor itself, the lower incomplete gamma, exact to the doubles' floor, where log(1 - F) was -Inf from P = 1e-16. A non-integer censoring bound is refused, and residuals(type = \"osa\") reads the uncensored rows inside the window the censoring points leave (the residuals_osa x cens() row).")
   # the discrete families with a CDF beside poisson and discrete_weibull
   for (f in compat_cdf_discrete) {
     stan <- switch(f, negbinomial = , negbinomial2 = ,
                    geometric = "neg_binomial_2",
                    zero_inflated_negbinomial =
                      "zero_inflated_neg_binomial",
-                   hurdle_negbinomial = "hurdle_neg_binomial",
-                   compois = "com_poisson", f)
+                   hurdle_negbinomial = "hurdle_neg_binomial", f)
     r("cens()", f, "works", paste0(
-      "brms 2.23.0's reading of the bound, as for poisson: right censoring at k is P(Y > k), ", stan, "_lccdf(k), left censoring P(Y <= k), and an interval P(k < Y <= k2). ",
-      if (f == "compois") {
-        "The survivor is the complement of the summed CDF, as brms's com_poisson_lccdf() is, until that is below about 1e-3, and the upper sum itself beyond, where the complement is -Inf in brms. The CDF is that of frmtmb's compois(), which takes the MEAN where brms's com_poisson() takes the rate. "
+      "brms 2.24.0's",
+      " reading of the bound, as for poisson: right censoring at k is P(Y > k), ", stan, "_lccdf(k), left censoring P(Y <= k), and an interval P(k < Y <= k2). ",
+      if (f == "com_poisson") {
+        "Each tail is the sum of its own masses where it is the small one (the CDF below the median, the survivor above it, with a window of terms and a geometric bound), and the complement of that sum where it is the large one, as brms 2.24.0 sums the smaller tail. The CDF is that of brms 2.24.0's com_poisson(), in its mode parameterization. "
       } else {
         "The log survivor is computed directly, so a right-censored row deep in the upper tail keeps its digits. "
       },
@@ -1357,21 +1361,29 @@ compat_hand_rules_tbl <- function() {
     r("trunc()", f, "conditional", paste0(
       "As for poisson: trunc(lb = k) is P(Y >= k), brms's ", stan, "_lccdf(lb - 1), and lb <= 0 is no truncation. ",
       if (tmean) {
-        "fitted() reports the truncated mean with the same inclusive lower bound; brms's posterior_epred_trunc_*() sums from lb + 1, which disagrees with its own likelihood."
+        "fitted() reports the truncated mean with the same inclusive lower bound; as brms 2.24.0's posterior_epred_trunc_*() does (brms#1923; 2.23.0 summed from lb + 1). brms caps a finite ub above 3 * max(mu) at that value for poisson, negbinomial and geometric, and frmtmb does not."
       } else {
-        "fitted() and residuals(type = \"response\") refuse a truncated response, as brms 2.23.0 does: it has no truncated mean for this family. The likelihood and simulate() work."
+        "fitted() and residuals(type = \"response\") refuse a truncated response, as brms 2.24.0 does: it has no truncated mean for this family. The likelihood and simulate() work."
       }))
   }
   # brms refuses these, and frmtmb with it
   for (f in c("bernoulli", "xbeta", "zero_one_inflated_beta")) {
     for (at in c("cens()", "trunc()")) {
       r(at, f, "refused", paste0(
-        "Refused, as brms 2.23.0 refuses it: \"Argument '",
+        "Refused, as brms 2.24.0 refuses it: \"Argument '",
         sub("[(][)]$", "", at), "' is not supported for family '", f,
         "'\". ", if (f == "bernoulli") {
           "Its CDF is read by residuals(type = \"osa\") alone."
         } else "The family has no CDF."))
     }
+  }
+  for (at in c("cens()", "trunc()")) {
+    r(at, "ordbeta", "refused", paste0(
+      "Refused, as brms 2.24.0 refuses it: \"Argument '",
+      sub("[(][)]$", "", at), "' is not supported for family ",
+      "'ordbeta(logit)'\". The family's CDF is read only for cens() ",
+      "on a mixture() with an ordbeta() component, which brms 2.24.0 ",
+      "accepts and cannot compile; trunc() on a mixture() is refused."))
   }
   # nbinom1() has a CDF, which residuals(type = "osa") reads, and takes
   # weights() alone
@@ -1379,36 +1391,43 @@ compat_hand_rules_tbl <- function() {
     "Refused by the family's list of addition terms, which holds weights() alone. brms has no nbinom1 family. Its CDF is read by residuals(type = \"osa\") alone.")
   r("trunc()", "nbinom1", "refused",
     "Refused by the family's list of addition terms, which holds weights() alone. brms has no nbinom1 family. Its CDF is read by residuals(type = \"osa\") alone.")
+  # compois(), glmmTMB's mean-parameterized COM-Poisson: brms's
+  # com_poisson is the mode form, another family, so these rows have no
+  # brms reference
+  r("cens()", "compois", "works",
+    "Works, no brms reference: brms's com_poisson is the mode form, a different family (the com_poisson rows). The bounds are read as for com_poisson: right censoring at k is P(Y > k), left censoring P(Y <= k), and an interval P(k < Y <= k2), from the same summed CDF and upper-tail survivor in the mean parameterization. A non-integer censoring bound is refused.")
+  r("trunc()", "compois", "conditional",
+    "Works, no brms reference: brms's com_poisson is the mode form, a different family. trunc(lb = k) is P(Y >= k), and lb <= 0 is no truncation, as for com_poisson. fitted() and residuals(type = \"response\") refuse a truncated response: the family has no truncated mean. The likelihood and simulate() work.")
   # continuous families with a CDF and no truncated mean: brms has none
   for (f in c("skew_normal", "exgaussian", "shifted_lognormal",
               "asym_laplace", "von_mises", "beta", "zero_inflated_beta",
               "hurdle_gamma", "hurdle_lognormal",
               "quantile_elf")) {
     r("trunc()", f, "conditional",
-      "The likelihood and simulate() work; fitted() and residuals(type = \"response\") refuse a truncated response, as brms 2.23.0 does: it has no truncated mean for this family.")
+      "The likelihood and simulate() work; fitted() and residuals(type = \"response\") refuse a truncated response, as brms 2.24.0 does: it has no truncated mean for this family.")
   }
   r("cens()", "inverse.gaussian", "works",
-    "Left and interval censoring are brms's likelihood exactly. A RIGHT-censored row is not: brms 2.23.0's inv_gaussian_lccdf() adds the second term of the survivor where it should subtract it, log(Phi(-a) + exp(2 shape / mu) Phi(-b)) for log(Phi(-a) - exp(2 shape / mu) Phi(-b)), so at y = 2, mu = 2, shape = 4 it gives -0.466 where the survivor is -0.988. frmtmb's is the survivor, formed in logs, so a right-censored fit differs from brms's.")
+    "All four censoring codes are brms 2.24.0's likelihood. Through brms 2.23.0 its inv_gaussian_lccdf() added the second term of the survivor where it should subtract it (-0.466 for -0.988 at y = 2, mu = 2, shape = 4); brms 2.24.0 takes log1m_exp() of its lcdf, which is right. frmtmb forms the survivor in logs, so it also keeps its digits far in the upper tail.")
   r("trunc()", "inverse.gaussian", "works",
-    "Supported through the whole surface, as for the other families with a CDF. brms 2.23.0 scores a window with a lower bound and no upper one through its inv_gaussian_lccdf(), whose second term has the wrong sign (see the cens() row), so such a fit differs from brms's; a window with both bounds reads the cdf and agrees.")
+    "Supported through the whole surface, as for the other families with a CDF, and brms 2.24.0's normalizer, with a lower bound alone too (see the cens() row).")
   r("cens()", "von_mises", "works",
     "Stan's and brms's convention: F(y) = P(-pi <= Y <= y) on the response's own interval, wherever the mean direction is, so a left-censored row at y is the mass from -pi to y and a right-censored one the mass from y to pi.")
   r("trunc()", "poisson", "works",
     "brms 2.23.0's likelihood: trunc(lb = k) is P(Y >= k), poisson_lccdf(k - 1), and trunc(lb, ub) is log_diff_exp(poisson_lcdf(ub), poisson_lcdf(lb - 1)). trunc(lb = 0), or any lb <= 0, is no truncation and is accepted; a bound must be a whole number.")
   r("cens()", "discrete_weibull", "works",
-    "brms 2.23.0's reading of the bound, as for poisson: right censoring at k is P(Y > k) = mu^((k + 1)^shape), discrete_weibull_lccdf(k), scored on the log scale. A non-integer censoring bound is refused.")
+    "brms 2.24.0's reading of the bound, as for poisson: right censoring at k is P(Y > k) = mu^((k + 1)^shape), discrete_weibull_lccdf(k), scored on the log scale. A non-integer censoring bound is refused.")
   r("trunc()", "discrete_weibull", "works",
     "As for poisson: trunc(lb = k) is P(Y >= k), brms's discrete_weibull_lccdf(lb - 1), and lb <= 0 is no truncation.")
   r("cens()", "trunc()", "works",
-    "The response is truncated FIRST and censored inside the window: a right-censored row contributes P(y < Y <= ub) / Z and a left-censored one P(lb <= Y <= y) / Z, with Z the window mass, each formed on the log scale from the tail that keeps its digits. On a discrete response the lower edge is lb - 1, as brms reads it. brms 2.23.0 composes the two differently, and wrongly: it divides P(Y > y) or P(Y <= y), the event over the whole line, by Z, so a fit with a right-censored row under an upper bound or a left-censored row under a lower bound differs from brms's (6.16 and 14.85 log-likelihood units on a poisson and a negative binomial in trunc(lb = 2, ub = 9)). Verified against a hand-rolled likelihood for gaussian and for the discrete composed form, and it is the likelihood simulate(censored = TRUE) draws from. Through v0.25 only the normalizer was windowed, which censored the UNtruncated variable and biased the residual sd upward.")
+    "The response is truncated FIRST and censored inside the window: a right-censored row contributes P(y < Y <= ub) / Z and a left-censored one P(lb <= Y <= y) / Z, with Z the window mass, each formed on the log scale from the tail that keeps its digits. On a discrete response the lower edge is lb - 1, as brms reads it. brms 2.24.0 composes the two differently, and wrongly: it divides P(Y > y) or P(Y <= y), the event over the whole line, by Z, so a fit with a right-censored row under an upper bound or a left-censored row under a lower bound differs from brms's (6.16 and 14.85 log-likelihood units on a poisson and a negative binomial in trunc(lb = 2, ub = 9)). Verified against a hand-rolled likelihood for gaussian and for the discrete composed form, and it is the likelihood simulate(censored = TRUE) draws from. Through v0.25 only the normalizer was windowed, which censored the UNtruncated variable and biased the residual sd upward.")
   r("cens()", "weights()", "works",
     "Verified: the case weight multiplies the censored contribution.")
   r("trunc()", "weights()", "works", "")
   r("cens()", "se()", "untested", "")
   r("cens()", "mixture", "works",
-    "When every component has a CDF: a censored row is the mixture of the components' tails, as brms 2.23.0 writes it. Equal to its log_prob at the optimum. A group-level mixture(groups = ) refuses it.")
+    "When every component has a CDF: a censored row is the mixture of the components' tails, as brms 2.24.0 writes it. Equal to its log_prob at the optimum. A group-level mixture(groups = ) refuses it.")
   r("trunc()", "mixture", "refused",
-    "Refused: brms 2.23.0 truncates each component and then mixes them, and frmtmb's density has no per-component window, so a CDF of the mixture would be another model.")
+    "Refused: brms 2.24.0 truncates each component and then mixes them, and frmtmb's density has no per-component window, so a CDF of the mixture would be another model.")
   r("cens()", "group:simplex", "refused",
     "Refused: a row of proportions has no scalar CDF, and brms takes only weights(), subset() and index() on these families.")
   r("trunc()", "group:simplex", "refused",
@@ -1428,19 +1447,19 @@ compat_hand_rules_tbl <- function() {
   r("se()", "group:gaussian_like", "works",
     "Supported. se(x, sigma = TRUE) keeps the estimated residual SD alongside the known one.")
   r("se()", "skew_normal", "works",
-    "The known standard deviation is sigma, and se(x, sigma = TRUE) adds the two in quadrature, as brms 2.23.0 writes it. Equal to its log_prob at the optimum.")
+    "The known standard deviation is sigma, and se(x, sigma = TRUE) adds the two in quadrature, as brms 2.24.0 writes it. Equal to its log_prob at the optimum.")
 
   ## mi() ----------------------------------------------------------------
   r("mi()", "kind:family", "refused",
-    "Refused, as brms 2.23.0 refuses it: \"Argument 'mi' is not supported for family\". A discrete or inflated family has no continuous density for a missing value.")
+    "Refused, as brms 2.24.0 refuses it: \"Argument 'mi' is not supported for family\". A discrete or inflated family has no continuous density for a missing value.")
   r("mi()", "group:mi_families", "works",
     "A missing value no density reads leaves frm()'s objective: it integrates to 1, so the fit is the complete-case one, exactly, and brms 2.23.0's log_prob minus the density at Ymi equals that logLik at any Ymi. A value a density reads (a predictor's mi(), mi(sd)) stays latent, under a Laplace approximation on the chart that holds it in the family's support; its joint density equals brms's log_prob to about 1e-12, and the approximation's error per value is in NEWS. frm_sample() holds every value.")
   r("mi()", "asym_laplace", "conditional",
-    "frm() fits the rows no density reads. A value another density reads is refused: its log density is piecewise linear, so there is no curvature at the mode for the Laplace approximation to read. brms 2.23.0 samples that model, and so does frmtmb.sample::frm_sample().")
+    "frm() fits the rows no density reads. A value another density reads is refused: its log density is piecewise linear, so there is no curvature at the mode for the Laplace approximation to read. brms 2.24.0 samples that model, and so does frmtmb.sample::frm_sample().")
   r("mi()", "cens()", "conditional",
-    "Refused when a value is latent: a missing value's own censoring code has no meaning, and brms 2.23.0's program for this pair takes the density at the data, where a missing value is the placeholder Inf, and never reads the latent one. With nothing missing the term has nothing to conflict with, and both packages fit it.")
+    "Refused when a value is latent: a missing value's own censoring code has no meaning, and brms 2.24.0's program for this pair takes the density at the data, where a missing value is the placeholder Inf, and never reads the latent one. With nothing missing the term has nothing to conflict with, and both packages fit it.")
   r("mi()", "trunc()", "conditional",
-    "Refused when a value is latent: a missing value would need a chart inside the truncation window of its row, which is not built. brms 2.23.0 fits this pair with Ymi bounded by the window. With nothing missing both packages fit it.")
+    "Refused when a value is latent: a missing value would need a chart inside the truncation window of its row, which is not built. brms 2.24.0 fits this pair with Ymi bounded by the window. With nothing missing both packages fit it.")
   r("mi()", "se()", "works",
     "The density reads the latent value with the known standard deviation. Equal to brms 2.23.0's log_prob at the optimum.")
   r("mi()", "rescor", "refused",
@@ -1544,7 +1563,7 @@ compat_hand_rules_tbl <- function() {
   r("disc", "mixture", "works",
     "Each component of an ordinal mixture has its own disc<k>, held at 1 unless the formula models it (disc1 ~ 0 + z), as brms has it. The log density equals brms 2.23.0's compiled program (dev/ordmix-lpcheck.R).")
   r("equidistant", "mixture", "conditional",
-    "Under order = \"none\" each component has its own first threshold and delta (delta_mu1, ...). brms 2.23.0's program for it does not compile (it declares one delta and reads delta_mu<k>), and frmtmb fits the model brms's transformed parameters describe. Under order = \"mu\" it is refused, as brms refuses it: \"Cannot use equidistant and fixed thresholds at the same time\".")
+    "Under order = \"none\" each component has its own first threshold and delta (delta_mu1, ...). brms 2.24.0's program for it does not compile (it declares one delta and reads delta_mu<k>), and frmtmb fits the model brms's transformed parameters describe. Under order = \"mu\" it is refused, as brms refuses it: \"Cannot use equidistant and fixed thresholds at the same time\".")
   r("sum_to_zero", "mixture", "works",
     "Under order = \"none\" each component's thresholds sum to zero; under order = \"mu\" a sum-to-zero component centers the shared vector, as brms's Intercept_mu<k>_stz does. The log density equals brms 2.23.0's compiled program (dev/ordmix-lpcheck.R).")
   r("disc", "prior", "works",
@@ -1556,7 +1575,7 @@ compat_hand_rules_tbl <- function() {
 
   ## rate() --------------------------------------------------------------
   r("rate()", "kind:family", "refused",
-    "Refused by name: rate() is an exposure for a count, and brms 2.23.0 takes it for poisson, negbinomial, negbinomial2 and geometric only.")
+    "Refused by name: rate() is an exposure for a count, and brms 2.24.0 takes it for poisson, negbinomial, negbinomial2 and geometric only.")
   r("rate()", "poisson", "works",
     "rate(d) multiplies the mean by d: brms's poisson_log_lpmf(y | eta + log(d)) under the log link and poisson_lpmf(y | mu .* d) under any other. With the log link it is the offset(log(d)) model. fitted() and predict() report the mean times d, frm_linpred() and fitted(dpar = \"mu\") report mu without it, and newdata must hold d. Verified against brms's compiled program at a shared parameter point.")
   r("rate()", "negbinomial", "works",
@@ -1566,9 +1585,9 @@ compat_hand_rules_tbl <- function() {
   r("rate()", "geometric", "works",
     "As brms: the geometric is the negative binomial at shape 1, and rate(d) multiplies both the mean and that shape by d, so the fitted density is a negative binomial of size d. Verified against brms's compiled program at a shared parameter point.")
   r("rate()", "cens()", "works",
-    "A censored row is scored at the rated mean, as brms 2.23.0 scores it: the CDF reads mu * d, and the negative binomial's shape times d. Verified against brms's compiled program at a shared parameter point for poisson (log and sqrt links), negbinomial and geometric with left and right censoring.")
+    "A censored row is scored at the rated mean, as brms 2.24.0 scores it: the CDF reads mu * d, and the negative binomial's shape times d. Verified against brms's compiled program at a shared parameter point for poisson (log and sqrt links), negbinomial and geometric with left and right censoring.")
   r("rate()", "trunc()", "works",
-    "The truncation window is read at the rated mean, as brms 2.23.0 reads it. Verified against brms's compiled program at a shared parameter point for poisson and negbinomial with trunc(lb = 0, ub = ) and for poisson with trunc(lb = 1).")
+    "The truncation window is read at the rated mean, as brms 2.24.0 reads it. Verified against brms's compiled program at a shared parameter point for poisson and negbinomial with trunc(lb = 0, ub = ) and for poisson with trunc(lb = 1).")
 
   ## subset() and index() ------------------------------------------------
   r("subset()", "kind:family", "works",
@@ -1665,7 +1684,7 @@ compat_hand_rules_tbl <- function() {
   r("mvbf", "group:ordinal", "works",
     "Each ordinal response has its own thresholds, stored under a name that carries the response (o_tau_raw) and reported as brms names them, b_o_Intercept[k]; set_prior(class = \"Intercept\", resp = \"o\") addresses them. |ID| correlates an ordinal response's group effects with another response's. Verified: with no shared random effect the log-likelihood is the sum of the univariate fits' (an identity: residual 0 at a shared parameter point), and with a shared |ID| effect it agrees with a hand-written RTMB objective at a shared point and at the ML optimum (dev/mv-validate-ordinal.R). fitted() stacks the category probabilities as P(Y = k) layers, as brms does; predict() answers one ordinal response at a time.")
   r("mvbf", "group:simplex", "works",
-    "A dirichlet(), dirichlet2 or logistic_normal() response sits in a multivariate model. A logistic_normal() response's correlations are a block of that response, reported as lncor_<resp>__b__c and set with set_prior(class = \"lncor\", resp = ); brms 2.23.0 generates Stan code for that model that does not compile (its generated quantities read Llncor without the suffix), and its model block, repaired there, agrees at frmtmb's estimates (test-refcat-brms.R). Without a shared effect the log-likelihood is the sum of the univariate fits' (test-simplex-mvbf.R).")
+    "A dirichlet(), dirichlet2 or logistic_normal() response sits in a multivariate model. A logistic_normal() response's correlations are a block of that response, reported as lncor_<resp>__b__c and set with set_prior(class = \"lncor\", resp = ); brms 2.24.0 generates Stan code for that model that does not compile (its generated quantities read Llncor without the suffix), and its model block, repaired there, agrees at frmtmb's estimates (test-refcat-brms.R). Without a shared effect the log-likelihood is the sum of the univariate fits' (test-simplex-mvbf.R).")
   r("mvbf", "kind:aterm", "works",
     "Addition terms are per response; an option term (frmtmb_register_aterm(option =)) sets the family of its own response only.")
   r("mvbf", "|ID|", "works",
@@ -1728,7 +1747,9 @@ compat_hand_rules_tbl <- function() {
   r("nl", "nbinom1", "works",
     "Works, no brms reference: brms has no nbinom1 family. The body's maximum equals the linear predictor's (test-nl-family.R).")
   r("nl", "geometric", "works", nl_same)
-  r("nl", "compois", "works", nl_same)
+  r("nl", "com_poisson", "works", nl_same)
+  r("nl", "compois", "works",
+    "Works, no brms reference: brms's com_poisson is the mode form, a different family. The body's maximum equals the linear predictor's (test-nl-family.R).")
   r("nl", "binomial", "works", nl_same)
   r("nl", "bernoulli", "works", nl_same)
   r("nl", "beta_binomial", "works", nl_same)
@@ -1739,13 +1760,14 @@ compat_hand_rules_tbl <- function() {
   r("nl", "zero_inflated_beta", "works", nl_same)
   r("nl", "zero_one_inflated_beta", "works", nl_same)
   r("nl", "xbeta", "works", nl_same)
+  r("nl", "ordbeta", "works", nl_same)
   r("nl", "hurdle_poisson", "works", nl_same)
   r("nl", "hurdle_negbinomial", "works", nl_same)
   r("nl", "hurdle_gamma", "works", nl_same)
   r("nl", "hurdle_lognormal", "works", nl_same)
   r("nl", "cumulative", "works", nl_ord)
   r("nl", "hurdle_cumulative", "works",
-    "As for cumulative(): the body is the latent predictor, and a body constant at the start is restarted, and a warning names it if no restart leaves it. Log density identical to brms 2.23.0's Stan program at three points without disc. With disc, brms's program stops on every top-category row (it tests y == nthres + 2, and the top is nthres + 1), so frm() fits a model brms 2.23.0 cannot; with that test patched the log density is identical.")
+    "As for cumulative(): the body is the latent predictor, and a body constant at the start is restarted, and a warning names it if no restart leaves it. Log density identical to brms 2.23.0's Stan program at three points without disc. With disc, brms through 2.23.0 stopped on every top-category row (it tested y == nthres + 2, and the top is nthres + 1); with that test patched the log density was identical. brms 2.24.0 tests y == nthres + 1 (#1952).")
   r("nl", "sratio", "works", nl_ord)
   r("nl", "cratio", "works", nl_ord)
   r("nl", "acat", "works", nl_ord)
@@ -1860,7 +1882,7 @@ compat_hand_rules_tbl <- function() {
   r("mixture", "rescor", "refused",
     "Refused: rescor = TRUE requires gaussian responses, and a mixture is not one.")
   r("mixture", "mi()", "conditional",
-    "frm() fits the rows no density reads. A value another density reads is refused: it has one mode per component, so the Laplace approximation has no single mode to expand about, as under REML. brms 2.23.0 samples that model, and so does frmtmb.sample::frm_sample(), on the components' chart when they share one.")
+    "frm() fits the rows no density reads. A value another density reads is refused: it has one mode per component, so the Laplace approximation has no single mode to expand about, as under REML. brms 2.24.0 samples that model, and so does frmtmb.sample::frm_sample(), on the components' chart when they share one.")
   r("mixture", "se()", "refused",
     "Refused: a mixture does not declare se() even when its components do. Reading the term is only half of what se() means; the other half is that the residual scale it replaces is mapped out, and that step names the dpar `sigma`, which sigma1 and sigma2 are not. Measured before the refusal was made explicit: mixture(gaussian, gaussian) with se() fitted with both component sigmas at their starting value and every standard error NaN.")
   r("mixture", "weights()", "works", "Verified by a tiny fit.")
@@ -1872,7 +1894,7 @@ compat_hand_rules_tbl <- function() {
 
   ## specials ------------------------------------------------------------------
   r("mo()", "kind:family", "conditional",
-    "The monotonic variable must be an ordered factor or an integer, coded from its minimum as brms codes it: two categories are a linear term in the code (brms's Jmo = 1), and one category is 0 on every row with a coefficient the data do not determine (Jmo = 0, which brms and frm_sample() cannot sample); new data must be whole numbers in the fitted range. An interaction (mo(x):z, mo(x) * f, mo(x) * z * w) codes the columns brms's special-term model matrix codes, each with its own simplex and coefficient; a factor multiplier gives one column per contrast, or per level without the main term. brms 2.23.0's Stan code for a factor multiplier is wrong (brms#1828). A group-level term, (mo(x) | g), varies a population-level mo() column, which it requires; quadrature = TRUE and importance are refused with one.")
+    "The monotonic variable must be an ordered factor or an integer, coded from its minimum as brms codes it: two categories are a linear term in the code (brms's Jmo = 1), and one category is 0 on every row with a coefficient the data do not determine (Jmo = 0, which brms and frm_sample() cannot sample); new data must be whole numbers in the fitted range. An interaction (mo(x):z, mo(x) * f, mo(x) * z * w) codes the columns brms's special-term model matrix codes, each with its own simplex and coefficient; a factor multiplier gives one column per contrast, or per level without the main term. Through brms 2.23.0 the Stan code for a factor multiplier was wrong, and a factor of three or more levels stopped (brms#1828); brms 2.24.0 writes one term per column. A group-level term, (mo(x) | g), varies a population-level mo() column, which it requires; quadrature = TRUE and importance are refused with one.")
   # A rule may not name the same feature twice: the resolved table
   # holds unordered pairs of DISTINCT features, so a self-pair row
   # could never match. mo() x mo() lives in the note below instead.
@@ -1925,7 +1947,7 @@ compat_hand_rules_tbl <- function() {
   r("me()", "fitted", "works",
     "In-sample, fitted() uses the latent modes (brms with save_pars(latent = TRUE)). On new data the estimate is the mean of the expected response over the N(x, sdx) draw brms makes there, by Gauss-Hermite on the response scale; Est.Error carries that draw's variance and the Q columns its quantiles. Beside a latent residual or a new level's effects the mean is over every draw at once, each moving the predictors that read it. A lognormal whose sigma reads the draw has an infinite exact mean: the 11-node quadrature mean, with a warning of class frmtmb_mean_not_finite. New data must hold sdx, as brms requires. A row with no noisy value or SD reads NA with a warning, where brms reads NaN and warns.")
   r("me()", "predict", "works",
-    "In-sample, the latent modes. On new data each replicate draws the latent value from N(x, sdx), per row or per me(gr = ) level, as brms 2.23.0 does, under propagate_error = FALSE too. Two responses or two dpars read one latent value, a stated divergence: brms draws one per predictor against its own Stan program. New data must hold sdx. A row with no noisy value or SD reads NA with a warning, where brms reads NaN and warns.")
+    "In-sample, the latent modes. On new data each replicate draws the latent value from N(x, sdx), per row or per me(gr = ) level, as brms 2.24.0 does, under propagate_error = FALSE too. Two responses or two dpars read one latent value, a stated divergence: brms draws one per predictor against its own Stan program. New data must hold sdx. A row with no noisy value or SD reads NA with a warning, where brms reads NaN and warns.")
   r("me()", "marginaleffects", "conditional",
     "The default vcov gives the warning of class frmtmb_interop_se_part. The standard error of a level holds no variance of a new row's latent value, which is in no coefficient: every row reads as new, and get_vcov() gets no rows. A test of a coefficient is right, and so is a slope or contrast on an identity link. frm_linpred(se.fit = TRUE) and fitted() carry the variance; vcov = FALSE gives the estimates alone.")
   r("kind:covstruct", "marginaleffects", "works",
@@ -1953,7 +1975,7 @@ compat_hand_rules_tbl <- function() {
   r("cs_pred()", "group:ordinal_cs", "works",
     "A cs() term is expanded by model.matrix() as brms expands its Xcs, so a factor or character predictor gives treatment-contrast dummies with one coefficient per dummy per threshold (bcs_fb[k]), and new data are recoded against the fit's levels. A column written on both sides (y ~ x + cs(x)) is refused: it is not identified, and brms fits it.")
   r("cs_pred()", "cumulative", "works",
-    "As brms 2.23.0 fits it, with brms's warning that the effects are experimental: row i reads the thresholds tau_k - cs_ik, brms's Intercept - transpose(mucs[n]). The log density equals brms 2.23.0's compiled program to at most 0.9 ulp at the optimum and at three perturbed points on six shapes: the logit and the probit, a predictor beside cs(), two cs() terms, a factor in cs(), disc ~ 0 + z, equidistant thresholds and a mixture with sratio(); at the 6 of 24 points whose offsets cross two thresholds on some row both are NaN (dev/rel068-cs-lpcheck.R). Rows whose offsets make two thresholds cross have a negative category probability: their density is NaN, as brms's is, their fitted() probabilities are NaN where brms returns the negative difference, and simulate() gives NA there; predict() gives NA proportions for a row that crosses at the estimates, and for a row that crosses only in some of its simulated parameter draws the proportions over the others, with a warning that counts the draws dropped. With thres(gr = ) it is refused, as in brms.")
+    "As brms 2.24.0 fits it, with brms's warning that the effects are experimental: row i reads the thresholds tau_k - cs_ik, brms's Intercept - transpose(mucs[n]). The log density equals brms 2.23.0's compiled program to at most 0.9 ulp at the optimum and at three perturbed points on six shapes: the logit and the probit, a predictor beside cs(), two cs() terms, a factor in cs(), disc ~ 0 + z, equidistant thresholds and a mixture with sratio(); at the 6 of 24 points whose offsets cross two thresholds on some row both are NaN (dev/rel068-cs-lpcheck.R). Rows whose offsets make two thresholds cross have a negative category probability: their density is NaN, as brms's is, their fitted() probabilities are NaN where brms returns the negative difference, and simulate() gives NA there; predict() gives NA proportions for a row that crosses at the estimates, and for a row that crosses only in some of its simulated parameter draws the proportions over the others, with a warning that counts the draws dropped. With thres(gr = ) it is refused, as in brms.")
   r("cs_pred()", "hurdle_cumulative", "works",
     "As brms fits it, with brms's warning that the effects are experimental: the offsets come off each row's thresholds, and the log density equals brms 2.23.0's compiled probit program to at most 0.8 ulp, with and without disc and hu predictors (dev/ordmix-lpcheck.R; brms's logit program reads the top category out of range, upstream brms-1). Rows whose offsets make two thresholds cross have a negative category probability: their density is NaN, as brms's is, their fitted() probabilities are NaN where brms returns the negative difference, and simulate() gives NA there; predict() gives NA proportions for a row that crosses at the estimates, and for a row that crosses only in some of its simulated parameter draws the proportions over the others, with a warning that counts the draws dropped. With thres(gr = ) it is refused, as in brms.")
   r("cs_pred()", "frm_curve", "works",
@@ -2234,7 +2256,7 @@ compat_hand_rules_tbl <- function() {
     r(nm, "kind:aterm", "conditional",
       "On gaussian and student, under cov = FALSE, weights(), cens(), trunc() and mi() work: the term shifts mu and the density stays per row, so each addition term acts on its row as it does without the term, and under mi() the residual is taken against the observed-or-imputed response (brms's Yl). brms 2.23.0 generates the same Stan code for each; verified against its model block to 1e-15 (dev/arcov-validate.R). Under cov = TRUE weights(), cens() and trunc() are refused, because the group's density is joint, while se(s, sigma = TRUE) and mi() keep it, as the group:autocor row says. On any other family, the term is a latent residual under both forms: weights(), trials(), rate(), thres(), subset(), cens() and trunc() act on their rows, with cens() and trunc() making cov = FALSE the post-link form that frm_sample() alone fits; se() works on skew_normal(), the one such family that takes it: under cov = TRUE beside the latent residual, as brms fits it (log density identical to brms 2.23.0's program at three points for ar() and cosy()), and under cov = FALSE frmtmb fits it where brms refuses it ('Please set cov = TRUE in ARMA structures when including known standard errors'), an open parity question; every other such family refuses se() itself; mi() on the response is refused where another density reads its missing values, since no measurement reads a latent response beside a latent residual; a missing value no density reads leaves the objective.")
     r(nm, "se()", "conditional",
-      "Works under cov = TRUE with se(s, sigma = TRUE) on gaussian and student: s^2 is added to the diagonal of each group's covariance, as brms 2.23.0's normal_time_hom_se_lpdf() and its relatives add it, and sigma stays the innovation sd. Refused without sigma = TRUE, in brms's words ('Please set argument 'sigma' of function 'se' to TRUE when modeling time-series covariance matrices'), and refused under cov = FALSE, as brms refuses it ('Please set cov = TRUE in ARMA structures when including known standard errors'). On a family with no residual y - mu (brms's latent residual), se() works on skew_normal(), the one such family that takes it: under cov = TRUE beside the latent residual, as brms fits it (log density identical to brms 2.23.0's program at three points for ar() and cosy()), and under cov = FALSE frmtmb fits it where brms refuses it ('Please set cov = TRUE in ARMA structures when including known standard errors'), an open parity question; every other such family refuses se() itself.")
+      "Works under cov = TRUE with se(s, sigma = TRUE) on gaussian and student: s^2 is added to the diagonal of each group's covariance, as brms 2.24.0's normal_time_hom_se_lpdf() and its relatives add it, and sigma stays the innovation sd. Refused without sigma = TRUE, in brms's words ('Please set argument 'sigma' of function 'se' to TRUE when modeling time-series covariance matrices'), and refused under cov = FALSE, as brms refuses it ('Please set cov = TRUE in ARMA structures when including known standard errors'). On a family with no residual y - mu (brms's latent residual), se() works on skew_normal(), the one such family that takes it: under cov = TRUE beside the latent residual, as brms fits it (log density identical to brms 2.23.0's program at three points for ar() and cosy()), and under cov = FALSE frmtmb fits it where brms refuses it ('Please set cov = TRUE in ARMA structures when including known standard errors'), an open parity question; every other such family refuses se() itself.")
     r(nm, "student", "conditional",
       "Under cov = TRUE the multivariate-t has one shape per group, so nu must be constant. Under cov = FALSE the density is brms's rowwise student_t at the shifted mu, and a predicted nu ~ ... works.")
     r(nm, "rescor", "conditional",
@@ -2254,7 +2276,7 @@ compat_hand_rules_tbl <- function() {
   # time within groups, so the rows where its answer differs from the
   # group:autocor rows name it.
   r("fcor()", "group:autocor_families", "works",
-    "fcor(M) makes the residuals of the response one draw with covariance sigma^2 M, or D M D with D = diag(sigma) under a predicted sigma ~ ..., as brms 2.23.0's normal_fcor_hom/het_lpdf; student() gets the multivariate-t analog. M is fixed data over every row of the data (a vector is its diagonal), symmetric and positive definite, and the rows the model drops are dropped from it, as brms drops them. sigma is brms's sigma: M may be a covariance, and then sigma scales it.")
+    "fcor(M) makes the residuals of the response one draw with covariance sigma^2 M, or D M D with D = diag(sigma) under a predicted sigma ~ ..., as brms 2.24.0's normal_fcor_hom/het_lpdf; student() gets the multivariate-t analog. M is fixed data over every row of the data (a vector is its diagonal), symmetric and positive definite, and the rows the model drops are dropped from it, as brms drops them. sigma is brms's sigma: M may be a covariance, and then sigma scales it.")
   r("fcor()", "student", "conditional",
     "The multivariate t has one shape for the whole response, so nu must be constant; a predicted nu ~ ... is refused. A predicted sigma ~ ... works, as under gaussian().")
   r("fcor()", "fitted", "conditional",
@@ -2455,7 +2477,7 @@ compat_ordinal_only_rules <- function(accepts) {
                            "sum_to_zero thresholds and cs() belong to the ",
                            "ordinal families, and no ordinal family ",
                            "declares this addition term, so frm() refuses ",
-                           "it by name. brms 2.23.0 refuses each term it ",
+                           "it by name. brms 2.24.0 refuses each term it ",
                            "has on these families too."),
              override = FALSE, stringsAsFactors = FALSE)
 }

@@ -127,7 +127,7 @@ same formula and returns \code{NaN} at \code{xi = 0} and \code{xi = 1} and a fin
 wrong number for \code{xi > 1}. The variance is finite only for
 \code{xi < 1 / 2}.
 
-brms 2.23.0 marks \code{gen_extreme_value} deprecated and warns when it
+brms 2.24.0 marks \code{gen_extreme_value} deprecated and warns when it
 builds the Stan code. frmtmb does not repeat the warning: it is about
 brms's plans for its own code, not about the model.
 }

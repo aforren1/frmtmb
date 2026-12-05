@@ -21,6 +21,19 @@ which is what the first fetch here collected.
 - `DESCRIPTION` reads `Version: 2.23.0`, which is the installed version
   on this machine, so the suite and the installed package agree.
 
+From frmtmb 0.87.0 the port reads brms 2.24.0. `dev/brmsport-suite.R`
+names the tree (`FRMTMB_BRMS_SUITE`) and holds the sha256 of each
+release; it refuses a tarball whose sha256 is not the one below.
+
+- tarball: `dev/brms-suite/brms_2.24.0.tar.gz`, 5,296,626 bytes
+- sha256: `b8271615ec73df26c862d6d705135bd6ce0de1cf323e1a48cee3c6808fddce0a`
+- extracted: `dev/brms-suite/brms-2.24.0/brms/`, with the suite at
+  `dev/brms-suite/brms-2.24.0/brms/tests/testthat/`; its `tests/`, `R/`
+  and `DESCRIPTION` are byte-identical to the tarball's
+- `DESCRIPTION` reads `Version: 2.24.0`. The 2.24.0 suite is 27
+  `tests.*.R` files and 10,867 lines. The counts in the sections below
+  are 2.23.0's until `dev/brmssuite-classify.R` is run again.
+
 `dev/brms-suite/` is added to `.gitignore`. It is 434 files and 5 MB of
 another project's source, and the two lines above re-fetch it exactly.
 `dev/brmslp/` sets the precedent.

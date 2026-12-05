@@ -826,7 +826,7 @@ mo_sample_check_const <- function(fit) {
     frm_stop("frm_sample(): the mo() term ", tm$label, " has one ",
              "category, so it is 0 on every row and the data say nothing ",
              "about its coefficient, whose posterior under a flat prior is ",
-             "improper. brms 2.23.0 cannot sample it either: its Stan ",
+             "improper. brms 2.24.0 cannot sample it either: its Stan ",
              "program rejects Jmo = 0. Remove the term, or fit the model ",
              "with frm()", call. = FALSE)
   }
@@ -1722,18 +1722,28 @@ gev_xi_scalar <- function(spec, rspec, lp) {
 #' brms's class for one of a response's dpars, its `dpar_class()`: a
 #' mixture component's `sigma2` is class `sigma` and its `theta2` class
 #' `theta`, and a logistic_normal() category's `sigma<k>` is class
-#' `sigma`. frmtmb calls com_poisson()'s dispersion `nu` where brms calls
-#' it `shape`, and brms's default belongs to the quantity, not the word.
+#' `sigma`. compois()'s dispersion `nu` is class `shape`: brms has no
+#' mean-form COM-Poisson, its `com_poisson()` calls the same quantity
+#' `shape`, and brms's class `nu` is student's degrees of freedom. That
+#' holds for a mixture component too: `nu2` of a compois() second
+#' component is class `shape`.
 #'
 #' @noRd
 brms_dpar_class <- function(rspec, dp) {
   fam <- rspec$family
   if (dp %in% fam[["simplex"]][["sigma"]]) return("sigma")
-  if (!is.null(fam[["mix"]])) return(sub("[0-9]+$", "", dp))
-  if (identical(fam[["family"]], "compois") && identical(dp, "nu")) {
+  fname <- fam[["family"]]
+  base <- dp
+  if (!is.null(fam[["mix"]])) {
+    base <- sub("[0-9]+$", "", dp)
+    k <- suppressWarnings(as.integer(sub("^.*[^0-9]", "", dp)))
+    fname <- if (is.na(k)) NA_character_ else
+      fam[["component_families"]][k]
+  }
+  if (identical(fname, "compois") && identical(base, "nu")) {
     return("shape")
   }
-  dp
+  base
 }
 
 #' The defaults a brms family states for itself (brms 2.23.0's
@@ -1747,6 +1757,13 @@ brms_family_prior <- function(rspec, cls, link) {
   if (!is.null(fam[["mix"]])) return(NULL)
   switch(fam[["family"]],
     xbeta = if (identical(cls, "kappa")) {
+      if (identical(link, "identity")) "gamma(0.01, 0.01)" else
+        "student_t(3, 0, 2.5)"
+    },
+    # brms 2.24.0's hook: xi's default whatever its link
+    ordbeta = if (identical(cls, "xi")) {
+      "student_t(3, 0, 2.5)"
+    } else if (identical(cls, "kappa")) {
       if (identical(link, "identity")) "gamma(0.01, 0.01)" else
         "student_t(3, 0, 2.5)"
     },
@@ -2630,7 +2647,7 @@ keep_default_bounds <- function(user, defs) {
 #' @noRd
 announce_default_priors <- function(pl, notes, user_pl = NULL,
                                     flat_slopes = NA_integer_) {
-  msg <- paste0("frm_sample(): default priors (brms 2.23 defaults; ",
+  msg <- paste0("frm_sample(): default priors (brms 2.24 defaults; ",
                 "prior = \"flat\" puts brms's (flat) in every slot)")
   for (s in unclass(pl %||% list())) {
     kind <- if (identical(s$dist$kind, "t")) "student_t" else s$dist$kind
@@ -2895,7 +2912,7 @@ sample_resolve_priors <- function(fit, prior, base = NULL,
 #' formula).
 #'
 #' **Both routes sample a posterior under the same default priors** (see
-#' Default priors), brms 2.23's own weakly-informative ones. What the
+#' Default priors), brms 2.24's own weakly-informative ones. What the
 #' fit adds is a starting point, not a different density: the ML mode
 #' anchors the chains and shortens warmup, and the model is the one the
 #' fit already carries.
@@ -3111,7 +3128,7 @@ sample_resolve_priors <- function(fit, prior, base = NULL,
 #' is the one a maximum-likelihood fit gives, and a message says so.
 #'
 #' @section Default priors:
-#' Both routes default to brms 2.23's own weakly-informative
+#' Both routes default to brms 2.24's own weakly-informative
 #' priors, read off `brms::default_prior()` on matched models, family by
 #' family. Write `y*` for the response transformed by a link and
 #' `s = max(2.5, round(mad(y*), 1))`:
@@ -3134,13 +3151,20 @@ sample_resolve_priors <- function(fit, prior, base = NULL,
 #' | `shape` of the negative binomials | `inv_gamma(0.4, 0.3)` | natural |
 #' | `sigma` of `brmsfamily("negbinomial2")`, `1 / shape` | `gamma(0.4, 0.3)` | natural |
 #' | `nu` | `gamma(2, 0.1)` | natural |
-#' | `kappa` | `gamma(2, 0.01)`; `gamma(0.01, 0.01)` for `xbeta()` | natural |
+#' | `kappa` | `gamma(2, 0.01)`; `gamma(0.01, 0.01)` for `xbeta()` and `ordbeta()` | natural |
 #' | `beta` (exgaussian) | `gamma(1, 0.1)` | natural |
 #' | `zi`, `hu`, `zoi`, `coi`, `bias`, `quantile` | `beta(1, 1)` | natural |
 #' | `bs` | `gamma(1, 1)` | natural |
 #' | `ndt` | `uniform(0, min(y))` | natural |
 #' | `alpha` | `normal(0, 4)` | natural |
 #' | `xi` | `normal(0, 2.5)` on `tmp_xi` | see below |
+#' | `xi` of `ordbeta()` | `student_t(3, 0, 2.5)` | natural |
+#'
+#' `ordbeta()` states its own defaults, as `xbeta()` does, and they hold
+#' with a formula too: `student_t(3, 0, 2.5)` on the intercept of `xi`
+#' under either link, and on the intercept of `kappa` under any link but
+#' the identity, where it is `gamma(0.01, 0.01)`. A mixture component
+#' takes the class defaults instead, as below.
 #'
 #' The rows marked natural are for a parameter without a formula: the
 #' density is on the parameter itself, with the Jacobian of its link,
@@ -3155,13 +3179,15 @@ sample_resolve_priors <- function(fit, prior, base = NULL,
 #' `xi` and `alpha`, and `normal(0, 1)` for an ordinal `disc`
 #' (`lognormal(0, 1)` under its identity link). `ndt` with a formula
 #' stays flat, as in brms. A family brms does not have takes the
-#' default of the dpar's name, which is what brms gives a custom family.
+#' default of the dpar's name, which is what brms gives a custom family,
+#' with one exception: the dispersion `nu` of [frmtmb::compois()],
+#' a mean-form family brms does not have, takes the defaults of `shape`,
+#' the name brms's `com_poisson()` gives the same quantity. brms's `nu`
+#' defaults are for student's degrees of freedom.
 #'
 #' For `sigma` without a formula `y*` is the response itself (logged for
 #' a log-scale family), whatever the `mu` link: brms reads `sigma`'s
-#' own link there, which is the identity. `com_poisson()`'s dispersion,
-#' frmtmb's `nu`, takes brms's `shape` default, because it is the same
-#' quantity under brms's name. A mixture component's dpars take the
+#' own link there, which is the identity. A mixture component's dpars take the
 #' class's default (`sigma2` is class `sigma`) and no family's own: brms
 #' asks the mixture, which states none.
 #'
@@ -3377,7 +3403,7 @@ sample_resolve_priors <- function(fit, prior, base = NULL,
 #'   FALSE` today keeps an unused factor level in the model frame
 #'   (`draws$data`) only: `frm()` gives it no group-level effect and no
 #'   column of the fixed-effect design, so the sampled model is the one
-#'   without the level. brms 2.23.0 keeps it in both, and its draws hold
+#'   without the level. brms 2.24.0 keeps it in both, and its draws hold
 #'   that level's effect, drawn from its prior.
 #' @param control The SAMPLER's control list, brms's spelling and
 #'   brms's meaning: `control = list(adapt_delta = 0.99,

@@ -350,12 +350,15 @@ test_that("brms's positional calls mean here what they mean in brms", {
   expect_warning(pi <- posterior_interval(ds, "^b_x$"), "deprecated")
   expect_equal(rownames(pi), "b_x")
   expect_equal(colnames(as.mcmc(ds, "^b_x$")[[1L]]), "b_x")
-  # the six whose slots used to diverge: bayes_R2's fourth is robust,
-  # posterior_summary's second is pars, hypothesis's third is class
-  expect_equal(bayes_R2(ds, NULL, TRUE, TRUE),
+  # the six whose slots used to diverge: bayes_R2's fifth is robust
+  # (brms 2.24.0 put method third), posterior_summary's second is pars,
+  # hypothesis's third is class
+  expect_equal(bayes_R2(ds, NULL, NULL, TRUE, TRUE),
                bayes_R2(ds, robust = TRUE))
-  expect_equal(colnames(bayes_R2(ds, NULL, TRUE, TRUE)),
+  expect_equal(colnames(bayes_R2(ds, NULL, NULL, TRUE, TRUE)),
                c("Estimate", "Est.Error", "Q2.5", "Q97.5"))
+  expect_equal(bayes_R2(ds, NULL, "residual"),
+               bayes_R2(ds, method = "residual"))
   expect_equal(rownames(suppressWarnings(posterior_summary(ds, "^b_x$"))),
                "b_x")
   expect_equal(hypothesis(ds, "Intercept > 0", "sd", "g")$class, "sd_g")

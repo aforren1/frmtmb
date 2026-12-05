@@ -1,3 +1,323 @@
+# frmtmb 0.87.0
+
+* frmtmb now matches brms 2.24.0. Where an item below names brms
+  2.24.0, frmtmb now does what brms 2.24.0 does, or brms 2.24.0 now
+  agrees with frmtmb. The tests that compare with brms read brms
+  2.24.0, and Suggests asks for `brms (>= 2.24.0)`.
+
+## Families
+
+* BREAKING: `brmsfamily("com_poisson")`, `family = "com_poisson"` and a
+  brms `com_poisson` family object give brms 2.24.0's family, a family
+  of its own (brms#1927, brms#1938). The mass of a count `y` is
+  proportional to `(mu^y / y!)^shape`, so `mu` is a location near the
+  mode; the dispersion is `shape`, with brms's links (`link_shape`).
+  `fitted()`, the draws and `simulate()` give the mean, as brms 2.24.0
+  calculates it: about `mu - (1 - 1 / shape) / 2` when `mu` is large,
+  2.737 at `mu = 3`, `shape = 2`. It has a variance, for Pearson
+  residuals. The density is `RTMB::dcompois()`. As in brms, the family
+  has no constructor of its own. Before, these spellings gave
+  `compois()`, the mean form below, with `mu` the mean and the
+  dispersion `nu`: `bf(y ~ x, shape ~ x)` was refused, the `link_shape`
+  of a brms family object was dropped without a message, and a model
+  with predictors on `mu` estimated other coefficients than brms's.
+* `compois()` fits the same model as before: glmmTMB's `compois()`, the
+  mean parameterization of `RTMB::dcompois2()`, with `mu` the mean and
+  `nu` the dispersion (`link_nu`), which glmmTMB reports as
+  `sigma = 1 / nu`. It never gives brms's mode form. New: a variance,
+  for Pearson residuals; draws 45 times faster on distinct parameter
+  pairs (0.56 s for 2000 pairs at mean 1000, from 25.3 s).
+  `?frmtmb-families` says which family to use when.
+* The CDF and survivor of both COM-Poisson families, which `cens()` and
+  `trunc()` read, are sums of the masses in the small tail: the CDF
+  below the median and the survivor above it, each with the other as
+  its complement. The upper sum takes a window of terms past the count,
+  at least 100 and `40 * sqrt(q)` up to 4000 as the counts grow, and a
+  geometric bound for the rest. Where that bound is below `1e-14` of
+  the sum, both tails are the sums' shares of their total, which
+  cancels the error of the normalizing constant. Before, the survivor
+  of `compois()` was off on the log scale by `5.8e-4` at mean 100,
+  `nu = 3`, `q = 117` (now `3.5e-7`, the rate TMB solves for), and by
+  `5.0e-3` at mean 3000, `nu = 0.05`, `q = 4225` (now `1.1e-9`): the
+  100-term window and its geometric bound did not cover a broad
+  distribution.
+* The draws and the variance of both COM-Poisson families warn when
+  the support passes `2^23` counts, where they stopped without a
+  message at 262144.
+* The normalizing constant of `RTMB::dcompois()` and `dcompois2()`,
+  which the two families use, is a Laplace approximation where the mode
+  is above 100, the mode times the dispersion is above 200 and the
+  dispersion is less than twice the mode, up to `2e-6` too large on the
+  log scale. It stops its series at 10000 terms on each side of the
+  mode, which cuts a very broad distribution short (`1.9e-4` too small
+  at a mode of 1 and a dispersion of `1e-4`). brms 2.24.0's constant is
+  within `1.5e-10` of the exact sum. `?frmtmb-families` states both.
+* New family `ordbeta()`, the ordered beta regression of Kubinec (2023)
+  for a response in `[0, 1]` with exact 0s and 1s, as brms 2.24.0 has it
+  (brms#1852). It has brms's parameters `mu`, `phi`, `xi` and `kappa`,
+  its links, density, mean (`fitted()`, brms's `posterior_epred()`),
+  CDF and random draws: with the same seed, `simulate()` draws what
+  brms's `rordbeta()` draws. `brmsfamily("ordbeta")` and
+  `family = "ordbeta"` reach it. It takes `weights()`, `subset()` and
+  `index()`, refuses `cens()`, `trunc()` and `mi()` as brms does, and
+  can be a component of `mixture()`.
+* A `mixture()` with an `ordbeta()` component takes `cens()` when its
+  other components do, through `ordbeta()`'s CDF. brms 2.24.0 accepts
+  the same model but writes Stan code that does not compile.
+* The log density of `ordbeta()` is exact where brms's loses digits. The
+  probability of a value between 0 and 1 is formed as a product rather
+  than as a difference of two logistic probabilities, so it stays
+  finite where the difference rounds to 0. Under the `probit` and
+  `cloglog` links the fitted objective reads `1 - mu` from the linear
+  predictor. The rows at 0 and 1 then stay exact however far `mu`
+  saturates. A row between 0 and 1 stays finite where `mu` rounds to 1,
+  up to the predictor at which `1 - mu` itself is below the smallest
+  double: from 8.29 to 38.47 under `probit`, from 3.62 to 6.61 under
+  `cloglog`. Beyond that its log density is `-Inf`, as in brms.
+* An `ordbeta()` fit whose response has no exact 1, or no exact 0,
+  among the rows with a positive weight, warns when the designs of
+  `kappa` and `xi` prove that its likelihood has no maximum in the
+  cutpoints; the standard errors of `kappa`, and of `xi` with no exact
+  0, are then not usable. Under
+  the `log1p` link of `xi` the warning says that `xi` runs to -1. Hold
+  `kappa` or `xi` at a value with `bf(kappa = )` or `bf(xi = )`, or use
+  `Beta()` or `zero_inflated_beta()`.
+* `frm()` refuses an `ordbeta()` model with weights above 1 and a
+  random effect of its own on every row, as it refuses `Beta()`: its
+  likelihood has no maximum there.
+* `mixture()` takes `refcat = NA`, as brms 2.24.0 does (brms#1450).
+  Then every `theta<k>` has a formula, and no component is the
+  reference: the weights are the softmax of all K predictors.
+  `refcat` takes only `NULL` or `NA`, and `refcat = NA` with a formula
+  for only some of the thetas is refused, in brms's words. The
+  parameters have brms's names (`theta1_Intercept`, `theta1_x`, ...).
+  The likelihood does not change when the same value is added to every
+  `theta<k>`, so the coefficients that the theta formulas share are not
+  identified. The fit stops at one point on this flat direction, and
+  the standard-error check names those parameters in a warning. The
+  log-likelihood, the mixing weights and the fitted values are those of
+  the same model with a reference component. A prior with a density on
+  the shared coefficients of one or more `theta<k>` removes the flat
+  direction. `?mixture` describes this.
+
+## Ordinal and categorical families
+
+* The densities of `cumulative()`, `sratio()`, `cratio()`, `acat()` and
+  `hurdle_cumulative()` are finite, with a finite gradient, wherever a
+  category's log probability is a double (brms#1962, brms#1192). This is true
+  with or without `thres(gr = )`, as in brms 2.24.0, with three
+  exceptions below. Before, a `cauchit` category was `-Inf` once the
+  linear predictor was about 1e8 beyond a threshold. Under `cloglog`, a
+  row about 710 below the first threshold was `NaN` in `log_lik()` of
+  draws, and its gradient was `NaN` on the fitted objective, where its
+  log probability is 0; the other links did the same near 1e16. Each
+  category is now formed on its own rows, rather than masked by a 0 on
+  the others. `acat()` off the logit reads its categories as brms's
+  log-linear form through the link's log odds. Under `cauchit`, each
+  tail and each category between two thresholds is one `atan2()`
+  angle. A tail keeps every digit out to |eta| = 1e300. A category
+  between two thresholds keeps every digit while its probability is a
+  double (|eta| up to about 2e154). Elsewhere the values agree with
+  the old ones to rounding. The exceptions: under `softit`, a category
+  between two thresholds that are one ulp apart in `tau - eta` (near
+  |eta| = 1e16) is `-Inf`, as in brms 2.24.0. Under `cauchit`, a
+  category between two thresholds whose probability is below the
+  double range (|eta| past about 2e154) is `-Inf`, where its log
+  probability (about -737 at 1e160) is a double. Under `cloglog`, a
+  log probability below -1.4e217, `-exp(eta)` past eta = 500, is a
+  finite stand-in, where brms 2.24.0 is exact down to -1.8e308. An
+  ordinal `cauchit` fit takes about as long as before.
+* The one-step densities of the ordinal families, which
+  `residuals(type = "osa")` reads, are formed in log space as the data
+  path's are. They were `-Inf` or `NaN` at a linear predictor of 40
+  under the logit, and of 20 under the probit and the cloglog.
+* BREAKING: under the `probit` link the ordinal families read the
+  normal tail's log term past a linear predictor of 1000, as brms
+  2.24.0's `log_Phi()` does, so an ordinal fit that reaches past 1000
+  moves. The leading term alone, used before and still by the
+  binomial-type densities, was 2.3 off at 1e4 (4.6e-8 relative), and
+  its derivative 1e-6 off at 1000. Inside 1000 it is unchanged bit for
+  bit.
+* `dirichlet()` and `dirichlet_multinomial()` are finite where a
+  category's softmax underflows, at a gap of about 745 between two
+  category predictors. The concentration of that category was 0 there,
+  and the log density `-Inf` where it is an ordinary number, about
+  -2098 at a gap of 1400.
+* `simulate()` and `predict()` of a `multinomial()` fit take the largest
+  category predictor out before `exp()`. A predictor above 709 gave
+  `NaN` probabilities and stopped every draw.
+
+## Censoring and truncation
+
+* BREAKING: a `trunc()` window or a `cens()` interval is now formed in
+  the small tail at its lower edge, as brms 2.24.0 does (brms#1956): from
+  the survivor where the lower edge is above the median, and from the
+  distribution function below it. It was formed in the large tail, on
+  the log scale, and that loses the window once the small tail passes
+  below about `1e-308`, where the large tail's log rounds to 0: the log
+  mass was then the floor -690.8 with a zero gradient (-804.6 for a
+  standard normal's `(40, 41]`). For `student()` it was lost from a
+  tail of about `1e-24` (`(1e6, 2e6]` at `nu = 4`, -54.2). Every family
+  with a CDF was affected, in both tails, and a fit with such a window
+  can end at another maximum. Elsewhere the log density changes by
+  rounding only, about 1e-15 relative.
+* BREAKING: `exponential()`, `weibull()`, `frechet()`,
+  `gen_extreme_value()` and `discrete_weibull()` now give both tails of
+  their CDF on the log scale, as brms 2.24.0 does for the Frechet, the
+  GEV and the discrete Weibull (brms#1899). Their window was
+  `log(F(hi) - F(lo))` on the probability scale, `-Inf` with a `NaN`
+  gradient once both edges were above `F = 1 - 1e-16`, and for the
+  exponential and the Weibull also once both were below `F = 1e-16`.
+  Elsewhere their log density changes by rounding only, as above.
+* A `mixture()` whose components all have a CDF now gives both tails on
+  the log scale too, as the log-sums of its components' tails, so a
+  censored row of a mixture keeps its digits far in a tail.
+* brms 2.24.0 now agrees with frmtmb on a right-censored
+  `inverse.gaussian()` row: its `inv_gaussian_lccdf()` had the sign of
+  one term wrong through brms 2.23.0.
+
+## Nonlinear formulas
+
+* `log_sum_exp()`, `log_diff_exp()`, `log1m_exp()`, `log1p_exp()`,
+  `log_inv_logit()` and `log1m_inv_logit()` in a nonlinear body now give
+  Stan's values at their edges, as brms 2.24.0 asks (brms#1899):
+  `log_sum_exp(-Inf, -Inf)` is `-Inf`, `log_sum_exp(-Inf, 2)` is 2,
+  `log1m_exp(0)` is `-Inf`, and an infinite argument no longer makes the
+  other one `NaN`. Every one of these was `NaN` on plain doubles, which
+  the post-fit methods evaluate, and a parameter beside a data column at
+  `-Inf` made the fitted objective `NaN`. Where both arguments are
+  infinite on the fitted objective, `log_sum_exp()` and
+  `log_diff_exp()` are still `NaN` where Stan's are infinite.
+
+## Smooths
+
+* An `mrf` smooth over a factor matrix, `s(node, by = weight, bs =
+  "mrf")`, fits. `frm()` stopped in its last step with "invalid
+  'row.names' length".
+* BREAKING: `predict()` and `fitted()` with `newdata` read each factor
+  variable of a smooth by label against the fitted levels, as brms
+  2.24.0 does (brms#1935). A factor matrix keeps its matrix structure,
+  a character vector or matrix of a factor `by` variable or of an `mrf`
+  term is read as the factor, and a level that `newdata` uses and the
+  fit did not see is refused by name, with the term as written. A new
+  level of a factor `by` variable (`s(x, by = f)`) was predicted in
+  silence with no smooth contribution. Characters, and new levels of an
+  `mrf` term, stopped with an error from mgcv. A level that is only
+  among a factor's levels is not refused. The grouping factor of an
+  `fs` or `re` smooth is not changed: characters there still stop with
+  an error from mgcv, and new levels keep their own rule
+  (`allow_new_levels`).
+
+## Mixing weights
+
+* BREAKING: the standard error of a predicted mixing weight
+  (`fitted(dpar = "theta<k>")` and the other outputs of a `theta<k>` on
+  the response scale) takes the delta method through every theta
+  predictor, with their joint covariance. It took it through the
+  predictor of `theta<k>` alone, which is right only for two
+  components with a reference component. With three components it was
+  4 to 53 percent off in the cases measured. Under `mixture(refcat =
+  NA)` with a prior on the theta coefficients it was about 20 to 30
+  times too large, and could be above 1. `mixture_mvn()` in
+  frmtmb.latent uses the same rule.
+
+## Priors
+
+* BREAKING: the arguments of `set_prior()` pair element by element, as
+  in brms 2.24.0: an argument of length 1 is recycled, and every other
+  argument must have the common length. A length that only divided the
+  longest was recycled before, so `set_prior(c("normal(0, 1)",
+  "normal(0, 2)"), coef = c("a", "b", "c", "d"))` gave four rows. Now it
+  is refused.
+
+## Fitting
+
+* BREAKING: `frmtmb_control(optimizer = "optim")` refuses, by name, an
+  `optCtrl` entry that its `"L-BFGS-B"` method does not read, such as
+  `method` or `reltol`. These were dropped in silence, so `method =
+  "BFGS"` gave the default fit. It passes `lmm`, `parscale`, `fnscale`
+  and `ndeps` too, and it reads nlminb's `iter.max` (in the default
+  `optCtrl`) as `maxit`. For another `optim()` method, pass a function
+  as `optimizer`.
+
+## Model comparison
+
+* `?anova.frmtmb_multiple` states how D3 pools a gaussian residual
+  variance: on the log scale of sigma, where `mice::D3()` (from mice
+  3.20.0) and `mitml::testModels()` pool sigma^2. A model without such
+  a parameter, such as a poisson GLM, gives mice's D3.
+* BREAKING: `refit()` calls a family's `frmtmb_family(aterm_data = )`
+  again with the new response. It also hands the family the data that
+  the fit built. The family can then keep fixed what the fit fixed,
+  such as knots or a grid, and build the rows again. Before, a refit
+  kept the data built from the old response. A family whose data
+  follows the response was then refitted as another model, without a
+  warning. This changed the results of `refit()` for the
+  frmtmb.survival `cox()` baseline and frmtmb.eam's `gddm()`.
+
+## Gaussian processes
+
+* BREAKING: a fit with two or more exact `gp()` blocks, as the levels of
+  `gp(x, by = g)` are, gets a second start. The start sweeps one block's
+  length scale at a time, with the blocks not yet swept held long. The
+  levels of a factor `by` share sigma, so each level was read against
+  noise that the other levels' long fields inflated, and every level
+  started long. The second start comes from a sweep that moves every
+  block's length scale at once. The fit descends from both starts and
+  keeps the higher end. On 660 simulated fits of 16 such models
+  (`gp(x, by = g)` with two or three levels, beside other `gp()` terms,
+  with `iso = FALSE`, with `sigma ~ z`, and `gp(x) + gp(x2)` with no
+  `by`; gaussian, poisson, binomial, bernoulli and Gamma), 139 stopped
+  short of the maximum at convergence code 0 with no warning, by up to
+  147. Now 62 do, by up to 25.9, and 88 fits end higher. On that grid no
+  fit ended lower, and no warning or code changed on a fit that did not
+  move. Of
+  the fits that moved, 4 lost the warning they had while short, and 10
+  now warn where they did not, or warn otherwise: several reach a
+  maximum where the noise is at the nugget and say so
+  (`frmtmb_gp_nugget`), 4 of them with convergence code 1. The second
+  start multiplies the time of such a fit by about 1.4 overall, and by
+  up to about 1.6 for `gp(by = g)` with three levels or `iso = FALSE`.
+  Models with fewer than two exact `gp()` blocks do not run it.
+* Predictions of a `gp(x, by = g)` term beside other `gp()` terms add
+  the terms, as brms 2.24.0 now does too (brms#1979). brms 2.23.0
+  dropped the `gp()` terms written before the by-term on the by-term's
+  rows, so its predictions differ from frmtmb's there.
+
+## Predictions
+
+* `predict()` takes brms 2.24.0's `output` argument, in brms's position
+  after `probs`. `"random"` (the default) summarizes simulated
+  responses. `"probability"`, `"pit"` and `"density"` summarize the
+  CDF, the probability integral transform and the density at `q`, per
+  replicate. `"quantile"` summarizes the quantile at `p`. `q`, `p`,
+  `lower.tail`, `log.p` and `log` are taken by name.
+* A family that is one of R's distributions takes its CDF and quantile
+  from R's own `p` and `q` functions. `zero_one_inflated_beta()` and
+  `xbeta()` take the closed forms brms 2.24.0 uses. Any other family
+  takes the CDF that `cens()` and `trunc()` read, and its quantile
+  inverts that CDF. The density is the family's own.
+* A count's quantile compares in the tail that `p` names, with the
+  64-ulp tolerance of R's `qpois()`. So the quantile at an attained CDF
+  value is that value. An ordinal or categorical response sums its
+  category probabilities.
+* Under `trunc()` each output is that of the truncated distribution.
+  The lower bound of a count is included, as brms 2.24.0 includes it.
+* These outputs differ from brms 2.24.0 on purpose:
+  - A vector `q` or `p` gives one value per row. brms recycles it over
+    the draws.
+  - Below a truncation window the CDF is 0, and above it 1. brms
+    returns values outside the unit interval there.
+  - The upper tail and the log scale keep their digits far into the
+    tail, where brms's `log(1 - F)` is `-Inf`.
+  - `p` reaches the quantile. brms's `predict()` matches `p` to `probs`
+    and stops.
+* An output that a family cannot give is refused by name. `tweedie()`
+  and `huber()` have no CDF, so they give only `"density"` and
+  `"random"`. An extension's family, a structured family, a residual
+  correlation term and the joint draw of a `set_rescor(TRUE)` model give
+  only `"random"`.
+
 # frmtmb 0.86.0
 
 ## Families

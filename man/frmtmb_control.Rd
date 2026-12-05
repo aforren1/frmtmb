@@ -46,7 +46,13 @@ frm(..., control = frmtmb_control(optimizer = nlopt))
 }\if{html}{\out{</div>}}}
 
 \item{optCtrl}{Control list passed to the built-in optimizers
-(\code{\link[stats:nlminb]{stats::nlminb()}} / \code{\link[stats:optim]{stats::optim()}}).}
+(\code{\link[stats:nlminb]{stats::nlminb()}} / \code{\link[stats:optim]{stats::optim()}}). \code{optimizer = "optim"} runs
+the \code{"L-BFGS-B"} method, and passes \code{maxit}, \code{factr}, \code{pgtol},
+\code{trace}, \code{REPORT}, \code{lmm}, \code{parscale}, \code{fnscale} and \code{ndeps}. It
+reads nlminb's \code{iter.max} as \code{maxit} when \code{maxit} is not given, and
+it does not read \code{eval.max}. It refuses every other name, such as
+\code{method} or \code{reltol}. For another \code{\link[stats:optim]{stats::optim()}} method, pass a
+function as \code{optimizer}.}
 
 \item{restarts}{Number of times to restart the optimizer from the
 current optimum while the gradient remains above \code{grad_tol}.}

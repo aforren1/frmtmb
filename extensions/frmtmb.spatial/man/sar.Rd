@@ -25,7 +25,7 @@ It is available once frmtmb.spatial is loaded:
 refuses the term and names this package.
 }
 \details{
-With \eqn{A = I - \rho W}, the two types are, as in brms 2.23.0:
+With \eqn{A = I - \rho W}, the two types are, as in brms 2.24.0:
 \describe{
 \item{\code{type = "lag"} (the default)}{SAR of the response,
 \eqn{y = \rho W y + \eta + e}, so \eqn{A y - \eta = e}. The mean of
@@ -57,7 +57,7 @@ include a negative and a positive one. A \code{W}
 from a directed graph, such as an asymmetric k-nearest-neighbor
 graph, has complex eigenvalues in conjugate pairs; each pair adds
 \eqn{\log|1 - \rho \lambda|^2}{log|1 - rho lambda|^2} to the
-log-determinant, which is real. brms 2.23.0 refuses such a \code{W}.}
+log-determinant, which is real. brms 2.24.0 refuses such a \code{W}.}
 \item{\code{type}}{\code{"lag"} or \code{"error"}. A unique abbreviation is read
 as brms reads it (\code{match.arg()}).}
 }
@@ -73,7 +73,7 @@ it: \eqn{1 - \rho \lambda}{1 - rho lambda} is zero at a real
 \eqn{\rho} only for a real \eqn{\lambda}{lambda}, and a complex pair
 adds \eqn{|1 - \rho \lambda|^2 > 0}{|1 - rho lambda|^2 > 0}, so the
 determinant stays positive on it. frmtmb estimates \eqn{\rho} on
-that interval through a logistic map, starting at 0. brms 2.23.0
+that interval through a logistic map, starting at 0. brms 2.24.0
 bounds \eqn{\rho} by \eqn{(\lambda_{min}, \lambda_{max})} instead.
 For a row-standardized \code{W} (\eqn{\lambda_{max} = 1}) that is a
 narrower interval with the same upper end, which cuts off the

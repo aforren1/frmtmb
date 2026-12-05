@@ -11,13 +11,54 @@ releases, 2026-09-30 at the 0.67.0 release, 2026-10-06 at the
 0.78.0 release, 2026-11-04 at the 0.79.0 release, 2026-11-07 at the
 0.80.0 release, 2026-11-10 at the 0.81.0 release, 2026-11-12 at the
 0.82.0 release, 2026-11-14 at the 0.83.0 release, 2026-11-18 at the
-0.84.0 release, 2026-12-01 at the 0.85.0 release and 2026-12-01 at
-the 0.86.0 release. Read this, then
+0.84.0 release, 2026-12-01 at the 0.85.0 release, 2026-12-01 at
+the 0.86.0 release and 2026-12-05 at the 0.87.0 release. Read this, then
 `dev/extension-gaps-plan.md`, then `dev/organizer-rules.md` and
 `dev/lane-rules.md`. Read `dev/machine-library.md` BEFORE you run
 anything: the library has been lost NINE times, the ninth on
 2026-11-29 at a restart, with no known cause; the file records each
 loss and its restore.
+
+## The 0.87.0 round (brms 2.24.0), opened 2026-12-03, consolidated 2026-12-04 to 2026-12-05
+
+`dev/round-20261203.md` is this round's record, and `dev/rel087-log.md` the
+consolidator's running log. brms 2.24.0 reached CRAN on 2026-12-01 and turned
+0.86.0's CI red; eight lanes (trunc, compois, ordinal, ordbeta, misc, cox, gpby,
+ppout) on 51f65ffe matched it. Each has `dev/<lane>-findings.md` and its reviews
+`dev/reviews/2026-12-03-<lane>*.md`, all ending SHIP. Merged by
+`dev/rel087-merge.sh` with one conflict (two "row 16h" blocks in
+test-brms-likelihood.R; ordbeta's are 16n and 16o now). The CI pin is gone.
+`set_prior()` refuses argument lengths other than 1 or the common one, as brms
+2.24.0 does. The ported brms suite was regenerated against brms 2.24.0: bin 1
+414 of 521, bins 1 and 2 654 of 1084 (654 of 831 transferable). The survey's
+headline stays 89.3, Wald [84.8, 93.9], with 0 verdict changes.
+
+Versions: frmtmb **0.87.0**; frmtmb.eam 0.15.0, latent 0.8.0, sample 0.31.0,
+survival 0.5.0 (each needs frmtmb 0.87.0), spatial 0.5.2 (help only). The
+library is `C:/Users/adf44/source/r/rellib-r26`; `rellib-r25` keeps 0.86.0;
+brms 2.24.0 and mice 3.20.0 are only in `uplib-r87` (the user library still has
+brms 2.23.0 and mice 3.19.0): start a run with
+`FRMTMB_RELLIB=C:/Users/adf44/source/r/uplib-r87`.
+
+### What to know next time
+
+- `git merge-file --union` keeps one copy of a suffix that two inserts share:
+  two upstream entries lost their "- Status: not reported." line. Check a union
+  merge block by block (`dev/rel087-unioncheck.sh`).
+- A subagent that edits files can change their line endings while saying it
+  did not. Check `git ls-files --eol` against a lane checkout after any
+  delegated edit.
+- The ported suite's ids are brms test lines, so a brms release moves them:
+  re-key through a line map (`dev/rel087-linemap.py`), verify the text at both
+  lines, and check repeated lines (`expect_true(length(res) == n)`), which a
+  sequence matcher can pair wrongly.
+- `read.dcf()[1L, 1L]` keeps the field name; `identical()` against an unnamed
+  string is then FALSE.
+- A key-table item that fails tests by design leaves `testthat-problems.rds` in
+  the package's tests; R CMD check's stray-file guard then refuses to build.
+  Delete it before a check.
+- The survey's logs print frmtmb's library only; brms comes from the library
+  order.
 
 ## The 0.86.0 round, opened 2026-11-30, consolidated 2026-12-01
 

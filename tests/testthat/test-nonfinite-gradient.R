@@ -61,7 +61,12 @@ test_that("the three-component mixture the review found ends finite", {
   # each with a finite gradient (dev/ci691-mix3-probe.R).
   # The degenerate component is named in a warning or, where a jittered
   # start passed over it, in the step-start message, which is a message
-  # since the user's decision of 2026-11-13
+  # since the user's decision of 2026-11-13. Where the run ends on the
+  # degenerate component, some of its thresholds can be flat there too,
+  # and then the standard-error check names them. Rounding in the
+  # gradient decides which end: measured at -539.24592 with no such
+  # threshold, and at -539.24588 and -539.24636 with two, all valid
+  # (dev/ordinal-r87-mix3.R)
   said <- character(0)
   fit <- allow_warnings(
     withCallingHandlers(
@@ -73,7 +78,8 @@ test_that("the three-component mixture the review found ends finite", {
       },
       warning = function(w) said <<- c(said, conditionMessage(w))),
     c("mixture(cumulative, sratio, acat)",
-      "Large maximum absolute gradient", "did not report convergence"))
+      "Large maximum absolute gradient", "did not report convergence",
+      "Standard errors are not available"))
   expect_true(any(grepl("mixture(cumulative, sratio, acat)", said,
                         fixed = TRUE)))
   expect_true(all(is.finite(fit$obj$gr(fit$opt$par))))

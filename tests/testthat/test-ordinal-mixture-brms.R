@@ -231,15 +231,22 @@ test_that("hurdle_cumulative() with thres(gr = ) and cs() is brms's", {
   omb_check(bf(yh | thres(gr = g) ~ x, disc ~ 0 + z),
             brms::bf(yh | thres(gr = g) ~ x, disc ~ 0 + z),
             hurdle_cumulative("probit"), B$hurdle_cumulative("probit"), d)
-  # the probit: brms's logit program reads the top category out of
-  # range once cs() or a modeled disc puts it on hurdle_cumulative_
-  # logit_lpmf (dev/upstream-bugs.md, brms-1)
   # a smaller move: a larger one crosses two thresholds on some row,
   # where both densities are NaN
   omb_check(bf(yh ~ cs(x), disc ~ 0 + z, hu ~ z),
             brms::bf(yh ~ cs(x), disc ~ 0 + z, hu ~ z),
             hurdle_cumulative("probit"), B$hurdle_cumulative("probit"), d,
             move = 0.02)
+  # and the logit: cs() or a modeled disc puts it on brms's
+  # hurdle_cumulative_logit_lpmf, which read the top category out of
+  # range through brms 2.23.0 and tests nthres + 1 from 2.24.0 (#1952;
+  # dev/upstream-bugs.md, brms-1)
+  omb_check(bf(yh | thres(gr = g) ~ x, disc ~ 0 + z),
+            brms::bf(yh | thres(gr = g) ~ x, disc ~ 0 + z),
+            hurdle_cumulative(), B$hurdle_cumulative(), d)
+  omb_check(bf(yh ~ cs(x), disc ~ 0 + z, hu ~ z),
+            brms::bf(yh ~ cs(x), disc ~ 0 + z, hu ~ z),
+            hurdle_cumulative(), B$hurdle_cumulative(), d, move = 0.02)
 })
 
 test_that("cs() on cumulative() is brms's program", {

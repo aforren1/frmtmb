@@ -113,36 +113,36 @@ assert	frmtmb	standata:970	pass	TRUE	FALSE		Reserved variable name 'intercept' i
 assert	frmtmb	standata:974	pass	TRUE	FALSE			TRUE
 setup	frmtmb	standata:975		TRUE	FALSE			TRUE
 assert	frmtmb	standata:976	pass	TRUE	FALSE			TRUE
-setup	frmtmb	standata:1045		TRUE	FALSE			TRUE
-setup	frmtmb	standata:1046		TRUE	FALSE			TRUE
-assert	frmtmb	standata:1047	pass	TRUE	FALSE			TRUE
-setup	frmtmb	standata:1051		TRUE	FALSE			TRUE
-setup	frmtmb	standata:1059		TRUE	FALSE			TRUE
-assert	frmtmb	standata:1060	pass	TRUE	FALSE			TRUE
-setup	frmtmb	standata:1062		TRUE	FALSE			TRUE
-assert	frmtmb	standata:1063	pass	TRUE	FALSE			TRUE
-assert	frmtmb	standata:1065	pass	TRUE	FALSE		Number of thresholds needs to be a single value. Without gr = , one threshold vector serves every row, so thres() takes one number; a per-row count needs thres(x, gr = )	TRUE
-setup	frmtmb	standata:1071		TRUE	FALSE			TRUE
-assert	frmtmb	standata:1072	pass	TRUE	FALSE			TRUE
-assert	frmtmb	standata:1073	pass	TRUE	FALSE			TRUE
-assert	frmtmb	standata:1074	pass	TRUE	FALSE			TRUE
-assert	frmtmb	standata:1075	pass	TRUE	FALSE			TRUE
-setup	frmtmb	standata:1077		TRUE	FALSE			TRUE
-assert	frmtmb	standata:1078	pass	TRUE	FALSE			TRUE
-assert	frmtmb	standata:1079	pass	TRUE	FALSE			TRUE
-setup	frmtmb	standata:1081		TRUE	FALSE			TRUE
-assert	frmtmb	standata:1082	pass	TRUE	FALSE			TRUE
-assert	frmtmb	standata:1083	pass	TRUE	FALSE			TRUE
-setup	frmtmb	standata:1110		TRUE	FALSE			TRUE
-setup	frmtmb	standata:1111		TRUE	FALSE			TRUE
-setup	frmtmb	standata:1112		TRUE	FALSE			TRUE
-setup	frmtmb	standata:1113		TRUE	FALSE			TRUE
-assert	frmtmb	standata:1114	pass	TRUE	FALSE			TRUE
-assert	frmtmb	standata:1115	pass	TRUE	FALSE			TRUE
-setup	frmtmb	standata:1117		TRUE	FALSE			TRUE
-assert	frmtmb	standata:1118	own	TRUE	FALSE		cens() upper bounds must not be NA on interval-censored rows	FALSE
-setup	frmtmb	standata:1125		TRUE	FALSE			TRUE
-setup	frmtmb	standata:1128		TRUE	FALSE			TRUE
-assert	frmtmb	standata:1129	pass	TRUE	FALSE			TRUE
-setup	frmtmb	standata:1132		TRUE	FALSE			TRUE
-assert	frmtmb	standata:1133	divergence	FALSE	FALSE	Expected `colnames(sdata$X)` to equal `c("Intercept", "xb", "xc")`. Differences: `actual`:   "Intercept" "xb"      `expected`: "Intercept" "xb" "xc" 		FALSE
+setup	frmtmb	standata:1154		TRUE	FALSE			TRUE
+setup	frmtmb	standata:1155		TRUE	FALSE			TRUE
+assert	frmtmb	standata:1156	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	standata:1160		TRUE	FALSE			TRUE
+setup	frmtmb	standata:1168		TRUE	FALSE			TRUE
+assert	frmtmb	standata:1169	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	standata:1171		TRUE	FALSE			TRUE
+assert	frmtmb	standata:1172	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	standata:1174	unclassified	TRUE	FALSE		Number of thresholds needs to be a single value. Without gr = , one threshold vector serves every row, so thres() takes one number; a per-row count needs thres(x, gr = )	TRUE
+setup	frmtmb	standata:1180		TRUE	FALSE			TRUE
+assert	frmtmb	standata:1181	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	standata:1182	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	standata:1183	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	standata:1184	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	standata:1186		TRUE	FALSE			TRUE
+assert	frmtmb	standata:1187	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	standata:1188	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	standata:1190		TRUE	FALSE			TRUE
+assert	frmtmb	standata:1191	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	standata:1192	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	standata:1219		TRUE	FALSE			TRUE
+setup	frmtmb	standata:1220		TRUE	FALSE			TRUE
+setup	frmtmb	standata:1221		TRUE	FALSE			TRUE
+setup	frmtmb	standata:1222		TRUE	FALSE			TRUE
+assert	frmtmb	standata:1223	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	standata:1224	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	standata:1226		TRUE	FALSE			TRUE
+assert	frmtmb	standata:1227	own	TRUE	FALSE		cens() upper bounds must not be NA on interval-censored rows	FALSE
+setup	frmtmb	standata:1234		TRUE	FALSE			TRUE
+setup	frmtmb	standata:1237		TRUE	FALSE			TRUE
+assert	frmtmb	standata:1238	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	standata:1241		TRUE	FALSE			TRUE
+assert	frmtmb	standata:1242	unclassified	FALSE	FALSE	Expected `colnames(sdata$X)` to equal `c("Intercept", "xb", "xc")`. Differences: `actual`:   "Intercept" "xb"      `expected`: "Intercept" "xb" "xc" 		FALSE

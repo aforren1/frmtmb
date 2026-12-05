@@ -88,6 +88,40 @@ test_that("gp(x, by = f) is one GP per level, as the closed form says", {
   expect_lt(-as.numeric(logLik(fit)) - op$value, 1e-6 * abs(op$value))
 })
 
+test_that("the levels of gp(x, by = f) find their length scales together", {
+  # The start's grid read one level's length scale with the other level's
+  # field held long, against noise that field inflated, and every level
+  # stopped at a long field: 70.75 nats below the maximum at code 0 with
+  # no warning (review of lane gp, 2026-11-30, finding 2; the data are
+  # row "wig 80 1" of its grid)
+  set.seed(74111)
+  x <- sort(round(stats::runif(80L, 0, 10), 4))
+  z <- stats::rnorm(80L)
+  e <- 0.02 * stats::rnorm(80L)
+  g <- factor(sample(c("a", "b"), 80L, TRUE))
+  d <- data.frame(x = x, g = g, y = sin(7 * x) + 0.2 * x + e)
+  fit <- frm(bf(y ~ g + gp(x, by = g)), data = d)
+  # the closed form, descended from short length scales and from the fit's
+  # own point, so the reference cannot stop short of the fit
+  sub <- gpby_sub(d, "g")
+  nll <- function(p) {
+    # a step to a kernel that does not factor is a step away
+    tryCatch(gpby_ref_nll(d$y, p[1] + p[2] * (d$g == "b"),
+                          gpby_ref_cov(d$x, sub, exp(p[3:4]), exp(p[5:6]),
+                                       exp(p[7]))),
+             error = function(e) 1e10)
+  }
+  e <- gpby_est(fit)
+  starts <- list(c(mean(d$y), 0, 0, 0, log(0.3), log(0.3), log(0.05)),
+                 c(fit$estimates$beta[1:2], log(e$sd), log(e$ell),
+                   log(e$sigma)))
+  ref <- min(vapply(starts, function(p0) {
+    stats::optim(p0, nll, method = "BFGS",
+                 control = list(reltol = 1e-12, maxit = 2000))$value
+  }, 0))
+  expect_lt(-as.numeric(logLik(fit)) - ref, 1e-6 * abs(ref))
+})
+
 test_that("a numeric by multiplies one GP, and cmc = FALSE fits contrasts", {
   d <- gpby_data()
   fw <- frm(bf(y ~ gp(x, by = w)), data = d)
@@ -345,6 +379,52 @@ test_that("check C: gp(by = ) Hilbert-space terms are brms's joint density", {
       "spacing its basis resolves"))
     brms_lp_check(bform, gaussian(), d, fit, joint = TRUE)
   }
+})
+
+test_that("a gp(by = ) term's field adds to the gp() terms beside it", {
+  # brms 2.23.0 assigned each by-level's field to its rows and so dropped
+  # every gp() term written before the by-term there (brms #1979, fixed in
+  # brms 2.24.0): 0.32 of the largest prediction off on the first model
+  # below, and 0.46 on the exact one. frmtmb adds them, and brms 2.24.0,
+  # started at frmtmb's estimates, reads the same values
+  # (dev/gpby-findings.md, round of 2026-12-03, item 1).
+  skip_unless_brms_fit()
+  set.seed(19790)
+  n <- 90
+  d <- data.frame(x = stats::runif(n, 0, 10), z = stats::runif(n, 0, 10),
+                  g = factor(rep(c("a", "b", "c"), length.out = n)))
+  d$y <- 1 + sin(d$x) * c(1, -1, 0.5)[d$g] + 0.8 * cos(d$z) +
+    stats::rnorm(n, 0, 0.3)
+  # the exact form on a coarse grid of positions: brms rebuilds the field
+  # from zgp through its own kernel factor, which amplifies the two
+  # programs' rounding by the kernel's condition
+  de <- data.frame(x = sample(seq(0, 10, by = 1.25), n, TRUE),
+                   z = sample(seq(0.5, 9.5, by = 1.5), n, TRUE),
+                   g = factor(rep(c("a", "b", "c"), length.out = n)))
+  de$y <- 1 + sin(2.5 * de$x) * c(1, -1, 0.5)[de$g] +
+    0.8 * cos(2.5 * de$z) + stats::rnorm(n, 0, 0.3)
+  nd <- data.frame(x = rep(seq(0.25, 9.75, length.out = 7), 3),
+                   z = rep(seq(0.5, 9.5, length.out = 7), 3),
+                   g = factor(rep(c("a", "b", "c"), each = 7)))
+  for (form in c("y ~ gp(z, k = 20) + gp(x, by = g, k = 20)",
+                 "y ~ gp(x, k = 20) + gp(x, by = g, k = 20)")) {
+    fo <- stats::as.formula(form)
+    fit <- frm(bf(fo), data = d)
+    bb <- brms_fixed_cached(brms::bf(fo), gaussian(), d, fit)
+    for (nwd in list(NULL, nd)) {
+      ours <- as.numeric(frm_linpred(fit, newdata = nwd))
+      theirs <- brms::posterior_epred(bb, newdata = nwd)[1L, ]
+      expect_lt(max(abs(ours - theirs)), 1e-10 * max(abs(theirs)))
+    }
+  }
+  # an exact gp(z) at its white limit here, which frm() says
+  fo <- y ~ gp(z) + gp(x, by = g)
+  fit <- allow_gp_basis(frm(bf(fo), data = de))
+  bb <- brms_fixed_cached(brms::bf(fo), gaussian(), de, fit)
+  ours <- as.numeric(frm_linpred(fit))
+  theirs <- brms::posterior_epred(bb)[1L, ]
+  # read 9.1e-12 of the largest value, at a kernel condition of 2e18
+  expect_lt(max(abs(ours - theirs)), 1e-6 * max(abs(theirs)))
 })
 
 test_that("check C: a gp(by = ) in sigma and in a multivariate model", {

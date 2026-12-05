@@ -1,6 +1,7 @@
-# Locate brms 2.23.0's bin-2 blocks and every assertion inside them, by
-# parsing, and check the counts against the audit's: 59 assertions in 14
-# blocks of bin 2T, 270 in 68 of bin 2P (dev/brms-suite-audit.md).
+# Locate the bin-2 blocks of brms's suite (dev/brmsport-suite.R) and
+# every assertion inside them, by parsing, and check each block's count
+# against the classification (brms 2.23.0's was 59 assertions in 14
+# blocks of bin 2T, 270 in 68 of bin 2P; dev/brms-suite-audit.md).
 # Sourced by dev/brmsport-bin2-gen.R and dev/brmsport-bin2-ledger.R;
 # run alone it prints the census.
 #

@@ -84,7 +84,7 @@ term of that factor reads the same seen level: the row takes that
 level's fitted effects, and its \code{Est.Error} carries their
 conditional variance rather than the marginal one. One choice
 serves every response of a multivariate call. Two different unseen
-values of one \code{mm()} term read two seen levels; brms 2.23.0 gives
+values of one \code{mm()} term read two seen levels; brms 2.24.0 gives
 them one, because it numbers unseen values per member rather than
 by value. It acts only with \code{allow_new_levels = TRUE}, as in brms. \code{"uncertainty"} chooses a
 level per posterior draw, and a maximum-likelihood fit has none, so
@@ -215,7 +215,7 @@ of 25\% for a log link on a Gamma value of shape 1.2.
 
 With \code{scale = "linear"}, \code{dpar} reads a distributional parameter with no
 predictor on its link scale, as it reads one with a predictor. This diverges
-from brms 2.23.0, which returns the stored natural value. For one model, brms
+from brms 2.24.0, which returns the stored natural value. For one model, brms
 reads 7.48 with \code{shape} unmodeled and 2.01 with \code{shape ~ 1}, and frmtmb reads
 2.01 in both. On another fit, frmtmb reads 0.776 where brms reads 2.17.
 \code{scale = "response"} reads the natural value in both packages.

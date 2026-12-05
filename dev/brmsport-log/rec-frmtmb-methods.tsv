@@ -1,267 +1,267 @@
 assert	frmtmb	brmsfit-methods:112	pass	TRUE	FALSE			TRUE
 assert	frmtmb	brmsfit-methods:113	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:150		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:151	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:152		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:154	divergence	FALSE	FALSE	Expected `is(object, "ggplot")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
 setup	frmtmb	brmsfit-methods:156		TRUE	FALSE			TRUE
 assert	frmtmb	brmsfit-methods:157	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:159		TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:161		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:162	divergence	FALSE	FALSE	Expected `is(object, "ggplot")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
-setup	frmtmb	brmsfit-methods:163		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:164	divergence	FALSE	FALSE	Expected `is(object, "ggplot")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
-setup	frmtmb	brmsfit-methods:166		FALSE	FALSE	spaghetti = TRUE draws one curve per draw, and with band = "wald" a maximum-likelihood fit has only its estimate. Use band = "boot", whose refits give one curve each, or draw from the posterior with frmtmb.sample::frm_sample()		FALSE
-assert	frmtmb	brmsfit-methods:167	cannot transfer	FALSE	TRUE	STALE: reads 'me', whose last assignment failed: spaghetti = TRUE draws one curve per draw, and with band = "wald" a maximum-likelihood fit has only its estimate. Use band = "boot", whose refits give one curve each, or draw from the posterior with frmtmb.sample::frm_sample()		FALSE
-setup	frmtmb	brmsfit-methods:168		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:169	cannot transfer	FALSE	TRUE	STALE: reads 'meplot', whose last assignment failed: STALE: reads 'me', whose last assignment failed: spaghetti = TRUE draws one curve per draw, and with band = "wald" a maximum-likelihood fit has only its estimate. Use band = "boot", whose refits give one curve each, or draw from the posterior with frmtmb.sample::frm_sample()		FALSE
-assert	frmtmb	brmsfit-methods:170	pass	TRUE	FALSE		Cannot use 'spaghetti' and 'surface' at the same time.	TRUE
-setup	frmtmb	brmsfit-methods:175		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:177	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:178		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:179	pass	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:158		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:160	unclassified	FALSE	FALSE	Expected `is(object, "ggplot")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
+setup	frmtmb	brmsfit-methods:162		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:163	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:165		TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:167		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:168	unclassified	FALSE	FALSE	Expected `is(object, "ggplot")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
+setup	frmtmb	brmsfit-methods:169		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:170	pass	FALSE	FALSE	Expected `is(object, "ggplot")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
+setup	frmtmb	brmsfit-methods:172		FALSE	FALSE	spaghetti = TRUE draws one curve per draw, and with band = "wald" a maximum-likelihood fit has only its estimate. Use band = "boot", whose refits give one curve each, or draw from the posterior with frmtmb.sample::frm_sample()		FALSE
+assert	frmtmb	brmsfit-methods:173	unclassified	FALSE	TRUE	STALE: reads 'me', whose last assignment failed: spaghetti = TRUE draws one curve per draw, and with band = "wald" a maximum-likelihood fit has only its estimate. Use band = "boot", whose refits give one curve each, or draw from the posterior with frmtmb.sample::frm_sample()		FALSE
+setup	frmtmb	brmsfit-methods:174		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:175	unclassified	FALSE	TRUE	STALE: reads 'meplot', whose last assignment failed: STALE: reads 'me', whose last assignment failed: spaghetti = TRUE draws one curve per draw, and with band = "wald" a maximum-likelihood fit has only its estimate. Use band = "boot", whose refits give one curve each, or draw from the posterior with frmtmb.sample::frm_sample()		FALSE
+assert	frmtmb	brmsfit-methods:176	unclassified	TRUE	FALSE		Cannot use 'spaghetti' and 'surface' at the same time.	TRUE
 setup	frmtmb	brmsfit-methods:181		TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:186		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:183	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:184		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:185	unclassified	TRUE	FALSE			TRUE
 setup	frmtmb	brmsfit-methods:187		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:188	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:190		TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:191		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:192	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:194		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:197	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:198		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:201	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:203	pass	TRUE	FALSE		All specified effects are invalid for this model. Valid effects are (combinations of): 'Trt', 'Age', 'volume', 'Exp', 'visit'	TRUE
-assert	frmtmb	brmsfit-methods:205	pass	TRUE	FALSE		Some specified effects are invalid for this model: 'Trtc' Valid effects are (combinations of): 'Trt', 'Age', 'volume', 'Exp', 'visit'	TRUE
-assert	frmtmb	brmsfit-methods:207	own	TRUE	FALSE		Effects support at most two variables: 'Trtc:a:b'	FALSE
-setup	frmtmb	brmsfit-methods:210		TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:211		TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:212		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:213	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:214		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:215	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:217	divergence	FALSE	FALSE	Expected `me4 <- conditional_effects(fit4)` to throw a warning.		FALSE
-assert	frmtmb	brmsfit-methods:221	divergence	FALSE	TRUE	STALE: reads 'me4', whose last assignment failed: Expected `me4 <- conditional_effects(fit4)` to throw a warning.		FALSE
-setup	frmtmb	brmsfit-methods:222		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:223	divergence	FALSE	FALSE	Expected `is(me4, "brms_conditional_effects")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
-setup	frmtmb	brmsfit-methods:225		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:226	divergence	FALSE	FALSE	Expected `is(me5, "brms_conditional_effects")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
+setup	frmtmb	brmsfit-methods:192		TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:193		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:194	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:196		TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:197		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:198	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:200		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:203	pass	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:204		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:207	pass	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:209	unclassified	TRUE	FALSE		All specified effects are invalid for this model. Valid effects are (combinations of): 'Trt', 'Age', 'volume', 'Exp', 'visit'	TRUE
+assert	frmtmb	brmsfit-methods:211	unclassified	TRUE	FALSE		Some specified effects are invalid for this model: 'Trtc' Valid effects are (combinations of): 'Trt', 'Age', 'volume', 'Exp', 'visit'	TRUE
+assert	frmtmb	brmsfit-methods:213	own	TRUE	FALSE		Effects support at most two variables: 'Trtc:a:b'	FALSE
+setup	frmtmb	brmsfit-methods:216		TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:217		TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:218		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:219	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:220		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:221	divergence	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:223	divergence	FALSE	FALSE	Expected `me4 <- conditional_effects(fit4)` to throw a warning.		FALSE
+assert	frmtmb	brmsfit-methods:227	unclassified	FALSE	TRUE	STALE: reads 'me4', whose last assignment failed: Expected `me4 <- conditional_effects(fit4)` to throw a warning.		FALSE
 setup	frmtmb	brmsfit-methods:228		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:229	divergence	FALSE	FALSE	Expected `is(me6, "brms_conditional_effects")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
-setup	frmtmb	brmsfit-methods:268		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:269	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:270	divergence	FALSE	FALSE	Expected `is(ms, "brms_conditional_effects")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
-setup	frmtmb	brmsfit-methods:272		FALSE	FALSE	conditional_smooths() on a maximum-likelihood fit has no draws, so `ndraws` has nothing to act on. Draw from the posterior with frmtmb.sample::frm_sample() and call conditional_smooths() on the draws		FALSE
-assert	frmtmb	brmsfit-methods:273	cannot transfer	FALSE	TRUE	STALE: reads 'ms', whose last assignment failed: conditional_smooths() on a maximum-likelihood fit has no draws, so `ndraws` has nothing to act on. Draw from the posterior with frmtmb.sample::frm_sample() and call conditional_smooths() on the draws		FALSE
-assert	frmtmb	brmsfit-methods:275	pass	TRUE	FALSE		No valid smooth terms found in the model.	TRUE
-assert	frmtmb	brmsfit-methods:277	pass	TRUE	FALSE		No valid smooth terms found in the model.	TRUE
-assert	frmtmb	brmsfit-methods:282	divergence	FALSE	FALSE	Expected `family(fit1)` to inherit from "character". Actual inheritance: "frmtmb_family"		FALSE
-assert	frmtmb	brmsfit-methods:283	divergence	FALSE	FALSE	Expected `family(fit6, resp = "count")` to inherit from "character". Actual inheritance: "frmtmb_family"		FALSE
-assert	frmtmb	brmsfit-methods:284	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:285	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:291		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:292	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:293	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:295		TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:300		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:301	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:302		TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:303		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:305	pass	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:229	divergence	FALSE	FALSE	Expected `is(me4, "brms_conditional_effects")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
+setup	frmtmb	brmsfit-methods:231		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:232	unclassified	FALSE	FALSE	Expected `is(me5, "brms_conditional_effects")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
+setup	frmtmb	brmsfit-methods:234		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:235	unclassified	FALSE	FALSE	Expected `is(me6, "brms_conditional_effects")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
+setup	frmtmb	brmsfit-methods:274		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:275	pass	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:276	unclassified	FALSE	FALSE	Expected `is(ms, "brms_conditional_effects")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
+setup	frmtmb	brmsfit-methods:278		FALSE	FALSE	conditional_smooths() on a maximum-likelihood fit has no draws, so `ndraws` has nothing to act on. Draw from the posterior with frmtmb.sample::frm_sample() and call conditional_smooths() on the draws		FALSE
+assert	frmtmb	brmsfit-methods:279	unclassified	FALSE	TRUE	STALE: reads 'ms', whose last assignment failed: conditional_smooths() on a maximum-likelihood fit has no draws, so `ndraws` has nothing to act on. Draw from the posterior with frmtmb.sample::frm_sample() and call conditional_smooths() on the draws		FALSE
+assert	frmtmb	brmsfit-methods:281	unclassified	TRUE	FALSE		No valid smooth terms found in the model.	TRUE
+assert	frmtmb	brmsfit-methods:283	divergence	TRUE	FALSE		No valid smooth terms found in the model.	TRUE
+assert	frmtmb	brmsfit-methods:288	unclassified	FALSE	FALSE	Expected `family(fit1)` to inherit from "character". Actual inheritance: "frmtmb_family"		FALSE
+assert	frmtmb	brmsfit-methods:289	unclassified	FALSE	FALSE	Expected `family(fit6, resp = "count")` to inherit from "character". Actual inheritance: "frmtmb_family"		FALSE
+assert	frmtmb	brmsfit-methods:290	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:291	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:297		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:298	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:299	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:301		TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:306		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:307	unclassified	TRUE	FALSE			TRUE
 setup	frmtmb	brmsfit-methods:308		TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:312		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:314	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:315		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:317	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:320		TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:324		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:325	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:326	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:327		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:328	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:329	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:330	own	TRUE	FALSE		Unknown dpar: 'inv' for response 'count'. Available: mu, sigma, nu	FALSE
+setup	frmtmb	brmsfit-methods:309		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:311	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:314		TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:318		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:320	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:321		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:323	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:326		TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:330		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:331	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:332	unclassified	TRUE	FALSE			TRUE
 setup	frmtmb	brmsfit-methods:333		TRUE	FALSE			TRUE
 assert	frmtmb	brmsfit-methods:334	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:335		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:337	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:338		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:339	pass	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:335	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:336	own	TRUE	FALSE		Unknown dpar: 'inv' for response 'count'. Available: mu, sigma, nu	FALSE
+setup	frmtmb	brmsfit-methods:339		TRUE	FALSE			TRUE
 assert	frmtmb	brmsfit-methods:340	pass	TRUE	FALSE			TRUE
 setup	frmtmb	brmsfit-methods:341		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:342	pass	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:343	unclassified	TRUE	FALSE			TRUE
 setup	frmtmb	brmsfit-methods:344		TRUE	FALSE			TRUE
 assert	frmtmb	brmsfit-methods:345	pass	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:346	unclassified	TRUE	FALSE			TRUE
 setup	frmtmb	brmsfit-methods:347		TRUE	FALSE			TRUE
 assert	frmtmb	brmsfit-methods:348	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:349		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:350	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:351		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:352	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:354		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:355	pass	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:350		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:351	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:353		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:354	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:355		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:356	unclassified	TRUE	FALSE			TRUE
 setup	frmtmb	brmsfit-methods:357		TRUE	FALSE			TRUE
 assert	frmtmb	brmsfit-methods:358	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:359	pass	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:360		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:361	unclassified	TRUE	FALSE			TRUE
 setup	frmtmb	brmsfit-methods:363		TRUE	FALSE			TRUE
 assert	frmtmb	brmsfit-methods:364	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:368		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:369	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:373	divergence	FALSE	TRUE	ERROR: could not find function "is.brmsformula"		FALSE
-setup	frmtmb	brmsfit-methods:388		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:389	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:390	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:391	divergence	FALSE	FALSE	Expected `is(object, "ggplot")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
-setup	frmtmb	brmsfit-methods:393		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:394	hollow	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:365	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:369		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:370	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:374		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:375	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:379	unclassified	FALSE	TRUE	ERROR: could not find function "is.brmsformula"		FALSE
+setup	frmtmb	brmsfit-methods:394		TRUE	FALSE			TRUE
 assert	frmtmb	brmsfit-methods:395	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:396	divergence	FALSE	FALSE	Expected `is(object, "ggplot")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
-setup	frmtmb	brmsfit-methods:398		FALSE	FALSE	Some parameters cannot be found in the model:  'r_visit[4,Intercept]' variables() lists every name; brms's default class = "b" puts b_ before each name, so a name such as sigma or sd_<group>__<coef> needs class = NULL		FALSE
-assert	frmtmb	brmsfit-methods:399	divergence	FALSE	TRUE	STALE: reads 'hyp', whose last assignment failed: Some parameters cannot be found in the model:  'r_visit[4,Intercept]' variables() lists every name; brms's default class = "b" puts b_ before each name, so a name such as sigma or sd_<group>__<coef> needs class = NULL		TRUE
-assert	frmtmb	brmsfit-methods:400	divergence	FALSE	TRUE	STALE: reads 'hyp', whose last assignment failed: Some parameters cannot be found in the model:  'r_visit[4,Intercept]' variables() lists every name; brms's default class = "b" puts b_ before each name, so a name such as sigma or sd_<group>__<coef> needs class = NULL		FALSE
-assert	frmtmb	brmsfit-methods:401	divergence	FALSE	TRUE	STALE: reads 'hyp', whose last assignment failed: Some parameters cannot be found in the model:  'r_visit[4,Intercept]' variables() lists every name; brms's default class = "b" puts b_ before each name, so a name such as sigma or sd_<group>__<coef> needs class = NULL		FALSE
-setup	frmtmb	brmsfit-methods:403		FALSE	FALSE	hypothesis() cannot honor scope = "coef": brms evaluates the hypothesis on each group level's draws from coef(summary = FALSE), and a maximum-likelihood fit has no draws of a group level. Sample with frmtmb.sample::frm_sample() for that, or write the level's own parameter out		FALSE
-assert	frmtmb	brmsfit-methods:407	divergence	FALSE	TRUE	STALE: reads 'hyp', whose last assignment failed: hypothesis() cannot honor scope = "coef": brms evaluates the hypothesis on each group level's draws from coef(summary = FALSE), and a maximum-likelihood fit has no draws of a group level. Sample with frmtmb.sample::frm_sample() for that, or write the level's own parameter out		FALSE
-assert	frmtmb	brmsfit-methods:408	divergence	FALSE	TRUE	STALE: reads 'hyp', whose last assignment failed: hypothesis() cannot honor scope = "coef": brms evaluates the hypothesis on each group level's draws from coef(summary = FALSE), and a maximum-likelihood fit has no draws of a group level. Sample with frmtmb.sample::frm_sample() for that, or write the level's own parameter out		FALSE
-assert	frmtmb	brmsfit-methods:410	pass	TRUE	FALSE		Some parameters cannot be found in the model:  'b_x' variables() lists every name; brms's default class = "b" puts b_ before each name, so a name such as sigma or sd_<group>__<coef> needs class = NULL	TRUE
-assert	frmtmb	brmsfit-methods:412	pass	TRUE	FALSE		Argument 'hypothesis' must be a character vector.	TRUE
-assert	frmtmb	brmsfit-methods:414	own	TRUE	FALSE		`alpha` must be a single number strictly between 0 and 1, not numeric "2"	FALSE
-assert	frmtmb	brmsfit-methods:417	pass	TRUE	FALSE		Every hypothesis must be of the form 'left (= OR < OR >) right': 'b_Agex0' states no relation. Write 'b_Agex0 = 0' for the test against zero, which is what brms writes	TRUE
-setup	frmtmb	brmsfit-methods:422		FALSE	FALSE	cannot coerce class '"frmtmb_fit"' to a data.frame		FALSE
-assert	frmtmb	brmsfit-methods:423	cannot transfer	FALSE	TRUE	STALE: reads 'hyp', whose last assignment failed: cannot coerce class '"frmtmb_fit"' to a data.frame		TRUE
-setup	frmtmb	brmsfit-methods:424		FALSE	FALSE	Some parameters cannot be found in the model:  'bsp_meAgeAgeSD', 'sigma'		FALSE
-assert	frmtmb	brmsfit-methods:425	cannot transfer	FALSE	TRUE	STALE: reads 'hyp', whose last assignment failed: Some parameters cannot be found in the model:  'bsp_meAgeAgeSD', 'sigma'		TRUE
-assert	frmtmb	brmsfit-methods:567	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:584	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:585	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:589	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:604	cannot transfer	FALSE	FALSE	ERROR: plot() cannot honor `plot`: brms decides with it whether the pages of posterior panels are drawn or only returned. plot() of a maximum-likelihood fit draws residual diagnostics, and a fit has no draws and no per-parameter panels. For brms's display, sample first: plot(frmtmb.sample::frm_sample(fit), variable = , regex = , N = ). For one parameter's likelihood, plot(profile(fit, parm))		FALSE
-assert	frmtmb	brmsfit-methods:605	cannot transfer	FALSE	FALSE	ERROR: plot() cannot honor `variable`: brms chooses the parameters whose posterior draws it plots with it. plot() of a maximum-likelihood fit draws residual diagnostics, and a fit has no draws and no per-parameter panels. For brms's display, sample first: plot(frmtmb.sample::frm_sample(fit), variable = , regex = , N = ). For one parameter's likelihood, plot(profile(fit, parm))		FALSE
-assert	frmtmb	brmsfit-methods:606	cannot transfer	FALSE	FALSE	ERROR: plot() cannot honor `variable`: brms chooses the parameters whose posterior draws it plots with it. plot() of a maximum-likelihood fit draws residual diagnostics, and a fit has no draws and no per-parameter panels. For brms's display, sample first: plot(frmtmb.sample::frm_sample(fit), variable = , regex = , N = ). For one parameter's likelihood, plot(profile(fit, parm))		FALSE
-assert	frmtmb	brmsfit-methods:607	cannot transfer	FALSE	TRUE	VACUOUS: plot() cannot honor `variable`: brms chooses the parameters whose posterior draws it plots with it. plot() of a maximum-likelihood fit draws residual diagnostics, and a fit has no draws and no per-parameter panels. For brms's display, sample first: plot(frmtmb.sample::frm_sample(fit), variable = , regex = , N = ). For one parameter's likelihood, plot(profile(fit, parm))	plot() cannot honor `variable`: brms chooses the parameters whose posterior draws it plots with it. plot() of a maximum-likelihood fit draws residual diagnostics, and a fit has no draws and no per-parameter panels. For brms's display, sample first: plot(frmtmb.sample::frm_sample(fit), variable = , regex = , N = ). For one parameter's likelihood, plot(profile(fit, parm))	TRUE
-assert	frmtmb	brmsfit-methods:674	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:675	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:676	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:677	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:678		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:679	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:680		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:682	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:684		FALSE	FALSE	pp_check(type = "loo_pit_qq") weights posterior draws by Pareto-smoothed importance sampling, and a maximum-likelihood fit has no posterior draws. Sample with frmtmb.sample::frm_sample() and call pp_check() on the draws		FALSE
-assert	frmtmb	brmsfit-methods:685	divergence	FALSE	TRUE	STALE: reads 'pp', whose last assignment failed: pp_check(type = "loo_pit_qq") weights posterior draws by Pareto-smoothed importance sampling, and a maximum-likelihood fit has no posterior draws. Sample with frmtmb.sample::frm_sample() and call pp_check() on the draws		TRUE
+assert	frmtmb	brmsfit-methods:396	divergence	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:397	unclassified	FALSE	FALSE	Expected `is(object, "ggplot")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
+setup	frmtmb	brmsfit-methods:399		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:400	divergence	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:401	divergence	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:402	unclassified	FALSE	FALSE	Expected `is(object, "ggplot")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
+setup	frmtmb	brmsfit-methods:404		FALSE	FALSE	Some parameters cannot be found in the model:  'r_visit[4,Intercept]' variables() lists every name; brms's default class = "b" puts b_ before each name, so a name such as sigma or sd_<group>__<coef> needs class = NULL		FALSE
+assert	frmtmb	brmsfit-methods:405	unclassified	FALSE	TRUE	STALE: reads 'hyp', whose last assignment failed: Some parameters cannot be found in the model:  'r_visit[4,Intercept]' variables() lists every name; brms's default class = "b" puts b_ before each name, so a name such as sigma or sd_<group>__<coef> needs class = NULL		TRUE
+assert	frmtmb	brmsfit-methods:406	unclassified	FALSE	TRUE	STALE: reads 'hyp', whose last assignment failed: Some parameters cannot be found in the model:  'r_visit[4,Intercept]' variables() lists every name; brms's default class = "b" puts b_ before each name, so a name such as sigma or sd_<group>__<coef> needs class = NULL		FALSE
+assert	frmtmb	brmsfit-methods:407	divergence	FALSE	TRUE	STALE: reads 'hyp', whose last assignment failed: Some parameters cannot be found in the model:  'r_visit[4,Intercept]' variables() lists every name; brms's default class = "b" puts b_ before each name, so a name such as sigma or sd_<group>__<coef> needs class = NULL		FALSE
+setup	frmtmb	brmsfit-methods:409		FALSE	FALSE	hypothesis() cannot honor scope = "coef": brms evaluates the hypothesis on each group level's draws from coef(summary = FALSE), and a maximum-likelihood fit has no draws of a group level. Sample with frmtmb.sample::frm_sample() for that, or write the level's own parameter out		FALSE
+assert	frmtmb	brmsfit-methods:413	unclassified	FALSE	TRUE	STALE: reads 'hyp', whose last assignment failed: hypothesis() cannot honor scope = "coef": brms evaluates the hypothesis on each group level's draws from coef(summary = FALSE), and a maximum-likelihood fit has no draws of a group level. Sample with frmtmb.sample::frm_sample() for that, or write the level's own parameter out		FALSE
+assert	frmtmb	brmsfit-methods:414	pass	FALSE	TRUE	STALE: reads 'hyp', whose last assignment failed: hypothesis() cannot honor scope = "coef": brms evaluates the hypothesis on each group level's draws from coef(summary = FALSE), and a maximum-likelihood fit has no draws of a group level. Sample with frmtmb.sample::frm_sample() for that, or write the level's own parameter out		FALSE
+assert	frmtmb	brmsfit-methods:416	unclassified	TRUE	FALSE		Some parameters cannot be found in the model:  'b_x' variables() lists every name; brms's default class = "b" puts b_ before each name, so a name such as sigma or sd_<group>__<coef> needs class = NULL	TRUE
+assert	frmtmb	brmsfit-methods:418	unclassified	TRUE	FALSE		Argument 'hypothesis' must be a character vector.	TRUE
+assert	frmtmb	brmsfit-methods:420	own	TRUE	FALSE		`alpha` must be a single number strictly between 0 and 1, not numeric "2"	FALSE
+assert	frmtmb	brmsfit-methods:423	cannot transfer	TRUE	FALSE		Every hypothesis must be of the form 'left (= OR < OR >) right': 'b_Agex0' states no relation. Write 'b_Agex0 = 0' for the test against zero, which is what brms writes	TRUE
+setup	frmtmb	brmsfit-methods:428		FALSE	FALSE	cannot coerce class '"frmtmb_fit"' to a data.frame		FALSE
+assert	frmtmb	brmsfit-methods:429	unclassified	FALSE	TRUE	STALE: reads 'hyp', whose last assignment failed: cannot coerce class '"frmtmb_fit"' to a data.frame		TRUE
+setup	frmtmb	brmsfit-methods:430		FALSE	FALSE	Some parameters cannot be found in the model:  'bsp_meAgeAgeSD', 'sigma'		FALSE
+assert	frmtmb	brmsfit-methods:431	unclassified	FALSE	TRUE	STALE: reads 'hyp', whose last assignment failed: Some parameters cannot be found in the model:  'bsp_meAgeAgeSD', 'sigma'		TRUE
+assert	frmtmb	brmsfit-methods:573	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:590	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:591	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:595	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:610	unclassified	FALSE	FALSE	ERROR: plot() cannot honor `plot`: brms decides with it whether the pages of posterior panels are drawn or only returned. plot() of a maximum-likelihood fit draws residual diagnostics, and a fit has no draws and no per-parameter panels. For brms's display, sample first: plot(frmtmb.sample::frm_sample(fit), variable = , regex = , N = ). For one parameter's likelihood, plot(profile(fit, parm))		FALSE
+assert	frmtmb	brmsfit-methods:611	unclassified	FALSE	FALSE	ERROR: plot() cannot honor `variable`: brms chooses the parameters whose posterior draws it plots with it. plot() of a maximum-likelihood fit draws residual diagnostics, and a fit has no draws and no per-parameter panels. For brms's display, sample first: plot(frmtmb.sample::frm_sample(fit), variable = , regex = , N = ). For one parameter's likelihood, plot(profile(fit, parm))		FALSE
+assert	frmtmb	brmsfit-methods:612	unclassified	FALSE	FALSE	ERROR: plot() cannot honor `variable`: brms chooses the parameters whose posterior draws it plots with it. plot() of a maximum-likelihood fit draws residual diagnostics, and a fit has no draws and no per-parameter panels. For brms's display, sample first: plot(frmtmb.sample::frm_sample(fit), variable = , regex = , N = ). For one parameter's likelihood, plot(profile(fit, parm))		FALSE
+assert	frmtmb	brmsfit-methods:613	unclassified	FALSE	TRUE	VACUOUS: plot() cannot honor `variable`: brms chooses the parameters whose posterior draws it plots with it. plot() of a maximum-likelihood fit draws residual diagnostics, and a fit has no draws and no per-parameter panels. For brms's display, sample first: plot(frmtmb.sample::frm_sample(fit), variable = , regex = , N = ). For one parameter's likelihood, plot(profile(fit, parm))	plot() cannot honor `variable`: brms chooses the parameters whose posterior draws it plots with it. plot() of a maximum-likelihood fit draws residual diagnostics, and a fit has no draws and no per-parameter panels. For brms's display, sample first: plot(frmtmb.sample::frm_sample(fit), variable = , regex = , N = ). For one parameter's likelihood, plot(profile(fit, parm))	TRUE
+assert	frmtmb	brmsfit-methods:686	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:687	unclassified	TRUE	FALSE			TRUE
 assert	frmtmb	brmsfit-methods:688	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:693	pass	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:689	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:690		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:691	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:692		TRUE	FALSE			TRUE
 assert	frmtmb	brmsfit-methods:694	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:695	pass	TRUE	FALSE		Variable 'x' could not be found in the data.	TRUE
-assert	frmtmb	brmsfit-methods:697	pass	TRUE	FALSE		Type 'wrong_type' is not a valid ppc type. Valid types are: 'bars', 'bars_grouped', 'boxplot', 'calibration', 'calibration_grouped', 'calibration_overlay', 'calibration_overlay_grouped', 'dens', 'dens_overlay', 'dens_overlay_grouped', 'dots', 'ecdf_overlay', 'ecdf_overlay_grouped', 'error_binned', 'error_hist', 'error_hist_grouped', 'error_scatter', 'error_scatter_avg', 'error_scatter_avg_grouped'	TRUE
-assert	frmtmb	brmsfit-methods:698	pass	TRUE	FALSE		Argument 'group' is required for ppc type 'violin_grouped'.	TRUE
-assert	frmtmb	brmsfit-methods:699	pass	TRUE	FALSE		Variable 'g' could not be found in the data.	TRUE
-assert	frmtmb	brmsfit-methods:701	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:702	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:703	pass	TRUE	FALSE		Type 'error_binned' is not available for polytomous models: the 'sratio' response is a category, and a binned error needs a numeric one, as in brms	TRUE
-setup	frmtmb	brmsfit-methods:725		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:726	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:727	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:728		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:729	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:731		TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:736		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:737	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:739		TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:696		FALSE	FALSE	pp_check(type = "loo_pit_qq") weights posterior draws by Pareto-smoothed importance sampling, and a maximum-likelihood fit has no posterior draws. Sample with frmtmb.sample::frm_sample() and call pp_check() on the draws		FALSE
+assert	frmtmb	brmsfit-methods:697	pass	FALSE	TRUE	STALE: reads 'pp', whose last assignment failed: pp_check(type = "loo_pit_qq") weights posterior draws by Pareto-smoothed importance sampling, and a maximum-likelihood fit has no posterior draws. Sample with frmtmb.sample::frm_sample() and call pp_check() on the draws		TRUE
+assert	frmtmb	brmsfit-methods:700	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:705	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:706	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:707	unclassified	TRUE	FALSE		Variable 'x' could not be found in the data.	TRUE
+assert	frmtmb	brmsfit-methods:709	unclassified	TRUE	FALSE		Type 'wrong_type' is not a valid ppc type. Valid types are: 'bars', 'bars_grouped', 'boxplot', 'calibration', 'calibration_grouped', 'calibration_overlay', 'calibration_overlay_grouped', 'dens', 'dens_overlay', 'dens_overlay_grouped', 'dots', 'ecdf_overlay', 'ecdf_overlay_grouped', 'error_binned', 'error_hist', 'error_hist_grouped', 'error_scatter', 'error_scatter_avg', 'error_scatter_avg_grouped'	TRUE
+assert	frmtmb	brmsfit-methods:710	unclassified	TRUE	FALSE		Argument 'group' is required for ppc type 'violin_grouped'.	TRUE
+assert	frmtmb	brmsfit-methods:711	unclassified	TRUE	FALSE		Variable 'g' could not be found in the data.	TRUE
+assert	frmtmb	brmsfit-methods:713	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:714	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:715	unclassified	TRUE	FALSE		Type 'error_binned' is not available for polytomous models: the 'sratio' response is a category, and a binned error needs a numeric one, as in brms	TRUE
+setup	frmtmb	brmsfit-methods:737		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:738	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:739	unclassified	TRUE	FALSE			TRUE
 setup	frmtmb	brmsfit-methods:740		TRUE	FALSE			TRUE
 assert	frmtmb	brmsfit-methods:741	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:744		TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:745		TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:746		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:747	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:749		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:750	pass	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:743		TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:748		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:749	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:751		TRUE	FALSE			TRUE
 setup	frmtmb	brmsfit-methods:752		TRUE	FALSE			TRUE
 assert	frmtmb	brmsfit-methods:753	pass	TRUE	FALSE			TRUE
 setup	frmtmb	brmsfit-methods:756		TRUE	FALSE			TRUE
 setup	frmtmb	brmsfit-methods:757		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:758	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:760		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:761	pass	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:758		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:759	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:761		TRUE	FALSE			TRUE
 assert	frmtmb	brmsfit-methods:762	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:763		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:764	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:766		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:767	pass	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:764		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:765	unclassified	TRUE	FALSE			TRUE
 setup	frmtmb	brmsfit-methods:768		TRUE	FALSE			TRUE
 setup	frmtmb	brmsfit-methods:769		TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:770		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:772	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:773		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:775	pass	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:770	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:772		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:773	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:774	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:775		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:776	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:778		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:779	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:780		TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:781		TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:782		TRUE	FALSE			TRUE
 assert	frmtmb	brmsfit-methods:784	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:806	divergence	FALSE	FALSE	Expected `is(prior_summary(fit1), "brmsprior")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
-setup	frmtmb	brmsfit-methods:810		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:811	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:813		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:814	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:816		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:817	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:819		FALSE	FALSE	ranef() cannot honor summary = FALSE: brms returns the posterior draws there, and a maximum-likelihood fit has none. It carries one estimate and no chains, so the only answer it has is the summary, which is a different return shape. Sample with frmtmb.sample::frm_sample() and call ranef() on the draws for that		FALSE
-assert	frmtmb	brmsfit-methods:820	divergence	FALSE	TRUE	STALE: reads 'ranef2', whose last assignment failed: ranef() cannot honor summary = FALSE: brms returns the posterior draws there, and a maximum-likelihood fit has none. It carries one estimate and no chains, so the only answer it has is the summary, which is a different return shape. Sample with frmtmb.sample::frm_sample() and call ranef() on the draws for that		FALSE
-setup	frmtmb	brmsfit-methods:824		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:825	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:826		TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:827		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:828	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:829		TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:831		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:832	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:834		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:835	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:837	own	TRUE	FALSE		residuals(type = "response") is not defined for the 'sratio' family, as in brms: the response is a category or a set of counts over categories, so y - E[Y] has no scale to be read on. On an ordinal fit, type = "osa" gives randomized quantile residuals that use only the order, and dharma_residuals() is the simulation-based check	FALSE
+setup	frmtmb	brmsfit-methods:785		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:787	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:796	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:818	unclassified	FALSE	FALSE	Expected `is(prior_summary(fit1), "brmsprior")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
+setup	frmtmb	brmsfit-methods:822		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:823	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:825		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:826	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:828		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:829	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:831		FALSE	FALSE	ranef() cannot honor summary = FALSE: brms returns the posterior draws there, and a maximum-likelihood fit has none. It carries one estimate and no chains, so the only answer it has is the summary, which is a different return shape. Sample with frmtmb.sample::frm_sample() and call ranef() on the draws for that		FALSE
+assert	frmtmb	brmsfit-methods:832	pass	FALSE	TRUE	STALE: reads 'ranef2', whose last assignment failed: ranef() cannot honor summary = FALSE: brms returns the posterior draws there, and a maximum-likelihood fit has none. It carries one estimate and no chains, so the only answer it has is the summary, which is a different return shape. Sample with frmtmb.sample::frm_sample() and call ranef() on the draws for that		FALSE
+setup	frmtmb	brmsfit-methods:836		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:837	pass	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:838		TRUE	FALSE			TRUE
 setup	frmtmb	brmsfit-methods:839		TRUE	FALSE			TRUE
 assert	frmtmb	brmsfit-methods:840	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:841	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:886		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:887	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:888	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:891	divergence	FALSE	FALSE	Expected `colnames(summary1$fixed)` to equal `c(...)`. Differences:     actual      | expected        [2] "Est.Error" | "Est.Error" [2] [3] "l-95% CI"  | "l-95% CI"  [3] [4] "u-95% CI"  | "u-95% CI"  [4] [5] "z value"   - "Rhat"      [5] [6] "Pr(>|z|)"  - "Bulk_ESS"  [6]                 - "Tail_ESS"  [7] 		FALSE
-assert	frmtmb	brmsfit-methods:894	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:896	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:897	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:899		FALSE	FALSE	summary() cannot honor robust = TRUE: brms's robust summary is the median and MAD of the draws, and a maximum-likelihood fit has no draws. Sample with frmtmb.sample::frm_sample() and summarize the draws for that		FALSE
-assert	frmtmb	brmsfit-methods:900	divergence	FALSE	TRUE	STALE: reads 'summary5', whose last assignment failed: summary() cannot honor robust = TRUE: brms's robust summary is the median and MAD of the draws, and a maximum-likelihood fit has no draws. Sample with frmtmb.sample::frm_sample() and summarize the draws for that		FALSE
-assert	frmtmb	brmsfit-methods:901	divergence	FALSE	TRUE	STALE: reads 'summary5', whose last assignment failed: summary() cannot honor robust = TRUE: brms's robust summary is the median and MAD of the draws, and a maximum-likelihood fit has no draws. Sample with frmtmb.sample::frm_sample() and summarize the draws for that		FALSE
-setup	frmtmb	brmsfit-methods:903		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:904	pass	TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:913		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:914	divergence	FALSE	FALSE	Expected `is(up, "brmsfit")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
-setup	frmtmb	brmsfit-methods:916		TRUE	FALSE			TRUE
-setup	frmtmb	brmsfit-methods:921		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:923	divergence	FALSE	FALSE	Expected `is(up, "brmsfit")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
-assert	frmtmb	brmsfit-methods:924	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:927	divergence	FALSE	FALSE	Expected `update(fit1, data = new_data)` to throw a error.		FALSE
-setup	frmtmb	brmsfit-methods:929		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:931	divergence	FALSE	FALSE	Expected `is(up, "brmsfit")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
-setup	frmtmb	brmsfit-methods:932		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:933	divergence	FALSE	FALSE	Expected `is(up, "brmsfit")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
-setup	frmtmb	brmsfit-methods:935		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:937	divergence	FALSE	FALSE	Expected `is(up, "brmsfit")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
-assert	frmtmb	brmsfit-methods:938	own	TRUE	FALSE		The model uses `wrong_var`, which is not a column of `data` and not an object that R finds from the formula. Add the column to `data` or correct the name	FALSE
+setup	frmtmb	brmsfit-methods:841		TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:843		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:844	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:846		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:847	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:849	own	TRUE	FALSE		residuals(type = "response") is not defined for the 'sratio' family, as in brms: the response is a category or a set of counts over categories, so y - E[Y] has no scale to be read on. On an ordinal fit, type = "osa" gives randomized quantile residuals that use only the order, and dharma_residuals() is the simulation-based check	FALSE
+setup	frmtmb	brmsfit-methods:851		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:852	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:853	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:898		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:899	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:900	divergence	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:903	unclassified	FALSE	FALSE	Expected `colnames(summary1$fixed)` to equal `c(...)`. Differences:     actual      | expected        [2] "Est.Error" | "Est.Error" [2] [3] "l-95% CI"  | "l-95% CI"  [3] [4] "u-95% CI"  | "u-95% CI"  [4] [5] "z value"   - "Rhat"      [5] [6] "Pr(>|z|)"  - "Bulk_ESS"  [6]                 - "Tail_ESS"  [7] 		FALSE
+assert	frmtmb	brmsfit-methods:906	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:908	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:909	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:911		FALSE	FALSE	summary() cannot honor robust = TRUE: brms's robust summary is the median and MAD of the draws, and a maximum-likelihood fit has no draws. Sample with frmtmb.sample::frm_sample() and summarize the draws for that		FALSE
+assert	frmtmb	brmsfit-methods:912	unclassified	FALSE	TRUE	STALE: reads 'summary5', whose last assignment failed: summary() cannot honor robust = TRUE: brms's robust summary is the median and MAD of the draws, and a maximum-likelihood fit has no draws. Sample with frmtmb.sample::frm_sample() and summarize the draws for that		FALSE
+assert	frmtmb	brmsfit-methods:913	unclassified	FALSE	TRUE	STALE: reads 'summary5', whose last assignment failed: summary() cannot honor robust = TRUE: brms's robust summary is the median and MAD of the draws, and a maximum-likelihood fit has no draws. Sample with frmtmb.sample::frm_sample() and summarize the draws for that		FALSE
+setup	frmtmb	brmsfit-methods:915		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:916	unclassified	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:925		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:926	unclassified	FALSE	FALSE	Expected `is(up, "brmsfit")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
+setup	frmtmb	brmsfit-methods:928		TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:933		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:935	unclassified	FALSE	FALSE	Expected `is(up, "brmsfit")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
+assert	frmtmb	brmsfit-methods:936	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:939	unclassified	FALSE	FALSE	Expected `update(fit1, data = new_data)` to throw a error.		FALSE
 setup	frmtmb	brmsfit-methods:941		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:942	divergence	FALSE	FALSE	Expected `is(up, "brmsfit")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
+assert	frmtmb	brmsfit-methods:943	unclassified	FALSE	FALSE	Expected `is(up, "brmsfit")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
 setup	frmtmb	brmsfit-methods:944		TRUE	FALSE			TRUE
 assert	frmtmb	brmsfit-methods:945	divergence	FALSE	FALSE	Expected `is(up, "brmsfit")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
-setup	frmtmb	brmsfit-methods:948		TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:947		TRUE	FALSE			TRUE
 assert	frmtmb	brmsfit-methods:949	divergence	FALSE	FALSE	Expected `is(up, "brmsfit")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
-setup	frmtmb	brmsfit-methods:951		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:953	divergence	FALSE	FALSE	Expected `is(up, "brmsfit")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
-setup	frmtmb	brmsfit-methods:954		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:955	divergence	FALSE	FALSE	Expected `is(up, "brmsfit")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
+assert	frmtmb	brmsfit-methods:950	own	TRUE	FALSE		The model uses `wrong_var`, which is not a column of `data` and not an object that R finds from the formula. Add the column to `data` or correct the name	FALSE
+setup	frmtmb	brmsfit-methods:953		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:954	unclassified	FALSE	FALSE	Expected `is(up, "brmsfit")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
 setup	frmtmb	brmsfit-methods:956		TRUE	FALSE			TRUE
 assert	frmtmb	brmsfit-methods:957	divergence	FALSE	FALSE	Expected `is(up, "brmsfit")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
-setup	frmtmb	brmsfit-methods:958		TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:959	divergence	FALSE	FALSE	Expected `is(up, "brmsfit")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
-assert	frmtmb	brmsfit-methods:978	divergence	FALSE	FALSE	Expected `all(...)` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
-assert	frmtmb	brmsfit-methods:984	divergence	FALSE	FALSE	Expected `all(...)` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
-assert	frmtmb	brmsfit-methods:991	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:995	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:999	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:1000	pass	TRUE	FALSE			TRUE
-assert	frmtmb	brmsfit-methods:1035	pass	TRUE	FALSE			TRUE
+setup	frmtmb	brmsfit-methods:960		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:961	unclassified	FALSE	FALSE	Expected `is(up, "brmsfit")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
+setup	frmtmb	brmsfit-methods:963		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:965	unclassified	FALSE	FALSE	Expected `is(up, "brmsfit")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
+setup	frmtmb	brmsfit-methods:966		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:967	unclassified	FALSE	FALSE	Expected `is(up, "brmsfit")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
+setup	frmtmb	brmsfit-methods:968		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:969	unclassified	FALSE	FALSE	Expected `is(up, "brmsfit")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
+setup	frmtmb	brmsfit-methods:970		TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:971	unclassified	FALSE	FALSE	Expected `is(up, "brmsfit")` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
+assert	frmtmb	brmsfit-methods:990	unclassified	FALSE	FALSE	Expected `all(...)` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
+assert	frmtmb	brmsfit-methods:996	unclassified	FALSE	FALSE	Expected `all(...)` to be TRUE. Differences: `actual`:   FALSE `expected`: TRUE  		FALSE
+assert	frmtmb	brmsfit-methods:1003	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:1007	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:1011	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:1012	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb	brmsfit-methods:1047	unclassified	TRUE	FALSE			TRUE

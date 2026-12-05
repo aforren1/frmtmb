@@ -29,6 +29,12 @@ cat("lib: ", p, " ", as.character(utils::packageVersion(p)), " ",
     dirname(find.package(p)), "; frmtmb ",
     as.character(utils::packageVersion("frmtmb")), " ",
     dirname(find.package("frmtmb")), "\n", sep = "")
+# as in dev/release/run-tests.R: the upstream versions the parity tests read
+for (q in c("brms", "mice")) {
+  cat("upstream: ", q, " ", if (nzchar(system.file(package = q))) {
+    paste(utils::packageVersion(q), dirname(find.package(q)))
+  } else "absent", "\n", sep = "")
+}
 # the BLAS actually loaded: a 600 x 600 product is about 0.1 s with the
 # reference BLAS and under 0.01 s with OpenBLAS
 cat("blas: ", R.home(), " threads=", Sys.getenv("OPENBLAS_NUM_THREADS"),

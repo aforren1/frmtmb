@@ -61,8 +61,10 @@ test_that("cox() matches a hand-rolled M-spline PH likelihood exactly", {
   # the same likelihood built from scratch: the baseline hazard is the
   # M-spline basis over a softmax simplex, the cumulative baseline is
   # the I-spline basis over the same weights, an event contributes
-  # log h + log S and a right-censored row log S alone
-  sp <- bhaz_spec(dd$time, df = 5, degree = 3, intercept = TRUE)
+  # log h + log S and a right-censored row log S alone. brms 2.24.0's
+  # one internal knot is the median of the event times.
+  sp <- bhaz_spec(dd$time, df = 5, degree = 3, intercept = TRUE,
+                  knots = unname(stats::median(dd$time[dd$ev == 1])))
   Zb <- mspline_design(dd$time, sp)
   Zc <- ispline_design(dd$time, sp)
   ev <- dd$ev
@@ -253,4 +255,60 @@ test_that("update() refits a cox(df = 6) fit with the same family", {
   ref <- frm(time ~ x + z, family = cox(df = 6), data = dd)
   expect_length(cox_baseline(up), 6L)
   expect_identical(logLik(up), logLik(ref))
+})
+
+# refit() replaces the response of a fit. The cox() baseline's bases are
+# functions of the response, and through 0.86.0 refit() kept the old
+# times' rows: on this design the refit's b_x was 0.5104 where the new
+# times give 0.1228, and no warning was given (review of lane cox, H2,
+# dev/reviews/cox-rv-paths.R). The refit now builds the rows again from
+# the new times, on the fit's knots, as brms keeps a fit's knots.
+test_that("refit() fits a new response on the fit's own knots", {
+  set.seed(77)
+  n <- 150
+  x <- stats::rnorm(n)
+  tt <- stats::rexp(n, exp(-0.5 + 0.6 * x))
+  ct <- stats::rexp(n, 0.25)
+  d <- data.frame(time = pmin(tt, ct), cens = as.numeric(tt > ct), x = x)
+  fit <- frm(bf(time | cens(cens) + bhaz(df = 6) ~ x), family = cox(),
+             data = d)
+  sp <- fit$frame$aterm_values$time$bhaz_spec
+  set.seed(78)
+  y_new <- sample(d$time) * 0.8
+  rf <- refit(fit, y_new)
+  d2 <- d
+  d2$time <- y_new
+  # the model the refit is: the new times on the fit's knots, which a
+  # fresh fit takes when they are given by hand
+  ref <- frm(bf(time | cens(cens) ~ x),
+             family = cox(knots = sp$internal, Boundary.knots = sp$boundary),
+             data = d2)
+  av <- rf$frame$aterm_values$time
+  av_ref <- ref$frame$aterm_values$time
+  expect_identical(av$bhaz_spec$internal, sp$internal)
+  for (nm in c("Zbhaz", "Zcbhaz")) {
+    expect_identical(av[[nm]], av_ref[[nm]], info = nm)
+  }
+  # the same objective, so the same maximum: ratios to the fit's own scale
+  ll <- as.numeric(logLik(rf))
+  expect_lt(abs(ll - as.numeric(logLik(ref))), 1e-8 * abs(ll))
+  b <- fixef_by_dpar(rf)$mu
+  b_ref <- fixef_by_dpar(ref)$mu
+  expect_lt(max(abs(b - b_ref)), 1e-4 * max(abs(b_ref)))
+  # the original fit is untouched
+  expect_identical(fit$frame$aterm_values$time$Zbhaz,
+                   frm(bf(time | cens(cens) + bhaz(df = 6) ~ x),
+                       family = cox(), data = d,
+                       dry_run = "frame")$aterm_values$time$Zbhaz)
+  # a new time past the fit's knots has no basis there, and is refused
+  y_far <- y_new
+  y_far[1L] <- 2 * sp$boundary[2L]
+  expect_error(refit(fit, y_far), "outside the boundary knots",
+               fixed = TRUE)
+  # the absent case: the fit's own times refit to the fit itself
+  same <- refit(fit, d$time)
+  expect_identical(same$frame$aterm_values$time$Zbhaz,
+                   fit$frame$aterm_values$time$Zbhaz)
+  expect_lt(abs(as.numeric(logLik(same)) - as.numeric(logLik(fit))),
+            1e-8 * abs(as.numeric(logLik(fit))))
 })

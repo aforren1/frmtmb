@@ -436,14 +436,14 @@ is \code{NA} and reads a new level. Members with the same new value (for
 example, two unset members) read one new level, and their weights
 add, as in brms. Members with different unseen values (\code{"99"} and
 \code{"98"}) read different new levels, each drawn on its own, as two
-unseen levels of \code{(1 | g)} are. brms 2.23.0 gives them one shared
+unseen levels of \code{(1 | g)} are. brms 2.24.0 gives them one shared
 draw, because it numbers unseen values per member, not by value.
 \item \code{mm(g1, g2, by = cbind(f1, f2))} is one block per by-level. A
 member at an observed group reads the block that holds the group,
 and a new member reads the block of its own by-value, where its
 new level is drawn with that by-level's covariance. Two new
 members with the same value and the same by-value read one new
-level, and their weights add. brms 2.23.0 cannot draw a new level
+level, and their weights add. brms 2.24.0 cannot draw a new level
 of such a term; it stops.
 \item A factor-smooth (\code{s(x, g, bs = "fs")}) or a smooth with a \code{by}
 factor has no curve for a level that the fit did not see. When
@@ -548,7 +548,7 @@ in brms. Naming \verb{effects =} overrides the search.
 A response whose predictor reads \code{mi(x, idx = )} is refused by name.
 Such a term reads \code{x} on the row whose \code{index()} value equals the
 row's \code{idx} value, and a display grid holds both at one reference
-value, so every grid row names the same row. brms 2.23.0 stops on
+value, so every grid row names the same row. brms 2.24.0 stops on
 the same grid. Predict over rows you build, with
 \code{fitted(newdata = )}.
 }

@@ -170,7 +170,7 @@ dpar_frame_rhs <- function(dp) {
       # s(`my x`) ("unexpected symbol") and names nothing for it
       if (grepl("`", tm, fixed = TRUE)) {
         frm_stop("The smooth of ", tm, " is not supported: its variable ",
-                 "is not a syntactic name, which brms 2.23.0 cannot parse ",
+                 "is not a syntactic name, which brms 2.24.0 cannot parse ",
                  "in a smooth either. Rename the column, or compute it ",
                  "under a syntactic name", call. = FALSE)
       }
@@ -1050,7 +1050,7 @@ check_cs_identified <- function(X, cs_info, lp_key, mo_info = list()) {
                "subtracting the same constant from every threshold's ",
                "coefficient leaves the likelihood unchanged. ",
                cs_alias_advice(term, colnames(Xm), alias),
-               " brms 2.23.0 builds both blocks and samples the ridge; ",
+               " brms 2.24.0 builds both blocks and samples the ridge; ",
                "maximum likelihood has no prior to hold it.")
       } else {
         paste0("is a linear combination of the other cs() columns and ",
@@ -3880,7 +3880,7 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
           # is taken at the data, where a missing value is Inf
           frm_stop("mi() cannot be combined with cens() on the same response ",
                    "when a value is latent: a missing value's own censoring ",
-                   "code has no meaning, and brms 2.23.0's program for this ",
+                   "code has no meaning, and brms 2.24.0's program for this ",
                    "pair takes the density at the placeholder of the missing ",
                    "value, not at the latent one, so there is no model to ",
                    "match", call. = FALSE)
@@ -3889,7 +3889,7 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
           frm_stop("mi() cannot be combined with trunc() on the same response ",
                    "when a value is latent, yet: a missing value would need ",
                    "a chart inside the truncation window of its row. brms ",
-                   "2.23.0 fits this pair", call. = FALSE)
+                   "2.24.0 fits this pair", call. = FALSE)
         }
       }
       if (!is.null(av[["mi_sd"]])) {
@@ -4013,7 +4013,7 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
         # the tails above would truncate the mixture as one density, a
         # different model from brms's, which truncates each component
         # and then mixes them
-        frm_stop("trunc() on a mixture() is not available: brms 2.23.0 ",
+        frm_stop("trunc() on a mixture() is not available: brms 2.24.0 ",
                  "truncates each component and then mixes them, and frmtmb ",
                  "has no per-component window in its density", call. = FALSE)
       }
@@ -5324,7 +5324,7 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
         # reason does not also warn
         if (cs_fam[["family"]] %in% ord_ordered_families) {
           frm_warning("Category specific effects for this family should ",
-                      "be considered experimental and may have convergence ",
+                      "be considered experimental and there may be convergence ",
                       "issues. cs() moves each threshold of a row by its ",
                       "own amount, so under ", cs_fam[["family"]], "() a ",
                       "row's thresholds can cross; such a row has no ",

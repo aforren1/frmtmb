@@ -1,8 +1,9 @@
 # COPIED by dev/brmsport-gen.R from core's
 # tests/testthat/helper-brms-suite.R. Edit that one.
 
-# Harness for the brms suite port (item 2.6b): brms 2.23.0's own bin-1
-# assertions, run against frmtmb by the generated files
+# Harness for the brms suite port (item 2.6b): brms's own bin-1
+# assertions (the release dev/brmsport-suite.R names), run against
+# frmtmb by the generated files
 # test-brms-suite-*.R. dev/brmsport-gen.R writes those files and
 # dev/brmsport-ledger.R turns a recorded run into dev/brmsport-ledger.tsv.
 #

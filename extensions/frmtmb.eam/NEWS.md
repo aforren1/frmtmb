@@ -1,3 +1,15 @@
+# frmtmb.eam 0.15.0
+
+Needs frmtmb 0.87.0: the new test of `refit()` of a `gddm()` fit
+reads that core's `refit()`.
+
+* BREAKING: `refit()` of a `gddm()` fit fits the new response. Before,
+  it kept each row's place on the time grid from the old response and
+  returned the original fit's log likelihood, without a warning. The
+  fix is in frmtmb's `refit()`, which builds a family's response data
+  again; this package's code is unchanged. A test now asserts that the
+  refit equals a fresh fit to the new response.
+
 # frmtmb.eam 0.14.0
 
 * BREAKING: Needs frmtmb 0.84.0, which renames the CDF slot of

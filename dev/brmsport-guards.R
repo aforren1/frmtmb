@@ -9,10 +9,11 @@
 # The library is an argument, FRMTMB_PORT_LIB, for the reason
 # dev/brmsport-run.R gives: brmsport-lib and the StanHeaders pin are
 # both gone, and a hardcoded path makes the guards unrunnable rather
-# than red.
-.libPaths(c(Sys.getenv("FRMTMB_PORT_LIB",
-                       "C:/Users/adf44/source/r/rellib-r17"),
-            "C:/Users/adf44/AppData/Local/R/win-library/4.6"))
+# than red. One library or several separated by ";"
+# (dev/brmsport-suite.R).
+source("dev/brmsport-suite.R")
+brms_suite_set_libs()
+brms_suite_header()
 suppressPackageStartupMessages({
   library(testthat)
   library(frmtmb)
@@ -327,8 +328,10 @@ off <- gate_run(FALSE)
 on <- gate_run(TRUE)
 cat("families file passes with the variable unset:", off, "and set:", on,
     fill = TRUE)
-# the unset side alone would also read 0 on a path that ran nothing
-gate_ok <- length(off) == 1L && length(on) == 1L && off == 0L && on == 84L
+# the unset side alone would also read 0 on a path that ran nothing; set,
+# every assertion of the file passes (84 in brms 2.23.0)
+gate_ok <- length(off) == 1L && length(on) == 1L && off == 0L &&
+  on == brms_suite_n("1", "tests.families.R")
 cat(sum(res), "of", length(res), "guards behave;",
     if (gate_ok) "the gate skips" else "THE GATE CHECK FAILED", fill = TRUE)
 stopifnot(all(res), gate_ok)

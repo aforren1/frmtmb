@@ -5,37 +5,42 @@
 | file (bin) | assertions | pass (value / shape) | defect | divergence | cannot transfer: decision / gap / cost / artifact |
 |---|---|---|---|---|---|
 | `tests.brmsfit-helpers.R` (2P) | 8 | 0 (0 / 0) | 0 | 0 | 8 / 0 / 0 / 0 |
-| `tests.brmsfit-methods.R` (2T) | 58 | 46 (1 / 45) | 0 | 10 | 0 / 0 / 0 / 2 |
+| `tests.brmsfit-methods.R` (2T) | 60 | 49 (4 / 45) | 0 | 10 | 0 / 0 / 0 / 1 |
 | `tests.brmsterms.R` (2P) | 18 | 0 (0 / 0) | 0 | 0 | 18 / 0 / 0 / 0 |
-| `tests.distributions.R` (2P) | 113 | 66 (17 / 49) | 0 | 22 | 25 / 0 / 0 / 0 |
-| `tests.log_lik.R` (2P) | 65 | 61 (20 / 41) | 0 | 2 | 1 / 0 / 0 / 1 |
-| `tests.posterior_predict.R` (2P) | 66 | 65 (3 / 62) | 0 | 0 | 1 / 0 / 0 / 0 |
+| `tests.com_poisson.R` (2P) | 47 | 0 (0 / 0) | 0 | 0 | 47 / 0 / 0 / 0 |
+| `tests.distributions.R` (2P) | 158 | 65 (17 / 48) | 0 | 22 | 67 / 4 / 0 / 0 |
+| `tests.distributions_analytical.R` (2P) | 53 | 0 (0 / 0) | 0 | 0 | 53 / 0 / 0 / 0 |
+| `tests.log_lik.R` (2P) | 102 | 61 (20 / 41) | 0 | 1 | 1 / 0 / 37 / 2 |
+| `tests.posterior_predict.R` (2P) | 116 | 65 (3 / 62) | 0 | 0 | 1 / 0 / 50 / 0 |
 | `tests.priors.R` (2T) | 1 | 0 (0 / 0) | 0 | 1 | 0 / 0 / 0 / 0 |
-| **total** | 329 | 238 (41 / 197) | 0 | 35 | 53 / 0 / 0 / 3 |
+| **total** | 563 | 240 (44 / 196) | 0 | 34 | 195 / 4 / 87 / 3 |
 
 ### Bin 2 outcome by class
 
 | bin | outcome | class | kind | assertions |
 |---|---|---|---|---|
-| 2T | pass | - | - | 46 |
+| 2T | pass | - | - | 49 |
 | 2T | divergence | policy | - | 11 |
 | 2T | cannot transfer | fixture | artifact | 1 |
-| 2T | cannot transfer | upstream | artifact | 1 |
-| 2P | pass | - | - | 166 |
+| 2P | pass | - | - | 165 |
 | 2P | pass | adapted-input | - | 12 |
 | 2P | pass | per-line | - | 14 |
 | 2P | divergence | domain | - | 5 |
-| 2P | divergence | parameterization | - | 1 |
 | 2P | divergence | policy | - | 18 |
+| 2P | cannot transfer | absent | gap | 4 |
 | 2P | cannot transfer | adapter | artifact | 1 |
 | 2P | cannot transfer | brms-backends | decision | 3 |
-| 2P | cannot transfer | brms-internal | decision | 50 |
+| 2P | cannot transfer | brms-internal | decision | 58 |
+| 2P | cannot transfer | no-density | decision | 118 |
+| 2P | cannot transfer | no-quantile | decision | 16 |
+| 2P | cannot transfer | not-ported | cost | 87 |
+| 2P | cannot transfer | reference | artifact | 1 |
 
-Bin 2T passes: 46 of 59 (78.0%), judged on the target object.
-Bin 2P: 205 of 270 assertions run through the adapter, 192 of them pass (the rest it refused or they failed); the other 65 are classified from the survey.
-Of the 238 bin-2 passes, 41 compare a value and 197 check only a shape, length, names or type.
-12 of the bin-2 passes hold on an adapted input (class adapted-input: the port replaced brms's input, which frmtmb refuses by design); 226 are literal.
-The 58 methods rows of 2T on the maximum-likelihood fit (the restatement, not counted): divergence 49, pass 9.
+Bin 2T passes: 49 of 61 (80.3%), judged on the target object.
+Bin 2P: 224 of 502 assertions run through the adapter, 191 of them pass (the rest it refused or they failed); the other 278 are classified from the survey.
+Of the 240 bin-2 passes, 44 compare a value and 196 check only a shape, length, names or type.
+12 of the bin-2 passes hold on an adapted input (class adapted-input: the port replaced brms's input, which frmtmb refuses by design); 228 are literal.
+The 60 methods rows of 2T on the maximum-likelihood fit (the restatement, not counted): divergence 51, pass 9.
 
 ### Value checks beside the shape passes
 
@@ -44,27 +49,27 @@ A value check compares the value the line before a shape assertion computed thro
 | file | shape passes | with a value check | holds | defect | divergence | reference cannot run |
 |---|---|---|---|---|---|---|
 | `tests.brmsfit-methods.R` | 45 | 0 | 0 | 0 | 0 | 0 |
-| `tests.distributions.R` | 49 | 33 | 33 | 0 | 0 | 0 |
-| `tests.log_lik.R` | 41 | 41 | 38 | 0 | 3 | 0 |
+| `tests.distributions.R` | 48 | 32 | 32 | 0 | 0 | 0 |
+| `tests.log_lik.R` | 41 | 41 | 40 | 0 | 1 | 0 |
 | `tests.posterior_predict.R` | 62 | 0 | 0 | 0 | 0 | 0 |
-| **total** | 197 | 74 | 71 | 0 | 3 | 0 |
+| **total** | 196 | 73 | 72 | 0 | 1 | 0 |
 
-Of the 238 bin-2 passes, 41 compare a value as brms wrote them, 71 more check a shape and carry a value check that holds against brms's own function, and 126 check only a shape.
-Value checks that do not hold: `log_lik:271` (divergence, precision); `log_lik:462` (divergence, domain); `log_lik:478` (divergence, domain).
+Of the 240 bin-2 passes, 44 compare a value as brms wrote them, 72 more check a shape and carry a value check that holds against brms's own function, and 124 check only a shape.
+Value checks that do not hold: `log_lik:271` (divergence, precision).
 
 ### Bins 1 and 2 together
 
 | outcome | bin 1 | bin 2T | bin 2P | bins 1 and 2 |
 |---|---|---|---|---|
-| pass | 400 | 46 | 192 | 638 |
+| pass | 414 | 49 | 191 | 654 |
 | defect | 0 | 0 | 0 | 0 |
-| divergence | 46 | 11 | 24 | 81 |
-| cannot transfer: no counterpart (decision) | 47 | 0 | 53 | 100 |
-| cannot transfer: absent (gap) | 1 | 0 | 0 | 1 |
-| cannot transfer: not ported (cost) | 0 | 0 | 0 | 0 |
-| cannot transfer: port artifact | 0 | 2 | 1 | 3 |
-| **total** | **494** | **59** | **270** | **823** |
+| divergence | 48 | 11 | 23 | 82 |
+| cannot transfer: no counterpart (decision) | 58 | 0 | 195 | 253 |
+| cannot transfer: absent (gap) | 1 | 0 | 4 | 5 |
+| cannot transfer: not ported (cost) | 0 | 0 | 87 | 87 |
+| cannot transfer: port artifact | 0 | 1 | 2 | 3 |
+| **total** | **521** | **61** | **502** | **1084** |
 
-Bins 1 and 2 pass: 638 of 823 (77.5%); bin 1 alone 400 of 494, as dev/brmsport-ledger.tsv records it (regenerated once at consolidation).
-Over every assertion but the 100 that frmtmb has no counterpart for by decision, 638 of 723 pass (88.2%). The 1 gaps, 0 rows not ported (cost) and 3 port artifacts stay in that denominator.
-The rate's denominator excludes exactly the "cannot transfer" rows of these classes: brms-backends 3, brms-internal 65, mcmc 4, no-draws 4, stan 24.
+Bins 1 and 2 pass: 654 of 1084 (60.3%); bin 1 alone 414 of 521, as dev/brmsport-ledger.tsv records it (regenerated once at consolidation).
+Over every assertion but the 253 that frmtmb has no counterpart for by decision, 654 of 831 pass (78.7%). The 5 gaps, 87 rows not ported (cost) and 3 port artifacts stay in that denominator.
+The rate's denominator excludes exactly the "cannot transfer" rows of these classes: brms-backends 3, brms-internal 78, mcmc 4, no-density 118, no-draws 4, no-quantile 16, stan 30.

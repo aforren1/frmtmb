@@ -294,3 +294,95 @@ test_that("the values are Stan's", {
                       abs(stan[fin][big]))), 1e-12, label = nm)
   }
 })
+
+# The log-space names at their edges, with Stan's values (brms 2.24.0,
+# #1899): log_sum_exp(-Inf, -Inf) is -Inf, log1m_exp(0) is -Inf, and an
+# infinite argument of a double does not reach the other argument as
+# 0 * Inf. Through frmtmb 0.86.0 the doubles path formed every one of
+# these through 0 * x, so log_sum_exp(-Inf, 2) was NaN; and on the tape
+# a data column at -Inf beside a parameter made the result NaN. The test
+# at the end of the file holds these against Stan itself.
+stan_fun_edges <- function() {
+  list(
+    log_sum_exp = list(c(-Inf, -Inf, Inf, Inf, -Inf, 3, 0, 2),
+                       c(-Inf, 2, Inf, 1, Inf, -Inf, 0, 2),
+                       c(-Inf, 2, Inf, Inf, Inf, 3, log(2), 2 + log(2))),
+    log_diff_exp = list(c(-Inf, 2, 2, 1, Inf, Inf, 3, 5),
+                        c(-Inf, 2, 3, -Inf, Inf, 1, -Inf, Inf),
+                        c(-Inf, -Inf, NaN, 1, NaN, Inf, 3, NaN)),
+    log1m_exp = list(c(-Inf, -800, -log(2), 0, 1e-300, 1, Inf),
+                     c(0, 0, -log(2), -Inf, NaN, NaN, NaN)),
+    log1p_exp = list(c(-Inf, -800, 0, 800, Inf),
+                     c(0, 0, log(2), 800, Inf)),
+    log_inv_logit = list(c(-Inf, -800, 0, Inf), c(-Inf, -800, -log(2), 0)),
+    log1m_inv_logit = list(c(-Inf, 0, 800, Inf), c(0, -log(2), -800, -Inf)))
+}
+
+test_that("the log-space names take Stan's values at their edges", {
+  for (nm in names(stan_fun_edges())) {
+    g <- stan_fun_edges()[[nm]]
+    k <- length(g) - 1L
+    want <- g[[k + 1L]]
+    got <- do.call(nl_stan_funs[[nm]], g[seq_len(k)])
+    expect_identical(is.nan(got), is.nan(want), label = paste(nm, "NaN"))
+    fin <- !is.nan(want)
+    expect_equal(got[fin], want[fin], tolerance = 1e-15,
+                 label = paste(nm, "doubles"))
+  }
+  # a parameter beside a data column at -Inf: the other argument
+  x <- c(3, 0.5)
+  for (nm in c("log_sum_exp", "log_diff_exp")) {
+    tp <- RTMB::MakeTape(function(p) nl_stan_funs[[nm]](p, c(-Inf, -Inf)), x)
+    expect_equal(tp(x), x, tolerance = 1e-15, label = nm)
+    expect_equal(diag(tp$jacobian(x)), c(1, 1), tolerance = 1e-15,
+                 label = paste(nm, "gradient"))
+  }
+  # Stan's log_sum_exp(-Inf, -Inf) on the tape with a parameter at -Inf
+  # beside a data column at -Inf
+  tp <- RTMB::MakeTape(function(p) nl_stan_funs$log_sum_exp(p, -Inf), 0)
+  expect_identical(tp(-Inf), -Inf)
+})
+
+test_that("the edge values are Stan's", {
+  skip_unless_brms_fit()
+  # Stan reads no NaN in data, and the grid holds none as an argument
+  ed <- stan_fun_edges()
+  nms <- names(ed)
+  decl <- unlist(lapply(nms, function(nm) {
+    g <- ed[[nm]]
+    n <- length(g[[1L]])
+    c(sprintf("  array[%d] real x_%s;", n, nm),
+      if (length(g) == 3L) sprintf("  array[%d] real y_%s;", n, nm))
+  }))
+  gq_decl <- vapply(nms, function(nm) {
+    sprintf("  array[%d] real r_%s;", length(ed[[nm]][[1L]]), nm)
+  }, "")
+  gq <- unlist(lapply(nms, function(nm) {
+    g <- ed[[nm]]
+    vapply(seq_along(g[[1L]]), function(i) {
+      a <- if (length(g) == 2L) sprintf("x_%s[%d]", nm, i) else
+        sprintf("x_%s[%d], y_%s[%d]", nm, i, nm, i)
+      sprintf("  r_%s[%d] = %s(%s);", nm, i, nm, a)
+    }, "")
+  }))
+  code <- paste(c("data {", decl, "}", "generated quantities {", gq_decl,
+                  gq, "}"), collapse = "\n")
+  sdat <- list()
+  for (nm in nms) {
+    g <- ed[[nm]]
+    sdat[[paste0("x_", nm)]] <- as.array(g[[1L]])
+    if (length(g) == 3L) sdat[[paste0("y_", nm)]] <- as.array(g[[2L]])
+  }
+  sf <- suppressMessages(suppressWarnings(rstan::sampling(
+    brms_stan_model(code), data = sdat, algorithm = "Fixed_param",
+    chains = 1, iter = 1, warmup = 0, refresh = 0)))
+  ex <- rstan::extract(sf)
+  for (nm in nms) {
+    g <- ed[[nm]]
+    stan <- as.numeric(ex[[paste0("r_", nm)]])
+    ours <- do.call(nl_stan_funs[[nm]], g[seq_len(length(g) - 1L)])
+    expect_identical(is.nan(ours), is.nan(stan), label = nm)
+    fin <- !is.nan(stan)
+    expect_equal(ours[fin], stan[fin], tolerance = 1e-15, label = nm)
+  }
+})
