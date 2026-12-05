@@ -7692,8 +7692,9 @@ check_convergence <- function(fit, control) {
     # the warm start of an exact gp() knows the marginal's maximum, which is another
     # route to one number. A Newton step alone does not see a ridge: of 73 fits at
     # that clause, 18 were short, up to 1 nat (dev/ncgp-findings.md, round 2)
-    gp_ok <- at_max && isTRUE(abs(fit$opt$objective -
-      fit$obj$env$.frmtmb_gp_marginal) <= control$grad_tol)
+    # (one value per start the marginal gave, gp_start_scan())
+    gp_ok <- at_max && isTRUE(any(abs(fit$opt$objective -
+      fit$obj$env$.frmtmb_gp_marginal) <= control$grad_tol))
     # a nonlinear model that started at zero is the likeliest cause, and
     # `start` is the only lever, so name it here [brms#734]
     nl_hint <- if (!at_max &&

@@ -4884,6 +4884,78 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-12-03
+
+### From lane gpby
+
+- **HIGH. Fits with two or more exact gp() blocks still stop silently
+  short, by up to 25.9.** After the second start from the joint sweep
+  (3 steps), 62 of 660 simulated fits stop short of the best of four
+  starts and a theta-start reference by more than 1e-3, at code 0 with
+  no warning (139 on 0.86.0). By class: `gp(x, x2, by = g, iso = FALSE)`
+  13, poisson 3-level `gp(by = g)` 13, `gp(by = g) + gp(x2, k = 10)` 9,
+  `gp(x2) + gp(x, by = g)` 6, Gamma `shape ~ z` 5, bernoulli 3, poisson
+  2-level 3, gaussian 2-level 2, with `sigma ~ z` 2, 3-level unbalanced
+  2, poisson `gp(x) + gp(x2)` 2, 3-level 1, binomial 1. The worst
+  (`dev/gpby-r87-out/mg-sum.txt`, SHORTM3 lines; data of
+  `dev/reviews/gpby-rv-grid.R`, seed 91000 + 37 seed + n, and of
+  `dev/gpby-r87-scope.R`):
+
+      byiso wig 80 4    -96.853511 against -70.956040  25.897
+      byiso wig 80 2    -98.252224 against -76.182560  22.070
+      byiso wig 80 3    -80.214318 against -63.350086  16.864
+      bymix two 80 4    -49.050502 against -34.983492  14.067
+      byiso mix 40 3    -68.721198 against -57.558439  11.163
+      byiso wig 80 1    -85.700394 against -74.567846  11.133
+      zby two 80 4      -45.993630 against -36.103072   9.891
+      bymix two 80 3    -46.022770 against -37.434567   8.588
+      by step 80 2      -29.939160 against -22.635875   7.303
+      zby two 80 3      -46.471491 against -39.309760   7.162
+
+  Descending from all 11 steps of the joint sweep leaves 38 (worst
+  14.07) at 1.87 times the time of the fit (dev/gpby-r87-mgrid.R; review
+  of lane gpby, 2026-12-03, H2). Not reached: a joint sweep that also
+  moves each dimension of an `iso = FALSE` block apart.
+- **LOW. `gp(x, by = g, scale = FALSE)` stops with "incorrect number of
+  dimensions" where a level's x has one value.** brms 2.24.0's
+  `standata()` takes it (`Nsubgp_1 = 15 15 1`). With `scale = TRUE`
+  frmtmb refuses it by name, as brms does. Pre-existing on 0.86.0. The
+  stop is in `gp_corr(theta, blk)[p, p, drop = FALSE]`, beside "no
+  non-missing arguments to min" from the positions' smallest gap.
+  Reproducer `dev/gpby-r87-l5.R` (log `dev/gpby-r87-out/l5.log`):
+
+      set.seed(1)
+      d <- data.frame(x = c(runif(30, 0, 10), 5, 5, 5),
+                      g = factor(c(rep(c("a", "b"), 15), "c", "c", "c")))
+      d$y <- sin(d$x) + 0.05 * rnorm(nrow(d))
+      frm(bf(y ~ g + gp(x, by = g, scale = FALSE)), data = d)
+
+  (review of lane gpby, 2026-12-03, L5).
+- **LOW. Where the Gamma profile start's time goes, for the open item
+  "Cut the cost of the gp() profile start".** Measured on the lane
+  build (`dev/gpby-r87-cost3.R gamma 1:4`, 40 rows): 0.70 of the wall is
+  inside gp_profile_relin(); of its 4628 objective evaluations 1866 are
+  first steps, 2762 capped later steps, 534 down steps past the 6th. The
+  3 rows it fixes read above the fit at d4, d5 and d4. A cap of 6 down
+  steps would take the ratio from 3.49 to about 3.2, and needs the
+  gsigma, `sigma ~ s(z)` and Gamma grids rerun first
+  (dev/gpby-findings.md, round of 2026-12-03, item 3).
+- **LOW. `conditional_effects(conditions = NULL)` is refused.** brms's
+  default is `conditions = NULL`, and brms takes it written out; frmtmb's
+  default is `list()`, and `check_named_list()` refuses `NULL` ("must be
+  a named list, e.g. conditions = list(z = 0), not NULL"). A call ported
+  from brms that spells the default fails. Found writing
+  `dev/gpby-r87-pred2.R` (dev/gpby-findings.md, round of 2026-12-03,
+  item 1).
+- **LOW. The brms test helper cannot start brms at a degenerate exact
+  gp() fit.** `brms_fixed_fit()` on `y ~ gp(x, by = g) + gp(x)` (exact,
+  data of `dev/gpby-r87-byx.R`), where the fit put the by-levels' sds at
+  7e-5 and the plain field's length scale at 3.7e-143, stops in rstan
+  with "no more scalars to read"; the same model written `gp(x) + gp(x,
+  by = g)` ends 3.2e-7 higher (-76.1264773 against -76.12647762,
+  `dev/gpby-r87-out/pred2-before.log`) and works. Not studied further;
+  it limits only which fits the gated parity tests can read.
+
 ## Filed at the 0.86.0 release (2026-12-01)
 
 ### From lane smallsilent
@@ -5065,6 +5137,7 @@ Record: `dev/drawlaw-findings.md`.
   field (review of lane gp, 2026-11-30, finding 2;
   dev/reviews/gp-rv-scope2.R, gp-rv-scope.R class `by`, gp-rv-force.R
   byc).
+  CLOSED in the round of 2026-12-03 (lane gpby): a second start from a sweep of every exact field's length scale at once (gp_marginal_joint_max()); byc 16 -> 2 silent short, by 7 -> 2; the rest filed again (HIGH, From lane gpby).
 - **MEDIUM. predict() under `REML = TRUE` or `profile = TRUE` keeps the
   first-order draw of an exact field beside another random effect.**
   The field's mode at each replicate's own beta (gp_field_draw_plan_inner())

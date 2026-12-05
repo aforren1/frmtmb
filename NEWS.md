@@ -1,3 +1,34 @@
+# frmtmb (development version)
+
+## Gaussian processes
+
+* BREAKING: A fit with two or more exact `gp()` blocks, as the levels of
+  `gp(x, by = g)` are, gets a second start. The start sweeps one block's
+  length scale at a time, with the blocks not yet swept held long. The
+  levels of a factor `by` share sigma, so each level was read against
+  noise that the other levels' long fields inflated, and every level
+  started long. The second start comes from a sweep that moves every
+  block's length scale at once. The fit descends from both starts and
+  keeps the higher end. On 660 simulated fits of 16 such models
+  (`gp(x, by = g)` with two or three levels, beside other `gp()` terms,
+  with `iso = FALSE`, with `sigma ~ z`, and `gp(x) + gp(x2)` with no
+  `by`; gaussian, poisson, binomial, bernoulli and Gamma), 139 stopped
+  short of the maximum at convergence code 0 with no warning, by up to
+  147. Now 62 do, by up to 25.9, and 88 fits end higher. On that grid no
+  fit ended lower, and no warning or code changed on a fit that did not
+  move. Of
+  the fits that moved, 4 lost the warning they had while short, and 10
+  now warn where they did not, or warn otherwise: several reach a
+  maximum where the noise is at the nugget and say so
+  (`frmtmb_gp_nugget`), 4 of them with convergence code 1. The second
+  start multiplies the time of such a fit by about 1.4 overall, and by
+  up to about 1.6 for `gp(by = g)` with three levels or `iso = FALSE`.
+  Models with fewer than two exact `gp()` blocks do not run it.
+* Predictions of a `gp(x, by = g)` term beside other `gp()` terms add
+  the terms, as brms 2.24.0 now does too (brms #1979). brms 2.23.0
+  dropped the `gp()` terms written before the by-term on the by-term's
+  rows, so its predictions differ from frmtmb's there.
+
 # frmtmb 0.86.0
 
 ## Families
