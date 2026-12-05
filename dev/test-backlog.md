@@ -4884,6 +4884,44 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-12-03
+
+### From lane ordbeta
+
+- LOW. **The unit-interval families read `1 - mu` by subtraction
+  under the `cloglog` and `probit` links.** `dpar_complement()` and
+  `dpar_log1m()` (`R/families.R`) have an exact form only for links
+  with a log odds (`logit`, `probit_approx`, `softit`). `1 - mu` rounds
+  to 0 at a cloglog predictor of 3.6 and a probit one of 8.3, so the
+  beta part of `Beta()`, `zero_inflated_beta()`,
+  `zero_one_inflated_beta()` and `xbeta()` reads a second shape of 0
+  there, where the exact density is finite. Seen on `ordbeta()` before
+  its own exact forms (`dev/ordbeta-probe3.R`: 231 of 2000 cloglog rows
+  at `mu = 1`, every one `NaN`); not measured on the other families.
+  `ordbeta_mu_logs()` (`R/families-ordbeta.R`) has the forms:
+  `1 - mu = exp(-exp(eta))` and `pnorm(-eta)`. Owner: the robust dpar
+  accessors.
+- LOW. **The ported brms-suite rows that brms 2.24.0 added for
+  `ordbeta` need verdicts at the regeneration.** tests.families.R: the
+  links and `link_phi` rows and `print()` pass on frmtmb's `ordbeta()`
+  (`dev/ordbeta-probe9.R`); `$closed`, `$ybounds`, `$type` as `"real"`
+  and `$include` read brms fields no frmtmb family carries, as for
+  `xbeta()` (`dev/brmsport-verdicts-manual.tsv`, families:107 to 122 of
+  brms 2.23.0); `$dpars` passes. tests.log_lik.R, tests.posterior_epred.R
+  and tests.posterior_predict.R call `brms:::*_ordbeta()` on a
+  hand-built `brmsprep`, and tests.stancode.R reads Stan code. Owner: the
+  consolidation's ledger run.
+- LOW. **A `mixture()` component gets no linear predictor, so it loses
+  the exact tail of its mean.** The objective stores `.eta_mu` for a
+  plain family, but not `.eta_mu<k>` for a component, so a component's
+  density reads `mu<k>` and its saturation. The review's probe H
+  (`dev/reviews/ordbeta-rv-h.R`): `mixture(ordbeta, ordbeta)` with the
+  intercept moved by +37 has a finite objective and a non-finite
+  gradient, where `ordbeta()` alone stays finite in both. The behavior
+  is generic to mixtures, not new with ordbeta: every component that
+  reads `dpar_complement()` or `dpar_log()` is affected. Owner: the
+  mixture objective.
+
 ## Filed at the 0.86.0 release (2026-12-01)
 
 ### From lane smallsilent

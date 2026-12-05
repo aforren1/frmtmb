@@ -22,7 +22,9 @@ local({
 # stays behind it for the extensions
 LIB <- "C:/Users/adf44/source/r/rellib-r25"
 .libPaths(c(if (nzchar(Sys.getenv("FRMTMB_RELLIB"))) {
-  Sys.getenv("FRMTMB_RELLIB")
+  # several libraries separated by ";", such as a lane's and an
+  # upstream one holding a newer brms
+  strsplit(Sys.getenv("FRMTMB_RELLIB"), ";", fixed = TRUE)[[1L]]
 }, LIB, "C:/Users/adf44/AppData/Local/R/win-library/4.6"))
 
 # The StanHeaders 2.32.10 pin is gone (2026-09-17). Its two reasons were a

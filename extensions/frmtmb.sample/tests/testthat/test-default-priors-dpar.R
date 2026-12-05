@@ -124,6 +124,26 @@ test_that("every dispersion and shape dpar takes brms's default", {
   }
 })
 
+test_that("ordbeta's xi and kappa take brms 2.24.0's defaults", {
+  skip_unless_brms()
+  skip_if_not_installed("brms", "2.24.0")
+  D <- dpd_data()
+  d <- transform(D$unit, y = ifelse(x > 1.5, 1, ifelse(x < -1.5, 0, y)))
+  # brms's hook gives xi student_t(3, 0, 2.5) under either link, and
+  # kappa gamma(0.01, 0.01) on itself or on an identity-link intercept
+  cases <- list(
+    list("y ~ x + (1 | g)", list()),
+    list(c("y ~ x", "kappa ~ x", "xi ~ 1"), list()),
+    list(c("y ~ x", "kappa ~ x"), list(link_kappa = "identity")),
+    list(c("y ~ x", "xi ~ x", "phi ~ x"), list(link_xi = "log1p")))
+  for (cs in cases) {
+    expect_identical(
+      dpd_mismatch(cs[[1]], d, do.call(brms::ordbeta, cs[[2]]),
+                   do.call(frmtmb::ordbeta, cs[[2]])),
+      character(0), label = paste(cs[[1]], collapse = ", "))
+  }
+})
+
 test_that("sigma ~ 1 puts the default on sigma's intercept, as brms does", {
   skip_unless_brms()
   # through 0.19.0 this was the natural-scale prior of a sigma with no

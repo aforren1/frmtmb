@@ -444,6 +444,13 @@ sim_specs <- list(
        kind = "cont", atom0 = TRUE, atom1 = TRUE, ydummy = c(0, 0.5, 1),
        lo = function(mu, d) 0,
        hi = function(mu, d) 1 - .Machine$double.eps),
+  # the two atoms are the logistic mass beyond each cutpoint around
+  # qlogis(mu)
+  list(nm = "ordbeta", fam = quote(ordbeta()),
+       eta = c(-0.4, 0.5), dp = list(phi = 6, xi = -1.5, kappa = 3),
+       kind = "cont", atom0 = TRUE, atom1 = TRUE, ydummy = c(0, 0.5, 1),
+       lo = function(mu, d) 0,
+       hi = function(mu, d) 1 - .Machine$double.eps),
   list(nm = "zero_inflated_asym_laplace",
        fam = quote(zero_inflated_asym_laplace()),
        eta = c(-0.3, 0.8), dp = list(sigma = 0.7, quantile = 0.4,

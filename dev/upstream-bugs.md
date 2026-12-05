@@ -1078,6 +1078,64 @@ Numbering is settled at consolidation. Not reported.
   the round may have taken it.
 - Status: not reported.
 
+### brms-54. `posterior_predict(output = )` returns random draws for `ordbeta`
+
+- Seen: 2.24.0, 2026-12-03 (lane ordbeta, round of 2026-12-03).
+- Repro (`dev/ordbeta-probe7.R`, log `dev/ordbeta-out/probe7.txt`): a
+  `brmsprep` with `mu = 0.6`, `phi = 5`, `xi = -1.5`, `kappa = 3` and
+  `family$fun = "ordbeta"`, then
+  `brms:::posterior_predict.brmsprep(prep, output = "probability", q = 0.5)`.
+- Expected: `pordbeta(0.5, 0.6, 5, -1.5, 3)`, 0.323161, in every cell,
+  or the refusal "Output 'probability' is not yet implemented for
+  family 'ordbeta'". Actual: random values in `[0, 1]`, exact 0s and 1s
+  among them, for `"probability"`, `"pit"`, `"density"` and
+  `"quantile"` alike. `posterior_predict_ordbeta(i, prep, ...)` takes
+  no `output` and calls `rordbeta()`, and `ordbeta` is not in
+  `pp_output_random_only_families`, so `validate_pp_output_support()`
+  lets the request through.
+- Workaround: none needed. frmtmb's `ordbeta()` carries a CDF, which
+  frmtmb's own outputs read.
+- Record: `dev/ordbeta-findings.md`, item 3. brms-54 to brms-56 were the
+  next free numbers in this worktree when filed; another lane of the
+  round may have taken them.
+- Status: not reported.
+
+### brms-55. A censored or truncated mixture with an `ordbeta` component does not compile
+
+- Seen: 2.24.0, 2026-12-03 (lane ordbeta).
+- Repro (`dev/ordbeta-probe7.R`):
+  `stancode(bf(y | cens(cen) ~ x), data = d, family = mixture(ordbeta(), "gaussian"))`.
+- Expected: Stan code that compiles, or the refusal brms gives for
+  `ordbeta()` alone ("Argument 'cens' is not supported for family
+  'ordbeta(logit)'"). Actual: the code calls `ordbeta_lccdf()` and
+  `ordbeta_lcdf()`, which `fun_ordbeta.stan` does not define, so the
+  model cannot compile. A mixture's addition terms are the union of its
+  components' (`combine_family_info()`), so the gaussian component
+  admits `cens()` for the ordbeta one.
+- Workaround: none needed. frmtmb fits the model from `ordbeta()`'s CDF.
+- Record: `dev/ordbeta-findings.md`, item 4.
+- Status: not reported.
+
+### brms-56. `dordbeta()` and `ordbeta_lpdf()` lose digits in the tails
+
+- Seen: 2.24.0, 2026-12-03 (lane ordbeta).
+- Repro (`dev/ordbeta-probe5.R`, log `dev/ordbeta-out/probe5.txt`):
+  `dordbeta(0.5, plogis(0), 5, 40, 3, log = TRUE)`, and 2000 rows drawn
+  per link with the predictor's sd 3, against the density in 200-bit
+  arithmetic (Rmpfr).
+- Expected: `-40 + log1p(-exp(-3)) + dbeta(0.5, 2.5, 2.5, log = TRUE)`,
+  -39.52. Actual: `-Inf`. The interior probability is
+  `plogis(xi + kappa - m) - plogis(xi - m)`, a difference that rounds
+  to 0 when both cutpoints are far above `m`, and loses digits well
+  before that: on the probit rows the log density is off by up to
+  2.7e-3 (39 of 1989 rows off by more than 1e-10), where the exact
+  product `plogis(b) (1 - plogis(a)) (1 - exp(-kappa))` is within
+  3.0e-16. `log(1 - plogis(b))` rounds to 0 the same way. The Stan
+  function in `fun_ordbeta.stan` uses the same difference.
+- Workaround: frmtmb forms the product.
+- Record: `dev/ordbeta-findings.md`, item 3.
+- Status: not reported.
+
 ## RTMB
 
 ### RTMB-1. `pbeta()`, `pbinom()` and `pnbinom()` have non-finite third derivatives

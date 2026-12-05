@@ -96,6 +96,7 @@ set of the nearest brms family: \code{negbinomial}, \code{Gamma} and
    \code{von_mises} \tab \code{tan_half}, \code{identity} \cr
    \code{cumulative}, \code{hurdle_cumulative}, \code{acat} \tab \code{logit}, \code{probit}, \code{probit_approx}, \code{cloglog}, \code{cauchit}, \code{softit} \cr
    \code{sratio}, \code{cratio} \tab \code{logit}, \code{probit}, \code{probit_approx}, \code{cloglog}, \code{cauchit} \cr
+   \code{ordbeta} \tab \code{logit}, \code{probit}, \code{probit_approx}, \code{cloglog}, \code{cauchit} \cr
    \code{categorical}, \code{multinomial}, \code{dirichlet_multinomial}, \code{dirichlet} \tab \code{logit} \cr
    \code{logistic_normal} \tab \code{identity} \cr
    \code{dirichlet2}, through \code{brmsfamily()} \tab \code{log}, \code{softplus}, \code{squareplus}, \code{identity}, \code{logm1} \cr
@@ -130,6 +131,7 @@ link listed is the default.\tabular{lll}{
    \code{zi}, \code{hu}, \code{zoi}, \code{coi}, \code{quantile} \tab \code{link_zi}, \code{link_hu}, \code{link_zoi}, \code{link_coi}, \code{link_quantile} \tab \code{logit}, \code{identity} \cr
    \code{alpha} of \code{skew_normal} \tab \code{link_alpha} \tab \code{identity}, \code{log}, \code{softplus}, \code{squareplus} \cr
    \code{xi} of \code{gen_extreme_value} \tab \code{link_xi} \tab \code{log1p}, \code{identity} \cr
+   \code{xi} of \code{ordbeta} \tab \code{link_xi} \tab \code{identity}, \code{log1p} \cr
 }
 
 

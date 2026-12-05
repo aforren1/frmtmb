@@ -478,6 +478,47 @@ test_that("row 16g: hurdle cumulative, probit, with disc ~ 0 + x", {
                 brms::hurdle_cumulative("probit"), dc, fit)
 })
 
+# Rows 16h and 16i: brms 2.24.0's ordered beta (brms#1852), on data with
+# rows at 0, at 1 and between. xi and kappa without a predictor take the
+# natural-scale rule; with one they are ordinary linear predictors.
+ordbeta_lp_data <- function(seed, n = 300, ngrp = 0) {
+  set.seed(seed)
+  d <- data.frame(x = rnorm(n),
+                  g = factor(rep(seq_len(max(ngrp, 1)), length.out = n)))
+  u <- if (ngrp > 0) rnorm(ngrp, 0, 0.5)[d$g] else 0
+  mu <- plogis(0.2 + 0.6 * d$x + u)
+  phi <- exp(1.6 + 0.3 * d$x)
+  m <- qlogis(mu)
+  v <- runif(n)
+  d$y <- ifelse(v < plogis(-1.8 - m), 0,
+                ifelse(v >= plogis(1.4 - m), 1,
+                       stats::rbeta(n, mu * phi, (1 - mu) * phi)))
+  d
+}
+
+test_that("row 16h: ordered beta with phi ~ x", {
+  skip_unless_brms_fit()
+  skip_if_not_installed("brms", "2.24.0")
+
+  d <- ordbeta_lp_data(19)
+  expect_gt(sum(d$y == 0), 0)
+  expect_gt(sum(d$y == 1), 0)
+  fit <- frm(bf(y ~ x, phi ~ x), family = ordbeta(), data = d,
+             control = lp_tight)
+  brms_lp_check(brms::bf(y ~ x, phi ~ x), brms::ordbeta(), d, fit)
+})
+
+test_that("row 16i: ordered beta, probit, with (1 | g) and kappa ~ x", {
+  skip_unless_brms_fit()
+  skip_if_not_installed("brms", "2.24.0")
+
+  d <- ordbeta_lp_data(20, ngrp = 20)
+  fit <- frm(bf(y ~ x + (1 | g), kappa ~ x), family = ordbeta("probit"),
+             data = d)
+  brms_lp_check(brms::bf(y ~ x + (1 | g), kappa ~ x),
+                brms::ordbeta("probit"), d, fit, joint = TRUE)
+})
+
 # Rows 12e to 12g: brms's discrimination `disc` and its threshold
 # structures on the ordinal families (dev/ordinal-findings.md). The data
 # put a covariate z on the latent scale's spread, so disc ~ 0 + z has

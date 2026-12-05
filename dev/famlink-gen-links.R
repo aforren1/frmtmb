@@ -7,7 +7,10 @@
 # installed brms and fails if the committed file has drifted.
 #
 # Run: Rscript dev/famlink-gen-links.R
-.libPaths("C:/Users/adf44/AppData/Local/R/win-library/4.6")
+# FRMTMB_BRMS_LIB puts a library holding another brms (one built from
+# source before its binary is out) ahead of the user library
+.libPaths(c(strsplit(Sys.getenv("FRMTMB_BRMS_LIB"), ";", fixed = TRUE)[[1L]],
+            "C:/Users/adf44/AppData/Local/R/win-library/4.6"))
 stopifnot(requireNamespace("brms", quietly = TRUE))
 ver <- format(utils::packageVersion("brms"))
 
@@ -30,6 +33,7 @@ src <- c(
   hurdle_negbinomial = "hurdle_negbinomial", multinomial = "multinomial",
   dirichlet_multinomial = "dirichlet_multinomial",
   hurdle_cumulative = "hurdle_cumulative", xbeta = "xbeta",
+  ordbeta = "ordbeta",
   zero_inflated_beta_binomial = "zero_inflated_beta_binomial",
   cumulative = "cumulative", beta_binomial = "beta_binomial",
   skew_normal = "skew_normal", inverse.gaussian = "inverse.gaussian",

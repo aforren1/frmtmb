@@ -8921,6 +8921,8 @@ family_registry <- list(
   zero_inflated_beta        = fam_zi_beta,
   zero_one_inflated_beta    = fam_zoi_beta,
   xbeta                     = fam_xbeta,
+  # R/families-ordbeta.R
+  ordbeta                   = fam_ordbeta,
   asym_laplace              = fam_asym_laplace,
   zero_inflated_asym_laplace = fam_zi_asym_laplace,
   huber                     = fam_huber,

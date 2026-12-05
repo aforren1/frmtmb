@@ -1750,6 +1750,13 @@ brms_family_prior <- function(rspec, cls, link) {
       if (identical(link, "identity")) "gamma(0.01, 0.01)" else
         "student_t(3, 0, 2.5)"
     },
+    # brms 2.24.0's hook: xi's default whatever its link
+    ordbeta = if (identical(cls, "xi")) {
+      "student_t(3, 0, 2.5)"
+    } else if (identical(cls, "kappa")) {
+      if (identical(link, "identity")) "gamma(0.01, 0.01)" else
+        "student_t(3, 0, 2.5)"
+    },
     negbinomial = , hurdle_negbinomial = , zero_inflated_negbinomial =
       if (identical(cls, "shape") && identical(link, "identity")) {
         "inv_gamma(0.4, 0.3)"
@@ -3134,13 +3141,20 @@ sample_resolve_priors <- function(fit, prior, base = NULL,
 #' | `shape` of the negative binomials | `inv_gamma(0.4, 0.3)` | natural |
 #' | `sigma` of `brmsfamily("negbinomial2")`, `1 / shape` | `gamma(0.4, 0.3)` | natural |
 #' | `nu` | `gamma(2, 0.1)` | natural |
-#' | `kappa` | `gamma(2, 0.01)`; `gamma(0.01, 0.01)` for `xbeta()` | natural |
+#' | `kappa` | `gamma(2, 0.01)`; `gamma(0.01, 0.01)` for `xbeta()` and `ordbeta()` | natural |
 #' | `beta` (exgaussian) | `gamma(1, 0.1)` | natural |
 #' | `zi`, `hu`, `zoi`, `coi`, `bias`, `quantile` | `beta(1, 1)` | natural |
 #' | `bs` | `gamma(1, 1)` | natural |
 #' | `ndt` | `uniform(0, min(y))` | natural |
 #' | `alpha` | `normal(0, 4)` | natural |
 #' | `xi` | `normal(0, 2.5)` on `tmp_xi` | see below |
+#' | `xi` of `ordbeta()` | `student_t(3, 0, 2.5)` | natural |
+#'
+#' `ordbeta()` states its own defaults, as `xbeta()` does, and they hold
+#' with a formula too: `student_t(3, 0, 2.5)` on the intercept of `xi`
+#' under either link, and on the intercept of `kappa` under any link but
+#' the identity, where it is `gamma(0.01, 0.01)`. A mixture component
+#' takes the class defaults instead, as below.
 #'
 #' The rows marked natural are for a parameter without a formula: the
 #' density is on the parameter itself, with the Jacobian of its link,

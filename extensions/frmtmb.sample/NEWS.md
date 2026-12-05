@@ -1,3 +1,13 @@
+# frmtmb.sample (development version)
+
+Needs the frmtmb release that has `ordbeta()`: its tests fit it.
+
+* `frm_sample()` gives `ordbeta()`'s `xi` and `kappa` the default priors
+  of brms 2.24.0: `student_t(3, 0, 2.5)` on `xi` (or on its intercept),
+  and `gamma(0.01, 0.01)` on `kappa` or on the intercept of an
+  identity-link `kappa`, `student_t(3, 0, 2.5)` on the intercept of any
+  other link. A mixture component takes the class defaults, as in brms.
+
 # frmtmb.sample 0.30.1
 
 Needs frmtmb 0.85.0: its tests read `ranef()` and `coef()` in

@@ -1,5 +1,5 @@
 # Guardrail 1 of dev/core-boundary.md: no silent gaps. Every brms name
-# (brms 2.23.0's families, addition terms and formula specials,
+# (brms 2.24.0's families, addition terms and formula specials,
 # frmtmb:::brms_vocabulary) resolves in core, resolves in an installed
 # extension, or is refused by name.
 #
@@ -161,8 +161,8 @@ guard_classify <- function(res, name) {
   "refused"
 }
 
-test_that("frmtmb's brms vocabulary is brms 2.23.0's", {
-  skip_if_not_installed("brms", "2.23.0")
+test_that("frmtmb's brms vocabulary is brms 2.24.0's", {
+  skip_if_not_installed("brms", "2.24.0")
   bns <- asNamespace("brms")
   fams <- sub("^[.]family_", "", ls(bns, all.names = TRUE,
                                      pattern = "^[.]family_"))

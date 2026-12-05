@@ -82,6 +82,7 @@
 #' | `von_mises` | `tan_half`, `identity` |
 #' | `cumulative`, `hurdle_cumulative`, `acat` | `logit`, `probit`, `probit_approx`, `cloglog`, `cauchit`, `softit` |
 #' | `sratio`, `cratio` | `logit`, `probit`, `probit_approx`, `cloglog`, `cauchit` |
+#' | `ordbeta` | `logit`, `probit`, `probit_approx`, `cloglog`, `cauchit` |
 #' | `categorical`, `multinomial`, `dirichlet_multinomial`, `dirichlet` | `logit` |
 #' | `logistic_normal` | `identity` |
 #' | `dirichlet2`, through `brmsfamily()` | `log`, `softplus`, `squareplus`, `identity`, `logm1` |
@@ -114,6 +115,7 @@
 #' | `zi`, `hu`, `zoi`, `coi`, `quantile` | `link_zi`, `link_hu`, `link_zoi`, `link_coi`, `link_quantile` | `logit`, `identity` |
 #' | `alpha` of `skew_normal` | `link_alpha` | `identity`, `log`, `softplus`, `squareplus` |
 #' | `xi` of `gen_extreme_value` | `link_xi` | `log1p`, `identity` |
+#' | `xi` of `ordbeta` | `link_xi` | `identity`, `log1p` |
 #'
 #' `identity` is in every one of those sets because brms puts it there.
 #' It lets a parameter that must stay positive go negative, which the

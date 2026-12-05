@@ -92,7 +92,7 @@ name. `fcor()` is in core, and `sar()` is in `frmtmb.spatial`
 
 A test enforces this guardrail: `tests/testthat/test-guardrail1.R`.
 It probes every family, addition term and formula special of brms
-2.23.0 in a child process that holds core alone. Each name must
+2.24.0 in a child process that holds core alone. Each name must
 resolve in core, be refused with the name of the extension that holds
 it, or be refused by name with a reason. Then, for each extension
 that a refusal names and that is installed, a child with that

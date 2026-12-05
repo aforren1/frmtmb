@@ -99,7 +99,8 @@ test_that("a discrete or inflated family is refused in brms's words", {
                "Argument 'mi' is not supported for family 'poisson'",
                fixed = TRUE)
   for (fam in c("hurdle_gamma", "zero_inflated_beta", "shifted_lognormal",
-                "xbeta")) {
+                "xbeta",
+                "ordbeta")) {
     d2 <- mi_data("beta")
     d2$y[!is.na(d2$y)] <- pmin(d2$y[!is.na(d2$y)], 0.9)
     expect_error(frm(bf(y | mi() ~ x), family = get(fam)(), data = d2,

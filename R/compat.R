@@ -841,6 +841,7 @@ compat_features_build <- function(extra = NULL) {
             "multinomial", "dirichlet_multinomial", "zero_inflated_poisson",
             "zero_inflated_negbinomial", "zero_inflated_binomial",
             "zero_inflated_beta", "zero_one_inflated_beta", "xbeta",
+            "ordbeta",
             "hurdle_poisson", "hurdle_negbinomial", "hurdle_gamma",
             "hurdle_lognormal", "cumulative", "hurdle_cumulative",
             "sratio", "cratio", "acat", "categorical", "von_mises",
@@ -972,6 +973,7 @@ frmtmb_compat_groups_lst <- list(
   point_mass = c("zero_inflated_poisson", "zero_inflated_negbinomial",
                  "zero_inflated_binomial", "zero_inflated_beta_binomial",
                  "zero_inflated_beta", "xbeta",
+                 "ordbeta",
                  "zero_one_inflated_beta", "hurdle_poisson",
                  "hurdle_negbinomial", "hurdle_gamma", "hurdle_lognormal",
                  "hurdle_cumulative"),
@@ -1373,6 +1375,14 @@ compat_hand_rules_tbl <- function() {
         } else "The family has no CDF."))
     }
   }
+  for (at in c("cens()", "trunc()")) {
+    r(at, "ordbeta", "refused", paste0(
+      "Refused, as brms 2.24.0 refuses it: \"Argument '",
+      sub("[(][)]$", "", at), "' is not supported for family ",
+      "'ordbeta(logit)'\". The family's CDF is read only for cens() ",
+      "on a mixture() with an ordbeta() component, which brms 2.24.0 ",
+      "accepts and cannot compile; trunc() on a mixture() is refused."))
+  }
   # nbinom1() has a CDF, which residuals(type = "osa") reads, and takes
   # weights() alone
   r("cens()", "nbinom1", "refused",
@@ -1739,6 +1749,7 @@ compat_hand_rules_tbl <- function() {
   r("nl", "zero_inflated_beta", "works", nl_same)
   r("nl", "zero_one_inflated_beta", "works", nl_same)
   r("nl", "xbeta", "works", nl_same)
+  r("nl", "ordbeta", "works", nl_same)
   r("nl", "hurdle_poisson", "works", nl_same)
   r("nl", "hurdle_negbinomial", "works", nl_same)
   r("nl", "hurdle_gamma", "works", nl_same)

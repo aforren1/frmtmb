@@ -6405,6 +6405,7 @@ osa_point_mass_families <- c(
   "zero_inflated_poisson", "zero_inflated_negbinomial",
   "zero_inflated_binomial", "zero_inflated_beta_binomial",
   "zero_inflated_beta", "xbeta",
+  "ordbeta",
   "zero_inflated_asym_laplace", "zero_one_inflated_beta",
   "hurdle_poisson", "hurdle_negbinomial", "hurdle_gamma",
   "hurdle_lognormal", "hurdle_cumulative",

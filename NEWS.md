@@ -1,3 +1,40 @@
+# frmtmb (development version)
+
+## Families
+
+* New family `ordbeta()`, the ordered beta regression of Kubinec (2023)
+  for a response in `[0, 1]` with exact 0s and 1s, as brms 2.24.0 has it
+  (brms#1852). It has brms's parameters `mu`, `phi`, `xi` and `kappa`,
+  its links, density, mean (`fitted()`, brms's `posterior_epred()`),
+  CDF and random draws: with the same seed, `simulate()` draws what
+  brms's `rordbeta()` draws. `brmsfamily("ordbeta")` and
+  `family = "ordbeta"` reach it. It takes `weights()`, `subset()` and
+  `index()`, refuses `cens()`, `trunc()` and `mi()` as brms does, and
+  can be a component of `mixture()`.
+* A `mixture()` with an `ordbeta()` component takes `cens()` when its
+  other components do, through `ordbeta()`'s CDF. brms 2.24.0 accepts
+  the same model but writes Stan code that does not compile.
+* The log density of `ordbeta()` is exact where brms's loses digits. The
+  probability of a value between 0 and 1 is formed as a product rather
+  than as a difference of two logistic probabilities, so it stays
+  finite where the difference rounds to 0. Under the `probit` and
+  `cloglog` links the fitted objective reads `1 - mu` from the linear
+  predictor. The rows at 0 and 1 then stay exact however far `mu`
+  saturates. A row between 0 and 1 stays finite where `mu` rounds to 1,
+  up to the predictor at which `1 - mu` itself is below the smallest
+  double: from 8.29 to 38.47 under `probit`, from 3.62 to 6.61 under
+  `cloglog`. Beyond that its log density is `-Inf`, as in brms.
+* An `ordbeta()` fit whose response has no exact 1, or no exact 0,
+  among the rows with a positive weight, warns when the designs of
+  `kappa` and `xi` prove that its likelihood has no maximum in the
+  cutpoints; the standard errors of the fit are then not usable. Under
+  the `log1p` link of `xi` the warning says that `xi` runs to -1. Hold
+  `kappa` or `xi` at a value with `bf(kappa = )` or `bf(xi = )`, or use
+  `Beta()` or `zero_inflated_beta()`.
+* `frm()` refuses an `ordbeta()` model with weights above 1 and a
+  random effect of its own on every row, as it refuses `Beta()`: its
+  likelihood has no maximum there.
+
 # frmtmb 0.86.0
 
 ## Families

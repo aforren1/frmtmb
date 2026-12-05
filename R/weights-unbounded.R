@@ -27,7 +27,11 @@ unbounded_spike_dpar <- list(
   hurdle_lognormal = "sigma",
   hurdle_gamma = "shape",
   zero_inflated_beta = "phi",
-  zero_one_inflated_beta = "phi")
+  zero_one_inflated_beta = "phi",
+  # Beta on its interior rows: at weights 1.2 the Laplace objective
+  # rises by 4.40 per unit of log phi, the 44 interior rows' excess of
+  # 8.8 times the rate 1/2 (dev/ordbeta-spike.R)
+  ordbeta = "phi")
 
 # The responses at which a family puts a point mass that its density
 # reads off a probability dpar alone (hu, zi, zoi and coi): such a row's
@@ -36,7 +40,11 @@ unbounded_spike_dpar <- list(
 # spike dpar goes to its limit. The excess is the other rows'.
 unbounded_point_mass <- list(
   zero_inflated_asym_laplace = 0, hurdle_lognormal = 0, hurdle_gamma = 0,
-  zero_inflated_beta = 0, zero_one_inflated_beta = c(0, 1))
+  zero_inflated_beta = 0, zero_one_inflated_beta = c(0, 1),
+  # ordbeta's rows at 0 and 1 read mu through a cutpoint, but not phi,
+  # and their probability is at most 1: their own effects stay where
+  # they are as phi grows, so these rows neither grow nor curve either
+  ordbeta = c(0, 1))
 
 # The limit each spike dpar runs to: a scale shrinks to 0, a precision
 # or shape grows without bound
@@ -52,6 +60,7 @@ unbounded_spike_rate <- list(
   Gamma = c(shape = 0.5), beta = c(phi = 0.5),
   hurdle_gamma = c(shape = 0.5), zero_inflated_beta = c(phi = 0.5),
   zero_one_inflated_beta = c(phi = 0.5),
+  ordbeta = c(phi = 0.5),
   inverse.gaussian = c(shape = 0.5), von_mises = c(kappa = 0.5),
   weibull = c(shape = 1), frechet = c(nu = 1))
 
@@ -116,7 +125,10 @@ unbounded_spike_rate <- list(
 #' whose probability is a dpar of its own (`unbounded_point_mass`). Such
 #' a row's density reads neither mu nor the spike dpar, so its own effect
 #' keeps only its prior: the row neither grows nor costs, and the excess
-#' is the other rows'.
+#' is the other rows'. The ordered beta's rows at 0 and 1 read mu through
+#' a cutpoint but not the spike dpar, and their probability is at most
+#' 1, so their own effects do not move as the spike dpar grows and the
+#' same holds.
 #'
 #' A prior on a spike dpar exempts the model only when it provably
 #' bounds the growth (`prior_spike_verdict()`); a prior on anything else
@@ -962,9 +974,10 @@ weights_unbounded_message <- function(terms, w, excess, spike, fam,
                  if (n_mass) {
                    paste0("The ", n_mass, " rows at ",
                           paste(mass, collapse = " or "), " sit in the ",
-                          fam, " point mass, whose probability reads ",
-                          "neither mu nor ", spike[1L], ", so they ",
-                          "neither add to the growth nor stop it. ")
+                          fam, " point mass, whose probability is at ",
+                          "most 1 and does not read ", spike[1L],
+                          ", so they neither add to the growth nor stop ",
+                          "it. ")
                  }, held)
   why <- if (laplace_linear) {
     paste0("The ", fam, " log density is linear on each side of its ",

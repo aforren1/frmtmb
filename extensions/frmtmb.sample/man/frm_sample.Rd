@@ -449,15 +449,22 @@ family. Write \verb{y*} for the response transformed by a link and
    \code{shape} of the negative binomials \tab \code{inv_gamma(0.4, 0.3)} \tab natural \cr
    \code{sigma} of \code{brmsfamily("negbinomial2")}, \code{1 / shape} \tab \code{gamma(0.4, 0.3)} \tab natural \cr
    \code{nu} \tab \code{gamma(2, 0.1)} \tab natural \cr
-   \code{kappa} \tab \code{gamma(2, 0.01)}; \code{gamma(0.01, 0.01)} for \code{xbeta()} \tab natural \cr
+   \code{kappa} \tab \code{gamma(2, 0.01)}; \code{gamma(0.01, 0.01)} for \code{xbeta()} and \code{ordbeta()} \tab natural \cr
    \code{beta} (exgaussian) \tab \code{gamma(1, 0.1)} \tab natural \cr
    \code{zi}, \code{hu}, \code{zoi}, \code{coi}, \code{bias}, \code{quantile} \tab \code{beta(1, 1)} \tab natural \cr
    \code{bs} \tab \code{gamma(1, 1)} \tab natural \cr
    \code{ndt} \tab \code{uniform(0, min(y))} \tab natural \cr
    \code{alpha} \tab \code{normal(0, 4)} \tab natural \cr
    \code{xi} \tab \code{normal(0, 2.5)} on \code{tmp_xi} \tab see below \cr
+   \code{xi} of \code{ordbeta()} \tab \code{student_t(3, 0, 2.5)} \tab natural \cr
 }
 
+
+\code{ordbeta()} states its own defaults, as \code{xbeta()} does, and they hold
+with a formula too: \code{student_t(3, 0, 2.5)} on the intercept of \code{xi}
+under either link, and on the intercept of \code{kappa} under any link but
+the identity, where it is \code{gamma(0.01, 0.01)}. A mixture component
+takes the class defaults instead, as below.
 
 The rows marked natural are for a parameter without a formula: the
 density is on the parameter itself, with the Jacobian of its link,
