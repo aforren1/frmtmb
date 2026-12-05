@@ -423,6 +423,9 @@ sim_specs <- list(
   list(nm = "compois", fam = quote(compois()),
        eta = c(0.6, 1.4), dp = list(nu = 1.5), kind = "disc", hi = 60,
        ydummy = 1L),
+  list(nm = "com_poisson", fam = quote(brmsfamily("com_poisson")),
+       eta = c(0.6, 1.4), dp = list(shape = 1.5), kind = "disc", hi = 60,
+       ydummy = 1L),
 
   # the atom families: the cell test runs on the continuous part alone
   # and the atom gets its own binomial check

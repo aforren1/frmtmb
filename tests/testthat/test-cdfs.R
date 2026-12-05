@@ -425,24 +425,29 @@ test_that("the other continuous fits are their hand-rolled likelihoods", {
     expect_equal(as.numeric(logLik(fit)), sum(ll), tolerance = 1e-8,
                  info = nm)
   }
-  # compois: its CDF as the sum of frmtmb's own mass function, which is
-  # RTMB::dcompois2() and shares nothing with the recursion under test
+  # com_poisson: brms 2.24.0's family, its mass function proportional
+  # to (mu^y / y!)^shape and normalized over a support far longer than
+  # the data reach, which shares nothing with the code under test
   yc <- stats::rpois(n, exp(1 + 0.3 * x))
   d <- cens_data(yc, 7, TRUE)
   d$x <- x
   fit <- frm(y | cens(cc, y2) ~ x, family = brmsfamily("com_poisson"),
              data = d)
   dp <- frmtmb:::eval_dpars(fit)[[1]]
-  nu <- rep_len(dp$nu, n)
+  sh <- rep_len(dp$shape, n)
+  lpm <- function(i) {
+    k <- 0:400
+    lw <- sh[i] * (k * log(dp$mu[i]) - lgamma(k + 1))
+    lw - (max(lw) + log(sum(exp(lw - max(lw)))))
+  }
   cdf <- function(q) {
     vapply(seq_along(q), function(i) {
       if (q[i] < 0) return(0)
-      sum(exp(RTMB::dcompois2(0:q[i], dp$mu[i], nu[i], log = TRUE)))
+      sum(exp(lpm(i)[seq_len(q[i] + 1)]))
     }, 0)
   }
-  ll <- hand_ll(d$y, d$cc, d$y2,
-                function(y) RTMB::dcompois2(y, dp$mu, nu, log = TRUE),
-                cdf)
+  ld <- function(y) vapply(seq_along(y), function(i) lpm(i)[y[i] + 1], 0)
+  ll <- hand_ll(d$y, d$cc, d$y2, ld, cdf)
   expect_equal(as.numeric(logLik(fit)), sum(ll), tolerance = 1e-8)
 })
 
@@ -772,17 +777,29 @@ test_that("the ex-gaussian CDF's derivatives hold at sigma / beta of 1e3 and 1e4
   }
 })
 
-test_that("compois's survivor is the upper sum where the complement is lost", {
+test_that("com_poisson's survivor sums the upper tail where 1 - F is lost", {
   # the complement of a CDF near one was -690.8 with a zero gradient
   lse <- function(v) {
     mx <- max(v)
     mx + log(sum(exp(v - mx)))
   }
-  for (pr in list(c(0.1, 0.3, 10), c(3, 1, 48), c(30, 3, 60))) {
-    lm <- RTMB::dcompois2(0:3000, pr[1], pr[2], log = TRUE)
+  # mu, shape, q: brms 2.24.0's far tail (2, 30, 5) and, at (100, 3, 117),
+  # a survivor of 1.3e-3 in RTMB::dcompois()'s Laplace region, whose
+  # normalizing constant is 9e-7 off on the log scale: as the complement
+  # of the CDF the log survivor was 7e-4 off
+  for (pr in list(c(0.1, 0.3, 10), c(3, 1, 48), c(30, 3, 60), c(2, 30, 5),
+                  c(100, 3, 117), c(100, 3, 83))) {
+    lw <- pr[2] * ((0:3000) * log(pr[1]) - lgamma(1:3001))
+    lm <- lw - lse(lw)
     ref <- lse(lm[(pr[3] + 2):3001])
-    got <- frmtmb:::compois_cdf_log(pr[3], pr[1], pr[2])$lS
-    expect_equal(got, ref, tolerance = 1e-12, info = paste(pr, collapse = " "))
+    got <- frmtmb:::com_poisson_cdf_log(pr[3], pr[1], pr[2])
+    # S relatively, which is log S absolutely: at (100, 3, 83) log S is
+    # -2e-3, and the masses' lgamma() rounding is 1e-13 of it
+    expect_equal(exp(got$lS), exp(ref), tolerance = 1e-11,
+                 info = paste(pr, collapse = " "))
+    # the CDF mirrors the survivor, so a window in the upper tail keeps it
+    expect_equal(-expm1(got$lF), exp(ref), tolerance = 1e-11,
+                 info = paste(pr, collapse = " "))
   }
 })
 

@@ -1722,18 +1722,28 @@ gev_xi_scalar <- function(spec, rspec, lp) {
 #' brms's class for one of a response's dpars, its `dpar_class()`: a
 #' mixture component's `sigma2` is class `sigma` and its `theta2` class
 #' `theta`, and a logistic_normal() category's `sigma<k>` is class
-#' `sigma`. frmtmb calls com_poisson()'s dispersion `nu` where brms calls
-#' it `shape`, and brms's default belongs to the quantity, not the word.
+#' `sigma`. compois()'s dispersion `nu` is class `shape`: brms has no
+#' mean-form COM-Poisson, its `com_poisson()` calls the same quantity
+#' `shape`, and brms's class `nu` is student's degrees of freedom. That
+#' holds for a mixture component too: `nu2` of a compois() second
+#' component is class `shape`.
 #'
 #' @noRd
 brms_dpar_class <- function(rspec, dp) {
   fam <- rspec$family
   if (dp %in% fam[["simplex"]][["sigma"]]) return("sigma")
-  if (!is.null(fam[["mix"]])) return(sub("[0-9]+$", "", dp))
-  if (identical(fam[["family"]], "compois") && identical(dp, "nu")) {
+  fname <- fam[["family"]]
+  base <- dp
+  if (!is.null(fam[["mix"]])) {
+    base <- sub("[0-9]+$", "", dp)
+    k <- suppressWarnings(as.integer(sub("^.*[^0-9]", "", dp)))
+    fname <- if (is.na(k)) NA_character_ else
+      fam[["component_families"]][k]
+  }
+  if (identical(fname, "compois") && identical(base, "nu")) {
     return("shape")
   }
-  dp
+  base
 }
 
 #' The defaults a brms family states for itself (brms 2.23.0's
@@ -3155,13 +3165,15 @@ sample_resolve_priors <- function(fit, prior, base = NULL,
 #' `xi` and `alpha`, and `normal(0, 1)` for an ordinal `disc`
 #' (`lognormal(0, 1)` under its identity link). `ndt` with a formula
 #' stays flat, as in brms. A family brms does not have takes the
-#' default of the dpar's name, which is what brms gives a custom family.
+#' default of the dpar's name, which is what brms gives a custom family,
+#' with one exception: the dispersion `nu` of [frmtmb::compois()],
+#' a mean-form family brms does not have, takes the defaults of `shape`,
+#' the name brms's `com_poisson()` gives the same quantity. brms's `nu`
+#' defaults are for student's degrees of freedom.
 #'
 #' For `sigma` without a formula `y*` is the response itself (logged for
 #' a log-scale family), whatever the `mu` link: brms reads `sigma`'s
-#' own link there, which is the identity. `com_poisson()`'s dispersion,
-#' frmtmb's `nu`, takes brms's `shape` default, because it is the same
-#' quantity under brms's name. A mixture component's dpars take the
+#' own link there, which is the identity. A mixture component's dpars take the
 #' class's default (`sigma2` is class `sigma`) and no family's own: brms
 #' asks the mixture, which states none.
 #'

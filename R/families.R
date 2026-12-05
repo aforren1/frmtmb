@@ -2597,65 +2597,229 @@ fam_tweedie <- function(link = "log", link_phi = "log") {
   )
 }
 
-#' The COM-Poisson log rate that puts the distribution's MEAN at `mu`,
-#' at dispersion `nu`, on the support `0..ymax`.
-#'
-#' The mean parameterization is implicit: the rate is whatever makes
-#' `sum(y w_y) / sum(w_y)` equal `mu`, for the unnormalized weights
-#' `w_y = lambda^y / (y!)^nu`. The mean is strictly increasing in the
-#' rate, so bisection converges from any bracket that contains the
-#' answer, and the bracket is grown rather than guessed: `nu` well away
-#' from 1 moves the rate roughly to `nu * log(mu)`, which leaves a fixed
-#' bracket wrong for a large mean at a large dispersion.
+#' The mean of the COM-Poisson at `(mu, shape)`, on doubles, by brms
+#' 2.24.0's rule (`brms:::mean_com_poisson()`): Gaunt et al.'s expansion
+#' (2019, Eq. A.31) where `mu * shape >= 200` and `mu / shape >= 50`,
+#' and the sum outward from the mode elsewhere. The two agree with a
+#' long series to about 1e-12 relative on the grid of
+#' `dev/compois-findings.md`, so the rule is brms's for parity, not for
+#' accuracy. A pair outside the support (`mu` or `shape` not finite and
+#' positive) has no mean and gives `NaN`.
 #'
 #' @noRd
-compois_loglambda <- function(mu, nu, ymax) {
-  y <- seq.int(0L, ymax)
-  lgy <- nu * lgamma(y + 1)
-  excess <- function(ll) {
-    lw <- y * ll - lgy
-    w <- exp(lw - max(lw))
-    sum(y * w) / sum(w) - mu
+com_poisson_mean <- function(mu, shape) {
+  n <- max(length(mu), length(shape))
+  m <- rep_len(as.numeric(mu), n)
+  shape <- rep_len(as.numeric(shape), n)
+  out <- rep(NaN, n)
+  ok <- is.finite(m) & m > 0 & is.finite(shape) & shape > 0
+  # placeholders off the support keep log() from warning there
+  lmu <- log(ifelse(ok, m, 1))
+  lsh <- log(ifelse(ok, shape, 1))
+  ga <- ok & lmu + lsh >= log(200) & lmu - lsh >= log(50)
+  if (any(ga)) {
+    mg <- m[ga]
+    s <- shape[ga]
+    a <- s / mg
+    b <- 1 / (s * mg)
+    t1 <- (a - b) / 24
+    t2 <- (a - b) * (a + 23 * b) / 1152
+    t3 <- (a - b) * (5 * a^2 - 298 * a * b + 11237 * b^2) / 414720
+    out[ga] <- mg - (1 - 1 / s) / 2 -
+      (t1 + 2 * t2 + 3 * t3) / (s * (1 + t1 + t2 + t3))
   }
-  lo <- -8
-  while (excess(lo) > 0 && lo > -800) lo <- lo * 2
-  hi <- 8
-  while (excess(hi) < 0 && hi < 800) hi <- hi * 2
-  # the bracket stops halving once it is narrower than the double it is
-  # converging to, which matters because each step costs one pass over
-  # the whole support and an overdispersed nu makes that support long
-  for (i in seq_len(200L)) {
-    if (hi - lo < 1e-12) break
-    md <- (lo + hi) / 2
-    if (excess(md) > 0) hi <- md else lo <- md
-  }
-  (lo + hi) / 2
+  su <- which(ok & !ga)
+  if (length(su)) out[su] <- com_poisson_sum_mean(lmu[su], shape[su])
+  if (length(out) == length(mu)) attributes(out) <- attributes(mu)
+  out
 }
 
-#' The COM-Poisson probability vector at `(mu, nu)`, built from the
-#' distribution's own weights and truncated where they have decayed to
-#' nothing. The support is unbounded, so `ymax` grows until the top
-#' weight is `e^-40` below the mode rather than being fixed at a size
-#' that a small `nu` (a long right tail) would overrun.
+#' The COM-Poisson mean by the sum outward from the mode `floor(mu)`,
+#' each direction stopped once the next weight's ratio bounds the rest
+#' of the mass and of the first moment by a geometric series below
+#' `tol / 2` of what is summed. The ratios fall away from the mode, so
+#' the bound holds from the first step whose ratio is below one
+#' (Shmueli et al. 2005, Appendix B). Vectorized over the pairs; each
+#' pass steps every pair that has not stopped.
 #'
 #' @noRd
-compois_probs <- function(mu, nu) {
-  ymax <- max(64L, as.integer(ceiling(4 * mu / min(nu, 1) + 32)))
+com_poisson_sum_mean <- function(lmu, shape, tol = 1e-12, M = 100000L) {
+  mode <- floor(exp(lmu))
+  mass <- rep(1, length(mode))
+  lmom <- log(mode)
+  for (dir in c(-1, 1)) {
+    k <- mode
+    lt <- numeric(length(mode))
+    act <- seq_along(mode)
+    for (i in 0:M) {
+      lr <- if (dir < 0) shape[act] * (log(k[act]) - lmu[act]) else
+        shape[act] * (lmu[act] - log(k[act] + 1))
+      tail <- mtail <- rep(Inf, length(act))
+      h <- which(lr < 0)
+      den <- -expm1(lr[h])
+      tail[h] <- lt[act[h]] + lr[h] - log(den)
+      fac <- if (dir < 0) pmax(k[act[h]] - 1, 0) else
+        k[act[h]] + 1 + exp(lr[h]) / den
+      mtail[h] <- tail[h] + log(fac)
+      done <- tail <= log(tol / 2) + log(mass[act]) &
+        mtail <= log(tol / 2) + lmom[act]
+      if (dir < 0) done[k[act] == 0] <- TRUE
+      lr <- lr[!done]
+      act <- act[!done]
+      if (!length(act)) break
+      if (i == M) {
+        frm_stop("The COM-Poisson mean did not converge in ", M,
+                 " terms on each side of the mode", call. = FALSE)
+      }
+      lt[act] <- lt[act] + lr
+      k[act] <- k[act] + dir
+      mass[act] <- mass[act] + exp(lt[act])
+      up <- act[k[act] > 0]
+      v <- log(k[up]) + lt[up]
+      lmom[up] <- pmax(lmom[up], v) + log1p(exp(-abs(lmom[up] - v)))
+    }
+  }
+  exp(lmom - log(mass))
+}
+
+#' The COM-Poisson probability vector of the weights
+#' `exp(y * llam - nu * lgamma(y + 1))`, truncated where they have
+#' decayed to nothing. The support is unbounded, so `ymax` starts past the
+#' mode `mode` by four standard deviations and doubles until the top
+#' weight is `e^-40` below the largest. It stops at `cap` counts (`2^23`
+#' by default, about one second per pair) and warns there: the draws and
+#' the variance then miss the mass above it.
+#'
+#' @noRd
+com_poisson_support <- function(llam, nu, mode, cap = 8388608L) {
+  ymax <- min(cap, max(64L, as.integer(ceiling(mode + 4 * sqrt((mode + 1) /
+                                               min(nu, 1)) + 32))))
   repeat {
-    ll <- compois_loglambda(mu, nu, ymax)
     y <- seq.int(0L, ymax)
-    lw <- y * ll - nu * lgamma(y + 1)
+    lw <- y * llam - nu * lgamma(y + 1)
     lw <- lw - max(lw)
-    if (lw[ymax + 1L] < -40 || ymax >= 262144L) break
-    ymax <- ymax * 2L
+    if (lw[ymax + 1L] < -40) break
+    if (ymax >= cap) {
+      frm_warning("The COM-Poisson support stops at ", cap, " counts, ",
+                  "where the weight is still exp(",
+                  format(lw[ymax + 1L], digits = 3), ") of the mode's: ",
+                  "draws and the variance miss the mass above it",
+                  call. = FALSE)
+      break
+    }
+    ymax <- min(ymax * 2L, cap)
   }
   w <- exp(lw)
   list(y = y, p = w / sum(w))
 }
 
+#' brms's com_poisson probability vector at `(mu, shape)`, from the
+#' defining weights `(mu^y / y!)^shape`.
+#'
+#' @noRd
+com_poisson_probs <- function(mu, shape) {
+  com_poisson_support(shape * log(mu), shape, mu)
+}
+
+#' The variance of the probability vector `g` (`com_poisson_probs()`,
+#' `compois_probs()`).
+#'
+#' @noRd
+cmp_var <- function(g) {
+  m <- sum(g[["y"]] * g[["p"]])
+  sum((g[["y"]] - m)^2 * g[["p"]])
+}
+
 #' Conway-Maxwell-Poisson family for counts that are under- or
-#' over-dispersed, dpars `mu` (the mean) and `nu` (the dispersion,
-#' with `nu = 1` giving the Poisson).
+#' over-dispersed, in brms's mode parameterization: dpars `mu` (the
+#' location, near the mode) and `shape` (the dispersion, with
+#' `shape = 1` giving the Poisson).
+#'
+#' @noRd
+fam_com_poisson <- function(link = "log", link_shape = "log") {
+  lk_shape <- dpar_link(link_shape, "shape", "com_poisson",
+                        dpar_links_positive)
+  frmtmb_family(
+    "com_poisson",
+    accepts_aterms = c("weights", "cens", "trunc"),
+    dpars = c("mu", "shape"),
+    links = list(mu = mu_link(link, "com_poisson"), shape = lk_shape),
+    lpdf = function(y, dpars, aterms) {
+      RTMB::dcompois(y, dpars[["mu"]], dpars[["shape"]], log = TRUE)
+    },
+    cdf_log = function(q, dpars, aterms) {
+      com_poisson_cdf_log(q, dpars[["mu"]], dpars[["shape"]])
+    },
+    valid_y = count_y("com_poisson"),
+    init_dpars = list(
+      mu = function(y, aterms) mean(y) + 0.1,
+      shape = function(y, aterms) 1
+    ),
+    type = "discrete",
+    post = list(
+      mean_fn = function(dpars, aterms) {
+        com_poisson_mean(dpars[["mu"]], dpars[["shape"]])
+      },
+      # the second moment of the mass function itself, one pass over the
+      # support per distinct pair
+      var_fn = function(dpars, aterms) {
+        n <- max(length(dpars[["mu"]]), length(dpars[["shape"]]))
+        compois_by_pair(dpars[["mu"]], dpars[["shape"]], n,
+                        function(m, s, k) cmp_var(com_poisson_probs(m, s)))
+      }
+    ),
+    # The COM-Poisson has no constructive generative process the way a
+    # Poisson or a gamma does: every published sampler works from the
+    # unnormalized weights. This one does the same, from the defining
+    # weights alone, so it shares no normalizer with the density and
+    # checks it independently.
+    #
+    # Rows sharing a parameter pair share one weight vector. That pays
+    # on a factor design, where a handful of pairs cover every row; a
+    # continuous predictor gives every row its own pair.
+    sim = function(dpars, aterms, n) {
+      as.integer(compois_by_pair(dpars[["mu"]], dpars[["shape"]], n,
+                                 function(m, s, k) {
+        g <- com_poisson_probs(m, s)
+        sample(g[["y"]], k, replace = TRUE, prob = g[["p"]])
+      }))
+    }
+  )
+}
+
+#' compois()'s probability vector at `(mu, nu)`. The log rate that puts
+#' the mean at `mu` is the difference of `RTMB::dcompois2()`'s log masses
+#' at 1 and 0, TMB's own Newton solve. A bisection over the whole
+#' support took 17.9 s per 2000 distinct pairs at mean 1000
+#' (`dev/compois-findings.md`, fix round 1).
+#'
+#' @noRd
+compois_probs <- function(mu, nu) {
+  llam <- RTMB::dcompois2(1, mu, nu, log = TRUE) -
+    RTMB::dcompois2(0, mu, nu, log = TRUE)
+  com_poisson_support(llam, nu, exp(llam / nu))
+}
+
+#' Fill `n` rows with `f(mu, nu, k)`, called once per distinct pair
+#' `(mu, nu)` with `k` the rows that pair has. The work per pair is a
+#' pass over the support, which a factor design shares across many rows.
+#'
+#' @noRd
+compois_by_pair <- function(mu, nu, n, f) {
+  mu <- rep(mu, length.out = n)
+  nu <- rep(nu, length.out = n)
+  key <- paste(mu, nu)
+  out <- numeric(n)
+  for (k in unique(key)) {
+    idx <- which(key == k)
+    out[idx] <- f(mu[idx[1L]], nu[idx[1L]], length(idx))
+  }
+  out
+}
+
+#' Conway-Maxwell-Poisson family in the MEAN parameterization of
+#' glmmTMB's compois(), dpars `mu` (the mean) and `nu` (the dispersion,
+#' glmmTMB's `1 / sigma`).
 #'
 #' @noRd
 fam_compois <- function(link = "log", link_nu = "log") {
@@ -2678,36 +2842,23 @@ fam_compois <- function(link = "log", link_nu = "log") {
     ),
     type = "discrete",
     post = list(
-      mean_fn = function(dpars, aterms) dpars[["mu"]]
-    ),
-    # The COM-Poisson has no constructive generative process the way a
-    # Poisson or a gamma does: every published sampler works from the
-    # unnormalized weights. This one does the same, building the
-    # distribution from its defining weights and its own solve for the
-    # rate that hits the requested MEAN, which is the convention the
-    # density's mean parameterization claims and therefore the thing
-    # worth checking independently.
-    #
-    # Rows sharing a parameter pair share one solve, because the solve
-    # is the expensive part. That pays on a factor design, where a
-    # handful of pairs cover every row. A continuous predictor gives
-    # every row its own pair and the cache never hits: n = 1000 costs
-    # about 1 s, linearly in n, against milliseconds for poisson() on
-    # the same design. Solving on a grid of log(mu) per distinct nu and
-    # interpolating would fix that, since the mean is smooth and
-    # strictly monotone in the rate at fixed nu.
-    sim = function(dpars, aterms, n) {
-      mu <- rep(dpars[["mu"]], length.out = n)
-      nu <- rep(dpars[["nu"]], length.out = n)
-      out <- integer(n)
-      key <- paste(mu, nu)
-      for (k in unique(key)) {
-        idx <- which(key == k)
-        g <- compois_probs(mu[idx[1L]], nu[idx[1L]])
-        out[idx] <- sample(g[["y"]], length(idx), replace = TRUE,
-                           prob = g[["p"]])
+      mean_fn = function(dpars, aterms) dpars[["mu"]],
+      # the second moment of the mass function itself, one pass over the
+      # support per distinct pair
+      var_fn = function(dpars, aterms) {
+        n <- max(length(dpars[["mu"]]), length(dpars[["nu"]]))
+        compois_by_pair(dpars[["mu"]], dpars[["nu"]], n,
+                        function(m, s, k) cmp_var(compois_probs(m, s)))
       }
-      out
+    ),
+    # draws from the weights at TMB's rate, which share no normalizing
+    # constant with RTMB's density
+    sim = function(dpars, aterms, n) {
+      as.integer(compois_by_pair(dpars[["mu"]], dpars[["nu"]], n,
+                                  function(m, s, k) {
+        g <- compois_probs(m, s)
+        sample(g[["y"]], k, replace = TRUE, prob = g[["p"]])
+      }))
     }
   )
 }
@@ -8897,6 +9048,7 @@ family_registry <- list(
   Beta        = fam_beta,
   tweedie     = fam_tweedie,
   compois     = fam_compois,
+  com_poisson = fam_com_poisson,
   zero_inflated_poisson     = fam_zi_poisson,
   zero_inflated_negbinomial = fam_zi_negbinomial,
   hurdle_poisson            = fam_hurdle_poisson,
@@ -8966,8 +9118,6 @@ family_ctor <- function(name) {
   low <- sub("^normal$", "gaussian", low)
   low <- sub("^zi_", "zero_inflated_", low)
   low <- sub("^hu_", "hurdle_", low)
-  # brms's name for the family frmtmb calls compois
-  low <- sub("^com_poisson$", "compois", low)
   keys <- names(family_registry)
   hit <- keys[tolower(keys) == low]
   if (length(hit)) return(family_registry[[hit[1L]]])
@@ -9035,10 +9185,15 @@ family_from_name <- function(family, link = NULL, args = list(),
 #' `glm()` call in an attached session.
 #'
 #' The name follows brms's spelling rules: case does not matter,
-#' `"normal"` is `"gaussian"`, `"com_poisson"` is `"compois"`, and the
-#' prefixes `"zi_"` and `"hu_"` stand for `"zero_inflated_"` and
-#' `"hurdle_"`. The link may be unquoted, as in
-#' `brmsfamily("gaussian", inverse)`.
+#' `"normal"` is `"gaussian"`, and the prefixes `"zi_"` and `"hu_"`
+#' stand for `"zero_inflated_"` and `"hurdle_"`. The link may be
+#' unquoted, as in `brmsfamily("gaussian", inverse)`.
+#'
+#' `brmsfamily("com_poisson")` is brms's Conway-Maxwell-Poisson family,
+#' with brms's parameters `mu` and `shape` and brms's links. As in brms,
+#' it has no constructor of its own. [compois()] is a different family:
+#' glmmTMB's, with `mu` the mean. See Conway-Maxwell-Poisson counts in
+#' [frmtmb-families].
 #'
 #' The family and its link as one character vector,
 #' `c("weibull", "log")`, is the form brms accepts for `family =` in a
@@ -9051,15 +9206,6 @@ family_from_name <- function(family, link = NULL, args = list(),
 #' poisson family there. `threshold` is an argument of the ordinal
 #' families alone, and `refcat` of `"categorical"`, `"multinomial"`,
 #' `"dirichlet"` and `"logistic_normal"`.
-#'
-#' `brmsfamily("com_poisson")` gives [compois()], whose `mu` is the
-#' MEAN of the count. brms 2.23.0 does not use the mean. Its Stan
-#' program fits `mu` as the rate `lambda` of the Conway-Maxwell-Poisson
-#' density, which is proportional to `lambda^y / (y!)^nu`, and its
-#' `log_lik()` and `posterior_predict()` read `mu` as
-#' `lambda^(1 / nu)`. So the coefficients of a brms `com_poisson()` fit
-#' and of an frmtmb fit are on different scales. They agree only at
-#' `nu = 1` (brms's `shape`), where all three are the Poisson mean.
 #'
 #' @param family Family name, as a single string.
 #' @param link The link for the mean, quoted or not. `NULL` gives the
@@ -9557,16 +9703,53 @@ as_frmtmb_family <- function(x) {
 #' the same order. [frm_allfit()] confirms the fit when in doubt.
 #'
 #' @section Conway-Maxwell-Poisson counts:
-#' In `compois()`, `mu` is the mean of the count and `nu` is the
-#' dispersion: `nu > 1` gives less variance than the Poisson, and
-#' `nu < 1` more. The density is `RTMB::dcompois2()`, so
-#' `exp(Intercept)` under the log link is the expected count. This is
-#' not brms's parameterization. brms 2.23.0's `com_poisson()` fits `mu`
-#' as the rate `lambda` of the density `lambda^y / (y!)^nu`, which is
-#' not the mean unless `nu = 1`. On counts simulated with `lambda = 9`
-#' and `nu = 2` (n = 400), frmtmb's `exp(Intercept)` is 2.78, the sample
-#' mean, and brms's is 7.30. The coefficients of the two fits are not
-#' comparable one by one (`dev/remeasure-findings.md`, R6).
+#' frmtmb has two Conway-Maxwell-Poisson families. They have the same
+#' set of distributions: the probability of a count `y` is proportional
+#' to `lambda^y / (y!)^nu`. They put a different parameter on `mu`, so
+#' a model with predictors on `mu` is a different model in each.
+#'
+#' | | `compois()` | `brmsfamily("com_poisson")` |
+#' |---|---|---|
+#' | Same as | glmmTMB's `compois()` | brms's `com_poisson()` (brms 2.24.0) |
+#' | `mu` | the mean | a location near the mode |
+#' | dispersion | `nu` | `shape` |
+#' | mass of `y` proportional to | `lambda^y / (y!)^nu`, `lambda` set so the mean is `mu` | `(mu^y / y!)^shape` |
+#' | density | `RTMB::dcompois2()` | `RTMB::dcompois()` |
+#' | spelled | `compois()`, `family = "compois"` | `brmsfamily("com_poisson")`, `family = "com_poisson"`, a brms family object |
+#'
+#' - `compois()` is glmmTMB's `compois()`. glmmTMB reports the
+#'   dispersion as `sigma = 1 / nu`, so its `dispformula` coefficients
+#'   are those of `nu ~` with the sign changed. brms has no such family.
+#'   Its `nu` is the same quantity as the `shape` of brms's
+#'   `com_poisson()`, so frmtmb.sample gives it the default prior of
+#'   brms's `shape`.
+#' - `brmsfamily("com_poisson")` is brms's family, with brms's
+#'   parameter names and links. As in brms, it has no constructor of its
+#'   own: `compois()` never gives it. The mean is about
+#'   `mu - (1 - 1 / shape) / 2` when `mu` is large. [fitted()] and the
+#'   draws give the mean, as brms 2.24.0 calculates it.
+#'
+#' In both, a dispersion above 1 gives less variance than the Poisson,
+#' and a dispersion below 1 more. At a dispersion of 1 both are the
+#' Poisson with mean `mu`.
+#'
+#' Use `compois()` to match a glmmTMB model, or when a regression on the
+#' mean count is the question. Use `brmsfamily("com_poisson")` to match
+#' a brms model or its estimates. The two fits have the same maximum
+#' only when `mu` and the dispersion each have an intercept and nothing
+#' else.
+#'
+#' Both densities read TMB's normalizing constant. Where the mode is
+#' above 100, the mode times the dispersion is above 200, and the
+#' dispersion is less than twice the mode, the constant is a Laplace
+#' approximation. There it is too large by up to `2e-6` on the log
+#' scale, and it jumps by that much where the mode passes 100. brms
+#' 2.24.0's constant is within `1.5e-10` of the exact sum, so a
+#' `com_poisson` log-likelihood in that region differs from brms's by up
+#' to `2e-6` per observation. Elsewhere the constant is a series that
+#' stops at 10000 terms on each side of the mode. That cuts a very
+#' broad distribution short: at a mode of 1 and a dispersion of `1e-4`
+#' the constant is `1.9e-4` too small.
 #'
 #' @section Links:
 #' Every constructor takes `link` for the mean and a `link_<dpar>` for
@@ -9617,8 +9800,9 @@ as_frmtmb_family <- function(x) {
 #'   discrimination.
 #' @param link_nu Link for `nu`. `student()`'s degrees of freedom take
 #'   `"logm1"` (the default) or `"identity"`, which keeps them above
-#'   one; `compois()`'s dispersion is an ordinary positive parameter
-#'   and takes the positive set.
+#'   one. `compois()`'s dispersion is an ordinary positive parameter
+#'   and takes `"log"` (the default), `"identity"`, `"softplus"` or
+#'   `"squareplus"`.
 #' @param link_zi,link_hu,link_quantile,link_zoi,link_coi Link for a
 #'   parameter on the unit interval: `"logit"` (the default) or
 #'   `"identity"`. In `zero_one_inflated_beta()`, `zoi` is the

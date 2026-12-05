@@ -12,10 +12,11 @@ stopifnot(requireNamespace("brms", quietly = TRUE))
 ver <- format(utils::packageVersion("brms"))
 
 # frmtmb family name (fam$family) -> the brms family whose set it takes.
-# Four frmtmb families have no brms counterpart and take the set of the
+# Five frmtmb families have no brms counterpart and take the set of the
 # brms family they are closest to: nbinom1 is a negative binomial mean,
 # tweedie a positive continuous mean (compound Poisson-gamma), huber a
-# location on the whole line, quantile_elf a smoothed asym_laplace. cox
+# location on the whole line, quantile_elf a smoothed asym_laplace,
+# compois a COM-Poisson in the mean parameterization (glmmTMB's). cox
 # is not here: it is in frmtmb.survival,
 # which carries brms's set for it and checks that set against brms.
 src <- c(
@@ -23,7 +24,7 @@ src <- c(
   Gamma = "gamma", lognormal = "lognormal", student = "student",
   negbinomial = "negbinomial", negbinomial2 = "negbinomial2",
   nbinom1 = "negbinomial", beta = "beta",
-  tweedie = "gamma", compois = "com_poisson",
+  tweedie = "gamma", compois = "com_poisson", com_poisson = "com_poisson",
   zero_inflated_poisson = "zero_inflated_poisson",
   zero_inflated_negbinomial = "zero_inflated_negbinomial",
   hurdle_poisson = "hurdle_poisson",
@@ -51,7 +52,7 @@ src <- c(
   quantile_elf = "asym_laplace"
 )
 analog <- c("nbinom1", "tweedie", "huber",
-            "quantile_elf")
+            "quantile_elf", "compois")
 
 ns <- asNamespace("brms")
 sets <- lapply(src, function(b) get(paste0(".family_", b), envir = ns)()$links)
@@ -63,8 +64,8 @@ lines <- c(
   "#",
   "# The links brms allows for each family's MEAN, keyed by the frmtmb",
   "# family name. The first entry is brms's default. nbinom1, tweedie,",
-  "# huber and quantile_elf have no brms family and take the set of the",
-  "# analog named in `brms_mu_link_source`.",
+  "# huber, quantile_elf and compois have no brms family and take the",
+  "# set of the analog named in `brms_mu_link_source`.",
   "",
   "brms_mu_link_source <- c("
 )

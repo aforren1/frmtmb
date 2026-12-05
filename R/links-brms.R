@@ -3,8 +3,8 @@
 #
 # The links brms allows for each family's MEAN, keyed by the frmtmb
 # family name. The first entry is brms's default. nbinom1, tweedie,
-# huber and quantile_elf have no brms family and take the set of the
-# analog named in `brms_mu_link_source`.
+# huber, quantile_elf and compois have no brms family and take the
+# set of the analog named in `brms_mu_link_source`.
 
 brms_mu_link_source <- c(
   gaussian = "gaussian",
@@ -19,6 +19,7 @@ brms_mu_link_source <- c(
   beta = "beta",
   tweedie = "gamma",
   compois = "com_poisson",
+  com_poisson = "com_poisson",
   zero_inflated_poisson = "zero_inflated_poisson",
   zero_inflated_negbinomial = "zero_inflated_negbinomial",
   hurdle_poisson = "hurdle_poisson",
@@ -60,7 +61,7 @@ brms_mu_link_source <- c(
   quantile_elf = "asym_laplace"
 )
 
-brms_mu_link_analogs <- c("nbinom1", "tweedie", "huber", "quantile_elf")
+brms_mu_link_analogs <- c("nbinom1", "tweedie", "huber", "quantile_elf", "compois")
 
 brms_mu_links <- list(
   gaussian = c("identity", "log", "inverse", "softplus", "squareplus",
@@ -79,6 +80,7 @@ brms_mu_links <- list(
       "softit", "identity", "log"),
   tweedie = c("log", "identity", "inverse", "softplus", "squareplus"),
   compois = c("log", "identity", "sqrt", "softplus", "squareplus"),
+  com_poisson = c("log", "identity", "sqrt", "softplus", "squareplus"),
   zero_inflated_poisson = c("log", "identity", "sqrt", "softplus",
       "squareplus"),
   zero_inflated_negbinomial = c("log", "identity", "sqrt", "softplus",

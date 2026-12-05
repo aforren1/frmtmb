@@ -165,8 +165,9 @@ default), \code{"identity"}, \code{"softplus"} or \code{"squareplus"}.}
 
 \item{link_nu}{Link for \code{nu}. \code{student()}'s degrees of freedom take
 \code{"logm1"} (the default) or \code{"identity"}, which keeps them above
-one; \code{compois()}'s dispersion is an ordinary positive parameter
-and takes the positive set.}
+one. \code{compois()}'s dispersion is an ordinary positive parameter
+and takes \code{"log"} (the default), \code{"identity"}, \code{"softplus"} or
+\code{"squareplus"}.}
 
 \item{link_zi, link_hu, link_quantile, link_zoi, link_coi}{Link for a
 parameter on the unit interval: \code{"logit"} (the default) or
@@ -696,16 +697,54 @@ the same order. \code{\link[=frm_allfit]{frm_allfit()}} confirms the fit when in
 
 \section{Conway-Maxwell-Poisson counts}{
 
-In \code{compois()}, \code{mu} is the mean of the count and \code{nu} is the
-dispersion: \code{nu > 1} gives less variance than the Poisson, and
-\code{nu < 1} more. The density is \code{RTMB::dcompois2()}, so
-\code{exp(Intercept)} under the log link is the expected count. This is
-not brms's parameterization. brms 2.23.0's \code{com_poisson()} fits \code{mu}
-as the rate \code{lambda} of the density \verb{lambda^y / (y!)^nu}, which is
-not the mean unless \code{nu = 1}. On counts simulated with \code{lambda = 9}
-and \code{nu = 2} (n = 400), frmtmb's \code{exp(Intercept)} is 2.78, the sample
-mean, and brms's is 7.30. The coefficients of the two fits are not
-comparable one by one (\code{dev/remeasure-findings.md}, R6).
+frmtmb has two Conway-Maxwell-Poisson families. They have the same
+set of distributions: the probability of a count \code{y} is proportional
+to \verb{lambda^y / (y!)^nu}. They put a different parameter on \code{mu}, so
+a model with predictors on \code{mu} is a different model in each.\tabular{lll}{
+    \tab \code{compois()} \tab \code{brmsfamily("com_poisson")} \cr
+   Same as \tab glmmTMB's \code{compois()} \tab brms's \code{com_poisson()} (brms 2.24.0) \cr
+   \code{mu} \tab the mean \tab a location near the mode \cr
+   dispersion \tab \code{nu} \tab \code{shape} \cr
+   mass of \code{y} proportional to \tab \verb{lambda^y / (y!)^nu}, \code{lambda} set so the mean is \code{mu} \tab \verb{(mu^y / y!)^shape} \cr
+   density \tab \code{RTMB::dcompois2()} \tab \code{RTMB::dcompois()} \cr
+   spelled \tab \code{compois()}, \code{family = "compois"} \tab \code{brmsfamily("com_poisson")}, \code{family = "com_poisson"}, a brms family object \cr
+}
+
+\itemize{
+\item \code{compois()} is glmmTMB's \code{compois()}. glmmTMB reports the
+dispersion as \code{sigma = 1 / nu}, so its \code{dispformula} coefficients
+are those of \verb{nu ~} with the sign changed. brms has no such family.
+Its \code{nu} is the same quantity as the \code{shape} of brms's
+\code{com_poisson()}, so frmtmb.sample gives it the default prior of
+brms's \code{shape}.
+\item \code{brmsfamily("com_poisson")} is brms's family, with brms's
+parameter names and links. As in brms, it has no constructor of its
+own: \code{compois()} never gives it. The mean is about
+\code{mu - (1 - 1 / shape) / 2} when \code{mu} is large. \code{\link[=fitted]{fitted()}} and the
+draws give the mean, as brms 2.24.0 calculates it.
+}
+
+In both, a dispersion above 1 gives less variance than the Poisson,
+and a dispersion below 1 more. At a dispersion of 1 both are the
+Poisson with mean \code{mu}.
+
+Use \code{compois()} to match a glmmTMB model, or when a regression on the
+mean count is the question. Use \code{brmsfamily("com_poisson")} to match
+a brms model or its estimates. The two fits have the same maximum
+only when \code{mu} and the dispersion each have an intercept and nothing
+else.
+
+Both densities read TMB's normalizing constant. Where the mode is
+above 100, the mode times the dispersion is above 200, and the
+dispersion is less than twice the mode, the constant is a Laplace
+approximation. There it is too large by up to \code{2e-6} on the log
+scale, and it jumps by that much where the mode passes 100. brms
+2.24.0's constant is within \code{1.5e-10} of the exact sum, so a
+\code{com_poisson} log-likelihood in that region differs from brms's by up
+to \code{2e-6} per observation. Elsewhere the constant is a series that
+stops at 10000 terms on each side of the mode. That cuts a very
+broad distribution short: at a mode of 1 and a dispersion of \code{1e-4}
+the constant is \code{1.9e-4} too small.
 }
 
 \section{Links}{

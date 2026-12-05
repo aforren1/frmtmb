@@ -81,15 +81,15 @@ brms has no such object, and a user who writes one has said what
 range the mean has. \code{\link[=frmtmb_family]{frmtmb_family()}} checks no set at all, because
 an extension family is free to mean something else by its own \code{mu}.
 
-\code{nbinom1}, \code{tweedie} and \code{huber} have no brms family. They take the
-set of the nearest brms family: \code{negbinomial}, \code{Gamma} and
-\code{gaussian}, in that order.\tabular{ll}{
+\code{nbinom1}, \code{tweedie}, \code{huber} and \code{compois} have no brms family.
+They take the set of the nearest brms family: \code{negbinomial},
+\code{Gamma}, \code{gaussian} and \code{com_poisson}, in that order.\tabular{ll}{
    Family \tab Links for \code{mu} \cr
    \code{gaussian}, \code{student}, \code{skew_normal} \tab \code{identity}, \code{log}, \code{inverse}, \code{softplus}, \code{squareplus}, and every unit-interval link \cr
    \code{lognormal}, \code{shifted_lognormal}, \code{hurdle_lognormal} \tab \code{identity}, \code{inverse} \cr
    \code{Gamma}, \code{weibull}, \code{exponential}, \code{hurdle_gamma} \tab \code{log}, \code{identity}, \code{inverse}, \code{softplus}, \code{squareplus} \cr
    \code{asym_laplace}, \code{exgaussian}, \code{zero_inflated_asym_laplace} \tab \code{identity}, \code{log}, \code{inverse}, \code{softplus}, \code{squareplus} \cr
-   \code{poisson}, \code{negbinomial}, \code{negbinomial2} (through \code{brmsfamily()}), \code{geometric}, \code{compois}, and the zero-inflated and hurdle counts \tab \code{log}, \code{identity}, \code{sqrt}, \code{softplus}, \code{squareplus} \cr
+   \code{poisson}, \code{negbinomial}, \code{negbinomial2} (through \code{brmsfamily()}), \code{geometric}, \code{compois}, \code{com_poisson} (through \code{brmsfamily()}), and the zero-inflated and hurdle counts \tab \code{log}, \code{identity}, \code{sqrt}, \code{softplus}, \code{squareplus} \cr
    \code{binomial}, \code{bernoulli}, \code{Beta}, \code{xbeta}, \code{zero_inflated_binomial}, \code{zero_inflated_beta}, \code{zero_inflated_beta_binomial}, \code{zero_one_inflated_beta} \tab \code{logit}, \code{probit}, \code{probit_approx}, \code{cloglog}, \code{cauchit}, \code{softit}, \code{identity}, \code{log} \cr
    \code{beta_binomial} \tab the same list WITHOUT \code{log}: brms's own table for this one family stops at \code{identity} \cr
    \code{inverse.gaussian} \tab \code{1/mu^2}, \code{inverse}, \code{identity}, \code{log}, \code{softplus}, \code{squareplus} \cr

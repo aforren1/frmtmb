@@ -472,13 +472,15 @@ a mixture weight, \code{normal(-0.6, 1.3)} for \code{bs}, \code{normal(0, 4)} fo
 \code{xi} and \code{alpha}, and \code{normal(0, 1)} for an ordinal \code{disc}
 (\code{lognormal(0, 1)} under its identity link). \code{ndt} with a formula
 stays flat, as in brms. A family brms does not have takes the
-default of the dpar's name, which is what brms gives a custom family.
+default of the dpar's name, which is what brms gives a custom family,
+with one exception: the dispersion \code{nu} of \code{\link[frmtmb:compois]{frmtmb::compois()}},
+a mean-form family brms does not have, takes the defaults of \code{shape},
+the name brms's \code{com_poisson()} gives the same quantity. brms's \code{nu}
+defaults are for student's degrees of freedom.
 
 For \code{sigma} without a formula \verb{y*} is the response itself (logged for
 a log-scale family), whatever the \code{mu} link: brms reads \code{sigma}'s
-own link there, which is the identity. \code{com_poisson()}'s dispersion,
-frmtmb's \code{nu}, takes brms's \code{shape} default, because it is the same
-quantity under brms's name. A mixture component's dpars take the
+own link there, which is the identity. A mixture component's dpars take the
 class's default (\code{sigma2} is class \code{sigma}) and no family's own: brms
 asks the mixture, which states none.
 

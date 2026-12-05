@@ -35,10 +35,15 @@ links brms allows for the mean. frmtmb does NOT shadow them: a
 \code{glm()} call in an attached session.
 
 The name follows brms's spelling rules: case does not matter,
-\code{"normal"} is \code{"gaussian"}, \code{"com_poisson"} is \code{"compois"}, and the
-prefixes \code{"zi_"} and \code{"hu_"} stand for \code{"zero_inflated_"} and
-\code{"hurdle_"}. The link may be unquoted, as in
-\code{brmsfamily("gaussian", inverse)}.
+\code{"normal"} is \code{"gaussian"}, and the prefixes \code{"zi_"} and \code{"hu_"}
+stand for \code{"zero_inflated_"} and \code{"hurdle_"}. The link may be
+unquoted, as in \code{brmsfamily("gaussian", inverse)}.
+
+\code{brmsfamily("com_poisson")} is brms's Conway-Maxwell-Poisson family,
+with brms's parameters \code{mu} and \code{shape} and brms's links. As in brms,
+it has no constructor of its own. \code{\link[=compois]{compois()}} is a different family:
+glmmTMB's, with \code{mu} the mean. See Conway-Maxwell-Poisson counts in
+\link{frmtmb-families}.
 
 The family and its link as one character vector,
 \code{c("weibull", "log")}, is the form brms accepts for \verb{family =} in a
@@ -52,15 +57,6 @@ ignores it, so \code{brmsfamily("poisson", link_sigma = "log")} builds a
 poisson family there. \code{threshold} is an argument of the ordinal
 families alone, and \code{refcat} of \code{"categorical"}, \code{"multinomial"},
 \code{"dirichlet"} and \code{"logistic_normal"}.
-
-\code{brmsfamily("com_poisson")} gives \code{\link[=compois]{compois()}}, whose \code{mu} is the
-MEAN of the count. brms 2.23.0 does not use the mean. Its Stan
-program fits \code{mu} as the rate \code{lambda} of the Conway-Maxwell-Poisson
-density, which is proportional to \verb{lambda^y / (y!)^nu}, and its
-\code{log_lik()} and \code{posterior_predict()} read \code{mu} as
-\code{lambda^(1 / nu)}. So the coefficients of a brms \code{com_poisson()} fit
-and of an frmtmb fit are on different scales. They agree only at
-\code{nu = 1} (brms's \code{shape}), where all three are the Poisson mean.
 }
 
 \examples{

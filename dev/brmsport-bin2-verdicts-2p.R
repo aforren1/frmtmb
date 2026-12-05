@@ -45,14 +45,13 @@ add("log_lik:267", "cannot transfer", "reference", paste(
   "side runs: against the closed form lchoose + lbeta at the block's",
   "seed it agrees to 1.7e-14 absolute (dev/remeasure-bin2-probe2.R,",
   "section 2). Installing extraDistr makes this row run"))
-add("log_lik:302", "divergence", "parameterization", paste(
-  "a known parameterization divergence (findings R6, fix round 2): the",
-  "reference brms:::dcom_poisson() takes mu = lambda^(1 / shape), while",
-  "frmtmb's compois mu is the mean (RTMB::dcompois2), so the two log",
-  "densities differ at the same numbers (max 94 log units at the",
-  "block's seed; at mu = 3, shape = 2 brms's mean is 2.737,",
-  "dev/remeasure-bin2-probe2.R section 6). The row's text reaches",
-  "brms:::, so the harness records it and does not run it"))
+add("log_lik:302", "cannot transfer", "reference", paste(
+  "the reference ll_com_pois is brms:::dcom_poisson(), in brms's own",
+  "namespace, which the harness does not run, so the assertion reads a",
+  "stale value. frmtmb's com_poisson is brms 2.24.0's mode",
+  "parameterization since the round of 2026-12-03, and the adapter's",
+  "value agrees with brms:::dcom_poisson() to 2.3e-13 relative on",
+  "this block's construction at seeds 1 to 200 (dev/compois-probe6.R)"))
 
 ## a feature frmtmb's family lacks --------------------------------------
 add("log_lik:392", "cannot transfer", "absent", paste(

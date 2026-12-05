@@ -76,7 +76,7 @@ ydat <- function(f) {
     tweedie = ifelse(zero, 0, pos),
     hurdle_gamma = , hurdle_lognormal = ifelse(zero, 0, pos),
     poisson = , negbinomial = , negbinomial2 = , nbinom1 = , geometric = ,
-    compois = , discrete_weibull = cnt,
+    compois = , com_poisson = , discrete_weibull = cnt,
     zero_inflated_poisson = , zero_inflated_negbinomial = ifelse(zero, 0L,
                                                                  cnt),
     hurdle_poisson = , hurdle_negbinomial = ifelse(zero, 0L, cnt + 1L),
@@ -98,7 +98,9 @@ lhs <- function(f) {
                "zero_inflated_beta_binomial", "multinomial",
                "dirichlet_multinomial")) "y | trials(ntr)" else "y"
 }
-brms_name <- c(Gamma = "gamma", compois = "com_poisson")
+# compois is the mean form, which brms does not have; brms's com_poisson
+# is a family of its own here (round of 2026-12-03)
+brms_name <- c(Gamma = "gamma")
 log_link <- c("Gamma", "inverse.gaussian")
 frm_family <- function(f) {
   g <- tryCatch(get(f, envir = asNamespace("frmtmb")), error = function(e) {

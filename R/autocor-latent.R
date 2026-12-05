@@ -149,6 +149,7 @@ check_autocor_latent <- function(resp, ac, av = NULL) {
 # compares it with brms's own stan_eta_transform().
 latres_builtin_links <- list(
   log = c("poisson", "negbinomial", "negbinomial2", "geometric", "compois",
+          "com_poisson",
           "cox", "zero_inflated_poisson", "zero_inflated_negbinomial",
           "hurdle_poisson", "hurdle_negbinomial"),
   logit = c("bernoulli", "binomial", "zero_inflated_binomial")
@@ -189,6 +190,7 @@ latres_mu_range <- function(fam, on_response) {
   nm <- fam[["family"]]
   if (nm %in% c("poisson", "negbinomial", "negbinomial2", "geometric",
                 "compois", "Gamma", "exponential", "weibull", "frechet",
+                "com_poisson",
                 "inverse.gaussian", "zero_inflated_poisson",
                 "zero_inflated_negbinomial", "hurdle_poisson",
                 "hurdle_negbinomial", "hurdle_gamma")) {

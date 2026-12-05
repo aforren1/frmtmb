@@ -24,9 +24,10 @@
 # so a row that asserts the weighted value tests this line and not
 # frmtmb; its verdict says so (log_lik:32).
 
-# A frmtmb dpar whose brms name differs, per frmtmb family name. brms
-# calls com_poisson's dispersion `shape`; frmtmb's compois calls it `nu`.
-brms_adapt_dpar_names <- list(compois = c(nu = "shape"))
+# A frmtmb dpar whose brms name differs, per frmtmb family name, as
+# c(<frmtmb name> = "<brms name>"). None differs since com_poisson got
+# a family of its own with brms's `shape` (round of 2026-12-03).
+brms_adapt_dpar_names <- list()
 
 # The prep fields a univariate, independent-row family reads, plus an
 # ordinal family's thresholds (thres). The rest (ac: autocorrelation;

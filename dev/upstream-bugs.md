@@ -412,7 +412,10 @@ autotest 0.2.0, emmeans 2.0.4, drmTMB 0.7.0, hmmTMB 1.1.2, ordinal
 - Record: `dev/remeasure-findings.md` R6; `dev/reviews/2026-10-13-remeasure.md`
   section C, `dev/remeasure-rev-compois.R` (brms fit: 2 chains of 1000,
   seed 20261013).
-- Status: not reported.
+- Status: fixed upstream in brms 2.24.0 (brms#1927): both sides are
+  the mode parameterization, and agree to 5.4e-13 in the log density
+  (`dev/compois-probe2.R`). frmtmb's `brmsfamily("com_poisson")` follows
+  it since the round of 2026-12-03 (`dev/compois-findings.md`).
 
 ### brms-25. The simplex response check is a mean over rows
 
@@ -1549,6 +1552,53 @@ Numbering is settled at consolidation. Not reported.
   Calibration source: `logIntegrate_t::rescale_integrand()`,
   `TMBad/graph_transform.hpp`.
 - Record: `dev/quadseam2-findings.md`, items 4846 and 561.
+- Status: not reported.
+
+### TMB-8. `compois_calc_logZ()` is a Laplace approximation, 2e-6 off, in part of its range
+
+- Seen: TMB 1.9.25 and RTMB 2.0, 2026-12-03 (lane compois, source read
+  and a measurement).
+- Repro: `-RTMB::dcompois(0, mu, nu, log = TRUE)` is the log
+  normalizing constant of the mode parameterization. Where `mu > 100`,
+  `mu * nu > 200` and `nu < 2 * mu` (`tiny_ad/compois/compois.hpp`) it
+  is a Laplace approximation with a Poisson correction. Against a long
+  series (checked against Rmpfr at 200 bits) it is too large by up to
+  1.94e-6 (mu 100.5, nu 50) and by 9.15e-7 at mu 100, nu 3, and it
+  jumps by that much across mu = 100: -9.7e-13 at 100 - 1e-9,
+  9.15e-7 at 100 + 1e-9 (`dev/compois-probe2.R`,
+  `dev/compois-probe3.R`; logs `dev/compois-out/probe2-before.txt`,
+  `probe3.txt`).
+- Expected: the constant to near double precision, as brms 2.24.0's
+  rule gives (within 1.5e-10 on the same grid), and no jump.
+- Effect: `dcompois()` and `dcompois2()` (whose mean solve reads the
+  same constant) carry the error into every log-likelihood in the
+  region; a complement `1 - F` multiplies it by `F / S`.
+- Workaround: frmtmb's `compois_cdf_sum()` cancels the constant out of
+  F and S where its window holds the upper mass; the density keeps it
+  (documented in `?frmtmb-families`).
+- Record: `dev/compois-findings.md`, item 2.
+- Status: not reported.
+
+### TMB-9. `compois_calc_logZ()` stops its series at 1e4 terms per side, silently
+
+- Seen: TMB 1.9.25 and RTMB 2.0, 2026-12-03 (lane compois).
+- Repro: `-RTMB::dcompois(0, 1, 1e-4, log = TRUE)` is 1.94e-4 below
+  the long-series log constant (`dev/compois-probe6.R`, log
+  `dev/compois-out/probe6-after.txt`; the case is brms 2.24.0's
+  tests.com_poisson.R block "sums allow broad distributions beyond the
+  old work limit"). `iter_max = 1e4` per side, and the geometric tail
+  bound added after it uses `rho^index`, the absolute index, where the
+  remainder after the last term is `T * rho / (1 - rho)`.
+- Expected: a sum to its tolerance, or an error, as brms 2.24.0 gives
+  ("failed to converge within M terms").
+- Effect: `dcompois2()` reads the same series, in its density and in
+  the derivative its mean solve takes, so frmtmb's `compois()` (the
+  mean parameterization) has this limit and TMB-8's as well: its log
+  density is 1.2e-6 off at mean 150, nu 3, inside TMB-8's region, and
+  within 2.2e-10 elsewhere on the grid of `dev/compois-probe11.R`
+  (`calc_loglambda()` stops at a relative step of 1e-9).
+- Workaround: none; documented in `?frmtmb-families`.
+- Record: `dev/compois-findings.md`, item 2.
 - Status: not reported.
 
 ## tmbstan

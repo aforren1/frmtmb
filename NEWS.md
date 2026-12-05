@@ -1,3 +1,53 @@
+# frmtmb (development version)
+
+## Families
+
+* BREAKING: `brmsfamily("com_poisson")`, `family = "com_poisson"` and a
+  brms `com_poisson` family object give brms 2.24.0's family, a family
+  of its own (brms#1927, #1938). The mass of a count `y` is
+  proportional to `(mu^y / y!)^shape`, so `mu` is a location near the
+  mode; the dispersion is `shape`, with brms's links (`link_shape`).
+  `fitted()`, the draws and `simulate()` give the mean, as brms 2.24.0
+  calculates it: about `mu - (1 - 1 / shape) / 2` when `mu` is large,
+  2.737 at `mu = 3`, `shape = 2`. It has a variance, for Pearson
+  residuals. The density is `RTMB::dcompois()`. As in brms, the family
+  has no constructor of its own. Before, these spellings gave
+  `compois()`, the mean form below, with `mu` the mean and the
+  dispersion `nu`: `bf(y ~ x, shape ~ x)` was refused, the `link_shape`
+  of a brms family object was dropped without a message, and a model
+  with predictors on `mu` estimated other coefficients than brms's.
+* `compois()` fits the same model as before: glmmTMB's `compois()`, the
+  mean parameterization of `RTMB::dcompois2()`, with `mu` the mean and
+  `nu` the dispersion (`link_nu`), which glmmTMB reports as
+  `sigma = 1 / nu`. It never gives brms's mode form. New: a variance,
+  for Pearson residuals; draws 45 times faster on distinct parameter
+  pairs (0.56 s for 2000 pairs at mean 1000, from 25.3 s).
+  `?frmtmb-families` says which family to use when.
+* The CDF and survivor of both COM-Poisson families, which `cens()` and
+  `trunc()` read, are sums of the masses in the small tail: the CDF
+  below the median and the survivor above it, each with the other as
+  its complement. The upper sum takes a window of terms past the count,
+  at least 100 and `40 * sqrt(q)` up to 4000 as the counts grow, and a
+  geometric bound for the rest. Where that bound is below `1e-14` of
+  the sum, both tails are the sums' shares of their total, which
+  cancels the error of the normalizing constant. Before, the survivor
+  of `compois()` was off on the log scale by `5.8e-4` at mean 100,
+  `nu = 3`, `q = 117` (now `3.5e-7`, the rate TMB solves for), and by
+  `5.0e-3` at mean 3000, `nu = 0.05`, `q = 4225` (now `1.1e-9`): the
+  100-term window and its geometric bound did not cover a broad
+  distribution.
+* The draws and the variance of both COM-Poisson families warn when
+  the support passes `2^23` counts, where they stopped without a
+  message at 262144.
+* The normalizing constant of `RTMB::dcompois()` and `dcompois2()`,
+  which the two families use, is a Laplace approximation where the mode
+  is above 100, the mode times the dispersion is above 200 and the
+  dispersion is less than twice the mode, up to `2e-6` too large on the
+  log scale. It stops its series at 10000 terms on each side of the
+  mode, which cuts a very broad distribution short (`1.9e-4` too small
+  at a mode of 1 and a dispersion of `1e-4`). brms 2.24.0's constant is
+  within `1.5e-10` of the exact sum. `?frmtmb-families` states both.
+
 # frmtmb 0.86.0
 
 ## Families

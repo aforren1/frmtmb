@@ -1112,43 +1112,95 @@ inverse_gaussian_cdf_edges <- function(q, mu, shape) {
 }
 
 #' COM-Poisson log CDF and log survivor at a count `q` (data), in
-#' frmtmb's mean parameterization, by summing the mass function
-#' (`discrete_sum_cdf_log()`). The mass at 0 and the log rate come from
-#' `RTMB::dcompois2()` at 0 and 1, the rest from the recursion
-#' `log f(j) = log f(0) + j log(lambda) - nu log(j!)`, so the
-#' normalizing constant is formed twice per row rather than once per
-#' support point.
+#' brms's mode parameterization (`nu` is brms's `shape`), by summing the
+#' mass function (`compois_cdf_sum()`). The mass at 0 comes from
+#' `RTMB::dcompois()`, the rest from the recursion
+#' `log f(j) = log f(0) + j log(lambda) - nu log(j!)` with
+#' `log(lambda) = nu log(mu)`, so the normalizing constant is formed
+#' once per row rather than once per support point.
 #'
-#' The support has no top. brms's `com_poisson_lccdf()` is the
-#' complement of the CDF, which is `-Inf` once the CDF rounds to one;
-#' with the floor of `log1m_exp_ad()` it was `-690.8` with a zero
-#' gradient (`-31.29` at `q = 10`, `mu = 0.1`, `nu = 0.3`). So where
-#' the complement is below about `1e-3` the survivor is the upper sum
-#' itself: `K` terms past `q`, a window whose length is data, then the
-#' rest as a geometric series at the ratio `lambda / (j + 1)^nu` of the
-#' last term, which bounds it from above because that ratio falls with
-#' `j`.
+#' @noRd
+com_poisson_cdf_log <- function(q, mu, nu, K = 100L) {
+  n <- max(length(q), length(mu), length(nu))
+  mu <- cdf_rows(mu, n)
+  nu <- cdf_rows(nu, n)
+  compois_cdf_sum(rep_len(q, n), RTMB::dcompois(numeric(n), mu, nu,
+                                                log = TRUE),
+                  nu * log(mu), nu, K)
+}
+
+#' `com_poisson_cdf_log()` for compois(), the mean parameterization of
+#' `RTMB::dcompois2()`: the mass at 0 and at 1 from `dcompois2()`, whose
+#' difference is the log rate that puts the mean at `mu`.
 #'
 #' @noRd
 compois_cdf_log <- function(q, mu, nu, K = 100L) {
   n <- max(length(q), length(mu), length(nu))
-  q <- rep_len(q, n)
   mu <- cdf_rows(mu, n)
   nu <- cdf_rows(nu, n)
   lp0 <- RTMB::dcompois2(numeric(n), mu, nu, log = TRUE)
   llam <- RTMB::dcompois2(rep(1, n), mu, nu, log = TRUE) - lp0
+  compois_cdf_sum(rep_len(q, n), lp0, llam, nu, K)
+}
+
+#' The log CDF and log survivor of a COM-Poisson at `q` (data, one per
+#' row) from its log mass at 0, `lp0`, and its log rate `llam`.
+#'
+#' The support has no top, so neither tail is a complement where it is
+#' the small one:
+#'
+#' - Below the median, `log F` is the sum of the masses `0..q`
+#'   (`discrete_sum_cdf_log()`) and `log S` its complement, which keeps
+#'   the digits of a small `F` (`log S` near `-F`). A window in the lower
+#'   tail reads them, under the large-tail and the small-tail rule of
+#'   `log_window_two()` alike.
+#' - Above the median, `log S` is the upper sum: a window of terms past
+#'   `q` and the rest as a geometric series at the ratio
+#'   `lambda / (j + 1)^nu` of the term after the window, which bounds it
+#'   from above because that ratio falls with `j`. `log F` is its
+#'   complement, so a small `S` keeps its digits there.
+#'
+#' Where the window's remainder bound is below `1e-14` of the summed
+#' mass, both tails are the sums' shares of their total, from which the
+#' normalizing constant of `RTMB::dcompois()` and `dcompois2()` cancels.
+#' That constant is a Laplace approximation where the mode passes 100
+#' and the mode times `nu` passes 200, up to `2e-6` off on the log scale,
+#' and a complement magnifies its error by `F / S`: `7e-4` in `log S` at
+#' `mu = 100`, `nu = 3`, `S = 1.3e-3`, mode form
+#' (`dev/compois-findings.md`). Where the bound is not that small, the
+#' upper sum is used below `S = 1e-3`, as brms 2.24.0 sums the smaller
+#' tail, and the complement above it.
+#'
+#' The window is `K` terms, or `40 sqrt(max(q))` up to 4000 when that is
+#' more: about 6 standard deviations of the distribution for a dispersion
+#' down to 0.02, which is what a survivor of `1e-3` needs past `q`. Its
+#' length is data, so each window term is one `logspace_add()` per row on
+#' the tape (`dev/compois-findings.md`, fix round 1, for the cost).
+#'
+#' @noRd
+compois_cdf_sum <- function(q, lp0, llam, nu, K) {
+  # rows below the support are set at the end: the blend below would
+  # read their log F of -Inf, and a zero weight times -Inf is NaN
+  below <- q < 0
+  qc <- pmax(q, 0)
+  K <- as.integer(max(K, min(4000, ceiling(40 * sqrt(max(qc, 1))))))
   lpmf <- function(j) lp0 + j * llam - nu * lgamma(j + 1)
-  lp <- discrete_sum_cdf_log(q, lpmf, top = NULL)
-  qc <- pmax(q, -1)
+  lp <- discrete_sum_cdf_log(qc, lpmf, top = NULL)
   up <- lpmf(qc + 1)
   for (k in seq.int(2L, K)) up <- RTMB::logspace_add(up, lpmf(qc + k))
   lr <- ad_min(llam - nu * log(qc + K + 1), -0.01)
-  ldir <- RTMB::logspace_add(up, lpmf(qc + K) + lr - log1m_exp_ad(lr))
+  lrem <- lpmf(qc + K) + lr - log1m_exp_ad(lr)
+  ldir <- RTMB::logspace_add(up, lrem)
+  tot <- RTMB::logspace_add(lp[["lF"]], ldir)
+  # v: the window holds the upper mass; w: the upper sum is the small
+  # tail; u: q is above the median
+  v <- ad_smooth01((log(1e-14) - (lrem - tot)) / 2)
   w <- ad_smooth01((log(1e-3) - lp[["lS"]]) / 2)
-  # F mirrors the survivor: the summed CDF is accurate only in absolute
-  # terms, and an upper-tail window needs it relatively
-  list(lF = w * log1m_exp_ad(ldir) + (1 - w) * lp[["lF"]],
-       lS = w * ldir + (1 - w) * lp[["lS"]])
+  u <- ad_smooth01((lp[["lF"]] - log(0.4)) / (log(0.6) - log(0.4)))
+  lS_up <- v * (ldir - tot) + (1 - v) * (w * ldir + (1 - w) * lp[["lS"]])
+  lF_lo <- lp[["lF"]] - v * tot
+  cdf_edges(list(lF = u * log1m_exp_ad(lS_up) + (1 - u) * lF_lo,
+                 lS = u * lS_up + (1 - u) * log1m_exp_ad(lF_lo)), below)
 }
 
 # --- The per-family pairs the family objects' slots read ---------------

@@ -114,14 +114,37 @@ test_that("every dispersion and shape dpar takes brms's default", {
                    frmtmb::brmsfamily(cs[[2]])),
       character(0), label = paste(cs[[2]], paste(cs[[1]], collapse = ", ")))
   }
-  # com_poisson's dispersion is frmtmb's nu and brms's shape
+  # com_poisson's dispersion is `shape` in both
   for (f in list("y ~ x", c("y ~ x", "shape ~ x"))) {
     expect_identical(
       dpd_mismatch(f, D$cnt, brms::brmsfamily("com_poisson"),
-                   frmtmb::brmsfamily("com_poisson"),
-                   rename = c("shape", "nu")),
+                   frmtmb::brmsfamily("com_poisson")),
       character(0))
   }
+  # compois() is the mean form, which brms lacks; its dispersion nu is
+  # com_poisson's shape and takes shape's defaults, not brms's nu, which
+  # are student's degrees of freedom
+  for (f in list("y ~ x", c("y ~ x", "shape ~ x"))) {
+    expect_identical(
+      dpd_mismatch(f, D$cnt, brms::brmsfamily("com_poisson"),
+                   frmtmb::compois(), rename = c("shape", "nu")),
+      character(0))
+  }
+  # and so in a mixture: nu1 and nu2 took student's gamma(2, 0.1), a
+  # prior mean of 20 on a dispersion whose Poisson value is 1
+  pr <- function(tab, re) {
+    tab <- as.data.frame(tab)
+    k <- grepl(re, tab$class)
+    stats::setNames(tab$prior[k], sub("^[a-z]+", "", tab$class[k]))
+  }
+  fb <- pr(suppressWarnings(suppressMessages(brms::default_prior(
+    brms::bf(y ~ 1), data = D$cnt,
+    family = brms::mixture("com_poisson", "com_poisson")))), "^shape[0-9]")
+  ff <- pr(suppressWarnings(suppressMessages(default_prior(
+    bf(y ~ 1) + mixture(frmtmb::compois(), frmtmb::compois()),
+    data = D$cnt, route = "sample"))), "^nu[0-9]")
+  expect_identical(sort(names(ff)), c("1", "2"))
+  expect_identical(ff[sort(names(ff))], fb[sort(names(fb))])
 })
 
 test_that("sigma ~ 1 puts the default on sigma's intercept, as brms does", {

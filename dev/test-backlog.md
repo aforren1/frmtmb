@@ -3080,6 +3080,7 @@ CLOSED in the round of 2026-11-11 (lane names): confint_varcorr()$block shows a 
   2.23.0 fits the rate and post-processes another pmf (brms-24 in
   `dev/upstream-bugs.md`). The difference is documented in
   `?brmsfamily` and `?frmtmb-families` at 0.71.0.
+  CLOSED in the round of 2026-12-03 (lane compois): brms 2.24.0 is the mode parameterization on both sides (#1927), and frmtmb's brmsfamily("com_poisson") follows it, with brms's `shape`; compois() keeps the mean form R6 chose, as glmmTMB's.
 - **R7** (low): the ported-suite harness lets staleness lapse through a
   setup line that reads a stale name (`helper-brms-suite.R`); 0 held
   assertions read one today (`dev/remeasure-stale-reach.R`).
@@ -4883,6 +4884,38 @@ none is a regression of this release.
   package does not declare (inferred by the review, not run). The skip
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
+
+## Filed in the round of 2026-12-03
+
+### From lane compois
+
+- **MEDIUM: the COM-Poisson normalizing constant is RTMB's Laplace
+  approximation where `mu > 100`, `mu * shape > 200`, `shape < 2 mu`.**
+  It is up to 1.94e-6 too large on the log scale and jumps by 9.15e-7
+  across `mu = 100` at shape 3 (TMB-8 in `dev/upstream-bugs.md`). Each
+  row's log-likelihood there differs from brms 2.24.0's by that much,
+  and the objective of underdispersed counts near 100 has a step of
+  n times that. Fix: an exact constant upstream, or an atomic of
+  frmtmb's own with derivatives to third order
+  (`dev/compois-findings.md`, item 2).
+- **LOW: RTMB's COM-Poisson series stops at 1e4 terms per side.** At
+  `mu = 1`, `shape = 1e-4` the log constant is 1.94e-4 too small, with
+  no warning (TMB-9). brms 2.24.0 sums to 1e5 terms or errors.
+- **LOW: the COM-Poisson upper-tail window has a length cap.** The
+  survivor's window is `40 sqrt(max(q))` terms, from 100 up to 4000:
+  about 6 sd for a dispersion down to 0.02 at counts up to 10000. A
+  broader distribution, or larger counts, leaves the geometric bound to
+  cover the rest, and below a survivor of 1e-3 that bound
+  overestimates (log S 9.9e-3 off at mu 3000, shape 0.05, with the
+  100-term window it replaced; `dev/reviews/2026-12-03-compois.md`,
+  MEDIUM 1). The window costs one `logspace_add()` per term and
+  censored row: at 200 right-censored rows near 3000 the tape took
+  3.48 s for 2.23 s and 20 gradients 4.47 s for 2.50 s
+  (`dev/compois-fix1-cost.R`). The length comes from the largest count
+  in the call, so narrow rows pay for it too (about 2200 terms at
+  counts near 3000, nu near 1, sd 55; fits 1.5x to 1.7x). Fix: a
+  per-row window from each row's own spread, a sharper remainder, or an
+  atomic.
 
 ## Filed at the 0.86.0 release (2026-12-01)
 

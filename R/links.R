@@ -65,9 +65,9 @@
 #' range the mean has. [frmtmb_family()] checks no set at all, because
 #' an extension family is free to mean something else by its own `mu`.
 #'
-#' `nbinom1`, `tweedie` and `huber` have no brms family. They take the
-#' set of the nearest brms family: `negbinomial`, `Gamma` and
-#' `gaussian`, in that order.
+#' `nbinom1`, `tweedie`, `huber` and `compois` have no brms family.
+#' They take the set of the nearest brms family: `negbinomial`,
+#' `Gamma`, `gaussian` and `com_poisson`, in that order.
 #'
 #' | Family | Links for `mu` |
 #' |---|---|
@@ -75,7 +75,7 @@
 #' | `lognormal`, `shifted_lognormal`, `hurdle_lognormal` | `identity`, `inverse` |
 #' | `Gamma`, `weibull`, `exponential`, `hurdle_gamma` | `log`, `identity`, `inverse`, `softplus`, `squareplus` |
 #' | `asym_laplace`, `exgaussian`, `zero_inflated_asym_laplace` | `identity`, `log`, `inverse`, `softplus`, `squareplus` |
-#' | `poisson`, `negbinomial`, `negbinomial2` (through `brmsfamily()`), `geometric`, `compois`, and the zero-inflated and hurdle counts | `log`, `identity`, `sqrt`, `softplus`, `squareplus` |
+#' | `poisson`, `negbinomial`, `negbinomial2` (through `brmsfamily()`), `geometric`, `compois`, `com_poisson` (through `brmsfamily()`), and the zero-inflated and hurdle counts | `log`, `identity`, `sqrt`, `softplus`, `squareplus` |
 #' | `binomial`, `bernoulli`, `Beta`, `xbeta`, `zero_inflated_binomial`, `zero_inflated_beta`, `zero_inflated_beta_binomial`, `zero_one_inflated_beta` | `logit`, `probit`, `probit_approx`, `cloglog`, `cauchit`, `softit`, `identity`, `log` |
 #' | `beta_binomial` | the same list WITHOUT `log`: brms's own table for this one family stops at `identity` |
 #' | `inverse.gaussian` | `1/mu^2`, `inverse`, `identity`, `log`, `softplus`, `squareplus` |

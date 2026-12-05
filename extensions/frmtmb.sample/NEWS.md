@@ -1,3 +1,19 @@
+# frmtmb.sample (development version)
+
+Needs the development version of frmtmb, which gives brms's
+`com_poisson` a family of its own.
+
+* brms's `com_poisson` (`brmsfamily("com_poisson")`) takes brms's
+  defaults under brms's names, `shape` among them.
+* The dispersion `nu` of frmtmb's `compois()`, the mean form brms does
+  not have, takes the default prior of brms's `shape`: it is the same
+  quantity as `shape` in brms's `com_poisson()`. brms's `nu` defaults,
+  for student's degrees of freedom, would put a prior mean of 20 on a
+  dispersion whose Poisson value is 1. This now holds in a mixture too:
+  `nu1` and `nu2` of `mixture(compois(), compois())` took
+  `gamma(2, 0.1)`, and take `gamma(0.01, 0.01)`, as brms gives
+  `shape1` and `shape2` of `mixture("com_poisson", "com_poisson")`.
+
 # frmtmb.sample 0.30.1
 
 Needs frmtmb 0.85.0: its tests read `ranef()` and `coef()` in

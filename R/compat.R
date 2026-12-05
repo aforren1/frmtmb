@@ -836,6 +836,7 @@ compat_features_build <- function(extra = NULL) {
             "weibull", "exponential", "inverse.gaussian", "beta",
             "tweedie", "poisson", "negbinomial", "negbinomial2", "nbinom1",
             "geometric",
+            "com_poisson",
             "compois", "binomial", "bernoulli", "beta_binomial",
             "zero_inflated_beta_binomial",
             "multinomial", "dirichlet_multinomial", "zero_inflated_poisson",
@@ -909,7 +910,7 @@ frmtmb_compat_special_keys <- c(mi_pred = "mi", gp_pred = "gp",
 # own; these share one pair of rows each, written in a loop, because a
 # group rule would tie with group:cdf at the same precedence.
 compat_cdf_discrete <- c("binomial", "beta_binomial", "negbinomial",
-                         "negbinomial2", "geometric", "compois",
+                         "negbinomial2", "geometric", "com_poisson",
                          "zero_inflated_poisson",
                          "zero_inflated_negbinomial",
                          "zero_inflated_binomial",
@@ -962,6 +963,7 @@ frmtmb_compat_groups_lst <- list(
                    "cs_pred()"),
   discrete = c("poisson", "negbinomial", "negbinomial2", "nbinom1",
                "geometric",
+               "com_poisson",
                "compois", "binomial", "bernoulli", "beta_binomial",
                "zero_inflated_beta_binomial",
                "zero_inflated_poisson", "zero_inflated_negbinomial",
@@ -1342,12 +1344,12 @@ compat_hand_rules_tbl <- function() {
                    geometric = "neg_binomial_2",
                    zero_inflated_negbinomial =
                      "zero_inflated_neg_binomial",
-                   hurdle_negbinomial = "hurdle_neg_binomial",
-                   compois = "com_poisson", f)
+                   hurdle_negbinomial = "hurdle_neg_binomial", f)
     r("cens()", f, "works", paste0(
-      "brms 2.23.0's reading of the bound, as for poisson: right censoring at k is P(Y > k), ", stan, "_lccdf(k), left censoring P(Y <= k), and an interval P(k < Y <= k2). ",
-      if (f == "compois") {
-        "The survivor is the complement of the summed CDF, as brms's com_poisson_lccdf() is, until that is below about 1e-3, and the upper sum itself beyond, where the complement is -Inf in brms. The CDF is that of frmtmb's compois(), which takes the MEAN where brms's com_poisson() takes the rate. "
+      if (f == "com_poisson") "brms 2.24.0's" else "brms 2.23.0's",
+      " reading of the bound, as for poisson: right censoring at k is P(Y > k), ", stan, "_lccdf(k), left censoring P(Y <= k), and an interval P(k < Y <= k2). ",
+      if (f == "com_poisson") {
+        "Each tail is the sum of its own masses where it is the small one (the CDF below the median, the survivor above it, with a window of terms and a geometric bound), and the complement of that sum where it is the large one, as brms 2.24.0 sums the smaller tail. The CDF is that of brms 2.24.0's com_poisson(), in its mode parameterization. "
       } else {
         "The log survivor is computed directly, so a right-censored row deep in the upper tail keeps its digits. "
       },
@@ -1379,6 +1381,13 @@ compat_hand_rules_tbl <- function() {
     "Refused by the family's list of addition terms, which holds weights() alone. brms has no nbinom1 family. Its CDF is read by residuals(type = \"osa\") alone.")
   r("trunc()", "nbinom1", "refused",
     "Refused by the family's list of addition terms, which holds weights() alone. brms has no nbinom1 family. Its CDF is read by residuals(type = \"osa\") alone.")
+  # compois(), glmmTMB's mean-parameterized COM-Poisson: brms's
+  # com_poisson is the mode form, another family, so these rows have no
+  # brms reference
+  r("cens()", "compois", "works",
+    "Works, no brms reference: brms's com_poisson is the mode form, a different family (the com_poisson rows). The bounds are read as for com_poisson: right censoring at k is P(Y > k), left censoring P(Y <= k), and an interval P(k < Y <= k2), from the same summed CDF and upper-tail survivor in the mean parameterization. A non-integer censoring bound is refused.")
+  r("trunc()", "compois", "conditional",
+    "Works, no brms reference: brms's com_poisson is the mode form, a different family. trunc(lb = k) is P(Y >= k), and lb <= 0 is no truncation, as for com_poisson. fitted() and residuals(type = \"response\") refuse a truncated response: the family has no truncated mean. The likelihood and simulate() work.")
   # continuous families with a CDF and no truncated mean: brms has none
   for (f in c("skew_normal", "exgaussian", "shifted_lognormal",
               "asym_laplace", "von_mises", "beta", "zero_inflated_beta",
@@ -1728,7 +1737,9 @@ compat_hand_rules_tbl <- function() {
   r("nl", "nbinom1", "works",
     "Works, no brms reference: brms has no nbinom1 family. The body's maximum equals the linear predictor's (test-nl-family.R).")
   r("nl", "geometric", "works", nl_same)
-  r("nl", "compois", "works", nl_same)
+  r("nl", "com_poisson", "works", nl_same)
+  r("nl", "compois", "works",
+    "Works, no brms reference: brms's com_poisson is the mode form, a different family. The body's maximum equals the linear predictor's (test-nl-family.R).")
   r("nl", "binomial", "works", nl_same)
   r("nl", "bernoulli", "works", nl_same)
   r("nl", "beta_binomial", "works", nl_same)
