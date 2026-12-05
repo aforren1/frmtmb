@@ -37,7 +37,7 @@ test_that("the dirichlet densities hold a category whose softmax underflows", {
   skip_if_not_installed("Rmpfr")
   # with a predictor gap of 1600 a category's probability is exp(-1600),
   # which underflows: alpha = phi p was 0 and lgamma(0) made the density
-  # -Inf where it is about -2398 (dev/ordinal-r87-softmax.R)
+  # -Inf where it is about -2398
   phi <- 7
   fd <- frmtmb:::fam_dirichlet_impl(smt_cats, 1L)
   fm <- frmtmb:::fam_multinomial_impl(smt_cats, link_phi = "log")

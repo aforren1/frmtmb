@@ -19,8 +19,7 @@ gpd_case <- local({
       d$y <- 0.5 + ifelse(d$f == "a", sin(d$x), cos(d$x)) +
         stats::rnorm(n, 0, 0.3)
       # the formula route: from a fit of an exact gp() the chain does not
-      # move on some seeds, under the same priors (dev/test-backlog.md;
-      # dev/gpby-findings.md, Punch round 1, m1)
+      # move on some seeds, under the same priors
       ds <- suppressWarnings(suppressMessages(
         frm_sample(bf(y ~ gp(x, by = f)), family = gaussian(), data = d,
                    chains = 1, iter = 300, refresh = 0, seed = 4)))

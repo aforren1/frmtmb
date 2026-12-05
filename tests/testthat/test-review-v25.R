@@ -3,16 +3,16 @@
 # validation program re-derived.
 skip_on_cran()
 
-# Confirmed defects from the v0.22-v0.25 code review.
+# Confirmed defects of v0.22 to v0.25.
 #
-# A1 is the one that changed answers: cens() and trunc() on the same
+# The one that changed answers: cens() and trunc() on the same
 # response composed into a likelihood that was nobody's model. The rest
 # are prediction- and sampling-surface bugs (non-conformable delta
 # method under quadrature, inits outside Stan's bounds, silently
 # dropped custom-family covariates, a discarded quadrature candidate, a
 # raw LAPACK error, a decoder disagreeing with its own error message).
 
-# --------------------------------------------------- A1 cens() x trunc()
+# ------------------------------------------------------ cens() x trunc()
 
 # Draws from the population the fitted model claims: latent values
 # truncated to [lb, ub] FIRST, then censored inside that window. This is
@@ -211,7 +211,7 @@ test_that("the compat registry describes the composed cens x trunc likelihood",
   expect_match(rules$note[i], "truncated FIRST")
 })
 
-# ---------------------------------------------------- A2 deviance x se()
+# ------------------------------------------------------- deviance x se()
 
 test_that("deviance residuals weight se() by the row's known variance", {
   set.seed(9)
@@ -250,7 +250,7 @@ test_that("the glm deviance agreement survives the se() weight", {
                       unname(residuals(ref, type = "deviance")), tol = 1e-5)
 })
 
-# ------------------------------------------- B1 quadrature x se.fit
+# ---------------------------------------------- quadrature x se.fit
 
 test_that("quadrature x frm_linpred(se.fit) reports modes-conditional SEs", {
   set.seed(4)
@@ -282,10 +282,10 @@ test_that("quadrature x frm_linpred(se.fit) reports modes-conditional SEs", {
   expect_true(all(is.finite(p0$se.fit)))
 })
 
-# ------------------------------------------------- B2 frm_sample bounds
+# ---------------------------------------------------- frm_sample bounds
 
 
-# --------------------------------------------- B3 vint()/vreal() newdata
+# ------------------------------------------------ vint()/vreal() newdata
 
 exposure_poisson <- function() {
   custom_family(
@@ -328,7 +328,7 @@ test_that("frm_linpred() requires the vreal() column instead of dropping it", {
                "no column expo")
 })
 
-# ---------------------------------------------------- B4 quad candidates
+# ------------------------------------------------------- quad candidates
 
 test_that("quad_fit keeps the lowest objective when none is stationary", {
   cand <- function(obj_value, stationary) {
@@ -353,7 +353,7 @@ test_that("quad_fit keeps the lowest objective when none is stationary", {
   expect_identical(frmtmb:::quad_keep_best(best, list(retry = 1)), best)
 })
 
-# -------------------------------------------- B5 singular joint precision
+# ----------------------------------------------- singular joint precision
 
 test_that("frm_linpred(se.fit) degrades on a singular joint precision", {
   set.seed(21)
@@ -377,7 +377,7 @@ test_that("frm_linpred(se.fit) degrades on a singular joint precision", {
   expect_true(all(is.nan(p$se.fit)))
 })
 
-# ------------------------------------------------------ B6 cens() codes
+# --------------------------------------------------------- cens() codes
 
 test_that("cens() accepts the numeric codes its error message advertises", {
   expect_equal(frmtmb:::decode_cens(c("0", "1", "-1", "2")),

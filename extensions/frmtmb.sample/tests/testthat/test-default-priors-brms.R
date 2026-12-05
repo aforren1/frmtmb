@@ -1,6 +1,6 @@
 # frm_sample()'s default priors against brms 2.23.0's default_prior() on
-# the same data (dev/correct-log/brms-priors.txt, script
-# dev/correct-brms-probe.R). Through frmtmb.sample 0.9.0 a multivariate
+# the same data.
+# Through frmtmb.sample 0.9.0 a multivariate
 # model got no defaults at all (rescor "(flat)" where brms has lkj(1)),
 # the intercept location ignored an offset, and one class-wide sd default
 # stood for brms's per-prefix sd rows.
@@ -128,7 +128,7 @@ test_that("prior_summary() of sampled multivariate draws lists brms's rows", {
   key <- paste(ps$class, ps$resp, sep = "|")
   got <- stats::setNames(ps$prior, key)
   # every row brms's default_prior() gives this model a density
-  # (dev/correct-log/brms-priors.txt layout, this data's own numbers)
+  # (this data's own numbers)
   tab <- as.data.frame(default_prior(form, d, route = "sample"))
   tab <- tab[tab$prior != "(flat)" & !nzchar(tab$coef) & !nzchar(tab$group),
              ]
@@ -140,9 +140,7 @@ test_that("prior_summary() of sampled multivariate draws lists brms's rows", {
 })
 
 # A family whose location is several dpars: brms 2.23.0 writes every
-# Intercept and sd default per dpar, measured on dpb_several_data()
-# (dev/mvprior-log/brms-sample-defaults.txt, script
-# dev/mvprior-brms-sample-defaults.R):
+# Intercept and sd default per dpar, measured on dpb_several_data():
 #   bf(cat ~ x + (1 | g)): Intercept and sd student_t(3, 0, 2.5) for mub
 #     and for muc
 #   bf(ym ~ x + (1 | g)), two gaussians: Intercept student_t(3, 1.3, 3.3)
@@ -226,7 +224,7 @@ test_that("0 + Intercept leaves the intercept flat, as brms's class b", {
 })
 
 test_that("xi gets brms's defaults in each of its three spellings", {
-  # brms 2.23.0 (dev/famuni-out/sample.txt, dev/famuni-rev-out/priors.txt):
+  # brms 2.23.0:
   # xi ~ z and xi ~ 1 are a predicted xi on log1p, normal(0, 4) on
   # Intercept_xi (normal(0, 2.5) under link_xi = "identity"); a scalar
   # xi is tmp_xi with normal(0, 2.5), class xi
@@ -243,8 +241,7 @@ test_that("xi gets brms's defaults in each of its three spellings", {
                               route = "sample"))
   expect_identical(r[["Intercept||||xi"]], "normal(0, 2.5)")
   # xi ~ 1 has the scalar's design, one intercept column, and is brms's
-  # predicted xi all the same (review fix 6: it was flat, with the
-  # scalar's note)
+  # predicted xi all the same (it was flat, with the scalar's note)
   r <- dpb_rows(default_prior(bf(y ~ x, xi ~ 1), d,
                               family = gen_extreme_value(), route = "sample"))
   expect_identical(r[["Intercept||||xi"]], "normal(0, 4)")
@@ -265,10 +262,9 @@ test_that("a narrower user sd prior keeps the default on the rest", {
   # brms 2.23.0, set_prior("normal(0, 0.5)", class = "sd", group = "g",
   # coef = "x") on y ~ x + (1 + x | g): student_t_lpdf(sd_1[1] | 3, 0,
   # 2.5) beside normal_lpdf(sd_1[2] | 0, 0.5), and a group-level prior
-  # on g keeps the default on every other group
-  # (dev/prilabel-log/brms-ref.txt). frmtmb.sample once dropped the
+  # on g keeps the default on every other group.
+  # frmtmb.sample once dropped the
   # default of the whole class for either, so the rest went flat
-  # (dev/prilabel-log/sample-defaults-base.txt)
   set.seed(3)
   n <- 120
   d <- data.frame(x = rnorm(n), g = factor(sample(1:10, n, TRUE)),
@@ -299,8 +295,7 @@ test_that("a narrower user sd prior keeps the default on the rest", {
 })
 
 test_that("a class-wide prior beside a per-coefficient default says so", {
-  # lane prilabel's review, finding 7 (dev/prilabel-rev-lscale.R, data
-  # seed 51): brms keeps its tuned inv_gamma() on lscale_gpx beside a
+  # data seed 51: brms keeps its tuned inv_gamma() on lscale_gpx beside a
   # class-wide lscale prior, and so does frmtmb.sample; the user's
   # specification then applies to no parameter, which the message says
   set.seed(51)
@@ -328,7 +323,7 @@ test_that("a class-wide prior beside a per-coefficient default says so", {
   expect_false(grepl("applies to no parameter",
                      msgs(set_prior("normal(0, 1)", class = "sd",
                                     group = "g")), fixed = TRUE))
-  # the release consolidation (lane prilabel's review, R1): a coef row
+  # a coef row
   # of the user's own shadows their class row too, and the note does
   # not blame a default for it
   m <- msgs(set_prior("normal(0, 1)", class = "sd") +

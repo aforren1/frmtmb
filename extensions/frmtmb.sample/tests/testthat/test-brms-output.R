@@ -1,8 +1,7 @@
 # frmtmb.sample answers brms's draws-side calls with brms's OUTPUT: the
 # same object brms's own installed method returns on the same draws,
-# compared with identical(). dev/brmsnames-match.R is the full harness
-# and dev/brmsnames-findings.md its record; this file keeps the part a
-# regression would break.
+# compared with identical(). This file keeps the part of the full
+# comparison that a regression would break.
 #
 # brms is made to answer on these draws through a shim: brms's own
 # `brm(empty = TRUE)` object for the same model, given a copy of the
@@ -85,8 +84,8 @@ test_that("the accessors and summaries are brms's, identical()", {
   M <- ds$draws[, variables(ds), drop = FALSE]
   sh <- bo_shim(cs, M)
   # the names themselves, which a shim built from these draws cannot
-  # check: brms's b_ and r_ spellings (dev/brmsnames-naming.R derives
-  # them from brms's own parse)
+  # check: brms's b_ and r_ spellings (as brms's own parse derives
+  # them)
   expect_true(all(c("b_Intercept", "b_x", "sigma",
                     "r_g[1,Intercept]", "r_g[8,x]") %in% variables(ds)))
   expect_false("b_sigma_Intercept" %in% variables(ds))

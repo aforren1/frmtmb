@@ -120,7 +120,7 @@ test_that("a mixture start that wins takes the restart's message with it", {
   expect_true(cs_has(got$conds, "frmtmb_prior_multistart"))
 })
 
-# the data of the 0.82.0 release review's probe 2: y near 1e6 with a
+# data with y near 1e6 and a
 # skewed residual, a group shift and a step in a monotonic predictor
 cs_escape_data <- function(seed) {
   set.seed(seed)

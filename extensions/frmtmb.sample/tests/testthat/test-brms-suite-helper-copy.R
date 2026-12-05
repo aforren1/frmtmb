@@ -1,5 +1,5 @@
 # frmtmb.sample's helper-brms-suite.R is a copy of core's, written by
-# dev/brmsport-gen.R. A drifted copy would run the sample half of the
+# the brms port generator. A drifted copy would run the sample half of the
 # brms suite under different rules from the core half, so every object
 # the two define must be the same. Core's file exists only in the source
 # tree, which is where the gated tier runs; an installed-package check

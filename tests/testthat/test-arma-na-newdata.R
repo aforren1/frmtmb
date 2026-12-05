@@ -2,8 +2,8 @@
 # rows. brms's .predictor_arma() runs the recursion in each group's
 # time order and fills a missing response with a draw from the family
 # at the row's shifted mean, so the rows after it read that draw's
-# residual (brms 2.23.0 source, dev/formrobust-findings.md section 3).
-# Before, frmtmb refused the call by name (ledger row
+# residual (brms 2.23.0 source).
+# Before, frmtmb refused the call by name (brms's test
 # brmsfit-methods:747).
 
 an_fit <- local({

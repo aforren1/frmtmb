@@ -359,11 +359,11 @@ test_that("allow_new_levels is accepted and its lme4 spelling refused", {
                "has no argument")
 })
 
-# Lane postfix (2026-10-13): method = "predict" (brms's
+# method = "predict" (brms's
 # "posterior_predict") on draws. 0.18.0 refused it, "conditional_effects()
-# on draws has no method = "predict"" (dev/postfix-log/probe-before.txt).
+# on draws has no method = "predict"".
 # brms 2.23.0 draws one response per posterior draw and summarizes the
-# draws (dev/postfix-brms.R): under its robust = TRUE default estimate__
+# draws: under its robust = TRUE default estimate__
 # is their median, se__ their MAD, and the band their quantiles.
 test_that("method = \"predict\" on draws is the posterior predictive band", {
   cs <- ce_case()

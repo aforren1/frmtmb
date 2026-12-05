@@ -1,17 +1,15 @@
-## The per-subject non-decision-time bound: item 1.0a of
-## dev/extension-gaps-plan.md.
+## The per-subject non-decision-time bound.
 ##
 ## Through 0.6.0 `ndt` was estimated on a logit scaled onto `(0, ub)`
 ## with ONE `ub`, the global fastest response. A subject whose non-decision
 ## time is above that bound cannot be represented at any value of a
 ## random effect, and at the plan's own eam design 20 of 30 subjects are
-## in that position while none is inconsistent with its own data
-## (dev/scale-findings.md). `ndt` is now a FRACTION of the row's own
+## in that position while none is inconsistent with its own data.
+## `ndt` is now a FRACTION of the row's own
 ## bound, and `ndt_group()` makes that bound the group's own fastest
 ## response.
 ##
-## The behavioral failure these pin was measured before the change and
-## is recorded in dev/ndt-findings.md.
+## The behavioral failure these pin was measured before the change.
 
 ndt_two_groups <- function(seed = 909, nt = 250L) {
   # Two subjects whose non-decision times are far apart, so that the
@@ -68,9 +66,9 @@ test_that("ndt_group() bounds each group by its own fastest response", {
 test_that("the global bound pins a group the per-group bound recovers", {
   # The before and the after on the SAME data. wiener() without
   # ndt_group() is the 0.6.0 parameterization exactly: the same log
-  # likelihood and the same coefficients to every digit
-  # (dev/ndt-findings.md records the bit-identical control against the
-  # 0.6.0 build), so this pair is a valid before/after.
+  # likelihood and the same coefficients to every digit (a
+  # bit-identical control against the 0.6.0 build), so this pair is a
+  # valid before/after.
   d <- ndt_two_groups()
   t0 <- attr(d, "t0")
   form <- function(g) {
@@ -306,10 +304,10 @@ test_that("a mixture component needs its bound given up front", {
     "no family read it")
 })
 
-# ------------------------------------------------- the punch round's cases
+# ------------------------------------------------- later cases
 
 test_that("the group's LABEL decides its bound, not its level index", {
-  # Review dev/reviews/2026-09-09-ndt.md B1. The first version coded a
+  # The first version coded a
   # factor with as.integer(), that is by the level INDEX, arguing that a
   # data frame carries its levels through a subset. It carries the level
   # SET through `[` and not the ORDER through droplevels(), relevel() or
@@ -394,7 +392,7 @@ test_that("a group the fit never saw cannot fail open", {
 })
 
 test_that("a settled bound is kept by all four families", {
-  # Review N0. `assemble_frame()` re-runs `family_finalize()` on the
+  # `assemble_frame()` re-runs `family_finalize()` on the
   # influence(), frm_simulate() and prior-predictive paths, so a bound
   # re-derived from fewer rows would make a leave-one-out refit a refit
   # of a DIFFERENT model. Two of the four rebuilt themselves from their
@@ -427,11 +425,11 @@ test_that("a settled bound is kept by all four families", {
 })
 
 test_that("the bound records how many trials each group brought", {
-  # Review N4. A group of one trial gets that row's own response time as
+  # A group of one trial gets that row's own response time as
   # its bound, which is legal and is the right arithmetic, and the
   # bound's quality is a function of the group's trial count: the
-  # overshoot runs from 43 ms at 800 trials to 78 ms at 50
-  # (dev/ndt-findings.md). Nothing refuses it, so the count is recorded
+  # overshoot runs from 43 ms at 800 trials to 78 ms at 50.
+  # Nothing refuses it, so the count is recorded
   # where a user can read it.
   set.seed(808)
   d <- ddm_simulate(300, mu = 1.0, bs = 1.4, ndt = 0.28, bias = 0.5)

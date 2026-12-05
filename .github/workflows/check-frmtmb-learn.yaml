@@ -25,12 +25,12 @@
 # because the identity tier it powers compiles seven Stan programs,
 # which is tens of minutes and a C++ toolchain, and because that tier
 # is gated on
-# FRMTMB_BRMS_FIT_TESTS in any case; it is run locally and its residuals
-# are recorded in dev/learn-findings.md. The skip is enforced rather
+# FRMTMB_BRMS_FIT_TESTS in any case; it is run locally instead. The
+# skip is enforced rather
 # than hoped for: the step below filters it out by name.
 #
-# hBayesDM is not in Suggests at all. It is used only by
-# dev/hbayesdm-crosscheck.R, which .Rbuildignore keeps out of the
+# hBayesDM is not in Suggests at all. It is used only by a
+# cross-check script that .Rbuildignore keeps out of the
 # tarball, so by this repository's Suggests-follow-use rule it does not
 # belong there and there is nothing here to skip.
 on:

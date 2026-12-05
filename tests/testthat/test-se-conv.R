@@ -1,7 +1,7 @@
-# The standard-error check on fits that carry a convergence warning
-# (lane illse, item c). It used to skip them, so on a ridge whether a
+# The standard-error check on fits that carry a convergence warning.
+# It used to skip them, so on a ridge whether a
 # fit's standard errors were judged depended on which side of code 0
-# rounding put nlminb (lane ci691). Now every fit is checked, and the
+# rounding put nlminb. Now every fit is checked, and the
 # warning says whether the stop is the maximum: a Newton step from it
 # gains at most grad_tol, or more.
 
@@ -83,8 +83,8 @@ test_that("a stop short of the maximum says so and keeps its SEs", {
 # An optimizer that runs nlminb and then reports its stop as nlminb's
 # "false convergence (8)", so that a code-8 stop is made on every
 # platform: at the maximum with `iter` large, short of it with `iter`
-# small. A real code-8 stop is a rounding's choice (dev/code8-battery.R
-# makes 109 of 319 fits stop there at the maximum)
+# small. A real code-8 stop is a rounding's choice (109 of 319 fits of
+# a battery stopped there at the maximum)
 conv_fake8 <- function(iter = 1000L) {
   function(par, fn, gr, lower, upper, control) {
     o <- stats::nlminb(par, fn, gr, lower = lower, upper = upper,
@@ -109,7 +109,7 @@ conv_classes <- function(expr) {
 
 test_that("false convergence (8) at the maximum is a message of its class", {
   # Up to 0.80.0 it warned "Optimizer did not report convergence" on
-  # every such fit, including the 109 code-8 stops of the bigx battery
+  # every such fit, including 109 code-8 stops of a battery
   # that are all at the maximum (Newton gains 2.4e-11 to 9.9e-6)
   set.seed(2)
   d <- data.frame(x = stats::rnorm(200))
@@ -154,8 +154,7 @@ test_that("an alias under a prior is not taken as flat", {
   # but a prior on the two curves the objective along it. With the
   # design's null directions taken as flat whatever the prior, stops short
   # along it under normal(0, 1e4) were called the maximum: code 8, 1.87
-  # short, "so the estimates are at the maximum"; code 0 with no warning
-  # (review of lane code8, fix-round check, dev/review-code8-fix-dnull.R).
+  # short, "so the estimates are at the maximum"; code 0 with no warning.
   # The optimizer runs nlminb to the maximum and steps along the null
   set.seed(5)
   d <- data.frame(x = stats::runif(200, 0, 10))
@@ -211,13 +210,12 @@ conv_bfgs <- function(maxit, fake8 = FALSE) {
 
 test_that("a stop short on a curved valley is not called the maximum", {
   # y = A exp(B x) with x on [100, 101]: A and B trade off along a curved
-  # valley. A first version of this round's convergence check took the
+  # valley. A first version of this convergence check took the
   # best of a few straight steps in place of the Newton gain, and called
   # these stops the maximum: optim()'s BFGS cut at 40 iterations and
   # reported as code 8, 0.262 short, got the classed message ("gains
   # 3.72e-06"), and BFGS's own code-1 stop 8.0 short got "so the
-  # estimates are at the maximum" and no gradient warning (review of lane
-  # code8, finding 1, dev/review-code8-valley8.R and -valley-opt.R)
+  # estimates are at the maximum" and no gradient warning
   tol <- frmtmb_control()$grad_tol
   d1 <- conv_valley(100, 1)
   ref1 <- frm(conv_valley_bf, data = d1)
@@ -258,7 +256,7 @@ test_that("a stop at a correlation's limit is measured as the maximum", {
   # variances for every parameter: fitted(dpar = "sigma") had NaN errors
   # (ported row brmsfit-methods:326). The boundary is held, as the
   # standard-error check holds it, and the rest is judged as a
-  # converged fit is (dev/code8-findings.md, Part B)
+  # converged fit is
   skip_if_not_installed("brms")
   ex <- get("brmsfit_example1", envir = asNamespace("brms"))
   d <- as.data.frame(ex$data)
@@ -305,11 +303,11 @@ test_that("an sd held near zero short of its maximum is not at the maximum", {
   # The sd's row is empty and its gradient is 5.6e-10, so a Newton step
   # cannot see what a larger sd gains. The headroom asks the likelihood
   # (se_sd_gain_up()); without that, this stop 92 below the maximum was
-  # called the maximum (review of lane illse, round 2, R2-1). The fit
+  # called the maximum. The fit
   # starts at lm()'s maximum given sd = 0 and takes no step, so the sd
   # is the only direction that is short whatever start frm() would pick;
   # from a start where another coefficient is short too, the stop is
-  # called short without R2-1 (the 0.71.0 release review)
+  # called short without the headroom
   set.seed(1)
   n <- 300
   d <- data.frame(x = stats::rnorm(n),

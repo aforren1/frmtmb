@@ -156,7 +156,6 @@ fam_ordbeta <- function(link = "logit", link_phi = "log",
       }
       # added to the whole sum: a guard inside a term that a row weights
       # by a data 0 would be folded away on the tape
-      # (dev/rtmb-pitfalls.md, item 22)
       if (guard_kappa) out <- out + nan_unless_pos(dpars[["kappa"]])
       out
     },
@@ -477,8 +476,7 @@ ordbeta_all_pos <- function(v) {
 #' where it is and the move holds whatever its value. Otherwise
 #' `kappa`'s values are read off its distinct design rows, which only
 #' a plain predictor allows: with `kappa = exp(X b + Z v)` no shift of
-#' `b` adds the same amount to every row's `kappa` for every `v`
-#' (dev/reviews/2026-12-03-ordbeta.md, short check, finding 1). Under
+#' `b` adds the same amount to every row's `kappa` for every `v`. Under
 #' a log1p `xi` its fall is `(1 + xi)(1 - exp(-t u))`, which is the same
 #' within a design row only when `xi` is plain too.
 #'

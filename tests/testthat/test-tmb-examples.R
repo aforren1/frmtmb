@@ -12,9 +12,7 @@
 # structure and a fixed seed instead. Where an example is large
 # (orange_big at 5000 latent variables, longlinreg at 10^6 rows) the
 # generator is scaled down: the identity under test is the likelihood,
-# not the row count. dev/tmb-examples-audit.md carries the full-size
-# numbers and the verdict for every example in the upstream directory,
-# including the ones no test here covers.
+# not the row count.
 #
 # @srrstats {G5.4a} Every row derives the answer twice: the example's
 #   published likelihood, hand-written against RTMB, against frmtmb's
@@ -192,7 +190,7 @@ test_that("adaptive_integration: exact per-observation marginalization", {
   # reference uses stats::integrate (adaptive QUADPACK over the line);
   # frm(quadrature = TRUE) uses TMB's fixed Gauss-Kronrod rule. The
   # tolerance below is the rule difference, not a model difference: it
-  # is 7.9e-07 of the objective. See dev/tmb-examples-audit.md.
+  # is 7.9e-07 of the objective.
   set.seed(123)
   ndat <- 300
   c1 <- rnorm(ndat); c2 <- rnorm(ndat)
@@ -532,7 +530,7 @@ test_that("mvrw: Laplace and a Kalman filter marginalize the same model", {
   # identity behind the Kalman-node prototype is cheap to hold onto: a
   # linear-Gaussian state space marginalized by Laplace over the states
   # and by a Kalman filter in closed form must agree at every parameter
-  # value. dev/tmbex-kalman-prototype.R has the tape sizes and timings.
+  # value.
   skip_if_not_installed("MASS")
   set.seed(1)
   sd_dim <- 3; nT <- 60

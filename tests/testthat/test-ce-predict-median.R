@@ -3,7 +3,7 @@
 # same draws its band is a quantile band of, as brms reports the median
 # of its predictive draws (posterior_summary(robust = TRUE)). Up to
 # 0.67.0 it reported the expected response, which differs on every
-# skewed or discrete family (dev/fixes-ce-pred.R: Poisson at x = -1, 0,
+# skewed or discrete family (Poisson at x = -1, 0,
 # 1, brms 1 2 4 against frmtmb 1.46 2.52 4.35). BREAKING at 0.68.0, the
 # user's decision of 2026-10-06.
 
@@ -98,7 +98,7 @@ test_that("the median is brms's at the same parameters", {
   # brms's own conditional_effects(method = "posterior_predict") on a
   # brmsfit whose 4001 draws all sit at frmtmb's estimates is the same
   # plug-in predictive distribution; both report a Monte Carlo median
-  # of it (dev/fixes-ce-pred.R measured the same with 4000 draws)
+  # of it (measured the same with 4000 draws)
   skip_unless_brms_fit()
   set.seed(1)
   d <- data.frame(x = rnorm(300))

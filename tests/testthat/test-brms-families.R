@@ -1,9 +1,9 @@
-# Family objects and links, held to brms 2.23.0 (lane wt-famlink).
+# Family objects and links, held to brms 2.23.0.
 #
 # The first block is brms's own tests.families.R, the assertions that
-# transfer, verbatim. dev/famlink-port-ledger.R runs EVERY assertion of
-# that file against a library and dev/famlink-findings.md records, per
-# assertion, pass, deliberate divergence or cannot transfer.
+# transfer, verbatim. EVERY assertion of that file was run against a
+# library and recorded, per assertion, as pass, deliberate divergence or
+# cannot transfer.
 
 test_that("brms tests.families.R: family functions (ported verbatim)", {
   expect_equal(student(identity)$link, "identity")
@@ -496,7 +496,7 @@ test_that("nonfinite_trials counts every optimizer run, restarts included", {
 })
 
 test_that("get_prior() answers without trials() where brms does", {
-  # brms's get_prior() accepts all of these (dev/famlink-rev2-trials.R);
+  # brms's get_prior() accepts all of these;
   # frm() refuses each, because the fit needs trials and the prior
   # table does not
   set.seed(20260916)

@@ -76,8 +76,8 @@ test_that("mo() codes a factor or character multiplier as brms does", {
   # character vector is still numeric, just all NA) and only surfaced as
   # "NA/NaN gradient evaluation" from the optimizer; it was then refused
   # with a factor one. Both are now coded as brms's sp model matrix
-  # codes them (dev/moparity-findings.md, item 1), with brms 2.23.0's
-  # names (dev/moparity-brms-lgl.R): moincome:xcb, moincome:xlTRUE
+  # codes them, with brms 2.23.0's
+  # names: moincome:xcb, moincome:xlTRUE
   fit_c <- frm(bf(ls ~ mo(income) * xc) + gaussian(), data = dat)
   expect_true("moincome:xcb" %in% names(fixef_by_dpar(fit_c)$mu))
   fit_f <- frm(bf(ls ~ mo(income) * xf) + gaussian(), data = dat)
@@ -90,7 +90,7 @@ test_that("mo() codes a factor or character multiplier as brms does", {
   fit <- frm(bf(ls ~ mo(income) * z) + gaussian(), data = dat)
   expect_true("moincome:z" %in% names(fixef_by_dpar(fit)$mu))
   # its interaction simplex stops on a slope that still rises, which
-  # the check names (lane setier); the coefficient names are the point
+  # the check names; the coefficient names are the point
   fit_l <- allow_warnings(frm(bf(ls ~ mo(income) * xl) + gaussian(),
                               data = dat), "Standard errors are not available")
   expect_true("moincome:xlTRUE" %in% names(fixef_by_dpar(fit_l)$mu))
@@ -176,8 +176,8 @@ test_that("non-integer responses are not silently fit (lme4#682, #180)", {
   bd <- data.frame(g = factor(rep(1:20, 5)))
   bd$Y <- ifelse(rbinom(100, 1, 0.4), 0.9, 0.1)
   # lme4 warns but fits, and shrinks the random-effect SD toward zero.
-  # brms codes any two values 0 and 1, and frmtmb does too since lane
-  # formrobust; two values inside (0, 1) are then fitted, not silently:
+  # brms codes any two values 0 and 1, and frmtmb does too since
+  # 0.67.0; two values inside (0, 1) are then fitted, not silently:
   # they warn that they look like a proportion
   pw <- "lie strictly between 0 and 1"
   allow_warnings(frm(bf(Y ~ 1 + (1 | g)) + bernoulli(), data = bd),

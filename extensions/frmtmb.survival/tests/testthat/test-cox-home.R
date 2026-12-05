@@ -1,4 +1,4 @@
-# Guardrail 1 of frmtmb's dev/core-boundary.md for cox(): brms has it in
+# Guardrail 1 of frmtmb's core boundary rule for cox(): brms has it in
 # its core and frmtmb has it here, so every brms spelling must resolve
 # with this package loaded and stop by name, naming this package,
 # without it. Both arms run in a child process, so that neither depends

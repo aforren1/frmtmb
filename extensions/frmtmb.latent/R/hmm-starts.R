@@ -1,8 +1,8 @@
 # Multistart for an hmm() fit.
 #
 # WHY THIS EXISTS. An HMM likelihood is multimodal, the way a mixture
-# likelihood is, and NO convergence diagnostic sees it: on the probe in
-# dev/hmm-feasibility.md the default cold start converges 8.1
+# likelihood is, and NO convergence diagnostic sees it: on the
+# feasibility probe the default cold start converges 8.1
 # log-likelihood units below the global optimum with `convergence == 0`,
 # a positive definite Hessian, a gradient of 7e-4, and `diagnose()`
 # reporting nothing at all. That is a silent wrong answer produced by
@@ -23,8 +23,8 @@
 # `sdreport()` behind `summary()`, `vcov()` and `confint()` reads
 # exactly that, so a `hmm_starts()` call would silently move the
 # standard errors of the fit it was handed. A fresh objective per refit
-# costs 839 ms at 25 000 rows against 118 s of optimization there
-# (dev/scale-findings.md), which is under one percent.
+# costs 839 ms at 25 000 rows against 118 s of optimization there,
+# which is under one percent.
 #
 # `[[ ]]`, NEVER `$`, on the fit: see the header of hmm.R.
 
@@ -32,7 +32,7 @@
 #' against, which is the one over the INTERNAL names.
 #'
 #' `stats::vcov()` on a frmtmb fit is brms's population-level block
-#' since frmtmb's item 2.6f: it names its rows brms's way and drops an
+#' since frmtmb 0.61.0: it names its rows brms's way and drops an
 #' intercept-only distributional parameter, so the name intersection in
 #' `hmm_starts_scale()` would be empty and that check would fall back
 #' without saying why. Anything else, such as the stub the guard in
@@ -146,7 +146,7 @@ hmm_starts_scale <- function(fit) {
 #' threshold was always the smaller of the two and a band of `grad_tol`
 #' always existed where the modes table reported two optima while the
 #' verdict three lines above said the incumbent was the best found. At
-#' `grad_tol = 0.086` on the probe in `dev/hmm-feasibility.md` that band
+#' `grad_tol = 0.086` on the feasibility probe that band
 #' is real and the printout contradicts itself. So the threshold is
 #' computed ONCE per call, from the original fit's log-likelihood, and
 #' carried on the returned object as `$mode_tol`; the print method reads
@@ -247,7 +247,7 @@ hmm_starts_relist <- function(fit, v) {
 #' is paid once for the jitter scale and is the same one `summary()`
 #' would have paid.
 #'
-#' Measured at the 25 000-row design of `dev/scale-findings.md` (50
+#' Measured at a realistic-scale design of 25 000 rows (50
 #' sequences of 500, `K = 3` gaussian, `tr12 ~ (1 | id)`), alone on the
 #' machine, three blocks of the same work from the same seed: one refit
 #' is **175.7 s and 26.5 gradient evaluations**, against 183.5 s and 16
@@ -256,7 +256,6 @@ hmm_starts_relist <- function(fit, v) {
 #' 24.0 and `n = 16` is 47.5. The instrument's control (the largest
 #' block over the smallest) reported 1.023 and the gradient counts were
 #' identical across blocks, which is the check a clock cannot make.
-#' `dev/latent-2p3-starts-cost.R` is the script.
 #'
 #' Twenty-four minutes is not something to do by accident on a model
 #' that took three to fit, so on anything that size set `n` from the
@@ -264,7 +263,7 @@ hmm_starts_relist <- function(fit, v) {
 #'
 #' `n` cannot have a default that is right at every size, and the one
 #' here is a starting point rather than a recommendation. What it is
-#' chosen from: on the probe in `dev/hmm-feasibility.md` a single
+#' chosen from: on the feasibility probe a single
 #' jittered refit at `jitter = 2` reaches the better optimum about 6
 #' times in 10, so `n = 8` misses it with probability about 4e-4 and
 #' `n = 4` with probability about 2e-2. That rate is a property of that

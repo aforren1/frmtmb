@@ -15,8 +15,7 @@
 # which `abs()` supports on an advector and which is exactly the positive
 # part in double precision, with the derivative at e = 0 taken as zero.
 # Divided differences of these truncated cubes agree with
-# splines::splineDesign to 1e-12 with AD in the input, which is the
-# measurement recorded in dev/spline-seam-proposal.md.
+# splines::splineDesign to 1e-12 with AD in the input (measured).
 
 #' The positive part, branch free.
 #'

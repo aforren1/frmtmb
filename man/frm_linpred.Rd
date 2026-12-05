@@ -201,8 +201,8 @@ kept, at each row's own level.
 This is brms's rule. \code{brms::posterior_epred()} at \code{re_formula = NA}
 is BITWISE the same as at \code{re_formula = NULL} on a fit whose only
 group-indexed content is \code{s(g, bs = "re")}, \code{s(x, g, bs = "fs")} or a
-\code{t2()} with an \code{re} margin, and differs on \code{s(x) + (1 | g)} (measured:
-\code{dev/resmooth-brms.txt}). Through 0.64.0 frmtmb dropped those three,
+\code{t2()} with an \code{re} margin, and differs on \code{s(x) + (1 | g)}.
+Through 0.64.0 frmtmb dropped those three,
 which answered a different model: on \code{y ~ s(x, g, bs = "fs")} the
 whole fitted structure went, so \code{conditional_effects()} drew a FLAT
 line and the default \code{pp_check()} compared the data against draws

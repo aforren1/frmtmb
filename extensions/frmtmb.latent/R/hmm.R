@@ -6,7 +6,7 @@
 # neither applies to it nor is needed: the forward algorithm marginalizes
 # it EXACTLY, as a per-sequence recursion of K x K products. That
 # recursion tapes in RTMB, which is what makes this a family rather than
-# a separate fitting engine (dev/hmm-feasibility.md, probe A).
+# a separate fitting engine.
 #
 # WHAT IS BORROWED FROM mixture(). Everything except the recursion:
 # suffixed per-state dpars carrying the full formula grammar, the
@@ -168,8 +168,8 @@ hmm_tr_init <- function(i, j) {
 #' **state 1 as the reference cell in every row**, named `tr{i}{j}` for
 #' the move from state `i` to state `j` (`j >= 2`): a two-state chain has
 #' `tr12` and `tr22`. This is `depmixS4`'s parameterization, and the
-#' coefficients agree with it to four decimals (`dev/hmm-feasibility.md`,
-#' probe B1). `hmmTMB` and `moveHMM` instead reference the diagonal;
+#' coefficients agree with it to four decimals.
+#' `hmmTMB` and `moveHMM` instead reference the diagonal;
 #' the two span the same model and only the reported coefficients differ.
 #' `trans` gives every transition cell the same default formula; a single
 #' cell is overridden the ordinary way, `bf(y ~ 1, tr12 ~ x)`. The
@@ -203,7 +203,7 @@ hmm_tr_init <- function(i, j) {
 #' Pin the initial distribution on both sides before comparing.
 #' `init = "uniform"` here against `fixpar = list(delta0 = <all NA>)`
 #' there makes the two likelihoods the same function, and they then
-#' agree to 1e-11 relative (`dev/latent-2p3-hmmtmb-probe4.R`).
+#' agree to 1e-11 relative.
 #'
 #' @section Decoding and the fitted values:
 #' `E[y_t]` under an HMM is `sum_k P(S_t = k | y) mu_k(x_t)`, which needs
@@ -235,8 +235,7 @@ hmm_tr_init <- function(i, j) {
 #' instead. What is 8.099 units wrong here is the answer, not the
 #' gradient, and no threshold on a gradient can see that. The optimum is confirmed
 #' independently by a hand-rolled `MakeADFun(random =)` and by hmmTMB
-#' to the last digit (`dev/hmm-feasibility.md`, probe D4;
-#' `dev/latent-2p3-repro81.R` reproduces it against this family).
+#' to the last digit, and a reproduction against this family agrees.
 #'
 #' [hmm_starts()] is the remedy: it refits from jittered starting
 #' values, returns the best, and reports the spread of the OPTIMA the
@@ -250,16 +249,14 @@ hmm_tr_init <- function(i, j) {
 #' tests the optimizer rather than the surface. All four (nlminb, optim,
 #' bobyqa, NLopt L-BFGS) reach -1096.096 with `convergence == 0` and a
 #' log-likelihood spread of 7.8e-07, which is agreement on the wrong
-#' answer (`dev/latent-2p3-allfit.R`).
+#' answer.
 #'
 #' @section Recovery at a realistic scale:
-#' Measured at the design named in the realistic-scale table of
-#' `dev/extension-gaps-plan.md`: 50 sequences of 500 steps, 25 000 rows,
+#' Measured at a realistic-scale design: 50 sequences of 500 steps, 25 000 rows,
 #' `K = 3` gaussian with state means -2, 0 and 3 and a common standard
 #' deviation of 0.7, and a transition matrix whose free logits are
 #' `tr12` -1.5, `tr13` -2.5, `tr22` 2.0, `tr23` -1.0, `tr32` -1.0 and
-#' `tr33` 2.0. Scripts and tables: `dev/latent-2p3-hmm.R` and
-#' `dev/latent-findings.md`.
+#' `tr33` 2.0.
 #'
 #' **Fixed transitions, against depmixS4.** Recovery over 40 replicates
 #' (seeds 20260910 to 20260949): the largest bias on any of the twelve
@@ -335,7 +332,7 @@ hmm_tr_init <- function(i, j) {
 #' against adaptive Gauss-Hermite quadrature on a 40-sequence,
 #' 25-observation model with one scalar random intercept, the bias was
 #' **-0.126 in the log-likelihood** (8.9e-5 relative) and 4.4e-4 absolute
-#' in the parameters (`dev/hmm-feasibility.md`, probe D1). `quadrature =
+#' in the parameters. `quadrature =
 #' TRUE` is refused: its rule integrates a random effect against a
 #' PRODUCT of per-row densities, and the forward algorithm is not one.
 #'
@@ -464,7 +461,7 @@ hmm <- function(K, family = stats::gaussian(), time = NULL, group = NULL,
   # a non-primary dpar from one pooled value, so a state skewed against
   # the pooled residual starts on the wrong side of alpha = 0: without
   # the declaration hmm(2, skew_normal()) stopped at alpha = 0 in one
-  # state on 2 of 3 seeds (dev/silent-findings.md, item 857).
+  # state on 2 of 3 seeds.
   st_comp <- comp[["post"]][["stationary"]]
   stat <- list()
   for (k in seq_len(K)) {
@@ -1555,7 +1552,7 @@ hmm_compat_rules <- function() {
   r("hmm", "trials()", "works",
     "The emission family's addition terms reach it unchanged; a binomial() emission uses trials() normally.")
   r("hmm", "REML", "refused",
-    "Refused: REML would integrate out the location coefficients of the states only, leaving the transition and dispersion parameters outside. That partial restricted likelihood matches no standard definition, and it used to run silently (probe F5 of dev/hmm-feasibility.md).")
+    "Refused: REML would integrate out the location coefficients of the states only, leaving the transition and dispersion parameters outside. That partial restricted likelihood matches no standard definition, and it used to run silently.")
   r("hmm", "quadrature", "refused",
     "Refused: the Gauss-Kronrod rule integrates a random effect against a product of per-row densities; an HMM's likelihood is a forward recursion, not such a product.")
   r("hmm", "profile", "refused",
@@ -1577,7 +1574,7 @@ hmm_compat_rules <- function() {
     "set_prior() on an emission or transition logit is the remedy for a probability driven to the 0 boundary by a rare category.")
   r("hmm", "bounds", "untested", "")
   r("hmm", "autoscale", "works",
-    "Verified: hmm(K = 2, gaussian()) with y ~ x and x at 1e-6: frmtmb's default engages autoscale and reaches the scale-1 log-likelihood on 3 of 3 seeds (within 1.1e-10), where autoscale = FALSE was 14.4 to 132 units short (dev/predfix-p1-ext.R).")
+    "Verified: hmm(K = 2, gaussian()) with y ~ x and x at 1e-6: frmtmb's default engages autoscale and reaches the scale-1 log-likelihood on 3 of 3 seeds (within 1.1e-10), where autoscale = FALSE was 14.4 to 132 units short.")
   r("hmm", "sparse_x", "untested", "")
   r("hmm", "verbose", "works", "")
   r("hmm", "nl", "refused",

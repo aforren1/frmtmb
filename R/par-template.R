@@ -760,7 +760,7 @@ nl_ll_pair <- function(a, b) {
 #' class `frmtmb_limit_fit`, is held beside the warnings): a student()
 #' `nu` that the default start ran to exp(22.7) on a `pow_a` body with
 #' gp() stopped at a log-likelihood of -4.95, and the restart reaches
-#' 55.67 (lane gpstop's sweep, `pow_a_student_n120_s2`).
+#' 55.67 (sweep case `pow_a_student_n120_s2`).
 #'
 #' @noRd
 nl_flat_warning <- function(held) {
@@ -942,13 +942,12 @@ nl_fit_off_saddle <- function(run, frame, start, prior) {
     }, left)
     # a kept restart that still warns can have a body it did not move on a
     # ridge: `b1 * exp(b2 * x)` beside a saddle on `disc` ran to the linear
-    # limit from its zeros, -377.03 at code 1 against -371.54 from a move
-    # (dev/fitedge-findings.md, item 2). Every body moves then, since the kept
+    # limit from its zeros, -377.03 at code 1 against -371.54 from a move.
+    # Every body moves then, since the kept
     # ones sit where the ridge left them: disc at d2 = 1499. Only a warning
     # that the stop is not the maximum asks for it: a product body always holds
     # "Standard errors are not available", and on two gaussian responses with
     # four bodies the pass cost 1.5 times for nothing
-    # (dev/reviews/2026-11-06-fitedge.md, m2)
     if (!length(fresh) && nl_stop_warning(best_held)) {
       fresh <- Filter(function(b) {
         !key(b) %in% vapply(bodies, key, "")
@@ -1085,8 +1084,7 @@ nl_local_message <- function(frame, fit, bodies) {
 #' `resp_u / r` with no prior. Read from the likelihood alone, the unit of
 #' `a` in `a * x` with x about 1e-20 under `normal(0, 1e-3)` was 1.5e20, the
 #' prior's curvature dominated the optimizer's coordinates by about 1e40,
-#' and 15 of 63 prior rows stopped at code 1 below 0.79.1
-#' (dev/reviews/2026-11-06-nlstart.md, blocker 1).
+#' and 15 of 63 prior rows stopped at code 1 below 0.79.1.
 #'
 #' @noRd
 nl_par_units <- function(frame, tpl, par_names, have = NULL,
@@ -1138,7 +1136,7 @@ nl_par_units <- function(frame, tpl, par_names, have = NULL,
     # curve is stepped in the size the probe started it at
     # (nl_probe_scale()): with x about 1e-6, b2 near 1e6 stepped in absolute
     # units left 17 of 40 fits 0.67 to 58.6 below the same model at x about
-    # 1 (short check 2, R3). Not on a first fit: there the size is read away
+    # 1. Not on a first fit: there the size is read away
     # from the start, and frmtmb.ode's test-ode-tv.R (lk's late shift ran to
     # a flat phase) and test-open-issues.R's nlme check (xmid, a gradient of
     # 59380) failed with it. A prior on it leaves it unscaled
@@ -1206,7 +1204,7 @@ nl_resp_unit <- function(frame, lp) {
 #' caller then gives no unit. Read as 0, a `gamma(2, 1000)` or
 #' `lognormal(0, 0.001)` prior on `a` in `a * x` with x about 1e-20 left the
 #' likelihood's unit of 1.5e20, and 8 rows stopped at code 1 below 0.79.1, by
-#' up to 992 (dev/reviews/2026-11-06-nlstart.md, short check, R1).
+#' up to 992.
 #'
 #' @noRd
 nl_prior_precision <- function(prior_entries, par, at) {
@@ -1277,8 +1275,8 @@ nl_body_additive <- function(frame, lp, tpl, coefs) {
 #' others positive. With four coefficients or fewer that is every pattern,
 #' and the result does not depend on their order. A cap of four patterns
 #' picked by position gave one model two answers by the order of its terms
-#' (bernoulli, two saturating terms: -163.5320 and -162.0191,
-#' dev/reviews/2026-11-06-nlstart.md, major 1); nl_sign_probe() picks
+#' (bernoulli, two saturating terms: -163.5320 and -162.0191);
+#' nl_sign_probe() picks
 #' `lead` by what the body does, not by position.
 #'
 #' @noRd
@@ -1304,13 +1302,12 @@ nl_sign_patterns <- function(k, lead = seq_len(min(k, 4L))) {
 #' moves by 3 on the row it moves most: 3 over the largest absolute
 #' derivative where it is 0 and the other probed coefficients are 1. On `x`
 #' in 0 to 3000 that is about 1e-3; at 1 the body overflowed and every
-#' pattern failed, 12.8 to 33.0 short on 5 of 5 seeds
-#' (dev/reviews/2026-11-06-nlstart.md, major 2). One the body is linear in
+#' pattern failed, 12.8 to 33.0 short on 5 of 5 seeds. One the body is linear in
 #' (`b1`) is then sized so that it moves the body by two of the response's
 #' units on the average row, read with the curve's coefficients at their
 #' own sizes. Read with them at 1, `b1 * (1 - exp(-b2 * x))` with x about
 #' 1e-4 gave `b1` the size of `b2`, 32768, and the fit stayed 74 to 86 short
-#' on 5 of 5 gaussian seeds (short check, R2). Sizing both kinds alike, a
+#' on 5 of 5 gaussian seeds. Sizing both kinds alike, a
 #' pass that takes each size from the others' does not settle: `b1 b2`
 #' moves the body as one product, so the two sizes trade places.
 #'
@@ -1334,7 +1331,7 @@ nl_probe_scale <- function(frame, lp, tpl, probed) {
   }
   # the 16-fold zone is read before rounding: rounded first, a location
   # inside a logistic curve sized 12 became 16 and started at +-16, and 5 of
-  # 5 gamma fits of the review's logistic stayed 9.7 to 23.4 short, silent
+  # 5 gamma fits of a logistic stayed 9.7 to 23.4 short, silent
   zone <- function(m) {
     if (!is.finite(m) || m <= 0 || abs(log2(m)) < 4) return(NA_real_)
     2^round(log2(m))
@@ -1376,8 +1373,8 @@ nl_probe_scale <- function(frame, lp, tpl, probed) {
 #'
 #' A body that is not affine in its coefficients can have more than one
 #' maximum, and a fit from the default start reaches the one its path
-#' finds. On 450 nonlinear rows (9 families, 5 bodies, 2 slopes, 5 seeds;
-#' dev/nlstart-scan.R) 16 defaults were short of the best of 8 random
+#' finds. On 450 nonlinear rows (9 families, 5 bodies, 2 slopes, 5 seeds)
+#' 16 defaults were short of the best of 8 random
 #' starts by 0.43 to 74.8, 11 of them with no warning: `b1 * (1 - exp(-b2
 #' * x))` under gaussian ran to its linear limit (b1 near 5e4), 70 below
 #' the maximum at b1 and b2 both negative, which no restart of
@@ -1480,7 +1477,7 @@ nl_sign_probe <- function(run, frame, fit) {
   # with more than four, the four the body moves most by; a tie (terms that
   # read one covariate alike) goes by the fitted values and then the name,
   # not by the order of the formula, which changed 8 of 36 fits by up to
-  # 0.147 when the terms were reversed (short check, minor)
+  # 0.147 when the terms were reversed
   lead <- utils::head(order(-key, -mag, -abs(val), -val, nm), 4L)
   pats <- nl_sign_patterns(length(at_obj), lead)
   # the runs step a curve's coefficient in its start size, as the winner's
@@ -1498,8 +1495,8 @@ nl_sign_probe <- function(run, frame, fit) {
   saved <- obj_state_save(obj)
   # a basis from nl_basis_descent() whitens the body's Jacobian at the
   # first fit's stop; a pattern starts at other signs, where it does not
-  # hold, and with it no pattern won on rows the probe exists for
-  # (dev/rel080-nlrows.R). The runs step in the design's coordinates.
+  # hold, and with it no pattern won on rows the probe exists for.
+  # The runs step in the design's coordinates.
   ob_fit <- obj$env$.frmtmb_opt_basis
   if (isTRUE(ob_fit$nl)) {
     obj$env$.frmtmb_opt_basis <- opt_basis(frame, obj, ctl$optimizer)
@@ -1551,7 +1548,7 @@ nl_sign_probe <- function(run, frame, fit) {
   # did the refit settle where the pattern's run stopped, at code 0? A refit
   # that warns says so itself; one that is silent and did not settle is
   # told by nl_fit_probed(), so that a fit never comes back quieter than it
-  # is (short check 2, R3)
+  # is
   settled <- length(held$w) > 0L ||
     (identical(as.integer(r$opt$convergence), 0L) &&
        is.finite(r$opt$objective) &&
@@ -1562,8 +1559,8 @@ nl_sign_probe <- function(run, frame, fit) {
 
 #' The gain a probe's point needs over the first fit before frm() refits
 #' from it and says so: 0.01 log-likelihood units, or 1e-9 of the value
-#' when that is larger. On the 450 rows of dev/nlstart-scan.R every gain
-#' was 0.43 or more; on the review's 335 fresh rows three were 9.6e-4 to
+#' when that is larger. On 450 scanned rows every gain
+#' was 0.43 or more; on 335 fresh rows three were 9.6e-4 to
 #' 2.0e-3, each a slide along a ridge to the linear limit that left the fit
 #' 3.0 to 11.2 short, which a refit and a message do not change.
 #'
@@ -1625,7 +1622,7 @@ nl_fit_probed <- function(run, frame, start, prior) {
     # a replaced fit's gp() boundary message is about that fit
     # a boundary message is about the fit it came with: student band data
     # said nu was at its limit, 19.7, beside a returned fit with log nu
-    # 0.95 (review of lane nlband, item 2)
+    # 0.95
     say(Filter(function(cnd) {
       !inherits(cnd, c("warning", "frmtmb_nl_local", "frmtmb_nl_restart",
                        "frmtmb_boundary_fit", "frmtmb_gp_basis"))

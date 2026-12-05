@@ -1,6 +1,6 @@
 # Pairs brms 2.23.0 builds that frm() refused with no recorded reason, and
-# the ones it still refuses, each with its reason. The L1 identities are
-# in dev/refuse-findings.md; these hold what a fit reads against an
+# the ones it still refuses, each with its reason. These hold what a fit
+# reads against an
 # independent reference, and construct the case where the guard is absent.
 
 rp_data <- function(seed = 4040, n = 160) {

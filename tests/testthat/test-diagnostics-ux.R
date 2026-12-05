@@ -1,6 +1,7 @@
-# The diagnostics / UX cluster of dev/test-backlog.md: the papercuts a
+# The diagnostics / UX cluster of the test backlog: the papercuts a
 # user porting from glm, lme4, glmmTMB or brms meets before anything
-# statistical goes wrong. Each test names the backlog entry it closes.
+# statistical goes wrong. Where a test comes from an upstream report,
+# its description names that report.
 
 # --- cbind(successes, failures) responses [glmmTMB#1319, #1325] -------
 
@@ -491,7 +492,7 @@ test_that("diagnose() names the flat directions instead of every parameter", {
   expect_setequal(dg$flat, c("pk_(Intercept)", "lamp_(Intercept)",
                              "lsig_(Intercept)"))
   # Every standard error used to be NaN, because one unusable direction
-  # spoils the plain inverse; since lane nanse the flat set is exactly
+  # spoils the plain inverse; now the flat set is exactly
   # what is lost and the other parameters keep theirs
   expect_setequal(dg$bad_se, dg$flat)
   expect_output(print(diagnose(fit)), "Flat directions")
@@ -541,8 +542,8 @@ test_that("a healthy fit pays nothing for the flat check", {
 # A monotonic simplex whose coordinate does not enter the likelihood
 # (helper-mo-flat.R): its Hessian row is exactly zero. It replaced seed
 # 71 of brms_monotonic's data code, whose softmax coordinate had run to
-# -1293 on a plateau the simplex chart of lane optima no longer has.
-# The fixture before lane nanse (seed 6 of `y ~ mo(mo) + x`) no longer
+# -1293 on a plateau the current simplex chart no longer has.
+# The fixture before that (seed 6 of `y ~ mo(mo) + x`) no longer
 # reaches the flat path either: every parameter keeps a finite
 # standard error, which the first assertion below pins.
 flat_mo_fit <- function(seed = 6, n = 300) {

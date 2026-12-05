@@ -86,8 +86,7 @@ test_that("an hmm fit away from the point pays no refit", {
 
 test_that("both states stopped at alpha = 0 are refit off it", {
   # one pass of the escape moved one state and left the other at 0, 20 to
-  # 25 below the default start's fit (core's escape_stationary(), item
-  # 5222 of dev/test-backlog.md)
+  # 25 below the default start's fit (core's escape_stationary())
   skip_on_cran()
   dd <- sn_hmm_data()
   fo <- bf(y ~ 1)

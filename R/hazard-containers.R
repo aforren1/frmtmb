@@ -15,7 +15,6 @@
 # because the same list has to reach every extension. It is the whole
 # reason frm_hazard_reads() is exported: seven extension test suites
 # calling one scanner cannot drift, and seven copies of the list can.
-# dev/bracket-sweep.md holds the inventory it was drawn from.
 
 #' The container names `$` is refused on. Not a control: adding a name
 #' reserves it across the monorepo, and the sweep that placed these

@@ -213,7 +213,7 @@ test_that("log_lik() on a rescor model is the joint density per row", {
 })
 
 test_that("the pointwise density of student rescor and mv ordinal fits", {
-  # lane mv, 2026-09-25: student() rescor is a multivariate t with one
+  # student() rescor is a multivariate t with one
   # shared nu, and a multivariate model's thresholds are namespaced by
   # response. The rows read at the ML point sum to logLik(), which is
   # the taped objective; before, the rescor rows were the gaussian
@@ -498,12 +498,12 @@ test_that("the draws-surface odd ends refuse", {
   uf <- frm(bf(y ~ x + (1 | g)), family = gaussian(), data = dd,
             dry_run = "objective")
   fd <- fake_draws(uf)
-  # loo(fd, fd) is brms's multi-model call since lane postfix (below);
+  # loo(fd, fd) is brms's multi-model call (below);
   # an unnamed argument that is not draws is still refused
   expect_error(loo(fd, 100), "takes models without a name")
   expect_error(waic(fd, 100), "takes models without a name")
-  # plot() of draws is brms's trace-and-histogram display since lane
-  # surface (test-add-criterion.R), no longer a refusal
+  # plot() of draws is brms's trace-and-histogram display
+  # (test-add-criterion.R), no longer a refusal
   # update() samples again with the call's own arguments, which draws
   # not made by frm_sample() do not carry
   expect_error(update(fd), "carry no record of them")
@@ -867,12 +867,11 @@ test_that("a group-unit matrix says so, because loo() cannot", {
   expect_no_message(frmtmb.sample:::loo_matrix(fd, NULL, NULL, "loo()"))
 })
 
-## ---- lane postfix (2026-10-13): brms's loo() surface on draws --------
-## Seen to fail on 0.18.0 (rellib-r8): loo(ds, ds) was refused ("takes
+## ---- brms's loo() surface on draws -------------------------------------
+## Seen to fail on 0.18.0: loo(ds, ds) was refused ("takes
 ## one model here"), loo(ds, newdata = ) returned the in-sample elpd in
 ## silence, logLik() of draws had no method, and bayes_R2() refused
-## newdata and re_formula (dev/postfix-log/loo-before.txt; lane
-## remeasure R2 to R4, and brms's rows brmsfit-methods:446 to :449,
+## newdata and re_formula (brms's rows brmsfit-methods:446 to :449,
 ## :434, :121, :469 and :1015 to :1016).
 
 test_that("loo() and waic() of several draws are brms's loolist", {
@@ -975,7 +974,7 @@ test_that("bayes_R2() of draws takes brms's newdata and re_formula", {
   expect_equal(dim(bayes_R2(cs$ds, newdata = nd)), c(1L, 4L))
 })
 
-# Fix round 1 (review): two models fitted to different responses with
+# Two models fitted to different responses with
 # the same n are compared with loo's own warning, from brms's `yhash`;
 # the same response compares in silence
 test_that("loo() of models on different responses warns as brms does", {

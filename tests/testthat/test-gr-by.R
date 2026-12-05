@@ -6,8 +6,7 @@
 # write one term per by-level with indicator columns, and against
 # brms's density written from its Stan code), brms's names, the views
 # brms keys by the grouping factor, the routing of a new level to the
-# covariance of its own by-level, and each refusal. dev/grby-validate.R
-# is the full validation and dev/grby-findings.md its record.
+# covariance of its own by-level, and each refusal.
 #
 # Every numeric tolerance is relative to the quantity compared.
 
@@ -141,7 +140,6 @@ test_that("mm(g1, g2, by = ) is brms's density at the estimates", {
   fit <- frm(bf(y ~ x + (1 | mm(g1, g2, by = cbind(f1, f2)))) + gaussian(),
              data = dm)
   # brms's names, read off brms 2.23.0's rename_re() for this model
-  # (dev/grby-log/brmsnames.txt)
   expect_identical(variables(fit)[3:4],
                    c("sd_mmg1g2__Intercept:cbind(f1, f2)1",
                      "sd_mmg1g2__Intercept:cbind(f1, f2)2"))
@@ -164,10 +162,8 @@ test_that("mm(g1, g2, by = ) is brms's density at the estimates", {
 
 test_that("the parameters carry brms's names", {
   fit <- grby_fit()
-  # brms 2.23.0's rename_re() for (1 + x | gr(g, by = f))
-  # (dev/grby-brmsnames.R, dev/grby-log/brmsnames.txt), in the order
+  # brms 2.23.0's rename_re() for (1 + x | gr(g, by = f)), in the order
   # brms's variables() lists them: every sd, then every cor
-  # (dev/prilabel-log/brms-vars.txt)
   expect_identical(
     variables(fit),
     c("b_Intercept", "b_x",

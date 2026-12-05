@@ -1,6 +1,5 @@
 # New rows of a latent residual, beside what else the model holds. Each block here
-# read a wrong number in silence on the first build of 0.79.0, where seven lanes
-# met (dev/reviews/2026-11-04-release.md, findings 1, 2, 3, 8, 9, 13). The references
+# read a wrong number in silence on the first build of 0.79.0. The references
 # hold no frmtmb reader: a fit with no latent, the draw's own closed form.
 
 lrn_data <- function(seed, sd_e = 0.06) {

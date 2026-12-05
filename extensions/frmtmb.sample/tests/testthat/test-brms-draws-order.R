@@ -3,8 +3,7 @@
 # a smooth's basis weights are s_<label>[k], an exact gp()'s z values
 # zgp_<term>[k], ar(cov = FALSE)'s states zerr[k], and a one-response
 # draws matrix carries dimnames list(NULL, NULL). The expected orders are
-# brms 2.23.0's on the same shapes (dev/names-brms.R,
-# dev/names-out/brms-*.txt; dev/names-findings.md).
+# brms 2.23.0's on the same shapes.
 
 skip_on_cran()
 withr::local_options(mc.cores = 1, .local_envir = teardown_env())

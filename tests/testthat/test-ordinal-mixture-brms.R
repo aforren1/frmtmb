@@ -5,8 +5,7 @@
 # prior is flat, so brms's log density with adjust_transform = FALSE is
 # the log likelihood, up to the constant Gamma(K) of the dirichlet(1)
 # brms keeps on a simplex theta. Gated: each program compiles once, then
-# comes from FRMTMB_STAN_CACHE. dev/ordmix-lpcheck.R runs the same
-# translation over more shapes and records the ulp counts.
+# comes from FRMTMB_STAN_CACHE.
 
 omb_data <- function(seed, n = 300) {
   set.seed(seed)
@@ -239,8 +238,7 @@ test_that("hurdle_cumulative() with thres(gr = ) and cs() is brms's", {
             move = 0.02)
   # and the logit: cs() or a modeled disc puts it on brms's
   # hurdle_cumulative_logit_lpmf, which read the top category out of
-  # range through brms 2.23.0 and tests nthres + 1 from 2.24.0 (#1952;
-  # dev/upstream-bugs.md, brms-1)
+  # range through brms 2.23.0 and tests nthres + 1 from 2.24.0 (#1952)
   omb_check(bf(yh | thres(gr = g) ~ x, disc ~ 0 + z),
             brms::bf(yh | thres(gr = g) ~ x, disc ~ 0 + z),
             hurdle_cumulative(), B$hurdle_cumulative(), d)
@@ -250,8 +248,8 @@ test_that("hurdle_cumulative() with thres(gr = ) and cs() is brms's", {
 })
 
 test_that("cs() on cumulative() is brms's program", {
-  # lifted at 0.68.0 (dev/rel068-cs-lpcheck.R has six shapes, a
-  # mixture among them: on these two-class data a mixture with cs()
+  # lifted at 0.68.0 (six shapes were checked, a mixture among them: on
+  # these two-class data a mixture with cs()
   # stops short of an optimum, where the density is NaN); a small
   # move, since a larger one crosses two thresholds on some row, where
   # both densities are NaN

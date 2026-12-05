@@ -433,8 +433,8 @@ frame is the object this package already had. It is the same object
 in memory that \code{fit$frame[["data_frame"]]} holds, but R's
 serializer does not deduplicate a shared value, so a SAVED fit
 carries the frame twice: 5.3\% more raw bytes and 14.0\% more gzipped
-on a 20,000-row fit, 0.16\% and 1.49\% on a 240-row one
-(\code{dev/adefects-log/p1-dollar.txt}). Everything else the fit carries
+on a 20,000-row fit, 0.16\% and 1.49\% on a 240-row one.
+Everything else the fit carries
 has an accessor, and the accessor is the supported route.
 }
 \description{

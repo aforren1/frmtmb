@@ -115,7 +115,7 @@ test_that("set_rescor() takes brms's rescor and keeps rescor_value", {
 })
 
 # --- one coefficient, three names -------------------------------------
-# THREE vocabularies meet on one coefficient, and item 2.6f moved the
+# THREE vocabularies meet on one coefficient, and 0.61.0 moved the
 # default. fixef() is brms's summary MATRIX, whose rows carry brms's
 # names ("Intercept", "sigma_x"). flatten = TRUE is the INTERNAL
 # spelling, which confint(), par_template() and `start` use: "sigma_x"
@@ -123,7 +123,7 @@ test_that("set_rescor() takes brms's rescor and keeps rescor_value", {
 # "(Intercept)" where brms writes "Intercept". fixef_by_dpar() is the
 # third, a list keyed by dpar and named by DESIGN COLUMN, which coef()
 # broadcasts and print() shows; it is internal and is what fixef()
-# returned before item 2.6f.
+# returned before 0.61.0.
 
 test_that("fixef() is brms's matrix and vcov() names its rows the same", {
   cs <- sp_case()

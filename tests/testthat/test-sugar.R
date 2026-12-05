@@ -9,7 +9,7 @@ test_that("accessors match lme4 conventions on sleepstudy", {
                     REML = FALSE)
 
   expect_equal(sigma(fit), sigma(ref), tolerance = 1e-4)
-  # brms's named list since item 2.6f, not lme4's integer vector
+  # brms's named list since 0.61.0, not lme4's integer vector
   expect_equal(ngrps(fit), list(Subject = 18L))
   expect_equal(weights(fit), rep(1, 180))
   expect_equal(deviance(fit), -2 * as.numeric(logLik(fit)))

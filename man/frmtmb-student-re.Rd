@@ -66,7 +66,7 @@ that prior is carrying the parameter. Maximum likelihood has no such
 help: profiling a simulated fit with 20 groups leaves the whole grid
 from 2.1 to 500 inside the 95\% profile interval, and joint ML sends
 \code{nu} to a boundary in 24\% to 41\% of replicates at 20 groups and still
-5\% to 14\% at 100 (\code{dev/tre-feasibility.md}). So \code{nu} is a constant
+5\% to 14\% at 100. So \code{nu} is a constant
 here, set by \code{dist_nu} and defaulting to 5. That is the frequentist
 analogue of brms's own \code{prior(constant(3), class = "df")}. To ask
 what the data say about it, fit two or three values and compare
@@ -81,7 +81,7 @@ what the data say about it, fit two or three values and compare
 
 The t density is not log-concave, so the Laplace approximation is not
 exact over it as it is over a gaussian latent. Measured against
-adaptive quadrature (\code{dev/tre-feasibility.md}), the approximation
+adaptive quadrature, the approximation
 pushes the estimated latent SCALE UPWARD, and how much depends on how
 much the data say about each level:
 

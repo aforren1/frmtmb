@@ -4,7 +4,7 @@
 # quadratic in the linear predictor, the approximation is exact and those
 # differences read rounding: it fired on the weight-0 spelling of an
 # unread mi() response and not on the mi() spelling, estimates equal to
-# 7 digits (dev/quadseam2-findings.md, items 5615 and 5620).
+# 7 digits.
 
 latres_ln_data <- function(seed) {
   set.seed(seed)
@@ -62,8 +62,7 @@ test_that("a bernoulli latent residual still gets the warning", {
 test_that("the quadratic gate does not read a vanishing step as exact", {
   # a bernoulli in 4 groups of 5 whose sderr stops at exp(-10.12): the
   # latent's marginal sd is 7.6e-5, and differences at that step read
-  # every row as quadratic, dropping the warning 0.82.0 gave (review of
-  # lane quadseam2, F2; dev/reviews/quadseam2-review-latres.R, FEWBERN 3)
+  # every row as quadratic, dropping the warning 0.82.0 gave
   skip_on_cran()
   set.seed(703)
   d <- expand.grid(t = seq_len(5L), g = factor(seq_len(4L)))

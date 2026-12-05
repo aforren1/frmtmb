@@ -1,6 +1,5 @@
 # A seen level's Est.Error on a new row beside a latent residual, against brms 2.23.0's draws.
-# It read 4.21 and 21.35 on the first build of 0.79.0, where brms reads 1.31 and 5.85
-# (dev/reviews/2026-11-04-release.md, finding 1).
+# It read 4.21 and 21.35 on the first build of 0.79.0, where brms reads 1.31 and 5.85.
 
 skip_unless_brms()
 skip_on_cran()

@@ -415,7 +415,7 @@ cooks.distance.frmtmb_influence <- function(model, ...) {
   d <- sweep(model$fixed, 2, model$fixed_full)
   # through the factor where the fit holds one: solve(V) stops as
   # computationally singular on a degree-7 raw polynomial and keeps
-  # three or four digits at degree 6 (dev/illse2-findings.md, item 1)
+  # three or four digits at degree 6
   K <- if (all(is.finite(V))) coef_vcov_root(model$fit, simplex = FALSE)
   if (!is.null(K) && nrow(K) == p) {
     ok <- !apply(is.na(d), 1L, any)

@@ -7,7 +7,7 @@
 # -690.8 with a zero gradient; and exponential(), weibull(), frechet(),
 # gen_extreme_value() and discrete_weibull() had no log pair at all, so
 # their window was log(F(hi) - F(lo)) on the probability scale, -Inf
-# past F = 1 - 1e-16 (dev/trunc-findings.md, item 1).
+# past F = 1 - 1e-16.
 #
 # The references are independent of the code under test: stats' own log
 # tails, and the closed forms of the extreme-value families' tails.

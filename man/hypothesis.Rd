@@ -98,7 +98,7 @@ brms's SHAPE under frmtmb's own class: a list of class
 It does not carry brms's \code{brmshypothesis} class. frmtmb owns
 \code{print()} and \code{plot()} for its own class and a frmtmb fit is not a
 brms fit, so \code{is(x, "brmshypothesis")} in a ported script is a
-rule-2 divergence like the other seventeen the port ledger records.
+rule-2 divergence like seventeen others in the brms port.
 \itemize{
 \item \code{hypothesis}: a data frame with brms's eight columns, one row per
 hypothesis. On a maximum-likelihood fit they mean:

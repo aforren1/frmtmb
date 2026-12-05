@@ -2,8 +2,8 @@
 #
 # The reference throughout is the analytic multi-dose superposition for
 # the one-compartment oral model, which is exact, so a mismatch is the
-# event machinery and nothing else. dev/ode/probeH1..H4 establish what
-# the backend does and does not support; the two facts that shape this
+# event machinery and nothing else. Probes of the backend established
+# what it does and does not support; the two facts that shape this
 # file are:
 #
 #   - deSolve's own `events` argument is unusable here. It errors on the
@@ -159,7 +159,7 @@ test_that("a function-valued events table is called", {
 
 test_that("a bare events table in a formula is the inline table", {
   skip_if_not_installed("RTMBode")
-  # dev/ode-feasibility.md section 9.6: `events = doses` used to reach
+  # `events = doses` used to reach
   # model.frame() as a request for a column called `doses` and die with
   # "invalid type (list)". It is an argument of frm_ode(), not a column,
   # so it now resolves in the formula environment - and it must give

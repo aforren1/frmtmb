@@ -86,8 +86,7 @@ factor of 2. Near an end of the support it can have the wrong sign.
 
 The table gives the bias of \code{mu} as \code{n} goes to infinity. The units
 are the residual sd, and the standard error of the quantile estimate
-at \code{n = 1000}. It was computed by numerical integration
-(\code{dev/squant-pop.R} in the source repository), not from the
+at \code{n = 1000}. It was computed by numerical integration, not from the
 approximation.
 
 \tabular{lrrrr}{
@@ -157,8 +156,8 @@ sandwich, with the default small-sample correction of
 The table gives the ratio of the mean standard error to the Monte
 Carlo sd of the slope. It also gives the coverage of 95\% Wald
 intervals for the true quantile slope. The settings are
-\code{smoothing = 0.25}, 400 rows, and 300 data sets per row
-(\code{dev/squant-se.R}). The bootstrap had 200 draws on 3 data sets of
+\code{smoothing = 0.25}, 400 rows, and 300 data sets per row.
+The bootstrap had 200 draws on 3 data sets of
 the second row.
 
 \tabular{lrrrrr}{
@@ -211,7 +210,7 @@ Compared with \code{quadrature = TRUE} at the median, the log group sd
 differed by up to 0.87 at \code{smoothing = 0.1}, 0.59 at \code{0.25}, 0.31 at
 \code{0.5} and 0.18 at \code{1}. There were 40 such fits and 10 at the 0.9
 quantile. Of these, at least 7, 2, 1 and 0 stopped below a higher
-point of a 10-point profile (\code{dev/squant-re.R}). On one data set at
+point of a 10-point profile. On one data set at
 the 0.9 quantile, a finer profile was 3.42 higher than the fit at
 \code{smoothing = 0.1}, and 1.76 higher at \code{0.25}. At the 0.9 quantile
 with groups of 4, the log sd differed from quadrature by 0.28 even at
@@ -221,7 +220,7 @@ An exact \code{gp()} term is slow at a small smoothing. At the default
 \code{0.25}, \code{y ~ gp(x) + x2} warned that the Laplace approximation is
 not reliable, and took 129 s at 40 rows and 501 s at 80. At
 \code{smoothing = 1} it took 0.6 s and 3.1 s. The time is in the inner
-Newton search (\code{dev/reviews/squant-short-gp.R}).
+Newton search.
 
 Use these steps for a model with a group-level term:
 \enumerate{

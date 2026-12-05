@@ -145,8 +145,8 @@ gp_null_at_field <- function(fit, null, r, f) {
 #' sds run to zero it gave grid rows coefficient variances down to
 #' -0.10 (OpenBLAS, n = 120, seed 14), and frm_linpred(se.fit = TRUE) a
 #' standard error of 0.00076, the kriging part alone, on a row whose
-#' standard error is at least 0.064 (n = 100, seed 21;
-#' dev/cifix-findings.md). The formula above with `Vf` the covariance
+#' standard error is at least 0.064 (n = 100, seed 21).
+#' The formula above with `Vf` the covariance
 #' the rescue keeps, the pseudo-inverse over the directions the data
 #' determine and zero along the lost ones, is the same covariance the
 #' no-random-effect branch uses: the random block is the inner one plus
@@ -157,7 +157,7 @@ gp_null_at_field <- function(fit, null, r, f) {
 #' when one lost direction mixes several parameters, a combination
 #' orthogonal to it keeps its variance (a gr(g, by = f) slope effect:
 #' 7.1e-4 here, 1.7e-6 with both sds held; prediction standard errors
-#' within 0.4 percent; dev/reviews/2026-10-06-cifix.md, m3). `Qrr` and
+#' within 0.4 percent). `Qrr` and
 #' `Qrf` are the inner Hessian's blocks and do not depend on `H`. A
 #' prediction that loads a lost parameter directly moves along `null`
 #' and gets NaN (jc_nonest()).
@@ -167,8 +167,8 @@ joint_cov_repair <- function(fit, Q, sdr) {
   Vf <- sdr$cov_fixed_prop
   # with nothing lost the repaired covariance still differs from the
   # inverse of the outer Hessian when a span was re-measured
-  # (se_span_remeasure()): a degree-7 polynomial with (1 | g) on optrap's
-  # units gave a prediction SE of 0 from solve(Q) (punch round 2)
+  # (se_span_remeasure()): a degree-7 polynomial with (1 | g) in optimizer
+  # units gave a prediction SE of 0 from solve(Q)
   if (is.null(Vf)) return(NULL)
   p <- nrow(Q)
   r <- fit$obj$env$random
@@ -237,7 +237,7 @@ joint_cov_repair <- function(fit, Q, sdr) {
     # coordinates (jcs_joint_cov()) did not factor, and the natural
     # inverse gave a REML fit's coefficients standard errors of exactly 0
     # (4510 joint parameters, degree 7, sd lost, seed 2) or 7 percent
-    # high (seed 3), with no warning (review of lane selimit2, F4b).
+    # high (seed 3), with no warning.
     # Their rows are NaN, lost for "size" (se_pred_warn()).
     jb <- wi$too_big
     V[jb, ] <- NaN
@@ -277,7 +277,7 @@ joint_root_limit <- function() {
 #' double precision at degree 6, and fitted(re_formula = NA) read
 #' standard errors up to 1.1e-4 off the exact ones at degree 6 and 3.2
 #' percent off at degree 7, with no warning, where vcov() of the same fit
-#' was within 1e-9 (dev/selimit2-3370.R, seeds 1 to 5). With
+#' was within 1e-9. With
 #' `beta = T gamma` on the inner positions, `Qrr = Wr^-T Qg_rr Wr^-1`, so
 #' `Qrr^-1 = Wr Qg_rr^-1 Wr'` and `J = Wr Jg`; `Qg` is the precision
 #' sdr_unwhiten() was handed. `K = Wr Lg`, with `Qg_rr^-1 = Lg Lg'`, is
@@ -390,8 +390,8 @@ joint_cov_repair_meta <- function(fit, sdr, p, r, f, Jb = NULL,
 #' coefficient its conditional variance: on a cumulative REML fit of
 #' x..x^7 with `(1 | g)` whose first threshold was lost, summary() and
 #' vcov() gave x1 a standard error of 3256 where the marginal one is
-#' 134940, 6 to 41 times too small, with no warning (review of lane
-#' cumse, F1). The coefficients are measured in the unit-diagonal metric
+#' 134940, 6 to 41 times too small, with no warning.
+#' The coefficients are measured in the unit-diagonal metric
 #' of the joint precision, as the outer parameters are in that of their
 #' Hessian. The group effects keep their rows: they are held at their
 #' modes, as on an ML fit. `list(null, flat, units)`, unchanged where
@@ -441,8 +441,8 @@ joint_cov_lift <- function(fit, sdr, null, flat, units, Jb, jb) {
 #' such a direction as noise (-1.7e-8 on the degree-7 cumulative fit below
 #' at seed 8, where the reference has 2.0e-9), and its cross terms with
 #' the direction, which carry the direction's covariance with the other
-#' parameters, were 0.2 to 43 percent off the reference's
-#' (dev/cumse-f2hess.R). Without `H` or `W`, `U B^-1 U'` is added to
+#' parameters, were 0.2 to 43 percent off the reference's.
+#' Without `H` or `W`, `U B^-1 U'` is added to
 #' `Vf`, with `B` the curvature on the span of `U` (pairs by the sums of
 #' columns).
 #'
@@ -451,7 +451,7 @@ joint_cov_lift <- function(fit, sdr, null, flat, units, Jb, jb) {
 #' x..x^7 whose first threshold the check lost, the objective's curvature
 #' along it is 1.3069e-9, the reference's eigenvalue 1.310e-9, and the
 #' held fitted() SEs were 0.79 to 1.00 of the marginal ones over eight
-#' seeds (dev/cumse-f2curv.R, dev/cumse-f2check.R). Put back, an
+#' seeds. Put back, an
 #' estimable prediction reads the marginal covariance; a coefficient or
 #' a prediction that the direction moves keeps NaN (joint_cov_lift()).
 #'
@@ -490,8 +490,8 @@ joint_cov_marginal <- function(fit, sdr, Vf, Lf = NULL) {
   # H U by central differences of the gradient at the steps the
   # curvature took, where the objective is quadratic along U: the
   # Hessian's own cross terms with the lost threshold were 19 to 43
-  # percent off at seed 1 (dev/cumse-f2hess.R), and fitted() was 1.4e-2
-  # off on one OpenBLAS draw that way (dev/cumse-f2path.R)
+  # percent off at seed 1, and fitted() was 1.4e-2
+  # off on one OpenBLAS draw that way
   gr <- function(x) {
     tryCatch(se_quiet(as.numeric(obj$gr(x))), error = function(e) NULL)
   }
@@ -641,7 +641,7 @@ check_re_form <- function(re_formula) {
 #' formula keeps is `re_resolve()`'s question; this answers only whether
 #' any are. Factored out beside the message templates for
 #' the same reason those were: `predict()` and `frm_lp_basis()` take the
-#' same argument, and the whole point of section 3 of the review is that
+#' same argument, and the point is that
 #' the two return the same numbers, which they can only do while they
 #' read the argument the same way.
 #'
@@ -1016,8 +1016,7 @@ smooth_pred_vars <- function(sm) {
 #' too, and not through its group-level machinery: the grouping factor
 #' of a smooth is an ordinary predictor there, so a missing column is a
 #' missing variable and an unseen level is "New factor levels are not
-#' allowed", whatever `allow_new_levels` says
-#' (dev/resmooth-brms.txt).
+#' allowed", whatever `allow_new_levels` says.
 #'
 #' The unseen-level check restates for a factor-smooth term what the
 #' ordinary random-effect blocks already promise: a level the fit never
@@ -1129,13 +1128,12 @@ smooth_newdata_levels <- function(si, newdata, mf) {
 #' the block contributes its population value and, in an interval, its
 #' marginal variance. frmtmb reached base R's
 #' `eval(comp$bar[[3]], newdata, env)` instead and stopped at "object 'g'
-#' not found", which names neither the argument nor the rule
-#' (dev/adefects-findings.md, D6).
+#' not found", which names neither the argument nor the rule.
 #'
 #' Without `allow_new_levels` brms stops too, and on the same base R
 #' error; measured on `brmsfit_example1` with `visit` removed. The
 #' refusal here says which column and which argument, and is classed,
-#' which item 2.6e asks of every refusal frmtmb makes.
+#' as every refusal frmtmb makes is.
 #'
 #' Only the ordinary grouping blocks are read. A factor smooth has its
 #' own named refusal in `smooth_newdata_check()`, and a field whose
@@ -1307,8 +1305,7 @@ pred_design <- function(fit, lp, newdata, allow_new_levels = FALSE,
         # variance being bit-identical. Computed row by row they are not
         # on an optimized BLAS: OpenBLAS's triangular solve rounds a
         # column by where it sits in the right-hand side, and a
-        # difference curve stacks its two grids into one call
-        # (dev/cifix-findings.md).
+        # difference curve stacks its two grids into one call.
         ukey <- pos_rowkey(Xn)
         uu <- which(!duplicated(ukey))
         um <- match(ukey, ukey[uu])
@@ -1461,7 +1458,7 @@ pred_design <- function(fit, lp, newdata, allow_new_levels = FALSE,
       # cmc = FALSE: the term was fitted with an intercept added and
       # then removed (assemble_frame()), so it is rebuilt the same way
       if (isTRUE(comp[["cmc_intercept"]])) attr(tt2, "intercept") <- 1L
-      # under the fit's contrasts, not the session's (backlog 5353)
+      # under the fit's contrasts, not the session's
       mm <- stats::model.matrix(
         tt2, mf2, contrasts.arg = re_contrasts_for(comp[["contrasts"]], mf2)
       )
@@ -1942,8 +1939,7 @@ rr_jacobians <- function(fit) {
 #'
 #' `Zc` holds them identical, and a product with them does not: OpenBLAS rounds
 #' a row by where it sits in the matrix, and a difference curve stacks two grids
-#' and relies on their cancelling exactly (`gp_krig_cov()`,
-#' dev/cifix-findings.md).
+#' and relies on their cancelling exactly (`gp_krig_cov()`).
 #'
 #' @noRd
 gp_rows_alike <- function(M, krig) {
@@ -2152,7 +2148,7 @@ aterm_rowless <- function(ex, v, newdata) {
 
 #' A value that reads no column of `newdata` and has one distinct
 #' element is that element: `vreal(rep(2, 120))` is the constant 2 on
-#' any rows, where `aterm_rowless()` would refuse it (review F5).
+#' any rows, where `aterm_rowless()` would refuse it.
 #'
 #' @noRd
 aterm_scalar <- function(ex, v, newdata) {
@@ -2222,7 +2218,7 @@ aterms_for_newdata <- function(rspec, newdata) {
     }
     # a value that reads no column of newdata cannot follow its rows: it
     # is the fitted rows' values, and a length that matches newdata's is
-    # a coincidence (backlog 5235)
+    # a coincidence
     rowless <- !is.null(v) && aterm_rowless(ex, v, newdata)
     if (rowless) v <- NULL
     # an addition term reads newdata alone, as it read the data alone at
@@ -2544,8 +2540,8 @@ predict_retired <- c(
 #' This is brms's rule. `brms::posterior_epred()` at `re_formula = NA`
 #' is BITWISE the same as at `re_formula = NULL` on a fit whose only
 #' group-indexed content is `s(g, bs = "re")`, `s(x, g, bs = "fs")` or a
-#' `t2()` with an `re` margin, and differs on `s(x) + (1 | g)` (measured:
-#' `dev/resmooth-brms.txt`). Through 0.64.0 frmtmb dropped those three,
+#' `t2()` with an `re` margin, and differs on `s(x) + (1 | g)`.
+#' Through 0.64.0 frmtmb dropped those three,
 #' which answered a different model: on `y ~ s(x, g, bs = "fs")` the
 #' whole fitted structure went, so `conditional_effects()` drew a FLAT
 #' line and the default `pp_check()` compared the data against draws
@@ -2985,7 +2981,7 @@ frm_linpred <- function(object, newdata = NULL,
   }
   # brms's posterior_linpred() reads every location predictor, and each
   # threshold's own predictor of a cs() term, only when no dpar is named:
-  # dpar = "mu" is the shared part alone (dev/predread-cs-layout-brms.R)
+  # dpar = "mu" is the shared part alone
   layers <- if (is.null(dpar) && type == "link") lp_layers(object, rspec)
   if (!is.null(layers)) {
     return(linpred_layers(object, rspec, layers, newdata, re_formula, use_re,
@@ -3156,8 +3152,8 @@ frm_linpred <- function(object, newdata = NULL,
 #' common shift: with a `normal(0, 5)` prior on every theta coefficient
 #' the rule gave 0.759 to 1.19 where the reference-category fit of the
 #' same model gives 0.030 to 0.042. With a reference component and
-#' K = 3 it was 4 to 10 percent off (review of the round of 2026-12-03,
-#' finding 1). A non-coefficient variance (a new group level) is taken
+#' K = 3 it was 4 to 10 percent off.
+#' A non-coefficient variance (a new group level) is taken
 #' per predictor, as if the predictors' were independent.
 #'
 #' @noRd
@@ -3212,7 +3208,7 @@ softmax_dpar_se <- function(object, rspec, dpar, hook, ed, newdata,
 #' whose `lp$link` is the identity because the family's link meets the
 #' thresholds inside the density. brms's `posterior_epred(dpar = "mu")` and
 #' `posterior_linpred(transform = TRUE)` apply that link to it (at -0.9075, the
-#' logit gives 0.2875; dev/predread-cs-layout-brms.R).
+#' logit gives 0.2875).
 #'
 #' @noRd
 dpar_response_link <- function(rspec, lp, dpar) {
@@ -3500,7 +3496,7 @@ lp_eta_design <- function(object, lp, newdata, use_re, allow_new_levels) {
   # `(... | g)` group-level terms under any re_formula and keeps every
   # smooth; a smooth is a penalized term of the formula rather than an
   # exchangeable group effect, so dropping it answered a different
-  # model (dev/resmooth-findings.md has the numbers). `use_re` still
+  # model. `use_re` still
   # governs the group-level blocks below.
   sm_blocks <- object$frame[["re_blocks"]][sm_ids]
 
@@ -3821,8 +3817,8 @@ lp_extra_var <- function(object, ed, use_re) {
 #' and is set to it so the two cannot drift apart by a rounding.
 #'
 #' A 2000-row grid makes this a 32 MB matrix, and the version that formed
-#' it whole held seven of them at once (dev/gpby-findings.md, Punch
-#' round 1, m5): `outer()` alone makes three. It is filled instead in
+#' it whole held seven of them at once: `outer()` alone makes three.
+#' It is filled instead in
 #' column blocks of about 4 MB, the upper triangle computed and mirrored,
 #' so the result is the only `n x n` beside the one over the distinct
 #' positions, when rows repeat one, and is symmetric as stored; a
@@ -3873,7 +3869,6 @@ gp_krig_cov <- function(krig) {
     S[cc, r] <- t(B)
   }
   # written by index, because `diag<-` is a closure that copies S whole
-  # (dev/ciharden-krigmem.R counts the n x n allocations)
   S[cbind(seq_len(n), seq_len(n))] <- sd2 * pmax((1 + gp_nugget) -
                                                    krig$rs[u], 0)
   if (n < length(idx)) S <- S[idx, idx, drop = FALSE]
@@ -4001,8 +3996,8 @@ extra_cov_assemble <- function(blocks, n, dg = NULL) {
 #' how the fit's latent values carry it.
 #'
 #' A sampler calls this once per posterior draw, and a dense factor of
-#' the smooth part cost an `n x n` kernel and an `n^3` Cholesky per draw
-#' (dev/gpby-findings.md, Punch round 1, m4). The smooth part is close
+#' the smooth part cost an `n x n` kernel and an `n^3` Cholesky per draw.
+#' The smooth part is close
 #' to low rank at the positions a grid asks for, so it is factored by a
 #' pivoted Cholesky that builds only the kernel columns it pivots on and
 #' stops once every remaining conditional variance is below
@@ -4048,9 +4043,8 @@ gp_krig_factor <- function(krig) {
     j <- which.max(d)
     if (!length(j) || d[j] <= gp_krig_tol) break
     # past about a quarter of the positions the column-at-a-time loop
-    # is slower than the whole kernel and one LAPACK factor
-    # (dev/rel068-krig-rank.R measures both regimes), so
-    # a high-rank grid takes the dense route
+    # is slower than the whole kernel and one LAPACK factor (both
+    # regimes measured), so a high-rank grid takes the dense route
     if (k >= n / 4) {
       return(gp_krig_factor_dense(Xu, P, Qr, rho2, d0, key, u, krig))
     }
@@ -4659,7 +4653,7 @@ fitted.frmtmb_fit <- function(object, newdata = NULL, re_formula = NULL,
   if (is.matrix(est) && isTRUE(attr(est, "per_threshold"))) {
     # the linear predictor of a cs() fit, one layer per threshold, which
     # brms names eta1, eta2, ... and does not bound (measured on brms
-    # 2.23.0, dev/defects-brms-mvcs.R)
+    # 2.23.0)
     out <- brms_summary_array(est, se, probs)
     dimnames(out) <- list(NULL, dimnames(out)[[2L]],
                           paste0("eta", seq_len(dim(out)[3L])))
@@ -4710,7 +4704,7 @@ fitted.frmtmb_fit <- function(object, newdata = NULL, re_formula = NULL,
 #' through its inverse, as `conditional_effects()` builds its band: `Estimate +-
 #' z Est.Error` on the response scale leaves the support once a variance is not
 #' small, -2.26 to 8.24 on a poisson mean at sdx 1.2 where brms's quantiles are
-#' 0.50 and 17.75 (dev/review-predread-mefam.R). A new row's `me()` draw reads
+#' 0.50 and 17.75. A new row's `me()` draw reads
 #' the
 #' draw's own quantiles (`me_band_end()`).
 #'
@@ -4761,8 +4755,7 @@ fitted_response_band <- function(out, object, rs, rnm, dpar, se, probs, mm) {
 #' response's own summary, stacked along the third dimension as brms
 #' stacks it. A scalar response is one layer named by the response; a
 #' category-valued one is its `K` layers named `P(Y = k)`, which is how
-#' brms 2.23.0 answers `mvbf(y1 ~ x, o ~ x)` with `o` categorical
-#' (`dev/predfix-brms-mvcat.R`).
+#' brms 2.23.0 answers `mvbf(y1 ~ x, o ~ x)` with `o` categorical.
 #'
 #' No delta method is shared between the layers, and none is needed.
 #' A cell's `Est.Error` is the marginal standard error of that
@@ -4799,8 +4792,8 @@ fitted_mv <- function(object, newdata, re_formula, scale, resp, dpar,
       labs <- c(labs, r)
     } else {
       # a category layer is P(Y = k), and a cs() fit's per-threshold
-      # linear predictor eta1, eta2, ... as brms names both (measured,
-      # dev/defects-brms-mvcs.R: "yg", "eta1", "eta2")
+      # linear predictor eta1, eta2, ... as brms names both (measured:
+      # "yg", "eta1", "eta2")
       for (k in seq_len(dim(p)[3L])) {
         # drop = FALSE: a one-row newdata otherwise loses its row
         # dimension, and the stack below reads nrow() of each layer
@@ -4827,8 +4820,7 @@ fitted_mv <- function(object, newdata, re_formula, scale, resp, dpar,
 #' interval on the probability's logit, as `conditional_effects()` builds its
 #' band. On the probability itself the interval leaves the range, and a clamp at
 #' the bound is no quantile: category 1 of a `cumulative()` row at `sdx = 1.2`
-#' read 0 to 0.419 where brms's quantiles are 0.048 and 0.469
-#' (dev/review-predread-mefam.R).
+#' read 0 to 0.419 where brms's quantiles are 0.048 and 0.469.
 #'
 #' `upper` is the per-row bound when the layers are expected counts
 #' (a multinomial fit's), whose range is 0 to the row's trials.
@@ -5067,7 +5059,7 @@ mu_stack_dpars <- function(fam) {
 #' probability as a column `0` beside the threshold predictors times
 #' `1 - hu` (`posterior_epred_hurdle_cumulative()` run at the identity
 #' link), which mixes a probability with linear predictors and is the
-#' predictor of nothing (dev/fixes-thres-brms.R). An ordinal mixture is
+#' predictor of nothing. An ordinal mixture is
 #' refused first, in brms's words.
 #'
 #' @noRd
@@ -5202,7 +5194,7 @@ fitted_point_se <- function(object, newdata, re_formula, scale, resp, dpar,
     # Every SMOOTH is in the estimate whatever re_formula says, so its
     # coefficients are differenced whatever re_formula says. Leaving them
     # out understated Est.Error at re_formula = NA by 0.52 of itself at
-    # the median row of a cumulative fs fit (dev/resmooth-fdse.txt).
+    # the median row of a cumulative fs fit.
     b_idx <- {
       want <- smooth_b_idx(object)
       if (re_form_keeps(re_formula)) {
@@ -5447,7 +5439,7 @@ cs_newdata_columns <- function(object, lp, newdata) {
     tid <- ct[["tid"]]
     # `[[` on a list ERRORS for an out-of-range integer and returns NULL
     # only for a missing NAME, so the length is checked rather than the
-    # value (dev/csfactor-bracket.R)
+    # value
     spec <- if (!is.null(tid) && length(mm) >= tid) mm[[tid]]
     if (is.null(spec)) {
       # a frame assembled before cs() carried its model matrix: the
@@ -6363,7 +6355,7 @@ residuals.frmtmb_fit <- function(object, type = c("response", "ordinary",
   }
   if (length(rnames) > 1L && identical(type, "osa")) {
     # the one-step tape registers the observations of a univariate
-    # response only (RTMB::OBS(), rtmb-pitfalls item 8)
+    # response only (RTMB::OBS())
     frm_stop("residuals(type = \"osa\") is not supported yet for ",
              "multivariate fits: the one-step tape steps through the ",
              "observations of a single response. Use type = \"pearson\"",
@@ -6398,7 +6390,7 @@ residuals_one <- function(object, type, written, osa_method, resp, newdata,
   if (fam_is_simplex(fam)) simplex_residuals_refusal(fam)
   if (type %in% c("response", "pearson")) {
     # brms refuses its two residual types for every polytomous family
-    # (brms 2.23.0 .predictive_error(), dev/correct-log/brms-resid.txt).
+    # (brms 2.23.0, brms:::.predictive_error()).
     # A categorical fit is left to residual_values(), which refuses
     # every type there, "osa" included, with its own reason.
     if (fam_is_polytomous(fam) &&
@@ -6429,8 +6421,8 @@ residuals_one <- function(object, type, written, osa_method, resp, newdata,
     # is the same n x 4 x K array fitted() returns there
     return(brms_summary_array(r, se, probs))
   }
-  # brms's row dimnames are NULL here (measured,
-  # dev/shapes-rev-brmsref.rds); carrying the data's row names made
+  # brms's row dimnames are NULL here;
+  # carrying the data's row names made
   # rownames(residuals(fit)) differ from rownames(residuals(brmsfit))
   brms_summary_matrix(r, se, probs, rownames = NULL)
 }
@@ -6513,7 +6505,7 @@ residual_point_se <- function(object, type, r, resp = NULL) {
 # point mass. oneStepPredict() re-tapes the density with the response as
 # an "osa" object, which has no comparison operator, so each of them
 # failed there with base R's "comparison (==) is possible only for
-# atomic and list types" (all ten measured, dev/fams-findings.md). Named
+# atomic and list types" (all ten measured). Named
 # rather than read off a zi, hu or zoi dpar, so that a custom family
 # whose density unwraps the osa object is not refused with them.
 osa_point_mass_families <- c(
@@ -6525,7 +6517,7 @@ osa_point_mass_families <- c(
   "hurdle_poisson", "hurdle_negbinomial", "hurdle_gamma",
   "hurdle_lognormal", "hurdle_cumulative",
   # no branch, but the same mass at zero, which the one-step integral of
-  # a density cannot see: NaN on 71 of 150 rows (dev/osa-findings.md)
+  # a density cannot see: NaN on 71 of 150 rows
   "tweedie")
 
 #' Whether a family has a CDF the one-step `"cdf"` route can read: a
@@ -6669,7 +6661,7 @@ osa_cdf_tails <- function(fam, y, dpv, av, extra, cwin = NULL) {
 #' residual of the last of the `w` copies, given the other `w - 1`. With
 #' the tails read alone, a weight of 2 differed from the duplicated row by
 #' up to 0.33 under `(1 | g)`, and with the weight on the tails too a
-#' count's step was `p^w` wide (dev/osa-findings.md).
+#' count's step was `p^w` wide.
 #'
 #' @noRd
 osa_cdf_loglik <- function(fam, yobs, yraw, dpv, av, extra, w) {
@@ -6715,8 +6707,8 @@ osa_cens_window <- function(av, y) {
 #' The tape carries a CDF pair for every row that can be switched on, and
 #' TMB evaluates the whole tape three times per row, so over every row the
 #' tails cost `n` times what the density costs; that made a poisson
-#' `(1 | g)` fit of 2000 rows take 34 minutes
-#' (dev/reviews/2026-11-06-osa.md, M3). A block of rows `a..b` is called
+#' `(1 | g)` fit of 2000 rows take 34 minutes.
+#' A block of rows `a..b` is called
 #' with the rows before it as `conditional` and the rows after it switched
 #' off, which is the same one-step predictive, and its tape carries the
 #' tails of the block alone (`osa_cdf_loglik()`). Blocks of about
@@ -6960,7 +6952,7 @@ residual_values <- function(object, type = c("response", "pearson",
     # and bernoulli residuals far off, and on a continuous family up to
     # whole units off, NaN on a few rows of inverse.gaussian() and
     # frechet(), and a crash on eight families whose density does not
-    # take the osa object (dev/osa-findings.md). gaussian() keeps
+    # take the osa object. gaussian() keeps
     # "fullGaussian", which is exact and also handles a correlated
     # response, unless it is truncated: oneStepGeneric there leaves each
     # later row's normalizer in the objective with its density switched
@@ -7155,7 +7147,7 @@ residual_values <- function(object, type = c("response", "pearson",
     # NA. The tails carry no copy of the density there, so they are the
     # CDF of a fresh copy of the row given the rows before it, and a
     # continuous response's residual on the "cdf" route, which reads the
-    # tails alone, is that copy's (dev/reviews/2026-11-06-osa.md, item 8)
+    # tails alone, is that copy's
     fresh <- identical(method, "cdf") && !disc && !ordinal
     if (!is.null(wv) && length(wv) == length(r)) {
       r[wv <= 0 | (wv < 1 & !fresh)] <- NA_real_
@@ -8242,7 +8234,7 @@ lb_rowvar <- function(lb) {
   # a row of a mixed fit loads its own group's effects alone, so the
   # products are taken sparse; dense, the first fitted() at 6000 rows and
   # 400 groups spent 3.7 of its 6.8 s in them, twice over where a factor
-  # carried a V_rest of zeros (dev/slopecenter-prof4.R)
+  # carried a V_rest of zeros
   A <- lb$A
   if (is.matrix(A) && length(A) > 1e5 && mean(A != 0) < 0.1) {
     A <- Matrix::Matrix(A, sparse = TRUE)

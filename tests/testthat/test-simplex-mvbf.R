@@ -87,7 +87,7 @@ test_that("two logistic_normal() responses keep their blocks apart", {
             1e-3 * e2[["Est.Error"]])
   dp <- default_prior(fm)
   # in brms's row order, which sorts by response: brms 2.23.0 lists V's
-  # lncor row before Y's (dev/brmsnames-1024-lncor.R)
+  # lncor row before Y's
   expect_identical(dp$resp[dp$class == "lncor"], c("V", "Y"))
 })
 
@@ -101,7 +101,7 @@ test_that("dirichlet() in mvbf() is the sum of its two models", {
   ll <- as.numeric(logLik(f1)) + as.numeric(logLik(f2))
   expect_lt(abs(as.numeric(logLik(fm)) - ll), 1e-8 * abs(ll))
   # brms 2.23.0's fitted() of this model: 300 x 4 x 4, the composition's
-  # P(Y = k) layers and then w (dev/catmulti-out/brms-fits.txt)
+  # P(Y = k) layers and then w
   fv <- fitted(fm)
   expect_identical(dim(fv), c(300L, 4L, 4L))
   expect_identical(dimnames(fv)[[3L]],
@@ -114,7 +114,7 @@ test_that("dirichlet() in mvbf() is the sum of its two models", {
 test_that("the correlation's name reads brms's Stan name of the response", {
   # Y_a is brms's Ya and cbind(a, b, c) its cbindabc; the first build
   # wrote lncor_Y_a and lncor_cbind(a, b, c), the second of which
-  # hypothesis() could not parse (dev/reviews/2026-10-14-catmulti.md, 1)
+  # hypothesis() could not parse
   dd <- smv_data(4)
   dd$Y_a <- dd$Y
   f1 <- frm(mvbf(bf(Y_a ~ x, family = logistic_normal()),

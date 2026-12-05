@@ -1,5 +1,5 @@
 # simulate(newdata = ) and simulate()'s re_formula, read as predict()
-# reads it (lane wt-simnewdata). The behaviors that change are each in a
+# reads it. The behaviors that change are each in a
 # block of their own, so that on the base build an error in one cannot
 # end a block before the assertions behind it run.
 
@@ -223,7 +223,7 @@ test_that("simulate() with a partial re_formula holds a factor smooth", {
 test_that("re_formula = NA keeps a population smooth curve", {
   # 0.62.0 redrew the smooth's penalized coefficients from the smoothing
   # prior: the draws spread with an sd of 2.13 around a curve whose
-  # residual sd is 0.28 (dev/simnewdata-log/probe2-base.txt)
+  # residual sd is 0.28
   set.seed(21)
   d <- data.frame(x = stats::runif(200))
   d$y <- 2 * sin(2 * pi * d$x) + stats::rnorm(200, 0, 0.3)
@@ -237,8 +237,7 @@ test_that("re_formula = NA keeps a GROUP-INDEXED smooth curve too", {
   # must be the conditional ones. Through 0.64.0 all three were redrawn
   # from the smoothing prior: the per-row sd of the draws over the fitted
   # sigma was 1.1363 for s(g, bs = "re"), 2.9348 for s(x, g, bs = "fs")
-  # and 3.2380 for a t2() with an re margin, against 1.0023 for each now
-  # (dev/resmooth-ppcheck-before.txt, dev/resmooth-ppcheck-after.txt).
+  # and 3.2380 for a t2() with an re margin, against 1.0023 for each now.
   # SEEN TO FAIL on that build, on the identity below, for all three.
   set.seed(5)
   n <- 300L
@@ -278,8 +277,7 @@ test_that("an unseen level of a KEPT smooth is not a fresh level", {
   # `every` says whether simulate(newdata = ) may invent a level. A
   # group-indexed smooth places its level through its basis, so it may
   # not: with the guard removed the design builds silently and the row
-  # gets the population curve while the draw claims a fresh level
-  # (dev/resmooth-edge-after.txt, which builds both arms).
+  # gets the population curve while the draw claims a fresh level.
   set.seed(5)
   n <- 240L
   d <- data.frame(x = stats::runif(n), g = factor(rep(1:8, length.out = n)))
@@ -394,7 +392,7 @@ test_that("frm_bootstrap() never redraws a smooth; NA still redraws a group", {
   # 2026-09-24): every replicate holds it at its fit, so NA and NULL
   # simulate the same responses on a model with no group-level term.
   # The base build redrew it under NA: 1.80 against 0.054 at 20
-  # replicates on this design (dev/simnewdata-log/boot-test-*.txt).
+  # replicates on this design.
   set.seed(21)
   d <- data.frame(x = stats::runif(200))
   d$y <- 2 * sin(2 * pi * d$x) + stats::rnorm(200, 0, 0.3)
@@ -429,8 +427,8 @@ test_that("a newdata row with a missing covariate draws NA, as predict()", {
 test_that("a grouping factor read from the environment must fit newdata", {
   # predict() reads a grouping variable that is not a column of newdata
   # from the formula's environment, as model.frame() does, and dies on
-  # "non-conformable arrays" when its length is wrong
-  # (dev/simnewdata-log/edge-predict-base.txt); simulate() names it.
+  # "non-conformable arrays" when its length is wrong;
+  # simulate() names it.
   # Fitted here so that this block's environment is the formula's.
   fit <- frm(bf(y ~ x + (1 | g)), data = sn_data())
   g <- factor(rep("3", 5))

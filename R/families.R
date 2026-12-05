@@ -724,8 +724,8 @@ custom_family <- frmtmb_family
 #' Storing them was tried first and went stale through every write path
 #' that does not dispatch to a replacement method with a character name
 #' (`[<-`, a numeric `[[<-`, an unclass-and-rebuild), and a fit saved
-#' before they existed errored on `$link`
-#' (dev/reviews/20260916-famlink.md, findings 1 and 2). A value computed
+#' before they existed errored on `$link`.
+#' A value computed
 #' at read time has no copy to go stale and needs nothing saved.
 #'
 #' @noRd
@@ -1996,7 +1996,6 @@ fam_lognormal <- function(link = "identity", link_sigma = "log") {
 #' `x = 25`, where four terms were already inside where they reach
 #' 1e-16). What the change buys is cost: 12 recurrence nodes rather
 #' than 25 halves the objective when `nu` carries a linear predictor.
-#' `dev/reviews/2026-09-08-remlopt.md` has the sweep.
 #'
 #' @noRd
 lgamma_binet <- function(x) {
@@ -2071,7 +2070,7 @@ lgamma_shift_diff <- function(a, s) {
 #'
 #' The sum is exact with no series, and a row's cost is one `log()` per step.
 #' The tape's size is what a fit pays for. Whole fits at n = 3e4, against
-#' `RTMBdist::dbetabinom()` (dev/nlfix-findings.md): `lgamma_shift_diff()` alone
+#' `RTMBdist::dbetabinom()`: `lgamma_shift_diff()` alone
 #' costs 3.0 to 3.7 times at every number of trials, and this 0.7 times at 5
 #' trials, 0.9 at 10, 1.9 at 30 and 3.1 at 200. A longer sum (48) does not reduce
 #' the middle, and a shorter one (6, 12) raises it.
@@ -2137,7 +2136,7 @@ beta_binomial_lpmf <- function(y, size, a, b, phi) {
 #' its derivative `digamma(y + shape) - digamma(shape)`, as differences of
 #' two numbers of order `log(shape)`. Their error times the shape is the
 #' derivative's error in the log shape: noise from a log shape of about
-#' 18, -0.18 against 1.6e-13 at 30 (dev/upstream-bugs.md, RTMB-4). That
+#' 18, -0.18 against 1.6e-13 at 30 (an upstream RTMB issue). That
 #' is where a fit at the poisson limit ends, so the convergence check
 #' read the noise as a gradient no step could gain from.
 #'
@@ -2146,7 +2145,7 @@ beta_binomial_lpmf <- function(y, size, a, b, phi) {
 #' y log(shape)` is `sum(log1p(j / shape))` over `0 < j < y`. Every
 #' piece and its derivative is of the order of the count and the mean,
 #' never of the shape, so the error stays near machine epsilon times
-#' `y + mu`. `dev/nbrobust-findings.md` has the measurement.
+#' `y + mu`, as measured.
 #'
 #' A simulated response (`simref`) goes to `RTMB::dnbinom_robust()`,
 #' which draws it. An `osa` response carries the count as a parameter of
@@ -2613,8 +2612,8 @@ fam_tweedie <- function(link = "log", link_phi = "log") {
 #' 2.24.0's rule (`brms:::mean_com_poisson()`): Gaunt et al.'s expansion
 #' (2019, Eq. A.31) where `mu * shape >= 200` and `mu / shape >= 50`,
 #' and the sum outward from the mode elsewhere. The two agree with a
-#' long series to about 1e-12 relative on the grid of
-#' `dev/compois-findings.md`, so the rule is brms's for parity, not for
+#' long series to about 1e-12 relative on a grid of pairs, so the rule is brms's
+#' for parity, not for
 #' accuracy. A pair outside the support (`mu` or `shape` not finite and
 #' positive) has no mean and gives `NaN`.
 #'
@@ -2802,8 +2801,7 @@ fam_com_poisson <- function(link = "log", link_shape = "log") {
 #' compois()'s probability vector at `(mu, nu)`. The log rate that puts
 #' the mean at `mu` is the difference of `RTMB::dcompois2()`'s log masses
 #' at 1 and 0, TMB's own Newton solve. A bisection over the whole
-#' support took 17.9 s per 2000 distinct pairs at mean 1000
-#' (`dev/compois-findings.md`, fix round 1).
+#' support took 17.9 s per 2000 distinct pairs at mean 1000.
 #'
 #' @noRd
 compois_probs <- function(mu, nu) {
@@ -3055,7 +3053,7 @@ fam_hurdle_negbinomial <- function(link = "log", link_shape = "log",
       # One expression for every mean link. Off the log link, log(mu)
       # is taken here rather than handing dnbinom2() the variance: that
       # forms var - mu by subtraction, which at mu = exp(-25) keeps
-      # about five digits of mu^2 / shape (dev/fams-validate.R, 1)
+      # about five digits of mu^2 / shape
       lmu <- robust_logmu(dpars, lk) %||% log(dpars[["mu"]])
       lsh <- dpar_log(dpars, "shape", lk_shape)
       base <- nb_lpmf(y, lmu, lsh)
@@ -3787,19 +3785,19 @@ fam_xbeta <- function(link = "logit", link_phi = "log", link_kappa = "log") {
 #'
 #' Without a row at exactly 0 or 1 only the interior shape places
 #' `kappa`, and it can go either way. It can run to zero, where the
-#' model is `Beta()` (dev/fams2-xbeta-noends.R: log kappa -22.9 with a
+#' model is `Beta()` (log kappa -22.9 with a
 #' standard error of 1.1e4, and `Beta()`'s log-likelihood to the digit),
 #' or it can grow with `phi` along a ridge and beat `Beta()`: the
-#' reviewer's A1 data, drawn with kappa 1 and phi 200, reach their
+#' data drawn with kappa 1 and phi 200 reach their
 #' optimum near kappa 47 and phi 2e5, 6.04 log-likelihood units above
-#' `Beta()` (dev/fams2-rev-a1.R). So the check reads where the fit
+#' `Beta()`. So the check reads where the fit
 #' landed, not only the data. With no row at 0 or 1 it warns when
 #' `kappa` is below 1e-6 at every row, where the ends carry no mass, or
 #' when a coefficient of a log-link `kappa` has a standard error above
 #' 10 (a 95% interval wider than a factor of e^39) or none at all.
 #'
-#' The fitted value alone missed two cases (the re-check's n3,
-#' dev/fams2-rev2-guards.txt): a `kappa` that stopped at 3.4e-5, still
+#' The fitted value alone missed two cases (the re-check's n3):
+#' a `kappa` that stopped at 3.4e-5, still
 #' on its way to 0, with a standard error of 96, and `kappa ~ x`, whose
 #' largest row reached 0.024 while the smallest reached 1.3e-10, with
 #' standard errors of 22 and 9.4. The standard error catches both. The
@@ -3807,8 +3805,8 @@ fam_xbeta <- function(link = "logit", link_phi = "log", link_kappa = "log") {
 #' standard errors of 1.3 to 6.9. A rule on the SMALLEST row kappa was
 #' tried and dropped: `kappa ~ x` with a real slope (log kappa = -1 + 3x,
 #' x in (-4.7, 0)) runs some rows to 2e-10 while its standard errors are
-#' 0.26 and 1.38, 28 log-likelihood units above `Beta()`
-#' (dev/fams2-rev3-kappa.txt, seeds 402 and 403).
+#' 0.26 and 1.38, 28 log-likelihood units above `Beta()` (seeds 402 and
+#' 403).
 #' The standard errors cost a `sdreport()`, which the fit keeps for
 #' `summary()`, and are read only when no row is at 0 or 1. brms fits
 #' such data through its `gamma(0.01, 0.01)` prior on `kappa`. One end
@@ -3880,7 +3878,7 @@ xbeta_kappa_se <- function(fit, lp) {
 #' `RTMB::pbeta()` is exact in its value and first two derivatives, and
 #' its THIRD derivatives come back `NaN` at ordinary points: 60 of 3840
 #' random points an xbeta fit visits, most where one shape is small and
-#' `I` is near one (dev/fams2-pbeta-nan-rate.R). The Laplace
+#' `I` is near one. The Laplace
 #' approximation needs third derivatives, so an xbeta fit with a random
 #' effect and rows at 0 or 1 stopped at "NA/NaN gradient evaluation" on
 #' its first try.
@@ -3899,15 +3897,15 @@ xbeta_kappa_se <- function(fit, lp) {
 #'   denominator vanishes at `x = (a + 1) / (a + b)`, inside the band:
 #'   evaluated that way it gave `NaN` at `x = 0.041`, `a = 40`,
 #'   `b = 960`. The fraction needs about `sqrt(max(a, b))` steps within
-#'   a few `sd` of `m` (the reviewer's Rmpfr run: over 1000 at shape
+#'   a few `sd` of `m` (an Rmpfr run: over 1000 at shape
 #'   1e6), so on its own it was wrong there at large shapes: 2.5e-2 in
 #'   the log value at a shape sum of 1e5, and a jump in the gradient
-#'   across `x = m` (dev/reviews/2026-09-29-fams2.md, B2).
+#'   across `x = m`.
 #' - `RTMB::pbeta()` within 6 `sd` of `m` once `a b / (a + b)` passes 150,
 #'   the region where the fraction is short. There the probability is
 #'   moderate, so `log()` of it neither underflows nor loses digits,
-#'   and its third derivatives were finite at all of 20000 random points
-#'   (dev/fams2-p1-pthird.R). They are all `NaN` at the mean itself,
+#'   and its third derivatives were finite at all of 20000 random points.
+#'   They are all `NaN` at the mean itself,
 #'   which `log_pbeta_ad()` steps around. Where it carries no weight it
 #'   is read at shapes raised to 150 and `x` held within 6.5 `sd` of that
 #'   mean, a point of the same region, for the same reason.
@@ -3915,25 +3913,23 @@ xbeta_kappa_se <- function(fit, lp) {
 #' The blends are quintic smoothsteps, in `|x - m| / sd` between 5 and 6
 #' and in `log(a b / (a + b))` between `log(150)` and `log(450)`, where
 #' both methods hold. Measured against `stats::pbeta(log.p = TRUE)`,
-#' relative and floored at one (the reviewer found it within 1e-13 of
-#' Rmpfr at the worst points): on the reviewer's grid of 4867 points,
+#' relative and floored at one (it is within 1e-13 of Rmpfr at the
+#' worst points): on a grid of 4867 points,
 #' shapes 1e-3 to 1e7 in half decades with `x` at `m`, near it and at
-#' every blend edge (dev/fams2-rev2-ibeta.R, output
-#' dev/fams2-p2-rev2-ibeta.txt), the worst is 3.1e-14 while both shapes
+#' every blend edge,
+#' the worst is 3.1e-14 while both shapes
 #' are below 1e4, and by the larger shape 4.9e-14 to 1e5, 1.7e-13 to 1e6
 #' and 3.0e-13 to 1e7. Against Rmpfr the bound at 1e7 is 7.2e-13, at
 #' (1e7, 1e7) just below the tie of `log_pbeta_ad()`, where
-#' `stats::pbeta()` itself is 2.9e-13 out (the final check's
-#' dev/fams2-rev3-clamp.txt). At 3167 random points (dev/fams2-p1-sweep.R,
-#' output dev/fams2-p2-sweep-pkg.txt) the worst is 5.5e-13 and 3.3e-13
+#' `stats::pbeta()` itself is 2.9e-13 out (the final check). At 3167
+#' random points the worst is 5.5e-13 and 3.3e-13
 #' at `x == m` exactly; the gradient is within 6.7e-14 of
 #' `RTMB::pbeta()`'s exact one where the two are compared. First to
 #' third derivatives are finite at every point of both. The value moves
-#' across each blend edge as its gradient predicts, to 1.6e-13
-#' (dev/fams2-p1-joins.R, output dev/fams2-p2-joins.txt). A gradient
-#' sweep costs 14.5 us a row, 1.04 times round 1's fraction and 9.1 times
-#' `log(RTMB::pbeta())` (dev/fams2-rev2-mean.R, section 4, output
-#' dev/fams2-p2-rev2-mean.txt).
+#' across each blend edge as its gradient predicts, to 1.6e-13.
+#' A gradient
+#' sweep costs 14.5 us a row, 1.04 times the plain fraction's and 9.1 times
+#' `log(RTMB::pbeta())`.
 #'
 #' @noRd
 log_ibeta_half <- function(x, a, b, N = 50L) {
@@ -3944,8 +3940,8 @@ log_ibeta_half <- function(x, a, b, N = 50L) {
   # m + 3 sd / 2]. The band sits above m because there the fraction still
   # holds (it reads 1e-11 at worst at m + 1.5 sd) and below m + sd / 2 the
   # complement does not: it lost 2.7e-4 of the log value at m - 2 sd with
-  # a = 0.3, b = 7, and 1.9e-10 at m - sd with a = 60, b = 8e5
-  # (dev/fams2-p1-sides.R). The complement's prefactor takes log(1 - y)
+  # a = 0.3, b = 7, and 1.9e-10 at m - sd with a = 60, b = 8e5.
+  # The complement's prefactor takes log(1 - y)
   # and log(y) of y = 1 - xc from xc itself, which the rounded 1 - xc
   # cost 1e-11 of at a = 0.3, b = 8e5, and its odd terms take xc too
   # (log_ibeta_cf()).
@@ -3982,7 +3978,7 @@ log_ibeta_half <- function(x, a, b, N = 50L) {
 #'
 #' `RTMB::pbeta()`'s gradient, Hessian and third derivatives are all
 #' `NaN` at `x == a / (a + b)` to within an ulp, and finite from a
-#' relative distance of 1e-15 (dev/fams2-p2-tie.R; the re-check's n1).
+#' relative distance of 1e-15 (the re-check's n1).
 #' Below the mean this uses `I_x(a, b) = I_x(a + 1, b) +
 #' x^a (1 - x)^b / (a B(a, b))`, whose `pbeta()` has ITS tie at
 #' `(a + 1) / (a + b + 1)`, above the mean by `b / ((a + b) (a + b + 1))`.
@@ -3996,8 +3992,8 @@ log_ibeta_half <- function(x, a, b, N = 50L) {
 #' and multiplies the rounding difference of the two forms. The third
 #' derivatives there are off by up to 0.12 relative at (1e6, 3e6) and
 #' 7.7e-5 at (3e4, 7e4), the second by up to 1.3e-6, where plain
-#' `log(RTMB::pbeta())` is good to 3e-9 (the final check's
-#' dev/fams2-rev3-near.txt). The blend cannot leave the gap between the
+#' `log(RTMB::pbeta())` is good to 3e-9 (the final check). The blend cannot
+#' leave the gap between the
 #' two ties, so widening it within the gap gains at most a factor of 4.
 #' The band is about `1 / sqrt(a)` sd wide, few rows land in it, and
 #' values and first derivatives are unaffected.
@@ -4050,12 +4046,12 @@ ad_max <- function(x, m) x + ad_pos(m - x)
 #' quotient `i` has gradient `1 / floor` and second derivative
 #' `-2 / floor^2`, 1e100 and -2e200 with the floor 1e-100, and the
 #' helper multiplies them by `m - (x - p)`, which is 0 there: its own
-#' gradient and Hessian at a tie are 0 (dev/smallsilent-tiehess.R).
+#' gradient and Hessian at a tie are 0.
 #' With a floor of 1e-300 the second derivative overflows, and
 #' `0 * Inf` made 3 entries of the GEV's tape Hessian `NaN` at
 #' `xi x = 1`. It costs twice the operations of `ad_min()`, which made a
 #' censored Gamma fit with a random intercept 1.5 times as slow when
-#' every caller used it (dev/smallsilent-findings.md, item 6062), so
+#' every caller used it, so
 #' only a caller whose `x` is unbounded beyond `m` reads it: the GEV's
 #' clamp of `xi x` to 1, which lost the clamp past `xi x = 1e16`, so that
 #' the log density at `xi = -0.9`, `x = -1e19` read `+1e19` where the
@@ -4097,8 +4093,7 @@ ad_smooth01 <- function(t) {
 #' lgamma(b))` with the difference from `lgamma_shift_diff()` based at
 #' the LARGER shape, so a small shape beside a large one does not cancel
 #' two large `lgamma()` values. `RTMB::lbeta()` did, and cost the
-#' gradient of `log_ibeta_half()` seven digits at `a = 0.01`, `b = 5e6`
-#' (dev/fams2-p1-sweep.R).
+#' gradient of `log_ibeta_half()` seven digits at `a = 0.01`, `b = 5e6`.
 #'
 #' The two orderings are blended over `|b - a| < 0.1 (a + b)`, where both
 #' are as good, rather than switched through `min()` and `max()`: RTMB's
@@ -4200,7 +4195,7 @@ lgamma_binet_any <- function(x) {
 #' ((a + 2k) (a + 2k + 1))`, whose large terms are gone. It matters for
 #' the complement at `1 - xc` with a large first shape and a small
 #' `xc`: 1.1e-11 of the log value at `a = 1`, `b = 1e7` one `sd` above
-#' the mean, formed from `x` (dev/fams2-p2-rev2-ibeta.txt).
+#' the mean, formed from `x`.
 #'
 #' @noRd
 log_ibeta_cf <- function(x, a, b, N, lpre, xc = NULL) {
@@ -4239,7 +4234,7 @@ log_ibeta_cf <- function(x, a, b, N, lpre, xc = NULL) {
 #' Written as `a log x + b log(1 - x) - log B(a, b)` its three terms are
 #' each about `a + b` in size and cancel down to a few units near the
 #' mean, so at shapes of 1e7 the rounding left 6.5e-10 of the log
-#' incomplete beta (dev/reviews/2026-09-29-fams2.md, re-check n2). Once
+#' incomplete beta (the re-check's n2). Once
 #' both shapes pass 12, where `lgamma_binet()` is exact, it is formed
 #' around the mean `mu = a / (a + b)` instead:
 #' `a log(x / mu) + b log((1 - x) / (1 - mu)) + C(a, b)`, with
@@ -4715,36 +4710,35 @@ skew_normal_lpdf <- function(y, mu, sigma, alpha) {
 #'
 #' RTMB's derivative of `pnorm(log.p = TRUE)` degrades below about -1e3
 #' and is wrong far out: 1.0 in place of 1e9 at -1e9, NaN near -4.46e9
-#' (dev/upstream-bugs.md, RTMB-3). A quadrature rule's far nodes put a
+#' (an upstream RTMB issue). A quadrature rule's far nodes put a
 #' run-off skew normal's `alpha * z` there at a weight of 0, and 0 times
 #' NaN made the whole gradient NaN, so the stationary escape's restarts
-#' raised (dev/quadesc-findings.md, section 10). So below `-cap` the log
+#' raised. So below `-cap` the log
 #' is read at `-cap` and continues with the tail's leading terms in
 #' `m = min(w, -cap)`, `(cap^2 - m^2) / 2 - log((m + 1 / m) / (-cap - 1 /
 #' cap))`: the one log is `log(-m) + 1 / m^2` to `1 / (2 m^4)`, which
 #' leaves `2 / w^4` of the value (2e-12 at -1000; the `1 / w^2` term alone
 #' is 1e-6 per row there). Above `cap` the log is -0 to the last bit, so
 #' it is read at `w` less its excess `h` over `cap`, plus `log1p(h)`:
-#' `w - h` cancels from about 4.5e18 on and gave log(0.5) at 1e200 (review
-#' of lane quadanchor, finding 3), and `log1p(h)` is 43 or more there, 0
+#' `w - h` cancels from about 4.5e18 on and gave log(0.5) at 1e200,
+#' and `log1p(h)` is 43 or more there, 0
 #' with a finite derivative at `h = 0`. The value is -Inf below about
 #' -1e154, where `m^2` overflows. A non-finite `w` is NaN;
 #' skew_normal_lpdf() reads an infinite response itself.
 #'
 #' At or above `-cap` and at or below `cap` the value, the first and the
-#' second derivative are those of `pnorm(log.p = TRUE)` to the last bit
-#' (dev/quadanchor-pnorm.R). That needs each shift, `w + cap` and
+#' second derivative are those of `pnorm(log.p = TRUE)` to the last bit.
+#' That needs each shift, `w + cap` and
 #' `w - cap`, to be ONE node of the tape: written twice, the two halves
 #' of its adjoint reach `w` around the density's own, and 44 percent of
-#' the derivatives moved by an ulp (dev/quadanchor-pnorm2.R). Every term
+#' the derivatives moved by an ulp. Every term
 #' added outside is exactly 0 where `d` and `h` are, and they are 0
 #' inside with a zero derivative; `m + 1 / m` rounds there as the
 #' constant does, so the log is of exactly 1.
 #'
 #' Each node is paid at every node of a quadrature rule for every row: an
 #' earlier form of 41 tape nodes made a skew-normal quadrature fit with no
-#' run-off 2.0 s against RTMB's pnorm's 0.8 s; this one is 32
-#' (dev/quadanchor-dens.R; short check 2 of lane quadanchor, finding 2).
+#' run-off 2.0 s against RTMB's pnorm's 0.8 s; this one is 32.
 #'
 #' @noRd
 pnorm_log_tape <- function(w, cap = 1000) {
@@ -4790,7 +4784,7 @@ fam_skew_normal <- function(link = "identity", link_sigma = "log",
       mu = function(y, aterms) mean(y),
       # sigma here is the CONDITIONAL standard deviation, so the
       # marginal sd(y) overstates it by whatever the mu predictor
-      # explains: 2.0x on the design in dev/skewinit-findings.md. With
+      # explains: 2.0x on the measured design. With
       # no mu covariate `resid` IS the response, so this is bitwise the
       # number sd(y) gave before.
       sigma = function(y, aterms, resid) stats::sd(resid),
@@ -4798,7 +4792,7 @@ fam_skew_normal <- function(link = "identity", link_sigma = "log",
       # mu predictor taken out. alpha describes the RESIDUAL skew, and
       # a covariate can give the raw response the opposite sign: the
       # start then lands on the wrong side of alpha = 0 and the
-      # optimizer stops there. Measured in dev/skewinit-findings.md.
+      # optimizer stops there, as measured.
       alpha = function(y, aterms, resid) {
         s <- stats::sd(resid)
         m3 <- if (is.finite(s) && s > 0) {
@@ -5130,7 +5124,7 @@ cs_target_family <- function(fam, dpar) {
 #' real: a `cs()` pair that crosses, two thresholds that round to one
 #' double at |eta| = 1e16, and a cloglog log probability of 1 - F that
 #' is not a double (cumulative("cloglog") at y = 1 and eta = -1000
-#' read NaN where its log probability is 0; dev/ordinal-r87-probe.R).
+#' read NaN where its log probability is 0).
 #'
 #' @noRd
 ord_cumulative_logpmf <- function(y, eta, tau, lk, disc = 1, cs = NULL,
@@ -5204,8 +5198,8 @@ ord_cum_pieces <- function(lk) {
 #' trip holds eight digits to |eta| = 3.2e9 for one probability; an
 #' ordinal category, a difference of two, is lost from 1e8. cloglog's
 #' upper clamp makes a certain category's derivative 0 rather than
-#' NaN, and probit's reads the tail's log term past 1000
-#' (dev/ordinal-r87-fx-prof2.R has the cost per row). cauchit's
+#' NaN, and probit's reads the tail's log term past 1000 (the cost per
+#' row was measured). cauchit's
 #' cumulative categories and sequential hazards do not go through the
 #' log odds at all (`ord_cum_pieces()`, `ord_log_cdf_pair()`).
 #'
@@ -5221,8 +5215,8 @@ ord_q <- function(lk) lk[["ord_logit_eta"]] %||% lk[["logit_eta"]]
 #' term that is not finite then poisons the rows that do not take it:
 #' a `cs()` pair that crosses gave `log` of a negative number, NaN, and
 #' `0 * NaN` is NaN, so every row and every residual was lost (300 of
-#' 300 rows of a fit with two crossed rows; the review's
-#' dev/reviews/ordinal-rv-osa.R). Each category's term is therefore the
+#' 300 rows of a fit with two crossed rows). Each category's term is therefore
+#' the
 #' signed probability on a scale shifted to the observed category:
 #'
 #' `P_k = s_k exp(L_k)`, with `L_k` the log of `|P_k|` and `s_k` its
@@ -5325,14 +5319,14 @@ ord_osa_combine <- function(L, s, sel, K, keep) {
 #' carries, and a crossed row's other categories then read
 #' probabilities summing past one. Measured, that raised the
 #' log-likelihood of `mixture(cumulative(), sratio())` with `cs(z)` by
-#' up to 115 units on degenerate components (dev/optima-findings.md).
+#' up to 115 units on degenerate components.
 #' What a mixture needs instead is the TOUCH made undefined as well: at
 #' thresholds that are the same double the component's log-probability
 #' is `-Inf`, the mixture's value stays finite through the other
 #' component, and its gradient is NaN. nlminb's line search, backing
 #' off the undefined crossed side, converges onto that boundary and
 #' then asks for the gradient there ("NA/NaN gradient evaluation", 1 of
-#' 20 data sets of dev/optima-csmix.R once `nlminb_best_par()` was in).
+#' 20 data sets once `nlminb_best_par()` was in).
 #' `ord_touch_nan()` makes the touch NaN, which the optimizer
 #' maps to `+Inf` like the crossing.
 #'
@@ -5356,14 +5350,14 @@ ord_cum_cat_lp <- function(k, rows, eta, tau, cs, pc, disc, K1, gap_floor) {
 #' its threshold increment then runs to 0 until the two thresholds are
 #' the same double: `log(0)` with an infinite derivative, which reaches
 #' the mixture's gradient as NaN through a component weight of 0 and
-#' stops the optimizer ("NA/NaN gradient evaluation"; measured on
-#' dev/ordmix-dbg4.R, seed 20261011, with the thresholds 25.76 and
+#' stops the optimizer ("NA/NaN gradient evaluation"; measured at
+#' seed 20261011, with the thresholds 25.76 and
 #' 25.76 + exp(-32.85)). It binds only where the two thresholds are the
 #' same double: on 100000 random pairs (gaps 1e-12 to 50) its value is
 #' the unfloored value bit for bit. Its gradient is not: the rewritten
 #' expression tapes other operations, and 8675 of the 200000 partial
 #' derivatives differ (median 5.6e-16 relative, up to 4e-3 where `b`
-#' is near -40, dev/ordmix-p1-m4.R). The floor is off outside a
+#' is near -40). The floor is off outside a
 #' mixture so that a plain fit keeps its gradient, and so its
 #' optimizer path, bit for bit.
 #'
@@ -5391,8 +5385,8 @@ ord_log_interior <- function(a, b, gap_floor = FALSE) {
 #' the Hessian (the exact one without random effects) and the Laplace
 #' gradient, which takes third derivatives, were NaN wherever two
 #' thresholds of a component were the same double: 7 of 320 fits with
-#' random effects stopped with "NA/NaN gradient evaluation"
-#' (dev/ordmix-r86-nan.R, -nan3.R). At 1e-60 the fourth is 6e240. The
+#' random effects stopped with "NA/NaN gradient evaluation".
+#' At 1e-60 the fourth is 6e240. The
 #' floor holds the gap's factor of the category's probability, so it
 #' binds only at a tie, as before.
 #'
@@ -5409,7 +5403,7 @@ ord_gap_lo <- 1e-60
 #' Spelled as a difference of two logs of the same value because the
 #' tape folds `0 * x` and `x - x` to a constant and loses the NaN, and
 #' with `abs()` in the second log so that plain numeric evaluation
-#' warns about nothing (dev/optima-guard-check.R).
+#' warns about nothing.
 #'
 #' @noRd
 ord_touch_nan <- function(g) {
@@ -5562,7 +5556,7 @@ hurdle_cum_draw <- function(P, dpars, n) {
 #' zero row's value is then replaced rather than masked: the masked
 #' form `i0 * log(hu) + (1 - i0) * (log(1 - hu) + base)` was NaN on
 #' doubles wherever a zero row's category-1 term was not finite
-#' (0 * -Inf), as at eta = 1e16 (dev/ordinal-r87-probe.R).
+#' (0 * -Inf), as at eta = 1e16.
 #'
 #' @noRd
 hurdle_cum_combine <- function(y, g, base) {
@@ -5654,10 +5648,10 @@ hurdle_above_aterms <- function(aterms, y) {
 #' `disc * (tau - eta)` is unchanged when `disc` is divided by a
 #' constant and the thresholds and `mu`'s coefficients multiplied by it,
 #' so the likelihood cannot place an intercept in `disc`: a fit of
-#' `disc ~ 1 + z` finished silently with standard errors of 12 to 67
-#' (dev/fams2-rev-disc1.txt). brms accepts the same formula without a
+#' `disc ~ 1 + z` finished silently with standard errors of 12 to 67.
+#' brms accepts the same formula without a
 #' word and identifies it by its default `normal(0, 1)` prior on the
-#' intercept (dev/fams2-p1-brmsdisc.txt), which frmtmb fits too when
+#' intercept, which frmtmb fits too when
 #' that prior is set, so this warns rather than refuses, and is silent
 #' when a prior holds the intercept. A prior on the thresholds or on
 #' `mu`'s coefficients pins the scale through that prior, and then it
@@ -5722,7 +5716,7 @@ ord_fit_check <- function(fit, resp, k = NULL) {
   # a prior on the thresholds or on mu's coefficients pins the common
   # scale, and with it the intercept, if only through that prior: the
   # re-check's fit with a prior on class Intercept alone had standard
-  # errors of at most 1.71 (dev/fams2-rev2-guards.txt, section 4)
+  # errors of at most 1.71
   lpm <- fit$frame[["linpreds"]][[linpred_key(resp, paste0("mu", sfx))]]
   tau_nm <- extra_tpl_name(fit$frame, resp,
                            if (is.null(k)) "tau_raw" else mx$tau_names[k])
@@ -5793,8 +5787,8 @@ ord_eta_mat <- function(eta, tau, n, K1) {
 #'
 #' `lg` is the family's log-space pair (`ord_log_cdf_pair()`, read the
 #' family's way round): the plain `log(1 - F)` it replaced was `-Inf` at
-#' |eta| = 40 on the logit and 20 on the probit
-#' (dev/ordinal-r87-probe.R). Each term is a log hazard of stopping or
+#' |eta| = 40 on the logit and 20 on the probit.
+#' Each term is a log hazard of stopping or
 #' going on, finite for a finite log odds, so the 0 indicators of the
 #' other rows meet finite numbers.
 #'
@@ -5984,7 +5978,7 @@ acat_link <- function(link) {
 #' common factor in log form is a sum of `log(1 - F)`, which is `-Inf`
 #' once one of them is (cloglog's, -exp(eta), past eta = 709.8), and
 #' every category was then `-Inf + Inf` = NaN where the top category's
-#' log-probability is 0 (dev/ordinal-r87-probe.R).
+#' log-probability is 0.
 #'
 #' `xs` is the list of the `K - 1` columns `x_j`, `live` (optional) the
 #' list of data masks that switch a threshold position off for a row
@@ -6143,7 +6137,6 @@ ord_sim <- function(family, link, tmap) {
     # under cs(): without offsets the thresholds are ordered, and pnorm()
     # is not monotone to the last ulp near +-0.6745, so two thresholds a
     # few ulp apart there give -1e-16, which 0.67.0 drew through
-    # (dev/relrev-mono2.R)
     if (!is.null(dpars[[".cs"]])) {
       out[rowSums(!(P >= 0)) > 0] <- NA_integer_
     }
@@ -6184,7 +6177,7 @@ ord_log_cdf_pair <- function(lk) {
 #' the mask's `0 * -Inf` makes the row NaN on doubles: a log probability
 #' of continuing that is not a double (cloglog's, -exp(eta), past
 #' eta = 709.8) made sratio("cloglog") at y = 1 and eta = -1000 NaN
-#' where its log probability is 0 (dev/ordinal-r87-probe.R). Each row
+#' where its log probability is 0. Each row
 #' adds the same terms in the same order as the masked sum, so a finite
 #' value is the same to the bit.
 #'
@@ -6210,7 +6203,7 @@ ord_log_hazard_sum <- function(M, ind, K1, lstop, lgo) {
 #' thresholds as a plain `vector` (`brms:::has_ordered_thres()` is FALSE
 #' here). Holding them ordered put the estimate on the ordering boundary
 #' wherever the unconstrained optimum has crossing thresholds, away from
-#' brms's mode (dev/sratio-findings.md).
+#' brms's mode.
 #'
 #' @noRd
 fam_sratio <- function(link = "logit", link_disc = "log",
@@ -6449,8 +6442,8 @@ mixture_mu_bounded <- function(comp) {
 #' sum is a density only when every component is one with respect to the
 #' same measure. A real-support density and an integer-support mass
 #' function are not, so `mixture(lognormal, exgaussian, poisson())`
-#' returned a family whose likelihood added a probability to a density
-#' (dev/famlink-findings.md, item 5). A continuous hurdle and a
+#' returned a family whose likelihood added a probability to a density.
+#' A continuous hurdle and a
 #' zero-inflated beta each put an atom at zero beside a density, which is
 #' the same defect inside one component, and a categorical or
 #' multinomial response is not a number the other components could
@@ -6809,7 +6802,7 @@ mixture_check_order <- function(order, ordinal = FALSE) {
 #' brms predicts the mixing weights only when a formula is written for
 #' all of them but one, and the one left unwritten is the reference
 #' whose linear predictor is 0 (`stan_mixture()`'s `missing_id`,
-#' measured on brms 2.23.0 in dev/correct-log/brms-theta.txt). So
+#' measured on brms 2.23.0). So
 #' `theta2 ~ x` on two components makes component 1 the reference, and
 #' `theta1 ~ x` on three is refused. Without a written theta the family
 #' is returned unchanged, against its last component, where brms's
@@ -7148,8 +7141,8 @@ mixture_build <- function(comps, groups, ref, refcat_na = FALSE) {
 #' The checks `mixture()` applies to a set of ordinal components, before
 #' it builds the family from them.
 #'
-#' brms 2.23.0's rules, measured with `stancode()` and `standata()`
-#' (dev/ordmix-brms-code.R, dev/ordmix-brms-code2.R): every component is
+#' brms 2.23.0's rules, measured with `stancode()` and `standata()`:
+#' every component is
 #' ordinal; each keeps its own thresholds under `order = "none"`, the
 #' default, and all share one vector under `order = "mu"`, which brms
 #' refuses beside an equidistant structure; each keeps its own `disc`,
@@ -7510,7 +7503,7 @@ mixture_ord_spread <- function(cp, raw, k, K) {
 #'
 #' With shared thresholds and no intercept, equal coefficient starts
 #' make the components identical, a stationary point that the optimizer
-#' does not leave: measured on `dev/ordmix-explore1.R` (seed 20261005),
+#' does not leave: measured at seed 20261005,
 #' both slopes stopped at 0.2552104 with `theta1` at 0.5 and no usable
 #' standard error. Component `k` therefore starts each coefficient at
 #' `-F^-1(k / (K + 1))` divided by its column's standard deviation and
@@ -7593,8 +7586,8 @@ mixture_ord_fit_check <- function(fit, resp) {
 #' - Hurdle components whose `hu<k>` and mixing weights are all single
 #'   numbers: the data see `P(Y = 0) = sum_k theta_k hu_k` and the
 #'   weight `theta_k (1 - hu_k)` of each component's ordinal part, `K`
-#'   numbers for `2K - 1` parameters. Measured on dev/ordmix-smoke.R
-#'   (seed 20261005): `hu1` and `hu2` came back with standard errors of
+#'   numbers for `2K - 1` parameters. Measured at seed 20261005:
+#'   `hu1` and `hu2` came back with standard errors of
 #'   18.2 and 10.4 on the logit scale, and no warning.
 #' - `order = "mu"` with no predictor in any `mu<k>`, and components of
 #'   one family, link and structure with the same held `disc`: they
@@ -7627,10 +7620,9 @@ mixture_ord_ident_check <- function(fit, resp, fam, mx) {
   # A prior places a flat direction only where it holds a parameter
   # that direction moves, and one prior places one direction: the
   # warnings count the parameters no prior holds against what the data
-  # identify. Round 1 silenced both on any prior at all, so a prior on
+  # identify. Silencing both on any prior at all let a prior on
   # one component's thresholds hid a hurdle mixture whose hu and theta
   # standard errors were 59.5 to 296 or NaN, 10 of 10 fits
-  # (dev/ordmix-rev2-b1.R)
   held <- mixture_ord_prior_held(fit)
   no_mu <- all(vapply(mus, function(d) one_number(lp_of(d), FALSE), NA))
   others <- setdiff(names(fit$spec$responses[[resp]]$dpars), mus)
@@ -7639,8 +7631,8 @@ mixture_ord_ident_check <- function(fit, resp, fam, mx) {
     # one category distribution, whose free proportions are all the
     # data identify: one per threshold, and one for a hurdle's zero.
     # The zero is one number for every group, not one per group: hu
-    # and theta are shared, so P(Y = 0) is too (the review: 7 counted,
-    # Hessian rank 6, with two groups)
+    # and theta are shared, so P(Y = 0) is too (7 counted against a
+    # Hessian rank of 6, with two groups)
     nth <- fam[["thres"]][["nthres"]] %||% (ordinal_ncat(fit, resp) - 1L)
     n_id <- sum(nth) + isTRUE(fam[["extra_cat"]])
     np <- length(fit$opt$par)
@@ -7685,7 +7677,7 @@ mixture_ord_ident_check <- function(fit, resp, fam, mx) {
   # distribution only when they ARE one: the same family, link and
   # structure, and the same held disc. Two families, or two links, at
   # one threshold vector are two distributions, and theta is in the
-  # likelihood (the review: SEs finite in 16 of 20 fits each)
+  # likelihood (SEs finite in 16 of 20 fits each)
   discs <- lapply(paste0("disc", seq_len(K)), function(d) {
     lp_of(d)[["constant"]]
   })
@@ -7737,10 +7729,10 @@ mixture_ord_n_held <- function(fit, held) {
 #' degenerate boundary, which maximum likelihood often reaches for
 #' these mixtures: with nothing like brms's priors to hold it, a
 #' component can turn into a step function of its predictors, and the
-#' likelihood is often highest there. On the review's data-generating
+#' likelihood is often highest there. On one two-class data-generating
 #' process 22 of 160 default fits were degenerate, and in 16 of the 22
 #' the degenerate point had the higher likelihood than the best of 6
-#' other starts (dev/ordmix-rev-degen.R).
+#' other starts.
 #'
 #' A component is flagged in five cases (`mixture_ord_degeneracy()`):
 #'
@@ -7751,7 +7743,7 @@ mixture_ord_n_held <- function(fit, held) {
 #'   whose slopes and thresholds have run off loses nothing by running
 #'   further; a sound one loses. This does not depend on the link or
 #'   on how strong the predictors are, and a fixed latent distance did:
-#'   the round-1 cut of 50 fired on 20 of 20 sound fits with slopes of
+#'   an earlier cut of 50 fired on 20 of 20 sound fits with slopes of
 #'   15 and -8, and missed cauchit step functions, whose tails reach 0
 #'   or 1 only far out (F(50) = 0.9936).
 #' - A threshold has run off: no row's latent position lies within 50
@@ -7766,24 +7758,23 @@ mixture_ord_n_held <- function(fit, held) {
 #' - A threshold the data place has a standard error above
 #'   `mixture_ord_se_cut` on the latent scale (`mixture_ord_thres_se()`):
 #'   the likelihood is flat along it, short of `near > 50`. cum_sratio
-#'   seed 16 of dev/ordstart-starts.R put one at -39.8, near 33, standard
+#'   seed 16 put one at -39.8, near 33, standard
 #'   error 1.75e7, and passed without a word through 0.82.0.
 #' - A `cs()` effect has closed a row's own category: the two thresholds
 #'   that bound it on that row are less than 1e-8 apart on the link
 #'   scale (`closed`). Past that point they cross and the category's
 #'   probability would be negative, so the likelihood stops at a wall
 #'   (`ord_touch_nan()`), and nlminb ends there at "false convergence".
-#'   On the 20 data sets of dev/optima-csmix-wall.R
+#'   On 20 data sets
 #'   (`mixture(cumulative(), sratio())` with `cs(z)`), the 18 fits that
 #'   stop at code 1 have a closed category, 1.4e-15 to 2.3e-13 wide, and
-#'   the 2 that converge have none narrower than 0.509
-#'   (dev/famend-repro.R, case csmix).
+#'   the 2 that converge have none narrower than 0.509.
 #'
-#' Measured (dev/ordmix-p2-crit.R, dev/ordmix-p2-log-crit-sum.txt), the
-#' review's label (an `|estimate| > 30` or a non-finite standard error)
-#' as the truth: on the review's 160 fits, 20 of 22 degenerate fits
+#' Measured with the
+#' label `|estimate| > 30` or a non-finite standard error
+#' as the truth: on those 160 fits, 20 of 22 degenerate fits
 #' warn and 0 of 138 others; on 140 fits of seven identified designs, 3
-#' of 8 and 0 of 132; on 237 fits of the review's margin designs (four
+#' of 8 and 0 of 132; on 237 fits of margin designs (four
 #' links, slopes scaled 1 to 10 times, n up to 5000; three probit fits
 #' stopped at a NaN gradient), 0 of 167 sound fits and 0 of
 #' 43 poorly estimated ones warn, and 7 of 8 degenerate ones do. Among
@@ -7791,31 +7782,30 @@ mixture_ord_n_held <- function(fit, held) {
 #' largest `near` 20.5. The misses are components that stopped using
 #' an interior category without running off (`near` 9.4 to 33.8).
 #' Probit fits whose standard errors are NaN at a latent distance of
-#' about 38 are the probit's own underflow (dev/test-backlog.md), not a
+#' about 38 are the probit's own underflow, not a
 #' degenerate component, and do not warn.
 #'
 #' A fit whose standard-error check waits (`se_check_at_fit()`) has no
 #' covariance at the fit, so the threshold test cannot run there. The
 #' check then runs again at the first standard-error use
 #' (`fit_end_defer()`), on the components it passed, with `only`
-#' naming them. Before that, 1 of 4 such fits of dev/ordstarts-run.R
+#' naming them. Before that, 1 of 4 such fits
 #' stayed silent at a threshold standard error of 4490, and `summary()`
-#' said nothing (cum_sratio, `(1 | g)`, n = 300, seed 38;
-#' dev/ordmix-r86-defer.R).
+#' said nothing (cum_sratio, `(1 | g)`, n = 300, seed 38).
 #'
 #' @noRd
 mixture_ord_degenerate_check <- function(fit, resp, only = NULL) {
   dg <- mixture_ord_degeneracy(fit, resp)
   step <- (dg$sharpen > -0.1) %in% TRUE
   runoff <- (dg$near > 50) %in% TRUE
-  # a threshold on a flat direction short of the near > 50 cut (backlog
-  # 5207: -39.8 at near 33, standard error 1.75e7, no warning). Under
+  # a threshold on a flat direction short of the near > 50 cut
+  # (-39.8 at near 33, standard error 1.75e7, no warning). Under
   # check_se = "stop" the check builds the covariance next anyway
   se <- mixture_ord_thres_se(fit, resp,
                              force = identical(fit$control$check_se, "stop"))
   unplaced <- !runoff & (se > mixture_ord_se_cut) %in% TRUE
   # a threshold the standard-error check lost: its covariance entries are
-  # not a standard error, so no number is quoted (review F3)
+  # not a standard error, so no number is quoted
   nose <- attr(se, "lost") %in% TRUE
   shut <- (dg$closed < 1e-8) %in% TRUE
   bad <- step | runoff | unplaced | dg$collapsed %in% TRUE | shut
@@ -7864,11 +7854,11 @@ mixture_ord_degenerate_check <- function(fit, resp, only = NULL) {
   }, "")
   ms <- fit$opt[["mixture_starts"]]
   n_starts <- if (is.null(ms)) 0 else ms[["starts"]]
-  # no fit runs jittered starts by default (backlog 6136: they cost 5 to
+  # no fit runs jittered starts by default (they cost 5 to
   # 18 times the fit), so the call to make is named, but only where it
   # would run them: mixture_starts() keeps a default flat by its
   # thresholds' travel, and an unconverged one that is not a step
-  # function, and runs none there (review of 2026-11-18, item 1)
+  # function, and runs none there
   step_any <- any(!((dg$sharpen <= -0.1) %in% TRUE))
   travel <- any(runoff | dg$collapsed %in% TRUE)
   would_run <- step_any ||
@@ -7894,9 +7884,9 @@ mixture_ord_degenerate_check <- function(fit, resp, only = NULL) {
               "components", call. = FALSE,
               # a threshold this check names by its standard error leaves
               # the standard-error check's own list of lost parameters
-              # standing, which can name more (review F3); so does a
+              # standing, which can name more; so does a
               # component it passes whose threshold that check lost,
-              # which no warning named (backlog 5611)
+              # which no warning named
               class = if (any(unplaced) || any(nose & !bad)) {
                 "frmtmb_ord_unplaced"
               })
@@ -7913,7 +7903,7 @@ mixture_ord_degenerate_check <- function(fit, resp, only = NULL) {
 #' `check_se = "ignore"`, a Hessian that could not be built, or a block
 #' the optimizer does not hold whole. Building the covariance for the
 #' waiting fits was measured and not taken: on the n = 1000, 50-group
-#' design it costs 1.31 and 1.36 times the fit (dev/silent2-recost.R).
+#' design it costs 1.31 and 1.36 times the fit.
 #' Attribute `lost`:
 #' per component, whether the check lost the standard error of one of
 #' its raw threshold parameters, whose covariance entries are then no
@@ -7922,7 +7912,7 @@ mixture_ord_degenerate_check <- function(fit, resp, only = NULL) {
 #' `lost_inf = TRUE`, as `mixture_ord_start_class()` asks: a threshold
 #' the data place that moves with such a parameter reads `Inf`. Read as
 #' a number, the entry of a lost threshold was 1.8 on one fit
-#' (cum_sratio n = 300 seed 24 of dev/ordstarts-run.R), below the cut,
+#' (cum_sratio n = 300 seed 24), below the cut,
 #' and the jittered starts took that flat point for a proper one. The
 #' fit-end degenerate check keeps the entry (`lost_inf = FALSE`) and
 #' says "no standard error" only above the cut: the check's list of
@@ -8030,9 +8020,9 @@ mixture_ord_lost_unit <- function(fit, wm) {
 }
 
 #' The standard error, on the latent scale, above which a threshold
-#' counts as one the data do not place. On the controls of
-#' dev/silent2-findings.md (the 40 fits of dev/ordstart-starts.R and the
-#' review's 145), 163 fits passed the check of 0.82.0. Their largest
+#' counts as one the data do not place. On the controls (40 fits of
+#' the start study and 145 more), 163 fits passed the check of 0.82.0.
+#' Their largest
 #' threshold standard errors (fixef()) split into two groups with nothing
 #' between: 143 at most 27.2, and 20 at 640 or more.
 #'
@@ -8047,8 +8037,7 @@ mixture_ord_se_cut <- 100
 #' number), along which the likelihood is flat. A component whose
 #' sharpening could not be measured (the doubled likelihood not finite)
 #' counts as a step function: on three cumulative components every such
-#' point had coefficients of 740 to 9.5e4 and was not a measured maximum
-#' (dev/reviews/2026-11-11-ordstart.md, finding 3).
+#' point had coefficients of 740 to 9.5e4 and was not a measured maximum.
 #'
 #' A component the sharpening and the distances pass is flat too when a
 #' threshold the data place has a standard error above
@@ -8056,13 +8045,12 @@ mixture_ord_se_cut <- 100
 #' the covariance built at this point whether or not the fit-end check
 #' would wait. Without that test the class called proper what the
 #' degenerate check then warned about: today's 10 starts without random
-#' effects moved 3 of 120 proper fits to such a point (review of
-#' 2026-11-17, dev/reviews/ordstarts-review-nore.R), and with
+#' effects moved 3 of 120 proper fits to such a point, and with
 #' `(1 | g)` 3 of 34 upward moves did, and 7 more ended at a lost
-#' threshold (dev/ordstarts-findings.md). The covariance is built only
+#' threshold. The covariance is built only
 #' for a point the cheaper tests pass, and the lost list is read per unit
 #' of mean case weight (`unit_lost`): weights 1/500 lost a threshold on a
-#' sound fit, which kept the starts off (review of 2026-11-18, item 2).
+#' sound fit, which kept the starts off.
 #' Such a component is returned apart, as `unplaced`: unlike `boundary`,
 #' a flag the optimizer's travel decides, it does not keep the default
 #' (`mixture_starts_pick()`).
@@ -8117,7 +8105,7 @@ mixture_ord_degeneracy <- function(fit, resp) {
   # per unit of mean weight: the sharpening cut is an absolute change in
   # log-likelihood, and constant weights rescale it without moving the
   # fit (weights 1/n warned on 20 of 20 fits, 11 of them sound; weights
-  # 0.1 on none; dev/ordmix-rev3-b3.R)
+  # 0.1 on none)
   wts <- wts / mean(wts)
   # the weighted mixture log-likelihood at dpars `d`, as the objective
   # sums it
@@ -8161,8 +8149,8 @@ mixture_ord_degeneracy <- function(fit, resp) {
       keep <- !jg %in% unident
       tg <- tau[jg]
       # the same double up to rounding: a twin of the same likelihood
-      # 1e-15 apart passed where the tied point warned (backlog 5167,
-      # cum_cum seed 5 of dev/ordstart-starts.R)
+      # 1e-15 apart passed where the tied point warned (cum_cum,
+      # seed 5)
       if (ob$ordered && length(tg) > 1L &&
             any(diff(tg) <= 8 * .Machine$double.eps *
                   pmax(1, abs(tg[-1L])) &
@@ -8205,7 +8193,7 @@ mixture_ord_degeneracy <- function(fit, resp) {
     # can be a step function while the rest are placed: sratio's third
     # step on the gated brms test's y ~ cs(x), slope -2607 with a
     # standard error of 4e5, where doubling the whole component costs
-    # 2.2 (dev/ordmix-p2-log-csfires.txt). Each threshold's distances
+    # 2.2. Each threshold's distances
     # are doubled alone through the cs slot, tau_j - cs'_ij - eta_i =
     # 2 (tau_j - cs_ij - eta_i).
     if (!is.null(cs) && lay$G == 1L) {
@@ -8224,7 +8212,7 @@ mixture_ord_degeneracy <- function(fit, resp) {
     # no longer uses
     codes <- ord_code0(fam) + seq_len(ordinal_ncat(fit, resp)) - 1L
     # a component at the boundary can give NaN on every row for a
-    # category (dev/ordmix-cum3two.R), and max() of nothing warns, which
+    # category, and max() of nothing warns, which
     # a fit-end check must not
     cover <- vapply(codes, function(cd) {
       v <- exp(fam[["mix"]][["comp_lpdf"]](rep.int(cd, n), dp, av, k, ex))
@@ -9070,8 +9058,8 @@ fam_multinomial_impl <- function(cats, refcat = NULL, link = "logit",
     nvec <- rowSums(y)
     # brms's lgamma(phi) - lgamma(T + phi) and lgamma(y + alpha) -
     # lgamma(alpha), each formed by lgamma_shift_diff(): the plain
-    # differences lose the density as phi grows (2.5e-7 at phi = 1e8,
-    # dev/nb2dm-findings.md), and phi grows without bound on data with
+    # differences lose the density as phi grows (2.5e-7 at phi = 1e8),
+    # and phi grows without bound on data with
     # no overdispersion, where that loss is all the optimizer would see
     ll <- lgamma(nvec + 1) - rowSums(lgamma(y + 1)) -
       lgamma_shift_diff(phi, nvec)
@@ -9087,7 +9075,7 @@ fam_multinomial_impl <- function(cats, refcat = NULL, link = "logit",
       # less log1p(y / a), and log1p(y / a) = log(y + a) - log(a) from
       # log(a): once a underflows to 0, from a predictor gap of about
       # 745, the shift from a itself is -Inf where the density is an
-      # ordinary number (-2136 at a gap of 1420; dev/ordinal-r87-softmax.R).
+      # ordinary number (-2136 at a gap of 1420).
       # A count of 0 adds 0.
       ly <- log(y[, k]) + 0 * la
       ll <- ll + lgamma_shift_diff(1 + a, y[, k]) -
@@ -9152,7 +9140,7 @@ fam_multinomial_impl <- function(cats, refcat = NULL, link = "logit",
       } else {
         # the row maximum out before exp(): the plain sum overflowed at a
         # predictor of 710 and every draw stopped in rmultinom() on NaN
-        # probabilities (dev/ordinal-r87-softmax.R)
+        # probabilities
         P <- probs(dpars, n)
       }
       size <- rep(size, length.out = n)

@@ -188,7 +188,8 @@ test_that("weights() and a random effect both work", {
 })
 
 test_that("cens() and trunc() fit, and are refused under variability", {
-  # Until item 3.4 this block asserted the plain family's refusal. The
+  # Until censoring was supported this block asserted the plain
+  # family's refusal. The
   # family now declares its distribution function, and what is still
   # refused is the averaged one; test-wiener-cdf.R measures the rest.
   skip_if_not_installed("RWiener")

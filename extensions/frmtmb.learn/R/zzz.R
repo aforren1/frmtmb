@@ -28,7 +28,7 @@ ln_aterms <- c(reward = 2L, payoff = 4L, stage2 = 2L)
 #' this checks first. What it cannot check is the arity of a term that
 #' is already there: `frm_compat_features()` carries a term's name, key
 #' and kind, and no exported accessor returns its arity (recorded as a
-#' seam in dev/learn-findings.md). That case is caught one step later
+#' seam). That case is caught one step later
 #' instead, and loudly: a family declares `required_aterms` by their
 #' indexed names, so a `reward` registered at arity 1 makes `frm()`
 #' refuse the fit for a missing `reward2` rather than fit something
@@ -122,8 +122,7 @@ ln_common_rules <- function(r, nm, nominal = TRUE) {
            "than 0.01 and the subject-level standard deviation moves up ",
            "by 0.02 to 0.05 log units where the Laplace fit had not ",
            "collapsed it; on 20 trials the one dataset that kept it ",
-           "moves up by 0.24. dev/learn2-findings.md carries the history ",
-           "of these numbers, and vignette('learning') the summary."))
+           "moves up by 0.24. vignette('learning') has the summary."))
   r(nm, "quadrature", "refused",
     paste0("Refused by the protocol's conservative default, and a real ",
            "refusal rather than a missing slot. Gauss-Kronrod ",
@@ -195,8 +194,8 @@ ln_common_rules <- function(r, nm, nominal = TRUE) {
              "frmtmb.eam, and what that package exports to this one is ",
              "the DENSITY, so declaring fitted_mean here would mean ",
              "re-deriving the mean rather than importing it. That is a ",
-             "second seam and it is recorded as one in ",
-             "dev/learn2-findings.md rather than guessed at. WHAT IS ",
+             "second seam and it is recorded as one ",
+             "rather than guessed at. WHAT IS ",
              "AVAILABLE MEANWHILE: frm_value_trace(), whose `dens` ",
              "column is the per-trial joint density of the boundary and ",
              "the time, and whose `drift_t` column is the drift rate ",
@@ -215,7 +214,7 @@ ln_common_rules <- function(r, nm, nominal = TRUE) {
            "and 'pearson' refuse first, on the missing mean; see the ",
            "fitted row. 'osa' refuses in this package's own words for a ",
            "reason that would apply even if a mean existed. 'deviance' ",
-           "is the one that changed this round: the family now declares ",
+           "is the one that changed: the family now declares ",
            "loglik_row(), so each trial's own log-likelihood IS ",
            "available, and what is still missing is ",
            if (nominal) {
@@ -256,7 +255,7 @@ ln_common_rules <- function(r, nm, nominal = TRUE) {
            "covariate z at 1e-6: frmtmb's default engages autoscale and ",
            "reaches the scale-1 log-likelihood on 3 of 3 seeds (within ",
            "5.6e-10), where autoscale = FALSE was 20.4 to 52.3 units ",
-           "short (dev/predfix-p1-ext.R). The other families share the ",
+           "short. The other families share the ",
            "engine and its design matrices."))
   r(nm, "group:autocor", "refused",
     "Refused as brms refuses it ('Explicit covariance terms can only be specified on 'mu''): this family has no mu.")
@@ -393,7 +392,7 @@ ln_compat_rules <- function() {
            "the bound is the whole data set's fastest response, which ",
            "for a hierarchical fit is the fastest of every learner: a ",
            "subject deviation on `ndt` is then a deviation on a ",
-           "fraction of somebody else's floor, and the scale tier's 100 ",
+           "fraction of somebody else's floor, and a realistic-scale 100 ",
            "by 200 design reached a maximum gradient of 6.36e+09 with a ",
            "Hessian that was not positive definite and four NaN ",
            "standard errors. With ndt_group(id) each row is bounded by ",

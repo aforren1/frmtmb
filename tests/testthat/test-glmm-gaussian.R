@@ -12,7 +12,6 @@ test_that("sleepstudy LMM matches lmer and glmmTMB (ML)", {
   # within 1e-3 of the coefficients' standard errors (near 6.8 and 1.5):
   # an absolute 1e-4 asked more than either optimizer's own test, and
   # the two agree to 1.1e-4 at log-likelihoods equal to 1.2e-8
-  # (dev/optrap-findings.md)
   se_mu <- summary(fit)$coefficients$mu[, "Std. Error"]
   expect_lt(max(abs(unname(fixef_by_dpar(fit)$mu) -
                       unname(lme4::fixef(ref_lmer))) / se_mu), 1e-3)
@@ -23,7 +22,7 @@ test_that("sleepstudy LMM matches lmer and glmmTMB (ML)", {
 
   # as a ratio: glmmTMB's own optimum is 7.7e-4 from lme4's in the
   # intercept, and this fit's 1.1e-4, so the two SEs differ by more than
-  # an absolute 1e-4 on an SE near 6.8 (dev/optrap-findings.md)
+  # an absolute 1e-4 on an SE near 6.8
   se_f <- summary(fit)$coefficients$mu[, "Std. Error"]
   se_g <- summary(ref_tmb)$coefficients$cond[, "Std. Error"]
   expect_vector_equal(se_f / se_g, rep(1, length(se_g)), tol = 1e-4)

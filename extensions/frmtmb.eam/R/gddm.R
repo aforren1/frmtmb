@@ -1226,7 +1226,7 @@ gd_ne <- function(a, b) {
 #' degrees 1 to 4, `poly()`'s worst deviation is 4.53e-05 of its own
 #' tolerance, so the floor keeps 2.2e+04x there.
 #'
-#' It is charged to EVERY column, and a round tried charging it only to
+#' It is charged to EVERY column, and one version tried charging it only to
 #' a column whose name parses to a call, on the argument that the noise
 #' comes from the model frame re-evaluating one. That was measured and
 #' declined. A column computed UPSTREAM and stored under a bare name
@@ -1236,9 +1236,8 @@ gd_ne <- function(a, b) {
 #' with it, and the worst deviation to carry is 2e-14 of the column
 #' maximum. The tension is structural: that noise is scaled to the
 #' COLUMN, so any floor carrying it is column-scaled, and any
-#' column-scaled floor can be widened by one unrelated large entry.
-#' `dev/gddm-findings.md` has the band that leaves and why it is not
-#' reachable from a covariate this field writes.
+#' column-scaled floor can be widened by one unrelated large entry. The
+#' band that leaves is not reachable from a covariate this field writes.
 #'
 #' @noRd
 gd_col_floor <- function(v) {
@@ -1256,7 +1255,7 @@ gd_col_floor <- function(v) {
 #' plus the floor a near-zero `poly()` entry needs.
 #'
 #' Scaling by the column maximum alone was the first shipped form and it
-#' failed open on a wide-range column. Review construction, an
+#' failed open on a wide-range column. A constructed case, an
 #' intertemporal-choice delay of 1, 2 and 3 seconds beside ten years:
 #' the column maximum is 3.15e8, so the band was 3.15 s against a
 #' within-condition spread of 2 s, the model was accepted, and two data
@@ -1269,8 +1268,8 @@ gd_col_floor <- function(v) {
 #' The floor is what the per-pair form still leaves a band under: it is
 #' absolute, so on a column of maximum `M` it hides a real
 #' within-condition difference `s` once `M / s` passes about 1e11. That
-#' band is measured rather than argued in `dev/gddm-findings.md`, along
-#' with the form that would close it and why that form was declined.
+#' band is measured rather than argued. A form that would close it exists
+#' and was declined.
 #'
 #' A non-finite entry keeps the exact answer, so an `Inf` in the column
 #' cannot inflate the tolerance and open the guard. frmtmb refuses a

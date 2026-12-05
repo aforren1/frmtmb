@@ -92,8 +92,7 @@ test_that("the levels of gp(x, by = f) find their length scales together", {
   # The start's grid read one level's length scale with the other level's
   # field held long, against noise that field inflated, and every level
   # stopped at a long field: 70.75 nats below the maximum at code 0 with
-  # no warning (review of lane gp, 2026-11-30, finding 2; the data are
-  # row "wig 80 1" of its grid)
+  # no warning (the data are row "wig 80 1" of a measured grid)
   set.seed(74111)
   x <- sort(round(stats::runif(80L, 0, 10), 4))
   z <- stats::rnorm(80L)
@@ -150,7 +149,7 @@ test_that("a numeric by multiplies one GP, and cmc = FALSE fits contrasts", {
 
 test_that("a numeric by scales the kriging covariance entry by entry", {
   # gp_krig_cov() scales by w w' one column block at a time, where
-  # `S * outer(w, w)` held two more n x n (dev/ciharden-findings.md).
+  # `S * outer(w, w)` held two more n x n.
   # It must be that matrix to the bit, symmetric, with extra_var on its
   # diagonal. 850 rows make two blocks of 2^19 / 850 = 616 columns, and
   # the repeated rows take the expansion over distinct positions.
@@ -229,7 +228,7 @@ test_that("brms's names: sdgp_ and lscale_ per by-level, in brms's order", {
   # levels varying fastest, as brms's as.vector(sfx2)
   d$z <- stats::runif(nrow(d), 0, 3)
   # level c's sd and z length scale trade off along a ridge (y does not
-  # depend on z), so they have no standard errors (lane setier); the
+  # depend on z), so they have no standard errors; the
   # names are the point here
   f2 <- allow_warnings(
     frm(bf(y ~ gp(x, z, by = f, iso = FALSE, k = 5)), data = d),
@@ -386,8 +385,7 @@ test_that("a gp(by = ) term's field adds to the gp() terms beside it", {
   # every gp() term written before the by-term there (brms #1979, fixed in
   # brms 2.24.0): 0.32 of the largest prediction off on the first model
   # below, and 0.46 on the exact one. frmtmb adds them, and brms 2.24.0,
-  # started at frmtmb's estimates, reads the same values
-  # (dev/gpby-findings.md, round of 2026-12-03, item 1).
+  # started at frmtmb's estimates, reads the same values.
   skip_unless_brms_fit()
   set.seed(19790)
   n <- 90

@@ -234,7 +234,7 @@ ln_valid_y <- function(y, k, nm) {
 #' it, this package's own registration table: every `ln_aterms` entry
 #' of arity 2 or more must appear in one of the two vectors here, so
 #' registering a fourth term without classifying it turns the suite
-#' red. Item 5.1's `bandit_delta(n_option = K)` is the family that will
+#' red. A planned `bandit_delta(n_option = K)` is the family that will
 #' meet it, because a K-armed schedule for K outside 2 and 4 has to
 #' register a name of its own.
 #'

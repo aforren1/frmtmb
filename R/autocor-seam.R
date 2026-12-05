@@ -1038,7 +1038,7 @@ autocor_seam_draw <- function(ac, theta, mu, sigma, nu = NULL) {
 #' matrix. brms 2.23.0 reads newdata against the matrix of `data2`, so
 #' it takes exactly `nrow(M)` rows, the rows the fit dropped for missing
 #' values among them, and refuses any other number unless `newdata2`
-#' holds a matrix over the new rows (`dev/sarfcor-fr2-rows.R`).
+#' holds a matrix over the new rows.
 #'
 #' @noRd
 stop_autocor_seam_newdata <- function(ac, m, what) {

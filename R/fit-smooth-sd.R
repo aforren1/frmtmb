@@ -8,17 +8,17 @@
 #' inside, below a higher one at the boundary, where the smooth's wiggly
 #' part is zero. nlminb stops at the inner one with code 0, and nothing
 #' at that stop marks it: with the rest held, the log-likelihood is lower
-#' at the boundary, and Newton steps toward it diverge (dev/nlstop-dbg1.R,
-#' -dbg2.R). On `bf(y ~ s(x1), sigma ~ s(x2))` (dev/smoothsd-f11.R, seeds
-#' 1 to 20) the fit stopped 0.53, 0.14 and 0.59 short on seeds 5, 8 and
+#' at the boundary, and Newton steps toward it diverge.
+#' On `bf(y ~ s(x1), sigma ~ s(x2))`
+#' the fit stopped 0.53, 0.14 and 0.59 short on seeds 5, 8 and
 #' 14, in silence, with the sd of `s(x2)` at exp(-0.40), exp(-0.80) and
 #' exp(0.26). The converse happens too: a stop with the sd at the boundary
 #' below a maximum inside that a probe with the rest held does not see
 #' (se_sd_gain_up()). f11 seed 46 stopped 0.110 short with the sigma
 #' smooth's sd at exp(-9.9), and `y ~ s(x) + (1 | g)` with g = cut(x, 10)
 #' 0.092 short with the smooth's at exp(-10.5), where the maximum has the
-#' smooth inside and the group's sd at zero (dev/reviews/
-#' 2026-11-24-smoothsd.md, finding 2). Only a run of the optimizer finds
+#' smooth inside and the group's sd at zero.
+#' Only a run of the optimizer finds
 #' either, so each smooth sd gets one.
 #'
 #' The run starts at the stop with that log sd moved: down to the
@@ -26,10 +26,10 @@
 #' already flat in it there (smooth_sd_start()).
 #' On ten designs, from the stop and from the tape's own start, both
 #' found every gain above `grad_tol` and to the same value, and the
-#' median run from the stop took 0.03 to 0.14 s against 0.04 to 0.31 s
-#' (dev/smoothsd-probe2.R); with two smooths of nearly the same
+#' median run from the stop took 0.03 to 0.14 s against 0.04 to 0.31 s;
+#' with two smooths of nearly the same
 #' covariate, from the tape's start 3 of 20 seeds stayed short and from
-#' the stop none (the review, "Checked and sound"). So a caller's
+#' the stop none. So a caller's
 #' `start`, or a refit's template, still decides where the fit starts;
 #' the run reads only the point the fit stopped at. The sds are asked in
 #' turn, each from the best point so far, and a run is kept only when it
@@ -126,16 +126,16 @@ smooth_sd_refit <- function(fit, control, bounds, par_units = NULL,
 #' The side is read off the likelihood, not off a line on the scale: the
 #' scale is in y's units only for a term in them, and se_sd_scale() reads
 #' y's units for a nonlinear parameter on another scale (exp(B), 496.8
-#' at y * 1000), so a line at 0.01 of it sent an sd inside the run up
-#' (dev/reviews/2026-11-24-smoothsd-short.md, finding 1). The one
+#' at y * 1000), so a line at 0.01 of it sent an sd inside the run up.
+#' The one
 #' evaluation is the run down's own first point.
 #'
 #' An objective that is not finite there says nothing about the side:
 #' the inner solve can fail that far out while the likelihood still rises
-#' toward the boundary. Taken as a tie, it sent the stops of item 5923
-#' up, and they stayed 0.532, 0.142 and 0.589 short in silence, where a
-#' run down from 2 or 5 below the scale reached each
-#' (dev/reviews/2026-11-30-smoothsd-short2.md, finding 1). So the run-down
+#' toward the boundary. Taken as a tie, it sent the stops of one
+#' measured case up, and they stayed 0.532, 0.142 and 0.589 short in
+#' silence, where a run down from 2 or 5 below the scale reached each.
+#' So the run-down
 #' start moves nearer, to `smooth_sd_retry` below the scale in turn, and
 #' only when none of them is finite does the run go up.
 #'

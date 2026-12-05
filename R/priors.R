@@ -742,8 +742,7 @@ prior_class_bounds <- function(s) {
 #' (or both bounds) on a parameter that has no such bound of its own,
 #' with no `lb` (`ub`) given. The parameter is then not constrained, and
 #' the density is a wall a sampler meets rather than a support it is
-#' transformed onto: brms warns, and so does this, in brms's words
-#' (dev/sampleprior-brmsunif.R).
+#' transformed onto: brms warns, and so does this, in brms's words.
 #'
 #' It reads the WHOLE prior a call is given, as brms reads its combined
 #' prior frame: a coefficient's or a group's row is bounded by the
@@ -866,7 +865,7 @@ set_prior_one <- function(prior, class, coef, group, resp, dpar, nlpar,
   }
   # brms's rules for a simplex, with its words: the Dirichlet and the
   # simplex classes go together, a simo row names one simplex, and a
-  # simplex takes no bound (dev/moparity-brms-simo.R). sbhaz is a cox()
+  # simplex takes no bound. sbhaz is a cox()
   # baseline, one per response, so it takes no coef. A class that is
   # not frmtmb's own may name a simplex a family declares
   # (frmtmb_family(simplex_pars =)), which only the fit can tell, so
@@ -910,7 +909,7 @@ set_prior_one <- function(prior, class, coef, group, resp, dpar, nlpar,
                "it can narrow to", call. = FALSE)
     }
     # brms 2.23.0 names the parameter such a row would need and refuses
-    # it ("theta_a", "theta_theta1"; dev/priors2-brms.R, M14 to M17, M30)
+    # it ("theta_a", "theta_theta1")
     narrow <- c(dpar = dpar, nlpar = nlpar, coef = coef, group = group)
     narrow <- narrow[nzchar(narrow)]
     if (identical(class, "theta") && length(narrow)) {
@@ -1509,7 +1508,7 @@ unhonored_coef_refusal <- function(cls, coef, group = "") {
   # brms lists meanme and sdme per me() variable (coef "mex") and has no
   # group row for them; a corme row is one correlation matrix per gr =,
   # which group selects and no coef narrows (brms: "Lme_mex" names no
-  # parameter, dev/meme-out/brms.txt)
+  # parameter)
   if (cls %in% c("meanme", "sdme") && nzchar(group)) {
     return(paste0("class = \"", cls, "\" has no group: it is one ",
                   "parameter per me() variable, named by coef as ",
@@ -1551,7 +1550,7 @@ brms_direct_prior_classes <- c("b", "Intercept", "sd", "sds", "sdgp",
 brms_prior_class_refusal <- function(cls) {
   # brms spells one mixture proportion theta1, theta2, ...: a class only
   # where it is the reference of predicted weights, whose row applies
-  # nothing in brms (dev/priors2-brms.R, M3), and no parameter where the
+  # nothing in brms, and no parameter where the
   # weights are the simplex class "theta" (M12, M13)
   if (grepl("^theta[0-9]+$", cls)) {
     return(paste0("brms's \"", cls, "\" is one mixture proportion. Where ",
@@ -2509,7 +2508,7 @@ fill_prior_table <- function(tab, pl) {
 #' `order(class, group, resp, dpar, nlpar, coef)`, not by default_prior()'s
 #' `order(resp, dpar, ...)`: class by class, and within class `"sd"`
 #' every class-wide row first, then group by group, the responses inside
-#' each (dev/prilabel-rev-log/brmsfit.txt, dev/brmsnames-1024-order.R).
+#' each.
 #' frmtmb's own class `"thetacov"`, which brms does not have, stays
 #' last.
 #'
@@ -2609,7 +2608,7 @@ prior_table <- function(spec, frame, route) {
     slot <- prior_slot_key(class, if (identical(class, "cor")) "" else dpar,
                            nlpar, resp)
     # a group row inherits the class row's density, and brms prints it
-    # "" (dev/meme-out/fix-brms-grp.txt): sd, cor and corme groups, a
+    # "": sd, cor and corme groups, a
     # level of thres(gr = ). Printing the inherited default there made
     # it an explicit prior when the table was passed back, so an edited
     # class row never reached the groups. No default is written per group
@@ -3125,8 +3124,8 @@ cs_term_coef <- function(ct) {
 #'
 #' brms names them (`mub`, `muc` for a categorical response; `mu1`,
 #' `mu2` for a mixture) and lists every `b`, `Intercept` and `sd` row
-#' under that `dpar`, never under an empty one (dev/mvprior-log/
-#' brms-probe.txt, cases cat, mix, catre, mixre). A categorical or
+#' under that `dpar`, never under an empty one (measured on the cases
+#' cat, mix, catre, mixre). A categorical or
 #' multinomial response keeps that naming with ONE non-reference
 #' category, as brms does. Every other family with several location
 #' dpars (the latent-class, hidden Markov, multivariate normal mixture
@@ -3291,8 +3290,7 @@ block_sd_prefix <- function(spec, frame, bk) {
 }
 
 #' Which standard deviations of a block a class `"sd"` specification
-#' reaches, by brms 2.23.0's rule (measured in
-#' dev/correct-log/brms-priors.txt and brms-priors2.txt).
+#' reaches, by brms 2.23.0's rule.
 #'
 #' brms lists class `"sd"` rows per prefix (response, distributional
 #' parameter, nonlinear parameter), and a specification applies where
@@ -3310,7 +3308,7 @@ block_sd_prefix <- function(spec, frame, bk) {
 #' must EQUAL the standard deviation's even in a block that spans
 #' several: brms puts `set_prior(class = "sd", group = "g", coef =
 #' "Intercept")` on mu's intercept alone in `(1 + x | p | g)` with
-#' `sigma ~ (1 | p | g)` (dev/prilabel-log/brms-ref3.txt). A structure
+#' `sigma ~ (1 | p | g)`. A structure
 #' whose columns share one standard deviation has none per coefficient
 #' (`block_sd_coefs()`); the caller refuses a `coef` that names one of
 #' its columns.
@@ -3780,7 +3778,7 @@ theta_components <- c("theta", "thetaac", "thetar")
 #' deviation by `sd_spec_reach()`. Classes `"cor"` and `"rescor"` carry
 #' no prefix in brms, and `"thetacov"` is frmtmb's own. A mixture's
 #' weights, class `"theta"`, are one simplex per response (brms 2.23.0
-#' refuses the row without `resp`, dev/priors2-brms.R, M22).
+#' refuses the row without `resp`).
 #'
 #' @noRd
 resp_keyed_prior_classes <- c("b", "Intercept", "ar", "ma", "cosy",
@@ -3793,8 +3791,8 @@ resp_keyed_prior_classes <- c("b", "Intercept", "ar", "ma", "cosy",
 #' brms 2.23.0 refuses a class `"b"`, `"Intercept"`, distributional
 #' parameter or residual-correlation prior with no `resp` in a
 #' multivariate model: its rows there are keyed by response, and an
-#' empty `resp` matches none of them (measured in
-#' dev/mvprior-log/brms-probe.txt). frmtmb applied such a specification
+#' empty `resp` matches none of them.
+#' frmtmb applied such a specification
 #' to every response that had the slot, which gave a different model
 #' from the same call.
 #'
@@ -4191,7 +4189,7 @@ resolve_priorlist <- function(fit, pl) {
       # a cs() term's threshold-specific coefficients are class "b" in
       # brms, under the term's own coef name: class "b" puts the density
       # on every one of them (to_vector(bcs)), coef = "x" on the row of x
-      # (bcs[1]) (dev/mvprior-log/cs-brms.txt). They live in their own
+      # (bcs[1]). They live in their own
       # component, outside the design matrix, which is why class "b"
       # used to miss them: nothing on ord ~ cs(x), the ordinary slopes
       # only on ord ~ z + cs(x)
@@ -4915,7 +4913,7 @@ resolve_priorlist <- function(fit, pl) {
         # `natural` placement has to carry it back through the link
         # before it can box an internal parameter. brms writes lb = 0 on
         # every dispersion default, and on a log-linked sigma that is
-        # log(0) = -Inf, not a floor of 1 (see R3 of the punch re-check)
+        # log(0) = -Inf, not a floor of 1
         if (identical(s$class, "Intercept") && (!is.na(s$lb) ||
                                                   !is.na(s$ub)) &&
               center_offset_material(frame, pm$offset)) {
@@ -4930,7 +4928,7 @@ resolve_priorlist <- function(fit, pl) {
       if (is_sd && nzchar(s$coef %||% "") && !nzchar(s$group)) {
         # brms keys a coefficient's sd row by its group and has no
         # row sd_x: "The following priors do not correspond to any
-        # model parameter" (dev/prilabel-log/brms-ref.txt)
+        # model parameter"
         frm_stop("class = \"sd\" with coef = \"", s$coef, "\" needs a ",
                  "`group`: brms lists a coefficient's standard deviation ",
                  "under its grouping factor (sd_<group>__", s$coef,
@@ -5197,12 +5195,12 @@ resolve_priorlist <- function(fit, pl) {
 #' `end_labels$lower` and `end_labels$upper` say, per name, which prior
 #' and end. At a zero-density
 #' end the posterior is 0, so the end is never the maximum, but a closed
-#' box let the optimizer stop on it with an infinite objective (backlog
-#' 5005: z = 0 at objective Inf where the mode is 129.8616523 at z =
-#' 0.006822082). At an infinite-density end the posterior has no
+#' box let the optimizer stop on it with an infinite objective (z = 0 at
+#' objective Inf where the mode is 129.8616523 at z = 0.006822082). At
+#' an infinite-density end the posterior has no
 #' maximum only where the likelihood stays finite there, which the prior
 #' alone cannot tell: poisson("identity") with `gamma(0.5, 1)` on `b`,
-#' `lb = 0`, has its maximum inside, at 1.3833 (review of this lane, F1).
+#' `lb = 0`, has its maximum inside, at 1.3833.
 #' frm() fits in the box first and refits in an open chart when it stops
 #' on such an end (open_end_rescue()). `st` is the resolver's state.
 #'
@@ -5335,8 +5333,8 @@ prior_dist_support <- function(dist) {
 #' that density is 0 or outside it makes the objective infinite at the
 #' start, and nlminb cannot leave it. `gamma(2, 1)` on the coefficients
 #' of `shape ~ 0 + fac`, which start at 0, ended there at code 0 with a
-#' log-likelihood of NaN, with or without `lb = 0`
-#' (dev/famend-probe-gprior.R); from a start of 1 the same fit converges.
+#' log-likelihood of NaN, with or without `lb = 0`;
+#' from a start of 1 the same fit converges.
 #' brms has the same density and starts Stan inside it.
 #'
 #' Such a start is moved to a point the density holds well inside its
@@ -5463,7 +5461,7 @@ family_simplex_targets <- function(fit, s) {
 #' The mixing weights of each mixture response where no weight has a
 #' formula, a fixed value or an equation: brms's simplex `theta`, which
 #' class `"theta"` names. brms 2.23.0 declares the simplex by the same
-#' rule (dev/priors2-brms.R, M1 to M4, M19, M25). For each such
+#' rule. For each such
 #' response: its name `resp`, the number of components `K`, the
 #' reference component `ref` whose log ratio the family holds at 0, and
 #' `idx`, the `betad` positions of the other `K - 1` log ratios in
@@ -5731,16 +5729,16 @@ coef_placement <- function(s, tg) {
   list(scale = "natural", link = tg$link, offset = ctr)
 }
 
-#' The refusal of `lb`/`ub` on a centered intercept (backlog 5646).
+#' The refusal of `lb`/`ub` on a centered intercept.
 #'
 #' brms 2.23.0 bounds class `"Intercept"` on its temporary intercept for
 #' centered predictors (`real<lower=3> Intercept;`, and
-#' `Intercept_sigma` under `sigma ~ x`; dev/priors2-brms.R, I1, I2,
-#' I4), and frmtmb's own `"Intercept"` density reads that intercept
+#' `Intercept_sigma` under `sigma ~ x`),
+#' and frmtmb's own `"Intercept"` density reads that intercept
 #' too. frm() holds the intercept at zero, so a box there bounded
 #' another number: with `x = z + 10` and `lb = 3`, the intercept at
 #' zero sat at 3.0000 and the slope fell to 0.2078 from lm()'s 0.4055,
-#' where brms's bound binds nothing (dev/priors2-frm.R, I0 and I1). A
+#' where brms's bound binds nothing. A
 #' bound on the centered intercept is a linear constraint on the
 #' parameters frm() holds, which its box cannot express, so it is
 #' refused rather than read as another bound.
@@ -5955,7 +5953,7 @@ internal_bound <- function(v, pm, which) {
   if (identical(which, "lb") && isTRUE(b == -Inf)) return(-Inf)
   # a NaN says only that v is outside the support, not on which side:
   # qlogis(2) is NaN as qlogis(-1) is, and zi lb = 2 was dropped without
-  # a word where it is an empty box (review of lane priors2)
+  # a word where it is an empty box
   if (identical(which, "lb") && is.nan(b)) {
     li <- if (is_sd) exp else pm$link$linkinv
     big <- .Machine$double.xmax
@@ -5974,13 +5972,13 @@ internal_bound <- function(v, pm, which) {
 #' inside the user's bound `v`. Rounding through the link can land one
 #' ulp outside: `plogis(qlogis(0.3))` is 0.30000000000000004, past the
 #' end of `uniform(0, 0.3)`, where the density is 0, so a fit whose
-#' maximum is at the bound stopped short with code 1 (backlog 5027; 37
+#' maximum is at the bound stopped short with code 1 (37
 #' of 99 ends land outside through the logit, 11 of 100 through the
-#' log, dev/priors2-ulp.R). Where the inverse link is flat in ulps of
+#' log). Where the inverse link is flat in ulps of
 #' `b`, near 1 through the logit, one ulp of `v` takes many of `b`, so
 #' the step doubles until it lands inside (a first version stepped one
-#' ulp 64 times and left 61 of 602 such ends outside, review of lane
-#' priors2, F3), and a bisection then takes the inside point nearest
+#' ulp 64 times and left 61 of 602 such ends outside),
+#' and a bisection then takes the inside point nearest
 #' `b`. A bound no internal value maps inside is refused by name.
 #'
 #' @noRd
@@ -6070,7 +6068,7 @@ prior_logdens <- function(x, dist, scale, link = NULL, offset = 0) {
 #' A logit link's `mu_eta` is `p (1 - p)`, which is exactly 0 once
 #' `plogis(eta)` rounds to 1, past `eta` near 37, so its log was -Inf
 #' there: a mode on that side (an `rdm()` ndt fraction at 1 under
-#' `ndt_group()`, dev/sampleprior-rdm2.R) had an infinite objective and
+#' `ndt_group()`) had an infinite objective and
 #' no chain could start. The logit and frmtmb.eam's scaled logit take it
 #' as `log(top) - log1p(exp(-eta)) - log1p(exp(eta))`, which is finite
 #' for every `eta`, as Stan's `log_inv_logit() + log1m_inv_logit()` is.
@@ -6095,7 +6093,7 @@ prior_base_logdens <- function(x, dist) {
   # (plogis(40) is 1) or a mode on it keeps the density's value there.
   # The 1e-300 is absorbed by any |v| above 1e-284, which leaves the
   # guard nan_unless_pos() itself except at the edge, where its gradient
-  # is still 0 (rtmb-pitfalls item 22: NaN only for subnormal arguments)
+  # is still 0 (NaN only for subnormal arguments)
   support_guard <- function(v) nan_unless_pos(v + 1e-300)
   if (identical(dist$kind, "vec")) {
     # one density per element of a threshold vector, NULL for an
@@ -6115,7 +6113,7 @@ prior_base_logdens <- function(x, dist) {
     # each density with a bounded support is NaN outside it on the tape
     # too (support_guard()): (shape - 1) * log(x) at shape 1 is a
     # constant-zero operand the tape folds, and exponential() had no
-    # guard at all (dev/rtmb-pitfalls.md, item 22)
+    # guard at all
     exponential = log(dist$rate) - dist$rate * x + support_guard(x),
     # written through logspace_add rather than log1p(exp(-z)), which
     # overflows in the lower tail exactly where brms's logistic(0, 1) on
@@ -6142,7 +6140,6 @@ prior_base_logdens <- function(x, dist) {
       support_guard(x) + support_guard(1 - x),
     # NaN outside the interval, where brms's lb and ub reject the value.
     # The guard has no constant operand, which the tape would fold away
-    # (dev/rtmb-pitfalls.md, item 22)
     uniform = -log(dist$upper - dist$lower) +
       support_guard(x - dist$lower) + support_guard(dist$upper - x),
     lognormal = RTMB::dnorm(log(x), dist$location, dist$scale,
@@ -6349,8 +6346,8 @@ parse_dirichlet_arg <- function(prior) {
 #                + (D - 2) log 2.
 #   A weight at a face is u_k = 0, so with a_k < 1/2 the density is
 #   unbounded there and a MAP fit has no maximum; frm() refuses it.
-#   dev/moparity-dirichlet-jac.R checks both Jacobians against finite
-#   differences and the normalization by integration.
+#   Both Jacobians were checked against finite differences and the
+#   normalization by integration.
 
 #' Refuse a MAP fit whose Dirichlet has no maximum in the fit's chart.
 #'
@@ -6758,7 +6755,7 @@ autocor_flat_priors <- function(fit) {
 #' alternative, the sampler's log bound on the internal parameter
 #' stacked on the term's own map, gave 5 or 6 divergent transitions per
 #' 4 chains of 2000 on a cosy near its bound at 0, where brms has none
-#' and this chart has none (dev/acprior-cosydiv.R).
+#' and this chart has none.
 #'
 #' `lower` and `upper` are the named internal bounds a prior resolved to
 #' (`resolve_prior_input()$lower`). One term per first-order parameter

@@ -1,5 +1,5 @@
-# A model part from an extension package that this session cannot load
-# (review finding 2 of dev/reviews/2026-10-23-splitsurv.md). A saved fit
+# A model part from an extension package that this session cannot load.
+# A saved fit
 # keeps its family's closures, and readRDS() without the package that
 # built them leaves every internal they call "not found". frmtmb stops
 # first, by the package's name, through require_model_packages(). Here
@@ -39,7 +39,7 @@ test_that("require_extension() passes core and a loadable package", {
 test_that("a family an older frmtmb built, now an extension's, is refused", {
   # A core family under a moved family's name stands for a cox() fit
   # saved by frmtmb 0.73.0: frmtmb is its package and its density is in
-  # frmtmb's namespace. frmtmb's dev/rel074-oldcox.R reads a real one
+  # frmtmb's namespace. A real one was read once, outside this suite
   fam <- owned_by(as_frmtmb_family(gaussian()), "frmtmb")
   old <- fam
   old[["family"]] <- "cox"

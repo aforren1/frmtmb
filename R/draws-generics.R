@@ -1,16 +1,14 @@
 # The draws-shaped generics core defines and keeps.
 #
-# The sampling surface itself lives in the frmtmb.sample package
-# (dev/draws-extraction.md). What stays here is the generics core still
+# The sampling surface itself lives in the frmtmb.sample package.
+# What stays here is the generics core still
 # has a method for: `frm_multiple()` answers the whole as_draws /
 # draw-count family with a refusal, and `posterior_summary()` has a
 # default method that reduces any matrix of draws. frmtmb.sample
 # registers its `frmtmb_draws` methods on these, so a session with both
 # packages sees one generic per name rather than a masked pair.
 #
-# A generic with no core method at all left with its methods; see the
-# "generics" section of dev/draws-extraction.md for the rule and the
-# list.
+# A generic with no core method at all left with its methods.
 
 #' Summaries and intervals of draws
 #'
@@ -259,9 +257,9 @@ as_draws_rvars.frmtmb_fit <- function(x, ...) {
 NULL
 
 # posterior's nchains(), ndraws() and niterations() generics take x
-# alone and nvariables() takes (x, ...); dev/generics-audit2.R measured
-# it.  The signatures have to agree because frmtmb hands these generics
-# back to posterior when posterior is loaded.
+# alone and nvariables() takes (x, ...). The signatures have to agree
+# because frmtmb hands these generics back to posterior when posterior
+# is loaded.
 #' @rdname draws-dimensions
 #' @export
 ndraws <- function(x) UseMethod("ndraws")

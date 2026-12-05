@@ -1,6 +1,5 @@
 ## wiener(contaminant = TRUE): a uniform contaminant over the observed
-## response range, mixed in at a proportion `lambda` on a logit link
-## (item 3.5 of dev/extension-gaps-plan.md).
+## response range, mixed in at a proportion `lambda` on a logit link.
 ##
 ## Every value a new behavior produces is computed inside tryCatch(),
 ## so on a build without it each assertion FAILS rather than the block
@@ -81,7 +80,7 @@ test_that("a fit on clean data is the plain fit, and lambda collapses", {
   # estimates are the plain fit's, and diagnose() says lambda is at the
   # end of its link rather than reporting an estimate.
   # Seed 1 is one that collapses: over seeds 1 to 40 of this design, 4
-  # do and 36 stop inside the link (dev/phase3b-log/collapse-scan.txt)
+  # do and 36 stop inside the link
   d <- ct_data(n = 600L, seed = 1L)
   f <- bf(rt | dec(upper) ~ 1, bias = 0.5)
   fp <- frm(f, family = wiener(), data = d)
@@ -279,7 +278,7 @@ test_that("a stated range replaces the observed one", {
 })
 
 test_that("a response outside contaminant_range is refused, classed", {
-  # Punch round 2: a response past the window's end was fitted without a
+  # A response past the window's end was once fitted without a
   # word, with contaminant density zero on that row
   d <- ct_data()
   e <- tryCatch({
@@ -304,7 +303,7 @@ test_that("contaminant_range is refused where it means nothing", {
 })
 
 test_that("the objective is smooth in lambda when rows sit below ndt", {
-  # Punch round 1, B1. Under a stated max_ndt a row below the
+  # Under a stated max_ndt a row below the
   # non-decision time has a log density near -1.8e9, and the first
   # spelling formed log(lambda) + d with d near 1.8e9, which rounds
   # log(lambda) to 2.4e-7. The objective was a staircase in lambda. A

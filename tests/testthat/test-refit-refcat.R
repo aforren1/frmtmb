@@ -1,11 +1,10 @@
 # drop1() and update() on a categorical(refcat = NA) fit with a
-# transformed term. The degrees of freedom are lane catmulti's (the
-# reference twin's count, taken when the fit is made, loglik_df()); the
-# refits are lane drop1raw's (the data the fit holds, with its bases and
-# NA rows). Neither lane could run this alone: on catmulti's build the
-# refit read the model frame, which has `log(x2)` and no `x2`; on
-# drop1raw's build refcat = NA counted the common shift as degrees of
-# freedom. Added at the 0.72.0 consolidation (dev/round-20261020.md).
+# transformed term. The degrees of freedom are the reference twin's
+# count, taken when the fit is made (loglik_df()); the refits read the
+# data the fit holds, with its bases and NA rows. Each half alone
+# failed: without the second the refit read the model frame, which has
+# `log(x2)` and no `x2`; without the first refcat = NA counted the
+# common shift as degrees of freedom. Added at 0.72.0.
 
 rr_cat_data <- function(seed, n = 300) {
   set.seed(seed)
@@ -67,7 +66,7 @@ test_that("a refit on the fit's rows counts the twin on those rows", {
 
 test_that("drop1() stops with a refit's reason when its df is NA", {
   # no model reaches this branch today (a refit has its fit's family and
-  # formulas); lane drop1raw's review asked for it to be seen to fire
+  # formulas); it is tested so that it is seen to fire
   dd <- rr_cat_data(33)
   fa <- frm(bf(y ~ x + log(x2)), family = categorical(), data = dd)
   real <- loglik_df

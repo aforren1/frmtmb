@@ -72,7 +72,7 @@ each subject by the mean of its item codes and cut the scores into
 \code{K} equal-count slices. A scalar score is blind to any design whose
 classes differ in WHICH items they endorse rather than in how many,
 and such designs are the ordinary case. On the four-class, ten-item
-design in the realistic-scale table of \code{dev/extension-gaps-plan.md},
+realistic-scale design,
 where every class endorses three items strongly and seven weakly, the
 score explains \strong{0.08 percent} of its own variance between the true
 classes and the four slices are four samples of the same mixture. The
@@ -100,10 +100,8 @@ replicates of the same design drawn from disjoint seeds:
 
 Both blocks are 200 data sets, scored against the best
 log-likelihood anything reached on each one, and on none of the 400
-did any start beat \code{poLCA(nrep = 10)}. The scripts are
-\verb{dev/latent-2p4-shrink.R}, \code{-shrink2.R} and \code{-oos.R}, and
-\verb{dev/latent-2p4-weight-summarize.R} reads them without pooling the
-two blocks.
+did any start beat \code{poLCA(nrep = 10)}. The two blocks are read
+without pooling.
 
 The shrink is not decoration. Clustering with NO shrink fixes all
 eight data sets the score cut lost and breaks six it had won, by 79
@@ -169,8 +167,8 @@ frm(bf(Y ~ 1), family = lca(K = 3), data = dd,
 Checked rather than asserted: on three seeds of the design below,
 including two the old rule got wrong, that block reproduces the old
 starting values to the last bit and the old log-likelihood to a
-relative difference of exactly 0
-(\verb{dev/latent-2p4-oldstart.R}). It handles binary and polytomous
+relative difference of exactly 0.
+It handles binary and polytomous
 items alike but not missing responses, which the shipped rule masks
 and this block does not.
 
@@ -189,8 +187,8 @@ same solutions. Compare \code{AIC()} and \code{BIC()} across \code{K} and read
 
 \section{Recovery at a realistic scale}{
 
-Measured on TWO blocks of 200 replicate data sets at the design named
-in the realistic-scale table of \code{dev/extension-gaps-plan.md}:
+Measured on TWO blocks of 200 replicate data sets at a
+realistic-scale design:
 \code{K = 4}, \code{n = 2000}, ten binary items whose endorsement probabilities
 are 0.85 inside a class's own block and 0.2 outside it, and two
 covariates on membership. Classes are matched to the truth, and to
@@ -198,8 +196,6 @@ poLCA, by item profile before anything is scored. The first block,
 seeds 20260910 to 20261109, is the one the starting rule's shrink
 weight was tuned on; the second, 20270401 to 20270600, is not. Both
 are reported, and they are never pooled.
-\verb{dev/latent-2p4-recheck.R} is the script and \code{dev/latent-findings.md}
-holds the full tables.
 
 \preformatted{
                                    tuned on      not tuned on
@@ -219,7 +215,7 @@ holds the full tables.
 \strong{Two coefficients under-cover, and there is no remedy for it yet.}
 At 200 replicates the Monte Carlo half-width on one coefficient is
 about 3 points, so neither block on its own can separate a 91 percent
-row from 95. Pooled over all 400 (\verb{dev/latent-2p4-pooled.R}), two of
+row from 95. Pooled over all 400, two of
 the nine rows have a Wald interval that excludes 95 and every other
 row contains it:
 

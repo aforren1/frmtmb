@@ -5,7 +5,7 @@
 # predictive_interval.brmsfit() declares neither spelling and its whole
 # body is posterior_predict(object, ...), so the alias reaches a formal
 # one frame down. What brms accepts is the test; what it declares is
-# not. dev/argspell-brms-accepts.R measures both.
+# not. Both were measured.
 #
 # pp_check() is the one method here that does NOT take the alias, and
 # that is now settled rather than open. brms HONORS re.form on
@@ -15,7 +15,7 @@
 # rather than copied: matching brms means matching what brms decided,
 # not reproducing a leak. predictive_interval() is the contrast, where
 # brms honors the alias silently and deliberately and this package
-# follows it. dev/argspell-brms-accepts.R records the mechanism.
+# follows it.
 #
 # frmtmb keeps the fit-side half of this suite (pp_check() on a fit, and
 # the rule that the fit surface speaks brms alone).
@@ -181,8 +181,8 @@ test_that("the re_formula switch takes effect in sample", {
   skip_if_not_installed("bayesplot")
   cs <- sp_case()
 
-  # non-vacuity: the switch takes effect IN-SAMPLE (review finding: it
-  # used to be consulted only under newdata), so NA must differ from
+  # non-vacuity: the switch takes effect IN-SAMPLE (it used to be
+  # consulted only under newdata), so NA must differ from
   # the default NULL wherever the model has random effects, under the
   # same RNG seed
   set.seed(9)
@@ -241,7 +241,7 @@ test_that("giving both spellings is refused, not resolved", {
 # The other half of the seam. A brms-named method speaks brms's argument
 # NAMES, and it must also put them in brms's ORDER, or a positional call
 # ported from brms answers a different question with nothing said.
-# dev/samplegen-findings.md item 4 found ten methods diverging at a
+# Ten methods were found diverging at a
 # positional slot, two of them silently.
 
 brms_ten <- c("as.mcmc", "log_lik", "mcmc_plot", "posterior_epred",
@@ -256,7 +256,7 @@ positional_args <- function(f) {
   a[seq_len(match("...", a, nomatch = length(a) + 1L) - 1L)]
 }
 
-# the review's own criterion: the first position at which the two
+# the criterion: the first position at which the two
 # names differ, over the positions both sides have
 first_divergence <- function(b, o) {
   k <- min(length(b), length(o))
@@ -380,7 +380,7 @@ test_that("the slots this package cannot answer refuse by name", {
   expect_error(log_lik(ds, re_formula = NA), "does not take re_formula")
   expect_error(psis(ds, nd), "does not take newdata")
   # posterior_linpred() refuses an argument it does not have, as
-  # posterior_epred() does; it returned the matrix (backlog 3594)
+  # posterior_epred() does; it returned the matrix
   expect_error(posterior_linpred(ds, junk = 1),
                "posterior_linpred() has no argument `junk`", fixed = TRUE)
   expect_error(posterior_epred(ds, junk = 1),

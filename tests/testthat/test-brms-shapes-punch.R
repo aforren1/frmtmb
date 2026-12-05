@@ -1,11 +1,9 @@
-# What the first review of items 2.6d and 2.6f found: two blockers,
-# five majors and the minors worth fixing
-# (dev/reviews/20260918-shapes.md).
+# The defects found in the 0.61.0 return shapes and predictive summary:
+# two blockers, five majors and the minors worth fixing.
 #
-# Every assertion here was run against the build the review read and
-# recorded failing: dev/shapes-log/seen-failing-punch1.txt for this
-# file, and dev/shapes-log/interop-lane-seen-failing.txt for the four
-# items whose failure is only visible through a third-party package.
+# Every assertion here was run against the build before the fixes and
+# recorded failing, the four items whose failure is only visible
+# through a third-party package included.
 
 punch_fit <- local({
   cache <- new.env(parent = emptyenv())
@@ -92,7 +90,7 @@ test_that("predict() takes brms's sample_new_levels = \"gaussian\"", {
 test_that("fixef(), vcov() and summary()$fixed carry the thresholds", {
   fit <- punch_fit("ord")
   fe <- fixef(fit)
-  # brms's own rows on the same model (dev/shapes-p1-brmsord.R)
+  # brms's own rows on the same model
   expect_equal(rownames(fe), c("Intercept[1]", "Intercept[2]", "x"))
   V <- vcov(fit)
   expect_equal(dim(V), c(3L, 3L))
@@ -186,7 +184,7 @@ test_that("predict() on a multivariate fit is brms's n x 4 x nresp", {
   expect_equal(dimnames(d)[[3L]], c("y", "y2"))
 })
 
-# The minors the review asked for.
+# The minor fixes.
 
 test_that("an ordinal fitted() cannot report a probability outside [0, 1]", {
   fit <- punch_fit("ord")

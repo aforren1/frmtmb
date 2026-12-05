@@ -47,10 +47,9 @@ ddm_lphi <- function(x) -0.5 * log(2 * pi) - 0.5 * x * x
 #' response IN THE WHOLE DATA SET, which is a much rarer thing: one slow
 #' trial does not reach it and cannot.
 #'
-#' Where 20 comes from, measured on simulated wiener data
-#' (`dev/smallitems-findings.md` carries the tables). Over 192 cells at
-#' the parameters a two-choice task actually produces, boundary 2 to 5,
-#' non-decision time 0.5 to 5 seconds, drift 0.3 to 2, at 12 to 80
+#' Where 20 comes from, measured on simulated wiener data. Over 192
+#' cells at the parameters a two-choice task actually produces, boundary
+#' 2 to 5, non-decision time 0.5 to 5 seconds, drift 0.3 to 2, at 12 to 80
 #' trials, the fastest response ran from 0.599 to 6.605 seconds and
 #' NONE false alarmed; and over 81 cells at the standard published
 #' range, all 81 are caught when the same data is read as milliseconds.
@@ -129,8 +128,7 @@ ddm_check_units <- function(y, what) {
 # a between-subject spread of 26 ms on a mean of 250 ms, 20 of the 30
 # subjects have a true `ndt` above the global minimum while NONE is
 # above its own; the fit then runs to the wall and reports a 7.2e-06
-# standard error on an answer wrong by ten percent
-# (`dev/scale-findings.md`).
+# standard error on an answer wrong by ten percent.
 #
 # A per-ROW bound cannot live in a link: `linkinv()` is handed a vector
 # whose length is the rows being predicted, so a captured per-row bound
@@ -198,8 +196,8 @@ ddm_scaled_logit <- function(ub, dpar, what = "wiener", package = NULL) {
 #' is by the level INDEX, arguing that a data frame carries its levels
 #' through a subset. It carries the level SET through `[`. It does not
 #' carry the ORDER through `droplevels()`, `relevel()`, or a prediction
-#' grid the user builds, and each of those permutes the indices. Review
-#' `dev/reviews/2026-09-09-ndt.md` B1 measured it: after `droplevels()`
+#' grid the user builds, and each of those permutes the indices. It was
+#' measured: after `droplevels()`
 #' every row was paired with the PREVIOUS group's bound, silently, which
 #' is the defect this whole change exists to remove.
 #'
@@ -716,7 +714,7 @@ ddm_accepts <- list(
   # `ndt` varies by subject already has a condition per subject and a
   # per-CONDITION bound would reach the density exactly as `ndt` does.
   # What that costs is a Fokker-Planck solve per subject. Not that a
-  # bound could not reach it. See dev/ndt-findings.md.
+  # bound could not reach it.
   gddm       = c("dec", "vint", "vreal", "weights"),
   lba        = c("vint", "weights", "ndt_group"),
   rdm        = c("vint", "weights", "cens", "trunc", "ndt_group"),

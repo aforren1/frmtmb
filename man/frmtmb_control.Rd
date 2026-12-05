@@ -74,7 +74,7 @@ default mean the same thing on every design: an absolute gradient
 grows with the sample size, because the optimizer stops on a
 RELATIVE change in an objective that grows with it, while the
 remaining log likelihood does not. Measured over 720 correct fits on
-nine designs at four sample sizes (\code{dev/gradcheck-findings.md}), the
+nine designs at four sample sizes, the
 gradient alone warned on 289 of them and the two readings together
 on none.
 

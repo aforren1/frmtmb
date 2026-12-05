@@ -3,8 +3,7 @@
 # log-likelihood must not move. Up to 0.79.1 the optimizer stopped at its
 # start with code 0 at m = 1e6 (poisson with (1 | g): slope 6 to 9
 # standard errors off, 20 to 47 log-likelihood units short, mostly
-# silent), and the frame dropped the slope as aliased from m = 1e7
-# (dev/bigx-findings.md).
+# silent), and the frame dropped the slope as aliased from m = 1e7.
 
 offset_data <- function(family, m, seed, re = TRUE, n = 150L, G = 15L) {
   set.seed(seed)
@@ -330,7 +329,7 @@ test_that("a product of shifted columns beside `0 + f` is judged centered", {
   # `0 + f` spans the constant with no intercept column, and the rank
   # test read such a design uncentered: it dropped w1:w2 at 1e5 (capped)
   # and at 1e6 with the message "rank deficient", 84 to 101
-  # log-likelihood units short (release review of 0.80.0)
+  # log-likelihood units short
   set.seed(7)
   n <- 300
   d <- data.frame(z1 = stats::rnorm(n), z2 = stats::rnorm(n),

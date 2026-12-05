@@ -204,7 +204,7 @@ test_that("the sampler's check asks whether the posterior integrates", {
   # natural scale with the log link's Jacobian, sigma^1, so the
   # objective goes like sigma^(1 - excess) at 0. Through 0.81.0 the MAP
   # check left that power out and refused the model
-  # (dev/reviews/wcheck-review-misc.R, part jac: slope -0.5 at E 0.5)
+  # (slope -0.5 at E 0.5)
   dh <- d
   dh$w <- 1
   dh$w[1] <- 1.5
@@ -258,7 +258,7 @@ test_that("cens() does not turn the check off: it counts uncensored rows", {
 })
 
 test_that("zero_inflated_asym_laplace is asym_laplace on its nonzero rows", {
-  # dev/rel073-zial-probe.R: with (1 | obs) the Laplace objective ran to
+  # with (1 | obs) the Laplace objective ran to
   # logLik 278.05 and 201.90 on 80 unweighted rows; a group of four rows
   # per level stayed at -119.29 and -124.25
   d <- wu_data()
@@ -421,7 +421,7 @@ test_that("each response of a multivariate model is checked on its rows", {
   # through 0.81.0 the check returned for more than one response, and
   # mvbf() with (1 | obs) per response ran away without a refusal: two
   # gaussian responses reached logLik 836.78 at log sigma -37.49 and
-  # -21.39 with false convergence (dev/wcheck-cases.R, part mv)
+  # -21.39 with false convergence
   d <- wu_data()
   set.seed(20261111)
   d$ly2 <- d$ly + stats::rnorm(nrow(d), 0, 0.5)
@@ -490,7 +490,7 @@ test_that("a censored row costs nothing under Laplace when a mean brings
   # A mean above every bound puts each censored row's probability at 1
   # at its own effect's prior mean, where the data give that effect no
   # curvature, and the objective grows with the uncensored excess alone
-  # (dev/wcheck-cens-path.R: slopes 0.5, 2, 4 and 7.5)
+  # (slopes 0.5, 2, 4 and 7.5)
   d <- wu_data()
   olre <- "gives every observation its own random effect"
   q <- unname(stats::quantile(d$ly, 0.8))
@@ -560,7 +560,7 @@ test_that("a free coefficient that moves one cell's rows alone is refused", {
   # through 0.81.0 a prior that bounded some cell means of sigma ~ 0 +
   # fac, or the intercept of sigma ~ 1 + fac, exempted the model while
   # the free cell ran away (logLik 377.18 at log sigma -36.89; 437.86 at
-  # -23.24; dev/wcheck-cases.R, part prior)
+  # -23.24)
   d <- wu_data()
   olre <- "gives every observation its own random effect"
   expect_gt(sum(d$w[d$fac == "a"] - 1), 0)
@@ -586,8 +586,8 @@ test_that("a free coefficient that moves one cell's rows alone is refused", {
   # need not: frmtmb puts that prior on the centered intercept, which
   # the contrast moves too, so the check stays open there. The model
   # below has its maximum with the prior (logLik -94.2889 on 0.81.0; a
-  # profile in b_facb falls to -193.36 at -35,
-  # dev/reviews/wcheck-review-center3.R) and none without it (slope 2 =
+  # profile in b_facb falls to -193.36 at -35)
+  # and none without it (slope 2 =
   # the cell's excess)
   set.seed(20261111)
   dc <- data.frame(obs = factor(seq_len(80)), x = stats::rnorm(80),
@@ -624,7 +624,7 @@ test_that("a power-law prior tail on a shape bounds only past the growth", {
   # the objective goes like shape^(excess / 2 - nu): bounded when nu
   # exceeds excess / 2. Through 0.81.0 any student_t on the shape
   # exempted the model, and student_t(3, 0, 2.5) ran to logLik 1.8e10 at
-  # log shape 51.7 (dev/wcheck-cases.R, part prior)
+  # log shape 51.7
   d <- wu_data()
   E <- sum(d$w) - nrow(d)
   expect_gt(E / 2, 4)
@@ -638,7 +638,7 @@ test_that("a power-law prior tail on a shape bounds only past the growth", {
                wu_refusal)
   # half a power on each side of the boundary nu = excess / 2: below it
   # the objective grows like shape^0.5 and is refused, above it it falls
-  # like shape^-0.5 and is not (dev/wcheck-fr-boundary.R: slopes +0.500
+  # like shape^-0.5 and is not (slopes +0.500
   # and -0.500 at E 12 and nu 5.5, 6.5)
   t_at <- function(nu) sh(sprintf("student_t(%.6f, 0, 2.5)", nu))
   expect_error(frm(fo, family = G, data = d, prior = t_at(E / 2 - 0.5)),
@@ -665,7 +665,7 @@ test_that("a prior on sigma counts its Jacobian, as the objective does", {
   # log link's Jacobian, so the MAP objective goes like
   # sigma^(order + 1 - excess) at 0: bounded when order + 1 exceeds the
   # excess. Through 0.81.0 the check read order > excess and refused
-  # bounded models (dev/reviews/wcheck-review-misc.R, part jac: slope
+  # bounded models (slope
   # -0.5 per unit of -log sigma at an excess of 0.5 under normal(0, 1))
   d <- wu_data()
   n <- nrow(d)
@@ -693,8 +693,8 @@ test_that("a prior that bounds the mean keeps censored rows' cost", {
   # a constant mean puts every right-censored row's probability at 1
   # only if it can rise above the bound; uniform(-5, 0.5) on the
   # intercept keeps it below 1.668, so each censored row still takes
-  # 1/2 and the model has its maximum (dev/reviews/wcheck-review-cens2.R:
-  # profile slopes -6.33 and -2.33 at excesses 2 and 6)
+  # 1/2 and the model has its maximum (profile slopes -6.33 and -2.33 at
+  # excesses 2 and 6)
   set.seed(20261111)
   d <- data.frame(obs = factor(seq_len(80)), x = stats::rnorm(80))
   d$y <- 1 + 0.5 * d$x + stats::rnorm(80)
@@ -721,7 +721,7 @@ test_that("a prior that bounds the mean keeps censored rows' cost", {
 test_that("a prior names a response in brms's spelling too", {
   # resp = "ya" is brms's name for the response y_a, and frmtmb applies
   # it; the check read only "y_a" and refused a model that a prior on
-  # each sigma bounds (dev/reviews/wcheck-review-respname.R)
+  # each sigma bounds
   set.seed(20261021)
   n <- 80
   d <- data.frame(obs = factor(seq_len(n)), x = stats::rnorm(n),
@@ -749,9 +749,8 @@ test_that("the Jacobian a natural-scale prior carries follows the link", {
   # log |dx / d eta| goes like x^j: j = 1 for log at both ends; 0 for
   # identity; softplus 1 toward 0 and 0 toward infinity; squareplus 2
   # toward 0 and 0 toward infinity. A first fix applied the log link's
-  # j = 1 to every link and refused bounded models
-  # (dev/reviews/wcheck-short-shapelinks.R, wcheck-short-links.R;
-  # every boundary profiled on both sides in dev/wcheck-fr-links.R)
+  # j = 1 to every link and refused bounded models (every boundary
+  # profiled on both sides)
   set.seed(20261111)
   n <- 80
   d <- data.frame(obs = factor(seq_len(n)), x = stats::rnorm(n))
@@ -799,7 +798,7 @@ test_that("the Jacobian a natural-scale prior carries follows the link", {
   # frechet's nu, default link logm1 (dnu/deta = nu - 1, j = 1 as nu
   # grows), excess 6: student_t(5.5) on nu leaves the MAP objective
   # growing like nu^0.5, student_t(6.5) bounds it
-  # (dev/wcheck-fr3-frechet.R: slopes +0.50 and -0.50)
+  # (slopes +0.50 and -0.50)
   set.seed(20261111)
   df_ <- data.frame(obs = factor(seq_len(n)), x = stats::rnorm(n))
   mf <- exp(0.5 + 0.3 * df_$x + stats::rnorm(n, 0, 0.3))
@@ -818,9 +817,8 @@ test_that("the sampler's verdict does not depend on the link", {
   # with the Jacobian the posterior's integral over eta is the integral
   # of p(x) L(x) dx, so the sample route reads power 1 for every link,
   # as 0.81.0 did; only the MAP objective carries the link's power
-  # (dev/reviews/wcheck-short2-routes.R; the profiled posterior mass of
-  # the first case falls 0.50 per decade of sigma,
-  # dev/reviews/wcheck-short2-mass.R)
+  # (the profiled posterior mass of
+  # the first case falls 0.50 per decade of sigma)
   set.seed(20261111)
   n <- 80
   d <- data.frame(obs = factor(seq_len(n)), x = stats::rnorm(n))
@@ -868,7 +866,7 @@ test_that("a hurdle or zero-inflated point mass neither grows nor stops it", {
   # hurdle_lognormal to logLik 968.9 at log sigma -37.5, and
   # zero_inflated_beta with its other rows' excess 4 and the zeros at
   # weight 0.5 stopped at conv 0 at a point the objective rises from by
-  # 2.00 per unit of log phi (dev/wcheck2-4968.R). A row at the point
+  # 2.00 per unit of log phi. A row at the point
   # mass reads only hu or zi, so the excess is the other rows'
   d <- wu_data()
   n <- nrow(d)
@@ -910,7 +908,7 @@ test_that("two cells of sigma move with the centered intercept held", {
   # With it held, sigma can still shrink on cell j's rows and grow on
   # cell k's, and the objective gains E_j / n_j and loses W_k / n_k per
   # unit; slopes of exactly +-0.100 along that direction on both sides
-  # of the boundary (dev/wcheck2-4977.R). 0.82.0 let the first case run
+  # of the boundary. 0.82.0 let the first case run
   # to logLik 612.75 (conv 1)
   olre <- "gives every observation its own random effect"
   P <- function(...) set_prior(..., dpar = "sigma")
@@ -967,7 +965,7 @@ test_that("two cells of sigma move with the centered intercept held", {
   # a saturated design in another coding: each distinct row is a unit,
   # so contr.sum and a full interaction are decided as treatment
   # coding is (0.82.0's pair rule passed both; logLik 742.669 and 521.28,
-  # conv 1, dev/reviews/wcheck2-review-pair.R)
+  # conv 1)
   ds <- d3
   contrasts(ds$fac) <- stats::contr.sum(3)
   fs <- frame_w(ds, fc, c(a = 0.3, b = 1, c = 1.4))
@@ -996,7 +994,7 @@ test_that("two cells of sigma move with the centered intercept held", {
   # a held column makes the moves a linear program that the rule does
   # not solve: with normal(0, 1) on facb every pair moves facb, and the
   # model is let through although c can fall while a and b rise
-  # together (filed; slope 13.7 on the review's data)
+  # together (filed; slope 13.7 on one data set)
   pb <- c(pic, P("normal(0, 1)", class = "b", coef = "facb"))
   expect_null(check_weights_unbounded(
     f3$spec, frame_w(d3, fc, c(a = 0.524, b = 0.416, c = 1.774)), pb))
@@ -1005,7 +1003,7 @@ test_that("two cells of sigma move with the centered intercept held", {
 test_that("the pair rule's cost does not grow with the pairs", {
   # 0.82.0's first pair rule intersected row sets for every ordered pair
   # of levels: 13.75 s on 4000 rows and 200 levels, against 0.16 s for
-  # the rest of the check (dev/reviews/wcheck2-review-time2.R). Counted,
+  # the rest of the check. Counted,
   # not timed: base::intersect() calls during one check
   set.seed(3)
   nn <- 2000

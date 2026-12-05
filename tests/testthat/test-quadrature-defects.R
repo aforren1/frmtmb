@@ -1,6 +1,5 @@
 # The quadrature defect cluster the grammar fuzzer and the
-# compatibility-registry probes turned up at v0.23.0
-# (dev/fuzz-findings.md N1-N3, dev/test-backlog.md).
+# compatibility-registry probes turned up at v0.23.0.
 #
 # Every one of them traces back to the same property of TMBad's
 # marginal_gk transform: it rescales each integrand ONCE, at whatever
@@ -63,7 +62,7 @@ test_that("quadrature reports every conditional mode, not just the first", {
   expect_false(anyNA(fq$estimates$b))
   expect_equal(length(fq$estimates$b), ng)
   # fitted() and residuals() say their Est.Error omits the group-effect
-  # term (lane wt-predfix); only the estimates are asserted here
+  # term; only the estimates are asserted here
   expect_false(anyNA(quad_quiet(fitted(fq))[, "Estimate"]))
   no_sd <- "integrates the random effects out"
   re <- allow_warnings(ranef(fq), no_sd, require = no_sd)[[1L]]
@@ -148,7 +147,7 @@ test_that("quadrature survives non-gaussian families", {
       # a beta fit can put the sd at zero: on the one-block rule that is
       # a boundary fit, as under Laplace; the nested rule keeps the
       # "flat" verdict, since the boundary check cannot run on that
-      # objective (lane setier)
+      # objective
       fit <- allow_boundary(allow_warnings(
         frm(bf(fo) + cs$fam, data = dd, quadrature = TRUE),
         "Standard errors are not available"))
@@ -237,8 +236,7 @@ test_that("the stationary-point escape runs before the rule is anchored", {
   # a skew normal started at alpha's declared stationary point: the
   # Laplace warm start stalls there, the rule was anchored at the stall,
   # and the escape on that frozen rule landed 1.0e-2 short of the fit
-  # from the default start, against 1e-8 under Laplace
-  # (dev/quadseam-punch1c.R, wt-skewinit's acceptance seed 1)
+  # from the default start, against 1e-8 under Laplace (seed 1)
   skip_on_cran()
   set.seed(1)
   n <- 200
@@ -264,7 +262,6 @@ test_that("quadrature does not stop a runaway at a false maximum", {
   # weights check by design, so the fit reaches the rule. The rule frozen
   # at the Laplace start stopped at log sigma -4.06 with code 0 and no
   # warning, where the exact integral rises by 38.5 per unit of log sigma
-  # (dev/quadseam-runaway3.R, the data of lane wcheck's review)
   skip_on_cran()
   set.seed(20261111)
   n <- 80
@@ -292,8 +289,8 @@ test_that("a quadrature fit at its maximum settles in silence", {
   # class. The rule taped at the estimate reads a gradient of calibration
   # noise: at grad_tol = 1e-5 the two binomial fits spent 10 rounds that
   # did not move and then warned that the estimate was not the maximum,
-  # where it is the exact maximum to 1e-9 (review of lane quadseam,
-  # MAJOR 1). The third is a Bernoulli fit at the default tolerance.
+  # where it is the exact maximum to 1e-9. The third is a Bernoulli fit at the
+  # default tolerance.
   # Every class is counted, not only frmtmb_quad_unsettled, because the
   # convergence check reads the tape the loop returns, and a gradient of
   # noise there warned too
@@ -331,8 +328,7 @@ test_that("a quadrature fit at its maximum settles in silence", {
 
 test_that("a quadrature sd at zero is a boundary fit, as under Laplace", {
   # it had a finite Wald standard error, 0.1355 on an sd of 4.8e-5, and
-  # an interval reaching -0.27 (dev/quadseam-boundary.R, seed 3 of
-  # dev/fuzzfix-quad-boundary.R)
+  # an interval reaching -0.27
   set.seed(3)
   d <- data.frame(g = factor(rep(1:20, each = 6)), x = rnorm(120))
   d$y <- rbinom(120, 1, plogis(0.2 + 0.5 * d$x))
@@ -367,7 +363,6 @@ test_that("a quadrature sd stuck near zero is restarted from a larger sd", {
   # the group sd at exp(-20.4), the rule taped there stopped with it, and
   # the fit ended 5.5e-2 below the maximum at exp(-2.55) with no warning;
   # the exact integral confirms both values to 4e-9
-  # (dev/quadseam2-snref.R, items 4836 and 4861)
   skip_on_cran()
   set.seed(6)
   n <- 200
@@ -406,7 +401,6 @@ quad_limit_conds <- function(expr) {
 test_that("a coefficient run off under quadrature loses its SE as under Laplace", {
   # a poisson level whose every count is zero: Laplace gives the limit
   # verdict, quadrature gave a standard error of 7471 and no warning
-  # (dev/reviews/quadseam-review-limit.R, item 4867)
   set.seed(5)
   d <- data.frame(g = factor(rep(1:20, each = 9)),
                   f = factor(rep(c("a", "b", "c"), 60)), x = rnorm(180))

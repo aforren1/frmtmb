@@ -11,8 +11,8 @@
 #' + e` (n 101000, 50 columns, residual sd 1) sigma started at 1e4 and
 #' every slope at 0, the first steps put the group sd at its boundary,
 #' where the gradient on the log scale vanishes, and the fit stopped
-#' 9107.66 below lme4 at code 0 with no warning (dev/optrap-p2-wide1.R,
-#' dev/optstart-findings.md). Started at the coefficients of a
+#' 9107.66 below lme4 at code 0 with no warning.
+#' Started at the coefficients of a
 #' least-squares fit and the spread of its residuals, the same fit
 #' reaches lme4's maximum.
 #'
@@ -51,8 +51,7 @@
 #'   rest of the design takes the signal they share with it: on
 #'   test-v11.R's scalar-on-function regression the smoothing sd then
 #'   ran to its boundary and the fit stopped 0.18 below mgcv's maximum at
-#'   code 0, and test-smooth-population.R's fit 7.02 below 0.70.0's
-#'   (dev/optstart-sof.R, dev/optstart-findings.md).
+#'   code 0, and test-smooth-population.R's fit 7.02 below 0.70.0's.
 #' * The design's condition number, columns at unit length, is at most
 #'   1e5 (see below in start_ls_one()).
 #'
@@ -147,8 +146,8 @@ start_ls_one <- function(frame, lp) {
   # the old start, where the standard-error check withholds the
   # coefficients as "illcond", and 4.10 short from this one with a
   # large-gradient warning, under which the check does not run and the
-  # coefficients' SEs were 0.05 to 0.12 of the true ones
-  # (dev/optstart-poly8.R). The bound and the number are newton_polish()'s
+  # coefficients' SEs were 0.05 to 0.12 of the true ones.
+  # The bound and the number are newton_polish()'s
   # (lp_design_kappa()), which takes such fits on from the stop.
   if (!(lp_design_kappa(lp) <= 1e5)) return(NULL)
   r <- fit$resid
@@ -226,7 +225,7 @@ trigamma_inverse <- function(v) {
 #' link-scale response is not the link of the mean. A family whose `mu`
 #' link is not the identity has `z`, the link-scale response (`NA` where
 #' a row does not inform it), and may have `wt`, working weights.
-#' dev/optstart-relations.R measures each relation on simulated data.
+#' Each relation was measured on simulated data.
 #'
 #' @noRd
 start_ls_rules <- local({
@@ -266,8 +265,6 @@ start_ls_rules <- local({
                         # from larger starts: rms / sqrt(2) failed 10 of
                         # 10 such fits, rms / 2 fails 5 of 10 as 0.70.0
                         # did, and a third-moment split failed 9 of 10
-                        # (dev/optstart-rev-exgfix.R,
-                        # dev/optstart-exg-arms.R)
                         s <- ls_rms(r, w) / 2
                         list(sigma = s, beta = s)
                       }),
@@ -341,8 +338,8 @@ start_ls_rules <- local({
 #' Which rows of a response are data: `FALSE` where `mi()` imputes the
 #' value. The frame stores an imputed value as 0, so without this the
 #' zeros read as observations: on brms_missings' `bmi | mi()` the unit
-#' came from a response nine of whose 25 rows were 0 (lane remeasure,
-#' R1). `resp` is the response's key in `frame$y`, a name or a position.
+#' came from a response nine of whose 25 rows were 0.
+#' `resp` is the response's key in `frame$y`, a name or a position.
 #'
 #' @noRd
 response_observed <- function(frame, resp) {

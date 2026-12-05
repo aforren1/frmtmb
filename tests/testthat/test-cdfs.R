@@ -73,8 +73,8 @@ test_that("the incomplete gamma pair matches stats::pgamma() in both tails", {
 
 test_that("the incomplete beta pair holds above x = 0.6, past stats", {
   # Rmpfr::pbetaI() put stats::pbeta() 7.9e-4 out at (0.99; 1e5, 7),
-  # where the pair gives -970.16014318 to all ten digits
-  # (dev/cdfs-acc.R). Here the closed form at a whole second shape, a
+  # where the pair gives -970.16014318 to all ten digits.
+  # Here the closed form at a whole second shape, a
   # finite sum, is the referee: I_x(a, 1) = x^a and I_x(1, b) =
   # 1 - (1 - x)^b
   x <- c(1e-8, 0.01, 0.3, 0.5, 0.6, 0.8, 0.99, 1 - 1e-8)
@@ -410,8 +410,8 @@ test_that("the other continuous fits are their hand-rolled likelihoods", {
     } else brmsfamily(nm)
     # the asymmetric Laplace likelihood has a kink at every observation,
     # and its fit stops at nlminb's false convergence on these data with
-    # no censoring at all, on the 0.72.0 build as on this one
-    # (dev/cdfs-dbg14.R); the identity below holds at the stop. Its
+    # no censoring at all, on the 0.72.0 build as on this one;
+    # the identity below holds at the stop. Its
     # Hessian standard errors are refused by name
     ok <- if (nm == "asym_laplace") {
       c("false convergence", "Large maximum absolute gradient",

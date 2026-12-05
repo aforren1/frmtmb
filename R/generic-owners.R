@@ -49,7 +49,7 @@
 #
 # The first version of this file swapped frmtmb's binding for the
 # owner's inside `.onLoad`, and set a load hook per owner for an owner
-# that turned up later. It worked, and review broke it three ways that
+# that turned up later. It worked, and later checks broke it three ways that
 # an active binding cannot be broken:
 #
 #  * The hook path had to write into a SEALED namespace and into the
@@ -70,9 +70,9 @@
 #    neither, because both are copies taken at attach time.
 #
 # The cost is one closure call per ACCESS of the name instead of one
-# per session, and it is a real cost rather than a rounding error:
-# see dev/generics-adoptcost.R for the number on this box, measured
-# against an ordinary binding lookup and against one `fixef()` call.
+# per session, and it is a real cost rather than a rounding error,
+# measured against an ordinary binding lookup and against one `fixef()`
+# call.
 # These names are reached once per user action, not in a loop, so
 # the trade is the right one; it is stated rather than waved away
 # because the first spelling of this file called it small and the
@@ -82,7 +82,7 @@
 #'
 #' nlme is Recommended and ships with R; generics declares only base
 #' packages, `library(generics)` costing 0.000 s at the minimum of 12
-#' replicates against 0.860 s for lme4 (`dev/generics-loadcost.R`).
+#' replicates against 0.860 s for lme4.
 #' So these four are free. Three of them need nothing further;
 #' `refit` also joins the run-time table, because lme4 defines a
 #' rival `refit` that this import cannot reach.
@@ -100,8 +100,7 @@ NULL
 #' Ownership was audited with `parseNamespaceFile()` over every
 #' installed package, never with grep, because nlme declares its
 #' exports in a multi-name block that a one-name-per-line grep cannot
-#' see. `dev/generics-audit.R` and `dev/generics-audit2.R` hold the
-#' audit; the second also reports where each brms method is registered,
+#' see. The audit also reports where each brms method is registered,
 #' which is what decides the target: brms imports `loo` from loo and
 #' `as_draws_df` from posterior, so its methods for those live in the
 #' OWNER's table and deferring to the owner reaches them.
@@ -214,7 +213,7 @@ frm_adopt_target <- function(gen, owners) {
 #' holds the owner's NAMESPACE ENVIRONMENT beside the function, and
 #' validating it is an environment identity test: a namespace that
 #' was unloaded and reloaded is a different environment, so a stale
-#' instance cannot be served. That is the failure the round-1
+#' instance cannot be served. That is the failure the first
 #' binding swap had, and it is closed here by construction rather
 #' than by a hook.
 #'

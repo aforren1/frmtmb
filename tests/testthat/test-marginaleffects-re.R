@@ -3,8 +3,7 @@
 # coefficients read), and get_vcov() their joint covariance with the
 # coefficients, so the delta method holds the uncertainty fitted() holds.
 # Through 0.79.1 get_coef() held the coefficients alone: on 168 mixed fits
-# avg_predictions() was off by more than 25 percent on 77 percent of them
-# (dev/review-predread-r2-mfxrate.R; dev/mfxse-findings.md has the after).
+# avg_predictions() was off by more than 25 percent on 77 percent of them.
 
 mre_data <- function(seed = 7411, J = 12L, m = 20L) {
   set.seed(seed)
@@ -117,7 +116,7 @@ test_that("hypotheses() on the coefficients keeps their rows and errors", {
   # the default joint test is of the coefficients: marginaleffects' joint
   # test calls get_coef() with no argument, and with the group-level effects
   # in it the test was of 24 modes as well (F 328 on 27 df against 15.4 on
-  # 3; dev/reviews/2026-11-06-mfxse.md, M1). The reference is the Wald
+  # 3). The reference is the Wald
   # statistic from vcov() by hand
   hj <- marginaleffects::hypotheses(fit, joint = TRUE)
   b <- fe[, "Estimate"]
@@ -132,8 +131,7 @@ test_that("hypotheses() on the coefficients keeps their rows and errors", {
 
 # A function as `hypothesis` gets the model and is differentiated as any
 # quantity is, so the effects stay in: holding them there read 1.774 where
-# avg_predictions() alone reads 0.143 (dev/reviews/2026-11-06-mfxse.md,
-# short check, S1)
+# avg_predictions() alone reads 0.143
 test_that("hypotheses(fit, <function>) holds the group-level effects", {
   skip_if_not_installed("marginaleffects")
   d <- mre_data()
@@ -219,8 +217,8 @@ test_that("what no parameter holds is still said, by name", {
   expect_lt(p$std.error[2L], ft[2L])
   # a slope and a contrast say it too. comparisons() makes its estimate pass
   # after get_vcov(), inside a handler that muffles every warning, and the
-  # check that warned there said nothing (dev/reviews/2026-11-06-mfxse.md,
-  # M2); it now warns from the first prediction of the Jacobian
+  # check that warned there said nothing;
+  # it now warns from the first prediction of the Jacobian
   nd3 <- data.frame(x = c(0, 1, 2), f = factor("a", levels = c("a", "b")),
                     g = factor(c("3", "new", "new2")))
   w2 <- "2 read a grouping level the fit did not see"
@@ -292,7 +290,6 @@ test_that("a new level and an unseen gp() position are each counted", {
 # A fit with two blocks: every block's effects are in get_coef(). A build
 # that kept the first block alone read avg_predictions() 2.73 times the
 # reference on such a fit and passed every other test
-# (dev/reviews/2026-11-06-mfxse.md, M3, mutant oneblock)
 test_that("crossed blocks, and a smooth beside a group, are all held", {
   skip_if_not_installed("marginaleffects")
   set.seed(9102)
@@ -353,8 +350,8 @@ test_that("vcov = carries an outer covariance into the group-level effects", {
 })
 
 # The sandwich reaches the effects' block, not the coefficients' alone. A
-# build that took the effects' block from the model passed the test above
-# (dev/reviews/2026-11-06-mfxse.md, M3, mutant sandown). The reference is
+# build that took the effects' block from the model passed the test above.
+# The reference is
 # the joint covariance by hand, Qrr^-1 + J Vf J' with Vf the sandwich, read
 # through frm_lp_basis()'s design, on data whose noise grows with x, where
 # the sandwich moves the effects' block.

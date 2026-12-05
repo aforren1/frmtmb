@@ -171,7 +171,7 @@ test_that("the default priors are brms 2.24's, read off brms itself", {
 
 test_that("the zero shift is per element and only under a log-like link", {
   dd <- sd_prior_data()
-  # the reviewer's case made visible: median(z) is 1 and zeros are
+  # the case made visible: median(z) is 1 and zeros are
   # present, so shifting the WHOLE vector would give log(1.1) = 0.1
   expect_equal(stats::median(dd$z), 1)
   expect_true(any(dd$z == 0))
@@ -392,7 +392,7 @@ test_that("the fit route unpins a chain from a boundary variance mode", {
   withr::local_options(mc.cores = 1)
   # no group effect in the data at all, so maximum likelihood puts the
   # variance component on the boundary: the kidney pathology in
-  # miniature (dev/brms-vignette-audit.md)
+  # miniature
   set.seed(9)
   dd <- data.frame(x = stats::rnorm(80),
                    g = factor(rep(seq_len(8), length.out = 80)))
@@ -635,7 +635,7 @@ test_that("every draws accessor speaks brms's names", {
   expect_equal(colnames(posterior::as_draws_matrix(as_draws(ds))),
                variables(ds))
 
-  # the FIT side takes brms's names on vcov() too since item 2.6f, and
+  # the FIT side takes brms's names on vcov() too since 0.61.0, and
   # keeps the internal spelling where confint() names its rows
   expect_true("Intercept" %in% rownames(stats::vcov(fit)))
   expect_true("(Intercept)" %in% rownames(stats::confint(fit)))

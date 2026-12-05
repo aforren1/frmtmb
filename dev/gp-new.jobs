@@ -1,6 +1,0 @@
-frmtmb tests/testthat/test-gp-profile.R
-frmtmb tests/testthat/test-gp-exact-white.R
-frmtmb tests/testthat/test-gp-influence.R
-frmtmb tests/testthat/test-gp-separation.R
-frmtmb tests/testthat/test-gp-draw-inner.R
-frmtmb tests/testthat/test-gp-names.R

@@ -82,8 +82,8 @@ from the formula route, which has no maximum-likelihood estimate.
 \details{
 \code{coef()}, \code{fixef()}, \code{ranef()} and \code{VarCorr()} are posterior
 quantities, not structural ones, and they are brms's methods on these
-draws, compared \code{identical()} against brms's own installed methods in
-\code{dev/brmsnames-findings.md}. \code{fixef()} is a coefficients x statistics
+draws, compared \code{identical()} against brms's own installed methods.
+\code{fixef()} is a coefficients x statistics
 matrix; \code{ranef()} and \code{coef()} are a list keyed by grouping factor of
 \verb{levels x statistics x coefficients} arrays, and \code{coef()} broadcasts
 every population-level coefficient over the levels, as brms's does;

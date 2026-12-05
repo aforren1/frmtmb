@@ -1,7 +1,6 @@
 # predict() on a gp() field draws its coefficients with the other estimates,
 # and the field at a new position given the drawn field, as brms's draws
-# carry them (R/predict-brms.R predict_b_drawer()). The brms table is in
-# dev/gpfield-findings.md, 1919.
+# carry them (R/predict-brms.R predict_b_drawer()).
 
 gpd_data <- function() {
   set.seed(9200)

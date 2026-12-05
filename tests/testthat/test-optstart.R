@@ -1,6 +1,5 @@
 # Starting values from a least-squares fit of mu (start_ls_plan()) and
-# the restart rule (restart_result()); dev/optstart-findings.md has
-# the measurements behind every case.
+# the restart rule (restart_result()).
 
 # y = 1 + k z1 + ... + b_g + e: a covariate that explains nearly all of
 # the response, so that sd(y) is near k and the residual spread is 1
@@ -20,7 +19,7 @@ test_that("a covariate that explains most of the response reaches lme4", {
   skip_if_not_installed("lme4")
   # 0.70.0 started sigma at sd(y), near 1e3, and every slope at 0; these
   # three seeds stopped 61.6, 32.7 and 33.3 log-likelihood units below
-  # lme4 with a warning (dev/optstart-search.R)
+  # lme4 with a warning
   for (s in c(1, 14, 18)) {
     m <- optstart_wide(s)
     f <- frm(m$fo, data = m$d)
@@ -48,7 +47,7 @@ test_that("mu starts at weighted least squares, sigma at its spread", {
 test_that("each family's scale starts near its value", {
   # data from the family's own simulator with a covariate that explains
   # most of the response; 0.70.0 started these between 0.19 and 13.4
-  # times the true value (dev/optstart-relations.R)
+  # times the true value
   reg <- frmtmb:::family_registry
   cases <- list(
     list("gaussian", gaussian(), list(sigma = 1.5), identity, c(10, 20)),
@@ -173,7 +172,7 @@ test_that("a restart that did not move keeps the converged run's code", {
   expect_null(rr(conv, run(11, 0L, "relative convergence (4)", c(1, 2))))
   # a converged restart, or a first run that did not converge, is kept
   expect_identical(rr(still, conv), conv)
-  # the review's case: a caller's loose rel.tol = 1e-4 at an objective
+  # a caller's loose rel.tol = 1e-4 at an objective
   # near 1e4 allows a gain of 1, but a restart that gains 0.9 and moves
   # 5 units is a different stop and keeps its code
   first <- run(1e4, 0L, "X-convergence (3)", c(0, 0))
@@ -194,7 +193,7 @@ test_that("a restart that did not move keeps the converged run's code", {
 
 test_that("a group sd far above the residual sd converges at lme4", {
   skip_if_not_installed("lme4")
-  # a group sd 1000 times the residual sd (dev/optrap-rev2-b1.R re1000):
+  # a group sd 1000 times the residual sd:
   # from 0.70.0's start (sd(y) for sigma, given here as `start`) seeds 6
   # and 14, and from the least-squares start seed 8, stopped at lme4's
   # maximum at relative convergence, and the restart from there ended in
@@ -222,7 +221,7 @@ test_that("a group sd far above the residual sd converges at lme4", {
 test_that("a mi() coefficient is stepped in its variable's units", {
   skip_if_not_installed("mice")
   skip_if_not_installed("numDeriv")
-  # brms_missings' fit_imp2 (lane remeasure, R1): the mi(chl) column is a
+  # brms_missings' fit_imp2: the mi(chl) column is a
   # zero placeholder, so its coefficient got bmi's unit (8) where chl
   # spreads 45; at 0.70.0 the fit ended at "false convergence (8)" with
   # every standard error NaN, at the optimum 0.67.0 reached
@@ -245,7 +244,7 @@ test_that("a mi() coefficient is stepped in its variable's units", {
 
 test_that("an imputed value is not data for the start or the unit", {
   # mi() stores an imputed value as 0 in the frame; 0.70.0 read those
-  # zeros as observations for the response unit (lane remeasure, R1)
+  # zeros as observations for the response unit
   set.seed(9)
   d <- data.frame(x = rnorm(60))
   d$y <- 50 + 30 * d$x + rnorm(60)

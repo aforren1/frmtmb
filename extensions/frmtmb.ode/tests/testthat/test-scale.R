@@ -1,11 +1,11 @@
-## Phase 0 of dev/extension-gaps-plan.md: the ode row.
+## The realistic-scale measurement tier: the ode row.
 ##
 ## 100 subjects x 8 samples, two states, twice-daily dosing for 7 days
 ## written with `ii`/`addl`, and one `ss` row. 800 rows.
 ##
 ## What the row decides, in the plan's own words: whether the segmented
-## sensitivity solve is usable at population scale, or whether Phase 5's
-## closed-form path (item 5.4) is a prerequisite rather than an option.
+## sensitivity solve is usable at population scale, or whether a
+## closed-form path is a prerequisite rather than an option.
 ##
 ## Choices this file made where the plan left them open.
 ##
@@ -25,7 +25,6 @@
 ## 1.0, `ke` 0.2 against 0.15, `V` 15 against 20), so that the timing is
 ## not the timing of a fit that starts at its own answer.
 ##
-## See dev/scale-findings.md for the numbers this produced.
 
 ode_truth <- list(ka = 1.0, ke = 0.15, V = 20, sigma = 0.3,
                   sd_lka = 0.3, sd_lke = 0.25, amt = 100, ii = 12,

@@ -6,8 +6,8 @@
 # dropping every prefix part that is `mu` or that a univariate model
 # does not have (`brms:::combine_prefix()`, whose part order is
 # `vars_prefix()`: dpar, resp, nlpar). Every piece passes through the
-# renamers brms itself applies, ported below and read from brms 2.23.0
-# in dev/brmsnames-log/brms-bodies6.txt to brms-bodies9.txt:
+# renamers brms itself applies, ported below and read from the bodies of
+# brms 2.23.0's functions:
 #
 # - a design column through `rename()` (`get_model_matrix()`), so
 #   `I(x^2)` is `IxE2` and a level `c-d` is `cMd`;
@@ -224,8 +224,7 @@ brms_coef_table <- function(fit) {
     mo <- vapply(lp[["mo"]] %||% list(), function(e) as.integer(e[["col"]]),
                  1L)
     # brms holds mo() and mi() coefficients in one special-term vector,
-    # `bsp`, so a mi() term is `bsp_` there as well (brms 2.23.0,
-    # dev/correct-log/brms-mi.txt)
+    # `bsp`, so a mi() term is `bsp_` there as well (brms 2.23.0)
     mi <- vapply(lp[["mi"]] %||% list(), function(e) as.integer(e[["col"]]),
                  1L)
     # and so is a me() term, bsp_<prefix>_mexsx (brms 2.23.0 stan_sp())
@@ -586,7 +585,7 @@ brms_par_labels <- function(fit, include_random = TRUE) {
     if (cp == "betad") {
       # not lab[-seq_len(n_beta)]: with no location column that index is
       # empty and selects nothing, which dropped every betad label and
-      # named the draws one column off (dev/ordmix-emptybeta.R)
+      # named the draws one column off
       out <- c(out, lab[seq_along(lab) > n_beta])
       next
     }
@@ -766,8 +765,8 @@ brms_basis_labels <- function(fit) {
 #' while it declares the predictors themselves in the family's order:
 #' `bf(y ~ (1 | h), alpha ~ (1 | g), sigma ~ (1 | ga))` with
 #' `skew_normal()` gives `sd_h`, `sd_g__alpha`, `sd_ga__sigma` but
-#' `b_Intercept`, `b_sigma_Intercept`, `b_alpha_Intercept`
-#' (dev/names-findings.md, item 1). Ties keep the frame's order, which is
+#' `b_Intercept`, `b_sigma_Intercept`, `b_alpha_Intercept`.
+#' Ties keep the frame's order, which is
 #' the formula's within one predictor.
 #'
 #' @noRd

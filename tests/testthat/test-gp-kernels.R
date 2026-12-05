@@ -1,8 +1,8 @@
 # brms's four gp() kernels, cov = "exp_quad", "matern52", "matern32" and
 # "exponential", exact and approximate. The references are brms 2.23.0's
 # formulas written out here (R/formula-gp.R: cov_gp_*() and spd_gp_*()),
-# with no frmtmb code in them. The same against brms's own functions and
-# its compiled program: dev/gpfield-kernels.R and test-brms-lik-gp-exact.R.
+# with no frmtmb code in them. The same against brms's compiled program
+# is test-brms-lik-gp-exact.R.
 
 gk_kern <- function(r, l, cov) {
   s <- r / l

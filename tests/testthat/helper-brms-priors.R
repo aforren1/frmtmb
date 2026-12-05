@@ -12,7 +12,6 @@
 # "helper-brms-priors.R" sorts BEFORE "helper-brms.R", so nothing here
 # may call those at source time. Everything below is a function body.
 #
-# See dev/brms-priors-findings.md for the measurements these pin.
 
 # ---------------------------------------------------------------------
 # What frm(prior =) does with one row of a brms get_prior() table.

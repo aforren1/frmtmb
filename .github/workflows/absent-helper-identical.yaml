@@ -3,11 +3,11 @@
 # saved-fit tests read a fit in, where a package is installed but
 # cannot be loaded, or is not installed. The 0.74.0 release fix exists
 # because one package's copy of that logic drifted from the other's
-# (dev/round-20261023.md, "R CMD check --as-cran"). A testthat helper is
+# under "R CMD check --as-cran". A testthat helper is
 # not installed, so the copies cannot share one file; this job keeps
 # them identical, as scale-helper-identical.yaml does for helper-scale.R.
-# Its master is dev/rel074-helper-absent-package.R, which is copied
-# into each package and is hashed with the copies.
+# Its master, the first file the step below lists, is copied into
+# each package and is hashed with the copies.
 on:
   push:
     branches: [main, master]

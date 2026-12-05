@@ -130,7 +130,7 @@ test_that("the Kalman gain falls as a subject learns", {
     fam, d, pars = list(tau = 0.15, lambda = 0.98, center = 50, mu0 = 50,
                         sigma0 = 12, sigmaD = 2), seed = 56)[[1L]]$choice
   # sigma0 is flat at its estimate here, so it has no standard error
-  # (core's tier-3-first check, lane setier); the trace is the point
+  # (core's tier-3-first check); the trace is the point
   fit <- allow_warnings(
     ln_fit(fam, d, choice | payoff(pay1, pay2, pay3, pay4) ~ 1,
            lambda ~ 1, center ~ 1, mu0 ~ 1, sigma0 ~ 1, sigmaD ~ 1),
@@ -272,7 +272,7 @@ test_that("a parameter may vary within a subject, one value per row", {
   expect_error(frm_task_simulate(fam, d, pars = list(alpha = a[-1], tau = 1)),
                "one per row")
 })
-## ------------------------------------------- the round-two additions
+## ------------------------------------------- later additions
 
 test_that("rlddm refuses a response that is an option code", {
   d <- frm_task_design("bandit2arm", n_subject = 4L, n_trial = 20L,

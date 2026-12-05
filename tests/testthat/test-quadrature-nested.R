@@ -319,8 +319,8 @@ test_that("one block per row is still integrated", {
   expect_s3_class(sm, "summary.frmtmb_fit")
 })
 
-# Unbalanced schools and classes, as the review of this route built them
-# (dev/review-nestquad-acc.R): 16 schools of 1 to 10 classes, classes of
+# Unbalanced schools and classes:
+# 16 schools of 1 to 10 classes, classes of
 # 1 to 6 rows, given rows per class, uniform draws as there.
 quad_nest_mk <- function(seed, n_s, ncl, nr, sd_a, sd_i, gen) {
   set.seed(seed)
@@ -395,11 +395,11 @@ test_that("the inner rule's conditional centering is what makes it exact", {
   err_l <- abs(-fl$obj$fn(fq$opt$par) - ref)
   expect_lt(abs(ref_k(30) - ref) / err_l, 1e-9)
   # 2.4e-8 against a Laplace error of 0.85; an inner rule centered on the
-  # inner block's marginal instead gave 9.8e-7 (dev/nestquad-findings.md)
+  # inner block's marginal instead gave 9.8e-7
   expect_lt(abs(as.numeric(logLik(fq)) - ref) / err_l, 2e-7)
 })
 
-# A near-separable Bernoulli, the review's design: few rows per class and
+# A near-separable Bernoulli: few rows per class and
 # a steep slope, where the frozen rule's optimum lies far from its anchor
 quad_nest_sep_data <- function() {
   quad_nest_mk(20261106, 10, c(2, 3), c(2, 3), 0.5, 0.5, function(d) {

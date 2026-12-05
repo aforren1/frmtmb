@@ -736,7 +736,7 @@ waic.frmtmb_draws <- function(x, ..., compare = TRUE, resp = NULL,
 #' change the matrix are refused as `log_lik()` refuses them, unless
 #' they hold brms's default value; `draw_ids` reaches `log_lik()`: brms
 #' computes the criterion on `newdata`, and passing them on to
-#' `loo::loo.matrix()` dropped them in silence (lane remeasure, R2).
+#' `loo::loo.matrix()` dropped them in silence.
 #' `moment_match` and `reloo` improve brms's estimate by refitting,
 #' which draws cannot do. `pointwise` is brms's memory-saving path to
 #' the same estimate and `k_threshold` only matters with the two
@@ -1527,9 +1527,8 @@ bayes_R2.frmtmb_draws <- function(object, resp = NULL, method = NULL,
 # ---- refusals -------------------------------------------------------
 #
 # Every one of these is a brmsfit method a ported script may call. They
-# fail with a reason and a pointer rather than "could not find function"
-# (see the post-processing column of dev/brms-vignette-port.md), and
-# each names itself so the message identifies one line of source.
+# fail with a reason and a pointer rather than "could not find function",
+# and each names itself so the message identifies one line of source.
 
 #' Refusals for the refit-based and marginal-likelihood brmsfit methods
 #'

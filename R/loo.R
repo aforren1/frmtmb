@@ -2,8 +2,8 @@
 # MAXIMUM-LIKELIHOOD fit answers them with.
 #
 # The estimators themselves are posterior quantities and live in the
-# frmtmb.sample package with the sampler that produces the draws
-# (dev/draws-extraction.md). What stays here is every generic core has a
+# frmtmb.sample package with the sampler that produces the draws.
+# What stays here is every generic core has a
 # method for, so that frmtmb.sample registers its `frmtmb_draws` methods
 # on ONE generic per name rather than masking a pair, and so that a
 # script ported from brms that calls one of these on a fit gets the

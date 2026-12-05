@@ -103,7 +103,7 @@ test_that("predict(newdata =) draws a correlated residual on the new rows", {
 })
 
 test_that("a group-level design is rebuilt under the fit's contrasts", {
-  # backlog 5353: the population-level design read the stored contrasts
+  # the population-level design read the stored contrasts
   # and the group-level one the session's, so a fit made under contr.sum
   # refused every prediction once the option was reset ("columns:
   # (Intercept), fb, fc vs (Intercept), f1, f2")
@@ -142,7 +142,7 @@ test_that("a group-level design is rebuilt under the fit's contrasts", {
 })
 
 test_that("a transformed factor in a group-level term keeps the fit's contrasts", {
-  # review of 2026-11-13, F1: `(1 + factor(cyl) | g)` stored no contrasts,
+  # `(1 + factor(cyl) | g)` stored no contrasts,
   # since the model frame holds `factor(cyl)` and no `cyl`, so the term was
   # rebuilt under the session's option: 0.483 off, silently, under
   # contr.helmert (whose columns are named as contr.sum's), and refused

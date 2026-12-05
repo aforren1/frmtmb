@@ -29,7 +29,7 @@ test_that("a level the fit never saw is a new group, and keeps its name", {
   expect_identical(as.character(unseen$g), rep("99", 3))
   expect_equal(unseen$lower__, new_g$lower__)
   expect_equal(unseen$upper__, new_g$upper__)
-  # the bootstrap draws that new level too: the round-0 build gave the
+  # the bootstrap draws that new level too: the first build gave the
   # POPULATION band here, 0.17 of the Wald width
   b <- at_g(s$fit, list(g = "99"), band = "boot", boot = 30, seed = 5)
   expect_gt(min(width(b) / width(unseen)), 0.5)
@@ -61,7 +61,7 @@ test_that("an observed level's boot band carries its conditional variance", {
   # 0.84.0 each replicate held the level's effect at its fitted value,
   # and the band was 55 to 61 percent of the Wald band (boot 400); the
   # Wald band and brms 2.23.0's posterior band agree within 7 percent
-  # here (dev/smallsilent-findings.md, item 6254)
+  # here
   set.seed(100)
   d <- data.frame(x = stats::rnorm(60), g = factor(rep(1:30, each = 2)))
   d$y <- 1 + 0.5 * d$x + stats::rnorm(30)[d$g] + stats::rnorm(60, sd = 2)
@@ -89,7 +89,7 @@ test_that("a nested term set at its parent draws a new level within it", {
   cond <- list(g = factor(which.max(abs(re)), levels = 1:8))
   w <- at_g(fit, cond)
   b <- at_g(fit, cond, band = "boot", boot = 40, seed = 5)
-  # the round-0 build lost the new g:h variance: 0.25 of the Wald width
+  # the first build lost the new g:h variance: 0.25 of the Wald width
   r <- width(b) / width(w)
   expect_gt(min(r), 0.6)
   expect_lt(max(r), 1.6)
@@ -114,7 +114,7 @@ test_that("crossed terms, one set: the boot band sits on its estimate", {
   bo <- conditional_effects(fit, "x", resolution = 3, re_formula = NULL,
                             conditions = cond, band = "boot", boot = 40,
                             seed = 5)
-  # the round-0 build: 1.035 modes off, and the band excluded its own
+  # the first build: 1.035 modes off, and the band excluded its own
   # estimate at 2 of 3 points
   m <- colMeans(attr(bo, "boot")$t)
   expect_lt(max(abs(m - w$estimate__)), 0.4 * abs(re[lv]))
@@ -131,7 +131,7 @@ test_that("re_formula changes nothing on a model with no group term", {
                            boot = 20, seed = 5)$x
   b <- conditional_effects(fit, "x", resolution = 5, re_formula = NULL,
                            band = "boot", boot = 20, seed = 5)$x
-  # the round-0 build shrank the NULL band to 0.06 to 0.09 of this one
+  # the first build shrank the NULL band to 0.06 to 0.09 of this one
   expect_identical(b$lower__, a$lower__)
   expect_identical(b$upper__, a$upper__)
 })
@@ -182,7 +182,7 @@ test_that("a grouping variable varied as an effect is an observed group", {
   one <- at_g(s$fit, list(g = factor("3", levels = 1:8)), band = "boot",
               boot = 20, seed = 3)
   # the same simulated data and refits, so the level-3 rows are the
-  # level-3 call's band; the round-0 build drew a new level for them
+  # level-3 call's band; the first build drew a new level for them
   rows <- as.character(xg$g) == "3"
   expect_equal(xg$lower__[rows], one$lower__)
   expect_equal(xg$upper__[rows], one$upper__)
@@ -236,7 +236,7 @@ test_that("a gr(g, by = f) row reads only the term of its own f level", {
     expect_true(all(b$lower__ <= w$estimate__ & w$estimate__ <= b$upper__))
     width(b) / width(w)
   }
-  # the round-1 build refused both, reading the f = b term in every row
+  # the second build refused both, reading the f = b term in every row
   r_obs <- ratio(list(f = "a", g = "3"))
   expect_gt(min(r_obs), 0.5)
   expect_lt(max(r_obs), 2)
@@ -253,7 +253,7 @@ test_that("a new level's placeholder never moves a fixed effect's column", {
   # y ~ x + trt + (1 | trt:subj) with trt set and subj unset: the new
   # trt:subj level has to be placed at trt = "b". With nothing locked,
   # it moved trt to "a" and the curve with it (boot mean 0.288, not
-  # 1.092); dev/postfit2-rev-p1-nolock.R
+  # 1.092)
   set.seed(41)
   d <- expand.grid(rep = 1:4, trt = factor(c("a", "b")), subj = factor(1:12))
   d$x <- stats::rnorm(nrow(d))
@@ -292,7 +292,7 @@ test_that("an mm() term's members are grouping variables", {
   expect_equal(new$estimate__, pop$estimate__)
   expect_true(all(width(new) > width(pop)))
   # an observed group: the boot band sits on its estimate and has the
-  # Wald band's width (the round-1 build redrew the term: 5 to 6 times
+  # Wald band's width (the second build redrew the term: 5 to 6 times
   # as wide, near the population curve)
   both2 <- list(g1 = "2", g2 = "2")
   w <- mm_at(both2)
@@ -301,8 +301,8 @@ test_that("an mm() term's members are grouping variables", {
   expect_lt(max(width(b) / width(w)), 2)
   # a new group on boot: two unset members are one new level with their
   # weights added, as the Wald band reads them. Drawn as two levels of
-  # weight 1/2 each, the band was 25 to 38% narrower
-  # (dev/postfit2-rev-p2-mmsplit.R): boot over Wald 0.67 to 0.69
+  # weight 1/2 each, the band was 25 to 38% narrower:
+  # boot over Wald 0.67 to 0.69
   bn <- mm_at(list(), band = "boot", boot = 60, seed = 5)
   expect_gt(min(width(bn) / width(new)), 0.8)
   expect_lt(max(width(bn) / width(new)), 1.25)
@@ -319,8 +319,8 @@ test_that("an mm() term's members are grouping variables", {
 })
 
 test_that("mm() beside (1 | g1) shares g1's placeholder when both are new", {
-  # the plain term placed g1 first, and the mm() term was then refused
-  # (review P2-M1); the two terms' coefficients are separate slots
+  # the plain term placed g1 first, and the mm() term was then refused;
+  # the two terms' coefficients are separate slots
   set.seed(61)
   d <- data.frame(x = stats::rnorm(240),
                   g1 = factor(sample(1:10, 240, TRUE)),
@@ -363,8 +363,8 @@ test_that("an mm() term with a by variable draws each new member's level", {
   # 0.66.0 refused every new member on band = "boot" ("multi-membership
   # term ... with a by variable"). A new member is drawn in the block of
   # its own by-value; the Wald band carries the same variance, so the
-  # bootstrap band has about its width (0.81 to 0.95 at 60 refits,
-  # dev/ceplot-log/mmby-lane.txt), where a band drawing nothing is the
+  # bootstrap band has about its width (0.81 to 0.95 at 60 refits),
+  # where a band drawing nothing is the
   # observed-level band, 0.25 of the Wald width or less
   set.seed(45)
   d <- data.frame(x = stats::rnorm(300),
@@ -403,7 +403,7 @@ test_that("crossed terms at an unseen combination draw its new level", {
   # data never has together. 0.66.0 refused the bootstrap ("cannot draw
   # a new level of the group-level term (1 | g:h)"); the Wald band
   # answered, and the bootstrap band now has its width (1.02 to 1.05 at
-  # 60 refits, dev/ceplot-log/crossed-brms.txt), where the observed
+  # 60 refits), where the observed
   # g:h band is 0.26 of it
   set.seed(49)
   dc <- expand.grid(g = factor(1:6), h = factor(1:5), r = 1:4)
@@ -473,7 +473,7 @@ test_that("a smooth's factor at a level it has no curve for is refused", {
     stats::rnorm(200, 0, 0.3)
   fs <- frm(bf(y ~ s(x, g, bs = "fs", k = 5)), family = gaussian(),
             data = d)
-  # the round-1 build returned an NA estimate here without a word
+  # the second build returned an NA estimate here without a word
   for (rf in list(NULL, NA)) {
     expect_error(conditional_effects(fs, "x", resolution = 3,
                                      re_formula = rf,
@@ -505,7 +505,7 @@ test_that("a new level is drawn once and shared by every panel", {
   expect_identical(ce$x$upper__, ce$z$upper__)
 })
 
-# Punch round 1.
+# Fixes to the first builds.
 
 crossed_fit <- local({
   cache <- NULL
@@ -535,7 +535,7 @@ crossed_fit <- local({
 })
 
 test_that("a renamed level reads the draw, not a fitted level's effect", {
-  # review m1: with the draw written to another level's slot the rows
+  # with the draw written to another level's slot the rows
   # read a real g:h level's fitted effect, and the bootstrap band still
   # has about the right width; only frmtmb.sample's test caught it. The
   # identity: the display minus the same rows predicted with g:h at no
@@ -562,7 +562,7 @@ test_that("a renamed level reads the draw, not a fitted level's effect", {
 })
 
 test_that("the rename refuses a row whose grouping variable is unset", {
-  # review B2: y ~ x + trt + (1 | trt:subj) with nothing set holds trt
+  # y ~ x + trt + (1 | trt:subj) with nothing set holds trt
   # at NA, a grouping variable that is also a predictor. 0.66.0 refused
   # the bootstrap by name; the first build of the rename returned an
   # all-NA frame without a message

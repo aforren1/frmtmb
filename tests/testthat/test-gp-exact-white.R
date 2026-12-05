@@ -1,8 +1,7 @@
 # An exact gp() whose length scale ran below the distances between its
 # positions (R/gp-start.R gp_exact_white()): the field there is an
 # independent effect per position, the likelihood is level toward a length
-# scale of 0, and the length scale is at the end of its range. Rows:
-# dev/gpselimit-exact.R; numbers in dev/gp-findings.md, 4991.
+# scale of 0, and the length scale is at the end of its range.
 
 gpw_row <- function(rep, seed, k = 0) {
   set.seed(7700 + 10 * rep + seed)
@@ -91,8 +90,7 @@ test_that("the white verdict holds on a fit whose random slope is centered", {
   # A slope far from zero makes autoscale center the fit, and the
   # standard-error check then returned the pre-fit's covariance before
   # se_edge_sd() read the field: frm() said the length scale had no
-  # standard error, and vcov() gave it 300.9 on the log scale (release
-  # review of 0.86.0, M1; dev/reviews/rel086-rv/probe4.R, seed 4)
+  # standard error, and vcov() gave it 300.9 on the log scale (0.86.0)
   skip_on_cran()
   d <- gpw_row(3, 4L)
   set.seed(99 + 4L)

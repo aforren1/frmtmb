@@ -180,10 +180,10 @@ Needs frmtmb 0.66.0. No change to the package's code.
   location is several distributional parameters. Requires the frmtmb
   release that carries it.
 
-* **`cens()` and `trunc()` work on `wiener()`** (item 3.4 of the
-  extension plan), on the plain model. A RIGHT-censored row, a trial
-  with no response by the deadline, is scored with the survival over
-  both boundaries, and its `dec()` value is not read. A LEFT- or
+* **`cens()` and `trunc()` work on `wiener()`**, on the plain model. A
+  RIGHT-censored row, a trial with no response by the deadline, is
+  scored with the survival over both boundaries, and its `dec()` value
+  is not read. A LEFT- or
   INTERVAL-censored row reached a boundary, and is scored with the
   defective distribution function of the boundary its `dec()` names. A
   deadline design is `rt | dec(response) + cens(censored)`. Every
@@ -197,7 +197,7 @@ Needs frmtmb 0.66.0. No change to the package's code.
   Rmpfr intervals.
 * Refused by name: censoring under `variability =`, and left or
   interval censoring together with `trunc()`.
-* **`wiener(contaminant = TRUE)`** (item 3.5) mixes the density with a
+* **`wiener(contaminant = TRUE)`** mixes the density with a
   uniform response time and a coin-flip boundary, at a mixing
   proportion `lambda` that is a distributional parameter on a logit
   link. It needs no `mixture()`. The window is `contaminant_range =`.
@@ -211,9 +211,8 @@ Needs frmtmb 0.66.0. No change to the package's code.
   the window is refused, with the same class.
 * **Not built, and refused by name rather than by a generic message:**
   `lba(contaminant = TRUE)`, `rdm(contaminant = TRUE)`, and `cens()` or
-  `trunc()` on `lba()` and `gddm()`. Item 3.4 of the plan also names
-  `gddm()` and `lba()`, and item 3.5 names `lba()` and `rdm()`; those
-  parts are not done.
+  `trunc()` on `lba()` and `gddm()`. Censoring on `gddm()` and `lba()`,
+  and the contaminant on `lba()` and `rdm()`, are planned and not done.
 * `rdm()` scores a left- or interval-censored row with the race's
   distribution function over all winners, and does not read the known
   winner. That is recorded in `?rdm` as a gap: the per-winner defective
@@ -268,7 +267,7 @@ Needs frmtmb 0.66.0. No change to the package's code.
 # frmtmb.eam 0.8.1
 
 Documentation and tests only. No density, estimate, fitted value or
-exported behavior changed. Item 2.1 of the extension plan validated the
+exported behavior changed. A recovery study validated the
 hierarchical Wiener at 30 subjects by 400 trials, and found three
 defects proving it.
 
@@ -301,7 +300,7 @@ defects proving it.
   magnitude half. Testing proximity to a bound cannot reach a link that
   has no bound.
 
-* **The scale tier recorded a non-decision time multiplied by its own
+* **The realistic-scale test recorded a non-decision time multiplied by its own
   bound.** `ndt = 0.131463` where `ndt_time()` gives 0.292139. Fixed,
   with a two-route consistency expectation that catches the whole
   class, seen failing before the fix and passing after, and raising no
@@ -338,8 +337,8 @@ defects proving it.
   bound, its `ndt_group()` behavior and every refusal that goes with
   them without writing any of it again. `frmtmb.learn::rlddm()` is the
   first consumer and had written its own copy of the scaled logit,
-  which is how it inherited the one-global-bound defect item 1.0a
-  removed here.
+  which is how it inherited the one-global-bound defect removed
+  here.
 
   What is promised is the bound and the one multiplication that goes
   with it. The four densities' internals stay internal, and so does the
@@ -448,7 +447,7 @@ defect 0.6.0 disclosed. A model that does not ask for it is unchanged.
   row's non-decision time is bounded by its own subject's fastest
   response instead of by the whole data set's. That is what a random
   effect on `ndt` needs, and 0.6.0 disclosed what happens without it.
-  On the Phase 0 design of `dev/extension-gaps-plan.md`, 30 subjects by
+  On a realistic-scale design, 30 subjects by
   400 trials, the same data and the same model:
 
   | | 0.6.0, one global bound | with `ndt_group(s)` |
@@ -680,7 +679,7 @@ fitting a hierarchical DDM.
   and a positive definite Hessian, and estimates a boundary separation
   of 2.06 against a truth of 1.4, which is 47 percent out. So it is a
   second SILENT wrong answer rather than a visible failure, and the
-  right closure for it is the contaminant mixture of item 3.5 rather
+  right closure for it is a contaminant mixture rather
   than a wider units guard. A median-based arm would catch the
   millisecond half, because a millisecond median sits near 600 and
   contamination cannot move a median; it was not shipped because it was
@@ -915,9 +914,9 @@ every family declares the addition terms it reads. Requires frmtmb
   purpose. Ten cases, covering leak at both signs, exponential and
   linear collapse, the coherence nonlinearity at two coherences,
   start-point variability and a lapse, are frozen into a fixture under
-  `tests/testthat/fixtures/`; no Python runs at test time, and
-  `dev/gddm-pyddm-reference.py` in the source repository regenerates
-  it. Each case compares the density at both boundaries, the two
+  `tests/testthat/fixtures/`; no Python runs at test time, and a
+  reference script in the source repository regenerates it. Each case
+  compares the density at both boundaries, the two
   boundary masses and the log-likelihood of a small fixed dataset,
   and the test also requires
   the disagreement to shrink as the grid is refined, so the reference
@@ -986,8 +985,9 @@ every family declares the addition terms it reads. Requires frmtmb
 ## Measured against EMC2
 
 * Both families agree with EMC2 where EMC2 has digits, and the
-  comparison lives in `dev/rdm-gng-emc2-reference.R` rather than in the
-  suite, because every EMC2 function that computes either likelihood is
+  comparison lives in a reference script in the source repository
+  rather than in the suite, because every EMC2 function that computes
+  either likelihood is
   internal. Composed exactly as `EMC2:::log_likelihood_ddmgng` does,
   the go/no-go log likelihood agrees to 6.1e-16 per go row and 1.3e-15
   per no-go row. Composed as `EMC2:::log_likelihood_race` does, the

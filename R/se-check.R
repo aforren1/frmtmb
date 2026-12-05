@@ -4,13 +4,13 @@
 # sdreport() inverts the outer Hessian with solve(), which refuses a
 # matrix whose reciprocal condition number is below machine epsilon and
 # then fills EVERY standard error with NaN. On `ls ~ mo(income) * age`
-# (brms_monotonic's own data code, dev/nanse-mo-sweep.R) that happened
+# (brms_monotonic's own data code) that happened
 # on 72 of 200 data sets, 55 of them with optimizer code 0 and no
 # warning: the interaction's simplex sat with a weight at 0, its
 # softmax coordinate had run to -20 or beyond, and the likelihood was
-# flat along that one coordinate to 1e-20 (frmtmb 0.68.1; lane optima
+# flat along that one coordinate to 1e-20 (frmtmb 0.68.1; a later change
 # moved the simplex to a chart that reaches a face at a finite
-# coordinate, dev/optima-findings.md). The rest of the matrix is
+# coordinate). The rest of the matrix is
 # well conditioned. rcond() separated the two outcomes exactly: at most
 # 1.54e-16 on every all-NaN fit, at least 2.68e-16 on every finite one.
 
@@ -39,7 +39,7 @@
 #' point (after `pull`) and the units: conv_headroom() and
 #' grad_headroom() read it at the fit's own point, as the SE check does,
 #' and on a Laplace objective with 100 parameters and n = 1e4 each one
-#' cost 10 s (review of lane illse, item 7).
+#' cost 10 s.
 #'
 #' @noRd
 fit_outer_hessian <- function(fit, pull = NULL) {
@@ -116,7 +116,7 @@ fit_outer_hessian <- function(fit, pull = NULL) {
 #' much and the gradient is not linear along it, the covariance is wrong
 #' and nothing warns. A poisson GLM with x ~ N(500, 100) had SEs 6.2
 #' percent off, `a * exp(b * x)` with x on 20 + [0, 1] a correlation
-#' 0.133 off (dev/adhess-fdcov.R, dev/adhess-findings.md). The SE check
+#' 0.133 off. The SE check
 #' already reads this Hessian as exact (se_fit_analysis()), so the
 #' covariance and the check now see the same matrix.
 #'
@@ -161,14 +161,14 @@ fit_outer_hessian_at <- function(fit, p, kept_only = FALSE) {
 #' about 1e-3 in root mean square over the rows; a row far out in a heavy
 #' tail moves by more (1.7e-2 for the largest row of a lognormal column of
 #' root mean square 50, whose SEs were still within 7e-6 of a Richardson
-#' reference; lane adhess review, finding 3).
+#' reference).
 #'
 #' The root mean square is the scale of a shifted column (it is |mean|
 #' there), of a dummy and of an interaction. The alternative 1e-3 / max|x|
 #' measured 30 times more accurate on heavy tails and equal elsewhere,
 #' but it changes the steps of a standardized covariate (max |x| about 3),
 #' so a design at unit scale would no longer keep 0.71.0's Hessian bit
-#' for bit (dev/adhess-findings.md, "Fix round 1").
+#' for bit.
 #'
 #' The truncation of a central difference grows with the square of how
 #' far the step moves the predictor, so the absolute 1e-3 of optimHess()
@@ -176,13 +176,12 @@ fit_outer_hessian_at <- function(fit, p, kept_only = FALSE) {
 #' GLMM with x ~ N(500, 100) the step moved the predictor by 0.5 per
 #' row, the SEs were 0.37 percent off and the correlation 0.10, and the
 #' SE check then called the group sd flat; with these steps the error is
-#' 2.6e-7 (dev/adhess-restep.R, dev/adhess-findings.md). The rule reads
+#' 2.6e-7. The rule reads
 #' the design only, so it decides nothing from a measured number that
 #' rounding could move. A column narrower than one unit keeps 1e-3:
 #' `par_units` already widen one below 1e-3 (autoscale), and between the
 #' two the error is that of a unit column. A nonlinear body, a `mo()`
-#' term and every other parameter keep 1e-3 (dev/adhess-findings.md says
-#' what that leaves).
+#' term and every other parameter keep 1e-3.
 #'
 #' @noRd
 outer_fd_steps <- function(frame, pn, u = 1) {
@@ -245,14 +244,13 @@ outer_fd_steps <- function(frame, pn, u = 1) {
 #' are finite. With the
 #' response units of 0.70.0 on brms_missings' fit_imp2 the steps of
 #' `bmi_michl` and `bmi_michl:age` rose by about 0.03 and 0.09 and the
-#' Hessian was indefinite, so every standard error was NaN (lane
-#' remeasure, R1);
+#' Hessian was indefinite, so every standard error was NaN;
 #' retaken, the standard errors agree with a Richardson Jacobian of the
-#' gradient to 5e-7 whatever the units (dev/optstart-r1-steps.R). A
+#' gradient to 5e-7 whatever the units. A
 #' matrix whose every rise is within the band is the old Hessian bit for
 #' bit. Up to 0.80.0 the retake was kept only where the first matrix did
 #' not factor, because retaking moved the check's verdict on
-#' test-se-tier.R's curved ridge (dev/optstart-sediag.R); that verdict now
+#' test-se-tier.R's curved ridge; that verdict now
 #' rests on the likelihood along the ridge (se_ridge_ritz()), and the
 #' retake is what makes the rest of that Hessian readable.
 #'
@@ -294,8 +292,8 @@ fd_hessian <- function(par, gr, tau_band = 1e-2, tau_step = 1e-4,
     # row of 144, which the empty-row rule then read as flat in 3 of 41
     # draws a few ulps apart; retaken, the noise is 2e-7 of the largest
     # unit-diagonal entry in every draw, and the ridge is judged on the
-    # likelihood (se_ridge_ritz()), not on the noise (dev/code8-findings.md,
-    # Part C). Up to 0.80.0 the retake was kept only when it factored
+    # likelihood (se_ridge_ritz()), not on the noise. Up to 0.80.0 the
+    # retake was kept only when it factored
     # with its smallest eigenvalue above its noise, which a ridge never
     # does.
     if (all(is.finite(H2[, redo]))) H <- H2
@@ -372,8 +370,8 @@ cov_usable <- function(V) {
 #' the reference BLAS and -7.1e-12 with OpenBLAS, so solve() gave it a
 #' standard error of 375,150 on one platform and NaN on the other. Over
 #' the eight test suites 117 fits accepted such a row with no warning,
-#' 5 of 104 of them changing verdict with the BLAS
-#' (dev/reviews/2026-10-06-cifix.md, item 4); and a nonlinear ridge with
+#' 5 of 104 of them changing verdict with the BLAS;
+#' and a nonlinear ridge with
 #' a random effect kept a prediction standard error of 822,571. When
 #' tier 3 then removes nothing, the tier 1 inverse is still the one
 #' returned, so a healthy fit keeps sdreport()'s covariance bit for bit.
@@ -517,7 +515,7 @@ cov_from_hessian0 <- function(fit, H, E = NULL, exact = FALSE) {
   # (se_reparam_defer()) is interior, and the route may take the whole
   # Hessian: an sd at 0.033 times sigma on a degree-7 raw polynomial
   # kept a covariance 1.4e-3 from the exact one on the scale of the
-  # correlation (dev/illse2-p2.R)
+  # correlation
   if (!length(an$lost) && !any(held) && !any(edge)) {
     rp <- se_reparam_cov(fit, H, p, defer = FALSE)
     if (!is.null(rp)) return(rp)
@@ -533,9 +531,8 @@ cov_from_hessian0 <- function(fit, H, E = NULL, exact = FALSE) {
 #' in what predictions read, as sdr_sep_lost() holds a separated
 #' coefficient. On a fit whose random slope autoscale centers, the
 #' pre-fit's return came before se_edge_sd(), so the length scale kept a
-#' standard error of 300.9 on the log scale while frm() said it had none
-#' (release review of 0.86.0, M1; dev/reviews/rel086-rv/probe4.R, seed
-#' 4). `pc` unchanged where no field is at its limit.
+#' standard error of 300.9 on the log scale while frm() said it had none.
+#' `pc` unchanged where no field is at its limit.
 #'
 #' @noRd
 prefit_cov_gp_white <- function(fit, pc) {
@@ -589,7 +586,7 @@ prefit_cov_gp_white <- function(fit, pc) {
 #' Two more of tier 3's reasons send it there too, so that they do not
 #' depend on an unrelated eigenvalue: a parameter a bound holds (`held`;
 #' a raw polynomial's top coefficient under an active `ub` was reported
-#' at degree 5 and not at degree 3, dev/setier-rev-bound.R), and a log
+#' at degree 5 and not at degree 3), and a log
 #' standard deviation at its edge (`edge`, se_edge_sd()). A `TRUE` only
 #' sends the Hessian to tier 3; tier 3 decides.
 #'
@@ -612,7 +609,7 @@ se_tier3_could_act <- function(fit, H, E, exact, held = logical(0),
   # above the second (se_ridge_curvature()). A model all of whose outer
   # parameters are linear coefficients has no curved ridge to look for
   # (se_linear_pars()); a 2051-coefficient bernoulli fit paid a full
-  # decomposition for nothing (dev/seflags-bigp.R)
+  # decomposition for nothing
   lin <- tryCatch(se_linear_pars(fit), error = function(e) logical(0))
   scr <- if (length(lin) == np && all(lin)) se_flat_tol else se_ridge_screen
   min(ev) <= scr * max(abs(ev))
@@ -637,7 +634,7 @@ se_bound_held <- function(fit, p, H = NULL) {
 #' sd whose curvature could allow it, because the empty-row floor is
 #' absolute and the row of an sd at its boundary grows with n: on 100
 #' groups of 10 an lme4-singular sd had a row of 4.99e-6, a standard
-#' error of 1515 and no report (dev/setier-rev-smallsd.R, seed 10). Near
+#' error of 1515 and no report. Near
 #' zero the log-likelihood goes as c - a exp(2 theta), so a move of 2
 #' down changes it by about a quarter of the curvature; a curvature above
 #' `se_edge_screen` (in the optimizer's units) rules the edge out without
@@ -650,8 +647,8 @@ se_edge_sd <- function(fit, H) {
   # Not on the nested quadrature route: the upward check
   # (se_sd_gain_up()) cannot run on that objective, and without it a fit
   # stuck near sd = 0 is called a boundary (4 of 4 rescaled-response fits
-  # 0.0007 to 0.825 below lme4, 20 of 20 GLMMs started at exp(-12),
-  # setier review, final check RQ1); such an sd keeps base's "flat"
+  # 0.0007 to 0.825 below lme4, 20 of 20 GLMMs started at exp(-12));
+  # such an sd keeps base's "flat"
   # verdict and its warning
   if (!se_edge_probed(fit)) return(out)
   th <- fit$estimates[["theta"]]
@@ -705,7 +702,7 @@ se_edge_sd <- function(fit, H) {
 #' log sds reaches 1.2e-3, 0.077 and 7.9 over ulp-moved points. A
 #' code-0 stop at t = 2000 lost both sds as flat. The rank-one model
 #' that the boundary corresponds to gives them standard errors of
-#' 0.2177 and 0.2225 (dev/ci701-findings.md). With the parameter held
+#' 0.2177 and 0.2225. With the parameter held
 #' at the clamp, the Hessian of the others gives 0.2177 and 0.2224 or
 #' 0.2225 in 120 of 120 fits. So the caller removes the parameter
 #' before the decomposition, as se_edge_sd() does an sd at zero. It
@@ -714,7 +711,7 @@ se_edge_sd <- function(fit, H) {
 #' In dimension 2 the parameter is the correlation,
 #' `rho = t / sqrt(1 + t^2)`. In a wider block one Cholesky parameter
 #' past 70.7 need not put any correlation near +/-1, and moving it alone
-#' moves the interior correlations of its row (lane ci701 review, R1).
+#' moves the interior correlations of its row.
 #' What reaches the boundary there is a ROW: row `i` of the unnormalized
 #' Cholesky factor is `(L[i, 1], ..., L[i, i - 1], 1)`, and when its
 #' off-diagonal part runs out the row's own share, `1 / |row|`, goes to 0,
@@ -730,7 +727,7 @@ se_edge_sd <- function(fit, H) {
 #' both poly terms and three sds flat, where their profiles are clean
 #' quadratics. With the row pulled back the asymmetry is 4.5e-4 and those
 #' SEs are 0.283, 1.46 and 1.33 against 0.285, 1.45 and 1.30 from the
-#' profile (review of lane code8, finding 2; dev/code8-tightsd-pull.R).
+#' profile.
 #'
 #' Flat further out is not enough: a fit that stopped short can leave a
 #' correlation far out where the likelihood is flat too, and be called a
@@ -789,8 +786,7 @@ se_edge_cor <- function(fit, np) {
 #' out it lies in the column's own units. A year with sd 2 under
 #' `gr(by =)` put one at -6811 (rho = -0.99999998922), where moving it
 #' further out changed the log-likelihood by less than `se_edge_tol`,
-#' and the check read its sds as flat (dev/slopecenter-dbg4.R, grby3,
-#' seed 1).
+#' and the check read its sds as flat.
 #'
 #' @noRd
 se_cor_inner_centered <- function(fit, th) {
@@ -837,7 +833,7 @@ se_row_at_edge <- function(fit, j) {
 #' (`y ~ 1 + (1 + x | g)`, 20 groups of 15) stopped with its parameter
 #' at 157 to 2281, 1.68 to 35.1 units short of the fit on the
 #' standardized column, and the move to the clamp alone gained 2.0e-4 to
-#' 0.0195 on all 14 such fits (dev/slopetrig-cor.R). Kept per row in the
+#' 0.0195 on all 14 such fits. Kept per row in the
 #' fit's cache, since the SE check and the headroom ask it of one point.
 #'
 #' @noRd
@@ -920,8 +916,7 @@ se_pull_back <- function(p, pull) {
 #' does not depend on is flat in both directions and has no edge: on
 #' test-diagnostics-ux.R's flat peak (an nl bump that is zero on every
 #' row) the sd of `pk`'s group effect sat at 0.22, the objective did not
-#' move at any value of it, and 0.69.0 called it "at zero" (0.69.0
-#' review, item 6).
+#' move at any value of it, and 0.69.0 called it "at zero".
 #'
 #' @noRd
 se_sd_at_zero <- function(fit, k) {
@@ -948,8 +943,7 @@ se_edge_screen <- 0.1
 #' intercept of -636.8 with a standard error of 2.7e137 and only the
 #' optimizer's code 9; a gaussian with every row right-censored stopped
 #' at code 0 with standard errors of 6.4e8, 1.3e8 and 2.1e8 and no word
-#' at all; a mixture precision at exp(23.4) kept 1.3e4
-#' (dev/boundfam-findings.md).
+#' at all; a mixture precision at exp(23.4) kept 1.3e4.
 #'
 #' A coefficient is at the end of its range in direction `s` when, with
 #' the others held, the objective (minus the log-likelihood) changes by
@@ -967,8 +961,8 @@ se_edge_screen <- 0.1
 #' A ray that gains more than `grad_tol` of log-likelihood is a stop on
 #' the way up, not at the end: weights summing to n with `(1 | obs)`
 #' left a Gamma shape at exp(15.6) with a gradient of 5.5e-6, and 12
-#' units further out the log-likelihood was 0.047 higher
-#' (dev/boundfam-findings.md). The coefficient still has no standard
+#' units further out the log-likelihood was 0.047 higher.
+#' The coefficient still has no standard
 #' error, and its report is a warning that says how much the likelihood
 #' still rises (`rise`).
 #'
@@ -984,8 +978,7 @@ se_edge_screen <- 0.1
 #' evaluation in most cases, and three objective evaluations when a
 #' coefficient is that flat and has a maximum. Where the rule fires, the
 #' curvature test costs four gradients per other outer parameter (3.6 s
-#' of a 24 s negbinomial fit with `(1 | g)` at n = 2e4,
-#' dev/boundfam-findings.md).
+#' of a 24 s negbinomial fit with `(1 | g)` at n = 2e4).
 #' `skip` marks the parameters an earlier rule holds. The kinds ("end",
 #' "undefined"), the directions and the estimates are kept in
 #' `fit$cache$se_limit` for the message (se_limit_message()).
@@ -1007,14 +1000,13 @@ se_edge_limit <- function(fit, H, skip = logical(NROW(H))) {
   # coefficient read as level both ways (test-predfix.R). A smooth gives
   # the fit `par_units`, which leave such a column in raw units too: at
   # the maximum of `y ~ xs + s(z)` xs at 3.3e5 was called at its end
-  # (review of lane boundfam, B1)
   cand <- se_limit_candidates(fit, om)
   u <- rep_len(fit$par_units %||% 1, np)
   u[cand] <- se_limit_units(fit, om)[cand]
   hd <- abs(diag(H)) * u^2
   # a row the Hessian cannot give is asked of the objective itself: a
   # negbinomial shape at exp(23.2) had a row that was not finite and
-  # read level both ways (review of lane boundfam, m1)
+  # read level both ways
   cand <- cand[!skip[cand]]
   one <- cand[!is.finite(hd[cand]) | hd[cand] <= se_edge_screen]
   jd <- se_limit_joint_dirs(fit, H, p, u, cand, om)
@@ -1089,7 +1081,7 @@ se_edge_limit <- function(fit, H, skip = logical(NROW(H))) {
   rest <- setdiff(which(!skip), c(lim, sepo))
   # at a stop on the way up the curvature further out says nothing about
   # the stop: the coherence of frmtmb.coupling's test fit had a maximum
-  # about 6 units out (review of lane boundfam, m3)
+  # about 6 units out
   if (length(rest) && !any(rise)) {
     q <- p + mv * se_edge_step * u
     c0 <- se_limit_curv(fit, p, rest, u)
@@ -1173,8 +1165,7 @@ se_joint_quad <- 10
 #' maximum whose curvature is below about 5e-7: poisson `y ~ x` with one
 #' count at x = 15 and another at 15 - 1e-4 has a finite MLE, yet the ray
 #' was level to 1e-6 two and fourteen units out and the fit was told the
-#' MLE does not exist (review of lane selimit2, F2;
-#' dev/reviews/selimit2-review-fp.R).
+#' MLE does not exist.
 #'
 #' The direction is measured at the stop, so a row it should not move
 #' moves by rounding of the run (on `zi ~ f`, level b's rows by 8e-8 of
@@ -1309,7 +1300,7 @@ se_limit_joint_cert1 <- function(fit, fn, f0, p, w, om) {
 #' rows the data hold, so neither reads as an end, and 0.82.0 called both
 #' "flat", where `y ~ 0 + g` read the same fit as a limit; a
 #' treatment-coded `zi ~ f` with one level all zero stayed silent with
-#' standard errors of 5374 (dev/selimit2-findings.md, item 4800).
+#' standard errors of 5374.
 #'
 #' The candidate is the estimate's own direction within the predictor's
 #' flat subspace: the eigenvectors of its block of the Hessian, in natural
@@ -1393,14 +1384,13 @@ se_limit_joint_dirs <- function(fit, H, p, u, cand, om = outer_par_map(fit),
 #'   predictor is undetermined too (attribute `others`). On `bf(y ~ 1, zi ~
 #'   x)` with every row below x = 0 a zero, zi_x ran to -1707 and
 #'   zi_(Intercept), a 2-unit step of the slope moving the boundary by 0.1
-#'   percent, kept a standard error of 1063 under the quiet message
-#'   (review of lane boundfam, M1).
+#'   percent, kept a standard error of 1063 under the quiet message.
 #' - the run sends a zero-inflation, hurdle or zero-one-inflation
 #'   probability to 1 on some rows: those rows' outcomes are the inflated
 #'   value alone, as a bernoulli fitted to them is quasi-separated. With
 #'   `zi ~ 0 + f` and level a all zero, zi_fa ran to 21.9 under the quiet
-#'   message that the probability "drops that part of the model"
-#'   (dev/selimit2-findings.md, item 4814). The other coefficients keep
+#'   message that the probability "drops that part of the model".
+#'   The other coefficients keep
 #'   their own verdicts, as the bernoulli's do.
 #'
 #' Toward 0 alone, the family's limiting case on those rows (no excess
@@ -1573,7 +1563,7 @@ se_limit_curv <- function(fit, x, ks, u) {
   obj <- fit$obj
   # one-block quadrature: the differences of a rule taped at `x`, since
   # the fit's own is frozen at the estimate and a Gauss-Kronrod tape's AD
-  # Hessian can be NaN in every entry (dev/quadseam-findings.md)
+  # Hessian can be NaN in every entry
   obj_at <- attr(quad_reanchored_fn(fit), "obj_at")
   if (is.function(obj_at)) {
     obj <- tryCatch(obj_at(x), error = function(e) NULL)
@@ -1603,8 +1593,7 @@ se_limit_curv <- function(fit, x, ks, u) {
 #' over that move: the wiener parameters of frmtmb.eam's mixture whose
 #' weight's logit ran to -23.4 read 0.1353353. One that converges to the
 #' limit model's stays: the four other parameters of the Malingering_2
-#' mixture, whose precision ran to exp(23.4), read 1 to eight digits
-#' (dev/boundfam-findings.md).
+#' mixture, whose precision ran to exp(23.4), read 1 to eight digits.
 #'
 #' @noRd
 se_limit_decay <- 0.5
@@ -1670,7 +1659,7 @@ se_sep_move <- 1e-3
 #'   that are a maximum: on frmtmb.sample's `gr(g, by = f)` fixture a
 #'   slope SD at exp(-6.6) and its correlation load 0.70 each on an
 #'   eigenvalue of -1.18 and `x` loads 0.10; `x` keeps an SE close to
-#'   lme4's 0.1009 (lane nanse review, B1).
+#'   lme4's 0.1009.
 #'
 #' The covariance kept for propagation is the pseudo-inverse over the
 #' kept directions, zero in the rows of a removed parameter. `flat`
@@ -1777,7 +1766,7 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
     # ||Es||_F, so a direction whose eigenvalue is above three times that
     # and above se_ridge_screen of the largest is kept whatever its own
     # noise, and its product costs as much as the decomposition (13.5 s
-    # of 46 on a 2051-coefficient bernoulli fit, dev/seflags-bigprof.R)
+    # of 46 on a 2051-coefficient bernoulli fit)
     nk <- rep(sqrt(sum(Es^2)), length(ev))
     ask <- which(ev <= max(se_ridge_screen * big, se_dir_mult * nk[1L]))
     if (length(ask)) {
@@ -1841,8 +1830,8 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
     # and lme4 report every standard error of it. With (1 | g) and degree
     # 6 the finite-difference eigenvalue is 2.1e-13 of the largest
     # against an asymmetry noise of 1.9e-12, and sdreport()'s inverse
-    # still matched lme4's standard errors to 0.4 percent
-    # (dev/setier-collin.R, dev/setier-deg6.R), so the noise bound
+    # still matched lme4's standard errors to 0.4 percent,
+    # so the noise bound
     # cannot decide it. A step along the direction that the quadratic
     # model says loses 2 * grad_tol of log-likelihood does: a ridge loses
     # nothing (se_curvature_real()). Below 100 machine epsilons of the
@@ -1855,15 +1844,15 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
     # A small eigenvalue above that can still sit on a ridge the
     # likelihood is flat along: off the ridge's floor by the optimizer's
     # tolerance, the curvature across a curved ridge leaks into the
-    # Hessian along it (c0k at 1.3e-5, a + exp(b) at up to 8.7e-7,
-    # dev/seflags-spectrum.R). The curvature measured on the ridge's
+    # Hessian along it (c0k at 1.3e-5, a + exp(b) at up to 8.7e-7).
+    # The curvature measured on the ridge's
     # floor tells them apart (se_ridge_curvature()); where it is no
     # larger than the threshold above, the step test decides, at the
     # step that curvature calls for. Only a direction that loads on a
     # parameter outside a primary linear predictor can be such a ridge
     # (se_linear_pars()); the others are not asked, which spared a
     # calendar-year covariate on 1e5 rows 8 gradients of the Laplace
-    # objective (0.69.0 review of lane seflags, cost).
+    # objective.
     ridge_k <- setdiff(which(keep & ev <= se_ridge_screen * big),
                        c(try_k, ritz_k))
     ridge_k <- ridge_k[vapply(ridge_k, function(k) {
@@ -1896,8 +1885,7 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
     # 3e-9 of the largest at a stop the optimizer's tolerance away from
     # the floor of that curved ridge, above se_flat_tol, and the ridge
     # rule read 1.6 times its threshold there, so 8 of 160 such fits kept
-    # zeta SEs up to 949 in silence (dev/illse-segap.R, the backlog's
-    # residue of 0.70.0)
+    # zeta SEs up to 949 in silence on 0.70.0
     if (!is.null(Qd) && any(keep)) {
       kk <- which(keep)
       keep[kk[vapply(kk, in_design, NA)]] <- FALSE
@@ -1911,8 +1899,8 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
     # (se_span_remeasure()): on a degree-7 raw polynomial with (1 | g)
     # the directions at 8.9e-15 and 1.37e-11 of the largest are real,
     # and the standard errors come within 10 percent of lmer()'s, where
-    # 0.69.0 kept five at 0.05 to 0.12 times lmer()'s (setier review m7;
-    # 0.69.0 review of lane seflags, B2). A direction the step test
+    # 0.69.0 kept five at 0.05 to 0.12 times lmer()'s.
+    # A direction the step test
     # confirmed is never removed on the Hessian's word.
     rescued <- try_k[keep[try_k]]
     unmeas <- which(!keep & ev <= 100 * .Machine$double.eps * big &
@@ -1949,17 +1937,17 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
     }
     # A curvature the objective confirms below machine epsilon of the
     # largest cannot be held beside the others in one double-precision
-    # covariance. Its own measurement is accurate (punch round 2b: kept
+    # covariance. Its own measurement is accurate (kept
     # beside the covariance, the SEs were 1.000 to 1.020 times exact on
     # the routes that added it), but every consumer that reads the
     # matrix whole (emmeans, marginaleffects, vcov() itself, an ordinal
     # fit's category route) then got 0.3 to 255929 times the true SE in
-    # silence (final check after punch round 2b, B6 and B7). So, as in
+    # silence. So, as in
     # 0.69.0, the parameters it carries get no SE, and neither does a
     # prediction that reads them. The design is identified, so the
     # reason is "illcond", not "flat": a parameter whose variance such
     # a direction carries more than `se_ill_share` of. Accurate SEs on
-    # such designs are filed (dev/test-backlog.md).
+    # such designs are filed.
     ill <- which(keep & ev < .Machine$double.eps * big)
     ill_on <- logical(length(free))
     if (length(ill)) {
@@ -2030,7 +2018,7 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
       # the direction are named and a prediction that reads any of them
       # gets none, as in 0.69.0: the cap is a rule for naming
       # parameters, not an error bound, and a hypothesis 0.12 off an
-      # exact alias passed under it (0.69.0 review of lane seflags, B1)
+      # exact alias passed under it
       proj <- sqrt(rowSums(Fr^2))
       flat_tol <- min(tau, se_dominant * max(proj))
       mark[proj > flat_tol & mark == ""] <- "flat"
@@ -2042,7 +2030,7 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
     # reads it at all gets no SE. Its direction alone would not do:
     # inside the data's range a prediction's cosine with it is 1e-10,
     # far below se_pred_tol, and yet the direction carries most of its
-    # variance (punch round 2, B4)
+    # variance
     ic <- free[mark == "illcond"]
     if (length(ic)) null <- cbind(null, diag(1, np)[, ic, drop = FALSE])
     if (length(neg) || capped) {
@@ -2062,7 +2050,7 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
     if (NCOL(Fr) && !capped) {
       # A flat direction is kept whole, with the loadings of parameters
       # that keep their standard error: the likelihood is flat along the
-      # whole of it and not along a part (0.69.0 review, B1).
+      # whole of it and not along a part.
       # jc_nonest() reads it as a subspace in this metric with the
       # threshold that decided the parameters, which tau makes an error
       # bound here.
@@ -2099,8 +2087,8 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
         # at code 0 a Newton step gains up to 4.5 of log-likelihood,
         # along the ill-conditioned direction and the weak ones beside
         # it, and the gain stated was 0.97 to 1.09 times the true
-        # shortfall on every such fit (dev/seflags-p2b-gain.R; final
-        # check after punch round 2b, dev/seflags-rev4-gain.R). The
+        # shortfall on every such fit.
+        # The
         # message says so (se_lost_clauses()). g' V g / 2 over the kept
         # covariance and the direction, which is what a Newton step
         # gains; only the message reads it
@@ -2118,7 +2106,7 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
     # What jc_nonest() reads besides `null`: the flat subspace's columns
     # (when tau bounds it) and the unit-diagonal scaling of every outer
     # parameter, in which it measures every cosine, so that a verdict
-    # does not depend on the optimizer's units (punch round 2, m5)
+    # does not depend on the optimizer's units
     dsc <- sqrt(abs(diag(H)))
     flat <- c(flat %||% list(cols = integer(0), scale = {
       sc <- rep(NA_real_, np)
@@ -2158,7 +2146,7 @@ fd_hessian_noise <- function(fit) fit_outer_hessian(fit)$E
 #' when the better step really gains more than `grad_tol`. On a
 #' finite-difference Hessian a near-zero standard deviation's row turns
 #' into an eigenvalue of -0.16 to -10.6 that the objective does not
-#' follow (lane nanse review, m1: at most 1.2e-8 along it).
+#' follow (at most 1.2e-8 along it).
 #'
 #' @noRd
 se_line_probe <- function(fit, p, free, dir_free, lambda) {
@@ -2190,12 +2178,12 @@ se_line_probe <- function(fit, p, free, dir_free, lambda) {
 #' gradient's linear term moved the two full steps by +0.072 and -0.068
 #' against a curvature loss of 0.002, and a rule on each side's own loss
 #' took the standard errors of 20 of 20 identified fits, which glm()
-#' reports (setier review, re-check RB1; dev/setier-rev2-window.R). The
+#' reports. The
 #' second difference cancels that term. The ratio keeps out a straight
 #' step off a curved ridge, which loses as the fourth power of the step
 #' (ratio 16): on c0 + exp(a)^k with a ~ 1 + (1 | g), seed 77, the ridge
 #' direction lost 5.6e-3 at a ratio of 15.5, while the objective moved
-#' at most 5.2e-11 along the ridge itself (review B1). Along a straight
+#' at most 5.2e-11 along the ridge itself. Along a straight
 #' ridge the likelihood does not move, and a step that leaves the
 #' domain is not a confirmation.
 #'
@@ -2225,7 +2213,7 @@ se_curvature_real <- function(fit, p, free, dir_free, lambda) {
 #' along the ridge is zero. A fit stops within the optimizer's tolerance
 #' of the ridge, and there the gradient across a curved ridge leaks into
 #' the Hessian along it: `a + exp(b)` showed eigenvalues up to 8.7e-7 and
-#' c0k up to 1.3e-5 (dev/seflags-spectrum.R), which no threshold on the
+#' c0k up to 1.3e-5, which no threshold on the
 #' eigenvalue tells from real curvature. Two corrections take the leak
 #' out. Newton steps on the other directions (those kept with a larger
 #' eigenvalue, the Hessian held) move the estimate onto the ridge's
@@ -2236,8 +2224,7 @@ se_curvature_real <- function(fit, p, free, dir_free, lambda) {
 #' differences are extrapolated to a step of zero. On `a + exp(b)` seed 4
 #' the eigenvalue 8.7e-7 becomes about 1e-11, while a raw polynomial of
 #' degree 5 and a poisson pair at a correlation of 1 - 5e-9 keep theirs
-#' (5.4e-11 to 7.1e-11 and 4.0e-9 to 5.6e-9, unchanged to three digits;
-#' dev/seflags-ridgecurv.R).
+#' (5.4e-11 to 7.1e-11 and 4.0e-9 to 5.6e-9, unchanged to three digits).
 #'
 #' Returns the corrected curvature, NA when a gradient is not finite.
 #'
@@ -2310,7 +2297,7 @@ se_ridge_curvature <- function(fit, p, free, e, Df, k, keep) {
 #' was. On test-se-tier.R's ridge, 41 draws with y moved by a few ulps:
 #' the flat eigenvalue reads 1e-12 to 2.4e-10 against c0's 8.85e-7, and
 #' the flat direction matches the invariance's tangent to 1e-6, where the
-#' Hessian's own eigenvector was 7e-3 off (dev/code8-ridge-rr.R).
+#' Hessian's own eigenvector was 7e-3 off.
 #'
 #' `noise` is the measurement's own error bound: half the asymmetry of
 #' the projected matrix plus what the extrapolation moved it by, the part
@@ -2384,7 +2371,7 @@ se_ridge_shrink <- 0.5
 
 #' The fraction of the largest at or below which se_tier3() corrects a
 #' kept eigenvalue for a curved ridge (se_ridge_curvature()). The curved
-#' ridges of the attack set stop at 1.4e-5 (dev/seflags-spectrum.R).
+#' ridges of the attack set stop at 1.4e-5.
 #'
 #' @noRd
 se_ridge_screen <- 1e-3
@@ -2430,8 +2417,7 @@ se_lp_outer_pos <- function(fit, lp, om = outer_par_map(fit)) {
 #' coefficients of a family's primary linear predictor that is not a
 #' nonlinear parameter. Along a direction of those alone the likelihood
 #' of a generalized linear model is concave, so there is no curved
-#' ridge for se_ridge_curvature() to find (0.69.0 review of lane
-#' seflags, cost).
+#' ridge for se_ridge_curvature() to find.
 #'
 #' @noRd
 se_linear_pars <- function(fit) {
@@ -2634,8 +2620,8 @@ se_obj_curv <- function(fit, p, d) {
 #' it is 1.3069e-9 and the reference's eigenvalue 1.310e-9: the check
 #' lost the threshold on the first ("flat") and kept a covariance 750
 #' times too narrow along it on the others, coefficient standard errors
-#' 0.85 to 0.96 relative off in silence (dev/cumse-r2noise.R; review of
-#' lane cumse, F1). Such a row is asked of the objective (se_obj_curv()):
+#' 0.85 to 0.96 relative off in silence.
+#' Such a row is asked of the objective (se_obj_curv()):
 #' where its second differences are quadratic and positive, the row
 #' becomes `H e_i` by central differences of the gradient at the step
 #' that took, and `E` there the difference from the same at half the
@@ -2654,7 +2640,7 @@ se_obj_curv <- function(fit, p, d) {
 #' estimate. A curvature that is not monotone in the step can pass them:
 #' a mock objective `C x^2 / 2 - A (1 - cos(kappa x))` whose steps of 4096
 #' and 2048 land on whole periods read 3e-9 where the curvature at the
-#' estimate is 1.5e-9 (re-review of lane cumse, R4). No real model was
+#' estimate is 1.5e-9. No real model was
 #' found to do this.
 #'
 #' @noRd
@@ -2748,7 +2734,7 @@ se_axis_mult <- 100
 #' The largest share of the Hessian's largest diagonal that a row's noise
 #' may have for se_axis_remeasure() to ask the row: the cumulative
 #' threshold's noise was 1.8e-7 to 4.3e-7 against a largest diagonal of
-#' 57, a share of 3e-9 to 7.5e-9 (dev/cumse-r2noise.R).
+#' 57, a share of 3e-9 to 7.5e-9.
 #'
 #' @noRd
 se_axis_rel <- 1e-6
@@ -2777,7 +2763,7 @@ se_axis_keep <- 0.1
 #' neighbours is resolved by the objective. On a degree-7 raw
 #' polynomial with (1 | g) the two smallest eigenvalues re-measure as
 #' 1.37e-11 and 8.09e-15, and the standard errors come within 9 percent
-#' of lmer()'s (0.69.0 review of lane seflags, dev/seflags-rev-deg7fix.R).
+#' of lmer()'s.
 #'
 #' Returns `list(values, vectors, confirmed)` for the span (vectors as
 #' columns of the free block, unit length), or NULL when a measurement
@@ -2813,8 +2799,8 @@ se_span_remeasure <- function(fit, p, free, e, Df, S) {
   # directions it is mixed with, by the square of the mixing: the alias
   # a_(Intercept) + b_(Intercept) of an nl `a + b` with (1 | g) read
   # 1.95e-19 mixed with a + b (curvature 2), and 1.7e-23 after the span
-  # was re-measured, still mixed with a near-collinear pair at 6e-8
-  # (punch round 1, dev/seflags-rev-join.R seed 2). The Hessian times
+  # was re-measured, still mixed with a near-collinear pair at 6e-8.
+  # The Hessian times
   # the direction, from central differences of the gradient at the same
   # step, shows the mixing: its part along another direction u_j with a
   # positive curvature lambda_j (in the span or outside it) accounts for
@@ -2886,8 +2872,8 @@ se_quad_hi <- 5.5
 #' along. se_tier3_could_act() reads it before either inverse is kept.
 #' Exact ridges give 1e-16 to 2e-16 there and a mo() simplex coordinate
 #' the likelihood does not read gives an exactly zero diagonal or a
-#' decoupled row (a softmax weight run to 0 did too, before lane
-#' optima), so the value is not delicate; it is the threshold
+#' decoupled row (a softmax weight run to 0 did too, before the
+#' simplex chart changed), so the value is not delicate; it is the threshold
 #' nl_flat_message() uses for the same question. Its
 #' square root is the smallest projection onto a flat subspace that
 #' takes a parameter's standard error.
@@ -2906,16 +2892,15 @@ se_noise_mult <- 10
 #' is within this many times its own noise `||Es v||` of zero. That
 #' noise bounds the eigenvalue's error (Weyl, restricted to the
 #' direction), so a small multiple is enough; the block's whole noise
-#' norm was not a bound on any one direction and took identified ones
-#' (lane nanse review, RB4).
+#' norm was not a bound on any one direction and took identified ones.
 #'
 #' @noRd
 se_dir_mult <- 3
 
 #' A finite-difference Hessian row whose largest entry is at most this,
 #' in the optimizer's units, is empty whatever its asymmetry says.
-#' Measured on the 47 fits of the eight test suites where tier 3 ran in
-#' lane nanse's first round (dev/nanse-rowmax-sum.R): the 71 rows it
+#' Measured on the 47 fits of the eight test suites where tier 3 first
+#' ran: the 71 rows it
 #' emptied had largest entries of at most 5.6e-7, and the smallest row
 #' it kept was 1.7e-6, a nearly saturated simplex coordinate. Not
 #' applied to an exact AD Hessian, whose rows are emptied only at its
@@ -2936,8 +2921,8 @@ se_dominant <- 0.5
 #' lose their standard error on every path, as the warning says: NaN in
 #' what vcov() shows, held at their estimates in what predictions read,
 #' reason "separation". Without this, a fit that stopped at nlminb's
-#' limit kept sdreport()'s values, 6.2e132 for x with the reference BLAS
-#' (setier review, m3), and a probit fit at code 0 whose Hessian was not
+#' limit kept sdreport()'s values, 6.2e132 for x with the reference BLAS,
+#' and a probit fit at code 0 whose Hessian was not
 #' finite kept them NaN with no reason.
 #'
 #' @noRd
@@ -3014,8 +2999,8 @@ sdr_rescue <- function(fit, sdr, H = NULL) {
 #' other parameters is exactly 0. asym_laplace's log density is
 #' piecewise linear in its location, so its AD Hessian is that matrix,
 #' and its fits stop short (the gradient check), which keeps sdreport()'s
-#' inverse: standard errors of exactly 0 and intervals of zero width
-#' (lane adhess review, finding 1). 0.71.0's differences across the kinks
+#' inverse: standard errors of exactly 0 and intervals of zero width.
+#' 0.71.0's differences across the kinks
 #' gave noise there rather than 0.
 #'
 #' @noRd
@@ -3051,7 +3036,7 @@ sdr_rescue_hessian <- function(fit, sdr, H = NULL) {
   an <- if (is.environment(fit$cache)) fit$cache$se_analysis
   # The analysis applies whatever the optimizer's code where the stop is
   # the maximum (check_convergence() measures it), so a ridge is judged
-  # on either side of code 0 (lane ci691). A stop short of the maximum
+  # on either side of code 0. A stop short of the maximum
   # keeps sdreport()'s own answer, which its convergence warning says
   # is that of the stop: a curvature verdict there is not one about the
   # data (on test-review-v29.R's correlation run to 1 the check called
@@ -3116,11 +3101,11 @@ sdr_rescue_hessian <- function(fit, sdr, H = NULL) {
 #' end (se_limit_draw_held()): a prediction reads such a parameter at its
 #' estimate, with no variance, as a variance component at zero reads its
 #' sd, and keeps its standard error. On a zero_inflated_binomial() whose
-#' zi intercept ran to its limit (backlog item 3269), fitted() moved by
+#' zi intercept ran to its limit, fitted() moved by
 #' at most 2.7e-9 per logit unit along zi, and its standard errors are
 #' the binomial model's to 2.8e-10; with the direction kept every row
-#' was NaN, against the message's "the other standard errors are kept"
-#' (review of lane ppdraw, short check). A parameter the limit leaves
+#' was NaN, against the message's "the other standard errors are kept".
+#' A parameter the limit leaves
 #' undetermined, or a limit of a fit that warns, keeps its direction.
 #'
 #' The directions that remain and load only on limit parameters (an end
@@ -3182,10 +3167,10 @@ se_limit_ranges_of <- function(fit, sdr) {
 #'
 #' The move test of jc_nonest() reads a quantity's derivative at the
 #' estimate, which says nothing about a row outside the data: a `zi ~ x`
-#' fit whose zi ran to its end (seed 7 of the release review, zi_x at
+#' fit whose zi ran to its end (seed 7, zi_x at
 #' -0.32 and undetermined) read the expected count at new x = -10 as
 #' 0.099 with a standard error of 0.049, where a slope of -3 fits as well
-#' and sends zi to 1 there (dev/selimit2-findings.md, item 5433).
+#' and sends zi to 1 there.
 #'
 #' One direction per limit parameter, a joint end as one (`jw`), each
 #' scaled to unit length in natural units (se_limit_units()). The level
@@ -3248,7 +3233,7 @@ se_limit_ranges <- function(fit, names) {
   on.exit(obj_state_restore(obj, saved), add = TRUE)
   # under one-block quadrature the fit's own tape is frozen at the
   # estimate and reads garbage away from it, so each point gets a rule
-  # taped there (se_probe_fn(); item 5774)
+  # taped there (se_probe_fn())
   pf <- se_probe_fn(fit)
   fn <- function(q) tryCatch(se_quiet(pf(q)), error = function(e) NA_real_)
   f0 <- fn(p)
@@ -3319,7 +3304,7 @@ se_range_dirs <- 50L
 #' every fit at its maximum, whatever the optimizer reported: its code
 #' is rounding's choice on a ridge, and nlminb's "false convergence"
 #' also fires at a maximum, so a check that skipped those fits judged
-#' the same model on one platform and not on another (lane ci691).
+#' the same model on one platform and not on another.
 #' check_convergence() measures whether the stop is the maximum; a fit
 #' that stopped short of it is left to its convergence warning, which
 #' says so. An earlier check that named some parameters explains those
@@ -3334,12 +3319,12 @@ se_range_dirs <- 50L
 #' reuses,
 #' when se_check_at_fit() says so: a decision on counted work, never on
 #' the clock, so the same call warns at the same place on any machine
-#' (lane nanse review, RB1: a wall-clock budget deferred the same fit 1
+#' (a wall-clock budget deferred the same fit 1
 #' time in 20 idle and 3 in 20 under load). Otherwise the check waits
 #' for the first standard-error use, which builds the same Hessian
 #' anyway and warns then (se_deferred_report()). The costs measured
-#' against `check_se = "ignore"` are in the findings (dev/nanse-cost2.R,
-#' dev/nanse-rev-cost.R). `frmtmb_control(check_se = "ignore")` skips
+#' against `check_se = "ignore"` are in the findings.
+#' `frmtmb_control(check_se = "ignore")` skips
 #' it.
 #'
 #' @noRd
@@ -3360,7 +3345,7 @@ se_check <- function(fit, control) {
     fit$cache$sdr$se_lost
   } else {
     # under "stop" the check does not wait: a deferred check stopped at
-    # the first summary() instead of at frm() (setier review, m10)
+    # the first summary() instead of at frm()
     an <- tryCatch(se_fit_analysis(fit, force = identical(act, "stop")),
                    error = keep_missing(identity))
     if (inherits(an, "error")) {
@@ -3447,7 +3432,7 @@ se_fit_analysis0 <- function(fit, force) {
 #' parameters. A fit without a count (a path that did not go through
 #' optimize_obj()) has only the second rule. The retake took 16 to 20, 8
 #' to 12 and 10 to 16 gradients on an LMM and a poisson GLMM of 1e5 rows
-#' and a nonlinear fit of 2e4 (review of lane code8, finding 3).
+#' and a nonlinear fit of 2e4.
 #'
 #' @noRd
 se_check_at_fit <- function(fit) {
@@ -3625,8 +3610,8 @@ se_par_grouped <- function(fit, nms) {
 #' outcome of a correct fit (lme4 tells it apart from a convergence
 #' problem for that reason): on 600 simulated random-intercept and
 #' binomial fits it fired on 185, every one a fit lme4 calls singular,
-#' so as a warning it would reach a third of such fits
-#' (dev/setier-findings.md). The `check_se` setting still decides:
+#' so as a warning it would reach a third of such fits.
+#' The `check_se` setting still decides:
 #' "ignore" is silent and "stop" stops.
 #'
 #' @noRd
@@ -3650,8 +3635,9 @@ se_boundary_act <- function(what, msg, class = "frmtmb_boundary_fit") {
 #' Asked of the likelihood and not of the estimate's size, because the
 #' size is in the response's units: a cut at an sd of 1e-4, which
 #' diagnose() reads, called a binomial group sd of 1.35e-4 that lme4
-#' reports as singular an unidentified parameter (dev/setier-singular.R,
-#' bin15 seed 57). A parameter that trades off against another (an
+#' reports as singular an unidentified parameter (bin15, seed 57). A
+#' parameter that
+#' trades off against another (an
 #' observation-level sd against sigma) is flat too, but moving it alone
 #' costs likelihood, so it keeps its warning.
 #'
@@ -3718,7 +3704,7 @@ se_boundary_names <- function(fit, lost) {
       # an approximate field under its basis's spacing is at a boundary
       # only where the ridge is proved level out to the white limit
       # (gp_white_ridge()); one step within grad_tol also passed a stop
-      # 4.3e-4 short of it (dev/gpselimit-findings.md)
+      # 4.3e-4 short of it
       if (gp_white_ridge(fit, bk)) {
         k <- stats::setNames(rep("gpwhite", length(cand)), thn[cand])
       }
@@ -3727,13 +3713,12 @@ se_boundary_names <- function(fit, lost) {
                  se_block_ridge_edge(fit, thn[ti])) {
       # a gp() or hsgp() term none of whose hyperparameters the data
       # determine, flat along a joint move (an hsgp length scale at
-      # exp(-11.9) where only sd^2 * length scale matters,
-      # dev/setier-gpprobe.R), which no single coordinate's probe sees;
+      # exp(-11.9) where only sd^2 * length scale matters), which no
+      # single coordinate's probe sees;
       # the curve keeps its uncertainty given them, as mgcv's does. A
       # one-hyperparameter block (an s() term) must pass the probe
       # itself: s(x) + s(x2) with x2 = x has both sds at log 0.42, flat
       # only jointly, and a move of either by -2 costs 0.99
-      # (dev/setier-rev-smooth2.R)
       k <- stats::setNames(rep("limit", length(cand)), thn[cand])
     }
     kind <- c(kind, k, stats::setNames(rep("short", length(short)),
@@ -3759,13 +3744,12 @@ se_boundary_names <- function(fit, lost) {
 #' where the log-likelihood is flat toward zero, so the edge test alone
 #' calls it a boundary: on y ~ x + (1 | g) with the response in units of
 #' 1e-3, seed 36, nlminb stopped with "false convergence (8)" at an sd
-#' of 1.7e-12 times sigma, 0.825 below lme4's log-likelihood at 0.33
-#' (setier review, re-check RB2; dev/setier-rev2-trap.R). With the
+#' of 1.7e-12 times sigma, 0.825 below lme4's log-likelihood at 0.33.
+#' With the
 #' response in units of 1e3, seed 23, the fit stopped 7e-4 below lme4,
 #' whose sd is 0.053 times sigma; held at the fit's other values the
 #' log-likelihood gains 4.3e-4 at 0.03 sigma and loses at 0.1 sigma,
-#' which is why the grid starts low and the threshold is not `grad_tol`
-#' (dev/setier-trapdbg.R).
+#' which is why the grid starts low and the threshold is not `grad_tol`.
 #'
 #' Attribute `moved` is the largest change of the log-likelihood over
 #' the same values, either sign: 0 when none was asked, so a caller that
@@ -3802,7 +3786,7 @@ se_sd_gain_up0 <- function(fit, k) {
   # a quadrature tape is not accurate above the sd it was fitted at: on
   # test-quadrature-defects.R's nested beta fit, an sd at exp(-11.2)
   # moved up by 2 lowered it by 0.009 and moved to 0.01 by 17, where the
-  # Laplace objective rose by 0.0015 (dev/setier-quadup.R). A one-block
+  # Laplace objective rose by 0.0015. A one-block
   # rule is taped again at each value (se_probe_fn()); the nested one
   # is not asked
   if (!se_edge_probed(fit)) return(none)
@@ -3838,8 +3822,8 @@ se_sd_gain_up0 <- function(fit, k) {
   # Whether the likelihood reads the sd at all is asked beyond the
   # grid too: a group effect off the response's scale (an nl term
   # times 1e-4) moved the objective by less than 1e-6 over the grid and
-  # by 6.5 to 40 at the log sd + 10 (0.69.0 review of lane seflags,
-  # B3, dev/seflags-rev-sd2.R), where an sd the likelihood ignores
+  # by 6.5 to 40 at the log sd + 10,
+  # where an sd the likelihood ignores
   # (test-diagnostics-ux.R's flat peak) moves it by nothing
   far2 <- at(p[thpos[k]] + se_sd_far)
   far <- far2[1L]
@@ -3849,7 +3833,7 @@ se_sd_gain_up0 <- function(fit, k) {
   # reach: the grid is on the response's scale, and the sd of a random
   # slope on a column spread 1e-5 has its maximum near 1e5 times that.
   # Under autoscale = FALSE such a stop at sd 1, 9.2 units short, was
-  # called "at zero" (dev/slopescale-findings.md)
+  # called "at zero"
   g1 <- c(gain1[is.finite(gain1)], 0)
   if (isTRUE(far2[2L] > max(g1))) best <- p[thpos[k]] + se_sd_far
   if (isTRUE(far > max(c(0, gain)))) gain <- c(gain, far)
@@ -3869,8 +3853,8 @@ se_sd_gain_up0 <- function(fit, k) {
 #' is not in the response's units: the sd of a smooth in sigma's
 #' log-link predictor does not change when y is scaled, but the residual
 #' sd does. At y * 100 a line at 0.01 of that sd was log(0.01 * 450) =
-#' 1.5, and item 5923 stayed short (dev/reviews/2026-11-24-smoothsd.md,
-#' finding 1). It is still a guess: a nonlinear parameter a location body
+#' 1.5, and a measured case stayed short.
+#' It is still a guess: a nonlinear parameter a location body
 #' reaches is read in y's units whatever its own (exp(B): 496.8 at y *
 #' 1000), and a count family has no residual sd to read, so
 #' smooth_sd_refit() chooses its direction without it.
@@ -3905,11 +3889,11 @@ se_sd_scale <- function(fit, k) {
 #' move alone. Where `j` is in a block of outer_re_basis(), the sd also
 #' moves with the rest of the block held in its centered coordinates,
 #' once with the correlations of its row held and once with them at 0,
-#' since at an sd of 0 they mean nothing. On the review's nested year
+#' since at an sd of 0 they mean nothing. On a nested-year design
 #' (seed 506) under `autoscale = FALSE` the second level's slope sd
 #' stopped at exp(-28.5), 0.389 short, with its correlation parameter
 #' at -1.95; every plain move up lost, so it was called a boundary with
-#' no warning (review of lane slopecenter, F4). A first build took the
+#' no warning. A first build took the
 #' centered moves alone, and also for `moved`: on the out-of-sample
 #' two-slope year (seed 6) every sd was then called at zero, in a
 #' boundary message on a fit 29.5 units short that 0.84.0 warned on.
@@ -4018,12 +4002,12 @@ se_block_ridge_edge <- function(fit, names) {
 #' Not within `grad_tol`: an interior estimate with little curvature
 #' also changes by less than that. Asked of every log sd (se_edge_sd()),
 #' a `grad_tol` test called 5 of 331 fits lme4 does not call singular
-#' boundary fits (sds of 0.014 to 0.074, dev/setier-singular.R), whose
+#' boundary fits (sds of 0.014 to 0.074), whose
 #' log-likelihood falls by 1e-5 or more; at a boundary it moves by
-#' about 1e-8 (ri20 seed 30, dev/setier-rev-miss.R). Two-sided, so that
+#' about 1e-8 (ri20 seed 30). Two-sided, so that
 #' a parameter whose log-likelihood still rises toward its end (a
-#' correlation beside an sd at exp(-6.6), rising 9.3e-5 over a move of 2,
-#' dev/setier-grby.R) is not called settled there.
+#' correlation beside an sd at exp(-6.6), rising 9.3e-5 over a move of
+#' 2) is not called settled there.
 #'
 #' @noRd
 se_at_edge <- function(fit, name, dir) {
@@ -4048,8 +4032,8 @@ se_at_edge <- function(fit, name, dir) {
 #' scale keeps its Hessian bit for bit, and at y * 1000 and noise 0.1 they read
 #' the `lscale` gradient's rounding: the floor is the row's largest asymmetry,
 #' one noisy partner sets it, and the `(Intercept)` row, curvature 0.6 at two
-#' steps within 1e-4, read flat and took every fitted standard error
-#' (dev/ncgp-findings.md). A row that is noise does not read one number twice.
+#' steps within 1e-4, read flat and took every fitted standard error.
+#' A row that is noise does not read one number twice.
 #'
 #' @noRd
 se_row_curved <- function(j, fit, p, u) {
@@ -4071,7 +4055,7 @@ se_row_curved <- function(j, fit, p, u) {
 
 #' The rounding allowed in se_at_edge(): a Laplace objective's inner
 #' solve is accurate to far below this, and a quadrature one moved by 2
-#' changed by 3e-9 (dev/setier-quadprobe.R).
+#' changed by 3e-9.
 #'
 #' @noRd
 se_edge_tol <- 1e-6
@@ -4084,8 +4068,7 @@ se_edge_tol <- 1e-6
 #' alone costs whole units of log-likelihood). A step of 20 left the
 #' range where a quadrature objective is accurate: on the nested beta
 #' fit of test-quadrature-defects.R an sd at exp(-11.2) moved by -5
-#' changed it by 1.8, by -20 gave NaN, and by -2 changed it by 3e-9
-#' (dev/setier-quadprobe.R).
+#' changed it by 1.8, by -20 gave NaN, and by -2 changed it by 3e-9.
 #'
 #' @noRd
 se_edge_step <- 2
@@ -4151,7 +4134,7 @@ se_boundary_labels <- function(fit, nms) {
 #' Once means once to the CALLER. Several readers of the covariance run
 #' it inside their own suppressWarnings() (fixef() reads vcov() that
 #' way), and a report raised there was muffled and then marked as given,
-#' so the fit lost its warning for good (lane nanse review, RB1). Inside
+#' so the fit lost its warning for good. Inside
 #' such a call the report stays pending for the next standard-error use;
 #' the readers that suppress call se_flush_deferred() first, so that
 #' their own caller gets it.
@@ -4243,8 +4226,8 @@ se_explained_pars <- function(fit) {
 
 #' A flat mean coefficient of a binomial-type fit that has run far out
 #' on the link, in a predictor separation_check() found separated, is
-#' separation, which says what happened better than "flat" does (lane
-#' nanse review, m7). A flat variance component at
+#' separation, which says what happened better than "flat" does.
+#' A flat variance component at
 #' zero is a boundary fit (se_boundary_names()).
 #'
 #' @noRd
@@ -4276,7 +4259,7 @@ se_relabel <- function(fit, lost) {
   }
   # only where check_convergence()'s certificate proved separation in
   # that predictor: a flat coefficient above 10 on unseparated data (a
-  # bernoulli polynomial) is not one (setier review, re-check m-c)
+  # bernoulli polynomial) is not one
   sep <- intersect(sep, fit$cache$se_explained_sep %||% character(0))
   # a proved separation says more than a coefficient at the end of its
   # range (se_edge_limit()), which it is too
@@ -4296,7 +4279,7 @@ se_relabel <- function(fit, lost) {
 #' `yb ~ z + x` with `yb = z > 0` nlminb stopped at code 0 after 1939
 #' evaluations with the reference BLAS and at code 9 ("function
 #' evaluation limit reached") after 1997 with OpenBLAS, which then said
-#' nothing about separation (dev/reviews/2026-10-06-cifix.md, m5).
+#' nothing about separation.
 #'
 #' The fit itself supplies `d`. The observations whose fitted
 #' probability is still away from both ends hold the estimate in place,
@@ -4401,7 +4384,7 @@ sep_links <- c("logit", "probit", "cloglog", "cauchit", "loglog")
 #' predictor. On bernoulli data that `a / (x + b)` separates at x = 2
 #' (y = 1 for x > 2), a fit from a = 1221, b = -2.01 stopped at code 0
 #' with log-likelihood -5e-268 and standard errors of 9e133 and 1e131,
-#' which the check kept with no warning (dev/nlpole-5208.R, item 5208).
+#' which the check kept with no warning.
 #' The linearity is read where it is used, at 2 and 1000 times the
 #' estimate, every row to 1e-10 of the body's largest value; a body with
 #' a random effect is not read (nl_body_at() holds them at 0).
@@ -4414,8 +4397,7 @@ sep_links <- c("logit", "probit", "cloglog", "cauchit", "loglog")
 #' likelihood lacks: `normal(0, 2)` on `a` on the data above, 12 seeds,
 #' put the objective at 1000 times `a` 1.3e5 to 2.9e6 above the fit, and a
 #' certificate that read the likelihood alone warned on all 12, one of
-#' them a converged fit with finite standard errors (review of lane
-#' nlpole, finding 1).
+#' them a converged fit with finite standard errors.
 #'
 #' @noRd
 sep_certificate_nl <- function(fit, lp, rspec) {
@@ -4490,8 +4472,7 @@ sep_certificate_nl <- function(fit, lp, rspec) {
     # no worse at each point than at the one before it, out to 1000 times:
     # under cauchy(0, 1) on `a` a fit that stopped short fell to 9.31 at 2
     # times and 7.96 at 10, then rose to 17.16 at 1000, a maximum that two
-    # points below the fit did not see (short check of lane nlpole,
-    # finding 2, seed 804)
+    # points below the fit did not see (seed 804)
     fs <- c(2, 10, 100, 1000)
     v <- vapply(fs, function(f) {
       q <- p0
@@ -4519,14 +4500,14 @@ sep_certificate_nl <- function(fit, lp, rspec) {
 #' The design stays as the frame holds it, sparse or dense: an earlier
 #' version made it dense and took a singular value decomposition of it,
 #' 54 to 68 s and 2.3 GB on a 500-level factor at n = 1e5 with
-#' `sparse_x = TRUE`, where the fit itself took 96 s and 297 MB
-#' (dev/setier-rev-sepcost.R). The candidates are, in order:
+#' `sparse_x = TRUE`, where the fit itself took 96 s and 297 MB.
+#' The candidates are, in order:
 #'
 #' - the estimate's own direction, which needs no decomposition and is
 #'   what a complete separation that stopped short shows (a probit fit
 #'   whose underflow stopped it at a slope of 19.1 kept nine
 #'   observations above a tail of 1e-3, so the holding rows had full
-#'   rank; dev/setier-rev-probit.R);
+#'   rank);
 #' - the null space of the holding rows, from the eigenvectors of their
 #'   p x p cross product at about zero, scaled to unit columns. Squaring
 #'   the conditioning does no harm: every candidate is verified on every
@@ -4612,8 +4593,8 @@ sep_certificate <- function(fit, lp, rspec) {
 #' a column whose nonzero rows all move toward their own outcome under
 #' +e_j or -e_j (a level of a factor whose rows are all 0, or all 1) is
 #' separation by the definition, checked in O(nnz). On a 2050-level
-#' factor with `sparse_x = TRUE` and 39 levels of all 0 nothing was named
-#' (setier review, re-check m-b). Every certified column is named.
+#' factor with `sparse_x = TRUE` and 39 levels of all 0 nothing was named.
+#' Every certified column is named.
 #'
 #' @noRd
 sep_column_cert <- function(X, s) {
@@ -4698,7 +4679,7 @@ se_lost_clauses <- function(fit, lost) {
   lost[lost == "boundary" & bkind[names(lost)] %in% "gpwhite"] <- "gpwhite"
   # asym_laplace()'s location, lost as flat where the refusal by name does
   # not reach (a random effect outside mu): its curvature is 0 by the
-  # kinks, not because the data do not determine it (backlog item 5167)
+  # kinks, not because the data do not determine it
   kn <- tryCatch(ald_kink_names(fit), error = keep_missing(character(0)))
   lost[lost == "flat" & names(lost) %in% names(kn)] <- "kinkre"
   # coefficients that ran off only in combination say so
@@ -4778,8 +4759,7 @@ se_lost_clauses <- function(fit, lost) {
                           " off toward infinity and the optimizer stopped ",
                           "where its tolerances did"),
       # "or too nearly flat": a curved ridge the profile bends along
-      # slightly is named on a corrected curvature, not on zero (lane
-      # ci691, dev/ci691-findings.md "Found, not fixed")
+      # slightly is named on a corrected curvature, not on zero
       flat = paste0("the likelihood is flat along ", it, ", or too nearly ",
                     "flat for its curvature to be measured, at the ",
                     "estimates, so the data do not determine ", it,
@@ -4793,7 +4773,7 @@ se_lost_clauses <- function(fit, lost) {
                              "value that puts it back (see par_template())")
                     }),
       # the data do determine them: the design is ill-conditioned, and
-      # the remedy is the design's (punch round 2c)
+      # the remedy is the design's
       illcond = paste0("the design is ill-conditioned: the likelihood ",
                        "curves along ", it, " by less than machine ",
                        "precision of its largest curvature, so one ",
@@ -4930,8 +4910,8 @@ se_lost_message <- function(fit, lost) {
 #' the propagation covariance leaves out. A prediction whose gradient
 #' `G` (rows, over the joint-covariance positions `pos`) has a component
 #' along one of them has no finite standard error, and the covariance
-#' would otherwise give it a finite and too small one (lane nanse
-#' review, B2). The component is a cosine in the unit-diagonal metric
+#' would otherwise give it a finite and too small one.
+#' The component is a cosine in the unit-diagonal metric
 #' of the outer Hessian where se_tier3() recorded its scaling
 #' (`jc$flat$dscale`), so it depends neither on how a coefficient is
 #' scaled nor on the optimizer's units (else in the optimizer's units);
@@ -4982,7 +4962,7 @@ jc_nonest <- function(jc, G, pos) {
 #' test-se-limit.R at seed 514 warned under the reference BLAS (code 0,
 #' the analysis) and not under OpenBLAS 0.3.26 (code 1, the separation
 #' warning as the convergence verdict), with 240 of 240 fitted values
-#' NaN on both (round of 2026-11-11, consolidation).
+#' NaN on both.
 #'
 #' @noRd
 jc_nan_lost <- function(jc, G, pos) {
@@ -5048,10 +5028,10 @@ se_lost_why <- function(fit, sdr) {
 #' On the `zi ~ x` fit of se_limit_ranges() the fitted rows stay put over
 #' the range; new x = -10 moves from 0.099 to 0 against a standard error
 #' of 0.049, while x = 3, where zi stays below 2e-6, moves by 1e-4 of its
-#' standard error (dev/selimit2-findings.md, item 5433). On a ZIP with
+#' standard error. On a ZIP with
 #' `zi ~ x + z` and zi_x at its end, a new row at (x, z) = (1, 1), inside
 #' every column's range, reads 0.22 at the stop and 4.06 at the limit,
-#' 8.3 standard errors apart (review of lane selimit2, F3).
+#' 8.3 standard errors apart.
 #'
 #' @noRd
 jc_limit_extrap <- function(jc, preds, value, se) {
@@ -5137,7 +5117,7 @@ jc_nonest_null <- function(jc, G, pos) {
     # move it by (`Gq` over them, about its standard error): on a
     # zero_inflated_binomial() with `zi ~ x` whose zi ran to its end, the
     # rows move by about 1e-9 per unit along zi_x, and the cosine called
-    # 195 of 200 of them NaN (round of 2026-11-11, consolidation)
+    # 195 of 200 of them NaN
     lim <- attr(N, "limit")
     if (length(lim) == NCOL(N) && any(lim[oc])) {
       lc <- which(lim[oc])
@@ -5218,7 +5198,7 @@ se_pred_warn <- function(bad, what = "predictions", fit = NULL) {
   # A parameter whose curvature where the fit stopped gives no variance
   # is not a direction the data leave open: on an asym_laplace() fit,
   # which stops at false convergence on the kinks of its likelihood, every
-  # parameter is "nocurv" (dev/selimit2-findings.md, item 5423)
+  # parameter is "nocurv"
   nc <- attr(bad, "nocurv")
   if (length(nc) == length(bad) && all(nc[bad %in% TRUE] %in% TRUE)) {
     frm_warning(sum(bad), " of ", length(bad), " ", what, " read a ",
@@ -5260,7 +5240,7 @@ se_pred_warn <- function(bad, what = "predictions", fit = NULL) {
 #' on poisson data stopped at exp(23.2) with code 8 and a gradient of
 #' 1.35e-3 there, while the objective moved by 2.1e-9 two units out; the
 #' convergence warnings then kept the shape's standard error "nocurv"
-#' and the limit was not named (dev/selimit2-findings.md, item 4824).
+#' and the limit was not named.
 #' Attribute `grad`: the largest gradient over the other parameters,
 #' which the gradient check then reads.
 #'
@@ -5311,8 +5291,7 @@ se_boundary_stop <- function(fit, g, control, gvec = NULL) {
 #' hid a stop short: poisson `y ~ g` with group a all zero, started at
 #' (-25, 24.5) with one iteration, stopped with a gradient of 94.2 on
 #' each coefficient, all of it along (1, 1), across the end (-1, 1), and
-#' group b's mean 85 percent off, under the limit message alone (review of
-#' lane selimit2, F1).
+#' group b's mean 85 percent off, under the limit message alone.
 #'
 #' @noRd
 se_boundary_stop_rest <- function(fit, gvec) {

@@ -635,7 +635,7 @@ confint.frmtmb_fit <- function(object, parm = NULL, level = 0.95,
   }
   # the location of an asym_laplace() response on a fit the refusal by
   # name does not reach (a random effect): the same working likelihood,
-  # whose kinks the profile's inner fits also stop on (backlog item 5159)
+  # whose kinks the profile's inner fits also stop on
   kn <- ald_kink_names(object)
   kink <- intersect(outer_par_names(object)[idx], names(kn))
   if (length(kink)) {
@@ -711,7 +711,7 @@ confint.frmtmb_fit <- function(object, parm = NULL, level = 0.95,
 #' `x + 1e6`, a step of the slope with the intercept held moved the
 #' predictor by 1e6 times the step: the objective overflowed, and every
 #' profile interval of the slope was `NA, NA` with an unclassed
-#' "NA/NaN function evaluation" warning (review of lane bigx, major 3).
+#' "NA/NaN function evaluation" warning.
 #' In the fit's coordinates `q`, `p = M q`, the same profile is that of
 #' `M' lincomb` over `q`, and the other directions are well conditioned.
 #' A fit with no basis (or an importance or quadrature fit, whose tape
@@ -797,7 +797,7 @@ varcorr_trans_rows <- function(fit) {
   # The NaN rows of a parameter without a standard error spread through
   # a product to every row of its block: a correlation at its limit took
   # the intervals of both sds with it (8 of 20 fits of y ~ x + (1 + x |
-  # g), dev/ci701-vc-spread.R). So, as hyp_par_cov() does for VarCorr(),
+  # g)). So, as hyp_par_cov() does for VarCorr(),
   # the delta method below reads the covariance without the lost
   # directions, and a row that moves along one gets no interval
   # (jc_nonest()). The blocks read one diagonal entry each keep the
@@ -938,9 +938,8 @@ varcorr_trans_rows <- function(fit) {
     # more usable than a boundary estimate; both become NA bounds. Nor is
     # a zero one, which no estimated component has: the delta method gave
     # it where the jacobian row is flat or the quadratic form rounded to
-    # zero or below, and seed 7 of the 0.72.0 review's three-dimensional
+    # zero or below, and on 0.72.0 seed 7 of a three-dimensional
     # us() design reported cor(x,z) as [-0.122416, -0.122416] that way
-    # (dev/test-backlog.md, the item of the 0.72.0 release review)
     se_g[bd | !is.finite(est0) | !is.finite(se_g) |
            !(se_g > 0 | fixed)] <- NA_real_
 
@@ -983,7 +982,7 @@ varcorr_trans_rows <- function(fit) {
 #' of its space, though no single correlation is near +/-1, and a Wald
 #' interval for those correlations has no meaning: on a code-1 stop with
 #' the row at (1771, -2271) cor(z,(Intercept)) had a Fisher-z standard
-#' error of 9.2e-4 (dev/boundfam-findings.md).
+#' error of 9.2e-4.
 #'
 #' @noRd
 varcorr_us_row_edge <- function(t, d) {
@@ -1012,10 +1011,10 @@ varcorr_us_row_edge <- function(t, d) {
 #' (or one that has underflowed to 0) is `exp(-rate * D)` of an
 #' estimated rate, and `homcs()` stopped near -1/(d-1) at a logistic
 #' parameter of -28 moves 7 ulps over a difference step and 0.5 at its
-#' start; a test against rounding at `1e-5` called both fixed (review of
-#' lane ci082, dev/reviews/2026-11-13-ci082.md). A fixed row and an
-#' estimated one are about 10 orders of magnitude apart on these points
-#' (dev/reviews/ci082-review-proto.R). A point where the structure
+#' start; a test against rounding at `1e-5` called both fixed. A fixed
+#' row and an
+#' estimated one are about 10 orders of magnitude apart on these points.
+#' A point where the structure
 #' errors or the row is not finite counts as a move, and a correlation
 #' at exactly 0 at `t0` is never fixed: one that underflows reads 0 at
 #' every point, and so would one a structure fixes at 0, which then
@@ -1788,7 +1787,7 @@ diagnose <- function(fit, quiet = FALSE) {
   # number the package's own reasoning calls inapplicable. Measured on a
   # 60-group poisson GLMM with importance = 500L: 0.002337, 0.06561 and
   # 0.2312 at three optimizer tolerances, on a fit that warns on neither
-  # build (dev/gradcheck-rev-09-miss.R row M4, seed 506). The gradient
+  # build. The gradient
   # stays visible in fit$importance$grad.
   gv <- if (degenerate || !is.null(fit$importance)) {
     NULL
@@ -1909,8 +1908,7 @@ diagnose <- function(fit, quiet = FALSE) {
       # per-parameter units the optimizer and the warning use, so under
       # autoscale the two lines above are on different scales. Say so
       # rather than let a reader subtract them: measured 1001 against
-      # 1.685 on an autoscaled fit with a bound (seed 9202,
-      # dev/gradcheck-rev-03-probe.R row B2).
+      # 1.685 on an autoscaled fit with a bound (seed 9202).
       if (!is.null(fit$par_units) && !all(fit$par_units == 1)) {
         cat("  This fit was judged in per-parameter units (",
             if (isTRUE(fit$autoscaled)) "standardized internally" else
@@ -2045,7 +2043,7 @@ diagnose <- function(fit, quiet = FALSE) {
             # this fit already ran the standardized pre-fit, by default
             # or on request, so "refit with autoscale = TRUE" repeats it.
             # Not par_units: a smooth's null-space units set it too, and
-            # every smooth fit then lost the advice (review m12)
+            # every smooth fit then lost the advice
             paste0("\n  The fit was already standardized internally ",
                    "(frmtmb_control(autoscale = )); rescaling the column ",
                    "is still the cleaner model.\n")
@@ -2071,8 +2069,8 @@ diagnose <- function(fit, quiet = FALSE) {
       # 0.64.0, which gated the line on the raw gradient alone: a 20-group
       # poisson GLMM with `importance = 2000L` converges at max|grad|
       # 0.00094754 with a positive definite Hessian and every other check
-      # clean, and base printed the line where this withheld it
-      # (`dev/gradcheck-rev-20-impclean.R`, seed 9503). So the fallback is
+      # clean, and base printed the line where this withheld it.
+      # So the fallback is
       # that same gate with `grad_tol` honoured instead of hardcoded.
       (degenerate ||
          if (is.null(gv)) {
@@ -3356,8 +3354,8 @@ update.frmtmb_fit <- function(object, formula., ..., evaluate = TRUE) {
 #' specifications and drops a stored one whose slot the new prior
 #' fills, so a new specification wins its slot and the others stay; on
 #' brms 2.23.0 a stored `normal(0, 0.05)` on `b_x` stays through
-#' `update(fit, prior = prior(exponential(2), class = sigma))`
-#' (dev/moparity-brms-update.R). Only the stored rows are marked as
+#' `update(fit, prior = prior(exponential(2), class = sigma))`.
+#' Only the stored rows are marked as
 #' droppable (`prior_drop_unmatched()`): brms also drops a NEW row that
 #' matches nothing, silently, where frm() refuses the same row written
 #' directly, and a row the user just wrote is checked as they wrote it.
@@ -3367,8 +3365,8 @@ update.frmtmb_fit <- function(object, formula., ..., evaluate = TRUE) {
 #' ahead of the stored ones and drops the stored row of each slot a new
 #' row names (update.R lines 150 to 155), so `""` returns the slot to
 #' its default. On a stored `normal(0, 0.05)` on `b_x`, a one-row table
-#' `b x` with prior `""` gives a flat `b_x` in brms 2.23.0
-#' (dev/moparity-rev2-brms-update.R). A prior with no rows (`NULL`,
+#' `b x` with prior `""` gives a flat `b_x` in brms 2.23.0.
+#' A prior with no rows (`NULL`,
 #' `empty_prior()`) keeps the stored prior.
 #'
 #' @noRd
@@ -3609,7 +3607,7 @@ ord_threshold_values <- function(fam, raw) {
 #' parameter without a standard error. A product of it spreads that NaN
 #' to every row, including ones the data determine (VarCorr() on a fit
 #' with a group sd at 0 lost the other groups' and the residual sd's
-#' errors; lane nanse review, RB2). So a delta method reads `Vp`, the
+#' errors). So a delta method reads `Vp`, the
 #' covariance without the lost directions, through hyp_prop_var(),
 #' which gives NaN exactly to the rows that move along them (`jc`, the
 #' null basis of jc_nonest()). Without a lost parameter `Vp` is `V` and
@@ -3785,11 +3783,10 @@ hyp_env_vals <- function(fit, vals, comp) {
   sds_nm <- brms_sds_names(fit)
   # every block's correlations follow every block's standard
   # deviations, where brms's variables() lists them
-  # (dev/prilabel-log/brms-vars.txt)
   cor_nm <- character(0)
   cor_val <- numeric(0)
   # and a smooth's sds_ follows them, brms's order sd, cor, sds, sdgp,
-  # lscale (reorder_pars(); dev/prilabel-rev-log/order-brms.txt)
+  # lscale (reorder_pars())
   sds_at <- integer(0)
   # in brms's id order, which is the order the dpar formulas were
   # written in and not the frame's (brms_block_order())
@@ -3978,8 +3975,7 @@ ord_delta_info <- function(fit) {
 #' zero, so `hypothesis(fit, "Age")` answered the row of `"Age = 0"`
 #' with nothing said, where brms refuses: "Every hypothesis must be of
 #' the form 'left (= OR < OR >) right'". `brms:::eval_hypothesis()`
-#' requires exactly one sign and exactly two sides, and so does this now
-#' (dev/adefects-findings.md, D3).
+#' requires exactly one sign and exactly two sides, and so does this now.
 #'
 #' @noRd
 hyp_parse <- function(h) {
@@ -4224,7 +4220,7 @@ hyp_delta_var <- function(pc, f, v, g = hyp_fd_grad(f, v)) {
   vg <- hyp_prop_var(pc, matrix(g, 1L))
   # a hypothesis along a lost direction stays NaN: the factor holds the
   # direction, and its sum gave x1 of a cumulative REML fit 3256 against
-  # a marginal 134940 (review of lane cumse, F1)
+  # a marginal 134940
   if (is.null(pc$root) || any(attr(vg, "lost"))) return(vg)
   d <- vapply(seq_len(ncol(pc$root)), function(k) {
     s <- fd_root_step * pc$root[, k]
@@ -4250,7 +4246,7 @@ hyp_delta_var <- function(pc, f, v, g = hyp_fd_grad(f, v)) {
 #' It does not carry brms's `brmshypothesis` class. frmtmb owns
 #' `print()` and `plot()` for its own class and a frmtmb fit is not a
 #' brms fit, so `is(x, "brmshypothesis")` in a ported script is a
-#' rule-2 divergence like the other seventeen the port ledger records.
+#' rule-2 divergence like seventeen others in the brms port.
 #'
 #' - `hypothesis`: a data frame with brms's eight columns, one row per
 #'   hypothesis. On a maximum-likelihood fit they mean:
@@ -4609,7 +4605,7 @@ parnames.frmtmb_fit <- function(x, ...) {
 #' answer is read from the frame that dispatched, not from what the
 #' `parnames` binding resolves to now: a generic captured before brms
 #' loaded is frmtmb's own while the binding is brms's, and that call
-#' gave no warning at all (dev/moparity-findings.md, item 6). The
+#' gave no warning at all. The
 #' dispatcher is recognized by the namespace it was defined in, which a
 #' captured generic keeps after brms is unloaded; brms is never loaded
 #' to find out. frmtmb.sample's methods for draws ask the same
@@ -4682,10 +4678,10 @@ hyp_brms_result <- function(labels, estimate, error, lower, upper,
   # that print() and plot() would dispatch differently without it, and
   # that was measured false: frmtmb exports both generics for
   # frmtmb_hypothesis, which comes first, so stripping brmshypothesis
-  # leaves the printed output identical and plot() working
-  # (dev/reviews/20260918-shapes.md). What a frmtmb object must not do
-  # is answer is(x, "<brms class>") TRUE, which is the rule the port
-  # ledger cites eighteen times.
+  # leaves the printed output identical and plot() working.
+  # What a frmtmb object must not do
+  # is answer is(x, "<brms class>") TRUE, which is the rule the brms
+  # port applies eighteen times.
   class(out) <- "frmtmb_hypothesis"
   out
 }
@@ -4835,8 +4831,7 @@ hypothesis.frmtmb_fit <- function(x, hypothesis, class = "b", group = "",
   # fit a matrix without its factor gives no standard error to a
   # hypothesis that combines parameters: the product formed from the
   # whole matrix can lose every digit, and the sandwich from the whole
-  # bread gave a fitted value's SE as 0 and 1228 times the exact one
-  # (review of lane illse, item 1).
+  # bread gave a fitted value's SE as 0 and 1228 times the exact one.
   bare <- FALSE
   if (!is.null(vcov)) {
     bare <- !is.null(pc$root) && is.null(rv$root)

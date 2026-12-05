@@ -5,7 +5,7 @@
 # one-dimensional factors and leaves the rest to the Laplace
 # approximation. One pass per block, inner block first, is exact, but
 # the transform copies a row's subgraph for every pair of nodes it
-# nests: 12 to 551 MB per row (dev/fuzzfix-findings.md, "To file").
+# nests: 12 to 551 MB per row.
 # So the iterated integral is written on the tape here instead, as the
 # importance correction writes its per-group integral (R/importance.R).
 #
@@ -53,7 +53,7 @@ quad_gh_rule <- function(k) {
 }
 
 #' The nodes per level that `frmtmb_control(quad_nodes = )` leaves
-#' unset: outer, then inner (dev/nestquad-findings.md, "Nodes").
+#' unset: outer, then inner.
 #'
 #' @noRd
 quad_nest_nodes_default <- c(11L, 15L)
@@ -188,8 +188,7 @@ quad_nest_plan <- function(frame, depth) {
   # other effect. The joint Gaussian gives the inner rule one width for
   # every outer node, and the rule then converged slowly: on 72 gaussian
   # rows the log-likelihood error at 11 x 15 nodes was 7e-3, against
-  # 7e-6 for (1 | ga/gb) on Bernoulli rows (dev/nestquad-findings.md,
-  # "Blocks on two predictors").
+  # 7e-6 for (1 | ga/gb) on Bernoulli rows.
   if (two_preds) {
     frm_stop("quadrature = TRUE integrates two nested blocks when they ",
              "enter the same predictors, and ", quote_labs(1:2), " enter ",
@@ -348,7 +347,7 @@ quad_nest_anchor <- function(lap_obj, plan, par) {
 #' the effects' own scale instead, the rule kept the prior density at
 #' fixed points, which grows like 1 / sd as an sd shrinks toward a node
 #' near 0: the optimizer found that, and a Bernoulli fit reported a
-#' log-likelihood of +29.6 (dev/nestquad-findings.md, "Fix round 1").
+#' log-likelihood of +29.6.
 #' At the anchor the two forms are the same rule.
 #'
 #' `nodes` is `c(outer, inner)`. Returns the closure `fn`, `prime()`,
@@ -404,8 +403,7 @@ quad_nest_objective <- function(frame, plan, anc, nodes, pars_a,
   # u[a, k], and v[c, k, j] given the outer node k (the joint Gaussian's
   # conditional mean and scale). Centering each (c, k) on its own
   # conditional mode instead, found by Newton steps, was measured no
-  # better on Poisson rows and worse on Bernoulli rows
-  # (dev/nestquad-findings.md, "Nodes").
+  # better on Poisson rows and worse on Bernoulli rows.
   U <- anc$uhat + outer(anc$s, gx$x)
   vck <- anc$vhat - outer(anc$r * anc$s[io], gx$x)
   V <- array(rep(as.vector(vck), ki), c(nc, ko, ki)) +
@@ -416,7 +414,7 @@ quad_nest_objective <- function(frame, plan, anc, nodes, pars_a,
   # rows in stacked order: row fastest, then the outer node. The inner
   # node is the loop in rows() below, one block per node: the short
   # dimension, so each block's temporaries are garbage before the next
-  # is built (dev/nestquad-findings.md, "Memory")
+  # is built
   idx1 <- rep.int(r1, ko)
   k1 <- rep(seq_len(ko), each = n1)
   idx0 <- rep.int(r0, ko)
@@ -756,8 +754,8 @@ quad_nest_bytes <- function(tape, plan, nodes, key) {
 #' fixed part of a nested fit's peak; and, per family, the factor from
 #' the tape's bytes to the peak and the peak per stacked row in kB.
 #' Each is the largest measured on 3000 rows (20 to 1000 for the costly
-#' ones) at 11 x 15 nodes, times 1.3 (dev/nestquad-findings.md, "Memory,
-#' fix round 1"). A family not listed gets the largest factor, and when
+#' ones) at 11 x 15 nodes, times 1.3. A family not listed gets the
+#' largest factor, and when
 #' censored the largest censored cost per row; without the tape's size,
 #' an unlisted uncensored family gets the largest uncensored cost per
 #' row.
@@ -803,8 +801,8 @@ quad_nest_mem_plain_kb <- 67.6
 #' worse than the one re-anchored at its start. Both values are the rule
 #' anchored at its own point, the best value of the integral there, so
 #' the accepted values fall and the loop cannot cycle; the unguarded loop
-#' moved by 2 to 17 every round for 20 rounds on that design
-#' (dev/nestquad-findings.md, "Fix round 1"). An accepted round that
+#' moved by 2 to 17 every round for 20 rounds on that design.
+#' An accepted round that
 #' reaches the edge of the box doubles the radius; a rejected one cuts it
 #' to a quarter of its step, and three rejections in a row end the loop:
 #' the rule's own error then hides any smaller improvement. A loop that
@@ -880,7 +878,7 @@ quad_nest_fit <- function(nll, template, random, map, lap_obj, control,
     step <- max(abs((cand - par) * units))
     f_old <- fz$value
     # the old tape is released before the new one is built: two alive
-    # at once doubled the peak memory (dev/nestquad-findings.md)
+    # at once doubled the peak memory
     fz <- NULL
     gc(verbose = FALSE)
     fz <- freeze(cand, FALSE)
@@ -917,7 +915,7 @@ quad_nest_fit <- function(nll, template, random, map, lap_obj, control,
   big <- NULL
   if (!settled) {
     # the size of the rule's own error at the estimate: the same integral
-    # by a larger rule, on doubles (no tape). On the review's two
+    # by a larger rule, on doubles (no tape). On two
     # unsettled designs the fit was 1.7e-2 and 6.2e-2 from a reference
     big <- as.integer(ifelse(nodes < 21L, 21L, nodes + 10L))
     rule_err <- tryCatch({
@@ -976,8 +974,7 @@ quad_nest_check_bound <- function(frame, objective, nlp, template, par,
 #' Refuse a method that reads a nested quadrature fit's tape away from
 #' its estimate: TMB's profile and root search on it. The tape is a rule
 #' for the integral only near the point it is anchored at; one profile
-#' interval came out (0.520, 0.953) around an estimate of 1.171
-#' (dev/nestquad-findings.md, "Fix round 1").
+#' interval came out (0.520, 0.953) around an estimate of 1.171.
 #'
 #' @noRd
 quad_nested_refuse_profile <- function(fit, what) {

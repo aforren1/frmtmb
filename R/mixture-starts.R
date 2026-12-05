@@ -12,9 +12,9 @@
 #' without a standard error or with one above the degenerate cut).
 #' Maximum likelihood for such a mixture often has its supremum at a step
 #' function, so the best of several starts ranked by the likelihood alone
-#' picks that point more often than it escapes it: on the 40 fits of
-#' `dev/optima-ordmix-starts.R`, 12 of the 20 better points of 10 starts
-#' were degenerate, every one a step function (dev/ordstart-findings.md).
+#' picks that point more often than it escapes it: on 40 measured fits,
+#' 12 of the 20 better points of 10 starts
+#' were degenerate, every one a step function.
 #'
 #' Jittered starts (`starts = n`): the default start's optimum is a
 #' candidate with the others, and only runs the optimizer called
@@ -32,8 +32,8 @@
 #'   whatever its likelihood: the step function is higher only because
 #'   it lies on the boundary. Under brms 2.23.0's default priors the
 #'   posterior density was 53 to 56 units lower at such points than at
-#'   the proper maximum (cum_cum seed 4, cum_sratio seed 14,
-#'   dev/ordstart-brms.R); brms's posterior mode is near the proper
+#'   the proper maximum (cum_cum seed 4, cum_sratio seed 14);
+#'   brms's posterior mode is near the proper
 #'   point, not at it.
 #' - When a step function is above the point returned by more than
 #'   `grad_tol`, a message of class `frmtmb_mixture_step_start` says so.
@@ -53,13 +53,13 @@
 #' kept run returns the best proper end of its check
 #' (`mixture_swap_settle()`), and is said in a message of class
 #' `frmtmb_mixture_swap`. The default
-#' runs no jittered starts (backlog 6136, the user's decision of
+#' runs no jittered starts (the user's decision of
 #' 2026-11-17): with random effects they cost a median 18 times the fit,
 #' without 5.6 to 7.1 times. With the swap, the silent shortfalls of 320
 #' fits with random effects fell from 19 to 3, no fit moved down, and the
 #' fit cost a median 2.0 to 3.8 times the fit without it on mixtures of
 #' two families (6.9 times where the swap was kept), 1.0 on mixtures of
-#' one (dev/ordstarts-sum6.R, dev/ordstarts-findings.md).
+#' one.
 #'
 #' The jitter is drawn from a private stream with a named generator and a
 #' fixed seed, so the fit neither reads nor changes the session's random
@@ -78,8 +78,8 @@ mixture_starts <- function(fit, control, bounds, par_units = NULL,
   n <- mixture_starts_count(control, cold)
   # A default the optimizer did not call converged is not a measured
   # maximum (on three cumulative components such points stood for
-  # coefficients of 1e3 to 2e4, dev/reviews/2026-11-11-ordstart.md,
-  # finding 3). The jittered starts replace it only when it is a step
+  # coefficients of 1e3 to 2e4).
+  # The jittered starts replace it only when it is a step
   # function and a converged proper start exists
   converged <- isTRUE(fit$opt$convergence == 0)
   if (!length(resps) || !length(obj$par) ||
@@ -98,8 +98,7 @@ mixture_starts <- function(fit, control, bounds, par_units = NULL,
   upper <- rep_len(bounds$upper %||% Inf, np)
   # a gain counts per unit of mean case weight, as the sharpening does:
   # weights 1/1000 divide every gain by 1000, and the swap went on 5 of 6
-  # fits whose unweighted gain was 0.14 to 0.93 (review of 2026-11-18,
-  # item 2)
+  # fits whose unweighted gain was 0.14 to 0.93
   tol <- (control$grad_tol %||% 1e-3) * mixture_starts_weight(fit, resps)
   # A run from a start describes a point the fit may not report, and the
   # point it keeps is judged afterwards by the convergence and fit-end
@@ -172,7 +171,7 @@ mixture_starts <- function(fit, control, bounds, par_units = NULL,
   # under the pick (mixture_starts_pick()), so jittered starts would buy
   # nothing there. One flat only by a threshold's standard error, or a
   # lost one, does not: there the starts ran on none of 30 of 120 fits
-  # whose warning named them (review of 2026-11-18, item 1)
+  # whose warning named them
   t1 <- tier_of(degs[[1L]])
   travel <- t1 == 1L &&
     any(lengths(lapply(degs[[1L]], `[[`, "boundary")) > 0L)
@@ -318,7 +317,7 @@ mixture_starts_pick <- function(obj_v, tier, tol, converged = TRUE,
 }
 
 #' The standard deviation of a start's jitter, in each coordinate's unit
-#' (`mixture_starts_units()`): the 0.5 of dev/optima-ordmix-starts.R.
+#' (`mixture_starts_units()`): the 0.5 of the measured study.
 #'
 #' @noRd
 mixture_starts_sd <- 0.5
@@ -326,7 +325,7 @@ mixture_starts_sd <- 0.5
 #' The number of jittered starts: `starts` when it is a number, and none
 #' under the default (`NULL`), on any fit. The default ran 10 on a fit
 #' from scratch without random effects until the user's decision of
-#' 2026-11-17 (backlog 6136): they cost 5.6 to 7.1 times the fit there
+#' 2026-11-17: they cost 5.6 to 7.1 times the fit there
 #' and a median 18 times with random effects, and a uniform default
 #' keeps the cost the same for every model form. A number runs that many
 #' on every fit, a refit's warm-started one too.
@@ -345,8 +344,8 @@ mixture_starts_count <- function(control, cold) {
 #' The generator is named, not inherited: under the session's kind, a
 #' session with `RNGkind("L'Ecuyer-CMRG")`, which parallel work sets, drew
 #' other starts and got another answer on 11 of the 40 fits, by up to
-#' 10.4 in log-likelihood (dev/reviews/2026-11-11-ordstart.md, finding
-#' 1). The caller's kinds (all of them, however many the R version has)
+#' 10.4 in log-likelihood.
+#' The caller's kinds (all of them, however many the R version has)
 #' and seed are put back, and a seed that did not exist is removed again.
 #'
 #' @noRd
@@ -441,8 +440,8 @@ mixture_starts_warn <- function(fit, deg, ll_deg, ll_kept, n, n_swaps,
 }
 
 #' How the step-start finding reaches the caller: a message, by the
-#' user's decision of 2026-11-13 (dev/ordstart-findings.md had left it
-#' to the user). The point returned is the better answer, so nothing
+#' user's decision of 2026-11-13. The point returned is the better
+#' answer, so nothing
 #' about it calls for a warning; the class stays for a handler.
 #'
 #' @noRd
@@ -464,15 +463,15 @@ mixture_swap_signal <- function(msg) {
 #' runs from it, every outer coordinate moved by a normal draw with
 #' standard deviation 0.1 (a private stream of its own seed), counting a
 #' run's end only when it converged, is above the best so far by more
-#' than `tol` and is proper (`proper(end)`). This is the check of
-#' dev/ordstarts-refits.R ("real"), which held on 45 of the 46 points the
+#' than `tol` and is proper (`proper(end)`). This is the measured check
+#' ("real"), which held on 45 of the 46 points the
 #' jittered starts had moved to with random effects and found the one
 #' that is not a maximum (cum_sratio n = 300 seed 40, a group sd running
 #' to zero, 0.0099 more) only with its fourth run, so fewer runs would
 #' have missed it. A climbing end is the better answer, not a reason to
 #' return the lower default; an end at a step function is the supremum
-#' the pick exists to avoid, and is not counted (review of 2026-11-18,
-#' item 5). Its cost falls only on a fit whose swap is kept.
+#' the pick exists to avoid, and is not counted.
+#' Its cost falls only on a fit whose swap is kept.
 #'
 #' @noRd
 mixture_swap_settle <- function(o, run_from, np, tol, proper) {
@@ -505,10 +504,10 @@ mixture_starts_weight <- function(fit, resps) {
 #' evaluated once, and a start is dropped when it equals the fit's, or an
 #' earlier start's, to rounding. Permuting exchangeable components is
 #' label switching: the objective at the permuted point differed from the
-#' fit's by at most 2.8e-9 on 78 cum_cum fits (dev/ordstarts-sum4.R),
+#' fit's by at most 2.8e-9 on 78 cum_cum fits,
 #' and by none on sratio against cratio under the logit, two names of one
 #' model, while a prior, an offset or a fixed parameter on one component
-#' moved it by 7.7 to 119 (review of 2026-11-18, item 3). The objective is
+#' moved it by 7.7 to 119. The objective is
 #' the definition, so it decides, not the families' names. The objective
 #' is left as it was.
 #'
@@ -598,11 +597,11 @@ mixture_swap_candidates <- function(fit, resps) {
 #' `mixture_theta_reference()`), and they move as
 #' `eta'_k = eta_sigma(k) - eta_sigma(ref)` for each of their
 #' coefficients, so that each component keeps its weight. The raw vector
-#' moves as it is stored, the review's "raw" swap: between cumulative
+#' moves as it is stored, the "raw" swap: between cumulative
 #' (first threshold and log gaps) and sratio (the values) that is not the
 #' same thresholds, and it still reached the jittered starts' better
 #' point on 16 of 18 upward moves of cum_sratio with `(1 | g)` at
-#' n = 1000, where moving the values reached 15 (dev/ordstarts-sum4.R).
+#' n = 1000, where moving the values reached 15.
 #' The start is only a start: `mixture_swap_distinct()` drops a start
 #' that is the same model, and `mixture_starts()` judges what is kept.
 #'
@@ -711,8 +710,8 @@ mixture_ord_swap_starts <- function(fit, resp) {
 #' K (K - 1) / 2 transpositions (two components swapped, the rest in
 #' place).
 #'
-#' On the K = 3 design of dev/ordstarts-k3probe.R (cumulative, sratio
-#' and acat, three classes, n = 3000, 20 seeds, dev/ordstarts-sum5.R) a
+#' On a K = 3 design (cumulative, sratio
+#' and acat, three classes, n = 3000, 20 seeds) a
 #' swapped run ended at a better proper point on 11 seeds with all 5
 #' assignments and on 9 with the 3 transpositions alone; on 7 seeds the
 #' best end came from a 3-cycle, above the transpositions'. So K = 3 runs

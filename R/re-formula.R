@@ -6,9 +6,9 @@
 # alone, and `~ (1 | g)` on a fit with `(1 + x | g)` keeps the intercept
 # of `g` and drops its slope. frmtmb read the argument as a two-way
 # switch, `NA` against everything else, so a formula naming SOME terms
-# returned the prediction with ALL of them and said nothing
-# (dev/adefects-findings.md section 11, item 7), and a formula naming a
-# grouping factor the fit does not have did the same (dev/test-backlog.md).
+# returned the prediction with ALL of them and said nothing,
+# and a formula naming a
+# grouping factor the fit does not have did the same.
 #
 # The resolution here produces a VIEW of the fit: the same estimates,
 # with the dropped terms removed from the prediction design. Every
@@ -82,8 +82,8 @@ re_expand_group <- function(g) {
 
 #' One comparison key per grouping expression: the group as written.
 #' brms compares the strings, so `g2:g1` is not the group `g1:g2` there
-#' and a re_formula naming it keeps no term (dev/prilabel-rev-log/
-#' brmsfit.txt); a fit of `(1 | g1:g2) + (1 | g2:g1)` has both groups.
+#' and a re_formula naming it keeps no term;
+#' a fit of `(1 | g1:g2) + (1 | g2:g1)` has both groups.
 #' This read the parts in any order until the blocks took brms's names,
 #' and so kept the old reformulas label `g2:g1` working.
 #'
@@ -150,7 +150,7 @@ re_lp_cmc <- function(fit, lp_key) {
 #' content a formula cannot name, and a partial formula beside one was
 #' refused. That refusal was a decision of 0.63.0 whose reason, that
 #' `NA` dropped the smooth, stopped being true at 0.65.0, and the user
-#' lifted it on 2026-09-29 (`dev/resmooth-findings.md`, section 4). The
+#' lifted it on 2026-09-29. The
 #' refusal's other stated case, a `car()` or `spde()` field, was never
 #' reachable: both have always carried a bar.
 #'

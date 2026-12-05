@@ -1,8 +1,7 @@
 # car(), brms's conditional autoregressive field, registered with core
 # through frmtmb_register_covstruct() (R/zzz.R). Everything here moved
 # from frmtmb's R/covstruct.R, R/parse.R and R/frame.R unchanged in
-# arithmetic; the fits it gives are the fits core gave
-# (dev/spatial-fitcompare.R in the frmtmb repository).
+# arithmetic; the fits it gives are the fits core gave.
 
 `%||%` <- function(x, y) if (is.null(x)) y else x
 

@@ -1360,7 +1360,7 @@ parse_mm_call <- function(tm, env) {
 #' parameter names, `ranef()`, `VarCorr()`, `ngrps()` and `summary()`
 #' follow that order, so the blocks are built in it too. `order()` is
 #' brms's own call, collation and all, and it keeps the written order
-#' within a group (dev/prilabel-log/brms-order.txt).
+#' within a group.
 #'
 #' @noRd
 re_brms_order <- function(re) {
@@ -1372,7 +1372,7 @@ re_brms_order <- function(re) {
 
 #' brms's name for a multi-membership group: `mm` and its members,
 #' `mmm1m2` for `mm(m1, m2, weights = )`, whatever the weights, scale or
-#' by-variable (dev/prilabel-log/brms-ref2.txt). It is the group in
+#' by-variable. It is the group in
 #' brms's prior rows, `sd_mmm1m2__Intercept` and `ranef()$mmm1m2`.
 #'
 #' @noRd
@@ -1391,7 +1391,7 @@ mm_group_name <- function(mms) {
 #' brms ESTIMATES `nu` with a `gamma(2, 0.1)` prior truncated at 1, and
 #' the prior is doing the work: without one the profile likelihood in
 #' `nu` is nearly flat, and joint ML runs to a boundary in a quarter to
-#' a half of realistic designs (dev/tre-feasibility.md section 5). So
+#' a half of realistic designs. So
 #' `nu` is FIXED here, at `dist_nu` (default
 #' `student_nu_default`), which is the frequentist analogue of brms's
 #' own `prior(constant(3), class = "df")`. Compare a few values with
@@ -1563,7 +1563,7 @@ drop_twin_bar_terms <- function(form) {
 #' inner group `b:a` and lists it first. brms 2.23.0 names it `a:b`, in
 #' its prior rows (`set_prior(group = "a:b")`), its parameter names
 #' (`sd_a:b__Intercept`), `ranef()`, `VarCorr()` and `summary()`, and
-#' lists `a` first (dev/prilabel-findings.md, item 2). Expanding before
+#' lists `a` first. Expanding before
 #' splitForm() makes the block's own grouping factor brms's, so every
 #' reader of `group_name` agrees without a translation of its own.
 #' `a/b/c` is `a`, `a:b` and `a:b:c`, as in brms.
@@ -1635,8 +1635,8 @@ expand_slash_groups <- function(form) {
 #' Two cases differ. A known covariance or precision, `gr(g, cov = A)`,
 #' is coded as the whole term too, `diag()` over it, and its frame fits
 #' one block per column (`gr_known_split()`), brms's model: `(1 + f ||
-#' gr(g, cov = A))` has `Intercept`, `fb` and `fc`, as in brms 2.23.0
-#' (`dev/refits-brms3.R`). The multi-membership `mm(g1, g2, cov = A)` is
+#' gr(g, cov = A))` has `Intercept`, `fb` and `fc`, as in brms 2.23.0.
+#' The multi-membership `mm(g1, g2, cov = A)` is
 #' still split into lme4's one-term pieces, each its own block, which is
 #' brms's model for numeric columns; a piece with several columns (a
 #' factor) is refused when its frame is built (`within_struct`). An `|ID|` key
@@ -1790,7 +1790,7 @@ bar_read_cor <- function(bar, env) {
 #' A bar term whose `gr()` carries brms's `id =`, as the `|ID|` term it
 #' is: `(x | gr(g, id = "a"))` is `(x | a | g)`, which brms 2.23.0
 #' builds the same way (one correlated block over the terms that share
-#' the id, dev/prilabel-log/brms-ref.txt). `id = NA`, brms's default,
+#' the id). `id = NA`, brms's default,
 #' is no id. Both spellings at once name the key twice and are refused.
 #' `(x | mm(g1, g2, id = "a"))` is `(x | a | mm(g1, g2))` the same way.
 #' Any other term is returned as it is.

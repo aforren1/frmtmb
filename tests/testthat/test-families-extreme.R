@@ -3,8 +3,8 @@
 # densities are checked against an independent reference at a grid and
 # at the edges, the fits against the truth that simulated them, and the
 # post-fit paths against quadrature or a direct sum. The comparisons with
-# brms's Stan functions and with a brms fit are measured in
-# dev/famuni-findings.md, where they need a compiler and a sampler.
+# brms's Stan functions and with a brms fit were measured outside this
+# suite, because they need a compiler and a sampler.
 
 eps <- .Machine$double.eps
 
@@ -220,8 +220,7 @@ test_that("off the reader, doubles keep the fitted objective's arithmetic", {
   # tapes from the objective on doubles and check the tape against it,
   # so a row outside the support must give them the barrier the tape
   # gives. A first version made every evaluation on doubles exact, and
-  # nested fits stopped or moved (dev/reviews/2026-11-10-support.md,
-  # finding 1)
+  # nested fits stopped or moved
   fam <- gen_extreme_value()
   y <- c(0, 0, 3, 1)
   eta <- list(mu = c(1, -1, 0, 0), sigma = log(c(0.1, 1, 1, 1)),
@@ -421,7 +420,7 @@ test_that("importance and nested quadrature fit a GEV off its support", {
   # rows outside the support. With every evaluation on doubles exact,
   # importance = 500 at xi 1.5 (seed 2) and nested quadrature at xi 0.5
   # (seed 3) stopped at "could not reproduce" (-Inf against -Inf), where
-  # 0.80.0 fits both (dev/review-support-is2.R, is.R)
+  # 0.80.0 fits both
   rg <- function(n, mu, s, k) mu + s * ((-log(stats::runif(n)))^(-k) - 1) / k
   sim <- function(seed, xi) {
     set.seed(seed)
@@ -467,7 +466,7 @@ test_that("the GEV density agrees with extraDistr::dgev", {
   # extraDistr is in Suggests, so this runs under R CMD check; the
   # reference was evd, which is not, and the test skipped on every CI
   # job but one. The two references agree to 1.2e-15 relative on this
-  # grid (frmtmb's dev/smallfix-gev.R)
+  # grid
   skip_if_not_installed("extraDistr")
   g <- expand.grid(y = c(-2, 0.4, 3, 12), mu = c(-1, 0.5), sigma = c(0.5, 2),
                    xi = c(-0.3, 0.05, 0.6))
@@ -641,8 +640,7 @@ test_that("the post-fit means are the distributions' means", {
   # only eps / xi^2 of its digits: the variance is pi^2 / 6 plus
   # (2 zeta(3) + gamma_E pi^2 / 3) xi to first order, and the second-order
   # term is 11.7 xi^2, held to 15 xi^2. Written as the difference of two
-  # gammas, the variance was 8.8e-5 relative off at xi = 1e-6
-  # (dev/famuni-gevmean-mp.R).
+  # gammas, the variance was 8.8e-5 relative off at xi = 1e-6.
   xs <- c(-1e-4, -1e-6, 1e-8, 1e-6, 1e-4)
   v0 <- P$var_fn(list(mu = rep(0, 5), sigma = rep(1, 5), xi = xs), list())
   c1 <- 2 * 1.2020569031595942 - digamma(1) * pi^2 / 3
@@ -717,7 +715,7 @@ test_that("an identity link has no likelihood outside its range, on the tape", {
   # RTMB folds `0 * x` to a constant 0 when it records the tape, so a
   # guard written `0 * log(nu - 1)` was NaN on doubles and absent in the
   # fit: at nu = 0.8 the objective was finite, from log|gamma(-0.25)|, a
-  # wrong scale (dev/reviews/2026-10-13-famuni.md, fix 2). This reads
+  # wrong scale. This reads
   # the fitted objective, which is what the optimizer evaluates.
   set.seed(36)
   n <- 200
@@ -764,7 +762,7 @@ test_that("an identity link has no likelihood outside its range, on the tape", {
 
 test_that("the xi edge warning does not fire inside the range", {
   # the case where the guard must stay quiet: xi = -0.45 and 0.8 at
-  # n = 150 end at -0.478 and 0.889 (the review's section A)
+  # n = 150 end at -0.478 and 0.889
   rg <- function(n, m, s, k) m + s * (stats::rexp(n)^(-k) - 1) / k
   for (cfg in list(c(-0.45, 401), c(0.8, 406))) {
     set.seed(cfg[2])

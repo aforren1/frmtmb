@@ -353,7 +353,7 @@ loo_draws_expect <- function(object, pred_fun, what, type, probs,
   op <- loo_draws_opts(dots, what, pred_args, list(object), subset = TRUE)
   # a subset of the fitted rows: each row's leave-one-out value reads its
   # own column only, so the answer is the fitted rows' cut to the subset,
-  # as brms's is (0 difference, dev/parity2-brms-probe2.R); the fitted
+  # as brms's is (0 difference); the fitted
   # rows themselves need no cut
   cut <- NULL
   if (!is.null(op$newdata) && !draws_newdata_is_fitted(object, op$newdata)) {

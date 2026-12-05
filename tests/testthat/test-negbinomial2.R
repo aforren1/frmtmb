@@ -79,8 +79,7 @@ test_that("the density is negbinomial's at shape = 1 / sigma", {
   expect_identical(t2(p0), t1(p0))
   expect_identical(t2$jacobian(p0), t1$jacobian(p0))
   # and against stats::dnbinom where that is accurate (sigma >= 1e-4:
-  # below it dnbinom loses digits to its Poisson branch,
-  # dev/nb2dm-findings.md)
+  # below it dnbinom loses digits to its Poisson branch)
   ok <- g$sigma >= 1e-4
   ref <- stats::dnbinom(g$y, size = 1 / g$sigma, mu = exp(g$eta), log = TRUE)
   expect_lt(max(nb2_ulps(as.numeric(t2(p0))[ok], ref[ok])), 4096)

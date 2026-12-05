@@ -45,9 +45,8 @@
 #' page, and it is that equation the Stan identity in
 #' `tests/testthat/test-stan-identity.R` checks to 8.5e-14. The relation
 #' above is read off hBayesDM 2.0.0's published Stan source rather than
-#' measured against a fit: `dev/hbayesdm-crosscheck.R` would measure it
-#' and has not been run, for the toolchain reason recorded in its
-#' header.
+#' measured against a fit: the cross-check needs a Stan toolchain that
+#' was not available, so it has not been run.
 #'
 #' @inheritSection bandit2arm_delta The Laplace caveat
 #' @inheritParams bandit2arm_delta

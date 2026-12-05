@@ -34,7 +34,7 @@ test_that("count residuals are randomized quantile residuals of the fit", {
   # spline through the mass function's continuous extension. Here
   # 3 poisson, 3 binomial, 53 bernoulli and 8 negbinomial rows were NaN
   # or outside their own step, and beta_binomial was
-  # refused (dev/osa-findings.md). Seen failing there.
+  # refused. Seen failing there.
   z <- osa_design()
   k <- 10L
   pbb <- function(q, a, b) {
@@ -80,7 +80,7 @@ test_that("count residuals are randomized quantile residuals of the fit", {
 test_that("continuous residuals are qnorm of the fitted CDF", {
   # PIN: on 0.79.1 Gamma read 0.043 and Beta 0.105 off qnorm(F(y)),
   # relative to the largest residual, and lognormal stopped with an S4
-  # type error; on dev/osa-audit.R's design inverse.gaussian read NaN on
+  # type error; on the audit's design inverse.gaussian read NaN on
   # 3 rows with no warning. Seen failing there.
   z <- osa_design()
   mp <- exp(0.3 + 0.4 * z$x)
@@ -147,7 +147,7 @@ test_that("a zero-inflated or hurdle count reads its point mass as data", {
 
 test_that("a truncated count is read inside its window, row by row", {
   # PIN: on 0.79.1 trunc(lb = 1) put 4 of 150 rows outside their step,
-  # and a row-varying bound was refused (dev/osa-edge.R)
+  # and a row-varying bound was refused
   z <- osa_design()
   lb <- rep(c(1, 2), length.out = z$n)
   m0 <- exp(1.2 + 0.4 * z$x)
@@ -173,7 +173,7 @@ test_that("a truncated gaussian with a group-level term has every row", {
   # PIN: on 0.79.1 oneStepGeneric integrated each row with the later
   # rows' normalizers left in. Here the integral failed on every row, and
   # oneStepPredict() stopped with "$ operator is invalid for atomic
-  # vectors" (dev/osa-trunc-re.R)
+  # vectors"
   set.seed(31)
   d <- data.frame(g = factor(rep(1:12, each = 8)), x = stats::rnorm(96))
   u <- stats::rnorm(12, 0, 0.8)[d$g]
@@ -190,8 +190,8 @@ test_that("a truncated gaussian with a group-level term has every row", {
   expect_lt(abs(mean(r)) / (stats::sd(r) / sqrt(length(r))), 4)
   # against the exact one-step predictive at the fit's estimates: the
   # truncated-normal CDF averaged over the group effect given the earlier
-  # rows, on a grid. TMB's Laplace error was 1.6e-3 here
-  # (dev/osa-trunc-re.R); a route that ignores the window is far off
+  # rows, on a grid. TMB's Laplace error was 1.6e-3 here;
+  # a route that ignores the window is far off
   dp <- osa_dp(fit)
   eta <- dp$mu - fit$estimates$b[as.integer(d$g)]
   sig <- dp$sigma[1]
@@ -237,8 +237,8 @@ osa_re_counts <- function() {
 test_that("a weight is a frequency under a group-level term", {
   # PIN: with the weights left out of the one-step tape, the later rows
   # were conditioned on an unweighted posterior of the group effect, and
-  # a weight of 2 differed from the row written twice by up to 0.33
-  # (dev/reviews/2026-11-06-osa.md, B1). Weight 2 on rows t <= 3 is the
+  # a weight of 2 differed from the row written twice by up to 0.33.
+  # Weight 2 on rows t <= 3 is the
   # same fitted model as those rows duplicated, so every later row has
   # the same one-step CDF in both
   d <- osa_re_counts()
@@ -256,7 +256,7 @@ test_that("a weight is a frequency under a group-level term", {
 test_that("a row of weight 0 is NA and leaves the other rows alone", {
   # PIN: weight 0 took the rows out of the fit but not out of the
   # one-step conditioning, and the mean residual of the other rows read
-  # -1.751 against 0.014 without them (dev/reviews/2026-11-06-osa.md)
+  # -1.751 against 0.014 without them
   d <- osa_re_counts()
   d$y[d$t <= 2] <- d$y[d$t <= 2] + 6
   d$w <- ifelse(d$t <= 2, 0, 1)
@@ -272,7 +272,7 @@ test_that("a row of weight 0 is NA and leaves the other rows alone", {
 test_that("an outlier's residual is read in its own tail", {
   # PIN: TMB forms qnorm(F - U p) on the probability scale, so an upper
   # tail below about 1e-16 read Inf, with a warning that the CDF could
-  # not be formed (dev/reviews/2026-11-06-osa.md, M4)
+  # not be formed
   z <- osa_design()
   d <- data.frame(x = z$x, y = stats::rpois(z$n, exp(1 + 0.2 * z$x)))
   d$y[30] <- 60
@@ -368,8 +368,7 @@ test_that("the residuals leave the session's random stream alone", {
 
 test_that("a weight between 0 and 1 gives NA and one classed warning", {
   # PIN: TMB's own qnorm(Fx - U px) warned "NaNs produced" on these rows
-  # before frmtmb set them NA (dev/reviews/2026-11-06-osa.md, short
-  # check, item 7)
+  # before frmtmb set them NA
   z <- osa_design()
   d <- data.frame(x = z$x, y = stats::rpois(z$n, exp(0.8 + 0.5 * z$x)),
                   w = rep(c(1, 0.5), length.out = z$n))
@@ -403,8 +402,8 @@ test_that("a quadrature fit and the compat rows say what is true", {
 
 test_that("a case weight does not reshape a row's own step", {
   # PIN: on 0.79.1 a weight reshaped a row's own one-step distribution
-  # (42 of 150 poisson rows fell outside their own step at weights of 3,
-  # dev/osa-edge.R), and a weight on the "cdf" route's density term makes
+  # (42 of 150 poisson rows fell outside their own step at weights of 3),
+  # and a weight on the "cdf" route's density term makes
   # the row's mass p^w. Where a residual sits in its step,
   # (F(y) - pnorm(r)) / p(y), is the uniform TMB drew for the row, and
   # both fits draw the same ones, whatever their estimates.
@@ -424,7 +423,7 @@ test_that("a case weight does not reshape a row's own step", {
 test_that("bernoulli residuals are calibrated under group-level terms", {
   # PIN: on 0.79.1 (and 0.77.0) every bernoulli residual sat near -3.7
   # on a latent fit and near -4.3 under (1 | g), seed 1
-  # (dev/reviews/2026-11-02-latres.md, m6). The bound is on the mean's
+  # The bound is on the mean's
   # own standard error and on the spread of a standard normal.
   set.seed(1)
   d <- data.frame(x = stats::rnorm(200), g = factor(rep(1:20, each = 10)))

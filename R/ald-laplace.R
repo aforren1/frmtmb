@@ -10,13 +10,13 @@ ald_laplace_families <- c("asym_laplace", "zero_inflated_asym_laplace")
 # The built-in structures whose block density is gaussian with a
 # covariance that a free scale multiplies (their sd, sds or sdgp, all
 # of them for a block with several), and whose Laplace objective was
-# seen to rise along that scale (dev/wcheck2-ald-profile.R; the second
-# group dev/alapse-ald-profile.R, where each structure's vcov() at sds
-# times 3 is also 9 times its own, the premise of the proof). rr() was
+# seen to rise along that scale (for the second group, each
+# structure's vcov() at sds times 3 is also 9 times its own, the
+# premise of the proof). rr() was
 # not profiled along a common scale of its loadings. An exact gp()'s
 # covariance is scaled the same way, but its profile fell at a large
-# sd, where TMB's inner search fails (as it does for (1 | g) there,
-# dev/alapse-quad.R), so no profile confirms it and it stays open,
+# sd, where TMB's inner search fails (as it does for (1 | g) there),
+# so no profile confirms it and it stays open,
 # conservatively. equalto() fixes the covariance, and a Student-t block
 # is not gaussian.
 ald_scaled_covstructs <- c("us", "diag", "homdiag", "cs", "ar1", "gr_cov",
@@ -65,8 +65,8 @@ ald_scale_free_classes <- c("b", "Intercept", "sigma", "quantile", "zi",
 #' in that mu (its curvature depends on its mode, or is not known, so no
 #' block of that mu is refused), a fixed-covariance block (not refused
 #' itself), and `quadrature = TRUE` or `importance` (the marginal is
-#' then an integral, smooth in the scale). Measured on rellib-r21
-#' (dev/reviews/wcheck2-review-al.R): the approximation at exact inner
+#' then an integral, smooth in the scale). Measured on 0.82.0:
+#' the approximation at exact inner
 #' modes rose along log sd in all 30 profiles, and TMB's own inner
 #' search left modes up to 2.06 away from them.
 #'

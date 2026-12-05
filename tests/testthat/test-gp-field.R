@@ -1,10 +1,9 @@
 # Where a field's fit ends (R/gp-start.R): the mean's working marginal read
 # again at the fit's optimum, the approximate field's grid there, and the
 # warnings for a Laplace approximation that does not hold and for an
-# approximate field whose basis is too coarse. Rows: dev/gpfield-rows.R,
-# numbers in dev/gpfield-findings.md.
+# approximate field whose basis is too coarse.
 
-# lane arstep's rows (dev/gpstop-ng.R, seed 1)
+# rows from the step-field study
 gfd_ng <- function(case, n) {
   set.seed(74000 + 31 + n)
   x <- sort(round(stats::runif(n, 0, 10), 4))
@@ -17,7 +16,7 @@ gfd_ng <- function(case, n) {
                                 0.02 * stats::rt(n, 5)))
 }
 
-# lane gpstop's review sweep (dev/gpstop-fx2-sweep.R mk())
+# a sweep of nonlinear bodies
 gfd_sweep <- function(body, fam, n, seed) {
   bodies <- c("exp_a", "exp_b", "logis_a", "mm_V", "mm_K", "pow_a", "pow_b")
   set.seed(81100 + 1000 * match(fam, c("gaussian", "poisson", "bernoulli",
@@ -42,7 +41,7 @@ gfd_sweep <- function(body, fam, n, seed) {
   data.frame(x, z, w, y)
 }
 
-# the review's gate rows (dev/review-fitedge-designs.R rv_mk(, 2, 120, 2))
+# gate rows
 gfd_gate <- function(design) {
   di <- match(design, c("E", "F", "G", "H", "I", "J", "K", "L"))
   n <- 120L
@@ -62,7 +61,7 @@ gfd_gate <- function(design) {
 
 test_that("a mean's field is read again at the fit's optimum", {
   # 0.82.0 stopped 1.59 below the regular maximum the start reaches, at code
-  # 0 with no warning (backlog: the two rows of 0.80.0's Limits)
+  # 0 with no warning
   skip_on_cran()
   d <- gfd_ng("pois_two", 80L)
   fit <- frm(bf(y ~ gp(x)), data = d, family = poisson())
@@ -127,7 +126,7 @@ test_that("a field under its basis's spacing says so, and only there", {
 
 test_that("the Laplace check warns where the approximation fails", {
   # student() on a step field: the first-order correction reads 2 to 3 nats
-  # where importance sampling reads 2.72 (dev/gpfield-findings.md, 5125)
+  # where importance sampling reads 2.72
   skip_on_cran()
   # each row ends at a regular point or at a spike of the approximation,
   # by the rounding (st80 reaches the spike under OpenBLAS): either way it
@@ -172,8 +171,8 @@ test_that("the Laplace check is quiet where the approximation holds", {
 
 test_that("a white field on bernoulli rows warns", {
   # the Laplace value -63.97 stands about 40 above importance sampling's
-  # there, where a regular maximum reads -67.07 by both (backlog: 0.81.0's
-  # own first descent at a white-noise field)
+  # there, where a regular maximum reads -67.07 by both (0.81.0's own
+  # first descent at a white-noise field)
   skip_on_cran()
   d <- gfd_sweep("exp_a", "bernoulli", 120L, 2L)
   allow_warnings(frm(bf(y ~ a * exp(b * z), a ~ gp(x), b ~ 1, nl = TRUE),
@@ -185,7 +184,6 @@ test_that("a white field on bernoulli rows warns", {
 test_that("a refit the sign probe returns is checked too", {
   # the probe's refit runs unannounced; the white field it returned on this
   # row read a Laplace value 22 above importance sampling's with no warning
-  # (dev/reviews/2026-11-13-gpfield.md, F1)
   skip_on_cran()
   d <- gfd_sweep("mm_V", "bernoulli", 40L, 1L)
   fit <- allow_warnings(

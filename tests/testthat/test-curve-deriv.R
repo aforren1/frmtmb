@@ -173,7 +173,7 @@ test_that("a feature needs a grid to scan", {
 
 test_that("an exact gp()'s curvature past its data keeps its kriging part", {
   skip_on_cran()
-  # dev/reviews/2026-10-05-gpby.md, B1: the stencil applied to the extra
+  # The stencil applied to the extra
   # covariance divided its rounding by eps^4 at order 2, and the .se past
   # the data came out 0, 0, 0, 0.875. The extra part is now the kernel's
   # closed form, written out here by hand from the fitted theta

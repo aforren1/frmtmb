@@ -1,7 +1,7 @@
 # conditional_effects()'s default displays are brms's get_all_effects():
 # one display per term of every parameter's predictor, of the variables
 # that term reads. The expected names are brms 2.23.0's, recorded on the
-# same formulas (dev/parity2-brms-probe.R, dev/parity2-findings.md).
+# same formulas.
 
 ce_shape_data <- function() {
   set.seed(1)

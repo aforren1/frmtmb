@@ -1,9 +1,9 @@
 # Standard errors and warnings the SE check got wrong at 0.69.0, and
-# what punch round 1 of lane seflags corrected in the lane's first
-# rules: an estimable prediction flagged, a non-estimable hypothesis
+# what the first rules of its fix still got wrong: an estimable prediction
+# flagged, a non-estimable hypothesis
 # passed, an sd the likelihood ignores or reads only far away, curved
 # ridges and a simplex face with silent SEs, and near-null directions
-# (R/se-check.R). Lane seflags, dev/seflags-findings.md.
+# (R/se-check.R).
 
 flags_conds <- function(expr) {
   w <- character()
@@ -22,7 +22,7 @@ flags_lost_phrase <- "Standard errors are not available"
 
 # s(x)'s fixed column is exactly a + b x, so (Intercept), x and
 # s(x).fx1 are aliased; the mean of x sets a, and with it the
-# intercept's share of the flat direction (dev/seflags-alias.R)
+# intercept's share of the flat direction
 flags_alias_data <- function(m, seed = 1) {
   set.seed(seed)
   n <- 200
@@ -35,13 +35,12 @@ flags_alias_data <- function(m, seed = 1) {
 }
 
 test_that("a prediction along an alias with a kept parameter is estimable", {
-  # 0.69.0 review B1, built under the reference BLAS: the intercept's
+  # built under the reference BLAS: the intercept's
   # share of the alias (about 1e-5) is below what the noise lets the
   # Hessian resolve, so 0.69.0 kept the intercept's SE; the null basis
   # the prediction test read dropped that share, the rest was not flat,
   # and all five predictions got NaN and a warning. The alias is the
   # design's and exact, so all three of its coefficients lose their SE
-  # (punch round 1)
   d <- flags_alias_data(1e-5)
   fit <- suppressWarnings(frm(y ~ x + s(x) + (1 | g), data = d))
   lost <- sdr_of(fit)$se_lost
@@ -65,7 +64,7 @@ test_that("a prediction along an alias with a kept parameter is estimable", {
 })
 
 # The alias of flags_alias_data() beside an identified near-collinear
-# pair z2 = z1 + N(0, s) (the review's dev/seflags-rev-join.R)
+# pair z2 = z1 + N(0, s)
 flags_pair_data <- function(s, seed = 1) {
   set.seed(seed)
   n <- 200
@@ -79,10 +78,10 @@ flags_pair_data <- function(s, seed = 1) {
 }
 
 test_that("a hypothesis off an exact alias has no SE, on it one", {
-  # punch round 1, B1: with the pair beside the alias the noise bound on
+  # with the pair beside the alias the noise bound on
   # the flat direction was 0.021, and b_x + t * bs_sx_1, estimable only
-  # at t = b, got finite SEs and no warning up to 3 percent off b
-  # (dev/seflags-b1ref.R). The design's alias is exact, so it is
+  # at t = b, got finite SEs and no warning up to 3 percent off b.
+  # The design's alias is exact, so it is
   # tested exactly
   d <- flags_pair_data(1e-4)
   fit <- suppressWarnings(frm(y ~ x + s(x) + z1 + z2 + (1 | g), data = d))
@@ -106,7 +105,7 @@ test_that("a hypothesis off an exact alias has no SE, on it one", {
 })
 
 test_that("an identified pair keeps its SEs beside an exact alias", {
-  # punch round 1, B2: the rule that joined a confirmed direction to a
+  # the rule that joined a confirmed direction to a
   # removed one it could not resolve took z1 and z2 as "flat" on 10 of
   # 15 such fits; they are identified (the fit without the alias, lm()
   # and lmer() report them), and the alias is still named
@@ -129,10 +128,10 @@ test_that("an identified pair keeps its SEs beside an exact alias", {
 })
 
 test_that("an sd read only far above its estimate is at its boundary", {
-  # punch round 1, B3: y ~ a + 1e-4 * u with no group effect in the
+  # y ~ a + 1e-4 * u with no group effect in the
   # data. The objective gains about 3e-7 moving the log sd down to -12
   # and changes by less than 1e-6 over the probe grid, but by 10 or more
-  # at the log sd + 12; the first lane build called it "flat" or said
+  # at the log sd + 12; a first build of the fix called it "flat" or said
   # nothing (SE 778 to 995 on the log sd), 0.69.0 a boundary
   for (G in c(3, 10)) {
     set.seed(1)
@@ -166,7 +165,7 @@ flags_peak_data <- function(n_id = 10, seed = 5) {
 }
 
 test_that("an sd the likelihood does not read is flat, not at zero", {
-  # 0.69.0 review, item 6: the bump is zero on every row, so the sd of
+  # the bump is zero on every row, so the sd of
   # pk's group effect (0.22) does not enter the likelihood at any value;
   # 0.69.0 said "sd_id__pk_Intercept is at zero". The sign probe leaves
   # that point (test-nl-start.R), so it is held off here
@@ -209,11 +208,10 @@ flags_ridge_data <- function(seed) {
 }
 
 test_that("a curved ridge above the flat threshold loses its SEs", {
-  # setier review m8: only a_(Intercept) + exp(b) is identified. The fit
+  # only a_(Intercept) + exp(b) is identified. The fit
   # stops within its tolerance of the ridge, where the Hessian along it
   # is 8.7e-7 (exact, seed 4) and 7.4e-7 (with (1 | g), seed 1), above
   # the flat threshold; both kept every standard error in silence
-  # (dev/setier-rev-aexpb.R, dev/seflags-spectrum.R)
   dd <- flags_ridge_data(4)
   r <- flags_conds(frm(bf(y ~ a + exp(b), a ~ 1 + x, b ~ 1, nl = TRUE),
                        data = dd, start = list(beta = c(1, 0, -1))))
@@ -245,12 +243,12 @@ test_that("a curved ridge above the flat threshold loses its SEs", {
 })
 
 test_that("a simplex face off the coordinates is found on every seed", {
-  # optima's filing: with the third of four categories unobserved, two
+  # with the third of four categories unobserved, two
   # steps of mo(inc) enter only as their sum, a flat direction that is
-  # curved in the simplex chart; dev/optima-segap.R's seed 2 of
+  # curved in the simplex chart; seed 2 of
   # `ls ~ mo(inc)` and seed 3 of `ls ~ mo(inc) + age` kept every SE in
-  # silence. Seeds 15 and 19 are the residue the 0.70.0 consolidation
-  # found (dev/relrev070-segap.R): there the Hessian curves by 3e-9 of
+  # silence. Seeds 15 and 19 are the residue found at 0.70.0: there the Hessian
+  # curves by 3e-9 of
   # its largest along the split, above se_flat_tol, and the ridge rule
   # read 1.6 times its threshold; the split is now taken from the data
   # (se_mo_null()), not from the Hessian
@@ -266,8 +264,8 @@ test_that("a simplex face off the coordinates is found on every seed", {
     expect_setequal(as.character(names(lost)), c("zeta1_1", "zeta1_2"))
     expect_length(grep(flags_lost_phrase, r$warnings, fixed = TRUE), 1L)
   }
-  # the consolidation's y ~ mo(x2), n 300 (dev/relrev070-interplay.R's
-  # generator, x2 never 2), seed 10: zeta SEs 547.9 and 949.0 in silence
+  # y ~ mo(x2), n 300 (x2 never 2), seed 10: zeta
+  # SEs 547.9 and 949.0 in silence
   set.seed(10)
   n <- 300
   dd <- data.frame(x = sample(0:3, n, TRUE),
@@ -297,15 +295,14 @@ test_that("a simplex face off the coordinates is found on every seed", {
 
 test_that("a near-null direction next to a kept one keeps no shrunken SE", {
   skip_if_not_installed("lme4")
-  # setier review m7: a degree-7 raw polynomial with (1 | g), seed 7. The
+  # a degree-7 raw polynomial with (1 | g), seed 7. The
   # removed eigenvalue (8.9e-15 of the largest) sat 1.4e-11 from a kept
   # one; 0.69.0 named x3 to x5 alone and kept the others' standard
   # errors with neither near-null direction in them (the intercept's 330
-  # against lmer()'s 2774), and the first lane build lost all eight as
+  # against lmer()'s 2774), and a first build of the fix lost all eight as
   # "flat". The design is identified: re-measured by second differences
   # of the objective, both directions are real, and every coefficient's
-  # SE is lmer()'s within 10 percent (dev/seflags-deg7diag.R; the review's
-  # dev/seflags-rev-deg7fix.R gives 1.09 by the same measurement)
+  # SE is lmer()'s within 10 percent (1.09 by the same measurement)
   set.seed(7)
   d <- data.frame(x = stats::runif(200, 1, 2), g = factor(rep(1:20, 10)))
   d$y <- sin(3 * d$x) + stats::rnorm(20, 0, 0.3)[d$g] +
@@ -332,7 +329,7 @@ test_that("a direction below double precision is resolved, not lost", {
   # 0.70.0 called all nine "illcond" and gave them no SE. In the
   # coordinates of the design's QR factor the Hessian is well
   # conditioned, and the covariance mapped back is held as a factor that
-  # every prediction reads (lane illse, R/se-reparam.R). So nothing is
+  # every prediction reads (R/se-reparam.R). So nothing is
   # lost and no SE warning is given; vcov(), which hands out the whole
   # matrix, says once what a product formed from it loses
   set.seed(3)
@@ -351,7 +348,7 @@ test_that("a direction below double precision is resolved, not lost", {
   expect_length(grep(flags_lost_phrase, r$warnings, fixed = TRUE), 0L)
   expect_length(r$warnings, 1L)
   expect_match(r$warnings, "a product such as a' V a", fixed = TRUE)
-  # B4's rows, in and beyond the data's range: the exact prediction SE
+  # the rows, in and beyond the data's range: the exact prediction SE
   # (whitened QR at the fit's sigma and sd) within 1 percent, as the
   # degree-7 test below asks
   nd <- data.frame(x = c(1, 1.5, 2, 2.5), g = d$g[1])
@@ -373,14 +370,14 @@ test_that("a direction below double precision is resolved, not lost", {
 })
 
 test_that("terms beside an ill-conditioned polynomial keep their SEs", {
-  # B5 of punch round 2: a variance-share rule took the SE of a
+  # a variance-share rule took the SE of a
   # covariate z, a factor w and sigma beside a degree-8 raw polynomial,
-  # which fixef() still showed. Since lane illse nothing is lost on
+  # which fixef() still showed. Since 0.71.0 nothing is lost on
   # these fits (the polynomial's coefficients are resolved in the
   # design's coordinates and the Newton steps reach the maximum), and
   # every SE is within 2 percent of the same likelihood with poly(x, 8),
   # well conditioned and at its maximum, or within 3 where a message
-  # says the fit stopped short of it. Seeds 3 and 10 are the review's;
+  # says the fit stopped short of it. Seeds 3 and 10 are as found;
   # on a fit that stops at false convergence the SE check does not run
   # (filed), so there the test asks only that the fit said so. Seed 4
   # converges on every build and asks both questions
@@ -438,12 +435,12 @@ test_that("terms beside an ill-conditioned polynomial keep their SEs", {
 })
 
 test_that("a prediction on a resolved near-null direction keeps its SE", {
-  # the absent case of B4: degree 7 with (1 | g), seed 7, whose two
+  # the absent case: degree 7 with (1 | g), seed 7, whose two
   # smallest directions the objective re-measures; fitted() rows in
   # and beyond the data's range are the exact prediction SE (whitened
-  # QR at the fit's sigma and sd) within 1 percent. The first punch
-  # build read solve(Q) when nothing was lost: 3.6 percent low at
-  # x = 2.5, and 0 there on optrap's units
+  # QR at the fit's sigma and sd) within 1 percent. A first build of the
+  # fix read solve(Q) when nothing was lost: 3.6 percent low at
+  # x = 2.5, and 0 there on the optimizer's units
   set.seed(7)
   d <- data.frame(x = stats::runif(200, 1, 2), g = factor(rep(1:20, 10)))
   d$y <- sin(3 * d$x) + stats::rnorm(20, 0, 0.3)[d$g] +

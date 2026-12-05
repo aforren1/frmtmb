@@ -1,7 +1,7 @@
 # The draws stand-in for brms:::brmsfit_example1..6, used by the
-# frmtmb.sample half of the brms suite port (item 2.6b). It lives here
+# frmtmb.sample half of the brms suite port. It lives here
 # and not in helper-brms-suite.R because core does not suggest
-# frmtmb.sample, and dev/brmsport-gen.R copies that helper verbatim.
+# frmtmb.sample, and the port generator copies that helper verbatim.
 # brms's example fits hold 25 post-warmup draws of one chain of 75
 # iterations, and the suite asserts those counts (ndraws 25, nsamples
 # with warmup 75), so the draws stand-in is drawn to the same design.

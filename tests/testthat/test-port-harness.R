@@ -2,8 +2,7 @@
 # assertion that reads a name whose last assignment failed, because the
 # name still holds an earlier object and brms's block would have stopped.
 # A setup line that reads such a name and succeeds used to mark what it
-# assigns as fresh, so the staleness lapsed one line later (the
-# remeasure review, R7; dev/remeasure-bin2-stale-setup.R constructs it).
+# assigns as fresh, so the staleness lapsed one line later.
 
 port_harness_rows <- function(body) {
   rec <- withr::local_tempfile(fileext = ".tsv")

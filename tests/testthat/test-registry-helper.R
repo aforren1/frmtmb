@@ -87,7 +87,7 @@ test_that("an extension loaded inside the scope keeps its registrations", {
 test_that("a load hook another party sets inside the scope survives it", {
   # the restore used to put back the hook lists it saved, which dropped
   # a hook set inside the scope by anyone else; it now removes only its
-  # own (the testiso review's note, check of fix round 2)
+  # own
   skip_on_cran()
   pk <- "frmtmb.latent"
   skip_if_not(nzchar(system.file(package = pk)), paste("not installed:", pk))

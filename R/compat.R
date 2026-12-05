@@ -490,7 +490,7 @@ compat_new_aterm_feature <- function(name) {
 #' silence, so the contributing package's table looks complete while
 #' covering less than it claims. Refusing at registration is the whole
 #' point: the alternative is finding out a release later, which is how
-#' two wiener rows were lost for a round.
+#' two wiener rows were lost for a release.
 #'
 #' `vocab` is the display names the rules may use: the registry's own
 #' plus the features this registration is adding, so a package may name
@@ -1492,9 +1492,9 @@ compat_hand_rules_tbl <- function() {
   r("thres()", "kind:family", "refused",
     "Refused by name: thres() sets the number of thresholds of an ordinal family, and any other family has none.")
   r("thres()", "group:ordinal", "works",
-    "thres(x = K) sets the number of thresholds; thres(gr = g) gives each level of g a threshold vector of its own, merged as brms merges them, with a count per level. The log-likelihood agrees with brms's own densities at a shared parameter point to about 5e-16, relative, for all four families under the logit, probit and cauchit links, and with MASS::polr fitted per group and ordinal::clm(nominal = ~ g) at the optimum to about 3e-12 (dev/thres-validate.R). Thresholds above a level's highest observed category are not identified without a prior on class Intercept, and the fit warns about them.")
+    "thres(x = K) sets the number of thresholds; thres(gr = g) gives each level of g a threshold vector of its own, merged as brms merges them, with a count per level. The log-likelihood agrees with brms's own densities at a shared parameter point to about 5e-16, relative, for all four families under the logit, probit and cauchit links, and with MASS::polr fitted per group and ordinal::clm(nominal = ~ g) at the optimum to about 3e-12. Thresholds above a level's highest observed category are not identified without a prior on class Intercept, and the fit warns about them.")
   r("thres()", "hurdle_cumulative", "works",
-    "thres(x = K) and thres(gr = g) count the thresholds over the ordinal categories above the hurdle, and each group's density keeps the hurdle, as brms's hurdle_cumulative_*_merged_lpmf does. The log density equals brms 2.23.0's compiled program at the optimum and at three perturbed points to at most 1.6 ulp, under the logit and the probit, with hu ~ z, disc ~ 0 + z, equidistant and sum_to_zero thresholds (dev/ordmix-lpcheck.R). thres(gr = ) with cs() is refused, as brms refuses it.")
+    "thres(x = K) and thres(gr = g) count the thresholds over the ordinal categories above the hurdle, and each group's density keeps the hurdle, as brms's hurdle_cumulative_*_merged_lpmf does. The log density equals brms 2.23.0's compiled program at the optimum and at three perturbed points to at most 1.6 ulp, under the logit and the probit, with hu ~ z, disc ~ 0 + z, equidistant and sum_to_zero thresholds. thres(gr = ) with cs() is refused, as brms refuses it.")
   r("thres()", "weights()", "works",
     "Verified: weights of 2 give the fit of the duplicated data, to the last printed digit.")
   r("thres()", "cs_pred()", "conditional",
@@ -1504,7 +1504,7 @@ compat_hand_rules_tbl <- function() {
   r("thres()", "mvbf", "works",
     "Verified: frm() fits it and brms 2.23.0 builds and compiles it. The ordinal response keeps its thresholds, the other response its own model.")
   r("thres()", "mixture", "works",
-    "An ordinal mixture: each component has its own thresholds under order = \"none\", the default, and one shared vector under order = \"mu\", as brms has them; thres(x = ) and thres(gr = ) apply to every component. The log density equals brms 2.23.0's compiled program at the optimum and at three perturbed points to at most 2.5 ulp over the 20 shapes of dev/ordmix-lpcheck.R. A probit component whose latent distance from a threshold passes about 38 has a NaN density where brms's is finite (the review's three-component probit, sratio and acat mixture, one perturbed point; dev/test-backlog.md); brms's equidistant mixture does not compile, and frmtmb fits the model its transformed parameters describe. Every component hurdle_cumulative() or none; groups = is refused.")
+    "An ordinal mixture: each component has its own thresholds under order = \"none\", the default, and one shared vector under order = \"mu\", as brms has them; thres(x = ) and thres(gr = ) apply to every component. The log density equals brms 2.23.0's compiled program at the optimum and at three perturbed points to at most 2.5 ulp over 20 shapes. A probit component whose latent distance from a threshold passes about 38 has a NaN density where brms's is finite (a three-component probit, sratio and acat mixture, one perturbed point); brms's equidistant mixture does not compile, and frmtmb fits the model its transformed parameters describe. Every component hurdle_cumulative() or none; groups = is refused.")
   r("thres()", "REML", "works",
     "Verified by a tiny fit with a random intercept.")
   r("thres()", "quadrature", "works",
@@ -1528,11 +1528,10 @@ compat_hand_rules_tbl <- function() {
 
   ## disc and the threshold structures ----------------------------------
   # brms's discrimination parameter and its threshold = "equidistant"
-  # and "sum_to_zero" of the ordinal families (dev/ordinal-findings.md;
-  # the cells marked by a tiny fit are dev/fixes-compat-probe.R)
+  # and "sum_to_zero" of the ordinal families
   # An addition term no ordinal family declares meets none of these
   # features: compat_ordinal_only_rules() derives those rows from the
-  # declarations, for an extension's terms too (dev/compat-findings.md)
+  # declarations, for an extension's terms too
   r("disc", "kind:family", "refused",
     "Refused by name: disc is the discrimination parameter of the ordinal families, and no other family has it.")
   r("disc", "group:ordinal", "works",
@@ -1558,14 +1557,14 @@ compat_hand_rules_tbl <- function() {
       r(st, m, "works", "Verified by a tiny fit.")
     }
   }
-  # an ordinal mixture (lane ordmix): each component carries the
+  # an ordinal mixture: each component carries the
   # structure and its own disc<k>, as brms has them
   r("disc", "mixture", "works",
-    "Each component of an ordinal mixture has its own disc<k>, held at 1 unless the formula models it (disc1 ~ 0 + z), as brms has it. The log density equals brms 2.23.0's compiled program (dev/ordmix-lpcheck.R).")
+    "Each component of an ordinal mixture has its own disc<k>, held at 1 unless the formula models it (disc1 ~ 0 + z), as brms has it. The log density equals brms 2.23.0's compiled program.")
   r("equidistant", "mixture", "conditional",
     "Under order = \"none\" each component has its own first threshold and delta (delta_mu1, ...). brms 2.24.0's program for it does not compile (it declares one delta and reads delta_mu<k>), and frmtmb fits the model brms's transformed parameters describe. Under order = \"mu\" it is refused, as brms refuses it: \"Cannot use equidistant and fixed thresholds at the same time\".")
   r("sum_to_zero", "mixture", "works",
-    "Under order = \"none\" each component's thresholds sum to zero; under order = \"mu\" a sum-to-zero component centers the shared vector, as brms's Intercept_mu<k>_stz does. The log density equals brms 2.23.0's compiled program (dev/ordmix-lpcheck.R).")
+    "Under order = \"none\" each component's thresholds sum to zero; under order = \"mu\" a sum-to-zero component centers the shared vector, as brms's Intercept_mu<k>_stz does. The log density equals brms 2.23.0's compiled program.")
   r("disc", "prior", "works",
     "class = \"Intercept\" or \"b\" with dpar = \"disc\" reaches disc's predictor, as in brms.")
   r("equidistant", "prior", "works",
@@ -1625,7 +1624,7 @@ compat_hand_rules_tbl <- function() {
     "Refused: rescor = TRUE requires every response to be gaussian, or every response to be student. A mix of the two is refused as well, as brms refuses it.")
   r("rescor", "gaussian", "works", "")
   r("rescor", "student", "conditional",
-    "Every response must be student(). The responses share ONE nu, brms's multi_student_t(nu, Mu, Sigma) with Sigma = D C D, so the row density is a multivariate t and a distributional sigma still works; nu is named nu, with no response, in variables(), summary() and priors (set_prior(class = \"nu\") takes no resp). A formula or a constant for nu is refused, as brms refuses it. Verified against mvtnorm::dmvt at a shared parameter point (relative residual 5e-16) and against a hand-written RTMB objective at the ML optimum (dev/mv-validate-student.R). fitted(), predict() (a joint multivariate-t draw), residuals() and the refusal of simulate() are those of the gaussian rescor model.")
+    "Every response must be student(). The responses share ONE nu, brms's multi_student_t(nu, Mu, Sigma) with Sigma = D C D, so the row density is a multivariate t and a distributional sigma still works; nu is named nu, with no response, in variables(), summary() and priors (set_prior(class = \"nu\") takes no resp). A formula or a constant for nu is refused, as brms refuses it. Verified against mvtnorm::dmvt at a shared parameter point (relative residual 5e-16) and against a hand-written RTMB objective at the ML optimum. fitted(), predict() (a joint multivariate-t draw), residuals() and the refusal of simulate() are those of the gaussian rescor model.")
   r("rescor", "cens()", "refused",
     "Refused. This pair was once accepted with the censoring silently dropped.")
   r("rescor", "trunc()", "refused",
@@ -1667,7 +1666,7 @@ compat_hand_rules_tbl <- function() {
   r("mvbf", "residuals_osa", "refused",
     "Refused: residuals(type = \"osa\") is not supported for multivariate fits yet; the one-step tape steps through a single response's observations.")
   r("mvbf", "emmeans", "works",
-    "Verified against univariate fits (dev/emm-validate.R): resp = selects one response, and without it the responses stack as brms's rep.meas factor. Without resp = the responses must share a link, as in brms; epred = TRUE has no such need.")
+    "Verified against univariate fits: resp = selects one response, and without it the responses stack as brms's rep.meas factor. Without resp = the responses must share a link, as in brms; epred = TRUE has no such need.")
   r("mvbf", "fitted", "works",
     "Verified: fitted() returns brms's n x 4 x nresp array with the responses named, one layer per response; resp = narrows it, and one response is an n x 4 matrix. A category-valued response does not stack with the others and is refused there, naming resp =.")
   r("mvbf", "predict", "works",
@@ -1682,7 +1681,7 @@ compat_hand_rules_tbl <- function() {
   r("mvbf", "kind:family", "works",
     "Each response carries its own family unless rescor = TRUE.")
   r("mvbf", "group:ordinal", "works",
-    "Each ordinal response has its own thresholds, stored under a name that carries the response (o_tau_raw) and reported as brms names them, b_o_Intercept[k]; set_prior(class = \"Intercept\", resp = \"o\") addresses them. |ID| correlates an ordinal response's group effects with another response's. Verified: with no shared random effect the log-likelihood is the sum of the univariate fits' (an identity: residual 0 at a shared parameter point), and with a shared |ID| effect it agrees with a hand-written RTMB objective at a shared point and at the ML optimum (dev/mv-validate-ordinal.R). fitted() stacks the category probabilities as P(Y = k) layers, as brms does; predict() answers one ordinal response at a time.")
+    "Each ordinal response has its own thresholds, stored under a name that carries the response (o_tau_raw) and reported as brms names them, b_o_Intercept[k]; set_prior(class = \"Intercept\", resp = \"o\") addresses them. |ID| correlates an ordinal response's group effects with another response's. Verified: with no shared random effect the log-likelihood is the sum of the univariate fits' (an identity: residual 0 at a shared parameter point), and with a shared |ID| effect it agrees with a hand-written RTMB objective at a shared point and at the ML optimum. fitted() stacks the category probabilities as P(Y = k) layers, as brms does; predict() answers one ordinal response at a time.")
   r("mvbf", "group:simplex", "works",
     "A dirichlet(), dirichlet2 or logistic_normal() response sits in a multivariate model. A logistic_normal() response's correlations are a block of that response, reported as lncor_<resp>__b__c and set with set_prior(class = \"lncor\", resp = ); brms 2.24.0 generates Stan code for that model that does not compile (its generated quantities read Llncor without the suffix), and its model block, repaired there, agrees at frmtmb's estimates (test-refcat-brms.R). Without a shared effect the log-likelihood is the sum of the univariate fits' (test-simplex-mvbf.R).")
   r("mvbf", "kind:aterm", "works",
@@ -1782,7 +1781,7 @@ compat_hand_rules_tbl <- function() {
   r("nl", "gen_extreme_value", "works", nl_same)
   r("nl", "discrete_weibull", "works", nl_same)
   r("nl", "quantile_elf", "works",
-    "The body is the location mu, as for asym_laplace(). brms has no such family to compare with. A two-parameter exponential body fits at code 0 with no warning (dev/squant-compat3.R).")
+    "The body is the location mu, as for asym_laplace(). brms has no such family to compare with. A two-parameter exponential body fits at code 0 with no warning.")
   r("thres()", "nl", "works", nl_ord)
   r("nl", "disc", "works", nl_ord)
   r("nl", "equidistant", "works", nl_ord)
@@ -1841,7 +1840,7 @@ compat_hand_rules_tbl <- function() {
   r("frm_curve", "t2()", "works",
     "A t2() tensor smooth is several random-effect blocks rather than one, and the assembly is per COEFFICIENT rather than per block, so nothing changes. Verified on a two-dimensional t2() fit.")
   r("frm_curve", "gp", "works",
-    "An exact gp() at an unseen position contributes a kriging residual that is not coefficient uncertainty at all. frm_lp_basis(extra_cov = TRUE) returns its covariance across the grid, which every unseen row of one field shares, and the band, the derivative and the feature read it beside A V A'. Until it did, the simultaneous band drew from A V A' and divided by a standard error that carried the residual: on y ~ fac + gp(x), 60 points on [0, 6], a grid on [7, 12] got a critical value of 2.022 where the draw standardized by its own scale gives 2.330 and the whole covariance 2.431 (dev/gpby-crit.R). The nugget, 1e-6 of the sd^2 on the correlation, is white noise with no derivative, and the derivative and the feature leave it out.")
+    "An exact gp() at an unseen position contributes a kriging residual that is not coefficient uncertainty at all. frm_lp_basis(extra_cov = TRUE) returns its covariance across the grid, which every unseen row of one field shares, and the band, the derivative and the feature read it beside A V A'. Until it did, the simultaneous band drew from A V A' and divided by a standard error that carried the residual: on y ~ fac + gp(x), 60 points on [0, 6], a grid on [7, 12] got a critical value of 2.022 where the draw standardized by its own scale gives 2.330 and the whole covariance 2.431. The nugget, 1e-6 of the sd^2 on the correlation, is white noise with no derivative, and the derivative and the feature leave it out.")
   r("frm_curve", "rr", "works",
     "Both re_formula settings, since frm_curve() reads frm_lp_basis() instead of rebuilding the design. A reduced-rank block's loadings live in theta, so a design over (beta, b) alone is INCOMPLETE; the unit-perturbation rebuild frm_curve() used could not see the derivative with respect to the loadings and its standard errors came out 27 percent away from frm_linpred(se.fit = TRUE)'s at re_formula = NULL, which the covariance check refused. frm_lp_basis() carries the loading columns through rr_jacobians(). Measured on a 5-trait rr(d = 2) fit over 60 groups: agreement 0.0e+00 at re_formula = NA (5 columns) and at re_formula = NULL (134 columns, 9 of them theta).")
   r("frm_curve", "predict", "works",
@@ -1853,7 +1852,7 @@ compat_hand_rules_tbl <- function() {
   r("frm_curve", "mvbf", "untested",
     "A multivariate fit reaches the right linear predictor through resp =, which is passed through to predict(). Not exercised.")
   r("frm_curve", "nl", "works",
-    "The consumer dev/spline-seam-proposal.md was written for. A nonlinear body is not linear in its coefficients, so the linearity probe frm_curve() used to run refused it; frm_lp_basis() tapes the body instead and returns d eta / d coef as a Jacobian. frm_linpred(se.fit = TRUE) is still refused for a nonlinear predictor, so there is NO second route to check against: cov_rel_error comes back NA and print() says the check did not run. Measured on the warped-growth model of D'Alessandro, Thoresen and Sorensen (2026) fitted to brokenstick::smocc_200, and on a smaller ps() fit whose Jacobian agrees with a central difference of predict() to 1e-5.")
+    "A nonlinear body is not linear in its coefficients, so the linearity probe frm_curve() used to run refused it; frm_lp_basis() tapes the body instead and returns d eta / d coef as a Jacobian. frm_linpred(se.fit = TRUE) is still refused for a nonlinear predictor, so there is NO second route to check against: cov_rel_error comes back NA and print() says the check did not run. Measured on the warped-growth model of D'Alessandro, Thoresen and Sorensen (2026) fitted to brokenstick::smocc_200, and on a smaller ps() fit whose Jacobian agrees with a central difference of predict() to 1e-5.")
   r("frm_curve_contrast", "s()", "works",
     "The case it is for. On y ~ fac + s(x, by = fac, k = 8) at n = 400 the difference agrees with gratia::difference_smooths(group_means = TRUE) on the same mgcv ML fit to 1.95e-08, which is 1.5 times the gap between the two packages' own fitted curves (1.29e-08) and so is the fit difference rather than a method difference. The attribution is provable rather than argued: the difference's disagreement with gratia equals the difference of the two curves' own disagreements to 5.55e-16. The standard errors agree to 1.56 percent, which sits BETWEEN curve A's 1.49 and curve B's 3.11 rather than below both, and does the same under unconditional = TRUE (1.32 between 1.15 and 1.58). mgcv's Vp is conditional on the smoothing parameter and the joint precision frm_curve() inverts is not; nothing measurable cancels, and the difference tracks the better curve. Simultaneous-band coverage of the true difference over the whole grid is 0.970 over 200 seeds (binomial mcse 0.0154) against a pointwise band's 0.685.")
   r("frm_curve_contrast", "smooth", "works",
@@ -1887,7 +1886,7 @@ compat_hand_rules_tbl <- function() {
     "Refused: a mixture does not declare se() even when its components do. Reading the term is only half of what se() means; the other half is that the residual scale it replaces is mapped out, and that step names the dpar `sigma`, which sigma1 and sigma2 are not. Measured before the refusal was made explicit: mixture(gaussian, gaussian) with se() fitted with both component sigmas at their starting value and every standard error NaN.")
   r("mixture", "weights()", "works", "Verified by a tiny fit.")
   r("mixture", "quantile_elf", "works",
-    "A mixture of two quantile_elf() components with each quantile held fits at code 0 with no warning, and each location lands on its component (dev/squant-compat3.R). brms has no such family.")
+    "A mixture of two quantile_elf() components with each quantile held fits at code 0 with no warning, and each location lands on its component. brms has no such family.")
   r("mixture", "simulate", "conditional",
     "Works only when every component family has a simulator.")
   r("mixture", "kind:covstruct", "untested", "")
@@ -1975,13 +1974,13 @@ compat_hand_rules_tbl <- function() {
   r("cs_pred()", "group:ordinal_cs", "works",
     "A cs() term is expanded by model.matrix() as brms expands its Xcs, so a factor or character predictor gives treatment-contrast dummies with one coefficient per dummy per threshold (bcs_fb[k]), and new data are recoded against the fit's levels. A column written on both sides (y ~ x + cs(x)) is refused: it is not identified, and brms fits it.")
   r("cs_pred()", "cumulative", "works",
-    "As brms 2.24.0 fits it, with brms's warning that the effects are experimental: row i reads the thresholds tau_k - cs_ik, brms's Intercept - transpose(mucs[n]). The log density equals brms 2.23.0's compiled program to at most 0.9 ulp at the optimum and at three perturbed points on six shapes: the logit and the probit, a predictor beside cs(), two cs() terms, a factor in cs(), disc ~ 0 + z, equidistant thresholds and a mixture with sratio(); at the 6 of 24 points whose offsets cross two thresholds on some row both are NaN (dev/rel068-cs-lpcheck.R). Rows whose offsets make two thresholds cross have a negative category probability: their density is NaN, as brms's is, their fitted() probabilities are NaN where brms returns the negative difference, and simulate() gives NA there; predict() gives NA proportions for a row that crosses at the estimates, and for a row that crosses only in some of its simulated parameter draws the proportions over the others, with a warning that counts the draws dropped. With thres(gr = ) it is refused, as in brms.")
+    "As brms 2.24.0 fits it, with brms's warning that the effects are experimental: row i reads the thresholds tau_k - cs_ik, brms's Intercept - transpose(mucs[n]). The log density equals brms 2.23.0's compiled program to at most 0.9 ulp at the optimum and at three perturbed points on six shapes: the logit and the probit, a predictor beside cs(), two cs() terms, a factor in cs(), disc ~ 0 + z, equidistant thresholds and a mixture with sratio(); at the 6 of 24 points whose offsets cross two thresholds on some row both are NaN. Rows whose offsets make two thresholds cross have a negative category probability: their density is NaN, as brms's is, their fitted() probabilities are NaN where brms returns the negative difference, and simulate() gives NA there; predict() gives NA proportions for a row that crosses at the estimates, and for a row that crosses only in some of its simulated parameter draws the proportions over the others, with a warning that counts the draws dropped. With thres(gr = ) it is refused, as in brms.")
   r("cs_pred()", "hurdle_cumulative", "works",
-    "As brms fits it, with brms's warning that the effects are experimental: the offsets come off each row's thresholds, and the log density equals brms 2.23.0's compiled probit program to at most 0.8 ulp, with and without disc and hu predictors (dev/ordmix-lpcheck.R; brms's logit program reads the top category out of range, upstream brms-1). Rows whose offsets make two thresholds cross have a negative category probability: their density is NaN, as brms's is, their fitted() probabilities are NaN where brms returns the negative difference, and simulate() gives NA there; predict() gives NA proportions for a row that crosses at the estimates, and for a row that crosses only in some of its simulated parameter draws the proportions over the others, with a warning that counts the draws dropped. With thres(gr = ) it is refused, as in brms.")
+    "As brms fits it, with brms's warning that the effects are experimental: the offsets come off each row's thresholds, and the log density equals brms 2.23.0's compiled probit program to at most 0.8 ulp, with and without disc and hu predictors (brms's logit program reads the top category out of range, upstream brms-1). Rows whose offsets make two thresholds cross have a negative category probability: their density is NaN, as brms's is, their fitted() probabilities are NaN where brms returns the negative difference, and simulate() gives NA there; predict() gives NA proportions for a row that crosses at the estimates, and for a row that crosses only in some of its simulated parameter draws the proportions over the others, with a warning that counts the draws dropped. With thres(gr = ) it is refused, as in brms.")
   r("cs_pred()", "frm_curve", "works",
     "One curve per threshold, eta + cs_k, in a column .eta, as brms's posterior_linpred() has one layer per threshold; dpar = \"mu\" is the shared part. The band and frm_curve_deriv() read the term's coefficients, and frm_curve_feature() searches each curve.")
   r("cs_pred()", "mixture", "works",
-    "An ordinal mixture takes cs() in the formula of each component, each with coefficients of its own (bcs_mu1_x[k]); a cumulative() or hurdle_cumulative() component warns as brms warns, once per component. Verified against brms 2.23.0's compiled program (dev/ordmix-lpcheck.R, dev/rel068-cs-lpcheck.R).")
+    "An ordinal mixture takes cs() in the formula of each component, each with coefficients of its own (bcs_mu1_x[k]); a cumulative() or hurdle_cumulative() component warns as brms warns, once per component. Verified against brms 2.23.0's compiled program.")
   r("gp_pred()", "kind:mode", "untested", "", override = TRUE)
   # gp()'s own arity limits used to sit on a gp_pred() x gp_pred()
   # self-pair row, which the resolved table cannot hold; every gp()
@@ -2116,7 +2115,7 @@ compat_hand_rules_tbl <- function() {
   r("emmeans", "asym_laplace", "conditional",
     "The means are the quantile regression's. Without random effects their standard errors are NaN, with a warning, because the family has no Hessian standard error: its log density is linear in mu on each side of its mode. For intervals see ?frmtmb-families, \"Quantile regression inference\".")
   r("emmeans", "nl", "works",
-    "Verified (dev/emm-validate.R): nlpar = gives that parameter's own linear predictor, and the whole mu goes through the taped Jacobian of the body, the delta method. The covariance agrees with a numerical Jacobian to 1.3e-7 relative, and the standard error over a parametric bootstrap of 1500 refits is 0.97 to 1.03 times the bootstrap one, on two models.")
+    "Verified: nlpar = gives that parameter's own linear predictor, and the whole mu goes through the taped Jacobian of the body, the delta method. The covariance agrees with a numerical Jacobian to 1.3e-7 relative, and the standard error over a parametric bootstrap of 1500 refits is 0.97 to 1.03 times the bootstrap one, on two models.")
   r("emmeans", "s()", "works",
     "The smooth's value at the grid is part of the means. The design basis used to leave it out.")
   r("emmeans", "t2()", "works",
@@ -2179,7 +2178,7 @@ compat_hand_rules_tbl <- function() {
     r(cv, "quantile_elf", "conditional", elf_note)
   }
   r("gp_pred()", "quantile_elf", "conditional",
-    "Use smoothing = 1. At the default smoothing = 0.25, ys ~ gp(x) + x2 at the median warned that the Laplace approximation is not reliable for the exact gp() term (first-order correction 1.79 at 40 rows) and took 129 s at 40 rows, 501 s at 80 and more than 19 minutes at 150; at smoothing = 1 it took 0.6 s at 40 rows and 3.1 s at 80 (dev/reviews/squant-short-gp.R). The time is in TMB's inner Newton search (dev/reviews/squant-short-gpprof.R). See ?quantile_elf, section \"Group-level terms\".")
+    "Use smoothing = 1. At the default smoothing = 0.25, ys ~ gp(x) + x2 at the median warned that the Laplace approximation is not reliable for the exact gp() term (first-order correction 1.79 at 40 rows) and took 129 s at 40 rows, 501 s at 80 and more than 19 minutes at 150; at smoothing = 1 it took 0.6 s at 40 rows and 3.1 s at 80. The time is in TMB's inner Newton search. See ?quantile_elf, section \"Group-level terms\".")
   r("fcor()", "kind:aterm", "refused",
     "Refused: the density of the rows is joint, so there is no per-row contribution for a frequency weight to repeat, a censoring indicator to replace with a tail probability, or a truncation bound to renormalize. brms refuses weights(), cens() and trunc() here too.")
   r("fcor()", "mi()", "conditional",
@@ -2199,7 +2198,7 @@ compat_hand_rules_tbl <- function() {
   r("group:autocor", "logistic_normal", "refused",
     "Refused as brms refuses it ('Explicit covariance terms can only be specified on 'mu''): the term would sit on mu1, mu2, ...")
   r("group:autocor", "group:autocor_families", "works",
-    "Written as a formula term - ar(week, subj, cov = TRUE), cosy(gr = subj), unstr(week, subj) - it makes the residuals of one group a single correlated draw, y_g ~ N(mu_g, D R D) with D the diagonal of that group's sigma values; student() gets the multivariate-t analog. These are exactly the two families brms treats this way. The lag is the distance between the rows' positions in the GLOBAL set of time levels, so a group missing a time point gets the wider lag (nlme's reading, not brms's). Validated against nlme::gls (corAR1, corARMA, corCompSymm, corSymm) under ML and REML: log-likelihoods agree to 1e-9 or better and the correlation parameters to 1e-5 or better. ar(), ma() and arma() WITHOUT cov = TRUE are brms's default residual-regression form (see their own rows): mu gains ma * err[t - i] + ar * err[t - i] with err = y - mu - MA, the family density stays per row, lag i first reaches within-group position i + 1 so only a group's FIRST row gets no lagged term, and the lag is counted in ROWS of the (gr, time) order as brms counts it. Validated against brms 2.23.0's model block on its own make_standata() data to 1e-15 relative, and against stats::arima(method = \"CSS\") on one series (dev/arcov-validate.R).")
+    "Written as a formula term - ar(week, subj, cov = TRUE), cosy(gr = subj), unstr(week, subj) - it makes the residuals of one group a single correlated draw, y_g ~ N(mu_g, D R D) with D the diagonal of that group's sigma values; student() gets the multivariate-t analog. These are exactly the two families brms treats this way. The lag is the distance between the rows' positions in the GLOBAL set of time levels, so a group missing a time point gets the wider lag (nlme's reading, not brms's). Validated against nlme::gls (corAR1, corARMA, corCompSymm, corSymm) under ML and REML: log-likelihoods agree to 1e-9 or better and the correlation parameters to 1e-5 or better. ar(), ma() and arma() WITHOUT cov = TRUE are brms's default residual-regression form (see their own rows): mu gains ma * err[t - i] + ar * err[t - i] with err = y - mu - MA, the family density stays per row, lag i first reaches within-group position i + 1 so only a group's FIRST row gets no lagged term, and the lag is counted in ROWS of the (gr, time) order as brms counts it. Validated against brms 2.23.0's model block on its own make_standata() data to 1e-15 relative, and against stats::arima(method = \"CSS\") on one series.")
   r("group:autocor", "student", "conditional",
     "The multivariate-t has one shape parameter per group, so nu must be constant; a predicted nu ~ ... is refused. The density is brms's multi_student_t with scale matrix D R D, verified against mvtnorm::dmvt exactly.")
   r("group:autocor", "kind:aterm", "conditional",
@@ -2254,7 +2253,7 @@ compat_hand_rules_tbl <- function() {
   # they outrank the group rows exactly where the two answers differ.
   for (nm in c("ar()", "ma()", "arma()")) {
     r(nm, "kind:aterm", "conditional",
-      "On gaussian and student, under cov = FALSE, weights(), cens(), trunc() and mi() work: the term shifts mu and the density stays per row, so each addition term acts on its row as it does without the term, and under mi() the residual is taken against the observed-or-imputed response (brms's Yl). brms 2.23.0 generates the same Stan code for each; verified against its model block to 1e-15 (dev/arcov-validate.R). Under cov = TRUE weights(), cens() and trunc() are refused, because the group's density is joint, while se(s, sigma = TRUE) and mi() keep it, as the group:autocor row says. On any other family, the term is a latent residual under both forms: weights(), trials(), rate(), thres(), subset(), cens() and trunc() act on their rows, with cens() and trunc() making cov = FALSE the post-link form that frm_sample() alone fits; se() works on skew_normal(), the one such family that takes it: under cov = TRUE beside the latent residual, as brms fits it (log density identical to brms 2.23.0's program at three points for ar() and cosy()), and under cov = FALSE frmtmb fits it where brms refuses it ('Please set cov = TRUE in ARMA structures when including known standard errors'), an open parity question; every other such family refuses se() itself; mi() on the response is refused where another density reads its missing values, since no measurement reads a latent response beside a latent residual; a missing value no density reads leaves the objective.")
+      "On gaussian and student, under cov = FALSE, weights(), cens(), trunc() and mi() work: the term shifts mu and the density stays per row, so each addition term acts on its row as it does without the term, and under mi() the residual is taken against the observed-or-imputed response (brms's Yl). brms 2.23.0 generates the same Stan code for each; verified against its model block to 1e-15. Under cov = TRUE weights(), cens() and trunc() are refused, because the group's density is joint, while se(s, sigma = TRUE) and mi() keep it, as the group:autocor row says. On any other family, the term is a latent residual under both forms: weights(), trials(), rate(), thres(), subset(), cens() and trunc() act on their rows, with cens() and trunc() making cov = FALSE the post-link form that frm_sample() alone fits; se() works on skew_normal(), the one such family that takes it: under cov = TRUE beside the latent residual, as brms fits it (log density identical to brms 2.23.0's program at three points for ar() and cosy()), and under cov = FALSE frmtmb fits it where brms refuses it ('Please set cov = TRUE in ARMA structures when including known standard errors'), an open parity question; every other such family refuses se() itself; mi() on the response is refused where another density reads its missing values, since no measurement reads a latent response beside a latent residual; a missing value no density reads leaves the objective.")
     r(nm, "se()", "conditional",
       "Works under cov = TRUE with se(s, sigma = TRUE) on gaussian and student: s^2 is added to the diagonal of each group's covariance, as brms 2.24.0's normal_time_hom_se_lpdf() and its relatives add it, and sigma stays the innovation sd. Refused without sigma = TRUE, in brms's words ('Please set argument 'sigma' of function 'se' to TRUE when modeling time-series covariance matrices'), and refused under cov = FALSE, as brms refuses it ('Please set cov = TRUE in ARMA structures when including known standard errors'). On a family with no residual y - mu (brms's latent residual), se() works on skew_normal(), the one such family that takes it: under cov = TRUE beside the latent residual, as brms fits it (log density identical to brms 2.23.0's program at three points for ar() and cosy()), and under cov = FALSE frmtmb fits it where brms refuses it ('Please set cov = TRUE in ARMA structures when including known standard errors'), an open parity question; every other such family refuses se() itself.")
     r(nm, "student", "conditional",
@@ -2326,13 +2325,13 @@ compat_hand_rules_tbl <- function() {
   r("mm()", "kind:covstruct", "refused",
     "Refused: mm() supports the default (us) and diag structures and cov = only. Every other structure describes a covariance over the block's levels, and the pooled membership levels have no ordering and no coordinates for one to be defined on.")
   r("mm()", "gr_cov", "works",
-    "(x | mm(g1, g2, cov = A)): a known covariance over the pooled levels, A %x% Sigma, with each row the weighted sum over its members. (x || mm(g1, g2, cov = A)) is one block per column. A must be symmetric and positive definite, as in brms. Equal to brms 2.23.0's log_prob to 6e-14 at the optimum (pair gr_cov x mmc(), dev/refuse-findings.md).")
+    "(x | mm(g1, g2, cov = A)): a known covariance over the pooled levels, A %x% Sigma, with each row the weighted sum over its members. (x || mm(g1, g2, cov = A)) is one block per column. A must be symmetric and positive definite, as in brms. Equal to brms 2.23.0's log_prob to 6e-14 at the optimum (pair gr_cov x mmc()).")
   r("mm()", "us", "works",
     "The default: one unstructured covariance over the term's coefficients, shared by every pooled membership level.")
   r("mm()", "diag", "works",
     "diag(x | mm(g1, g2)), (x || mm(g1, g2)) and brms's (x | mm(g1, g2, cor = FALSE)) are the same block.")
   r("mm()", "|ID|", "works",
-    "(x | p | mm(g1, g2)), or mm(g1, g2, id = \"p\"): terms with the key over the same members merge into one block over the pooled levels, in any predictor or response. They take one set of weights: brms reads the first term's for every term, and different weights are refused. Equal to brms 2.23.0's log_prob to 4e-9 at the optimum (pair |ID| x mmc(), dev/refuse-findings.md).")
+    "(x | p | mm(g1, g2)), or mm(g1, g2, id = \"p\"): terms with the key over the same members merge into one block over the pooled levels, in any predictor or response. They take one set of weights: brms reads the first term's for every term, and different weights are refused. Equal to brms 2.23.0's log_prob to 4e-9 at the optimum (pair |ID| x mmc()).")
   r("mm()", "REML", "works",
     "Verified: REML integrates the fixed effects and leaves the block alone.")
   r("mm()", "quadrature", "untested",
@@ -2354,7 +2353,7 @@ compat_hand_rules_tbl <- function() {
   # A by-split term is one ordinary block per by-level over the levels of
   # g in that by-level (R/gr-by.R), so whatever reads a block reads it
   # unchanged; what is refused is a structure that is not a product over
-  # the grouping levels. The numbers are in dev/grby-findings.md.
+  # the grouping levels.
   r("gr_by", "kind:family", "works",
     "The by-split changes the covariance of the group-level effects only; the family sees an ordinary linear predictor. Verified on gaussian (against lme4 and brms's density), poisson (against glmmTMB), bernoulli (quadrature against integrate()) and brms's own brmsfit_example5 mixture formula.")
   r("gr_by", "kind:aterm", "works",

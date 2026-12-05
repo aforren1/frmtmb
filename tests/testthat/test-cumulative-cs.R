@@ -4,8 +4,8 @@
 # `Intercept - transpose(mucs[n])`, and a row whose offsets cross two
 # thresholds has a negative category probability: its density is NaN,
 # as brms's is, its fitted() probabilities NaN and its draw NA. The
-# Stan-side identity is dev/rel068-cs-lpcheck.R (brms's compiled
-# program, six shapes, at most 0.9 ulp).
+# Stan-side identity was checked against brms's compiled program (six
+# shapes, at most 0.9 ulp).
 
 ccs_data <- function(seed, n = 400) {
   set.seed(seed)
@@ -139,11 +139,10 @@ test_that("the warning is brms's: per cs() predictor on the ordered families", {
   expect_identical(seen(frm(yh ~ cs(x), family = hurdle_cumulative("probit"),
                             data = d)), 1L)
   # once per cumulative() component of a mixture, as brms warns (two for
-  # mixture(cumulative, cumulative), one beside sratio;
-  # dev/rel068-cs-brms.R). The frame gives the warning, so the frame is
-  # all these build: a cs() mixture's FIT stops on a NaN gradient on
-  # some BLAS builds and not others (OpenBLAS 0.3.26 here,
-  # dev/ciharden-findings.md), which says nothing about the warning
+  # mixture(cumulative, cumulative), one beside sratio). The frame gives
+  # the warning, so the frame is all these build: a cs() mixture's FIT
+  # stops on a NaN gradient on some BLAS builds and not others (OpenBLAS
+  # 0.3.26 here), which says nothing about the warning
   expect_identical(seen(frm(y ~ cs(x), family = mixture(cumulative(),
                                                         sratio()),
                             data = d, dry_run = "frame")), 1L)
@@ -215,10 +214,10 @@ test_that("predict() is NA only where the estimate crosses", {
 
 test_that("an ordered row without cs() keeps drawing a category", {
   # pnorm() is not monotone to the last ulp near +-0.6745 (7601 and 3897
-  # negative steps in 2e5 adjacent doubles; dev/relrev-mono.R), so two
+  # negative steps in 2e5 adjacent doubles), so two
   # thresholds a few ulp apart there give a probability of -1.1e-16.
   # The NA a crossing row draws belongs to cs() alone; 0.67.0 drew a
-  # category here, and so does this build (the release review, m7)
+  # category here, and so does this build
   fam <- cumulative("probit")
   a <- 0.67448975
   x <- a + (seq_len(200000) - 100000) * a * .Machine$double.eps

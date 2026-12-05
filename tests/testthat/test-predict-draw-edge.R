@@ -4,7 +4,7 @@
 # each side of such a parameter off the likelihood: a flat side is not
 # drawn into, a steep one is narrowed, the rest are drawn given it, and a
 # side the normal law describes is left alone. Each case was seen to
-# fail on 0.81.0 (dev/ppdraw-findings.md has the output). The assertions
+# fail on 0.81.0. The assertions
 # are about the size of the defect, not exact values.
 
 pde_zib_data <- function(zi, seed = 7) {

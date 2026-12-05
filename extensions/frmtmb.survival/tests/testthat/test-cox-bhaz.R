@@ -227,7 +227,7 @@ test_that("bhaz() can make a cox() df valid: the basis is checked merged", {
 })
 
 test_that("bhaz() reads argument names as brms 2.24.0 reads them", {
-  # dev/bhaz-brms-partial.R: what brms takes, frmtmb takes; what brms
+  # What brms takes, frmtmb takes; what brms
   # drops without a word, frmtmb refuses and names the argument meant
   dd <- bhaz_data(seed = 20)
   fo <- function(lhs) bf(stats::as.formula(paste(lhs, "~ x")))
@@ -279,7 +279,7 @@ test_that("bhaz() reads argument names as brms 2.24.0 reads them", {
                paste("bhaz() sets df twice, as `df =` and earlier in the",
                      "same call. brms stops on this too"), fixed = TRUE)
   # a full name and its shortened form: brms keeps the full one
-  # (dev/bhaz-brms-partial.R: degree 2, knots 0.5 1.1); frmtmb refuses
+  # (degree 2, knots 0.5 1.1); frmtmb refuses
   expect_error(fit("time | bhaz(degree = 2, deg = 3)"),
                "brms keeps `degree =` and drops `deg =` without a message",
                fixed = TRUE)
@@ -323,7 +323,7 @@ test_that("cox(bhaz = ), brms's spelling before 2.22.0, is refused", {
 # 2.24.0's own test of #1898, tests.standata.R). On 0.86.0 the internal
 # knots of the second were 0.195, 0.861, 1.66 and 203.5, a knot among
 # the censoring times at 1000; on the event times they are 0.126, 0.640,
-# 1.00 and 1.84 (dev/cox-probe-basis.R).
+# 1.00 and 1.84.
 heavy_cens_data <- function(seed = 31, n = 200) {
   set.seed(seed)
   x <- stats::rnorm(n)
@@ -361,8 +361,8 @@ quantile_knots <- function(t, n) {
     (1 - h) * xs[j] + h * xs[j + 1L]
   }, 0))
 }
-# Two designs on which R's quantile() and splines2's part (review of
-# lane cox, H1): three events tied at 1.7 with df = 6, where brms keeps
+# Two designs on which R's quantile() and splines2's part: three
+# events tied at 1.7 with df = 6, where brms keeps
 # the knots 1.6999999999999997 and 1.7; and a 0.1-grid design, where
 # brms keeps 3.6 (twice, an ulp apart), 5.4 and 6.4 at df = 8
 tied3_data <- function() {
@@ -469,9 +469,9 @@ test_that("the default knots are splines2's on non-dyadic ties", {
   # splines2 keeps quantiles of a tied run that differ by an ulp, and
   # spaces the knots evenly only on an exact repeat or a boundary knot;
   # brms 2.24.0 fits whichever it gives. Through the first fix of this
-  # round the even spacing was decided by stats::quantile(), and on
+  # change the even spacing was decided by stats::quantile(), and on
   # tied3_data() and grid_tie_data(79) frmtmb spaced the knots evenly
-  # where splines2 does not (dev/reviews/2026-12-03-cox.md, H1).
+  # where splines2 does not.
   cap <- function(expr) {
     w <- character(0)
     v <- withCallingHandlers(expr, warning = function(x) {

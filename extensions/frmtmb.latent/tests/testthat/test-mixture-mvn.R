@@ -12,8 +12,8 @@
 #
 # Every tolerance is a ratio to a quantity the run measures: a
 # log-likelihood's own size, a standard error, or the unit roundoff for
-# what must agree to rounding. frmtmb's dev/smallfix-mvn-ratios.R
-# measured each on the right answer and on a constructed wrong one.
+# what must agree to rounding. Each was measured on the right answer
+# and on a constructed wrong one.
 
 # ------------------------------------------------------------- helpers
 

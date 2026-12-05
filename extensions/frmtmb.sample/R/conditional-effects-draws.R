@@ -272,8 +272,8 @@ conditional_effects.frmtmb_draws <- function(x, effects = NULL,
   # probe read too: whether a simulated value is missing says less about
   # what it read. With method = "predict" it reads every dpar as well,
   # as posterior_predict()'s does: the expected value of a gaussian does
-  # not read sigma, so `sigma ~ (1 | h)` drew an all-NA band unrefused
-  # (backlog 5362). Each dpar's cells are in the expected values' order,
+  # not read sigma, so `sigma ~ (1 | h)` drew an all-NA band unrefused.
+  # Each dpar's cells are in the expected values' order,
   # so the design skip applies to them cell by cell.
   M <- matrix(NA_real_, length(rows), sum(lens))
   for (i in seq_along(rows)) {

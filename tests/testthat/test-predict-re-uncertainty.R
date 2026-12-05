@@ -2,8 +2,7 @@
 # grouping level the fit SAW, as brms's draws carry the posterior of r_g
 # there (user decision, 2026-09-22). predict() draws each replicate's
 # effects JOINTLY from their conditional law given the data, so two rows
-# of one group share one draw; dev/reunc-findings.md has the
-# construction and the coverage it claims.
+# of one group share one draw.
 #
 # Every Monte Carlo comparison below is judged against its own Monte
 # Carlo standard error, measured from the draws, never against a fixed
@@ -203,15 +202,14 @@ test_that("a quadrature fit says it cannot draw the group effects", {
 })
 
 test_that("the group-effect draw costs the caller no random numbers", {
-  # Punch round 1, M2. The drawer takes one seed per replicate. Round 1
+  # The drawer takes one seed per replicate. A first build
   # took them before predict() captured the .Random.seed it restores on
   # exit, so a conditional predict() returned identical values and left
   # the caller's stream ndraws uniforms further on, and the next
   # simulate() or sample() in a script gave different data than 0.61.0.
   # re_formula = NA is the reference because its drawer returns before
   # taking anything, so the two calls must leave the stream in the same
-  # place. dev/reunc-log/stream.txt reconstructs the round-1 ordering
-  # and shows this failing.
+  # place. The first build's ordering fails this.
   fit <- reunc_fit("ML")
   nd <- reunc_fixture()[c(1, 5, 9), c("x", "g")]
   after <- function(expr) {
@@ -234,12 +232,11 @@ test_that("the group-effect draw costs the caller no random numbers", {
 })
 
 test_that("bounding and batching the b difference changes no answer", {
-  # Punch round 1, M1. The finite-difference route used to perturb every
+  # The finite-difference route used to perturb every
   # kept level, one at a time. It now perturbs only the levels the
   # predicted rows load (re_used_b()) and perturbs a block's levels
   # together (re_b_batches()). Both must give the SAME number, so this
   # compares the shipped call against the one-at-a-time full set.
-  # dev/reunc-log/fdcost-lane.txt carries the cost this buys.
   skip_on_cran()
   set.seed(5)
   ng <- 20
@@ -284,14 +281,14 @@ test_that("bounding and batching the b difference changes no answer", {
 })
 
 test_that("a factor smooth keeps its contribution on newdata", {
-  # Punch round 1, M1, found in the punch round's own review. The batch
+  # The batch
   # attributes a row's difference through re_row_support(), which on
   # newdata read only the ordinary group parts. A factor smooth's basis
   # is in the smooth parts, so its columns looked like coefficients no
   # row loads and the batch wrote them a derivative of zero. With an
   # ordinary group term beside it, to give the batch something to
   # attribute, Est.Error came out 0.676 of the way wrong and said
-  # nothing. dev/reunc-log/fdsmooth-prefix.txt is that run.
+  # nothing.
   skip_on_cran()
   set.seed(21)
   ng <- 6
@@ -340,9 +337,8 @@ test_that("Est.Error at re_formula = NA carries a kept smooth's uncertainty", {
   # has to difference the smooth's coefficients there. It differenced
   # none: on this fit the smooth's 30 coefficients supply a median 0.5163
   # of the standard error (min 0.0074, max 0.6760), so Est.Error was that
-  # much short of the uncertainty of the estimate beside it
-  # (dev/resmooth-fdse.txt against dev/resmooth-fdse-fixed.txt). SEEN TO
-  # FAIL on 0.64.0 and on the first pass of this lane's own fix.
+  # much short of the uncertainty of the estimate beside it. SEEN TO
+  # FAIL on 0.64.0 and on the first pass of its fix.
   set.seed(21)
   ng <- 6
   d <- data.frame(g = factor(rep(seq_len(ng), each = 25)),
@@ -383,12 +379,12 @@ test_that("Est.Error at re_formula = NA carries a kept smooth's uncertainty", {
 
 test_that("Est.Error of a category probability carries a POPULATION smooth", {
   skip_on_cran()
-  # The same gap at the DEFAULT re_formula, and older than this lane: a
+  # The same gap at the DEFAULT re_formula, and an older one: a
   # population smooth's coefficients were never in the differenced set,
   # so a category probability's Est.Error was the movement of the
   # thresholds with the curve FROZEN, which is not the standard error of
-  # anything. Checked against Monte Carlo over the same joint covariance
-  # (dev/resmooth-mcse.R, 4000 draws): with the smooth's 6 coefficients in
+  # anything. Checked against Monte Carlo over the same joint covariance:
+  # with the smooth's 6 coefficients in
   # the differenced set the delta method is 2.09 percent from the Monte
   # Carlo standard deviation at the median row; without them it is 74.47
   # percent from it, 0.37825 against 0.06509 on the first row. SEEN TO
@@ -424,8 +420,7 @@ test_that("a block whose rows are column-disjoint is ONE batch", {
   # split re_b_batches() uses for a `(1 + x | g)` term is per column
   # POSITION, and that degenerated to one batch per coefficient: 160
   # batches, 329 model evaluations and 1.25 s for one fitted() call on an
-  # exact gp(), against 1 batch, 11 evaluations and 0.02 s
-  # (dev/resmooth-batchcost-before.txt against -after.txt, counts exact
+  # exact gp(), against 1 batch, 11 evaluations and 0.02 s (counts exact
   # and load-independent). An exact gp()'s coefficients are z now, each
   # reaching every row, so it goes through fd_eta_chain() instead, tested
   # below.
@@ -448,7 +443,7 @@ test_that("a block whose rows are column-disjoint is ONE batch", {
   # holding b as one column-and-value pair per batch and the dense one as
   # columns of J, so they agree to round-off and not to the bit. The
   # worst cell here is 0.7 ulp; the SHIPPED fitted() is bit-identical
-  # across this change on 44 cells (dev/resmooth-batchident.txt), because
+  # across this change on 44 cells, because
   # both arms of that comparison take the batched path.
   f <- function(x) frmtmb:::fitted_point(x, NULL, NULL)
   ref <- as.vector(frmtmb:::fit_fd_se(fit, f, b_idx = sm, b_batch = NULL))

@@ -131,8 +131,8 @@ of basis between them is exact to 3.0e-14 of the linear predictor's
 own scale.
 
 Measured over 200 replicates at 2000 subjects in 40 centres, 40
-percent censored, \code{df = 3}, true \code{sd} 0.5, seeds 20260910 upward
-(\code{dev/frailty-findings.md}): the treatment coefficient agrees with
+percent censored, \code{df = 3}, true \code{sd} 0.5, seeds 20260910 upward:
+the treatment coefficient agrees with
 rstpm2's to 3.2e-04 of the run's own standard error on average and
 8.8e-04 at worst, the frailty standard deviation to 1.4e-03 relative,
 and the two standard errors on that coefficient to 2.6e-06 relative.
@@ -273,7 +273,7 @@ data flexsurv declines to fit at all.
 \code{log(1 + exp(eta))} on \code{"odds"} and \code{-log(Phi(-eta))} on \code{"normal"}.
 \code{\link[=rp_floored]{rp_floored()}} checks it on every censored row and refuses past 19.2,
 which is where \code{eps / S} passes 1e-8. The real fix is a core one, an
-\code{lccdf} slot, and it is in \code{dev/spline-seam-proposal.md}.
+\code{lccdf} slot.
 }
 
 \examples{

@@ -2,14 +2,13 @@
 # Before, the model frame held the column `offset(log(time))` and not
 # `time`, so neither grid had `time`: log(time) then found stats::time()
 # ("non-numeric argument to mathematical function") and emmeans()'s
-# grid stopped with "undefined columns selected" (dev/formrobust-repro2.R
-# for the before and after arms). brms holds `time` at its mean in both
+# grid stopped with "undefined columns selected". brms holds `time` at
+# its mean in both
 # grids (prepare_conditions()). Its emmeans() adds a predictor's offset
 # back through emmeans's own `.offset.` column at the grid's value, and
 # leaves out an offset inside a nonlinear parameter's formula, which its
-# reference grid cannot see (the review's brms runs,
-# dev/formrobust-rev-log/brms-emm.txt and brms-emm2.txt, and the block
-# at fixed parameters at the end of this file).
+# reference grid cannot see (brms runs, and the block at
+# fixed parameters at the end of this file).
 
 og_data <- local({
   set.seed(21)
@@ -39,8 +38,7 @@ test_that("conditional_effects() holds an offset's variable at its mean", {
 test_that("an offset's variable is not a valid effect, as in brms", {
   # brms:::get_all_effects() on this formula is x and f alone, so brms
   # stops on `time` and drops it beside a valid effect. The frame holds
-  # `time` for the grid, which let it through before the 0.67.0
-  # consolidation (dev/rel067-effoffset.R, dev/rel067-log/effoffset.txt)
+  # `time` for the grid, which let it through before 0.67.0
   fit <- frm(bf(yc ~ x + f + offset(log(time))), data = og_data,
              family = poisson())
   expect_error(conditional_effects(fit, effects = "time"),

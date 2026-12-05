@@ -319,8 +319,8 @@ cox_bhaz_option <- function(family, call, env) {
 
 #' The arguments of a `bhaz()` call, named as brms 2.24.0 names them,
 #' as unevaluated expressions. Not `match.call()`: R's partial matching
-#' there takes `int =` for `intercept`, while brms never does
-#' (`dev/bhaz-brms-partial.R`). brms matches in two steps:
+#' there takes `int =` for `intercept`, while brms never does.
+#' brms matches in two steps:
 #'
 #' 1. `resp_bhaz(gr = NA, df = 5, ...)`: exact names, then a unique
 #'    prefix of `gr` or `df` (`d = 6` is `df`), then the first two
@@ -568,7 +568,7 @@ bhaz_spec <- function(y, df, degree, intercept, knots = NULL,
     # lie below the lower knot and 1 above; the cumulative baseline
     # hazard at equal weights reaches -1.082 there, so S(t) > 1, and the
     # hazard is negative for some weights (no row is negative for every
-    # weight). dev/review-bhaz-bnd.R, dev/bhaz-brms-probe2.R
+    # weight).
     frm_stop("cox(): the boundary knots of the baseline basis, ",
              cox_num_text(boundary), ", must cover every observed time, ",
              "and the times run from ", cox_num_text(rng[1L]), " to ",
@@ -727,8 +727,8 @@ fam_cox <- function(link = "log", df = 5, degree = 3, intercept = TRUE,
   # simplex uses: a weight of 0 is at a finite point there, where the
   # softmax this used put it at an infinite coordinate and fits stopped
   # on the plateau toward it (weights of 1.1e-8, 8.3e-9 and 5.9e-8 on
-  # seeds 2, 5 and 6 of dev/optima-rev-cox1.R; dev/moparity-findings.md,
-  # item 4). `chart` is the response's `sbhaz_chart` addition term, which
+  # seeds 2, 5 and 6).
+  # `chart` is the response's `sbhaz_chart` addition term, which
   # frmtmb.sample's sampler sets to "softmax" on its own copy of the
   # frame (frmtmb::mo_chart_frame(), for simplex_pars below).
   sbhaz <- function(raw, chart = NULL) mo_simplex(raw, chart)
@@ -866,8 +866,7 @@ cox_held_spec <- function(y, sp) {
 #' exactly, and `S(y) / S(lb)` is the model's own value. Widening the
 #' lower knot to the entry times instead moved the default away from
 #' brms's: on delayed-entry data (entry at half the time) it fitted
-#' 26.5 log-likelihood units worse, and brms's own knots were refused
-#' (dev/silent-findings.md, "Fix round").
+#' 26.5 log-likelihood units worse, and brms's own knots were refused.
 #'
 #' @noRd
 cox_read_bounds <- function(aterms) {

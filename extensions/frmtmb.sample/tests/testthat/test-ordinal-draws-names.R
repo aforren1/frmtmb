@@ -2,11 +2,11 @@
 # the names variables(fit) and brms give them, b_Intercept[k] and
 # bcs_<column>[k], with brms's values: the thresholds themselves, not
 # cumulative()'s first threshold and log increments. They used to be
-# stored as tau_raw_k and bcs<j>_k (csfactor findings). A draws object
+# stored as tau_raw_k and bcs<j>_k. A draws object
 # stored the old way still reads, because a column under an internal
 # name is on the internal scale. Against the reference build at the same
 # sampler seed the stored draws, posterior_epred() and fixef() agree
-# exactly (dev/sampfix-07-ordinal.R).
+# exactly.
 
 ord_data <- function() {
   set.seed(405L)
@@ -94,7 +94,7 @@ test_that("the old storage and the new one answer every reader alike", {
 test_that("a threshold block with no free parameter keeps its column", {
   # sum-to-zero thresholds on a binary response: the one threshold is
   # held, so the sampler has no column for it, and brms still stores
-  # b_Intercept[1] (dev/ordmix-rev-emptyblock.R). Both directions used
+  # b_Intercept[1]. Both directions used
   # to drop it: the stored draws lacked the column, and the inverse
   # returned no column at all.
   set.seed(11)

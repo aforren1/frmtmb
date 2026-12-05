@@ -24,14 +24,13 @@ No change to the package's code. Needs frmtmb 0.68.0 for its tests.
   nonlinear model's likelihood is flat at the optimum. Its model reads
   `ke` and `V` only as `ke / V`, and its second output is an amount, so
   `(lke + t, lV + t)` changes nothing; the test compares the two
-  spellings of that model, which agree on the ridge (lane fixes,
-  `dev/fixes-findings.md`).
+  spellings of that model, which agree on the ridge.
 
 # frmtmb.ode 0.7.1
 
 No change to the package's code.
 
-* `test-scale.R`, the scale tier, lets no warning escape. Its
+* `test-scale.R`, the realistic-scale test, lets no warning escape. Its
   100-subject fit ends with a nonzero optimizer code, as it did at
   0.7.0, and frmtmb reports that as a warning; the test allows that one
   message by name (`allow_warnings()`, now in `helper-warnings.R` here
@@ -66,8 +65,7 @@ No change to the package's code.
   its argument; any other column is a covariate. Doses of an id
   with no observation are dropped with a warning. Validated against
   `rxode2::et()` and `rxode2::rxSolve()` on random schedules, on
-  `nlmixr2data::warfarin` and `theo_md`, and on same-time constructions
-  (`dev/phase3a-findings.md`).
+  `nlmixr2data::warfarin` and `theo_md`, and on same-time constructions.
 * The vignette's Theoph example is written through `frm_ode_records()`.
 * `frm_ode()`'s refusal of an unknown `events` column names
   `frm_ode_records()`.
@@ -218,7 +216,7 @@ No change to the package's code.
   that precede each observation, with a steady-state record summed as
   the geometric series it is rather than approached by a run-in. There
   is no integrator, so the fit needs neither RTMBode nor deSolve.
-  The Phase 0 design of `dev/extension-gaps-plan.md` (100 subjects x 8
+  A realistic-scale design (100 subjects x 8
   samples, a depot and a central compartment, twice-daily dosing for
   seven days through `ii`/`addl` and one `ss` row) falls from 3717 s to
   **55 s** at the default `n_ss = Inf` and 119 s with the run-in
@@ -227,11 +225,12 @@ No change to the package's code.
   31x (3716.6 / 55.0 = 67.6 and 3716.6 / 119.1 = 31.2). At a size
   where the same fit is cheap enough to repeat and
   `nlminb` takes identical iteration counts in every arm the factors
-  are 95x and 47x, so the true figure is near 100x; the Phase 0
+  are 95x and 47x, so the true figure is near 100x; the realistic-scale
   design's arms run one after another rather than interleaved, so the
   conservative bound is what its own design proves. Every estimate
-  matches to seven significant digits what `dev/scale-findings.md`
-  records for that row. It also converges: `nlminb` returns code 0 with
+  matches to seven significant digits what the realistic-scale test
+  records
+  for that row. It also converges: `nlminb` returns code 0 with
   a maximum gradient of 4.7e-04, where the solver arm returned its
   false-convergence code 1 at 6.1e-03. The load-independent version of
   the same claim is the solve count: 33 `ADjoint` atomic solves per
@@ -272,7 +271,7 @@ No change to the package's code.
 * This package registers `frm_ode()` as refused for `frm_sample()`, so
   frmtmb.sample stops before taping instead of handing an empty
   `stanfit` back. The tmbstan and RTMBode boundary is still broken and
-  it fails on a FIXED-EFFECT-ONLY model, which `dev/feature-gaps.md`
+  it fails on a FIXED-EFFECT-ONLY model, which the feature-gap list
   had recorded as an open question.
 
 * MEASURED, and it decides where this package goes next: one
@@ -294,8 +293,8 @@ No change to the package's code.
   arena unusable for the rest of the session. `as_tmbstan()` was the
   worse of the two doors: it returned an empty `stanfit` with no error
   at all.
-  The defect is upstream, is reproduced without frmtmb in
-  `dev/upstream/`, and still reproduces against RTMBode at commit
+  The defect is upstream, is reproduced without frmtmb in the source
+  repository, and still reproduces against RTMBode at commit
   5242257: `RTMBode::ode()` calls `deSolve::ode()` with no guard, so a
   failed solve escapes as an R error where a sampler needs `NaN`.
   `?frm_ode` gains a "Sampling an ODE fit" section with the evidence

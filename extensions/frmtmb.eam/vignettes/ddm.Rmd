@@ -630,7 +630,7 @@ EMC2's `B` is this family's `k`, not the threshold: its own sampler
 draws the distance to travel as `B + runif(1, 0, A)`. Reading `B` as a
 threshold moves every one of them by `A`.
 
-The two agree. `dev/rdm-gng-emc2-reference.R` in this package composes
+The two agree. A reference script in the source repository composes
 EMC2's own race likelihood, `log d(winner) + sum log(1 - p(losers))`,
 and compares it row by row: over 200 rows the largest absolute
 difference in log likelihood is 6.4e-13 with two accumulators, 1.0e-12
@@ -765,7 +765,7 @@ data.frame(t = q, WienR = ref, frmtmb.eam = mine,
            rel_diff = abs(mine - ref) / ref)
 ```
 
-End to end, `dev/rdm-gng-emc2-reference.R` composes EMC2's own go/no-go
+End to end, the reference script composes EMC2's own go/no-go
 likelihood and finds the largest absolute per-row difference to be
 6.1e-16 on go rows and 1.3e-15 on no-go rows, with the total log
 likelihoods agreeing to 1.7e-13.

@@ -50,7 +50,7 @@ ac_marg <- function(fit) {
 # outer Hessian: the yardstick for agreement with gls(). Both optimizers
 # stop where their own tests are met, and nlminb's relative function
 # test can leave these parameters 1e-6 from gls()'s at objectives equal
-# to 1e-10 relative (dev/optrap-findings.md), so agreement is asked
+# to 1e-10 relative, so agreement is asked
 # within 1e-3 of the fit's own standard error.
 ac_se <- function(fit) {
   ac <- fit$frame$autocor[[1L]]
@@ -563,7 +563,7 @@ test_that("cens() beside cosy() is refused on gaussian and student", {
   # the refused half of the conditional row cens() x cosy(), which brms
   # refuses with 'Invalid addition arguments for this model'; the
   # equivalence survey's pair p154 read it on gaussian before it was
-  # spelled on poisson, where the row works (dev/compat-findings.md)
+  # spelled on poisson, where the row works
   d <- ac_sim(seed = 2, G = 8, K = 4)
   d$cc <- 0
   for (fam in list(gaussian(), student())) {

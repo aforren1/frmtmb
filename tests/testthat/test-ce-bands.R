@@ -504,7 +504,7 @@ test_that("the per-category display keys on the family contract", {
 
 test_that("a nominal family gets bootstrap bands and honest refusals", {
   skip_if_not(exists("categorical", envir = asNamespace("frmtmb")),
-              "categorical() arrives with the families lane")
+              "categorical() is not in this build")
   set.seed(1)
   d <- data.frame(x = rnorm(120))
   # draw from a real multinomial logit: a deterministic threshold rule
@@ -525,8 +525,8 @@ test_that("a nominal family gets bootstrap bands and honest refusals", {
   expect_true(all(cb$estimate__ >= 0 & cb$estimate__ <= 1))
   expect_true(all(cb$lower__ <= cb$estimate__ &
                     cb$estimate__ <= cb$upper__))
-  # the default wald band reads fitted()'s delta-method errors (lane
-  # catmulti, fix round 1; it was refused, "no analytic standard error")
+  # the default wald band reads fitted()'s delta-method errors (it was
+  # refused at first, "no analytic standard error")
   cw <- conditional_effects(fc, effects = "x", resolution = 4)$x
   expect_true(all(cw$se__ > 0))
   expect_true(all(cw$lower__ <= cw$estimate__ &
@@ -538,7 +538,7 @@ test_that("a nominal family gets bootstrap bands and honest refusals", {
 test_that("dharma_residuals() refuses a nominal response", {
   skip_if_not_installed("DHARMa")
   skip_if_not(exists("categorical", envir = asNamespace("frmtmb")),
-              "categorical() arrives with the families lane")
+              "categorical() is not in this build")
   set.seed(1)
   d <- data.frame(x = rnorm(120))
   # draw from a real multinomial logit: a deterministic threshold rule

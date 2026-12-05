@@ -1,8 +1,7 @@
 # brms's `refcat` for categorical() and multinomial(), the bare
 # multinomial(), multinomial()'s fitted(), and the linear-scale
-# fitted() of a family with several location predictors. What brms
-# 2.23.0 does is recorded in dev/catmulti-findings.md, from
-# dev/catmulti-brms-probe.R and dev/catmulti-brms-fits.R.
+# fitted() of a family with several location predictors, against what
+# brms 2.23.0 does.
 
 rc_cat_data <- function(seed, n = 300) {
   set.seed(seed)
@@ -94,7 +93,7 @@ test_that("refcat is checked as brms checks it", {
 test_that("refcat = NA predicts every category, and says what is lost", {
   # brms allows it and leans on its priors; brms 2.23.0's own fit of
   # this model with its default priors did not mix (R-hat 1.71, the
-  # slopes near 519 with sd 696; dev/catmulti-out/brms-fits.txt). At the
+  # slopes near 519 with sd 696). At the
   # maximum the likelihood is flat along a common shift, which the SE
   # check names, and the category probabilities are still determined.
   dd <- rc_cat_data(4)
@@ -291,8 +290,8 @@ test_that("multinomial()'s mean reaches the routes that read one", {
   fm <- frm(bf(Yc | trials(N) ~ x), family = multinomial(), data = dd)
   # brms 2.23.0 draws it per category, trials held at 1, and 300 rows
   # over its 100-point grid; frmtmb's per-category display is the
-  # default, as for the simplex families (dev/catmulti-ce-compare.R
-  # matches brms's estimates to 0.085 of brms's se)
+  # default, as for the simplex families (it matches brms's estimates to
+  # 0.085 of brms's se)
   expect_message(ce <- conditional_effects(fm), "holding the trials")
   ce <- ce[[1L]]
   expect_identical(levels(ce$cats__), c("y1", "y2", "y3"))
@@ -309,7 +308,7 @@ test_that("multinomial()'s mean reaches the routes that read one", {
   expect_error(dharma_residuals(fm), "has no meaning for the 'multinomial'")
 })
 
-# The review's data (dev/catmulti-rev-data.R, rev_cat_data()), copied so
+# The data of rev_cat_data(), copied so
 # its numbers reproduce: K categories with a grouping factor g.
 rc_rev_data <- function(seed, K, n = 400, ng = 25) {
   set.seed(seed)
@@ -330,9 +329,9 @@ rc_rev_data <- function(seed, K, n = 400, ng = 25) {
 }
 
 test_that("refcat = NA counts the reference model's degrees of freedom", {
-  # the lane's first build counted the flat shift: df 6 against 4, AIC
+  # a first build counted the flat shift: df 6 against 4, AIC
   # 626.69 against 622.69, anova() of two copies of one model Chi Df 2,
-  # drop1() Df 3 against 2 (dev/reviews/2026-10-14-catmulti.md, 2)
+  # drop1() Df 3 against 2
   se_na <- "Standard errors are not available"
   dd <- rc_rev_data(23, 3, n = 300)
   allow_warnings(
@@ -389,7 +388,7 @@ test_that("a family's print shows its reference category", {
 
 test_that("conditional_effects(categorical = TRUE) reads fitted()", {
   # 0.71.0 refused it, "no analytic standard error ... Use band = boot";
-  # dev/catmulti-ce-compare.R matches brms 2.23.0's on the same data
+  # this matches brms 2.23.0's on the same data
   dd <- rc_cat_data(12)
   fb <- frm(bf(f ~ x), family = categorical(refcat = "b"), data = dd)
   ce <- conditional_effects(fb, "x", categorical = TRUE)[[1L]]
@@ -406,9 +405,9 @@ test_that("conditional_effects(categorical = TRUE) reads fitted()", {
 })
 
 test_that("refcat = NA counts the df of transformed terms too", {
-  # round 1 rebuilt the reference model from the MODEL frame, whose
+  # a first build rebuilt the reference model from the MODEL frame, whose
   # columns are y and log(x2), so any term that reads a raw variable
-  # lost its df and AIC (dev/reviews/2026-10-14-catmulti.md, 9)
+  # lost its df and AIC
   se_na <- "Standard errors are not available"
   dd <- rc_rev_data(5, 3, n = 400)
   dd$x2 <- exp(stats::rnorm(400))
@@ -435,7 +434,7 @@ test_that("refcat = NA counts the df of transformed terms too", {
 })
 
 test_that("the refcat = NA sentence comes only with the shift", {
-  # review nit: it attached to any lost SE of an NA fit, an sd at 0 too
+  # it attached to any lost SE of an NA fit, an sd at 0 too
   se_na <- "Standard errors are not available"
   dd <- rc_rev_data(6, 3, n = 300)
   allow_warnings(

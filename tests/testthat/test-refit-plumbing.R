@@ -1,5 +1,5 @@
 # Response coding, refits and the refusals they lifted. Each test was seen
-# to fail on frmtmb 0.82.0 (dev/refits-findings.md has the output).
+# to fail on frmtmb 0.82.0.
 
 test_that("a character ordinal response is refused in brms's words", {
   set.seed(2501)
@@ -107,7 +107,7 @@ test_that("refit() reads a number one way on a fit coded 1 and 2", {
   expect_identical(fixef(refit(f12, factor(s + 1, levels = 1:2))),
                    fixef(refit(f01, s)))
   expect_identical(fixef(refit(f12, as.logical(s))), fixef(refit(f01, s)))
-  # the frmtmb 0.82.0 lane build read rep(1, n) as codes, a success, and
+  # a frmtmb 0.82.0 development build read rep(1, n) as codes, a success, and
   # c(2, 1, 1, ...) as values, so 1 was a failure there
   expect_error(refit(f12, rep(1, n)), "reads two ways on this fit",
                fixed = TRUE, class = "frmtmb_error")
@@ -188,7 +188,7 @@ test_that("vcov_cluster() reads the data's column before the workspace's", {
   cl <- factor(rep(1:2, length.out = 120))
   expect_identical(vcov_cluster(fit, ~ cl), vcov_cluster(fit, dd$cl))
   # data that are gone may have held cl: the workspace's is not it
-  # (0.82.0 and the first fix round read it)
+  # (0.82.0 and a first fix read it)
   mk <- function() {
     d_local <- dd
     frm(y ~ x, data = d_local)
@@ -212,7 +212,7 @@ test_that("vcov_cluster() on a refit of a matrix response reads its data", {
   fm <- frm(Y | trials(N) ~ x, data = dd, family = multinomial())
   set.seed(6)
   rf <- refit(fm, Y[sample(n), ])
-  # the refit's response is not its call's data's; the first fix round
+  # the refit's response is not its call's data's; a first fix
   # refused the call's data for that reason
   expect_identical(vcov_cluster(rf, ~ cl), vcov_cluster(rf, dd$cl))
 })

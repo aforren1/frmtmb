@@ -369,8 +369,8 @@ is arithmetic on tape variables, so it runs during a fit, at whatever
 parameters the fit has reached, and it costs no extra solve. The
 ratio is read one state at a time, damped by the integrator's own
 tolerance, and stood down as \code{r} approaches 1. Each of the three is
-needed; \code{dev/nss-findings.md} gives the construction that breaks the
-rule without it.
+needed: for each, a construction exists that breaks the rule without
+it.
 
 Measured worst over the run-in states against the exact limit, on a
 two-compartment oral model at \code{n_ss = 20} and \code{atol = rtol = 1e-8}:\tabular{llll}{
@@ -596,9 +596,9 @@ and the second one was the worse of the two: it returned an empty
 \code{stanfit} with no error at all, and the abort behind it left rstan
 unusable for the rest of the R session.
 
-The defect is upstream and is reproduced in
-\code{dev/upstream/rtmbode-issues.md} without frmtmb, in bare RTMB,
-RTMBode and deSolve. \code{RTMBode::ode()} calls \code{deSolve::ode()} with no
+The defect is upstream and is reproduced in the source repository
+without frmtmb, in bare RTMB, RTMBode and deSolve. \code{RTMBode::ode()}
+calls \code{deSolve::ode()} with no
 guard. deSolve answers an extreme parameter either by raising
 \verb{illegal input detected before taking any integration steps} or by
 returning fewer rows than were asked for, which the fixed-length
@@ -613,7 +613,7 @@ the rest of the R session.
 
 Two ways forward. Fit by maximum likelihood and read the Wald
 intervals, which is what the rest of this page describes; or apply
-the three-patch series in \verb{dev/upstream/patches/} to RTMBode, after
+the three-patch series in the source repository to RTMBode, after
 which the same models sample. The refusal disappears on its own once
 a fixed RTMBode is released and this package drops the row.
 }

@@ -1,5 +1,5 @@
 # optimizer = "optim" runs L-BFGS-B, and an optCtrl name L-BFGS-B does
-# not read is refused by name. Through the round of 2026-12-03 every
+# not read is refused by name. Through 0.86.0 every
 # name but maxit, factr, pgtol, trace and REPORT was dropped in silence:
 # method = "BFGS" with reltol = 1e-14 gave the default fit bit for bit.
 
@@ -39,8 +39,7 @@ test_that("L-BFGS-B's own names reach it, and the defaults still fit", {
   f1 <- fit(list(factr = 1e13, maxit = 1000, lmm = 7))
   expect_gt(err(f1), err(f0))
   # iter.max = 1 is read as maxit = 1, one iteration from the start,
-  # where L-BFGS-B stops with NEW_X (20 of 20 ulp draws,
-  # dev/misc-optim-warn.R)
+  # where L-BFGS-B stops with NEW_X (20 of 20 ulp draws)
   f2 <- allow_warnings(fit(list(iter.max = 1)),
                        "Optimizer did not report convergence",
                        require = "Optimizer did not report convergence")

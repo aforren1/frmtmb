@@ -10,8 +10,8 @@
 #
 # before a single test runs. That is not hypothetical: frmtmb.learn 0.2.0
 # took `frmtmb.eam` into Imports and its job failed exactly that way,
-# and while a lane was adding two more siblings to frmtmb.sample's
-# Suggests its reviewer measured the same ERROR again. Both were caught
+# and while two more siblings were being added to frmtmb.sample's
+# Suggests the same ERROR came back. Both were caught
 # by a human reading a red run. This file catches it in the suite.
 #
 # The path filter half matters for a different reason: without it a

@@ -1,4 +1,4 @@
-# brms's return shapes for a maximum-likelihood fit (item 2.6f).
+# brms's return shapes for a maximum-likelihood fit (since 0.61.0).
 #
 # brms summarizes posterior draws and reports `Estimate`, `Est.Error`
 # and two quantile columns. A maximum-likelihood fit has no draws, so
@@ -101,7 +101,7 @@ brms_summarize_draws <- function(d, probs = c(0.025, 0.975),
   }
   colnames(out) <- c("Estimate", "Est.Error", brms_prob_cols(probs))
   # brms leaves the row dimnames NULL on fitted(), residuals() and
-  # predict() (measured, dev/shapes-rev-brmsref.rds)
+  # predict()
   rownames(out) <- NULL
   out
 }
@@ -115,8 +115,7 @@ brms_summarize_draws <- function(d, probs = c(0.025, 0.975),
 #' saw them and `fixef()` on `bf(ord ~ x) + cumulative()` reported one
 #' row where brms reports three. brms treats them as population-level
 #' parameters: `fixef()`, `vcov()` and `summary()$fixed` all carry
-#' `Intercept[1]`, `Intercept[2]`, `x`, and `z[1]`, `z[2]` for `cs(z)`
-#' (measured, `dev/shapes-p1-brmsord.R`).
+#' `Intercept[1]`, `Intercept[2]`, `x`, and `z[1]`, `z[2]` for `cs(z)`.
 #'
 #' Each block names the template component it reads, the reported
 #' values, and the map from the internal vector to them, which is the

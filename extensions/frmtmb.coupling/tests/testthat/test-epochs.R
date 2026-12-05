@@ -1,4 +1,4 @@
-## Item 3.2 of dev/extension-gaps-plan.md: a list of epochs of unequal
+## A list of epochs of unequal
 ## length, and a vector pair with a `group` of one label per sample, the
 ## way frmtmb::frm_periodogram() reads one.
 ##

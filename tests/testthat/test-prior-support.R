@@ -1,6 +1,5 @@
 # A prior density with a bounded support keeps it on the tape, and a
-# bounded density on an unbounded parameter warns as brms does
-# (dev/reviews/2026-10-14-sampleprior.md, findings 2 and 5).
+# bounded density on an unbounded parameter warns as brms does.
 
 pst_tape <- function(dist) {
   RTMB::MakeTape(function(v) frmtmb:::prior_base_logdens(v, dist), 0)
@@ -8,7 +7,7 @@ pst_tape <- function(dist) {
 
 test_that("each bounded density is NaN outside its support, on the tape", {
   # (shape - 1) * log(x) at shape 1 is a constant-zero operand the tape
-  # folds (dev/rtmb-pitfalls.md, item 22), so through frmtmb 0.71.0
+  # folds, so through frmtmb 0.71.0
   # beta(1, 1) was 0 at -0.2 and 1.2 on the tape and gamma(1, 1) 0.5 at
   # -0.5; exponential() read no log at all and was finite below 0 on
   # doubles as well
@@ -37,9 +36,9 @@ test_that("each bounded density is NaN outside its support, on the tape", {
 
 test_that("the support is closed, as Stan's is", {
   # a value a link rounds onto the edge (plogis(40) is 1), or a mode on
-  # it, keeps the density there; the round-1 guards made the edge NaN,
+  # it, keeps the density there; earlier guards made the edge NaN,
   # and an rdm() fit under ndt_group() whose ML ndt fraction is 1 then
-  # could not start a chain (dev/sampleprior-rdm.R)
+  # could not start a chain
   edge <- list(
     list("uniform(0, 2)", c(0, 2), -log(2)),
     list("uniform(0.3, 0.7)", c(0.3, 0.7), -log(0.4)),
@@ -96,8 +95,8 @@ test_that("inside the support the guarded densities are the densities", {
 })
 
 test_that("a bounded density on an unbounded parameter warns as brms does", {
-  # brms 2.23.0's check_prior_content(), measured with brms::stancode()
-  # (dev/sampleprior-brmsunif.R): two warnings for uniform() on a
+  # brms 2.23.0's check_prior_content(), measured with brms::stancode():
+  # two warnings for uniform() on a
   # coefficient, one for gamma() there, the upper one only for uniform()
   # on sd or sigma, none for exponential() on sd or lognormal() on sigma,
   # and none once lb and ub are given. The check reads the prior a call
@@ -137,8 +136,8 @@ test_that("a bounded density on an unbounded parameter warns as brms does", {
 test_that("a class row's bound covers its coefficients, as in brms", {
   # brms 2.23.0 reads the bounds of the combined prior, where a class
   # row's lb is the base bound of each coefficient under it, and does
-  # not warn on this prior (dev/reviews/2026-10-14-sampleprior.md,
-  # finding 10); frmtmb applies the class row's bound to each
+  # not warn on this prior;
+  # frmtmb applies the class row's bound to each
   # coefficient too
   warns <- function(pl) {
     w <- character(0)
@@ -209,7 +208,7 @@ test_that("the shared nu of a Student-t rescor model takes a prior", {
 test_that("a logit link's Jacobian is finite where plogis() rounds to 1", {
   # log(p (1 - p)) was -Inf past eta near 37, where 1 - p is 0, so a
   # natural-scale density on a dpar whose mode sits there (an rdm() ndt
-  # fraction at 1, dev/sampleprior-rdm2.R) made the objective infinite
+  # fraction at 1) made the objective infinite
   lk <- frmtmb:::get_link("logit")
   for (eta in c(-50, -3, 0.4, 3, 40, 50)) {
     j <- frmtmb:::natural_log_jacobian(eta, lk)

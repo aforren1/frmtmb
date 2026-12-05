@@ -4,7 +4,7 @@
 ## knots. Past them it is a partial sum that decays to zero, so a curve
 ## drawn there bends smoothly to whatever the rest of the nonlinear body
 ## gives, which is the one shape a reader will not question. frmtmb says
-## so at frm_linpred(newdata = ) and, since the SPLINE-SPAN lane, at
+## so at frm_linpred(newdata = ) and at
 ## frm_lp_basis(newdata = ) as well.
 ##
 ## These three functions are the doors a user actually draws a curve
@@ -43,7 +43,7 @@ test_that("frm_curve() past the knot span warns once, with the span", {
   ws <- sp_span_warnings(frm_curve(o$fit, newdata = g_out,
                                    simultaneous = FALSE))
   # ONCE. The seam is read once per call but evaluates the closure more
-  # than once, and before this lane it said nothing at all.
+  # than once, and before the fix it said nothing at all.
   expect_length(ws, 1L)
   expect_match(ws[[1]], "frm_curve()", fixed = TRUE)
   expect_match(ws[[1]], "outside the frozen knot span")
@@ -205,7 +205,7 @@ test_that("the refusal replaces a warning per Newton step, not adds to it", {
   o <- sp_span_fit()
   g_out <- data.frame(t = seq(o$span[2] + 0.05, o$span[2] + 2,
                               length.out = 15))
-  # Before this lane the feature search reached the curve through
+  # Before the fix the feature search reached the curve through
   # frm_linpred(newdata = ), which IS armed, so one call raised the span
   # warning eleven times: once for the grid scan and once per Newton
   # iteration per root. It now refuses, and raises none.

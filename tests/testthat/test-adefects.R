@@ -1,11 +1,9 @@
 # The silent wrong answers the ported brms suite found, and the refusal
-# or the answer each one now gets. Lane wt-adefects; the constructions
-# and the before-and-after numbers are in dev/adefects-findings.md, and
-# dev/adefects-repro-base.R reproduces every one of them on the base
-# build (frmtmb 0.60.0) beside brms 2.23.0.
+# or the answer each one now gets. Every one of them
+# was reproduced on the base build (frmtmb 0.60.0) beside brms 2.23.0.
 #
-# Every block below was SEEN FAILING against that base build
-# (dev/adefects-log/newtests-base.txt). Where the defect was a wrong
+# Every block below was SEEN FAILING against that base build.
+# Where the defect was a wrong
 # NUMBER rather than a missing refusal, the assertion is on the number:
 # a block that only asserted `expect_error` would pass on a build that
 # raises the right error for the wrong reason.
@@ -140,7 +138,7 @@ test_that("fit$data is the model frame, not a partial match of data2", {
 
   # A REAL element, not a field served by a `$` method. These three
   # fail on a design that keeps one copy and serves `data` from the
-  # frame through `$.frmtmb_fit`, which is the alternative punch round 1
+  # frame through `$.frmtmb_fit`, which is the alternative that was
   # weighed: `names()`, `[[` and `str()` would not show it there.
   expect_true("data" %in% names(fa))
   expect_false(is.null(fa[["data", exact = TRUE]]))
@@ -159,10 +157,10 @@ test_that("fit$data is the model frame, not a partial match of data2", {
   expect_false(identical(addr(fa$data), addr(data.frame(fa$data))))
 
   # and NOT shared ON DISK, because R's serializer does not deduplicate
-  # a shared value. The lane first claimed the element was free; it
+  # a shared value. The element is not free: it
   # costs a frame in every saved fit, 5.3% of the raw bytes and 14.0%
-  # of the gzipped ones on a 20,000-row fit
-  # (dev/adefects-log/p1-dollar.txt). Under a design that keeps one copy
+  # of the gzipped ones on a 20,000-row fit.
+  # Under a design that keeps one copy
   # and serves `data` through `$.frmtmb_fit`, this delta is 0.
   #
   # Measured as a RATIO to the COLUMNS this run serializes, never as a
@@ -179,7 +177,7 @@ test_that("fit$data is the model frame, not a partial match of data2", {
 
   # a model with a transformed term: the frame carries the TERM, where
   # brms's `data` carries the raw column and every unused one. An
-  # offset's variable is a column too since lane formrobust, because
+  # offset's variable is a column too, because
   # the conditional_effects() and emmeans() grids hold it at its mean
   dd$z <- rnorm(30)
   dd$unused <- rnorm(30)
@@ -216,7 +214,7 @@ test_that("newdata may omit a grouping column when new levels are allowed", {
   # brms's validate_newdata() fills the column with NA and answers
   # (measured on brmsfit_example1 with `visit` removed)
   # frm_linpred() is the predictor this item was measured on; predict()
-  # became brms's predictive summary (item 2.6d)
+  # became brms's predictive summary at 0.61.0
   p_fill <- frm_linpred(fg, newdata = nd, allow_new_levels = TRUE)
   p_new <- frm_linpred(fg, newdata = nd_new, allow_new_levels = TRUE)
   p_pop <- frm_linpred(fg, newdata = nd, re_formula = NA)

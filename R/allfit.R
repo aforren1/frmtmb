@@ -6,7 +6,7 @@
 #' ill-conditioned fixed design as nlminb does (user_optimizer()): as a
 #' plain function it got none, and from `start_from_mle = FALSE` bobyqa
 #' and NLopt stopped 33.1 and 33.6 short, 7.55 standard errors off, on
-#' poisson `y ~ (x + 1e6) + (1 | g)` (review of lane bigx, minor 3).
+#' poisson `y ~ (x + 1e6) + (1 | g)`.
 #'
 #' @noRd
 allfit_optimizers <- function() {
@@ -116,7 +116,7 @@ frm_allfit <- function(fit, optimizers = NULL, start_from_mle = TRUE, ...) {
   # each optimizer's own point is what the table compares: a mixture's
   # jittered starts inside every refit made all optimizers agree where
   # 0.81.0 showed a log-likelihood spread of 0.893, and cost 10 times
-  # the time (dev/reviews/2026-11-11-ordstart.md, finding 6)
+  # the time
   ctl0$starts <- 0L
   fits <- list()
   errors <- rep(NA_character_, length(optimizers))

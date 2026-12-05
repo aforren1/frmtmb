@@ -9,7 +9,7 @@
 # supplies a CHOICE RULE and a LEARNING RULE.
 #
 # WHY IT IS SHAPED THIS WAY. Two constraints, both measured rather than
-# assumed (dev/learn-findings.md).
+# assumed.
 #
 # The loop runs over TRIALS and vectorizes over SUBJECTS. Written the
 # other way round, one iteration per row with the store updated by

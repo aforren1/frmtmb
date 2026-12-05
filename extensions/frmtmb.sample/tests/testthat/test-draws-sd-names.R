@@ -36,7 +36,7 @@ test_that("the draws carry brms's sd_ and cor_ variables", {
   v <- posterior::variables(cs$ds)
   want <- grep("^(sd|cor)_", variables(cs$fit), value = TRUE)
   # brms 2.23.0's names for this model, in its order: every sd_, then
-  # every cor_ (lane prilabel, dev/prilabel-findings.md)
+  # every cor_
   expect_identical(want, c("sd_g__Intercept", "sd_g__x",
                            "sd_h__Intercept", "cor_g__Intercept__x"))
   expect_true(all(want %in% v))
@@ -87,7 +87,7 @@ test_that("a registered field over the same grouping factor keeps the fast
   # beside a block on the same grouping factor as car(W, gr = loc) +
   # (1 | loc) is, was mapped onto that block's sd_ names, failed its own
   # check, and sent every draw through hyp_env_vals(): 0.70 ms a draw
-  # against 0.053 ms (dev/sarfcor-b1-fastpath.R). It now asks core's
+  # against 0.053 ms. It now asks core's
   # frmtmb_covstruct_info()
   frmtmb::frmtmb_local_registries()
   frmtmb::frmtmb_register_covstruct(

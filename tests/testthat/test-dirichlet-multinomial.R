@@ -183,7 +183,7 @@ test_that("a fit reports phi, brms's fitted() shape and multinomial's mean", {
 
 test_that("on multinomial data phi runs off and the fit stays below the limit",
           {
-  # seed 4 of dev/nb2dm-dm-limit.R: with brms's lgamma differences this
+  # seed 4: with brms's lgamma differences this
   # fit stopped at "false convergence (8)" 1.1e-4 ABOVE the multinomial
   # supremum, which the model can only approach
   set.seed(4)

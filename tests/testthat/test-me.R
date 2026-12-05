@@ -6,8 +6,7 @@
 # are jointly gaussian with the data, so the Laplace approximation is
 # exact and logLik() must equal the multivariate-normal density.
 #
-# dev/me-findings.md reports the agreement with brms's own log density
-# (dev/me-brms-lp.R).
+# It agrees with brms's own log density as well.
 
 me_data <- function(seed = 31, n = 90) {
   set.seed(seed)

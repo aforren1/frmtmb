@@ -5,7 +5,7 @@
 # Why not expect_warning(): in testthat 3 it absorbs the FIRST warning
 # it matches and lets the rest escape, so a fit that warns ten times on
 # purpose left nine warnings in the suite's WARN count, beside the ones
-# nobody expected (dev/warnleak-scan.R lists them). Why not
+# nobody expected. Why not
 # suppressWarnings(): it would also hide a warning nobody expected.
 #
 # `require` names messages that MUST occur, each at least once, for a

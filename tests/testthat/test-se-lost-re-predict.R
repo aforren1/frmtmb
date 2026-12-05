@@ -1,6 +1,6 @@
 # A prediction along a lost direction on a fit WITH random effects.
 #
-# Lane nanse made a prediction that moves along a direction the fit
+# 0.68.0 made a prediction that moves along a direction the fit
 # does not determine report NaN and one warning, but only on fits
 # without random effects: with them, predictions read the joint
 # precision, which carried no lost directions. On this fixture (the
@@ -8,7 +8,7 @@
 # sigma are confounded and both lose their standard errors) 0.68.0
 # reported sigma's standard error as 0 0 0 with no warning, under ML and
 # under REML. Since 0.68.1 get_joint_cov() carries the lost directions
-# with random effects too (joint_cov_repair(); dev/cifix-findings.md).
+# with random effects too (joint_cov_repair()).
 
 olre_fit <- function(reml) {
   set.seed(5)
@@ -57,7 +57,7 @@ test_that("sigma along a lost direction is NaN with one warning, ML and REML", {
 
 test_that("frm_joint_cov() shows the lost parameters as NaN", {
   # Moved here from test-se-check.R, whose smooth fit loses its sds
-  # with some BLAS builds and not others (dev/ciharden-findings.md);
+  # with some BLAS builds and not others;
   # this fit loses two by construction, on every platform
   o <- olre_fit(FALSE)
   lost <- sdr_of(o$fit)$se_lost

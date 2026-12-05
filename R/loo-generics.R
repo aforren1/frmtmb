@@ -104,8 +104,7 @@ loo_fit_refusal <- function(what, example = paste0(
 #' `how` says what the function does with the sampler: `kfold()` and
 #' `reloo()` refit it, and `loo_moment_match()` transforms the draws
 #' with its log density and refits only where that fails. `join` ends
-#' that clause: a long one ends its sentence (the release review,
-#' finding 7).
+#' that clause: a long one ends its sentence.
 #'
 #' @noRd
 loo_refit_refusal <- function(what,

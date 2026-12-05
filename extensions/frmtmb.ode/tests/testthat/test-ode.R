@@ -1,14 +1,14 @@
 # frm_ode(): the per-group ODE solve inside a nonlinear predictor.
 #
-# The reference numbers come from dev/ode/probeA2-frmtmb-nl.R, which
+# The reference numbers come from a probe in the source repository, which
 # fits the same 12-subject, 8-timepoint population PK data with a
 # hand-written per-subject solve loop, and which was itself cross-
 # checked against a hand-rolled RTMB MakeADFun and against nlmixr2
-# FOCEi (dev/ode-feasibility.md, section 2).
+# FOCEi.
 #
 # The order of the tests in this file matters. A deliberately failing
-# ODE solve can poison later MakeADFun objects in the same session
-# (dev/ode-feasibility.md, section 7), so every test that fails a solve
+# ODE solve can poison later MakeADFun objects in the same session,
+# so every test that fails a solve
 # on purpose lives at the end.
 
 # One-compartment first-order oral absorption, single bolus into the
@@ -88,7 +88,7 @@ test_that("a column wins over a same-named function", {
 })
 
 test_that("a dynamics parameter that varies within a group is refused", {
-  # the trap of dev/ode-feasibility.md section 5: without this the fit
+  # the trap the feasibility study found: without this the fit
   # leaves the coefficient at its start value with an indefinite Hessian
   d <- sim_pk(4)
   d$phase <- factor(ifelse(d$time <= 2, "early", "late"))
@@ -270,7 +270,7 @@ test_that("the population PK fit matches the probe reference", {
   fit <- frm(pk_form + gaussian(), data = d,
              start = list(beta = c(0, log(0.25), log(8))), se = TRUE)
 
-  # dev/ode/probeA2-frmtmb-nl.R, cross-checked against a hand-rolled
+  # the probe's numbers, cross-checked against a hand-rolled
   # RTMB MakeADFun (same objective to 6 digits) and nlmixr2 FOCEi
   expect_equal(as.numeric(logLik(fit)), -60.462931, tolerance = 1e-6)
   expect_equal(unname(fixef_by_dpar(fit)$lka), -0.2292, tolerance = 1e-3)
@@ -339,7 +339,7 @@ test_that("an integrator choice does not move the likelihood", {
 # --- one solve, a different state per row ---------------------------
 
 # Lotka-Volterra: two species observed on the same response column, one
-# row per species per time. dev/ode-feasibility.md section 10.
+# row per species per time.
 lv_dyn <- function(t, y, p) {
   "c" <- RTMB::ADoverload("c")
   list(c(p[1] * y[1] - p[2] * y[1] * y[2],

@@ -37,8 +37,8 @@
 #' approximation, exact only when the conditional log-density is
 #' quadratic. For binary choices it is not, and the fewer trials a
 #' subject has the less quadratic it is. Measured by simulation on
-#' [bandit2arm_delta()] at 40 subjects (`dev/learn-findings.md`, and the
-#' Laplace section of `vignette("learning")`):
+#' [bandit2arm_delta()] at 40 subjects (see also the Laplace section of
+#' `vignette("learning")`):
 #'
 #' | parameter | bias at 100 trials | coverage | bias at 20 trials | coverage |
 #' |---|---|---|---|---|
@@ -107,7 +107,7 @@
 #' The correction used to freeze its proposal in place, which on
 #' these fits reported a shift of 0.11 to 0.18 log units at 100 trials,
 #' refused two of six, and on a collapsed component took the same step
-#' every round. `dev/learn2-findings.md` records those numbers.
+#' every round.
 #'
 #' So check `VarCorr(fit)` on the Laplace fit before believing a
 #' correction, and read the warning if there is one.
@@ -142,8 +142,8 @@
 #' and the eighth has no exported route to the mean of a first-passage
 #' time.
 #'
-#' @section Recovery tables for the three families measured this round:
-#' `dev/learn-recovery-round2.R`, 60 replicates each, 30 subjects by 100
+#' @section Recovery tables for three of the families:
+#' 60 replicates each, 30 subjects by 100
 #' trials, one random intercept on the primary parameter. Everything on
 #' the NATURAL scale, with each Wald interval's endpoints pushed through
 #' the same monotone link, because [rlddm()]'s non-decision time is
@@ -201,8 +201,7 @@
 #' The tables above put ONE random intercept on the primary parameter.
 #' This one puts `(1 | p | id)` on every parameter at once, at the scale
 #' the field's designs sit at, and asks whether the CORRELATIONS come
-#' back as well as the variances. `dev/learnhier-findings.md` has the
-#' construction, the seeds and the scripts; the summary is here.
+#' back as well as the variances. The summary is here.
 #'
 #' The design draws a block with real off-diagonal structure, because a
 #' design that draws independent deviations cannot say whether an

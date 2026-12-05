@@ -1,5 +1,5 @@
-# brms's simo prior, dirichlet(alpha) on a mo() simplex
-# (dev/moparity-findings.md, item 2). On 0.69.0 (rellib-r7) frm()
+# brms's simo prior, dirichlet(alpha) on a mo() simplex.
+# On 0.69.0 frm()
 # refused every class = "simo" row ("brms's \"simo\" is the Dirichlet on
 # a mo() simplex. frmtmb holds that simplex as its free coordinates and
 # puts no density on it at all") and set_prior() had no Dirichlet:
@@ -20,7 +20,7 @@ test_that("set_prior() reads brms's Dirichlet and its rules", {
   expect_identical(unclass(p)[[1L]]$prior, "dirichlet(c(5, 1, 1))")
   p1 <- set_prior("dirichlet(2)", class = "simo", coef = "mox1")
   expect_identical(unclass(p1)[[1L]]$dist$alpha, 2)
-  # brms's three refusals (dev/moparity-brms-simo.R)
+  # brms's three refusals
   expect_error(set_prior("normal(0, 1)", class = "simo", coef = "mox1"),
                "only valid prior for simplex")
   expect_error(set_prior("dirichlet(2)", class = "simo"),

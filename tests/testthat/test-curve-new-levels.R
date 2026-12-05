@@ -205,8 +205,7 @@ test_that("an unseen bar-term level carries its draw into every route", {
   # returns the second part whole, and the simultaneous band, the
   # derivative and the feature read it. Before, they drew from C V C'
   # alone and were refused: the simultaneous critical value came out
-  # BELOW qnorm(0.975) and covered 35 and 15 percent
-  # (dev/reviews/2026-09-29-splinecurve.md, Finding A).
+  # BELOW qnorm(0.975) and covered 35 and 15 percent.
   o <- sp_fs_fixture()
   lev <- c(levels(o$d$subject), "new")
   gu <- data.frame(t = o$unseen$t, subject = factor("new", levels = lev))

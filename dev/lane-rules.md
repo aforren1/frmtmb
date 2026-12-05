@@ -494,3 +494,24 @@ and say exactly what you left and why.
   (`nohup bash <driver> > <log> 2>&1 &`) that writes a final line, and
   hand back with the driver's PID, its log path and its final line, so
   that the caller can watch the process and resume the agent.
+
+## Added after the dev/ cleanup of 2026-12-05
+
+- **No `dev/` path in a shipped file.** Shipped means `R/`, `tests/`,
+  `vignettes/`, `inst/`, `NEWS.md`, `README*`, `DESCRIPTION` and
+  `_pkgdown.yml` of core and of every extension, and the comments in
+  `.github/workflows/`. The only exception is code that runs or reads a
+  kept dev tool: a `sys.source()`, a workflow step, a cache path.
+- **No lane names or round labels in a shipped file either.** Not
+  "lane code8", "(review m12)", "punch round 1", "fix round 2", "the
+  0.85.0 round", a review finding's label, a backlog item id, a plan
+  item id or a `rellib-r*` name. Say what was measured and on which
+  release; the label goes in the commit.
+- **The why of a change goes in its commit message.** `git blame` on a
+  changed line must explain fully why it changed: the defect, the
+  measured numbers that justify the change, and the decision. The
+  release commit script writes the lane's commit message from the
+  lane's findings, which stay the working record.
+- **A code comment says why the code is as it is.** A comment that
+  only records where a number came from does not belong in the code;
+  the commit carries that.

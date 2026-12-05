@@ -6,8 +6,7 @@
 # 0.71.0 drop1() stopped with "The model uses `x2`, which is not a
 # column of `data`" on any refit that kept a transformed term, and
 # update() read whatever object the call's `data` symbol named at the
-# time. dev/drop1raw-findings.md has the survey, the comparison with
-# stats::drop1() and lme4 and the measurements of what the fit keeps.
+# time.
 
 refit_data_case <- function(n = 200, seed = 5) {
   set.seed(seed)
@@ -44,7 +43,7 @@ lm_drop1 <- function(f, data, scope = NULL) {
 }
 
 # the statistics agree to a part in 1e6 of their own size; measured at
-# 1e-12 or better (dev/drop1raw-compare.R)
+# 1e-12 or better
 expect_same_drop1 <- function(a, b) {
   expect_identical(a$rows, b$rows)
   expect_identical(as.numeric(a$df), as.numeric(b$df))
@@ -237,8 +236,8 @@ test_that("a saved fit refits in a new session that has no data", {
   expect_true(file.exists(res), info = paste(log, collapse = "\n"))
   out <- readRDS(res)
   expect_false(out$has_d)
-  # a fresh process may round differently in the last bits (rtmb-pitfalls
-  # item 21), so the comparison is to a part in 1e8
+  # a fresh process may round differently in the last bits, so the
+  # comparison is to a part in 1e8
   ll <- as.numeric(logLik(update(fit, . ~ . - x3)))
   expect_lt(max(abs(out$aic - drop1(fit)$AIC) / abs(drop1(fit)$AIC)), 1e-8)
   expect_lt(abs(out$ll - ll) / abs(ll), 1e-8)
@@ -478,7 +477,6 @@ test_that("influence() keeps the fit's bases, as lme4 does", {
   dfb <- max(abs(sweep(ref, 2, lme4::fixef(m))))
   # a part in 1e4 of the largest displacement; measured at 4.6e-6, and
   # 1.3 when each deletion computed the basis again
-  # (dev/drop1raw-influence.R)
   close <- function(inf) {
     fx <- inf$fixed[rownames(ref), seq_len(ncol(ref))]
     max(abs(fx - ref)) / dfb

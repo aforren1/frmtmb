@@ -8,7 +8,7 @@
 # and brms:::stan_hurdle_ordinal_lpmf()), not from the package code.
 # Tolerances are ratios: to the double epsilon for a density, to the
 # measured log-likelihood for a fit, and to the measured standard error
-# for a coefficient. dev/fams2-validate.R prints the same comparisons.
+# for a coefficient.
 
 ref_xbeta <- function(y, mu, phi, kappa) {
   a <- mu * phi
@@ -187,7 +187,7 @@ test_that("xbeta's density is brms's, at both ends and inside, on the tape", {
     dp <- list(mu = mu, phi = exp(lphi), kappa = exp(lk))
     got <- fam$lpdf(y, lapply(dp, rep, length.out = 5L), list())
     # the ends go through log_ibeta_half(), which holds 5e-13 of
-    # stats::pbeta() at these shapes (dev/fams2-p1-sweep-pkg.txt)
+    # stats::pbeta() at these shapes
     expect_lt(rel_diff(got, ref), 1e3 * ULPS)
     F <- RTMB::MakeTape(function(p) {
       e <- p[1] + 0 * y
@@ -263,7 +263,7 @@ test_that("xbeta's interior density holds at a small phi and mu near 0, 1", {
 test_that("kappa running to 0 warns, and nothing else does", {
   # PIN: without this check the fit ran kappa to exp(-22.9) with a
   # standard error of 1.1e4 on the log scale and said nothing
-  # (dev/fams2-xbeta-noends.txt, the lane build before the check)
+  # (a build before the check)
   set.seed(31)
   x <- rnorm(300)
   mu <- stats::plogis(0.2 + 0.5 * x)
@@ -272,9 +272,9 @@ test_that("kappa running to 0 warns, and nothing else does", {
   msg <- "this fit does not place it: kappa ran to 0 (at most"
   allow_warnings(frm(bf(y ~ x), family = xbeta(), data = d), msg,
                  require = msg)
-  # PIN, the re-check's n3: kappa ~ x ran to 1.3e-10 at some rows and
+  # PIN: kappa ~ x ran to 1.3e-10 at some rows and
   # 0.024 at others, with standard errors of 22 and 9.4, and the check,
-  # which read the largest row, said nothing (dev/fams2-rev2-guards.txt)
+  # which read the largest row, said nothing
   set.seed(31)
   x4 <- rnorm(400)
   mu4 <- stats::plogis(0.2 + 0.5 * x4)
@@ -285,7 +285,7 @@ test_that("kappa running to 0 warns, and nothing else does", {
   # PIN, the final check's K1: a real slope in log kappa runs some rows
   # to 2e-10 while the fit places kappa (standard errors 0.26 and 1.38,
   # 28 to 31 log-likelihood units above Beta()), and a rule on the
-  # smallest row warned there (dev/fams2-rev3-kappa.txt, 3b)
+  # smallest row warned there
   for (s in 2:3) {
     set.seed(300 + s)
     x5 <- stats::runif(2000, -4.7, 0)
@@ -301,8 +301,8 @@ test_that("kappa running to 0 warns, and nothing else does", {
   d$y[1:10] <- 0
   expect_no_warning(frm(bf(y ~ x), family = xbeta(), data = d))
   # No end, and yet kappa is placed by the interior shape and grows: the
-  # reviewer's A1 data (dev/fams2-rev-a1.R) reach kappa near 47 at phi
-  # 2e5, 6 log-likelihood units above Beta(). The round-1 check warned
+  # A1 data reach kappa near 47 at phi
+  # 2e5, 6 log-likelihood units above Beta(). A first check warned
   # "kappa goes to 0 ... Use Beta()" there, which was false.
   skip_on_cran()
   set.seed(4101)
@@ -318,10 +318,10 @@ test_that("kappa running to 0 warns, and nothing else does", {
   fb <- frm(y ~ 1, family = Beta(), data = da)
   expect_gt(as.numeric(stats::logLik(fa)), as.numeric(stats::logLik(fb)))
   expect_gt(frmtmb:::eval_dpars(fa)[[1]]$kappa[1], 1)
-  # PIN, the re-check's n3: at n 2000, seed 7, kappa stopped at 3.4e-5
+  # PIN: at n 2000, seed 7, kappa stopped at 3.4e-5
   # on its way to 0, above the 1e-6 the fitted value is read against,
-  # with a standard error of 96 on the log scale, and nothing was said
-  # (dev/fams2-rev2-kappa9.txt). The standard error says it
+  # with a standard error of 96 on the log scale, and nothing was said.
+  # The standard error says it
   sim_beta <- function(n, phi, seed) {
     set.seed(seed)
     x <- rnorm(n)
@@ -340,9 +340,8 @@ test_that("kappa running to 0 warns, and nothing else does", {
 test_that("xbeta fits a precise response, with its ends", {
   skip_on_cran()
   # PIN: at phi 1e4 and above RTMB::dbeta()'s gradient, read with its
-  # first argument on the tape, is NaN, and the round-1 build stopped at
-  # "NA/NaN gradient evaluation" on this design (the reviewer's seed
-  # 4200, dev/fams2-rev-phi5k.txt; dev/fams2-p1-pins.R replays it)
+  # first argument on the tape, is NaN, and a first build stopped at
+  # "NA/NaN gradient evaluation" on this design (seed 4200)
   ref <- function(y, mu, phi, kappa) sum(ref_xbeta(y, mu, phi, kappa))
   for (phi in c(1e4, 2e4)) {
     set.seed(4200)
@@ -353,13 +352,13 @@ test_that("xbeta fits a precise response, with its ends", {
     # thousands; the optimality check below is what says it is the
     # optimum. At phi 2e4 mu, phi and kappa lie on a curved ridge along
     # which the log-likelihood falls by only 0.006 from its maximum to
-    # the normal limit kappa = Inf (dev/ci691-xbeta-profile.R), and the
+    # the normal limit kappa = Inf, and the
     # unit-diagonal Hessian's smallest eigenvalue is 1.8e-10 to 3.2e-9
-    # of its largest, astride the SE check's 1e-9
-    # (dev/ci691-xbeta-ratio.R). Whether nlminb reports convergence and
+    # of its largest, astride the SE check's 1e-9.
+    # Whether nlminb reports convergence and
     # on which side the ratio falls is rounding: starts a few ulps apart
-    # gave the SE warning in 8 and 9 of 25 fits
-    # (dev/ci691-xbeta-cert.R), and the ubuntu and macOS runners gave it
+    # gave the SE warning in 8 and 9 of 25 fits,
+    # and the ubuntu and macOS runners gave it
     # from the default start.
     fit <- allow_warnings(frm(y ~ 1, family = xbeta(), data = d),
                           c("false convergence",
@@ -394,8 +393,8 @@ test_that("xbeta fits a precise response, with its ends", {
     expect_lt(gain, fit$control$grad_tol, label = paste("phi", phi))
   }
   # kappa held at a constant sends the boundary rows through the
-  # incomplete beta near its switch at phi 2e5, where the round-1 build
-  # was off by 1.68 in logLik (dev/fams2-rev-kfix.R)
+  # incomplete beta near its switch at phi 2e5, where a first build
+  # was off by 1.68 in logLik
   set.seed(4200)
   z <- stats::rbeta(1000, 0.05 / 1.1 * 2e5, (1 - 0.05 / 1.1) * 2e5)
   d <- data.frame(y = pmin(pmax(1.1 * z - 0.05, 0), 1))
@@ -409,7 +408,7 @@ test_that("xbeta fits a precise response, with its ends", {
 test_that("the incomplete beta has third derivatives where pbeta has none", {
   # RTMB::pbeta()'s third derivatives are NaN at this ordinary point,
   # which is why an xbeta fit with a random effect used to stop at
-  # "NA/NaN gradient evaluation" (dev/fams2-pbeta-third.R)
+  # "NA/NaN gradient evaluation"
   ours <- function(p) frmtmb:::log_ibeta_half(p[1], exp(p[2]), exp(p[3]))
   theirs <- function(p) log(RTMB::pbeta(p[1], exp(p[2]), exp(p[3])))
   p0 <- c(0.268941421, log(0.22313016), log(2.718282))
@@ -424,12 +423,12 @@ test_that("the incomplete beta has third derivatives where pbeta has none", {
   # finite third derivatives here: log_ibeta_half() could then use it
   expect_false(all(is.finite(mk(theirs)$T3(p0))))
   # x runs from the tail through m, the fraction's switch point, where
-  # round 1 lost up to 1.0 in the log value at shape 1e6, and past it;
-  # shapes to 8e5 (dev/reviews/2026-09-29-fams2.md, B2). Before punch 2
+  # a first build lost up to 1.0 in the log value at shape 1e6, and past
+  # it; shapes to 8e5. Before the second fix
   # the error grew with the shapes, from the prefactor
   # a log x + b log(1 - x) - log B(a, b), whose terms cancel; formed
-  # around the mean it holds 3e-13 to shapes of 1e7
-  # (dev/fams2-p2-rev2-ibeta.txt), and the tolerance is 1.4e-12
+  # around the mean it holds 3e-13 to shapes of 1e7,
+  # and the tolerance is 1.4e-12
   for (a in c(0.3, 4, 60, 3e3, 2e5)) for (b in c(0.5, 7, 300, 7e3, 8e5)) {
     s <- a + b
     m <- (a + 1) / (s + 2)
@@ -454,9 +453,9 @@ test_that("the incomplete beta has third derivatives where pbeta has none", {
                 label = sprintf("d/dx at a %g b %g x %.6g", a, b, x))
     }
   }
-  # PIN, the re-check's n1: RTMB::pbeta()'s derivatives are all NaN at
+  # PIN: RTMB::pbeta()'s derivatives are all NaN at
   # x == a / (a + b) exactly, which the pbeta branch read, so the
-  # gradient here was NaN (dev/fams2-rev2-mean.txt)
+  # gradient here was NaN
   p <- c(0.3, log(300), log(700))
   expect_true(all(is.finite(O$J(p))))
   expect_true(all(is.finite(O$T3(p))))
@@ -471,7 +470,8 @@ test_that("the incomplete beta has third derivatives where pbeta has none", {
   expect_true(all(is.finite(X$jacfun()(c(1 / 6, 3000, 0.25)))))
   expect_true(all(is.finite(
     X$jacfun()$jacfun()$jacfun()(c(1 / 6, 3000, 0.25)))))
-  # value and gradient join across x = m, where round 1's gradient read
+  # value and gradient join across x = m, where a first build's gradient
+  # read
   # 613 and 809 on the two sides at a = 3e4, b = 7e4 against 549
   a <- 3e4
   b <- 7e4
@@ -563,7 +563,7 @@ test_that("hurdle_cumulative factorizes into a glm and a polr", {
 test_that("xbeta and the zi beta-binomial fit with a random intercept", {
   skip_on_cran()
   # PIN: xbeta on RTMB::pbeta() stopped at "NA/NaN gradient evaluation"
-  # on this design and on each of ten seeds (dev/fams2-validate.R, 2)
+  # on this design and on each of ten seeds
   d <- sim_xbeta(103, n = 600, ngrp = 20)
   expect_gt(sum(d$y == 0) + sum(d$y == 1), 20)
   fit <- frm(bf(y ~ x + (1 | g)), family = xbeta(), data = d)
@@ -656,7 +656,7 @@ test_that("the variance functions are the densities' own second moments", {
 test_that("beta_binomial and its zero-inflated form give pearson residuals", {
   # PIN: beta_binomial() had no variance function, so pearson residuals
   # were refused with "has no variance function"; seen failing on the
-  # base build (dev/fams2-findings.md)
+  # base build
   d <- sim_zibb(8, n = 150)
   fb <- frm(bf(y | trials(tr) ~ x), family = beta_binomial(), data = d)
   r <- residuals(fb, type = "pearson")
@@ -736,15 +736,15 @@ test_that("disc is held at one unless the formula models it", {
 
 test_that("an intercept in disc warns unless a prior holds it", {
   # PIN: disc ~ 1 + z fitted silently with standard errors of 12 to 67
-  # on the thresholds and coefficients (dev/fams2-rev-disc1.txt). brms
+  # on the thresholds and coefficients. brms
   # accepts it and identifies it by a normal(0, 1) default prior
   d <- sim_hc(12, n = 400)
   msg <- "have no usable standard error"
   allow_warnings(frm(bf(y ~ x, disc ~ 1 + z), family = hurdle_cumulative(),
                      data = d), msg, require = msg)
-  # PIN, the re-check's n4: a prior on the thresholds pins the scale
+  # PIN: a prior on the thresholds pins the scale
   # through that prior, yet the warning said "no usable standard error"
-  # where the largest was 1.71 (dev/fams2-rev2-guards.txt, 4)
+  # where the largest was 1.71
   msg <- "only the priors on the thresholds or on the coefficients of mu"
   allow_warnings(frm(bf(y ~ x, disc ~ 1 + z), family = hurdle_cumulative(),
                      data = d,

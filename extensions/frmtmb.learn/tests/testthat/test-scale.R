@@ -1,4 +1,4 @@
-## Phase 0 of dev/extension-gaps-plan.md: the learn row.
+## The realistic-scale measurement tier: the learn row.
 ##
 ## 100 subjects x 200 trials, correlated random effects on every
 ## parameter: bandit2arm_delta with `(1 | p | id)` on both of its
@@ -19,10 +19,10 @@
 ##
 ## The truth for the correlated block is a diagonal one, that is, a
 ## correlation of zero between the subject deviations. A non-zero truth
-## would make the row a recovery study of the correlation, which is
-## Phase 2's item 2.2, not Phase 0's cost measurement.
+## would make the row a recovery study of the correlation, not a cost
+## measurement.
 ##
-## ITEM 1.0b. The rlddm row now carries `ndt_group(id)`. Through 0.3.0
+## The rlddm row now carries `ndt_group(id)`. Through 0.3.0
 ## `ndt`'s bound was the fastest response in the WHOLE data set, which
 ## with 100 learners is the fastest response of all of them, so a
 ## subject deviation on `ndt` was a deviation on a fraction of somebody
@@ -31,9 +31,6 @@
 ## four NaN standard errors at a log-likelihood of -8333.1. With the
 ## grouping each row is bounded by its own learner's fastest response
 ## and the assertions below are the recovery ones.
-##
-## See dev/scale-findings.md for the numbers this produced, and
-## dev/rlddm-findings.md for the before and after.
 
 # Each standard deviation is stated ON THE LINK the family estimates
 # that parameter on, so that the fitted component has a truth to be
@@ -115,8 +112,7 @@ learn_rlddm_data <- function(seed = 20260908L,
   # fraction to express the same non-decision time. The correlation
   # between the `bs` and `ndt` deviations is therefore negative BEFORE
   # any fit, and the design's diagonal truth is not the truth of the
-  # block this row estimates. dev/rlddm-findings.md and the review's
-  # `dev/rev-rlddm-cormax.R` carry the measurement.
+  # block this row estimates. This was measured.
   #
   # Recorded as a matrix rather than as a number so that a reader can
   # see which pair carries it, and computed from the truths and the
@@ -212,7 +208,7 @@ learn_rlddm_extra <- function(fit, d) {
   pop_se <- as.numeric(nd$se.fit[1L]) * fl
   list(ndt_pop = pop, ndt_pop_se = pop_se,
        ndt_pop_true = learn_truth$ndt,
-       # RECORDED, not asserted, and dev/rlddm-findings.md says why:
+       # RECORDED, not asserted, because
        # `plogis(b0) * mean(floors)` is not the population non-decision
        # time, and its standard error covers only the fraction. The gap
        # to the stated 0.25 decomposes into a lognormal mean-against-
@@ -235,8 +231,8 @@ learn_rlddm_extra <- function(fit, d) {
        # fraction times a floor, so the floors alone give a spread even
        # with the random effect exactly zero: this is the spread a
        # COMMON fraction of each learner's own floor would give, which
-       # needs no second fit. Measured separately by the review's
-       # `dev/rev-rlddm-floors.R`, a fit with the random effect on `ndt`
+       # needs no second fit. Measured separately, a fit with
+       # the random effect on `ndt`
        # switched OFF returns 0.0380049 against a truth of 0.0393041
        # where the full model returns 0.0333713, so on this statistic
        # the random effect is WORSE than leaving it out. Read the
@@ -270,7 +266,7 @@ test_that("the learn rlddm scale row fits and reports its cost", {
   skip_unless_scale()
   scale_row_on("learn-rlddm")
   d <- learn_rlddm_data()
-  # ITEM 1.0b: ndt_group(id) is what makes `ndt`'s bound each LEARNER's
+  # ndt_group(id) is what makes `ndt`'s bound each LEARNER's
   # own fastest response rather than the fastest of all one hundred.
   form <- bf(rt | dec(choice) + reward(pay1, pay2) +
                ndt_group(id) ~ 1 + (1 | p | id),
@@ -282,8 +278,8 @@ test_that("the learn rlddm scale row fits and reports its cost", {
                        stats::qlogis(learn_truth$alpha), "(Intercept)",
                        "alpha=0.5;drift=1;bs=0.2;ndt=no link truth",
                        extra = learn_rlddm_extra,
-                       # NOT ZERO, and the row said zero until punch
-                       # round 2. The design draws four independent
+                       # NOT ZERO, though the row once said zero.
+                       # The design draws four independent
                        # deviations, but the block this row fits is not
                        # the block it drew: see learn_rlddm_data(). The
                        # truth is computed per replicate from the truths
@@ -297,7 +293,8 @@ test_that("the learn rlddm scale row fits and reports its cost", {
     # any of this, and the row is a code path rather than a measurement
     expect_true(r$extra$ndt_below_own_floor == r$extra$n_subjects)
   } else {
-    # THE PLAN'S ACCEPTANCE CRITERION for item 1.0b, and it is what the
+    # THE ACCEPTANCE CRITERION for the per-learner bound, and it is what
+    # the
     # row asserted the negation of through 0.3.0: conv=1, a maximum
     # gradient of 6.36e+09, pdHess FALSE and four NaN standard errors.
     expect_identical(r$fit$opt$convergence, 0L)
@@ -309,8 +306,8 @@ test_that("the learn rlddm scale row fits and reports its cost", {
     # rather than asserted: `plogis(b0) * mean(floors)` is not that
     # quantity and its standard error covers only the fraction, so a z
     # against the design's stated 0.25 tests the instrument as much as
-    # the fit. dev/rlddm-findings.md decomposes it. What IS asserted is
-    # the per-learner recovery the plan's item 2.1 asks for, each stated
+    # the fit. What IS asserted is
+    # the per-learner recovery, each stated
     # as a ratio to a spread this run measured.
     #
     # No learner past its own fastest response. This one CANNOT FAIL
@@ -318,7 +315,7 @@ test_that("the learn rlddm scale row fits and reports its cost", {
     # ndt_i = plogis(eta_i) * floor_i and plogis < 1 for every finite
     # eta, so ndt_i < floor_i identically; what it tests is that the
     # floor LOOKUP paired each learner with its own floor and not with
-    # somebody else's, which is the defect item 1.0a's review found by
+    # somebody else's, which is the defect found by
     # droplevels(). It is not a check on the fit and the plan's
     # acceptance criterion should not read it as one. The margin below
     # is the informative number.

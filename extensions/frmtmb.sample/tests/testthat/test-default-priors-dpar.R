@@ -1,8 +1,6 @@
 # frm_sample()'s defaults on every distributional parameter, against
-# brms 2.23.0's default_prior() run on the same data in this test. The
-# full table, family by family, is dev/sampleprior-table.R and the
-# findings' section 1 (dev/sampleprior-findings.md). Through
-# frmtmb.sample 0.19.0 every dpar but sigma was flat (shape, phi, nu,
+# brms 2.23.0's default_prior() run on the same data in this test.
+# Through frmtmb.sample 0.19.0 every dpar but sigma was flat (shape, phi, nu,
 # zi, hu, ...), as were the ordinal thresholds, and `sigma ~ 1` lost
 # sigma's default.
 
@@ -223,7 +221,6 @@ test_that("a non-decision time takes uniform(0, min_Y)", {
                  miny = min(D$shift$y)), character(0))
   # the density is uniform below the response's minimum and NaN past
   # it, on the tape, where a guard with a constant operand would vanish
-  # (dev/rtmb-pitfalls.md, item 22)
   uf <- frm(bf(y ~ x) + shifted_lognormal(), data = D$shift,
             dry_run = "objective")
   ri <- suppressMessages(frmtmb.sample:::sample_resolve_priors(uf, NULL))$ri

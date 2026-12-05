@@ -1,7 +1,7 @@
 # A mixture's weights are brms's class "theta": one simplex with a
 # dirichlet() prior, listed by default_prior() and taken by set_prior(),
-# where no weight has a formula or a fixed value (brms 2.23.0,
-# dev/priors2-brms.R, cases M1 to M30). frmtmb's internal covariance
+# where no weight has a formula or a fixed value (brms 2.23.0).
+# frmtmb's internal covariance
 # class, "theta" through 0.82.0, is "thetacov".
 
 pmt_data <- function(seed = 3) {
@@ -56,7 +56,7 @@ test_that("default_prior() lists one theta row per weight simplex", {
   expect_identical(th$prior, "(flat)")
   expect_true(all(c(th$coef, th$group, th$dpar, th$nlpar, th$resp) == ""))
   # brms's place in the table: after the class rows of no dpar, before
-  # the components' rows (brms 2.23.0, M1)
+  # the components' rows (brms 2.23.0)
   expect_identical(tab$class[seq_len(3L)], c("sigma1", "sigma2", "theta"))
   # three components, an ordinal mixture: still one row
   expect_identical(sum(default_prior(y ~ 1, data = d,
@@ -68,12 +68,12 @@ test_that("default_prior() lists one theta row per weight simplex", {
                                      family = mixture(cumulative(),
                                                       cumulative()))$class ==
                          "theta"), 1L)
-  # one per response, under its resp (M6)
+  # one per response, under its resp
   d$y2 <- d$y + stats::rnorm(nrow(d))
   tmv <- default_prior(mvbind(y, y2) ~ 1, data = d, family = m2)
   expect_identical(tmv$resp[tmv$class == "theta"], c("y", "y2"))
   # the guard absent: a weight with a formula or a fixed value removes
-  # the simplex (M3, M4), and a model with no mixture has none
+  # the simplex, and a model with no mixture has none
   for (f in list(bf(y ~ 1, theta1 ~ x), bf(y ~ 1, theta1 = 0.4))) {
     expect_false(any(startsWith(default_prior(f, data = d,
                                               family = m2)$class, "theta")))
@@ -84,13 +84,13 @@ test_that("default_prior() lists one theta row per weight simplex", {
 test_that("class theta takes dirichlet() alone, as brms does", {
   d <- pmt_data()
   m2 <- mixture(gaussian(), gaussian())
-  # brms's words (M11), and where frmtmb's old class went
+  # brms's words, and where frmtmb's old class went
   expect_error(set_prior("normal(0, 1)", class = "theta"),
                "Currently 'dirichlet' is the only valid prior for simplex",
                fixed = TRUE, class = "frmtmb_error")
   expect_error(set_prior("normal(0, 1)", class = "theta"),
                "class \"thetacov\"", fixed = TRUE)
-  # a narrowing names no parameter (M14 to M17, M30)
+  # a narrowing names no parameter
   for (a in list(list(coef = "a"), list(group = "g"),
                  list(dpar = "theta1"), list(nlpar = "a"))) {
     expect_error(do.call(set_prior, c(list("dirichlet(2)", class = "theta"),
@@ -100,12 +100,12 @@ test_that("class theta takes dirichlet() alone, as brms does", {
   }
   expect_error(set_prior("dirichlet(2)", class = "theta", lb = 0),
                "takes no lb/ub", class = "frmtmb_error")
-  # one weight is no class (M12, M13)
+  # one weight is no class
   expect_error(set_prior("dirichlet(2)", class = "theta1"),
                "one mixture proportion", class = "frmtmb_error")
   # the model decides the rest, in brms's words: a weight with a
-  # formula (M19), no mixture (M20), the wrong length (M10), no resp in
-  # a multivariate model (M22)
+  # formula, no mixture, the wrong length, no resp in
+  # a multivariate model
   expect_error(frm(bf(y ~ 1, theta1 ~ x), data = d, family = m2,
                    prior = set_prior("dirichlet(2)", class = "theta")),
                "do not correspond to any model parameter: theta ~",
@@ -186,7 +186,7 @@ test_that("a theta row passed back is the same model", {
     again <- frm(y ~ 1, data = d, family = m2, prior = tab)
     expect_identical(again$opt$par, fit$opt$par)
   }
-  # brms's own spelling translates (brms 2.23.0, M24)
+  # brms's own spelling translates (brms 2.23.0)
   skip_unless_brms()
   bf2 <- frm(y ~ 1, data = d, family = m2,
              prior = brms::prior(dirichlet(3, 2), class = theta))
@@ -221,7 +221,7 @@ test_that("the covariance class is thetacov, and class theta is not it", {
   expect_identical(vp$prior[vp$class == "thetacov" & vp$coef == cf],
                    "normal(0, 1)")
   # the old spelling, with a density, a bound or neither, points at the
-  # new class (review of lane priors2, L1)
+  # new class
   for (args in list(list("normal(0, 1)", coef = cf),
                     list("", coef = "theta_4", lb = -1, ub = 1),
                     list("", coef = "thetaac_1"))) {

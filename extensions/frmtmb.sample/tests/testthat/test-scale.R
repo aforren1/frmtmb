@@ -1,10 +1,10 @@
-## Phase 0 of dev/extension-gaps-plan.md: the sample row.
+## The realistic-scale measurement tier: the sample row.
 ##
 ## A 2000-row GLMM with two crossed factors, 4 chains x 2000 draws, then
 ## posterior_epred() and loo() on the draws.
 ##
 ## What the row decides: how slow the per-draw R loops are, and whether
-## Phase 4's item 4.6 caching is needed before anything else in this
+## caching the per-draw design is needed before anything else in this
 ## package. So the post-fit calls are timed one at a time, and
 ## posterior_epred() is timed at two draw counts, because a per-draw
 ## loop and a cached design differ in their SLOPE in the number of draws
@@ -17,8 +17,6 @@
 ## when the Laplace approximation is the thing in doubt, and because a
 ## gaussian response would make the posterior nearly normal and the
 ## sampler's cost unrepresentative.
-##
-## See dev/scale-findings.md for the numbers this produced.
 
 sample_truth <- list(n = 2000L, ng1 = 40L, ng2 = 25L,
                      b0 = -0.3, b_x = 0.8, sd_g1 = 0.7, sd_g2 = 0.4,

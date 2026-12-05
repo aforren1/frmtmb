@@ -109,8 +109,7 @@ test_that("uncorrelated per-category (1 | g), on the joint density", {
   # one VarCorr block per category, each with a bare "(Intercept)"
   # column: the translator read every category's z with the first one's
   # sd, and check C missed by 8.04 (multinomial) and 126.7
-  # (dirichlet_multinomial) log units (dev/nb2dm-findings.md,
-  # dev/hygiene-findings.md)
+  # (dirichlet_multinomial) log units
   skip_unless_brms_fit()
   dd <- nbdm_dm_data(65)
   fm <- frm(Yc | trials(N) ~ x + (1 | g), family = multinomial(),

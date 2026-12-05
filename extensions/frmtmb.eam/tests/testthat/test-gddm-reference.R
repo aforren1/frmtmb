@@ -28,8 +28,9 @@
 ## outside the ten cases below, and any grid other than the ones named
 ## here.
 ##
-## NO PYTHON RUNS HERE. The fixture is frozen, generated once by
-## dev/gddm-pyddm-reference.py, and the metadata assertions below make
+## NO PYTHON RUNS HERE. The fixture is frozen, generated once by a
+## reference script in the source repository, and the metadata
+## assertions below make
 ## a regenerated fixture that moved fail loudly instead of quietly
 ## redefining what is correct.
 
@@ -52,7 +53,7 @@ gr_num <- function(case, key) as.numeric(gr_meta(case, key))
 ##
 ## gddm() and PyDDM parameterize the same model differently, and three
 ## of the differences are sign or reciprocal traps. This table is the
-## contract; dev/gddm-pyddm-reference.py holds the same table on the
+## contract; the reference script holds the same table on the
 ## Python side and the fixture records the gddm() numbers, so the two
 ## halves cannot drift apart without the metadata check below failing.
 ##
@@ -146,9 +147,8 @@ GR_CASES <- names(gr_spec)
 GR_TMAX <- 3
 
 ## Tolerances. Every one is about twice a MEASURED discrepancy, each
-## measured with the rule the assertion below actually uses, and all of
-## them are listed in dev/gddm-reference-findings.md. At the shipped
-## grid the worst measured log-density difference is 1.62e-3
+## measured with the rule the assertion below actually uses. At the
+## shipped grid the worst measured log-density difference is 1.62e-3
 ## (bias_ndt) and the worst log-likelihood difference 2.9e-3 (leak).
 GR_TOL_DLOG <- 2.5e-3
 GR_TOL_LOGLIK <- 5e-3

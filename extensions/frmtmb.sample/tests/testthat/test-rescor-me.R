@@ -2,9 +2,8 @@
 # model both changes of frmtmb.sample 0.25.0 reach: brms's me() prior
 # classes (meanme, sdme, corme) and the joint predictive draw and
 # per-response density of set_rescor(TRUE) draws. Each half was tested
-# on a model without the other; this is the cross term
-# (dev/round-20261029.md, "The semantic overlaps"; probe
-# dev/rel078-overlap.R). Seen to fail on frmtmb.sample 0.24.0, which
+# on a model without the other; this is the cross term.
+# Seen to fail on frmtmb.sample 0.24.0, which
 # refuses the me() classes and returns the first response only, and on
 # each half's build without the other.
 
@@ -39,8 +38,8 @@ rm_quiet <- function(expr) suppressWarnings(suppressMessages(expr))
 test_that("the sampling-route table lists the me() and rescor rows as brms", {
   tab <- default_prior(rm_form(), data = rm_data(), route = "sample")
   key <- paste(tab$class, tab$coef, tab$group, tab$resp, sep = "|")
-  # brms 2.23.0's default_prior() on this formula (dev/rel078-overlap.R,
-  # dev/rel078-log/overlap-1.txt): the me() classes carry no resp, once
+  # brms 2.23.0's default_prior() on this formula:
+  # the me() classes carry no resp, once
   # for the model, and rescor is one row
   for (k in c("meanme|||", "meanme|mexo||", "meanme|mezo||", "sdme|||",
               "sdme|mexo||", "sdme|mezo||", "corme|||", "rescor|||")) {
@@ -124,7 +123,7 @@ test_that("log_lik(resp =) of the me() rescor model is each response's own", {
 # bayes_R2() and loo_R2() refuse a response named twice, as every other
 # method that takes `resp` does. Before, bayes_R2() answered two
 # identical rows and loo_R2() two rows with different values, from two
-# runs of its bootstrap (dev/reviews/2026-10-29-release.md, finding 3).
+# runs of its bootstrap.
 # They keep brms's spelling of a name, which a brms pin holds them to.
 test_that("bayes_R2() and loo_R2() refuse a response named twice", {
   ds <- rm_draws()

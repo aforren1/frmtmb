@@ -39,8 +39,7 @@ extension_usable <- function(pkg) {
 #' A handler that reads any error as "no covariance" or "no answer"
 #' turned that refusal into an NA standard error (`fixef()`) or a
 #' second, wrong message (`predict()`, `influence()`). Every handler
-#' whose expression can reach the refusal uses this one
-#' (`dev/smallfix-handlers.R` lists them).
+#' whose expression can reach the refusal uses this one.
 #'
 #' @noRd
 keep_missing <- function(value = NULL) {

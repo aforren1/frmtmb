@@ -1,5 +1,5 @@
 # cox() is brms's, in brms's core, and frmtmb.survival's here. Guardrail
-# 1 of dev/core-boundary.md: every brms spelling of it resolves when
+# 1 of the core-boundary rule: every brms spelling of it resolves when
 # that package is loaded and is refused by name, naming the package,
 # when it is not. frmtmb.survival's test-cox-home.R runs both arms in
 # child processes, so that neither depends on what this session loaded;

@@ -1,8 +1,8 @@
 # The analytic one- to three-compartment linear model.
 #
 # frm_ode() solves the system numerically, one adjoint solve per group
-# per segment, and Phase 0 measured that at 3948 s on a 100 subject
-# design (dev/scale-findings.md, the `ode` row). A LINEAR compartment
+# per segment, measured at 3948 s on a 100 subject
+# design. A LINEAR compartment
 # model does not need a solver: the state is a superposition of the
 # impulse responses of the doses that came before it, and each impulse
 # response is a sum of exponentials whose rate constants are the
@@ -14,8 +14,7 @@
 # flip-flop of an oral model, and it is the starting value of any fit
 # whose two log rates start at the same number. Every primitive below is
 # therefore written so that no difference of rate constants is ever
-# formed in a denominator, and so that no intermediate overflows. See
-# dev/lincmt-findings.md for the measurements that back that up.
+# formed in a denominator, and so that no intermediate overflows.
 #
 # The schedule grammar is frm_ode()'s, and it is not re-implemented: the
 # `events` table goes through ode_split_events(), so `ii`, `addl`, `ss`,
@@ -160,9 +159,8 @@ lincmt_disp <- function(ncmt, ke, k12, k21, k13, k31) {
   # 4/9 and 4/9 instead of 1/2 and 1/2 and the whole trajectory is
   # eight-ninths of its true height. A silent factor of 1.125 is worse
   # than a NaN, and reaching this needs five log rates below -745 at
-  # once. Measured by the review in dev/rev-lincmt-n1.R; this lane's
-  # own dev/lincmt/lincmt-n1.R shows the NaN and that ordinary rates
-  # are unaffected, but does NOT apply the offset.
+  # once. Measured; an earlier probe showed the NaN and that ordinary
+  # rates are unaffected, but did NOT apply the offset.
   pp <- a1 - a2 * a2 / 3
   qq <- -2 * a2^3 / 27 + a1 * a2 / 3 - a0
   rr <- sqrt(lincmt_relu(-pp / 3) + lincmt_tiny)
@@ -540,8 +538,7 @@ lincmt_check_events <- function(ev, label, n_dep, n_state) {
 #' the worst relative error through every coalescence down to exact
 #' equality is 7.2e-15, and over a seven-decade box of rate constants
 #' the worst error relative to the trajectory's maximum found by random
-#' search is 3.6e-10. The repository's `dev/lincmt-findings.md` has the
-#' tables.
+#' search is 3.6e-10.
 #'
 #' # Sampling
 #'

@@ -1,6 +1,5 @@
 # The defaults the sampler can apply, and the bounds brms declares with
-# them (review dev/reviews/2026-10-14-sampleprior.md, findings 1, 3, 4
-# and 7).
+# them.
 
 skip_on_cran()
 
@@ -29,7 +28,7 @@ test_that("a Student-t rescor model samples with brms's shared nu", {
   skip_sampler()
   d <- dpx_mv_data()
   fam <- frmtmb::brmsfamily("student")
-  # through the first lane build every one of these stopped: the shared
+  # through the first build every one of these stopped: the shared
   # nu's default has no resp, and resp_missing_refusal() refused it
   forms <- list(mvbind = bf(mvbind(y1, y2) ~ x) + set_rescor(TRUE),
                 mvbf = mvbf(bf(y1 ~ x), bf(y2 ~ x)) + set_rescor(TRUE))
@@ -141,7 +140,7 @@ test_that("a user prior keeps the bound brms declares for its slot", {
   # brms's declared bounds stay under a user prior: real<lower=1> nu,
   # real<lower=0> sigma under an identity link, real<upper=min_Y> ndt.
   # Through frmtmb.sample 0.22.0 a user prior of the same slot dropped
-  # them (dev/review-acprior-bounded.R)
+  # them
   set.seed(12)
   d <- data.frame(x = stats::rnorm(120))
   d$y <- 1 + d$x + stats::rt(120, df = 1.2)
@@ -180,7 +179,7 @@ test_that("a user prior keeps the bound brms declares for its slot", {
 
 test_that("a user prior on nu samples no draw below brms's bound", {
   skip_sampler()
-  # dev/review-acprior-nu.R: 3.55 percent of the draws were below 1
+  # 3.55 percent of the draws were below 1
   # before (4 chains of 2000, seed 3); 2 chains of 1000 here
   set.seed(12)
   d <- data.frame(x = stats::rnorm(120))

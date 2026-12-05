@@ -9,7 +9,7 @@
 # the survival's small-time route as 1 - F, floored at 1e-300. Where
 # |v| a is large the process has almost surely finished at a small
 # normalized time, F rounds to one, and 1 - F is the floor: log -690.8
-# for a true log survival of -74 (review of 2026-09-24, 500-bit
+# for a true log survival of -74 (against a 500-bit
 # reference, |v| a up to 120). A blend weight of 1e-3 on -690 is enough
 # to destroy the answer. Every route here now computes its own quantity
 # directly, never as a complement, and each sum is anchored at a term
@@ -52,12 +52,12 @@ ddm_rt_kl <- 30L
 #' a normalized decision time near zero, so the callers hold that time
 #' at `ddm_rt_u_floor` instead of clamping here: at that floor no
 #' argument exceeds about 2e6 in size, where the derivative is finite and
-#' right to 2e-5, on terms that are exp(-1e12) and contribute nothing
-#' (dev/phase3b-nan-hunt4.R and -hunt5.R). Clamping here was tried
+#' right to 2e-5, on terms that are exp(-1e12) and contribute nothing.
+#' Clamping here was tried
 #' and measured worse: any clamp spelled without a comparison rounds its
 #' argument to the ulp of the clamp's bound, and the image sums below
 #' subtract such values, which cost the survival a factor of 10 to 100
-#' in accuracy (dev/phase3b-log/cdf-validate3.txt records the run).
+#' in accuracy.
 #'
 #' @noRd
 ddm_lpnorm <- function(x) RTMB::pnorm(x, log.p = TRUE)
@@ -218,8 +218,8 @@ ddm_ltail_lower_large <- function(t, v, a, w, K = ddm_rt_kl) {
 #'
 #' The first version blended the first two on the lower edge's
 #' normalized time, and a weight of 1e-6 on a route that had cancelled
-#' to the 1e-300 floor put the log mass 25 units out on the review's
-#' Rmpfr intervals (review of 2026-09-24, interval.log). A choice on
+#' to the 1e-300 floor put the log mass 25 units out on a set of
+#' Rmpfr reference intervals. A choice on
 #' `dL / dE` cannot do that: each route is weighted only where it is the
 #' more accurate, and the logistic saturates a factor of about 40 from
 #' the crossing.
@@ -240,7 +240,7 @@ ddm_rt_linterval_b <- function(t1, t2, v, a, w, up, lF1 = NULL) {
   # T = P - F, through the large-time tail series wherever its 30 terms
   # have converged (u past 0.008), and through P - F only before that.
   # P - F loses digits as F nears P, and a share of it survived the
-  # first version's time blend: on the review's intervals at u = 0.17 and
+  # first version's time blend: on the reference intervals at u = 0.17 and
   # 0.3 it put the log mass 6e-3 and 7e-5 out. Before u = 0.008 the tail
   # is still taken where F is within 1 percent of P, since there P - F
   # has cancelled worse than the unconverged tail errs.
@@ -343,8 +343,7 @@ ddm_rt_lcdf_b <- function(t, v, a, w, up) {
 
 # Centers and scale of the blend weights in log(u), one per output,
 # because the routes cancel in different places for each. Measured
-# against the 700-bit reference of dev/phase3b-cdf-reference-v3.R;
-# dev/phase3b-log/cdf-validate3.txt has the sweep.
+# against a 700-bit reference.
 ddm_rtcdf_u0F <- 0.1
 ddm_rtcdf_u0S <- 0.05
 ddm_rtcdf_u0B <- 0.2
@@ -356,7 +355,7 @@ ddm_rtcdf_us <- 0.12
 #' derivative at zero is 1e10. The value is right, but the Laplace
 #' approximation differentiates twice, and at a drift of exactly zero,
 #' which is every fit's starting value, the inner Hessian came out at
-#' -1e15 and the inner Newton step failed (dev/phase3b-hess-check.R).
+#' -1e15 and the inner Newton step failed.
 #' So below |x| = 0.035 this takes the Taylor series,
 #' x^2/6 - x^4/180 + x^6/2835 - x^8/37800, exact there to 1e-17, and
 #' above 0.07 the exact form, through a logistic in x^2 that saturates
@@ -384,8 +383,8 @@ ddm_llower_prob_s <- function(v, a, w) {
 #' RTMB's second derivative of `tanh(x)` is NaN once `|x|` passes about
 #' 700, where `cosh(x)` overflows, and the blends here reach arguments
 #' of 1e8. The Laplace approximation differentiates twice, so the inner
-#' Hessian was NaN wherever a blend saturated that far
-#' (dev/phase3b-hess-hunt.R). `tanh(40)` is 1 to every bit a double
+#' Hessian was NaN wherever a blend saturated that far.
+#' `tanh(40)` is 1 to every bit a double
 #' holds, so the clamp changes no value; the clamp is spelled with
 #' `abs()`, whose derivatives are 1 or 0.
 #'

@@ -2,8 +2,7 @@
 # 2.23.0 codes it (get_mo_values()). Up to frmtmb 0.75.0 the integers
 # 1..4 had a simplex of 4 weights, one for the category 0 that no row is
 # in, and frm_sample() sampled that model: Intercept 0.912 (sd 1.330)
-# against brms's 2.098 (0.117), with only ESS warnings
-# (dev/mocode-findings.md, seed 11).
+# against brms's 2.098 (0.117), with only ESS warnings (seed 11).
 
 mo_code_data <- function() {
   set.seed(5)
@@ -102,7 +101,7 @@ test_that("frm_sample() of a 1..4 mo() agrees with brms", {
 # (Jmo = 1), which Stan fixes at 1, and reports simo_<term>1[1] as a
 # constant 1. One value is Jmo = 0, which brms's Stan program rejects
 # ("Jmo[1] is 0, but must be greater than or equal to 1"). Through
-# 0.76.0 frmtmb refused both. Measured: dev/mointerop-sample.R.
+# 0.76.0 frmtmb refused both.
 mo_two_data <- function() {
   set.seed(5)
   n <- 200

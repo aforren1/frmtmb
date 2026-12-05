@@ -5,7 +5,7 @@
 # it. conditional_effects() read dec() without this package's coercion,
 # so a factor's levels reached the simulator swapped, and it held a
 # numeric dec() at its mean, which every consumer read as the lower
-# boundary (dev/ndaterm-findings.md in the frmtmb repository).
+# boundary.
 #
 # bias = 0.3, so the two boundaries have different response-time
 # distributions and a swapped or ignored boundary shows. Every tolerance
@@ -90,7 +90,7 @@ test_that("conditional_effects() codes a dec() factor as the fit did", {
     # the estimate is the median of 1001 draws, so the share of the
     # reference below it is 1/2 within the two samples' binomial error;
     # 0.71.0 drew each level at the other boundary (shares off 1/2 by
-    # 0.30 and 0.38, dev/ndaterm-out/t-eam-dec-r9.txt)
+    # 0.30 and 0.38)
     tol <- 6 * sqrt(0.25 / 1001 + 0.25 / length(ref))
     expect_lt(abs(share_below(ce$estimate__[i], ref) - 0.5), tol)
   }

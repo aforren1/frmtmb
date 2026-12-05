@@ -4,8 +4,7 @@
 # cell for the category 0 that no row is in. Its maximum-likelihood
 # coefficients were not identified (NaN standard errors on 3 of 4
 # predictions) and frm_sample() sampled another model than brms. A
-# negative integer was refused. Measured on 0.75.0 with seed 5:
-# dev/mocode-repro.R, dev/mocode-findings.md.
+# negative integer was refused. Measured on 0.75.0 with seed 5.
 
 mo_code_data <- function() {
   set.seed(5)
@@ -402,7 +401,7 @@ test_that("conditional_effects() holds and moderates mo() as brms does", {
   d <- mo_code_data()
   fit <- frm(y ~ mo(k) + z, data = d)
   # brms 2.23.0 on these data holds k at round(median(k)) = 3 and
-  # moderates with round(median +- mad) = 2, 3, 4 (dev/mocode-brms-fix1.R)
+  # moderates with round(median +- mad) = 2, 3, 4
   ce <- conditional_effects(fit, effects = "z")[[1L]]
   expect_identical(unique(ce$k), round(stats::median(d$k)))
   p <- fitted(fit, newdata = data.frame(k = unique(ce$k), z = ce$z[1L]))
@@ -512,7 +511,7 @@ test_that("marginaleffects' standard errors carry the mo() simplex", {
 
 test_that("a gap fit that lost another direction warns in get_vcov()", {
   skip_if_not_installed("marginaleffects")
-  # (mo(x) | g) with x in 1, 2, 5 (seed 23 of the review). Stopped short
+  # (mo(x) | g) with x in 1, 2, 5 (seed 23). Stopped short
   # by an iteration cap, the covariance on the determined directions is
   # NaN itself. The first build of this change returned NaN in every
   # entry with no warning; 0.76.0 kept the coefficient block and warned,
@@ -540,7 +539,7 @@ test_that("a gap fit that lost another direction warns in get_vcov()", {
   # the correlation held at its edge, as the standard-error check holds
   # it, the stop is the maximum (a gain of 5.7e-11), the correlation is
   # a boundary, and the directions the data determine keep their
-  # covariance (dev/code8-findings.md, Part B)
+  # covariance
   fit <- allow_boundary(allow_warnings(
     frm(y ~ mo(x) + z + (mo(x) | g), data = d),
     c("Optimizer did not report convergence",

@@ -3,7 +3,7 @@
 # Through 0.78.0 an ordinal family's rule that thresholds replace the
 # intercept also took the intercept of `b1 ~ 1`, so frm() fitted the
 # thresholds alone without a word: the maximum equalled the intercept-only
-# fit's (dev/equiv-repro-thresnl.R, seed 49). A body honored has the linear
+# fit's. A body honored has the linear
 # fit's maximum, up to a small share of what the predictor gains over the
 # intercept-only model. The file holds that for each family the table says
 # works, and each row of frm_compat("nl") it covers.
@@ -491,7 +491,7 @@ test_that("fcor and acformula() take a body too", {
              data = d, data2 = list(M = M), start = st)
   expect_lt(abs(as.numeric(logLik(fit)) - as.numeric(logLik(lin))) /
               abs(as.numeric(logLik(lin))), 1e-6)
-  # the row the equivalence survey's pair p158 read refused through 0.78.0
+  # the row read refused through 0.78.0
   expect_identical(frm_compat("fcor()", "nl")$status, "conditional")
   f2 <- bf(y ~ b0 + b1 * x, b0 + b1 ~ 1, nl = TRUE) +
     acformula(~ ar(time = t, gr = g, cov = TRUE))
@@ -526,8 +526,8 @@ test_that("a mixture's location takes no term, with or without a body", {
 })
 
 # ---------------------------------------------------------------------
-# A body constant across the rows at a stationary point: the review of
-# 2026-11-02, blocker 1. b1 * exp(b2 * x) at b1 = b2 = 0 under cumulative():
+# A body constant across the rows at a stationary point.
+# b1 * exp(b2 * x) at b1 = b2 = 0 under cumulative():
 # every gradient of a body coefficient is exactly 0, because the thresholds
 # start at their exact maximum, and frm() returned -413.5626 with code 0,
 # the logLik of y ~ 1, where brms and a `start` reach -371.7584. Seen on
@@ -678,7 +678,7 @@ test_that("a point no restart leaves is a warning that names the body", {
 })
 
 # ---------------------------------------------------------------------
-# Fix round 2 of the review of 2026-11-02: every body is moved, nothing stops,
+# Every body is moved, nothing stops,
 # and what the fit says is true.
 # ---------------------------------------------------------------------
 
@@ -770,12 +770,11 @@ test_that("two ordinal bodies leave the point without luck from a joint start", 
 test_that("a body a restart did not move leaves the ridge it ran to", {
   # the saddle on disc was left, and mu, never moved, ran from its zeros to the
   # linear limit of exp(): -377.03 at code 1 against -371.54 from a start
-  # (dev/fitedge-findings.md, item 2)
   set.seed(11001)
   n <- 300
   d <- data.frame(x = round(rnorm(n), 3), z = round(rnorm(n), 3))
-  # the review's script drew 15 group effects it did not use; kept, so these
-  # are its data
+  # the original script drew 15 group effects it did not use; kept, so
+  # these are its data
   invisible(rnorm(15L))
   lat <- 1.5 * exp(0.6 * d$x) + 0.7 * d$z
   d$yo <- ordered(cut(lat + rlogis(n), c(-Inf, 0.5, 1.5, 3, Inf),
@@ -804,8 +803,8 @@ test_that("a body a restart did not move leaves the ridge it ran to", {
 
 test_that("the ridge pass reads the stop warnings by class", {
   # check_convergence()'s three stop warnings, the non-finite gradient among
-  # them, which the text match missed (dev/reviews/2026-11-06-fitedge.md,
-  # short check, m3); a reworded message must not turn the pass off
+  # them, which the text match missed; a reworded message must not turn
+  # the pass off
   w <- function(cl, msg = "reworded") {
     structure(class = c(cl, "frmtmb_warning", "warning", "condition"),
               list(message = msg, call = NULL))
@@ -962,7 +961,6 @@ test_that("the return code alone does not start a restart", {
 test_that("a restart past an agreement finds the flip of the sign", {
   # acat, seed 4, slope -0.6: a stop at the first agreement read -376.2397 at b1
   # -15200, the ridge, at code 0, and the patterns past it read -370.2536
-  # (dev/reviews/2026-11-02-nlfix.md, release fix 2; dev/review-nlfix-d7.R)
   set.seed(401)
   n <- 300
   d <- data.frame(x = round(stats::rnorm(n), 3), z = round(stats::rnorm(n), 3))
@@ -1081,7 +1079,7 @@ test_that("a disc body does not break the ordinal fit-end check", {
 })
 
 # ---------------------------------------------------------------------
-# The guard's false refusals: the review of 2026-11-02, major 1. Each of
+# The guard's false refusals. Each of
 # these bodies stopped with "does not reach the likelihood" on the first
 # an earlier build.
 # ---------------------------------------------------------------------

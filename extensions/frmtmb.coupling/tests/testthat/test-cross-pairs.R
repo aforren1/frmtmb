@@ -1,4 +1,4 @@
-## Item 3.2 of dev/extension-gaps-plan.md: frm_cross_pairs() stacks the
+## frm_cross_pairs() stacks the
 ## channel pairs of one recording with a `pair` factor, so that one
 ## model with `(1 | pair)` can hold them all.
 ##
@@ -30,8 +30,8 @@ xp_dist <- function(a, ref) {
 }
 
 ## the stacked fits stop at nlminb's relative tolerance with a gradient
-## near core's 1e-3 warning line (measured 3.1e-03 and 2.1e-03 in
-## dev/phase3a-log/phase3a-pairs-fit.txt), so that warning is let
+## near core's 1e-3 warning line (measured 3.1e-03 and 2.1e-03), so
+## that warning is let
 ## through and any OTHER warning still fails the test
 xp_fit <- function(...) {
   w <- character(0)

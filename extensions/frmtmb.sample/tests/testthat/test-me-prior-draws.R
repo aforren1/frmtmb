@@ -1,7 +1,6 @@
 # frm_sample() on me() terms: brms 2.23.0's default priors on meanme,
 # sdme and corme, prior draws of the three classes under brms's names,
-# and "only" (dev/meme-findings.md; brms's rows and names in
-# dev/meme-out/brms.txt, brms-order.txt and brms-names.txt). Through
+# and "only". Through
 # frmtmb.sample 0.24.0 the sampler was flat on log(sdme) and on the
 # chart of the correlation, where brms is flat on sdme and lkj(1) on the
 # correlation matrix; the classes had no slot, so no prior could be
@@ -39,7 +38,7 @@ test_that("the sampling route lists brms's default rows for me()", {
   me <- tab[tab$class %in% c("meanme", "sdme", "corme"), ]
   got <- stats::setNames(me$prior, paste(me$class, me$coef, me$group,
                                          sep = "|"))
-  # brms 2.23.0 (dev/meme-out/brms.txt, case G): lkj(1) on corme, every
+  # brms 2.23.0: lkj(1) on corme, every
   # other row flat, sdme bounded below by 0
   want <- c("corme||" = "lkj(1)", "meanme||" = "(flat)",
             "meanme|mex|" = "(flat)", "meanme|mexg|" = "(flat)",
@@ -124,8 +123,8 @@ test_that("the draws derive a grouped corme under brms's name", {
   d$zg <- stats::rnorm(nlevels(d$g))[d$g]
   fit <- frm(y ~ me(xg, sg, gr = g) + me(zg, sg, gr = g) + me(x, sx) +
                me(z, sz), data = d)
-  # brms 2.23.0 names them corme_g__mexg__mezg and corme__mex__mez
-  # (dev/meme-out/agree-brms.txt). Through frmtmb.sample 0.24.0 the
+  # brms 2.23.0 names them corme_g__mexg__mezg and corme__mex__mez.
+  # Through frmtmb.sample 0.24.0 the
   # grouped one was missing from the draws: the derived columns were
   # matched on "corme__" only
   nm <- frmtmb.sample:::draws_cov_cols(fit)$names
@@ -163,8 +162,8 @@ test_that("\"yes\" draws brms's me() priors under brms's names", {
                              sample_prior = "yes", chains = 2, iter = 1000,
                              seed = 7, refresh = 0))
   pd <- prior_draws(ds)
-  # brms 2.23.0's names and order on this model and prior
-  # (dev/meme-out/brms-names.txt): a coefficient's own prior splits its
+  # brms 2.23.0's names and order on this model and prior:
+  # a coefficient's own prior splits its
   # group's vector, and brms's renaming spells that meanme_1_meanme_mex
   expect_identical(names(pd), c("Intercept", "sigma", "meanme_1_meanme_mex",
                                 "meanme_1_meanme_mez", "sdme_1", "Lme_1",
@@ -194,11 +193,10 @@ test_that("a bound on one coefficient is refused with brms's words", {
   d$w <- stats::rnorm(nrow(d))
   fit <- frm(y ~ w + (1 + w | g) + me(x, sx) + me(z, sz), data = d,
              dry_run = "objective")
-  # brms 2.23.0 stops each of these in brm() with the same sentence
-  # (dev/meme-out/fix-brms-grp.txt). Through frmtmb.sample 0.24.0 they
+  # brms 2.23.0 stops each of these in brm() with the same sentence.
+  # Through frmtmb.sample 0.24.0 they
   # sampled the bound and drew the prior without it: sdme_mex at
-  # ub = 0.5 had prior draws up to 10.7 (dev/reviews/2026-10-28-meme.md,
-  # finding 2)
+  # ub = 0.5 had prior draws up to 10.7
   msg <- "Prior argument 'coef' may not be specified when using boundaries"
   # first on a model 0.24.0 could already sample, b and sd
   f0 <- frm(y ~ w + (1 + w | g), data = d, dry_run = "objective")

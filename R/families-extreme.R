@@ -221,7 +221,7 @@ exp_neg_capped <- function(w) {
 #' tape or on doubles, keeps the fitted objective's arithmetic: importance
 #' sampling and nested quadrature set the offsets of their tapes from
 #' values on doubles and check the tape against them, and both need the
-#' finite barrier there (dev/reviews/2026-11-10-support.md, finding 1).
+#' finite barrier there.
 #'
 #' @noRd
 exact_support <- function() isTRUE(getOption("frmtmb.exact_support"))
@@ -252,7 +252,7 @@ log_surv_exp_neg <- function(w) {
 #' below half an ulp of 600), so it is read at 600 and continued with
 #' slope -1. At `w <= 600` both corrections are exactly 0, and on
 #' [590, 710] the tape value is the uncorrected one to the bit, where
-#' that is finite (dev/smallsilent-findings.md, item 6084).
+#' that is finite.
 #'
 #' @noRd
 log_surv_exp_neg_ad <- function(w) {
@@ -264,8 +264,8 @@ log_surv_exp_neg_ad <- function(w) {
 #' 0 where `x > 0` and `NaN` where `x <= 0`, on the RTMB tape as on
 #' doubles: a term that takes a parameter out of the likelihood where
 #' the density does not exist. Its derivatives are 0 where it is 0, with
-#' three exceptions at the ends of the doubles (the review's round 2,
-#' dev/famuni-rev2-out/guard.txt and hess.txt): the gradient is NaN for
+#' three exceptions at the ends of the doubles:
+#' the gradient is NaN for
 #' `0 < x < 2.3e-308`, where `x` is subnormal; the Hessian is NaN for
 #' `0 < x <= 1e-155`; and the value itself is NaN for `x >= 9e307`, where
 #' `u` overflows. The GEV and the Frechet cannot reach these: `1 + xi`
@@ -275,7 +275,7 @@ log_surv_exp_neg_ad <- function(w) {
 #' With `u = x + |x|` it is `u / u - 1`. It must not have a constant 0
 #' as an operand: RTMB folds `0 * x` and `0 / x` to the constant 0 when
 #' it records the tape, so `0 * log(x)` is NaN on doubles and 0 in every
-#' fit (dev/rtmb-pitfalls.md, item 22). It raises no warning on doubles,
+#' fit. It raises no warning on doubles,
 #' where `log(x) - log(x)` would.
 #'
 #' @noRd
@@ -373,7 +373,7 @@ fam_frechet <- function(link = "log", link_nu = "logm1") {
 #' which is infinite at `nu = 1`. Where the sample's best `nu` lies at or
 #' below 1, the likelihood rises toward that edge with `mu` and `nu`
 #' running together along a ridge, `log(mu) + log(nu - 1)` near constant:
-#' seed 9031 of dev/famuni-rev-frechet11.R ran to `nu = 1 + 4.9e-9`
+#' one measured seed ran to `nu = 1 + 4.9e-9`
 #' with the mean intercept at 17.38. Each coefficient alone costs
 #' likelihood there, so the boundary rule of the SE check, which moves
 #' one coefficient at a time, does not read it, and the fit only said
@@ -386,9 +386,8 @@ fam_frechet <- function(link = "log", link_nu = "logm1") {
 #' log-likelihood three e-folds of `nu - 1` closer to the edge, with the
 #' intercept of `log(mu)` moved to hold the scale, less its value at
 #' the stop. Where it is not below 0 the likelihood does not fall toward
-#' the edge and the edge stopped the fit, which warns. On the probes of
-#' dev/famend-probe-frechet.R the edge fits gain and every interior
-#' maximum loses (the numbers are in dev/famend-findings.md). A
+#' the edge and the edge stopped the fit, which warns. On the probes the
+#' edge fits gain and every interior maximum loses. A
 #' predicted `nu`, a `mu` without a log link or an intercept, has no
 #' ridge to read and gets a message that names the distance only.
 #'
@@ -442,7 +441,7 @@ frechet_fit_check <- function(fit, resp) {
 #' TMB keeps the best point `fn()` has seen (`last.par.best`,
 #' `value.best`), and on an edge fit the probe toward the edge IS better,
 #' so without a restore the probe became the point `sdreport()`, the
-#' profile and the SE check read (dev/reviews/2026-11-13-famend.md, F2).
+#' profile and the SE check read.
 #' The object's state is saved before the two evaluations and put back
 #' after them (`obj_state_save()`), as the differenced Hessian of
 #' `fit_assembled()` does.
@@ -532,8 +531,8 @@ log1p_ratio <- function(z) {
 #' `exp(-h)`, up to `exp(700)`, times that slope before the clamp's zero
 #' derivative met it: the product overflowed, and `Inf * 0` made the
 #' gradient `NaN` for every outside row 19.47 to 20.26 scale units below
-#' the location, at `xi` from 0.06 to 10 (dev/famend-repro.R, case
-#' gevgrad; dev/reviews/famend-review-gev.R). Through `ad_min()` the
+#' the location, at `xi` from 0.06 to 10.
+#' Through `ad_min()` the
 #' zero comes first. The constant is 64 ulps below the clamp's ratio,
 #' and the next `zc` above the clamp gives a ratio 0.1 lower, so only a
 #' row at the clamp reads it. Every outside row is put on the clamp to
@@ -541,8 +540,7 @@ log1p_ratio <- function(z) {
 #' has the same `zc`, `l` and `h` to the bit.
 #' Holding `exp(-h)` at `exp(500)` instead removed the band too, but it
 #' widened the region where the term has no derivative, and a nested
-#' quadrature fit of a GEV under OpenBLAS then read logLik `Inf`
-#' (dev/reviews/2026-11-13-famend.md, F1).
+#' quadrature fit of a GEV under OpenBLAS then read logLik `Inf`.
 #'
 #' @noRd
 gev_parts <- function(q, dpars) {
@@ -551,21 +549,20 @@ gev_parts <- function(q, dpars) {
   # how far outside, taken on its own: written as zc - z it is 0 to the
   # bit, but the density scales it by 1e8, and the tape then sums -1e8
   # and +1e8 into the gradient of z beside its O(1) terms, which cost
-  # those terms eight digits (dev/famuni-gradprobe3.R)
+  # those terms eight digits
   out <- ad_pos(-1 + 1e-15 - z)
   # z + out rounds to -1 itself once |z| is large (at z = -27 the 1e-15
   # is below the spacing of 26), and log1p(-1) is -Inf: the second clamp
-  # starts at -1 and is exact there (dev/famuni-cdfprobe.R)
+  # starts at -1 and is exact there
   r <- ad_max(z + out, -1 + 1e-15)
   # r can still sit above the clamp by the rounding of out: 7 ulps where out
   # is in [8, 16), where the ratio's hold below does not reach and its
-  # slope of 5.6e14 overflows the gradient
-  # (dev/reviews/2026-11-13-famend-short.md). That excess is exact and
+  # slope of 5.6e14 overflows the gradient.
+  # That excess is exact and
   # below out, so subtracting it puts every outside row on the clamp to
   # the bit (to |z| = 1e40). Inside, out is 0 and the two ad_pos()
   # cancel exactly, in value and in the adjoint, where an ad_min() would
   # halve a subnormal adjoint and lose its last bit
-  # (dev/famend-fix2-replay.R)
   ex <- r - (-1 + 1e-15)
   zc <- r - (ad_pos(ex) - ad_pos(ex - out))
   list(l = log1p(zc), h = x * ad_min(log1p_ratio(zc), gev_ratio_top),
@@ -628,7 +625,7 @@ gev_zeta <- c(1.6449340668482264, 1.2020569031595942, 1.0823232337111381,
 #' `gamma()` is exact to a few eps relative to 1 near 1, so
 #' `gamma(1 - xi) - 1` keeps only `eps / xi` of its digits and the
 #' variance's `gamma(1 - 2 xi) - gamma(1 - xi)^2` only `eps / xi^2`: 8.8e-5
-#' relative at `xi = 1e-6` (dev/famuni-gevmean-mp.R). The series to
+#' relative at `xi = 1e-6`. The series to
 #' `k = 22` is exact to 1e-19 in this range.
 #'
 #' @noRd
@@ -727,13 +724,13 @@ rgev <- function(n, mu, sigma, xi) {
 #' `NaN` it gives there. A fit that stops on the edge is the supremum of
 #' a likelihood that rises toward it, not an interior maximum, and the
 #' optimizer's own warning there, "false convergence (8)", does not say
-#' which parameter or why. Measured on the review's cases
-#' (dev/reviews/2026-10-13-famuni.md, fix 3 and fix 4): seeds 621 and 622
+#' which parameter or why. Measured on constructed cases:
+#' seeds 621 and 622
 #' under the identity link end at xi = -1.0000, and seed 1402 under
 #' `log1p` at -0.9999998.
 #'
-#' A fitted `xi` within 1e-3 of -1 is not by itself an edge: the review's
-#' 720 correct-model fits held one true maximum at -0.999092 (identity
+#' A fitted `xi` within 1e-3 of -1 is not by itself an edge: 720
+#' correct-model fits held one true maximum at -0.999092 (identity
 #' link, n = 1000, seed 39), and the first version of this check called
 #' it a supremum. So a scalar `xi` is judged by `d logLik / d xi` at the
 #' stop, from the objective's gradient carried to the `xi` scale. Where
@@ -743,7 +740,7 @@ rgev <- function(n, mu, sigma, xi) {
 #' would push the largest row out of the support, which the identity
 #' link reaches (3 of the 720 fits, at xi + 1 below 1e-15, d logLik /
 #' d xi 154 to 238). Near 0 the fit is at a maximum inside the band and
-#' gets a message instead. On the 720 fits (dev/famuni-r2-xiedge.R) the
+#' gets a message instead. On the 720 fits the
 #' edge fits have `|d logLik / d xi|` of 0.88 or more and the one
 #' interior maximum 3.3e-4; 0.1 separates them with room on both sides.
 #' A predicted `xi` has no one direction to read, and gets a warning
@@ -885,7 +882,7 @@ fam_gev_impl <- function(link, link_sigma, link_xi, chart) {
   # nothing does, and below -1 the likelihood is unbounded, so the soft
   # support, which caps an edge row at t = 1e-15, would give a finite
   # and wrong value there: seeds 621 and 622 ran to xi = -1.007 with a
-  # row outside the support (dev/reviews/2026-10-13-famuni.md, fix 3)
+  # row outside the support
   xi_guard <- if (identical(lk_xi$name, "log1p")) {
     function(dpars) 0
   } else {
@@ -1012,10 +1009,10 @@ ad_tree_extreme <- function(v, f) {
 #' With one change: `lb` is held at -1 or above. brms's interval reaches
 #' below -1, where the likelihood is unbounded; frmtmb's `xi` is above -1
 #' on every route, and the fit's `log1p` link, which the draws are carried
-#' back to, cannot represent a value below it. On the review's data at
+#' back to, cannot represent a value below it. On data at
 #' xi = -0.85 (seed 1402, n = 40) brms's 95 percent interval reaches
 #' -1.238; a first version without the hold gave a NaN `xi` for every draw
-#' below -1 (dev/famuni-out/tmpxi-sample.txt). `ub` is held at `lb` or
+#' below -1. `ub` is held at `lb` or
 #' above for the case where every row lies above `mu`, where the two
 #' values are both below 0.
 #'
@@ -1035,9 +1032,8 @@ gev_scale_xi <- function(tmp, y, mu, sigma) {
 #' samples it, as `tmp_xi` on the whole line, mapped into the support the
 #' current `mu` and `sigma` leave by brms's `scale_xi()`. Sampled on its
 #' `log1p` scale, the support's edge is a wall in the sampled space: on
-#' the review's data (n = 40, `y ~ 1`, 4 chains x 2000) 3388 of 4000
-#' transitions diverged at xi = -0.85, and none did through `tmp_xi`
-#' (dev/famuni-out/tmpxi.txt).
+#' data of n = 40 (`y ~ 1`, 4 chains x 2000) 3388 of 4000
+#' transitions diverged at xi = -0.85, and none did through `tmp_xi`.
 #'
 #' `gev_xi_chart_terms()` lists each such `xi`: its response, linear
 #' predictor key, parameter component and index, the fit's link, and
@@ -1072,7 +1068,7 @@ gev_xi_chart_terms <- function(fit) {
     # a mixture's GEV components carry xi1, xi2, ...; the chart covers a
     # plain GEV response only, and a mixture is listed so that the
     # sampler says so (a two-GEV mixture at xi -0.3 had 84 of 4000
-    # transitions divergent, dev/famuni-rev2-out/mixsample.txt)
+    # transitions divergent)
     mix <- !identical(fname, "gen_extreme_value")
     if (mix && !(startsWith(fname, "mixture(") &&
                    grepl("gen_extreme_value", fname, fixed = TRUE))) next

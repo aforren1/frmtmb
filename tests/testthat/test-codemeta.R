@@ -4,7 +4,7 @@
 # lagged behind the package at release after release: 0.50.0 while the
 # package was at 0.64.0 (without `ordinal`, a Suggests by then), and
 # 0.79.1 while the package was at 0.82.0. The release flow regenerates
-# it with codemetar::write_codemeta() (dev/release/checklist.md), and
+# it with codemetar::write_codemeta(), and
 # this file is what makes a forgotten step fail instead of ship.
 #
 # The test reads the SOURCE tree, so it runs where the release runs its

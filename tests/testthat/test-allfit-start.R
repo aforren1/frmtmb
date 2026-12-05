@@ -1,6 +1,5 @@
 # frm_allfit() starts every optimizer where lme4's allFit() does, and
-# its table says when a success code sits at a worse optimum. Lane
-# nanse (defect 9 of lane vigport), dev/nanse-findings.md.
+# its table says when a success code sits at a worse optimum.
 
 allfit_nl_fit <- function() {
   set.seed(3)

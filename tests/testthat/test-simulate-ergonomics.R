@@ -247,7 +247,7 @@ test_that("CE prediction intervals respect trials() and trunc()", {
   expect_true(all(cet$x$lower__ >= 0.5))
 
   # a variable bound left out of `conditions` is held at its mean, as
-  # brms holds it (dev/fixes-ce-brms.R); pinned, it is the pinned value
+  # brms holds it; pinned, it is the pinned value
   dt$lo <- 0.5
   ft2 <- frm(bf(y | trunc(lb = lo) ~ x) + gaussian(), data = dt)
   ce1 <- conditional_effects(ft2, effects = "x", method = "predict",

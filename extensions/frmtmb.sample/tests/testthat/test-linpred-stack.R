@@ -1,8 +1,8 @@
 # posterior_linpred() with no dpar on a family with several location
 # predictors stacks them, as brms 2.23.0 does: S x N x (K - 1) for a
 # categorical or multinomial fit with a reference category, every
-# margin unnamed (dev/catmulti-out/brms-fits.txt, from
-# dev/catmulti-brms-fits.R). 0.19.0 returned the first predictor's
+# margin unnamed.
+# 0.19.0 returned the first predictor's
 # S x N matrix.
 
 lps_cat_data <- function(seed, n = 200) {
@@ -74,7 +74,7 @@ test_that("multinomial draws stack, and one predictor stays a matrix", {
 
 test_that("transform = TRUE is refused on a two-category categorical too", {
   # one location dpar, mub, and no mu: the first build returned the
-  # identity-link predictor as if transformed (review finding 3); brms
+  # identity-link predictor as if transformed; brms
   # 2.23.0 refuses it, "Valid distributional parameters are: 'mub'"
   skip_sampler()
   dd <- lps_cat_data(3)

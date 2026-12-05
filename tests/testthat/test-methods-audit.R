@@ -32,7 +32,7 @@ test_that("vcov(full = TRUE) is labeled like confint rows", {
   fit <- meth_env$fit
   V <- vcov(fit, full = TRUE)
   expect_identical(rownames(V), rownames(confint(fit)))
-  # vcov() takes brms's names since item 2.6f and full = TRUE keeps the
+  # vcov() takes brms's names since 0.61.0 and full = TRUE keeps the
   # internal ones, so the two are lined up through the name table
   # rather than by a shared spelling. The sub-block is still the same
   # numbers: what moved is the label and the intercept-only dispersion

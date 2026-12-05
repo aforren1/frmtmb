@@ -1,11 +1,9 @@
-# fitted() on an ordinal fit whose disc predictor has no fixed column
-# (lane surface, 2026-10-06; found by the gpby review).
+# fitted() on an ordinal fit whose disc predictor has no fixed column.
 #
-# Seen to fail on 0.68.1 (rellib-r6): fitted() stopped with "requires
+# Seen to fail on 0.68.1: fitted() stopped with "requires
 # numeric/complex matrix/vector arguments" in lp_eta_design(), in
 # sample and on newdata, because the estimates carry no betad when no
-# disc column is estimated (dev/surface-repros.R item 8,
-# dev/gpby-p1-disc2.R).
+# disc column is estimated.
 
 disc_data <- function() {
   set.seed(11)

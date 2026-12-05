@@ -103,7 +103,7 @@ test_that("the difference variance is core's vcov(), where core has one", {
   nB <- data.frame(x = c(-1, 0, 1),
                    fac = factor("B", levels = levels(d$fac)))
   cv <- frm_curve(fit, newdata = nA, contrast = nB, simultaneous = FALSE)
-  # vcov_estimated(): vcov() takes brms's names since item 2.6f, and
+  # vcov_estimated(): vcov() takes brms's names since 0.61.0, and
   # the design columns below are the model matrix's own
   V <- frmtmb::vcov_estimated(fit)
   keep <- c("(Intercept)", "facB", "x", "facB:x")
@@ -114,8 +114,8 @@ test_that("the difference variance is core's vcov(), where core has one", {
   # covariance has to give the same doubles
   expect_identical(cv$.se, se)
   expect_true(all(se > 0))
-  # fixef_by_dpar(), not coef(): coef() takes brms's names since punch
-  # round 1 and `keep` is the model matrix's own column names
+  # fixef_by_dpar(), not coef(): coef() takes brms's names, and `keep` is the
+  # model matrix's own column names
   expect_equal(cv$.estimate,
                as.numeric(D %*% frmtmb::fixef_by_dpar(fit)$mu[keep]),
                tolerance = 1e-12)
@@ -128,7 +128,7 @@ test_that("a grid differenced with itself is exactly zero", {
   z <- frm_curve(fit, newdata = g$A, contrast = g$A, simultaneous = FALSE)
   # exactly, because A1 - A2 is the zero matrix and not a small one: a
   # row both grids share is evaluated once. Evaluated twice, row 25
-  # came out -2.2e-16 with OpenBLAS at four threads (dev/cifix-findings.md)
+  # came out -2.2e-16 with OpenBLAS at four threads
   expect_identical(z$.estimate, rep(0, nrow(z)))
   expect_identical(z$.se, rep(0, nrow(z)))
   # and this is what a reader who differenced two calls to frm_curve()
@@ -352,13 +352,13 @@ test_that("a gp() difference at ONE position cancels the kriging residual", {
   # are bit-identical, A1 - A2 is exactly zero there, and nothing that
   # varies with x can reach the covariance. Before core did that, this
   # held only on a BLAS that rounds a row the same wherever it sits:
-  # the Ubuntu check of 0.68.0 (OpenBLAS) failed it by 9 ulps on row 1
-  # (dev/cifix-findings.md). The ESTIMATE is flat only to a few ulps,
+  # the Ubuntu check of 0.68.0 (OpenBLAS) failed it by 9 ulps on row 1.
+  # The ESTIMATE is flat only to a few ulps,
   # because eta1 - eta2 subtracts two numbers that each carry the gp
   # contribution and the cancellation is not exact, so its rounding
   # scales with those numbers and not with the difference. Measured
   # spread against a largest |eta| of 1.5: 2.2e-16 on Windows, 3.3e-16
-  # with OpenBLAS (dev/cifix-probe354.R), 0.67 and 1.0 of the bound's
+  # with OpenBLAS, 0.67 and 1.0 of the bound's
   # unit eps * max|eta|.
   expect_identical(dif$.se, rep(dif$.se[1L], nrow(dif)))
   eta <- frmtmb::frm_linpred(o$fit, newdata = rbind(o$A, o$B))
@@ -524,7 +524,7 @@ test_that("smoothing sds at zero leave the check and core agreeing", {
   # definite, a grid row's coefficient variance q came out below minus
   # its kriging variance e, and this package's sqrt(max(q + e, 0)) was
   # 0 where core's sqrt(max(q, 0) + e) was not. These two fits refuse
-  # that way on Windows with frmtmb 0.68.0 (dev/cifix-scan2.R: 3 of 120
+  # that way on Windows with frmtmb 0.68.0 (3 of 120
   # fits there, 4 of 120 with OpenBLAS), the first on `newdata` and the
   # second on `contrast`. Core now propagates only the outer parameters
   # that keep a standard error, and both routes clamp in one order.

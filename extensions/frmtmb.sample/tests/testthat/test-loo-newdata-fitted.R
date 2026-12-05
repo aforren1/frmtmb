@@ -119,7 +119,7 @@ test_that("a transformed term is compared by the variables it reads", {
   expect_false(is_fitted(ds, NULL))
   expect_false(is_fitted(ds, as.list(dd)))
   # the frame with a variable it does not hold beside it: that variable
-  # is compared too. Through the first review the frame's own columns
+  # is compared too. Through the first build the frame's own columns
   # were all that was compared, and a different x was taken for the
   # fitted rows
   with_x <- fit$data
@@ -132,8 +132,8 @@ test_that("a transformed term is compared by the variables it reads", {
 test_that("a variable read outside the frame is compared on every path", {
   # cens(cc, y2): the frame holds y, x and cc, and y2 is stored beside it
   # (frame$raw_vars). A different upper bound of an interval row is
-  # another likelihood (review 2026-11-10, item 1: logLik -59.313127
-  # against -58.130862), so it is not the fitted rows
+  # another likelihood (logLik -59.313127 against -58.130862), so it is
+  # not the fitted rows
   set.seed(2)
   dd <- data.frame(x = stats::rnorm(40), cc = rep(c(0, 0, 0, 2), 10))
   dd$y <- 1 + 0.5 * dd$x + stats::rnorm(40)
@@ -186,10 +186,10 @@ test_that("a column of another type is not the fitted column", {
 
 # A GEV row outside a draw's support: log_lik() of draws reads the exact
 # density through row_lpdf(exact = TRUE), -Inf, where the fitted
-# objective keeps a finite barrier (-2.1e82 and below at these cells,
-# dev/rel081-log/loo-exact-r20.txt). The cells come from draws moved by
+# objective keeps a finite barrier (-2.1e82 and below at these cells).
+# The cells come from draws moved by
 # hand: sampled draws put no row there (0 of 44,000 in 22 fits that read
-# the barrier, dev/reviews/2026-11-10-release.md, finding 2). The fitted
+# the barrier). The fitted
 # rows as newdata reach the same reader. loo(), waic() and psis() stop
 # with one classed error; through 0.80.0 loo() and psis() stopped in the
 # loo package and waic() gave an elpd of NaN.

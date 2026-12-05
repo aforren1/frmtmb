@@ -317,7 +317,7 @@ ln_stan_code_rlddm <- function() {
 
 # --------------------------------------------------- correlated blocks
 #
-# Item 2.2 of dev/extension-gaps-plan.md asks whether a correlated block
+# The question is whether a correlated block
 # over EVERY parameter of a family recovers. Its check column is this
 # file's own programs with that block added, so that the claim rests on
 # an identity rather than on one estimator agreeing with itself.
@@ -397,7 +397,7 @@ ln_stan_code_delta_cor <- function() {
 # boundary separation and the non-decision time, `bias` held at a half.
 #
 # `ndt_ub` is a VECTOR here and a scalar in ln_stan_code_rlddm(), and
-# that is item 1.0b's whole subject: under `ndt_group(id)` each
+# that is the whole point: under `ndt_group(id)` each
 # learner's non-decision time is a fraction of its OWN fastest response.
 # Passing the global minimum instead would compare two different
 # parameterizations, and the residual would say so.

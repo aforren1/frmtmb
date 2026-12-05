@@ -1,4 +1,4 @@
-## Item 1.0b of dev/extension-gaps-plan.md: the non-decision time's
+## The non-decision time's
 ## bound in rlddm().
 ##
 ## Through 0.3.0 the bound was ONE number, the fastest response in the
@@ -6,14 +6,14 @@
 ## learners that number is the fastest response of all of them, so a
 ## subject deviation on `ndt` is a deviation on a fraction of somebody
 ## else's floor and a learner whose true non-decision time is above the
-## global minimum cannot be expressed at all. The scale tier measured
+## global minimum cannot be expressed at all. The realistic-scale fit
+## measured
 ## the consequence: a maximum gradient of 6.36e+09, a Hessian that was
 ## not positive definite and four NaN standard errors.
 ##
 ## What changed: the bound comes from frmtmb.eam::ndt_bound() and
 ## ndt_group() makes it per group. A model without ndt_group() is the
-## model 0.3.0 fitted, which dev/rlddm-findings.md records as identical
-## in every digit across the two builds.
+## model 0.3.0 fitted, identical in every digit across the two builds.
 
 # 6 learners in two groups, whose true non-decision times are far
 # enough apart that the SLOW group's truth sits ABOVE the fast group's
@@ -202,7 +202,7 @@ test_that("the group's identity is its label, not its level index", {
   base <- as.numeric(suppressWarnings(
     frmtmb.eam::ndt_time(fit, newdata = one)))
   # droplevels() and relevel() both permute the level INDEX, which is
-  # what frmtmb.eam's review found pairing every row with another
+  # what once paired every row of frmtmb.eam with another
   # group's bound. The code is the LABEL's, so neither moves anything.
   slow <- droplevels(one[one$grp == "slow", , drop = FALSE])
   expect_equal(as.numeric(suppressWarnings(
@@ -351,7 +351,7 @@ test_that("a settled bound is kept when the family is finalized again", {
 
 test_that("rlddm() is a density, so tight response times are no alarm", {
   # logLik +666.77 read "a probability mass is at most 1" when every learn
-  # family declared type = "discrete" (dev/review-nlfix-d11.R, seed 13003)
+  # family declared type = "discrete"
   expect_identical(rlddm(subject = id, trial = trial)[["type"]], "continuous")
   expect_identical(bandit2arm_delta(subject = id, trial = trial)[["type"]],
                    "discrete")

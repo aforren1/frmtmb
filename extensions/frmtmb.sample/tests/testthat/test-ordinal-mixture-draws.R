@@ -21,7 +21,7 @@ omd_data <- function(seed, n = 200) {
 omd_cs <- "Category specific effects for this family should be considered"
 
 # Stan's own sampler diagnostics: these short single chains raise them
-# (measured per fit in dev/ordmix-p1-m3.R), and the tests read names
+# (measured per fit), and the tests read names
 # and densities at the draws, not the posterior summaries. Any other
 # warning escapes and fails.
 omd_stan <- c("divergent transitions", "maximum treedepth",
@@ -179,7 +179,6 @@ test_that("a model with no location column keeps its other names", {
   # family, or y ~ cs(x)) dropped the label of every betad entry, so the
   # draws were named one column off: disc's coefficient was stored as
   # b_Intercept[1] and the last threshold as tau_raw[3]
-  # (dev/ordmix-emptybeta.R)
   skip_sampler()
   set.seed(20261005)
   d <- data.frame(z = rnorm(200))
@@ -227,7 +226,7 @@ test_that("incl_thres on an ordinal mixture is refused in brms's words", {
                  "'incl_thres' is not supported for mixture models.",
                  fixed = TRUE)
     # without incl_thres, one layer per component's latent predictor,
-    # as brms stacks a mixture's mu1, mu2 (dev/catmulti-out/brms-fits2.txt)
+    # as brms stacks a mixture's mu1, mu2
     pl <- posterior_linpred(cs$ds, ndraws = 2)
     expect_identical(dim(pl), c(2L, nrow(cs$d), 2L))
   }

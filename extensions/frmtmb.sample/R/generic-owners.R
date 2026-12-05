@@ -8,8 +8,8 @@
 # was defined, so after `library(brms); library(frmtmb.sample)` a
 # `brmsfit` handed to `log_lik()` went to this package's table, which
 # has no method for it, while brms's method sat registered in
-# rstantools' table the whole time. Measured on the base commit with
-# dev/samplegen-check.R: 28 of 28 lost in that order, 28 of 28 with
+# rstantools' table the whole time. Measured on the base commit:
+# 28 of 28 lost in that order, 28 of 28 with
 # brms merely LOADED, and a gratia user lost `posterior_samples()` for
 # every class gratia has a method for.
 #
@@ -46,8 +46,8 @@
 #' Audited with `parseNamespaceFile()` over every installed package and
 #' then by loading each candidate and reading the environment of its
 #' exported function, because a package that exports a name may only
-#' have imported it: brms exported 20 of the 28 audited and defined 8
-#' (dev/samplegen-audit.R). `parnames`, and later `stancode`,
+#' have imported it: brms exported 20 of the 28 audited and defined 8.
+#' `parnames`, and later `stancode`,
 #' `standata`, `pp_mixture`, `kfold`, `reloo`, `loo_moment_match`,
 #' `loo_subsample` and the `loo_*()`
 #' generics, have since moved to frmtmb, which defines them for a fit,

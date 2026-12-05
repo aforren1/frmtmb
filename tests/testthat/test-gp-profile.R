@@ -2,7 +2,7 @@
 # (R/gp-start.R gp_profile_relin()): `bf(y ~ gp(x), sigma ~ z)` can have two
 # maxima that differ in the length scale and in sigma's coefficients
 # together, which no start for the field alone reaches. Rows: the gsigma
-# rows of dev/gpstop-ng.R; numbers in dev/gp-findings.md, 6390.
+# rows of a measured sweep.
 
 gpp_row <- function(curve, n, seed, k = 0) {
   set.seed(74000 + seed * 31 + n)

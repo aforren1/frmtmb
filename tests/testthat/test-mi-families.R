@@ -74,8 +74,8 @@ test_that("a value no density reads is the complete-case fit, exactly", {
     bb <- frmtmb:::fixef_by_dpar(b)$mu
     expect_lt(max(abs(ba - bb)) / max(abs(bb)), 1e-3, label = fam)
   }
-  # each fit above is its family's row; von_mises x mi() (the equivalence
-  # survey's pair p169) read refused through 0.78.0
+  # each fit above is its family's row; von_mises x mi() read refused
+  # through 0.78.0
   for (fam in mi_fams) {
     expect_identical(frm_compat(fam, "mi()")$status, "works", info = fam)
   }
@@ -298,7 +298,6 @@ test_that("the bounded charts stay finite at both ends of the tape", {
 })
 
 test_that("a beta mean near 1 fits a read mi(), as a mean near 0 does", {
-  # dev/refuse-f1-m4.R reads the whole grid of the review's 24 fits
   for (eta0 in c(3, -3)) {
     set.seed(200)
     n <- 200

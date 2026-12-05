@@ -2,7 +2,7 @@
 # lends an observed level's draw (sample_new_levels = "uncertainty"), an
 # ordinal posterior_epred() names its draw margin "1".."S", the loo_*()
 # functions take a subset of the fitted rows, and a latent residual term
-# carries brms's err[k]. brms's values are in dev/parity2-findings.md.
+# carries brms's err[k].
 # The draws are built by hand around the ML estimates, so no sampler is
 # needed and every comparison is exact.
 

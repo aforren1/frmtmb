@@ -144,7 +144,7 @@ test_that("a fixed correlation has no width on every rounding", {
   # read an exact 0 as a lost estimate and gave NA bounds and a warning,
   # on 11 of these 20 fits at 0.5 on the reference BLAS and 13 under
   # OpenBLAS 0.3.26, and on the ubuntu runners at k = 0. At 0.999, where
-  # atanh is steep, the residue is up to 1.2e-9 (dev/ci082-findings.md)
+  # atanh is steep, the residue is up to 1.2e-9
   local_frmtmb_registries()
   register_xcs()
   register_xcs("xch", 0.999)
@@ -177,7 +177,7 @@ test_that("a fixed correlation has no width on every rounding", {
   # NA bounds and the warning, as on 0.82.0; none is a zero width. A
   # time of 1000 puts lags of 960 and more in, whose correlation is 0 at
   # the estimate and at every point the fixed-row probe reads, so the
-  # probe alone would call it fixed (short check of the fix round)
+  # probe alone would call it fixed
   grids <- list(list(seed = 1L, times = c(0, 0.5, 1, 2, 8, 20, 40)))
   for (s in 1:3) {
     grids[[length(grids) + 1L]] <-
@@ -320,7 +320,6 @@ test_that("every built-in structure has the entry shape the seam builds", {
 test_that("a wrapper no structure answers to is refused, not fitted as us", {
   # reformulas finds a bar inside any call, so frmtmb 0.73.0 fitted
   # foo(1 | g) and us_t(1 | g) as (1 | g) with no word
-  # (dev/spatial-wrapper-probe.R)
   set.seed(1)
   d <- data.frame(g = gl(10, 5), x = rnorm(50))
   d$y <- rnorm(50) + rnorm(10)[d$g]
@@ -376,7 +375,7 @@ test_that("a block is checked against its structure when the frame is built", {
   ll0 <- as.numeric(logLik(frm(bf(y ~ x + (1 | g)), family = gaussian(),
                               data = d)))
   expect_equal(as.numeric(logLik(fit_of("myiid"))), ll0, tolerance = 1e-8)
-  # each slip the review constructed fitted silently before
+  # each constructed slip fitted silently before
   reg("slipstart", start = c(0, 0, 0))
   expect_error(fit_of("slipstart"), "'slipstart' structure's start slot")
   reg("slipsd", sd_idx = 4L)

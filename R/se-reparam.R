@@ -6,7 +6,7 @@
 # Formed in the coefficients' own coordinates its smallest eigenvalue is
 # rounding, so the SE check could only call those coefficients
 # "illcond" and give them no SE, while lm() reports them through its QR
-# to 3.6e-9 of the exact covariance (dev/illse-floor.R). The Hessian
+# to 3.6e-9 of the exact covariance. The Hessian
 # formed along the columns of `M`, the inverse of each design's R
 # factor, is close to the identity, and `M (M' H M)^-1 M'` is the same
 # covariance as `H^-1` for any invertible `M`: the coordinates change
@@ -60,8 +60,8 @@
 #' terms gets a block over its other columns: a `mo()` column is a zero
 #' placeholder that its simplex fills, and the other columns are a
 #' fixed design like any. Without it the optimizer stopped 7.4
-#' standard errors off on `y ~ (x + 1e6) + mo(o) + (1 | g)` (review of
-#' lane bigx, major 1). The standard errors keep `mo = FALSE`: their
+#' standard errors off on `y ~ (x + 1e6) + mo(o) + (1 | g)`.
+#' The standard errors keep `mo = FALSE`: their
 #' finite differences on such a design (outer_fd_steps()) are not scaled
 #' to its columns, so a block would not help them.
 #'
@@ -128,7 +128,7 @@ reparam_basis <- function(frame, pn,
     # thresholds is one, and a raw polynomial without a constant column
     # nearly contains the constant (on a cumulative degree-8 fit the
     # designs' coordinates alone left a curvature at 1.3e-11 of the
-    # largest, dev/illse-glm.R), so the shift joins the design
+    # largest), so the shift joins the design
     sh <- ord_shift(frame, lp, pn)
     if (!is.null(sh) && length(intersect(sh$pos, drop))) next
     if (!is.null(sh)) {
@@ -348,7 +348,7 @@ design_whitener <- function(X, cells, min_kappa = sqrt(se_reparam_kappa)) {
 #' `X' W X` and has the design's condition number squared: at degree 8
 #' the Laplace solve of a gaussian REML fit failed and the fit stopped
 #' with every coefficient SE NaN; at degree 7 it stopped short and the
-#' coefficient SEs were 1.5 times the exact ones (dev/illse2-p3reml.R).
+#' coefficient SEs were 1.5 times the exact ones.
 #' The objective is taped in `gamma`, `beta = T gamma`, where that
 #' Hessian is well conditioned (beta_whiten_nll()).
 #'
@@ -390,7 +390,7 @@ beta_whitener <- function(frame,
 #' integral over `beta` divided by `|det T|`: without the term the REML
 #' log-likelihood of a raw polynomial of degree 4 to 6 with `(1 | g)`
 #' came out 13.5 to 28.4 below lme4's, and `Days` and `Days + 1e5`
-#' gave two values for one model (review of lane illse2, finding 1). A
+#' gave two values for one model. A
 #' profiled `beta` (`profile = TRUE`) is maximized, not integrated, and
 #' takes no such term.
 #'
@@ -445,7 +445,7 @@ beta_whiten_map <- function(beta, bw, inv = FALSE) {
 #' inverse in the whitened coordinates. Without them the natural
 #' precision was inverted there, and vcov() of a degree-7 REML fit with
 #' 4510 joint parameters gave negative variances, or a' V a 7 percent
-#' high, with no warning (dev/sparsese-findings.md).
+#' high, with no warning.
 #'
 #' @noRd
 sdr_unwhiten <- function(fit, sdr) {
@@ -569,8 +569,8 @@ joint_root_rows <- function(Q, K) {
 #' back to differences in the natural coordinates of a degree-5 raw
 #' polynomial, with standard errors 141 times the right ones; on a
 #' gaussian one with its sd at 0 vcov(full = TRUE) gave the sd a variance
-#' of 1.157e8, and with a correlation at its boundary -1.7e5
-#' (dev/cumse-findings.md). Otherwise it is joint_cov_inverse().
+#' of 1.157e8, and with a correlation at its boundary -1.7e5.
+#' Otherwise it is joint_cov_inverse().
 #'
 #' @noRd
 joint_cov_whole <- function(fit, Q = joint_precision(fit)) {
@@ -604,7 +604,7 @@ joint_cov_held <- function(fit) {
 #' (jcs_joint_cov()). Memoized in `fit$cache` with the `Q` it inverts:
 #' `root root'` is a dense joint-size product, 7.8 to 22 s at 3510 to
 #' 4510 joint parameters, and vcov(), hypothesis() and each predict()
-#' read it (dev/cumse-findings.md, item 4891).
+#' read it.
 #'
 #' @noRd
 joint_cov_inverse <- function(fit, Q = joint_precision(fit)) {
@@ -661,12 +661,12 @@ square_root_rows <- function(K) {
 #' gaussian design (`lin_pos`, reparam_lin_lp()), unless `rich_all`.
 #' There the gradient is linear, so a central difference is exact and
 #' costs half the gradients: on n = 1e4 with 100 parameters a gaussian
-#' fit took 58 s where 0.71.0 took 68 (dev/illse2-time.sh). Along a
+#' fit took 58 s where 0.71.0 took 68. Along a
 #' nonlinear body's Jacobian or a non-gaussian design it is not linear,
 #' and a central difference lost digits: 3.4e-4 against 3.2e-7 on a
 #' degree-6 polynomial beside
 #' `A * exp(-k * z)`, and 5.2e-7 against 5.7e-8 on a poisson degree-6
-#' polynomial at n = 1e5 (review of lane illse2, finding 3).
+#' polynomial at n = 1e5.
 #'
 #' Returns `list(H, E)`, `E` half the asymmetry before symmetrizing (the
 #' differences' own noise), or NULL when a gradient is not finite.
@@ -715,7 +715,7 @@ reparam_hessian <- function(obj, p, M, step = 1e-3, rich_all = FALSE) {
 #' a design and a parameter outside it: a cumulative fit's columns
 #' `x, ..., x^8` without an intercept nearly contain the constant that
 #' its first threshold carries, which left one curvature at 1.3e-11 of
-#' the largest (dev/illse-glm.R). That direction is resolved to the
+#' the largest. That direction is resolved to the
 #' differences' accuracy, so the second pass, scaled to unit curvature
 #' along it, is well conditioned.
 #'
@@ -725,8 +725,7 @@ reparam_hessian <- function(obj, p, M, step = 1e-3, rich_all = FALSE) {
 #' and `M`: newton_polish(), conv_headroom(), grad_headroom() and
 #' se_reparam_cov() each ask for it, mostly at the fit's own point. On
 #' n = 1e5 with 100 parameters one took 100 to 200 s, and six of them
-#' made the fit 2.5 times as long as on 0.70.0 (review of lane illse,
-#' item 7).
+#' made the fit 2.5 times as long as on 0.70.0.
 #'
 #' @noRd
 reparam_hessian_refined <- function(obj, p, M) {
@@ -780,7 +779,7 @@ reparam_hessian_refined_at <- function(obj, p, M) {
   # the noise over the gap, and the second pass measures the curvature
   # along it (one step from the stop of the cumulative fit above the
   # first pass gave the threshold direction -2.1e-12 of the largest,
-  # against a noise of 3.3e-7; dev/illse-refine.R)
+  # against a noise of 3.3e-7)
   nk <- sqrt(colSums(((h$E / outer(D, D)) %*% e$vectors)^2))
   lam <- pmax(e$values, nk, big * .Machine$double.eps)
   W <- sweep(e$vectors / D, 2L, sqrt(lam), "/")
@@ -814,7 +813,7 @@ se_reparam_refine <- 1e4
 #' inverse: on degree 6 with (1 | g) solve() of the finite-difference
 #' Hessian kept every SE at 0.3 to 1.8 percent from the exact ones,
 #' and at degree 8 the SE check could only call nine coefficients
-#' "illcond" (dev/illse-proto.R, dev/illse-proto3.R). Each condition
+#' "illcond". Each condition
 #' below is one under which the new coordinates are known to hold the
 #' answer; where any fails the tiers run as before:
 #'
@@ -836,7 +835,7 @@ se_reparam_refine <- 1e4
 #' factor, `V = root root'`, or NULL. A product `a' V a` formed from `V`
 #' in double precision loses the digits the coordinates kept (on
 #' degree 8 the exact covariance rounded to double gave 2.8 times the
-#' true variance of a fitted value, dev/illse-floor.R); `root' a` does
+#' true variance of a fitted value); `root' a` does
 #' not, and the propagating routes read it (jc_rowvar()).
 #'
 #' `free`, the positions the covariance is over, is all of them when
@@ -848,7 +847,7 @@ se_reparam_refine <- 1e4
 #' its design's block (reparam_basis(drop = )). On a degree-8
 #' raw polynomial with `(1 | g)` and the sd at zero, tier 3 in natural
 #' coordinates called x3 to x6 flat and kept the other coefficients'
-#' SEs at 5 to 10 percent of lm()'s (review of lane illse, item 4).
+#' SEs at 5 to 10 percent of lm()'s.
 #'
 #' `defer = FALSE` skips se_reparam_defer(): cov_from_hessian() asks so
 #' once the tiers have judged every parameter and removed none, since a
@@ -900,7 +899,7 @@ se_reparam_cov <- function(fit, H, p, free = seq_len(NROW(H)),
   if (is.null(h)) return(NULL)
   # differences that are not symmetric are not a Hessian: a step along
   # a Jacobian's column that moves a nonlinear parameter too far gave
-  # entries 48 percent off (a rational body, dev/illse2-p3ratdbg.R)
+  # entries 48 percent off (a rational body)
   if (max(h$E) > se_reparam_asym * max(abs(h$H))) return(NULL)
   M <- h$M
   Dt <- sqrt(diag(h$H))
@@ -933,7 +932,7 @@ se_reparam_cov <- function(fit, H, p, free = seq_len(NROW(H)),
   dimnames(V) <- dimnames(H)
   rownames(root) <- rownames(H)
   # whether a' V a formed from the whole matrix keeps a few digits:
-  # it loses about kappa * epsilon (dev/illse-floor.R)
+  # it loses about kappa * epsilon
   attr(root, "lossy") <- min(e$values) <= big / se_product_kappa
   none <- stats::setNames(character(0), character(0))
   list(V = V, shown = V, lost = none, tier = 4L, root = root,
@@ -947,7 +946,7 @@ se_reparam_cov <- function(fit, H, p, free = seq_len(NROW(H)),
 #' diagonal its eigenvalue is near 1 and the route took it: on raw
 #' polynomials with `(1 | g)` and no group effect, 2 of 80 fits gave
 #' SE(log sd) of 4.75e5 and 3.5e5 with no warning, where 0.70.0 named
-#' the sd (review of lane illse, item 4). So the route is refused when
+#' the sd. So the route is refused when
 #' a parameter outside `pos` has a row that tier 3 empties
 #' (`se_empty_row`, in the optimizer's units), or is a log standard
 #' deviation whose curvature is below `se_edge_screen`, where
@@ -992,19 +991,19 @@ hess_needs_reparam <- function(H) {
   # eigenvalue of -0.42 against 2.46) and asks for its verdict there.
   # A finite-difference Hessian's own noise stays below that bound, and
   # must not keep a fit with (1 | g) from the steps it needs (poisson
-  # degree 8, seed 2 of dev/illse-glm.R)
+  # degree 8, one seed)
   big <- max(abs(ev))
   any(abs(ev) <= big / se_reparam_kappa) && all(ev >= -se_ridge_screen * big)
 }
 
 #' The most outer parameters se_reparam_cov() and the Newton steps take
 #' the design's coordinates for. Up to 100 parameters they cost 1.4
-#' times 0.70.0's fit on n = 1e4 (dev/illse2-time.sh). At 159 and 301
+#' times 0.70.0's fit on n = 1e4. At 159 and 301
 #' parameters (a degree-7 raw polynomial beside 150 or 292 covariates,
 #' n = 2000) frmtmb 0.71.0, with this cap at 100, stopped 0.5 to 2.2
 #' short with NaN or wrong SEs and a warning; at 400 the fit reaches
 #' lm()'s maximum to 5e-7 with SEs within 5e-6, in 33 s against 23 to
-#' 25 s and 60 to 89 s against 39 to 49 s (dev/illse2-p4wide.R).
+#' 25 s and 60 to 89 s against 39 to 49 s.
 #'
 #' @noRd
 se_reparam_np <- 400L
@@ -1021,7 +1020,7 @@ newton_natural_np <- 100L
 #' (se_reparam_cov()). solve() of an exact Hessian loses about
 #' `kappa * epsilon` of each entry, 1e-8 here, and a finite-difference
 #' one more; in the design's coordinates the loss on the raw
-#' polynomials of dev/illse-proto.R was 2e-12 to 3e-6 at every degree
+#' polynomials measured was 2e-12 to 3e-6 at every degree
 #' from 3 to 8.
 #'
 #' @noRd
@@ -1046,12 +1045,11 @@ se_reparam_load <- 0.5
 #' `max |H - H'| / 2` over its largest entry, at which se_reparam_cov()
 #' accepts it. On 27 fits the route takes (gaussian, bernoulli, poisson
 #' and cumulative raw polynomials of degree 7 and 8 with and without
-#' `(1 | g)`, and a binomial with mixed scales) it was at most 1.7e-5
-#' (dev/illse2-asym2.R); on a rational body nearly unidentified along
+#' `(1 | g)`, and a binomial with mixed scales) it was at most 1.7e-5;
+#' on a rational body nearly unidentified along
 #' its nonlinear parameter, 0.165 and 1.0; and on a polynomial beside
 #' `A * exp(-k * z)`, 2.5e-8 to 2.1e-5 where the route is accurate (A = 1
-#' and 0.2) and 4.3e-3 to 6.6e-3 where it is not (A = 0.05; review of
-#' lane illse2, finding 4; dev/illse2-p3asym.R, dev/illse2-rev-asym.R).
+#' and 0.2) and 4.3e-3 to 6.6e-3 where it is not (A = 0.05).
 #'
 #' @noRd
 se_reparam_asym <- 1e-3
@@ -1141,7 +1139,7 @@ warn_cov_singular <- function(fit, what) {
 #' The condition number, at unit diagonal, above which a product
 #' `a' V a` formed from the whole covariance in double precision keeps
 #' fewer than about four digits: kappa times epsilon is 2e-4 here. On
-#' the raw polynomials of dev/illse-floor.R the loss was 8e-5 at
+#' the raw polynomials measured the loss was 8e-5 at
 #' degree 6 (kappa 1.6e13), 0.2 percent at degree 7 and a factor of 2.8
 #' at degree 8.
 #'

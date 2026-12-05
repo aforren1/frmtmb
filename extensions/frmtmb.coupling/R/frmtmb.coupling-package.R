@@ -4,8 +4,8 @@
 #' One recorded signal needs no new likelihood. A periodogram ordinate
 #' of a stationary series is exponential about the spectral density, so
 #' a spectral model of one channel is an `frm()` fit with an
-#' `exponential()` family and a log link, and `dev/frequency-domain-todo.md`
-#' in the repository measures that it already works.
+#' `exponential()` family and a log link. Such a fit was run and it
+#' already works.
 #'
 #' Two signals is different. The cross-spectrum is complex and the
 #' pair's periodogram at each frequency is complex Wishart, so coherence
@@ -30,8 +30,7 @@
 #'   than variance.
 #'
 #' A hierarchical fit is what is left, and it reaches a bias of +0.008
-#' and 0.91 interval coverage at 4 segments over 40 subjects. The full
-#' tables are in `dev/xspec-findings.md`.
+#' and 0.91 interval coverage at 4 segments over 40 subjects.
 #'
 #' @section The one thing to get right:
 #' Put a random effect on **every** distributional parameter, not only

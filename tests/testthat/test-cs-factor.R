@@ -1,8 +1,7 @@
 # cs() on a discrete predictor, and cs() beside the same population-level
 # term.
 #
-# Two defects, both pre-existing through 0.64.0 and both recorded in
-# dev/csfactor-findings.md with the numbers.
+# Two defects, both pre-existing through 0.64.0.
 #
 # A  A SILENT WRONG ANSWER. `ord_cs_values()` called `as.numeric()` on
 #    the value, so `cs(f)` on a factor fitted the INTEGER CODES: one
@@ -13,7 +12,7 @@
 #    as level 1 and got level a's probabilities. A character column did
 #    not fit at all: `as.numeric()` on it gave NAs and the optimizer
 #    died on a NaN gradient. brms 2.23.0 builds treatment-contrast
-#    dummies here (`dev/csfactor-log/brms.txt`).
+#    dummies here.
 #
 # B  `y ~ x + cs(x)` is not identified: adding a constant to the
 #    population-level coefficient and subtracting it from every
@@ -28,8 +27,7 @@
 
 skip_on_cran()
 
-# Seed 405 is the wt-predfix reviewer's construction, the one every
-# recorded number in dev/csfactor-findings.md comes from.
+# Seed 405 is the construction every recorded number comes from.
 csf_data <- function(seed = 405, n = 500) {
   set.seed(seed)
   x <- stats::rnorm(n)
@@ -158,8 +156,8 @@ test_that("cs() on an ORDERED factor takes its polynomial contrasts", {
   d$fo <- factor(as.character(d$fc), levels = c("a", "b", "c"),
                  ordered = TRUE)
   ff <- frm(bf(yo ~ cs(fo)) + sratio(), data = d)
-  # model.matrix() gives an ordered factor contr.poly, and so does brms
-  # (dev/csfactor-log/ordered.txt): the column names are the check that
+  # model.matrix() gives an ordered factor contr.poly, and so does brms:
+  # the column names are the check that
   # the contrasts are the fit's and not a hard-coded treatment coding
   expect_identical(grep("^bcs", variables(ff), value = TRUE),
                    c("bcs_fo.L[1]", "bcs_fo.L[2]",
@@ -312,7 +310,7 @@ test_that("mo() beside cs() on the same predictor is refused", {
   # at assembly, so mo() gets a test against the code-indicator basis
   # instead. Unfixed, `yo ~ mo(m) + cs(m)` fitted with 3 extra degrees of
   # freedom buying 6.4e-09 of log likelihood and 9 of 9 NaN standard
-  # errors (dev/csfactor-rev-log/rev-gap-lane.log, seed 1907).
+  # errors.
   set.seed(1907)
   n <- 300
   d <- data.frame(x = stats::rnorm(n), z = stats::rnorm(n))

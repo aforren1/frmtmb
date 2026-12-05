@@ -39,8 +39,7 @@ test_that("an hmm() carries the protocol with every capability refused", {
 test_that("both families reach frmtmb only through its exported seams", {
   # the out-of-tree compilation check as a test rather than a one-off:
   # every frmtmb symbol these two files call by name must be an export.
-  # dev/out-of-tree-inventory.md is the written form of this scan, and
-  # this is what fails if a later edit reaches for an internal again.
+  # This is what fails if a later edit reaches for an internal again.
   skip_if_not_installed("codetools")
   ns <- asNamespace("frmtmb.latent")
   own <- ls(ns, all.names = TRUE)

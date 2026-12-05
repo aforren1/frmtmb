@@ -56,7 +56,7 @@ subject's own fastest response. At 30 subjects by 400 trials with a
 between-subject spread of 26 ms on a mean of 250 ms, 20 of the 30
 subjects have a true non-decision time above the GLOBAL minimum while
 none is above its own, so a single bound runs the fit to the wall.
-\code{\link[=wiener]{wiener()}} and \code{dev/ndt-findings.md} carry the measurements.
+\code{\link[=wiener]{wiener()}} carries the measurements.
 }
 
 \examples{

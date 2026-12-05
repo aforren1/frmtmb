@@ -1,7 +1,6 @@
 # The me() rows of the brms log_prob identity with every prior proper
-# (row 23b of test-brms-likelihood.R; dev/meme-l1.R prints the
-# numbers). Function bodies only: they read helper-brms.R, which
-# testthat sources before this file.
+# (row 23b of test-brms-likelihood.R). Function bodies only: they read
+# helper-brms.R, which testthat sources before this file.
 #
 # frmtmb's MAP objective with a proper prior on every class is the
 # posterior density in frmtmb's own coordinates theta (the latent values

@@ -218,7 +218,7 @@ replicates:
 | 3 | 256 | **-1.033** | 0.087 | 0.331 |
 | 3 | 1024 | **-1.094** | 0.029 | 0.148 |
 
-Bias in the estimated exponent (`dev/freq-findings.md`). A longer
+Bias in the estimated exponent. A longer
 recording makes the untapered estimate worse, not better: -1.03 at
 n = 256 and -1.09 at n = 1024, against 0.087 and 0.029 for Hann.
 
@@ -361,8 +361,7 @@ output, against `arima(order = c(1, 0, 0), method = "ML")`, which is
 exact Gaussian maximum likelihood on the series itself and estimates a
 mean as Whittle implicitly does. Lengths 64 to 4096, phi 0 to 0.95, 400
 replicates per cell to n = 1024, 200 at 2048, 100 at 4096. The table is
-bias in phi; the grid, the code and the Monte Carlo standard errors are
-in `dev/freq-findings.md`, and the numbers are not recomputed here:
+bias in phi, and the numbers are not recomputed here:
 
 | n | phi = 0 | 0.3 | 0.5 | 0.7 | 0.9 | 0.95 |
 | --- | --- | --- | --- | --- | --- | --- |

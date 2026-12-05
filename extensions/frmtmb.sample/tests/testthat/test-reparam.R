@@ -601,11 +601,9 @@ rp_cor_case <- local({
       # draws was sound. The effects correlate (0.6), so that a wrong
       # factor shows: with uncorrelated effects the factor is nearly
       # diagonal, and a transposed one (b = L' z) passed the gate on 11
-      # of 12 seeds; at 0.6 it fails on 12 of 12 (review of lane
-      # moparity, r1). Over 24 seeds on 0.69.0 and on this build the
+      # of 12 seeds; at 0.6 it fails on 12 of 12. Over 24 seeds on
+      # 0.69.0 and on this build the
       # smallest centered ESS was 45 and the largest |z| 3.6
-      # (dev/moparity-rp-gate.R, dev/moparity-findings.md, punch
-      # round 2)
       set.seed(31)
       ng <- 30L
       dd <- data.frame(x = stats::rnorm(240),
@@ -666,8 +664,8 @@ test_that("the two routes agree on the correlated model as well", {
   # errors, from each chain's ESS. A wiring bug moves an estimate by a
   # sizable part of a posterior sd, which is about 9.5 such units here
   # at the median ESS. Over 24 sampler seeds on 0.69.0 and on this
-  # build (132 statistics each), the largest |z| was 3.6
-  # (dev/moparity-rp-gate.R); a normal z passes 5 with probability
+  # build (132 statistics each), the largest |z| was 3.6;
+  # a normal z passes 5 with probability
   # 5.7e-7
   z_lim <- 5
   # posterior caps an ESS above N log10(N) (an antithetic chain), which
@@ -696,7 +694,7 @@ test_that("a prior on an sd applies identically under both routes", {
   pr <- set_prior("lognormal(0, 0.3)", class = "sd")
   ri <- frmtmb::resolve_prior_input(fit, pr)
 
-  # the prior lane never sees b (or z): it addresses theta, which is the
+  # the prior never sees b (or z): it addresses theta, which is the
   # same parameter on either route
   expect_true(all(vapply(ri$entries, function(e) e$comp, "") == "theta"))
 
@@ -858,13 +856,13 @@ test_that("smooth and diag blocks non-center through the sampler", {
   expect_true(is.matrix(posterior_epred(ds, ndraws = 5)))
 })
 
-## ---- an exact gp() field (dev/moparity-findings.md, item 7) ----------
+## ---- an exact gp() field ----------
 
 test_that("an exact gp() field is brms's sdgp * L zgp on the sampler's tape", {
-  # On 0.69.0 (rellib-r7) a gp block had no factor and was sampled
-  # centered: on lane surface's y ~ gp(x) the formula route ran 1286 of
+  # On 0.69.0 a gp block had no factor and was sampled
+  # centered: on one measured y ~ gp(x) the formula route ran 1286 of
   # 2000 transitions into the maximum tree depth, with R-hat 1.52 on
-  # b_Intercept (dev/moparity-gp-ncp.R). frm() holds the field the same
+  # b_Intercept. frm() holds the field the same
   # way now, so frm_sample() has nothing left to transform.
   set.seed(5)
   n <- 60
@@ -913,7 +911,7 @@ test_that("an exact gp() field is brms's sdgp * L zgp on the sampler's tape", {
 test_that("frm_sample() reads an exact gp()'s columns off the chain by name", {
   # gp_tape_order() tapes b first, and sample_finish() labeled the stanfit's
   # columns by position in the template's order: sigma read 2.3 where the
-  # chain held 0.011 (dev/ncgp-findings.md), and sdgp, last in both orders,
+  # chain held 0.011, and sdgp, last in both orders,
   # read right
   skip_sampler()
   set.seed(9)
@@ -977,7 +975,7 @@ test_that("the GEV xi replay hands an exact gp()'s tape its own order", {
 
 test_that("frm_sample(fit) leaves the mode where the fit sits at the nugget", {
   # chains started at the mode stayed pinned: at true sigma 1e-6, n 15, q50
-  # 2.65e-8 and Rhat 14.4 (dev/ncgp-randstart.R). At ordinary noise the mode is
+  # 2.65e-8 and Rhat 14.4. At ordinary noise the mode is
   # the better start
   skip_sampler()
   set.seed(6601)

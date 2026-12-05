@@ -172,7 +172,7 @@
 #' `whittle()` measured the same thing from the other side, where an
 #' honestly declared equivalent degrees of freedom does not rescue a
 #' smoothed spectrum from its raw-periodogram check at kernel widths of
-#' 7 and above (`dev/reviews/2026-09-08-spectral2.md`). The correlation
+#' 7 and above. The correlation
 #' is a property of the estimate, not of the number attached to it.
 #'
 #' **A window and tapers together.** Both are a taper on the same
@@ -573,8 +573,8 @@ cp_blocks <- function(sp, seglen, cap) {
 #'
 #' Sine tapers rather than Slepian sequences above that: they are a
 #' closed-form expression instead of an eigenproblem, they are exactly
-#' orthogonal, and section 4 of `dev/xspec-findings.md` measures their
-#' effective degrees of freedom at the nominal count. They are scaled by
+#' orthogonal, and their measured effective degrees of freedom are at the
+#' nominal count. They are scaled by
 #' `sqrt(N)` so that the returned spectra are on the same scale as the
 #' untapered ones rather than jumping when `tapers` goes from 1 to 2.
 #'

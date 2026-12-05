@@ -21,8 +21,8 @@
 # Tolerances are relative and 1e-8. A comparison that needs anything
 # looser is a finding, and a divergence is pinned by ASSERTING it, never
 # by widening a tolerance or skipping a row. Every divergence this file
-# asserts is written out in dev/brms-methods-tests.md with which package
-# is right and what a user porting a brms script experiences.
+# asserts was written out with which package is right and what a user
+# porting a brms script experiences.
 #
 # Stan compiles here, sharing the log-density tier's content-addressed
 # cache, so a repository that runs both tiers compiles each program
@@ -311,7 +311,7 @@ test_that("a dpar's linpred agrees where the dpar has a predictor", {
 test_that("se() leaves a residual sigma both packages report as absent", {
   skip_unless_brms_fit()
 
-  # WAS finding 15. With y | se(s) and no sigma = TRUE the residual
+  # WAS a recorded defect. With y | se(s) and no sigma = TRUE the residual
   # standard deviation beyond the known s is zero, and both packages
   # fit that model: the log-density tier's row 14c is exact. brms
   # declares sigma and holds it at 0. frmtmb used to report the log
@@ -336,7 +336,7 @@ test_that("se() leaves a residual sigma both packages report as absent", {
 test_that("a mixture's theta is the softmax on the response scale", {
   skip_unless_brms_fit()
 
-  # WAS finding 1c. theta1's LINK is identity, because that is the
+  # WAS a recorded defect. theta1's LINK is identity, because that is the
   # scale the multinomial logit inside the density works on; the
   # RESPONSE scale is now the softmax over the component predictors,
   # which for two components is plogis(). The likelihood is untouched,
@@ -376,7 +376,7 @@ test_that("a mixture's theta is the softmax on the response scale", {
 test_that("conditional_effects finds a mixture's covariate on theta", {
   skip_unless_brms_fit()
 
-  # WAS finding 1d: frmtmb enumerated mu1's predictors, found y ~ 1 and
+  # WAS a recorded defect: frmtmb enumerated mu1's predictors, found y ~ 1 and
   # refused, naming the one linear predictor it had looked at. It now
   # falls back to every dpar of the response when the selected one has
   # nothing to plot, which is the only case that changes.
@@ -409,7 +409,7 @@ test_that("a dpar with no predictor puts linpred on different scales", {
   # scale for every dpar alike, so it returns log(sigma).
   #
   # posterior_epred(dpar = ) agrees exactly on both kinds of dpar, so
-  # only the link spelling is affected. See dev/brms-methods-tests.md.
+  # only the link spelling is affected.
   s <- brms_shape("rfac")
   expect_true(brms_dpar_is_scalar(s, "sigma"))
 
@@ -487,7 +487,7 @@ test_that("ranef and coef key their lists the same way, as brms does", {
   skip_unless_brms_fit()
   skip_if_not_installed("lme4")
 
-  # WAS finding 11b: frmtmb keyed ranef() by the BLOCK and coef() by the
+  # WAS a recorded defect: frmtmb keyed ranef() by the BLOCK and coef() by the
   # grouping factor, so ranef(fit)$Subject was NULL in a model where
   # coef(fit)$Subject was a data frame. Both are keyed by the factor
   # now, which is brms's and lme4's key; the block label rides along on
@@ -641,7 +641,7 @@ test_that("the pearson residuals divide by different quantities", {
   # the standard deviation of its posterior predictive DRAWS, which is a
   # Monte Carlo estimate of the same number, so the two agree only in
   # the limit and brms's answer moves with ndraws. brms also deprecates
-  # the type. See dev/brms-methods-tests.md.
+  # the type.
   s <- brms_shape("r1")
   ord <- residuals(s$brmsfit, method = "posterior_epred",
                    type = "ordinary", summary = FALSE)[1, ]
@@ -678,7 +678,7 @@ test_that("frm_linpred() is fitted(), not brms's predict()", {
   # mean. frmtmb's predict() matches that since 2.6d; its
   # frm_linpred(type = "response") is the conditional mean itself, which
   # is brms's fitted(). A script that wants the old frmtmb predict()
-  # calls frm_linpred(). See dev/brms-methods-tests.md.
+  # calls frm_linpred().
   s <- brms_shape("r1")
 
   # what frmtmb's frm_linpred() actually is
@@ -743,7 +743,7 @@ test_that("one-way conditional_effects agree on grid and estimate", {
 test_that("conditional_effects draws the expected response, zero-inflated", {
   skip_unless_brms_fit()
 
-  # WAS finding 1b, the defect this tier was built to catch. The
+  # WAS a recorded defect, the one this tier was built to catch. The
   # method = "epred", band = "wald" branch took its point estimate as
   # lp$link$linkinv(frm_linpred(type = "link")$fit), the inverse link of the
   # MU predictor, which is the expected response only for a family
@@ -808,7 +808,7 @@ test_that("conditional_effects draws the expected response, zero-inflated", {
 test_that("a mo() predictor gets its levels, not a continuous grid", {
   skip_unless_brms_fit()
 
-  # WAS finding 17. A monotonic effect is defined at the ordered LEVELS
+  # WAS a recorded defect. A monotonic effect is defined at the ordered LEVELS
   # of its variable and nowhere between them: the simplex assigns one
   # increment per step. frmtmb built the same 100-point numeric grid it
   # builds for any other numeric predictor and evaluated the monotonic
@@ -869,7 +869,6 @@ test_that("the hurdle families get the expected response too", {
   # zero-inflated case the error changed SIGN along the curve (14%
   # below the expected response at one end, 237% above at the other),
   # so no eyeball check of the plot would have read as "too high".
-  # See dev/brms-methods-tests.md finding 1b.
   skip_on_cran()
 
   set.seed(13)
@@ -960,8 +959,8 @@ test_that("an unknown argument is named against conditional_effects()", {
 test_that("conditional_effects returns brms's columns", {
   skip_unless_brms_fit()
 
-  # WAS finding 4, and it was the data-level root of the faceting
-  # defect in dev/brms-vignette-audit.md: brms's plot() facets on
+  # WAS a recorded defect, and it was the data-level root of the faceting
+  # defect the brms vignette audit found: brms's plot() facets on
   # cond__, and frmtmb's frame had no such column unless conditions =
   # was passed. The frame now carries what brms's carries, in brms's
   # order: the varied predictor, the other model variables at their
@@ -994,11 +993,11 @@ test_that("the two-way grid agrees elementwise, order included", {
   # TWO findings, both repaired, and the strength of this block is that
   # it needs no alignment key at all now.
   #
-  # 1. Row order (finding 5). brms varies the SECOND effect fastest;
+  # 1. Row order. brms varies the SECOND effect fastest;
   #    frmtmb varied the first, so no elementwise comparison of the two
   #    frames was meaningful and a script that indexed rows positionally
   #    read a different point.
-  # 2. The held values (finding 2). brms evaluates at mean +- sd
+  # 2. The held values. brms evaluates at mean +- sd
   #    exactly and rounds only the LABEL in effect2__. frmtmb rounded
   #    the VALUE, signif(mean +- sd, 3), and evaluated there, so its
   #    curve was the model at a covariate value nobody chose and the
@@ -1066,7 +1065,7 @@ test_that("the two-way factor moderator agrees elementwise too", {
 test_that("conditional_effects(int_conditions =) conditions the effect", {
   skip_unless_brms_fit()
 
-  # WAS finding 3. int_conditions was not an argument at all: it landed
+  # WAS a recorded defect. int_conditions was not an argument at all: it landed
   # in ... , reached frm_linpred() through the dots, and was reported there
   # as an unknown argument to a function the user had not called, while
   # the grid it was supposed to set came back unchanged. It is how
@@ -1133,7 +1132,7 @@ test_that("conditional_effects(dpar =) enumerates brms's effects", {
   # Asked for sigma, brms returns a panel for every population-level
   # predictor in the model (get_all_effects()), including the ones sigma
   # does not depend on, where the curve is flat. frmtmb does the same
-  # since the round of 2026-11-13; through 0.82.0 it returned sigma's
+  # since 2026-11-13; through 0.82.0 it returned sigma's
   # own predictors alone.
   s <- brms_shape("r1")
   cb <- suppressWarnings(brms::conditional_effects(s$brmsfit,
@@ -1157,7 +1156,7 @@ test_that("conditional_effects(dpar =) enumerates brms's effects", {
 test_that("an ordinal fit's conditional_effects reach both layouts", {
   skip_unless_brms_fit()
 
-  # WAS finding 6b, three differences at once. frmtmb's DEFAULT is
+  # WAS a recorded defect, three differences at once. frmtmb's DEFAULT is
   # brms's categorical = TRUE layout; frmtmb accepted and IGNORED
   # categorical = , so the other layout could not be asked for at all;
   # and the effect was keyed "x" where brms keys the categorical layout
@@ -1214,8 +1213,8 @@ test_that("a nominal per-category display needs a bootstrap band", {
   skip_unless_brms_fit()
 
   # r13 stays out of the one-way loop: its per-category band is
-  # fitted()'s delta-method band (refused before lane catmulti's fix
-  # round 1, "no analytic standard error"), where brms summarizes
+  # fitted()'s delta-method band (refused at first, "no analytic
+  # standard error"), where brms summarizes
   # posterior draws
   s <- brms_shape("r13")
   cw <- suppressWarnings(conditional_effects(s$fit, categorical = TRUE))
@@ -1341,7 +1340,7 @@ test_that("re_formula: prediction agrees, and so does the population curve", {
   expect_exact_num(cbn$estimate__, cfn$estimate__,
                    label = "ce re_formula = NA")
 
-  # WAS finding 6d. At re_formula = NULL frmtmb conditioned on the
+  # WAS a recorded defect. At re_formula = NULL frmtmb conditioned on the
   # FIRST OBSERVED level, Subject 308, and the frame carried no
   # grouping column to say so; the curve was 86.5 away from the
   # population one at its furthest point, and which subject it belonged
@@ -1556,7 +1555,7 @@ test_that("newdata: dropping a factor level, and adding one", {
 })
 
 test_that("old_levels on a shared factor chooses brms's one seen group", {
-  # review P1-B1 (lane ceplot): brms chooses one seen group per call and
+  # brms chooses one seen group per call and
   # grouping factor, for every response that reads it; frmtmb's fitted()
   # chose per response. brms at fixed_param, 40 chains of one iteration
   # at random inits, so its seen groups differ and its choice can be

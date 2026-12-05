@@ -10,9 +10,8 @@
 # one parameter at one point, and a maximum likelihood fit has no
 # posterior to read. What these tests do is fit the models and pin the
 # quantity the ratio is taken over, so that the evidence test can be
-# written the moment frmtmb.sample gains the ratio; see
-# dev/bcm-findings.md for the handover, and the sibling lane that owns
-# frmtmb.sample for the ratio itself.
+# written the moment frmtmb.sample gains the ratio. The ratio itself
+# belongs to frmtmb.sample.
 #
 # Each model's `deltaprior` parameter is dropped from the adapted
 # programs. It has no data attached and exists only so that the sampler

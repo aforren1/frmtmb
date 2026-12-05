@@ -1,4 +1,4 @@
-# Where each brms spelling lives (dev/core-boundary.md, guardrail 1).
+# Where each brms spelling lives.
 #
 # brms parity is measured on core plus the extensions, so a brms name
 # may resolve in core, resolve in a named extension, or be refused by

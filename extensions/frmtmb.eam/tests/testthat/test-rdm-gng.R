@@ -15,9 +15,8 @@
 ##
 ## EMC2 is the package these two families exist to match, but every
 ## function that computes either likelihood in it is internal. The
-## comparison against it therefore lives in
-## dev/rdm-gng-emc2-reference.R and its results are written up in
-## dev/rdm-gng-findings.md; nothing here reaches into another package's
+## comparison against it therefore lives in a reference script in the
+## source repository; nothing here reaches into another package's
 ## namespace.
 
 law <- frmtmb.eam:::rdm_law
@@ -102,8 +101,7 @@ test_that("the survival keeps its digits where one minus the CDF loses them", {
   mine <- exp(law$lsurv(tt, p))
   expect_true(all(mine > 0))
   # 1.4e-08 as measured, on values down to 1e-282. The closed form loses
-  # relative accuracy that far out and the rate is recorded in
-  # dev/rdm-gng-findings.md; what matters here is that it is still
+  # relative accuracy that far out; what matters here is that it is still
   # tracking the tail rather than sitting on a floor.
   expect_lt(max(abs(mine - direct) / direct), 1e-7)
 })
@@ -350,7 +348,7 @@ test_that("rdm refuses what it cannot read", {
 })
 
 test_that("both race families refuse dec(), and used not to agree", {
-  # The regression. Before the punch round lba() FITTED a model written
+  # The regression. An earlier lba() FITTED a model written
   # with dec() alongside vint(), dropping the term with no warning and
   # estimates bit-identical to the model without it, while rdm() on the
   # same formula refused. Two families with the same dpars and the same
@@ -381,7 +379,7 @@ nogo <- function(t, v, a, w) exp(frmtmb.eam:::ddm_nogo_lprob(t, v, a, w))
 
 test_that("the no-go probability matches an independent Wiener CDF", {
   skip_if_not_installed("WienR")
-  # w = 0.9 is here because of the punch round. The first version of
+  # w = 0.9 is here because the first version of
   # this grid stopped at 0.7 and filtered to ref > 1e-6, and the blend
   # constant's worst corner needs a large drift AND a start point
   # strongly biased toward the go boundary AND a wide boundary, so
@@ -417,7 +415,7 @@ test_that("the no-go probability matches an independent Wiener CDF", {
 })
 
 test_that("the blend holds up where the small-time route collapses", {
-  # The punch-round regression, and the sharpest assertion in this file.
+  # The regression, and the sharpest assertion in this file.
   #
   # These reference values are 260-bit computations, checked by two
   # INDEPENDENT high-precision routes that agree with each other to
@@ -445,7 +443,7 @@ test_that("the blend holds up where the small-time route collapses", {
   mine <- nogo(ref$t, ref$v, ref$a, ref$w)
   rel <- abs(mine - ref$truth) / ref$truth
   expect_lt(max(rel), 1e-11)
-  # and the worst of them, the one the review found, individually
+  # and the worst of them, individually
   expect_lt(rel[1], 1e-11)
   expect_equal(mine[1], ref$truth[1], tolerance = 1e-11)
 

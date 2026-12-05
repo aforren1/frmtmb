@@ -67,7 +67,7 @@ mi_ks <- function(case, seed = 9700, from_fit = FALSE) {
     suppressWarnings(stats::ks.test(dm[, k], ym[, j])$statistic)
   }, 0)
   # the two-sample bound at the draws' own count, widened for their
-  # autocorrelation by the factor the review read (median 0.017 to 0.021 at
+  # autocorrelation by the measured factor (median 0.017 to 0.021 at
   # 2000 each)
   list(ks = ks, bound = 1.36 * sqrt(2 / nrow(ym)), range = range(dm[, cn]))
 }

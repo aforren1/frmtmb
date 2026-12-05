@@ -113,8 +113,8 @@ the contrast's between-subject spread is \code{(1 | id:cond)}. Omit it and
 the estimate hardly moves while its interval collapses, which is the
 failure a single fit cannot show.
 
-Measured over \strong{148 replicates} of the design in
-\code{dev/scale-findings.md}: 40 subjects, 2 conditions, 60 frequencies,
+Measured over \strong{148 replicates} of a realistic-scale design:
+40 subjects, 2 conditions, 60 frequencies,
 8 segments a row. The truth is on the logit scale, with intercept
 -0.6, a condition contrast of \strong{0.5}, a Gaussian bump of 0.8 over
 frequency, \code{sd(id)} 0.35 and \code{sd(id:cond)} 0.20. Every model below
@@ -150,7 +150,7 @@ truth and nothing fitted, predicts -0.0196 for the first row against
 -0.0197 measured and -0.0135 for the second against -0.0133. Their
 coverage is low for that reason and a wider interval does not repair
 it: the remedy is to model the variance, or to say that the marginal
-contrast is the quantity wanted. \code{dev/scale-findings.md} recorded
+contrast is the quantity wanted. A realistic-scale test recorded
 this attenuation, at 0.016 across the ladder, before the replicate
 study ran.
 
@@ -174,9 +174,6 @@ largest, and the extra component is estimated at 0.015 plus or minus
 model without it reports a mean width of 0.070, and 0.072 is what the
 correct model reports on data that does not. Leaving the term out
 answers a different experiment's question.
-
-\code{dev/coh-findings.md} in the repository has the construction, the
-seeds and the null arm in full.
 }
 
 \section{Why the links are the constraint, in floating point too}{

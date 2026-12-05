@@ -1,7 +1,7 @@
 # ranef() and coef() of a fit in brms's shape: levels x statistics x
-# coefficients, with a conditional Wald summary in brms's columns (backlog
-# item 7103). The dimnames below are what brms 2.23.0 returns on the same
-# formulas (dev/parity3-brms-ranef.R, dev/parity3-findings.md).
+# coefficients, with a conditional Wald summary in brms's columns. The
+# dimnames below are what brms 2.23.0 returns on the same
+# formulas.
 
 rbs_data <- function(seed = 20261122) {
   set.seed(seed)
@@ -148,7 +148,7 @@ test_that("brms's names hold on an interaction group and a dpar block", {
 })
 
 test_that("ranef() and coef() leave no dense joint covariance in the fit", {
-  # review of lane parity3, R1: the dense joint covariance of a group of
+  # the dense joint covariance of a group of
   # 10000 levels took 1.7 to 2.4 GB, and stayed in the fit's cache, so
   # saveRDS() of a fit grew from 2.5 to 194 MB at 5000 levels
   set.seed(7)
@@ -172,7 +172,7 @@ test_that("ranef(condVar = TRUE) names the column that replaced it", {
 })
 
 test_that("coef() on a whitened REML design reads the factor's covariance", {
-  # short check of lane parity3, S1: a REML fit of a degree-9 raw
+  # a REML fit of a degree-9 raw
   # polynomial keeps its covariance as a factor (sdr_unwhiten()); solving
   # the natural joint precision instead put coef()'s Est.Error 1.2e-4 off
   # the prediction path's, with no warning
@@ -193,7 +193,7 @@ test_that("coef() on a whitened REML design reads the factor's covariance", {
 })
 
 test_that("ranef() and coef() read a whitened fit's factor, not V", {
-  # second short check of lane parity3, T1: below joint_root_limit() the
+  # below joint_root_limit() the
   # route formed V = root root' on every call (7.9 s of tcrossprod() at
   # 3990 levels), which nothing on that route reads. A structural check:
   # with the sdreport formed, neither method reaches joint_cov_whole()

@@ -2,7 +2,7 @@
 # its own entry. `pkgload::load_all()` of an extension runs its
 # .onLoad() a second time with new closures, and the two list registries
 # used to append them, so each of its frame checks ran twice per fit for
-# the rest of the session (backlog, testiso).
+# the rest of the session.
 #
 # "Again" has to be provable, because a wrong merge drops a check with no
 # word while a wrong duplicate only runs one twice: the same code, and
@@ -46,7 +46,7 @@ test_that("a frame check registered again runs once, in its place", {
 })
 
 test_that("two checks one factory made for different values stay two", {
-  # the absent case the review constructed: a key of code alone dropped
+  # the absent case: a key of code alone dropped
   # the refusing check and the fit ran
   local_frmtmb_registries()
   ns <- asNamespace("frmtmb")
@@ -70,7 +70,7 @@ test_that("two checks one factory made for different values stay two", {
 })
 
 test_that("a value one frame further up keeps two checks apart", {
-  # the short check's cases: the value that differs is not in the
+  # the value that differs is not in the
   # closure's own environment, so a key of that environment alone merged
   # them and the refusing check was lost
   local_frmtmb_registries()
@@ -140,7 +140,7 @@ test_that("an environment or a pointer among the values is never merged", {
 test_that("a named environment that is not a namespace is never merged", {
   # attr(e, "name") or attach() gives an environment a name; stopping
   # the walk there keyed the closure by its code alone, and two checks
-  # whose values differed merged (short check, fix round 2)
+  # whose values differed merged
   local_frmtmb_registries()
   ns <- asNamespace("frmtmb")
   n0 <- length(ns$frmtmb_frame_checks$fns)

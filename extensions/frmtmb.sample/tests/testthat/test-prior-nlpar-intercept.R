@@ -2,9 +2,9 @@
 # set_prior(class = "Intercept", nlpar = "a"), on frm_sample(). Where
 # a ~ 1 it is brms's class row class = "b", nlpar = "a", bound
 # included, so the bound reaches the prior draws as well as the
-# posterior. Through the first fix round it was a coefficient row whose
+# posterior. Through the first fix it was a coefficient row whose
 # bound the prior draws ignored: the prior of a went down to -1.67
-# under lb = 0 (dev/reviews/2026-10-28-meme.md, S1). Where the
+# under lb = 0. Where the
 # parameter has more than an intercept, a bound on its intercept is a
 # bound on one coefficient, which brms refuses, and so does this.
 
@@ -115,8 +115,7 @@ test_that("with a slope, a bound on the intercept is refused", {
 # the intercept spelling's density, else the class row's, and on each
 # side its bound, else the class row's. frm_sample() kept the later of
 # the two, so the order decided the prior: under pA + pB the posterior
-# mean of b_a_Intercept was 0.470, under pB + pA 4.833
-# (dev/reviews/2026-10-28-meme.md, short check of fix round 2, S3).
+# mean of b_a_Intercept was 0.470, under pB + pA 4.833.
 
 pni_pair <- function() {
   list(pA = set_prior("normal(5, 0.1)", class = "Intercept", nlpar = "a"),
@@ -223,8 +222,7 @@ test_that("a fit's own intercept prior and the call's class row sample one prior
 # as frmtmb.sample 0.24.0 and brms do, while the sampler uses the merged
 # prior. Release fix R1 printed the one merged class row in their place:
 # `normal(5, 0.1)` on the class with the class row's bound, a row nobody
-# wrote, and the user's `normal(10, 1)` was gone
-# (dev/reviews/2026-10-29-release.md, finding 2).
+# wrote, and the user's `normal(10, 1)` was gone.
 test_that("prior_summary() keeps both spellings while the sampler merges them", {
   skip_sampler()
   d <- pni_data()

@@ -1,8 +1,7 @@
 # brms 2.23.0 on the layers of test-linpred-layers.R, at the same parameter
 # values (a Fixed_param brmsfit, brms_fixed_fit()). Pair p013's model and the
-# others that a cs() term reaches. Seen to fail on 0.78.0 (rellib-r16):
-# frm_curve() against posterior_linpred() read Inf, a length mismatch
-# (dev/predread-cscurve.R).
+# others that a cs() term reaches. Seen to fail on 0.78.0:
+# frm_curve() against posterior_linpred() read Inf, a length mismatch.
 
 skip_unless_brms()
 skip_on_cran()

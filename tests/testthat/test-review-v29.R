@@ -2,7 +2,7 @@
 # phylogenetic regression, meta-analysis, ordinal cs(), multivariate
 # |ID| blocks).
 #
-# The headline one is F1: the whole point of gr(cov = A) is
+# The headline one is the first: the whole point of gr(cov = A) is
 # heritability-as-ICC, and the block's standard deviation was invisible
 # to hypothesis() and variables(), so the idiom could not be written at
 # all. The rest are a false-positive check, a prediction that never left
@@ -44,7 +44,7 @@ v29_animal_data <- function(seed, ng = 40, per = 1L, sd_u = 0.8,
 }
 
 
-## F1 -------------------------------------------------------------------
+## sd of known-structure blocks ----------------------------------------
 # hypothesis() and variables() skipped every known-structure block, so
 # sd_<group>__<term> did not exist for gr(cov =), gr(prec =) or
 # equalto() and the ICC could not be written.
@@ -148,7 +148,7 @@ test_that("blocks whose theta is not a set of sds stay excluded", {
 })
 
 
-## F2 -------------------------------------------------------------------
+## vcov(full = TRUE) under REML ----------------------------------------
 # vcov(full = TRUE) refused to report theta under REML, which left no
 # delta-method route to a variance component for a REML fit.
 
@@ -179,7 +179,7 @@ test_that("vcov(full = TRUE) carries theta under REML", {
 })
 
 
-## F3 -------------------------------------------------------------------
+## observation-level check on gr(cov = A) -----------------------------
 # The observation-level-random-effect check fired on gr(cov = A) fits
 # with one row per level, where the fixed relationship matrix breaks the
 # confounding it warns about.
@@ -206,7 +206,7 @@ test_that("the OLRE check skips known-structure blocks", {
 })
 
 
-## F4 -------------------------------------------------------------------
+## frm_linpred(type = "response") on ordinal families -----------------
 # frm_linpred(type = "response") returned the linear predictor for the
 # ordinal families; an ordinal response has no mean, so what "response"
 # has to give is the category distribution.
@@ -319,7 +319,7 @@ test_that("cs() terms enter the ordinal predictions and are re-evaluated", {
 })
 
 
-## F5 -------------------------------------------------------------------
+## anova() of models of one dimension ----------------------------------
 # anova() ran pchisq(0, df = 0), which is 0, so two models of the same
 # dimension printed "< 2.2e-16 ***" for a test that never happened.
 
@@ -350,7 +350,7 @@ test_that("anova() reports NA, not a p-value, at zero df difference", {
 })
 
 
-## F6 -------------------------------------------------------------------
+## confint_varcorr() at a boundary correlation -------------------------
 # confint_varcorr() degenerated on a boundary correlation (the Fisher-z
 # clamp flattened the jacobian, so lwr == est == upr == the clamp), and
 # VarCorr()/ranef() looked their blocks up by name, so two blocks with
@@ -386,13 +386,13 @@ test_that("a boundary correlation reports NA bounds, not a clamp", {
   se1 <- sqrt(diag(RTMB::sdreport(r1)$cov.fixed))[names(o1$par) == "ls"]
 
   # Where the optimizer stops on the way to +1 is rounding. The
-  # correlation parameter ends between 1666 and 13371 on ulp-moved data
-  # (dev/ci701-findings.md). Most stops end with a convergence warning,
+  # correlation parameter ends between 1666 and 13371 on ulp-moved data.
+  # Most stops end with a convergence warning,
   # and then the standard-error check does not run. The macOS runner
   # stopped where nlminb reports convergence, and then the check runs.
   # Two starts reach that side here: t = 500, and t = 2000 on data moved
   # by a few ulps (seed 8004), a code-0 stop where 0.70.0 lost both sds
-  # as flat (lane ci701 review, R3). The assertions hold on both sides.
+  # as flat. The assertions hold on both sides.
   dk <- dd
   set.seed(8004)
   for (v in c("x", "y1", "y2")) {
@@ -451,7 +451,7 @@ test_that("a boundary correlation reports NA bounds, not a clamp", {
 test_that("a lost correlation leaves the sd intervals of its block", {
   # y ~ x + (1 + x | g) with no slope variance: the correlation runs to
   # +/-1 and the check removes it alone (10 of 10 ulp-moved fits per
-  # seed, dev/ci701-vc-check.R). 0.70.0 read the NaN row of the
+  # seed). 0.70.0 read the NaN row of the
   # correlation into both sd rows, so confint_varcorr() had no interval
   # where VarCorr() reported a standard error.
   for (s in c(2L, 7L, 8L)) {
@@ -489,7 +489,7 @@ test_that("a lost correlation leaves the sd intervals of its block", {
 test_that("a block of dimension 3 keeps the 0.70.0 check", {
   # In a wider block one Cholesky parameter past 70.7 need not put a
   # correlation near +/-1, and pulling it back moves the interior
-  # correlations of its row (lane ci701 review, R1), so se_edge_cor()
+  # correlations of its row, so se_edge_cor()
   # asks only a block of dimension 2. Here the x slope is a multiple of
   # the intercept, and the fit starts with that parameter at 2000.
   set.seed(3)
@@ -582,7 +582,7 @@ test_that("blocks sharing a grouping factor are all reported, not the first twic
 })
 
 
-## F1 (follow-up) --------------------------------------------------------
+## |ID| guard before the gr() rewrite ----------------------------------
 # The |ID| guard in parse_linpred() runs BEFORE the gr() rewrite turns
 # cls from "us" into "gr_cov"/"gr_prec", so exactly those two slipped
 # through; the merged block was then a us density that never read aux_A,
@@ -734,7 +734,7 @@ test_that("the long-format spelling fits through the same path", {
 })
 
 
-## F4 (follow-up) --------------------------------------------------------
+## callers of frm_linpred() on the response scale ----------------------
 # Three internal callers of frm_linpred() assumed a vector on the response
 # scale.
 

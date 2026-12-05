@@ -1,4 +1,4 @@
-# The Phase 0 scale tier's helper is copied into every package with a
+# The realistic-scale test helper is copied into every package with a
 # scale row rather than shared, because a testthat helper lives under
 # `tests/testthat/` and is not installed, so an installed frmtmb.eam
 # cannot read a helper that lives in frmtmb. Sharing it would mean
@@ -47,8 +47,7 @@ jobs:
           # The COUNT is asserted, not just reported. Without this the
           # job passes when a copy is DELETED: one file still hashes to
           # one distinct value, and a guard that does not notice a file
-          # vanishing is not a guard. This is the empty-sweep shape that
-          # bit two other lanes this round.
+          # vanishing is not a guard.
           if [ "$n" -ne 7 ]; then
             echo "expected 7 copies of helper-scale.R, found $n." >&2
             echo "A copy was added or deleted. If a package gained" >&2

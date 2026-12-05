@@ -2,11 +2,11 @@
 # of the whole model ("only"), prior_draws(), and update(sample_prior =).
 #
 # The expected names are brms 2.23.0's, read from brms fits of the same
-# models (dev/priordraws-brms-names.R; dev/priordraws-findings.md,
-# section 1). Each draw column is checked against the exact prior it
+# models.
+# Each draw column is checked against the exact prior it
 # should come from, truncation included, by a one-sample KS test on a
 # fixed seed. The agreement with brms's own draws, "only" runs and
-# evidence ratios is measured in dev/priordraws-evidence.R.
+# evidence ratios was measured separately.
 
 skip_on_cran()
 withr::local_options(mc.cores = 1, .local_envir = teardown_env())
@@ -77,8 +77,8 @@ test_that("the prior draws carry brms's names, in brms's order", {
 
 test_that("prior_samples() is brms's deprecated prior_draws()", {
   # brms 2.23.0 warns "'prior_samples' is deprecated. Please use
-  # 'prior_draws' instead." and returns prior_draws() (backlog 4370,
-  # dev/sampfront-brms-probe.R); frmtmb.sample had no such function
+  # 'prior_draws' instead." and returns prior_draws();
+  # frmtmb.sample had no such function
   cs <- pd_case()
   dep <- "'prior_samples' is deprecated. Please use 'prior_draws' instead."
   expect_identical(
@@ -280,7 +280,7 @@ test_that("missing values of an mi() term are refused under \"only\"", {
 test_that("a mi(sdy) response with no missing value samples under \"only\"", {
   skip_sampler()
   # brms 2.23.0 keeps normal_lpdf(Y[Jme] | Yl[Jme], noise[Jme]) outside
-  # `if (!prior_only)` (dev/review-priordraws-mi.R), so the latent
+  # `if (!prior_only)`, so the latent
   # responses are drawn around the observed ones with sd sdy
   d <- pd_data()
   d$sdy <- 0.3
@@ -320,8 +320,8 @@ test_that("an me() model samples under \"only\" once meanme, sdme are proper", {
   skip_sampler()
   d <- pd_data()
   d$sdx <- 0.3
-  # brms 2.23.0 names meanme_1 while it is flat, then sdme_1
-  # (dev/meme-out/brms-order.txt). Through 0.77.0 frmtmb had no slot for
+  # brms 2.23.0 names meanme_1 while it is flat, then sdme_1.
+  # Through 0.77.0 frmtmb had no slot for
   # either class and refused every me() model here
   pb <- set_prior("normal(0, 1)", class = "b")
   run <- function(pr, iter = 100) {
@@ -351,7 +351,7 @@ test_that("ordinal threshold priors of their own are drawn as brms's", {
   d$x <- d$xo + stats::rnorm(60, 0, 0.3)
   d$y <- 1 + 0.5 * d$xo + stats::rnorm(60)
   d$yo <- cut(d$y, c(-Inf, 0, 1, 2, Inf), labels = FALSE)
-  # brms 2.23.0 on these data (dev/priordraws-brms-me.R): b,
+  # brms 2.23.0 on these data: b,
   # Intercept__1 from normal(0, 2), Intercept__2 and __3 from the class
   # default student_t(3, 0, 2.5), in that order
   ds <- pd_quiet(frm_sample(
@@ -379,8 +379,8 @@ test_that("update() names an unnamed argument that is not a formula", {
 test_that("a smooth in two predictors gets one sds column for each", {
   skip_sampler()
   d <- pd_data()
-  # brms 2.23.0: Intercept sds_sx sds_sz Intercept_sigma sds_sigma_sx
-  # (dev/priordraws-names2.R). s(x) in the location and s(x) in sigma
+  # brms 2.23.0: Intercept sds_sx sds_sz Intercept_sigma sds_sigma_sx.
+  # s(x) in the location and s(x) in sigma
   # share a label and are two terms
   ds <- pd_quiet(frm_sample(bf(y ~ s(x) + s(z), sigma ~ s(x)), data = d,
                             family = gaussian(), sample_prior = "yes",
@@ -406,7 +406,7 @@ test_that("a flat sd has no prior draws, and \"only\" refuses it as brms", {
   pr <- set_prior("normal(0, 1)", class = "b") +
     set_prior("", class = "sd", lb = 0)
   # brms 2.23.0 on (1 | g) with a flat sd: "Error occurred for parameter
-  # 'sd_1'" (dev/priordraws-brms-only.R)
+  # 'sd_1'"
   expect_error(frm_sample(bf(y ~ x + (1 | g)), data = d,
                           family = gaussian(), prior = pr,
                           sample_prior = "only", chains = 1, iter = 100,
@@ -419,10 +419,7 @@ test_that("a flat sd has no prior draws, and \"only\" refuses it as brms", {
   expect_identical(names(prior_draws(ds)), c("Intercept", "b", "sigma"))
 })
 
-# ---- the 0.77.0 consolidation: the four lanes together -----------------
-# priordraws' review asked for these on the merge with reslot, sigmainn
-# and mointerop (dev/priordraws-findings.md, section 13; the probe is
-# dev/rel077-overlap.R)
+# ---- prior draws with the 0.77.0 slots, sigma and mo() -----------------
 
 pd_ac_data <- function() {
   set.seed(1)
@@ -436,8 +433,8 @@ test_that("default ar, ma and cosy get no prior draws, and \"only\" names them",
   skip_sampler()
   # brms 2.23.0 declares ar and ma (cov = TRUE) and cosy on their
   # interval with no prior statement, so "yes" draws none and "only" is
-  # refused naming the parameter (dev/review-priordraws-acdefault.R).
-  # The priordraws lane alone drew them, from the 0.76.0 uniform default
+  # refused naming the parameter.
+  # An earlier build drew them, from the 0.76.0 uniform default
   d <- pd_ac_data()
   pr <- set_prior("normal(0, 1)", class = "b")
   for (cs in list(list(f = y ~ x + ar(time = t, gr = h, cov = TRUE),
@@ -462,8 +459,8 @@ test_that("\"only\" draws sigma under ar(cov = TRUE) from its own prior", {
   skip_sampler()
   # sigma is brms's innovation sd under cov = TRUE, and its prior is on
   # that parameter, so "only" gives exponential(1) on the sigma column.
-  # With sigma the marginal sd (the priordraws lane alone) the mean was
-  # 7.95 Monte Carlo standard errors from 1 (priordraws' review, O3)
+  # With sigma the marginal sd (an earlier build) the mean was
+  # 7.95 Monte Carlo standard errors from 1
   d <- pd_ac_data()
   pr <- set_prior("normal(0, 1)", class = "b") +
     set_prior("normal(1, 2)", class = "Intercept") +
@@ -483,7 +480,7 @@ test_that("\"only\" draws sigma under ar(cov = TRUE) from its own prior", {
 
 test_that("a two-value mo() draws its one prior weight as 1", {
   skip_sampler()
-  # brms's simplex[1]: mointerop's two-value mo() under "yes"
+  # brms's simplex[1]: a two-value mo() under "yes"
   set.seed(3)
   dm <- data.frame(m2 = rep(1:2, 30))
   dm$y <- 0.5 * dm$m2 + stats::rnorm(60)

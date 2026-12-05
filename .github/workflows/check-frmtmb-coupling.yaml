@@ -103,9 +103,9 @@ jobs:
       #
       # These counts are a record, not an assertion. No step here
       # compares them, so drift cannot fail the job, which is how the
-      # previous set went stale. Remeasured 2026-09-10 with
-      # dev/coh-suite-onefile.R. Of the change from that set, coherence
-      # 58 to 61 is item 2.6's new test; cross-spectrum 61 to 96,
+      # previous set went stale. Remeasured 2026-09-10. Of the change
+      # from that set, coherence
+      # 58 to 61 is the within-condition test; cross-spectrum 61 to 96,
       # cross-wishart 203 to 211, and the two files the old list did not
       # name were already drifting and were refreshed in the same pass.
       - uses: r-lib/actions/check-r-package@v2

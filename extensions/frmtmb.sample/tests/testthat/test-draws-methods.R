@@ -82,7 +82,6 @@ test_that("as.array() and as.matrix() take brms's chain and iteration", {
   expect_identical(nrow(as.data.frame(cs$ds, chain = 1)), k)
   # the dots are still refused past the two names brms passes on, by the
   # function the caller called; the refusal named draws_accessor_args()
-  # (backlog 1547)
   expect_error(as.array(cs$ds, chains = 1),
                "as.array() has no argument `chains`", fixed = TRUE)
   expect_error(as.matrix(cs$ds, chains = 1),
@@ -270,8 +269,8 @@ test_that("rhat() and neff_ratio() are brms's, on this package's names", {
   # rank-normalized split-R-hat, and its neff_ratio.brmsfit is
   # min(ess_bulk, ess_tail) / ndraws. Both used to be bayesplot on the
   # stanfit, which is rstan's classic split-R-hat and rstan's n_eff and
-  # which reported STAN's parameter names. dev/brmsmatch-findings.md
-  # has the size of both gaps, measured on 4 chains of 500.
+  # which reported STAN's parameter names. Both gaps were measured on
+  # 4 chains of 500.
   cs <- dm_case()
   skip_if_not_installed("posterior")
   a <- posterior::as_draws_array(cs$ds)
@@ -307,7 +306,7 @@ test_that("summary() reports brms's three diagnostics, agreeing with rhat()", {
   # so in brms summary(fit)[, "Rhat"] and rhat(fit) are one number.
   # This used to be rstan's classic split-R-hat under the same header
   # beside a rank-normalized rhat(), below 1 in one column and above it
-  # in the other on the fit dev/reviews/20260915-brmsmatch.md measured.
+  # in the other on one measured fit.
   cs <- dm_case()
   skip_if_not_installed("posterior")
   s <- summary(cs$ds)
@@ -324,9 +323,9 @@ test_that("summary() reports brms's three diagnostics, agreeing with rhat()", {
                unname(apply(cs$ds$draws[, rownames(s)], 2, stats::median)))
   expect_error(summary(cs$ds, priors = TRUE), "prior_summary")
   # old brms printed WAIC under waic = TRUE, brms 2.23.0 ignores it, and
-  # neither summary prints it: refused by name, naming waic() (lane
-  # postfix; 0.18.0 gave the generic "has no argument `waic`",
-  # dev/postfix-log/probe-before.txt). waic = FALSE asks for nothing
+  # neither summary prints it: refused by name, naming waic() (0.18.0
+  # gave the generic "has no argument `waic`").
+  # waic = FALSE asks for nothing
   expect_error(summary(cs$ds, waic = TRUE), "waic(x) computes it",
                fixed = TRUE)
   expect_identical(summary(cs$ds, waic = FALSE), s)
@@ -399,7 +398,7 @@ test_that("mcmc_plot() and pairs() call bayesplot on the draws array", {
   skip_if_not_installed("bayesplot")
   skip_if_not_installed("ggplot2")
   # pairs() draws as it builds its grid, and without a device R opens
-  # Rplots.pdf in the tests directory (dev/simnewdata-log/rplots-base.txt)
+  # Rplots.pdf in the tests directory
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off(), add = TRUE)
   expect_s3_class(mcmc_plot(cs$ds), "ggplot")
@@ -472,7 +471,7 @@ test_that("the brms-only methods refuse with a reason and a replacement", {
   expect_error(expose_functions(fd), "already plain R")
   expect_error(restructure(fd), "upgrade path")
   # posterior_samples(), nsamples() and parnames() left this list at
-  # item 2.6f: brms keeps all three live with a deprecation warning and
+  # 0.61.0: brms keeps all three live with a deprecation warning and
   # so does this package now. Their behavior is asserted in
   # test-brms-shapes-draws.R, on draws that exist.
 })
@@ -509,7 +508,6 @@ test_that("the matrix-response guards name the function that hit them", {
 test_that("a category response refuses a predictive error, as in brms", {
   # brms refuses predictive_error() and residuals() for every
   # polytomous family, whatever the method
-  # (dev/correct-log/brms-resid.txt)
   skip_sampler()
   set.seed(17)
   n <- 120
@@ -579,7 +577,7 @@ test_that("conditional_effects() runs on formula-route draws", {
 test_that("conditional_effects() on draws refuses what it cannot mean", {
   cs <- dm_case()
   # method = "predict" draws the posterior predictive band now, as brms
-  # does (lane postfix, test-conditional-effects-draws.R); a method
+  # does (test-conditional-effects-draws.R); a method
   # neither brms nor the fit method has is still refused
   expect_error(conditional_effects(cs$ds, method = "nosuch"),
                "must be one of")
@@ -629,7 +627,7 @@ test_that("hypothesis() on draws names a covariate sigma b_sigma", {
 })
 
 test_that("a missing mi() response is no observation on draws", {
-  # lane wt-defects, punch round 1: the frame's placeholder 0 at a
+  # the frame's placeholder 0 at a
   # missing row was read as an observation, so predictive_error() gave
   # 0 - yrep there. brms keeps Y NA (get_y(internal = TRUE)): its error
   # is NA there, its bayes_R2() NA, and pp_check() drops the row
@@ -651,7 +649,7 @@ test_that("a missing mi() response is no observation on draws", {
   expect_true(all(is.na(bayes_R2(ds, method = "residual",
                                  summary = FALSE))))
   expect_false(anyNA(bayes_R2(ds, summary = FALSE)))
-  # punch round 2, R2: a loo type died inside bayesplot on "One of 'lw'
+  # a loo type died inside bayesplot on "One of 'lw'
   # and 'psis_object' must be specified"; log_lik() refuses mi() fits
   skip_if_not_installed("bayesplot")
   expect_error(suppressMessages(pp_check(ds, type = "loo_pit_overlay")),
@@ -659,10 +657,10 @@ test_that("a missing mi() response is no observation on draws", {
                fixed = TRUE)
 })
 
-# Lane postfix (2026-10-13): frm_sample() of a frm_multiple() result,
+# frm_sample() of a frm_multiple() result,
 # brms's brm_multiple() posterior, which combines the chains of every
 # imputation. 0.18.0 had no route to it: frm_sample() read the pooled
-# object as a formula (dev/postfix-log/multiple-sample-before.txt).
+# object as a formula.
 test_that("frm_sample() of a frm_multiple() result combines the imputations", {
   skip_sampler()
   set.seed(8)
@@ -699,8 +697,8 @@ test_that("frm_sample() of a frm_multiple() result combines the imputations", {
   bad$fits[[2]] <- frm(bf(y ~ x + z), family = gaussian(), data = d2)
   expect_error(quiet(frm_sample(bad, chains = 1, iter = 100, refresh = 0)),
                "different parameters from the first")
-  # brms's diagnostics of a brm_multiple() fit (fix round 1, review
-  # item 3): no R-hat or ESS across imputations (brms summary.R:109),
+  # brms's diagnostics of a brm_multiple() fit: no R-hat or ESS across
+  # imputations (brms summary.R:109),
   # and a relative efficiency of 1 in loo() (brms loo.R:770); one
   # imputation's draws keep both
   expect_equal(colnames(summary(ds)),

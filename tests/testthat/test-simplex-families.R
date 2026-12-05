@@ -5,9 +5,8 @@
 # multivariate normal density by hand, after brms's Stan functions
 # (chunks/fun_dirichlet_logit.stan, fun_logistic_normal.stan, and Stan's
 # own dirichlet_lpdf for dirichlet2), not from the package code. The
-# brms behaviour each test pins was read off brms 2.23.0 itself:
-# dev/famsimplex-brms-probe.R and dev/famsimplex-brms-fits2.R, recorded
-# in dev/famsimplex-findings.md. Tolerances are ratios: to the double
+# brms behavior each test pins was read off brms 2.23.0 itself.
+# Tolerances are ratios: to the double
 # epsilon times the sum of the absolute terms for a density (the
 # lgamma() terms cancel, so the value alone does not measure what
 # rounding can reach), to the measured log-likelihood for a fit, and to
@@ -147,7 +146,7 @@ test_that("the response check follows brms's, row by row", {
   Yb[1, 1] <- Yb[1, 1] + 1e-5
   expect_error(fit_y(Yb), "Response values in simplex models must sum to 1")
   # ONE row 1e-7 off in 300: brms's all.equal() test is a mean over rows
-  # and passes it (dev/famsimplex-edge.log); the per-row test refuses it
+  # and passes it; the per-row test refuses it
   Yb <- Y
   Yb[1, 1] <- Yb[1, 1] + 1e-7
   expect_error(fit_y(Yb, logistic_normal()),
@@ -376,7 +375,7 @@ test_that("fitted() and predict() return brms's arrays", {
   dd <- sx_data_dir(12)
   fit <- frm(bf(Y ~ x, phi ~ z), family = dirichlet(), data = dd)
   f <- fitted(fit)
-  # brms 2.23.0: 300 x 4 x 3, P(Y = a) ... (dev/famsimplex-brms-fits2-dir.log)
+  # brms 2.23.0: 300 x 4 x 3, P(Y = a) ...
   expect_identical(dim(f), c(300L, 4L, 3L))
   expect_identical(dimnames(f)[[3]], c("P(Y = a)", "P(Y = b)", "P(Y = c)"))
   expect_null(dimnames(f)[[1]])
@@ -462,7 +461,7 @@ test_that("the prior table has brms's classes, and lncor takes lkj()", {
 
 test_that("the first predicted category may take its own formula", {
   # brms 2.23.0 builds bf(Y ~ x, mub ~ z) on a dirichlet() response
-  # whose first predicted category is b (dev/famsimplex-brms-first.log);
+  # whose first predicted category is b;
   # the parser used to keep the first location dpar for the main formula
   # alone, on every family with several of them
   dd <- sx_data_dir(17)
@@ -497,7 +496,7 @@ test_that("categorical() takes a formula for its first predicted category", {
 test_that("a constant on a location of a family with several is refused", {
   # the location was built from a formula whatever the constant said, so
   # the fit returned the estimate the user had asked to replace; brms
-  # 2.23.0 ignores it the same way (dev/famsimplex-rev-pfix-*.log)
+  # 2.23.0 ignores it the same way
   held <- "cannot be held at a value"
   dd <- sx_data_dir(19)
   expect_error(frm(bf(Y ~ x, muc = 0), family = dirichlet(), data = dd),

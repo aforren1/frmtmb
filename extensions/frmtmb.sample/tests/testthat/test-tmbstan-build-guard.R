@@ -68,7 +68,7 @@ test_that("skip_sampler() skips on a broken build and runs on a clean one", {
   expect_s3_class(caught, "skip")
   expect_match(conditionMessage(caught), "StanHeaders", fixed = TRUE)
 
-  # and the arm every guard in the 0.55.1 round got wrong: a gate that
+  # and the arm every guard in 0.55.1 got wrong: a gate that
   # skipped unconditionally would look identical to this one on a
   # healthy machine, so the clean build must reach the code AFTER the
   # skip
@@ -124,8 +124,7 @@ test_that("the reverse-mode gradient is the model's, not a standard normal", {
   # placeholder is spelled. That last part is its whole value: an
   # upstream that renames the placeholder leaves
   # tmbstan_build_broken() answering FALSE on a sampler that is still
-  # wrong, and this is what would still notice (measured:
-  # dev/tmbstan-findings.md).
+  # wrong, and this is what would still notice (measured).
   #
   # It runs only on builds the static check passes, because
   # skip_sampler(), the first line of this block, skips first. That is
@@ -163,8 +162,8 @@ test_that("the reverse-mode gradient is the model's, not a standard normal", {
     g_obj <- -as.numeric(fit$obj$gr(u))
     # what an affected build returns, in closed form rather than from
     # memory: its density is the standard normal kernel -sum(u^2)/2,
-    # so its gradient is -u. dev/prior-dropping-investigation.md
-    # recorded exactly that from the affected container, where stan_lp
+    # so its gradient is -u, exactly what was recorded from
+    # the affected container, where stan_lp
     # came back as -mu^2/2 and stan_gr as -mu.
     g_bad <- -u
     scale <- max(abs(g_obj))

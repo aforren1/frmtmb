@@ -290,7 +290,7 @@ gp_by_contrasts <- function(fac, cmc, ctr = NULL) {
 #' by-factor's design column otherwise. A by-level the fit never saw is
 #' refused with brms's own message: brms's `validate_newdata()` stops on
 #' it before any prediction is made, `allow_new_levels = TRUE` included
-#' (measured on brms 2.23.0, `dev/gpby-brms-newlevel.R`).
+#' (measured on brms 2.23.0).
 #'
 #' @noRd
 gp_by_mult <- function(by, newdata, env, n) {
@@ -360,7 +360,7 @@ gp_brms_terms <- function(fit) {
   # two terms on the same covariates share brms's label, and brms 2.23.0
   # repairs the names it gets with make.unique(sep = "__")
   # (repair_stanfit()): gp(x1, k = 10) + gp(x1, k = 5) has sdgp_gpx1 and
-  # sdgp_gpx1__1 (dev/gp-findings.md, 5006). `dup` is the suffix a block
+  # sdgp_gpx1__1. `dup` is the suffix a block
   # took, which a z name puts after its index, as brms's does
   sd_all <- unlist(lapply(out, `[[`, "sdgp"))
   ls_all <- unlist(lapply(out, function(e) as.vector(e$lscale)))

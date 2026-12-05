@@ -1,6 +1,6 @@
 ## hmm_starts(): refits from jittered starting values.
 ##
-## The construction at the top is probe D4 of dev/hmm-feasibility.md,
+## The construction at the top is probe D4 of the feasibility study,
 ## the measurement this function exists for. Its point is not that
 ## hmm_starts() works, it is that WITHOUT it the fit is wrong and
 ## nothing says so: the cold start converges to a local optimum with

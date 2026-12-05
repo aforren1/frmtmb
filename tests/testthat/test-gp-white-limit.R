@@ -5,8 +5,8 @@
 # fit, told by a message. Where it does not (a prior on lscale, a stop on
 # the way there), the warning stays.
 
-# Rows 3 (white) and 6 (resolved) of the gpfield review's 30 gaussian fits
-# (dev/reviews/gpfield-review-basis.R): f from an exact squared exponential
+# Rows 3 (white) and 6 (resolved) of 30 measured gaussian fits:
+# f from an exact squared exponential
 # GP of length scale 0.7 on [0, 10], noise sd 0.3, 60 rows.
 gpw_data <- function(row) {
   set.seed(9600 + row)
@@ -85,8 +85,8 @@ test_that("a field whose ridge is not level keeps the warning", {
   se <- sqrt(diag(frmtmb:::sdr_of(rp$fit)$cov.fixed))
   expect_true(all(is.finite(se)))
   # the white fit moved back along its own ridge to 0.01 of the spacing,
-  # where the likelihood still rises toward the limit (by about 1e-4,
-  # dev/gpselimit-findings.md): no proof there
+  # where the likelihood still rises toward the limit (by about 1e-4):
+  # no proof there
   om <- frmtmb:::outer_par_map(fit)
   pos <- which(om$comp == "theta")[bk$theta_idx]
   t <- log(0.01 * sp) - fit$estimates$theta[bk$theta_idx[2L]]
@@ -121,8 +121,8 @@ test_that("a stop in the white plateau short of a maximum keeps the warning", {
   # row 6 is resolved (length scale 1.06 of the spacing); started deep in
   # the white plateau the optimizer stops there, 5.18 short, where every
   # gradient is about 0 and the ridge toward 0 is level: only the way back
-  # tells it from the limit (dev/reviews/2026-11-17-gpselimit.md, finding
-  # 2). From 1e-3 of the spacing it stops where the ridge still rises
+  # tells it from the limit.
+  # From 1e-3 of the spacing it stops where the ridge still rises
   # toward 0. Neither is a boundary, and neither loses its SEs as one
   d <- gpw_data(6)
   f0 <- gpw_fit(bf(y ~ gp(x, k = 30)), data = d, family = gaussian())$fit
@@ -154,7 +154,7 @@ test_that("a stop in the white plateau short of a maximum keeps the warning", {
 test_that("the white sub-GPs of gp(by = f) have no standard error", {
   # 0.83.0 kept finite SEs on two of the four white hyperparameters here
   # (and on all four on sweep row 21, sdgp 197.7), with no word: the
-  # Hessian did not remove the ridges (review finding 3)
+  # Hessian did not remove the ridges
   d <- gpw_data(3)
   d$f <- factor(rep(c("a", "b"), length.out = nrow(d)))
   r <- gpw_fit(y ~ gp(x, by = f, k = 10), data = d)
@@ -177,7 +177,7 @@ test_that("the white sub-GPs of gp(by = f) have no standard error", {
 
 test_that("a white field at a doubted stop keeps the warning", {
   # a field in a nonlinear parameter whose fit stops at code 1, false
-  # convergence, beside a white field (review finding 4, seed 2): the
+  # convergence, beside a white field (seed 2): the
   # ridge is level with the rest held at the stop, but the stop is not
   # known to be a maximum, so it is no boundary fit
   set.seed(52302)

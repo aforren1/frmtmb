@@ -3,7 +3,6 @@
 # approximate field's center and boundary. From the kept rows they moved,
 # and a deletion held a change of basis. The reference is the fit with the
 # deleted row's weight 0, whose frame has the full data's scale.
-# Numbers in dev/gp-findings.md, 6195.
 
 gpi_data <- function() {
   set.seed(6195)

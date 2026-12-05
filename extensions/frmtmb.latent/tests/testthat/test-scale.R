@@ -1,4 +1,4 @@
-## Phase 0 of dev/extension-gaps-plan.md: the hmm and lca rows.
+## The realistic-scale measurement tier: the hmm and lca rows.
 ##
 ## hmm: 50 sequences x 500 steps, K = 3 gaussian, `tr12 ~ (1 | id)`.
 ## 25,000 rows. Tape-build growth past T = 20,000 was measured in the
@@ -10,12 +10,10 @@
 ## The plan calls this row cheap and includes it for completeness.
 ##
 ## Neither row asserts recovery of a state-indexed parameter, because a
-## finite mixture is only identified up to a relabeling and Phase 0 is a
-## cost measurement. The estimates against the truth are RECORDED, and
-## Phase 2's items 2.3 and 2.4 are where they are validated against
-## depmixS4, hmmTMB and poLCA.
+## finite mixture is only identified up to a relabeling and this tier is
+## a cost measurement. The estimates against the truth are RECORDED, and
+## they are validated against depmixS4, hmmTMB and poLCA elsewhere.
 ##
-## See dev/scale-findings.md for the numbers this produced.
 
 latent_truth <- list(
   mu = c(-2, 0, 3), sigma = 0.7,

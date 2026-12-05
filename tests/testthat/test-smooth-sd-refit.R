@@ -1,7 +1,6 @@
 # smooth_sd_refit() (R/fit-smooth-sd.R): a smooth's sd can stop at a
 # maximum inside, below a higher one at its boundary, or at the boundary
-# below a maximum inside, at code 0 and in silence. The data are those
-# of dev/smoothsd-f11.R.
+# below a maximum inside, at code 0 and in silence.
 
 ssr_data <- function(seed) {
   set.seed(seed)
@@ -28,11 +27,10 @@ test_that("a smooth's sd that stops on the wrong side reaches the maximum", {
   skip_on_cran()
   # seed, fit options, y's scale, and where the reference fit starts the
   # thetas (the stop's, with one moved); on 0.84.0 each stopped 0.11 to
-  # 0.65 short (dev/smoothsd-findings.md). y * 100 and y * 10: the sd of
+  # 0.65 short. y * 100 and y * 10: the sd of
   # sigma's smooth does not change with y's units, and a line that did
-  # left seeds 5 and 8 short (dev/reviews/2026-11-24-smoothsd.md, 1).
-  # Seed 46 stops with that sd at the boundary, below a maximum inside
-  # (finding 2).
+  # left seeds 5 and 8 short.
+  # Seed 46 stops with that sd at the boundary, below a maximum inside.
   at <- function(k, v) function(th) replace(th, k, v)
   cases <- list(list(5, list(), 1, at(2L, -10)),
                 list(8, list(), 1, at(2L, -10)),
@@ -59,8 +57,7 @@ test_that("a smooth's sd that stops on the wrong side reaches the maximum", {
     refs[[i]] <- list(d = d, lbl = lbl, ref = ref, tol = tol)
   }
   # without the refit the stop is short: the data still give the case
-  # this test is about (on every one of 21 roundings of y,
-  # dev/smoothsd-ulp.R)
+  # this test is about (on every one of 21 roundings of y)
   local_mocked_bindings(smooth_sd_refit = function(...) NULL)
   for (i in seq_along(cases)) {
     r <- refs[[i]]
@@ -72,7 +69,7 @@ test_that("a smooth's sd that stops on the wrong side reaches the maximum", {
 test_that("a fit at its maximum with its smooth's sd inside is not moved", {
   skip_on_cran()
   # the sd of s(x2) stops inside at its maximum: the refit runs from its
-  # boundary and ends lower (0.058 on 0.84.0, dev/smoothsd-probe2.R);
+  # boundary and ends lower (0.058 on 0.84.0);
   # the sd of s(x1) stops at the boundary, and its run up loses too
   d <- ssr_data(11)
   got <- list()
@@ -108,7 +105,7 @@ test_that("smooth_sd_refit is a flag, TRUE by default", {
 test_that("smooth_sd_refit = FALSE is the fit without the runs", {
   skip_on_cran()
   # seed 5 stops with the sd of s(x2) inside, seed 46 with it at the
-  # boundary; each run moves its fit (dev/smoothsd-findings.md). FALSE
+  # boundary; each run moves its fit. FALSE
   # turns off these runs only: the fit is the one with the function
   # replaced by NULL, and TRUE is the default's
   for (seed in c(5, 46)) {
@@ -166,8 +163,8 @@ test_that("the direction of each run does not depend on y's units", {
   # direction once came from a line at 0.01 of se_sd_scale(), which read
   # y's units for a nonlinear parameter on the log scale (exp(B): 496.8
   # at y * 1000) and 1 for a mixture's location at any units, so an sd
-  # inside got the run up (dev/reviews/2026-11-24-smoothsd-short.md,
-  # finding 1). No fit short for it was found.
+  # inside got the run up.
+  # No fit short for it was found.
   set.seed(3)
   n <- 300
   x <- stats::runif(n)
@@ -213,11 +210,11 @@ test_that("the direction of each run does not depend on y's units", {
 
 test_that("an objective not finite at the far run-down start still runs down", {
   skip_on_cran()
-  # The stops of item 5923 (seeds 5, 8, 14) have the sd of sigma's s(x2)
+  # The stops of seeds 5, 8 and 14 have the sd of sigma's s(x2)
   # inside, below the maximum at zero. If the inner solve fails at the
   # far start, the run must still go down, from nearer, and reach it; as
-  # a tie it went up and stayed short (dev/reviews/
-  # 2026-11-30-smoothsd-short2.md, finding 1). No design was seen to give
+  # a tie it went up and stayed short.
+  # No design was seen to give
   # such a value, so it is forced: NaN at the far start only.
   for (seed in c(5, 8, 14)) {
     d <- ssr_data(seed)

@@ -59,9 +59,8 @@ random effect, 150 replicates: 0.912 at 4 segments per subject and
 effect. With the two channel powers left as free per-subject
 parameters instead, coverage falls to 0.622 and 0.820, because two
 free numbers per subject that gain no information as subjects are
-added starve the variance component. \code{dev/xspec-findings.md} in the
-repository has the table. \strong{Put \code{(1 | id)} on every dpar, not only on
-\code{coh}.}
+added starve the variance component. \strong{Put \code{(1 | id)} on every dpar,
+not only on \code{coh}.}
 }
 
 \section{Phase is an angle}{

@@ -1,14 +1,13 @@
-# The variance of a one-scale dense block where exp() underflows (lane
-# surface, 2026-10-06; the gpby review's frm_sample(fit) on an exact
-# y ~ gp(x) fit, which did not move).
+# The variance of a one-scale dense block where exp() underflows (found
+# as frm_sample(fit) on an exact y ~ gp(x) fit, which did not move).
 #
-# Seen to fail on 0.68.1 (rellib-r6): at log sd -1137.64, the point the
-# sampler's first long leapfrog step reached (dev/surface-gp-diag4.R),
+# Seen to fail on 0.68.1: at log sd -1137.64, the point the
+# sampler's first long leapfrog step reached,
 # the exact gp() field's log density was +Inf: exp(2 * log sd) is 0,
 # the covariance is the zero matrix, and RTMB's dmvnorm() of a nonzero
 # field against it returned +Inf. The chain read that as a point of
 # infinite density and never left it: accept 0, stepsize NaN, 300 of
-# 300 transitions divergent (dev/surface-sample-repros.R item 9).
+# 300 transitions divergent.
 
 test_that("the floor is the variance itself wherever a fit can be", {
   th <- seq(-326, 50, length.out = 200001)
@@ -80,7 +79,7 @@ test_that("every structure the floor touches has no +Inf at a tiny sd", {
   # spatial entries (exp, gau, mat) and gr(cov =) with one coefficient.
   # Each block is read from its frame at the start values with the
   # field moved off zero, and its log sd put where exp() underflows.
-  # Seen on 0.68.1 (rellib-r6, dev/surface-p1-tests/floor-base.log):
+  # Seen on 0.68.1:
   # all eight gave +Inf there.
   set.seed(3)
   n_g <- 12
@@ -123,8 +122,8 @@ test_that("every structure the floor touches has no +Inf at a tiny sd", {
                                   "gau", "mat", "gr_cov"))
 })
 
-# The blocks with a scale per coefficient (dev/moparity-findings.md,
-# item 5). Seen on 0.69.0 (rellib-r7, dev/moparity-floor-sweep.R): at
+# The blocks with a scale per coefficient.
+# Seen on 0.69.0: at
 # log sd -1137.64 on the tape, us with two and three coefficients, cs,
 # toep and gr(cov =) with two gave +Inf, ar1, hetar1, us_t with two and
 # gr(prec =) with two gave NaN.

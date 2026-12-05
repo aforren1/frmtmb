@@ -1,5 +1,5 @@
-# frm_sample()'s reading of prior tables and its default-prior message,
-# lane priortab of the round of 2026-11-11. brms 2.23.0's
+# frm_sample()'s reading of prior tables and its default-prior message.
+# brms 2.23.0's
 # default_prior() bounds sigma below by 0 and student()'s nu by 1, and
 # lists a shifted lognormal's ndt on (0, min_Y); through frmtmb 0.81.0
 # the table's lb and ub were NA there.
@@ -56,7 +56,7 @@ test_that("a coerced sampling table edited to brms's (flat) is read", {
                                           class = "sigma")))) {
     expect_error(suppressMessages(pts_rp(fit, pr)), msg, fixed = TRUE)
   }
-  # the decision is per row (the review's two frames): a coerced fit
+  # the decision is per row: a coerced fit
   # table with one row set to brms's own default still has its other
   # (flat) rows refused, and so does a coerced sampling table with
   # frmtmb's printed "(flat)" written into a row that had a default.

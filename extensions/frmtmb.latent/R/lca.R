@@ -14,7 +14,7 @@
 # The contained shape is deliberate, the same choice mixture_mvn()
 # made: one matrix response, one class variable, no random effects.
 # The general form (a mixture over an mvbf with rescor) stays
-# unscheduled; see dev/feature-gaps.md.
+# unscheduled.
 #
 # Two things carry the likelihood. The class-membership weights are
 # ORDINARY theta dpars, so the gating linear predictors, their
@@ -166,7 +166,7 @@ lca_init_score <- function(y, ncat) {
 #' equal-count slices. That rule is blind to any design whose classes
 #' differ in WHICH items they endorse rather than in HOW MANY, and such
 #' designs are the ordinary case: on the four-class, ten-item design in
-#' `dev/extension-gaps-plan.md`'s realistic-scale table every class
+#' the realistic-scale measurement every class
 #' endorses exactly three items strongly and seven weakly, so all four
 #' classes have the same expected score. Measured on that design, the
 #' score explains **0.08 percent** of its own variance between the true
@@ -174,8 +174,7 @@ lca_init_score <- function(y, ncat) {
 #' mixture. The fit then reached a local optimum **243 to 284
 #' log-likelihood units** below `poLCA(nrep = 10)` on 8 of 200 replicate
 #' data sets, with a positive definite Hessian and a relative gradient
-#' near 1e-09 on seven of the eight
-#' (`dev/latent-findings.md`, `dev/latent-2p4-startfix.R`).
+#' near 1e-09 on seven of the eight.
 #'
 #' WHAT IT DOES INSTEAD. Slice on the response PATTERN. One-hot the item
 #' codes, seed `K` centers by farthest point (the subject furthest from
@@ -261,12 +260,9 @@ lca_init_slice <- function(y, ncat, K) {
 #' than at either edge.
 #'
 #' The interval was located on TWO independent blocks of 200 replicates
-#' of the design in `dev/extension-gaps-plan.md`'s realistic-scale
-#' table, seeds 20260910 to 20261109 and 20270401 to 20270600, scored
-#' against the best log-likelihood anything reached on each data set
-#' (`dev/latent-2p4-weight-summarize.R`; the tuning block is
-#' `dev/latent-2p4-shrink.tsv` and `-shrink2.tsv`, the fresh one
-#' `dev/latent-2p4-oos.tsv`):
+#' of the realistic-scale design, seeds 20260910 to 20261109 (the
+#' tuning block) and 20270401 to 20270600 (the fresh one), scored against the best log-likelihood
+#' anything reached on each data set:
 #'
 #' \preformatted{
 #'   w      first 200   second 200
@@ -397,7 +393,7 @@ lca_comp_lpdf <- function(y, K, extra, k) {
 #' `K` equal-count slices. A scalar score is blind to any design whose
 #' classes differ in WHICH items they endorse rather than in how many,
 #' and such designs are the ordinary case. On the four-class, ten-item
-#' design in the realistic-scale table of `dev/extension-gaps-plan.md`,
+#' realistic-scale design,
 #' where every class endorses three items strongly and seven weakly, the
 #' score explains **0.08 percent** of its own variance between the true
 #' classes and the four slices are four samples of the same mixture. The
@@ -425,10 +421,8 @@ lca_comp_lpdf <- function(y, K, extra, k) {
 #'
 #' Both blocks are 200 data sets, scored against the best
 #' log-likelihood anything reached on each one, and on none of the 400
-#' did any start beat `poLCA(nrep = 10)`. The scripts are
-#' `dev/latent-2p4-shrink.R`, `-shrink2.R` and `-oos.R`, and
-#' `dev/latent-2p4-weight-summarize.R` reads them without pooling the
-#' two blocks.
+#' did any start beat `poLCA(nrep = 10)`. The two blocks are read
+#' without pooling.
 #'
 #' The shrink is not decoration. Clustering with NO shrink fixes all
 #' eight data sets the score cut lost and breaks six it had won, by 79
@@ -496,8 +490,8 @@ lca_comp_lpdf <- function(y, K, extra, k) {
 #' Checked rather than asserted: on three seeds of the design below,
 #' including two the old rule got wrong, that block reproduces the old
 #' starting values to the last bit and the old log-likelihood to a
-#' relative difference of exactly 0
-#' (`dev/latent-2p4-oldstart.R`). It handles binary and polytomous
+#' relative difference of exactly 0.
+#' It handles binary and polytomous
 #' items alike but not missing responses, which the shipped rule masks
 #' and this block does not.
 #'
@@ -514,8 +508,8 @@ lca_comp_lpdf <- function(y, K, extra, k) {
 #' [lca_probs()]'s entropy before committing to a `K`.
 #'
 #' @section Recovery at a realistic scale:
-#' Measured on TWO blocks of 200 replicate data sets at the design named
-#' in the realistic-scale table of `dev/extension-gaps-plan.md`:
+#' Measured on TWO blocks of 200 replicate data sets at a
+#' realistic-scale design:
 #' `K = 4`, `n = 2000`, ten binary items whose endorsement probabilities
 #' are 0.85 inside a class's own block and 0.2 outside it, and two
 #' covariates on membership. Classes are matched to the truth, and to
@@ -523,8 +517,6 @@ lca_comp_lpdf <- function(y, K, extra, k) {
 #' seeds 20260910 to 20261109, is the one the starting rule's shrink
 #' weight was tuned on; the second, 20270401 to 20270600, is not. Both
 #' are reported, and they are never pooled.
-#' `dev/latent-2p4-recheck.R` is the script and `dev/latent-findings.md`
-#' holds the full tables.
 #'
 #' \preformatted{
 #'                                    tuned on      not tuned on
@@ -544,7 +536,7 @@ lca_comp_lpdf <- function(y, K, extra, k) {
 #' **Two coefficients under-cover, and there is no remedy for it yet.**
 #' At 200 replicates the Monte Carlo half-width on one coefficient is
 #' about 3 points, so neither block on its own can separate a 91 percent
-#' row from 95. Pooled over all 400 (`dev/latent-2p4-pooled.R`), two of
+#' row from 95. Pooled over all 400, two of
 #' the nine rows have a Wald interval that excludes 95 and every other
 #' row contains it:
 #'
@@ -1078,7 +1070,7 @@ lca_compat_rules <- function() {
   r("lca", "sparse_x", "works",
     "Verified by a tiny fit: the gating design is an ordinary fixed-effect design.")
   r("lca", "autoscale", "works",
-    "Verified: latent class regression Y ~ x with x at 1e-6: frmtmb's default engages autoscale and reaches the scale-1 log-likelihood on 3 of 3 seeds (within 2.2e-8), where autoscale = FALSE was 41.8 to 51.5 units short (dev/predfix-p1-ext.R).")
+    "Verified: latent class regression Y ~ x with x at 1e-6: frmtmb's default engages autoscale and reaches the scale-1 log-likelihood on 3 of 3 seeds (within 2.2e-8), where autoscale = FALSE was 41.8 to 51.5 units short.")
   r("lca", "kind:mode", "untested",
     "See the REML, profile, quadrature, prior, bounds, sparse_x and autoscale rules; verbose is untested.")
   b$rules()

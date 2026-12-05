@@ -8,7 +8,7 @@
 # by hand is the per-group solve loop and its failure modes, which is
 # what frm_ode() owns.
 #
-# The one hard constraint (dev/ode-feasibility.md, section 7): solve one
+# The one hard constraint: solve one
 # small system per group, never one stacked system over all groups. The
 # Laplace inner problem's second-order path through the adjoint ODE node
 # returns NaN gradients above roughly 8 states with lsoda, and crashes
@@ -48,7 +48,7 @@ ode_giveup_pattern <- paste(
 ode_state_warn <- 8L
 
 # The two constants of the steady-state tail correction, both settled
-# by the sweep in `dev/nss/nss-06-rule.R`.
+# by a sweep.
 #
 # `ode_ss_rcap` is where the correction begins standing down, and it is
 # applied in full below it. It is 0.9875 rather than 0.99 so that the
@@ -204,7 +204,7 @@ ode_check_constant <- function(cols, groups, arg, labels,
 #
 # deSolve has an `events` argument, and RTMBode forwards `...` to it, but
 # that route is unusable here for two separate reasons, both established
-# in dev/ode-feasibility.md section 9:
+# by the feasibility study:
 #
 #   1. It errors on the automatic-differentiation path. RTMBode hands
 #      deSolve an unnamed state vector, deSolve bounds the event `var`
@@ -623,8 +623,7 @@ ode_tv_blocks <- function(tv_cols, brk, idx, times, tstart, label) {
 #' solve. This is Aitken's extrapolation, and for linear kinetics it is
 #' exact up to the second-slowest mode.
 #'
-#' Three things stop it from being applied blind, each measured in
-#' `dev/nss-findings.md`:
+#' Three things stop it from being applied blind, each measured:
 #'
 #' - a state with no steady state at all, an AUC compartment being the
 #'   ordinary example, has a ratio of 1 and an unbounded tail. The
@@ -781,8 +780,8 @@ ode_run_in_finish <- function(keep, y, ss_tol, ss_acc, label,
 #' driving the correction to exactly zero, so a report built only out of
 #' the correction is silent on precisely the states the guards exist
 #' for. Measured when it was: three constructions, three silent, one of
-#' them returning a value 0.2701 from its limit
-#' (`dev/rev-nss/rev-nss-08-failopen.R`). `move`, the movement between
+#' them returning a value 0.2701 from its limit.
+#' `move`, the movement between
 #' the last two cycle-start states, is the quantity the run-in has
 #' always been able to compute and is what every branch falls back to.
 #'
@@ -1235,8 +1234,8 @@ ode_solve_events <- function(run, y0, pv, tvals, ev, tstart, n_state,
 #' parameters the fit has reached, and it costs no extra solve. The
 #' ratio is read one state at a time, damped by the integrator's own
 #' tolerance, and stood down as `r` approaches 1. Each of the three is
-#' needed; `dev/nss-findings.md` gives the construction that breaks the
-#' rule without it.
+#' needed: for each, a construction exists that breaks the rule without
+#' it.
 #'
 #' Measured worst over the run-in states against the exact limit, on a
 #' two-compartment oral model at `n_ss = 20` and `atol = rtol = 1e-8`:
@@ -1547,9 +1546,9 @@ ode_solve_events <- function(run, y0, pv, tvals, ev, tstart, n_state,
 #' `stanfit` with no error at all, and the abort behind it left rstan
 #' unusable for the rest of the R session.
 #'
-#' The defect is upstream and is reproduced in
-#' `dev/upstream/rtmbode-issues.md` without frmtmb, in bare RTMB,
-#' RTMBode and deSolve. `RTMBode::ode()` calls `deSolve::ode()` with no
+#' The defect is upstream and is reproduced in the source repository
+#' without frmtmb, in bare RTMB, RTMBode and deSolve. `RTMBode::ode()`
+#' calls `deSolve::ode()` with no
 #' guard. deSolve answers an extreme parameter either by raising
 #' `illegal input detected before taking any integration steps` or by
 #' returning fewer rows than were asked for, which the fixed-length
@@ -1564,7 +1563,7 @@ ode_solve_events <- function(run, y0, pv, tvals, ev, tstart, n_state,
 #'
 #' Two ways forward. Fit by maximum likelihood and read the Wald
 #' intervals, which is what the rest of this page describes; or apply
-#' the three-patch series in `dev/upstream/patches/` to RTMBode, after
+#' the three-patch series in the source repository to RTMBode, after
 #' which the same models sample. The refusal disappears on its own once
 #' a fixed RTMBode is released and this package drops the row.
 #'

@@ -161,7 +161,6 @@ test_that("nlpar separates two blocks on the SAME grouping factor", {
   # class "sd" rows are keyed by the nonlinear parameter, and a row
   # without one does not exist here, so brms answers "The following
   # priors do not correspond to any model parameter: sd_g ~ normal(0, 5)"
-  # (dev/correct-log/brms-priors2.txt)
   expect_error(th_of(set_prior("exponential(1)", class = "sd",
                                group = "g")),
                "No random-effect SDs match", class = "frmtmb_error")
@@ -373,7 +372,6 @@ test_that("resp picks one response of a multivariate model", {
     ri$entries[[1L]]$idx], "y2_x")
   # without it, brms 2.23.0 refuses the row, and so does frmtmb after
   # 0.62.0; through 0.62.0 it covered both responses
-  # (dev/mvprior-log/brms-probe.txt)
   expect_error(frmtmb:::resolve_prior_input(
     fit, set_prior("normal(0, 0.1)", class = "b")),
     "names no parameter of a multivariate model", class = "frmtmb_error")
@@ -469,7 +467,7 @@ test_that("brms prior rows frmtmb cannot mean are refused by name", {
   expect_error(frmtmb:::as_priorlist(brms::prior(beta(1, 1),
                                                  class = "car")),
                "class = \"thetacov\"", fixed = TRUE)
-  # simo is brms's class here too (dev/moparity-findings.md, item 2):
+  # simo is brms's class here too:
   # a row with its coef carries over, and a class-wide one is refused,
   # as brms refuses it
   ps <- frmtmb:::as_priorlist(brms::prior(dirichlet(1), class = "simo",
@@ -542,8 +540,7 @@ test_that("coef and group narrow the classes that read them", {
   # generator with only a g intercept left the x slope and the whole h
   # block at a true value of zero, so the fit sat on the boundary (a
   # correlation at -1 or 1, lme4::isSingular() TRUE) and nlminb warned
-  # "singular convergence (7)" on every run. dev/priorform-singular.R
-  # measures both generators
+  # "singular convergence (7)" on every run
   mu <- 1 + 0.5 * d$x - 0.3 * d$z + stats::rnorm(20, 0, 0.7)[d$g]
   mu <- mu + stats::rnorm(20, 0, 0.4)[d$g] * d$x +
     stats::rnorm(15, 0, 0.6)[d$h] + stats::rnorm(15, 0, 0.4)[d$h] * d$z
@@ -750,8 +747,8 @@ test_that("each dpar spelling is refused on the model brms refuses it on", {
   expect_identical(unname(ri$lower[["sigma_(Intercept)"]]), -Inf)
   expect_equal(unname(ri$upper[["sigma_(Intercept)"]]), log(3))
 
-  # the third spelling brms decides by shape, and the one the first
-  # round left open. `sigma ~ 1` HAS a predictor, so it takes the
+  # the third spelling brms decides by shape, and the one a first
+  # version left open. `sigma ~ 1` HAS a predictor, so it takes the
   # Intercept spelling, but it has no population-level slopes, so
   # class "b" there addressed an empty set: the penalty was
   # bit-identical to no prior at all, silently
@@ -792,7 +789,7 @@ test_that("a distributional class is refused by the same name on both routes", {
   # target that does not exist. Both paths now give the same sentence.
   expect_error(set_prior("student_t(3, 0, 1)", class = "sdcar"),
                "class = \"sd\" with group", fixed = TRUE)
-  # simo is a class now (dev/moparity-findings.md, item 2), and any
+  # simo is a class now, and any
   # density but dirichlet() on it is refused in brms's words
   expect_error(set_prior("normal(0, 1)", class = "simo"),
                "only valid prior for simplex parameters", fixed = TRUE)
@@ -815,7 +812,7 @@ test_that("a distributional class is refused by the same name on both routes", {
 })
 
 test_that("set_prior() refuses an unhonored coef, as the brms route does", {
-  # The review's residual R1: the translated route and the native
+  # The translated route and the native
   # spelling refuse the same coefs. Class "cor" reads none
   expect_error(set_prior("lkj(2)", class = "cor", coef = "x"),
                "names nothing it can narrow to", fixed = TRUE)
@@ -827,9 +824,9 @@ test_that("set_prior() refuses an unhonored coef, as the brms route does", {
   expect_silent(set_prior("normal(0, 1)", class = "Intercept",
                           coef = "Intercept"))
 
-  # F7 of the punch round: the same rule, for the class family this
-  # lane introduced. A distributional class is ONE parameter, so it
-  # reads neither `coef` nor `group`; both used to reach the spec and
+  # The same rule, for the distributional classes. A distributional
+  # class is ONE parameter, so it reads neither `coef` nor `group`; both used to
+  # reach the spec and
   # vanish while the prior applied anyway. brms refuses the same rows,
   # naming a parameter that does not exist (`sigma_x`)
   expect_error(set_prior("normal(0, 0.3)", class = "sigma", coef = "x"),

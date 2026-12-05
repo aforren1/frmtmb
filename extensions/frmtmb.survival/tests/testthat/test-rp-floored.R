@@ -1,7 +1,7 @@
 ## The two floors royston_parmar() used to have, and what is left of
 ## them now that frmtmb takes an lccdf slot and this family supplies it.
 ##
-## The dataset below is the review's: 600 subjects, a strong group
+## The dataset below: 600 subjects, a strong group
 ## effect, every subject observed except one group-A subject censored
 ## far beyond any event time. On frmtmb 0.51.0 that fit converged
 ## WITHOUT A WARNING and reported a log likelihood 2.166e+04 away from
@@ -202,7 +202,7 @@ test_that("the odds and normal scales are checked on the same quantity", {
   expect_equal(log1p(exp(eta)), -log(1 / (1 + exp(eta))), tolerance = 1e-12)
   expect_equal(-stats::pnorm(-eta, log.p = TRUE), -log(stats::pnorm(-eta)),
                tolerance = 1e-9)
-  # eta = 6 on the normal scale, the review's threshold, is -log S 20.7,
+  # eta = 6 on the normal scale, the other threshold, is -log S 20.7,
   # so the single 19.2 threshold is the stricter of the two
   expect_gt(-stats::pnorm(-6, log.p = TRUE), 19.2)
   expect_lt(-stats::qnorm(exp(-19.2)), 6)
@@ -219,15 +219,15 @@ test_that("rp_floored refuses anything that is not a royston_parmar fit", {
   expect_error(rp_floored(bad, max_nlogS = -1), "one positive finite number")
 })
 
-## Item 3.6 of dev/extension-gaps-plan.md. A group with NO events has no
+## A group with NO events has no
 ## event row, so a check on event rows alone cannot see it, and a
 ## random slope on gamma1 is pushed DOWN for such a group: its score in
 ## u is -sum(x_i H_i), negative for rows past t = 1, and the barrier
 ## log(gamma1 + u) lives in a density the group does not contribute.
-## The construction is dev/frailty/frailty-floor3.R's at seed 20260910:
+## The construction is the frailty floor study's at seed 20260910:
 ## on frmtmb.spline 0.7.0 this fit converged clean, warned nothing,
 ## passed rp_floored() and passed frm_curve(), with five centres at
-## slopes of -0.21 to -0.29. dev/phase3a-log/ has that run.
+## slopes of -0.21 to -0.29.
 
 ## What an expression did: its value, every warning, and the error if
 ## it stopped. Assertions read this, so a build that errors where the
@@ -369,14 +369,14 @@ test_that("an ordinary fit reports zero censored rows where S rises", {
   expect_no_error(rp_floored(fit))
 })
 
-## Punch round 2 of item 3.6, the user decision of 2026-09-24: REFUSE
+## The user decision of 2026-09-24: REFUSE
 ## where a non-positive d(eta)/d(log t) meets an EVENT row, whose
 ## density is then floored and logLik() a pseudo-likelihood; WARN where
 ## it meets only censored rows, which are scored exactly and where the
 ## rise is usually extrapolation past an arm's last event. The warning
 ## gives the size of the rise, because that is what a user judges.
 
-## dev/phase3a-cure36.R's cure-fraction design: two arms of 250, 40 and
+## A cure-fraction design: two arms of 250, 40 and
 ## 55 percent cured. At df = 4, seed 20260932 it fired with every
 ## flagged row past its arm's last event and a rise of 0.099.
 sv_cure <- function(seed = 20260932L, n = 500L) {
@@ -422,7 +422,7 @@ test_that("a rise on censored rows only warns, with its size", {
                   x = factor(1, levels = levels(d$x)))
   # gamma1, not mu: frm_curve(dpar = "mu") on a `gamma1 ~ x` fit refuses
   # on its own covariance cross-check on the released build too, a
-  # separate matter filed in dev/phase3a-findings.md
+  # separate matter
   o <- sv_outcome(frm_curve(fit, newdata = g, dpar = "gamma1",
                             simultaneous = FALSE))
   expect_null(o$error)

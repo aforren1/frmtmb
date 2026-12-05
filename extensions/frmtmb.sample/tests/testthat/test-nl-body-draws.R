@@ -2,7 +2,7 @@
 # through core 0.78.0. The sampler reads core's frame and objective, so the
 # fix is core's; these hold the sampling route to it. Through 0.78.0 an
 # nl body under an ordinal family sampled the thresholds alone
-# (dev/nlfix-sample.R, seed 49: variables b_Intercept[1:3] and lp__).
+# (seed 49: variables b_Intercept[1:3] and lp__).
 
 test_that("an nl body under an ordinal family is sampled", {
   skip_on_cran()
@@ -66,7 +66,7 @@ test_that("an nl body with a residual term is sampled", {
 
 test_that("the guard leaves a linear combination of parameters alone", {
   # its first form stepped along the null direction of 2 * a - b and refused
-  # this on frm_sample() too (dev/reviews/2026-11-02-nlfix.md, major 1)
+  # this on frm_sample() too
   skip_on_cran()
   set.seed(6201)
   n <- 100

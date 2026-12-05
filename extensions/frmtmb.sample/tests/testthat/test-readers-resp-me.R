@@ -1,10 +1,10 @@
 # The readers of the fitted predictor on draws: me() on new data, cs() on the
 # linear scale, how `resp` is read, and update(prior = ). Each against brms
-# 2.23.0, run in dev/predread-me-compare.R and dev/predread-resp-brms-probe.R.
+# 2.23.0.
 #
-# Seen to fail on 0.25.0 (rellib-r16): the sd over draws of posterior_epred()
-# on new data was 0.603 of brms's, the plug-in b0 + b x
-# (dev/rel078-fix2-me-newdata.R); posterior_linpred() read a cs() model as
+# Seen to fail on 0.25.0: the sd over draws of posterior_epred()
+# on new data was 0.603 of brms's, the plug-in b0 + b x;
+# posterior_linpred() read a cs() model as
 # the shared part alone; bayes_R2(resp = character(0)) stopped with "'data' must
 # be of a vector type"; conditional_effects() of a multivariate model gave the
 # first response; update(prior = ) dropped the first call's rows.
@@ -124,8 +124,7 @@ test_that("posterior_linpred() of a cs() model has brms's threshold layers", {
                             chains = 1, iter = 300, seed = 3, refresh = 0))
   nd <- data.frame(x = c(-1, 1), z = c(0.5, -1))
   l <- posterior_linpred(ds, newdata = nd)
-  # draws x rows x thresholds, every margin unnamed (brms 2.23.0,
-  # dev/predread-cs-layout-brms.R)
+  # draws x rows x thresholds, every margin unnamed (brms 2.23.0)
   expect_identical(dim(l)[2:3], c(2L, 2L))
   expect_null(dimnames(l))
   m <- as.matrix(ds)
@@ -262,7 +261,7 @@ test_that("a multivariate model's cs() layers have brms's names", {
     mvbf(bf(y ~ x), bf(o ~ x + cs(z), family = sratio()), rescor = FALSE),
     data = d, chains = 1, iter = 200, seed = 3, refresh = 0))
   nd <- data.frame(x = c(-1, 1), z = c(0.5, -1), y = 0)
-  # brms 2.23.0 on the same call (dev/predread-sample-cells.R)
+  # brms 2.23.0 on the same call
   l <- posterior_linpred(ds, newdata = nd)
   expect_identical(dimnames(l)[[3L]], c("y", "o1", "o2"))
   expect_identical(dim(posterior_linpred(ds, newdata = nd, resp = "o"))[2:3],
@@ -278,7 +277,7 @@ test_that("a multivariate model's cs() layers have brms's names", {
 
 test_that("responses of one call read one latent of a me() term per draw", {
   # a stated divergence: brms's own Stan program has one Xme_1, and its draws on
-  # new data contradict it (dev/review-predread-mejoint.R)
+  # new data contradict it
   set.seed(7701)
   n <- 80
   lat <- stats::rnorm(n)

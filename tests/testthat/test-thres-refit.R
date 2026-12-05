@@ -1,8 +1,7 @@
 # A refit inside the package carries the FITTED model's ordinal
 # threshold count. Recounting it from a leave-one-out subset or from a
 # simulated replicate gives a parameter vector of a different length and
-# a different meaning, silently. dev/thresrefit-findings.md has the
-# before-and-after numbers and the scripts.
+# a different meaning, silently.
 
 # n = 50, four categories, EXACTLY ONE row in the top category, so
 # deleting that row removes the category from the data.

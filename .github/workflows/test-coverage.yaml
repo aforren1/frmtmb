@@ -14,11 +14,11 @@
 # again under its own key, and pak never touches a package the
 # DESCRIPTION does not name. So 0.71.0's coverage run tested core
 # against frmtmb.eam 0.11.2 and frmtmb.sample 0.17.0, built for frmtmb
-# 0.69.0, and an exact-key hit would have frozen that set
-# (dev/testiso-findings.md). Removing every frmtmb.* package makes the
+# 0.69.0, and an exact-key hit would have frozen that set.
+# Removing every frmtmb.* package makes the
 # core job see what R CMD check sees: the tests that need an extension
 # skip. Running core's suite in one session WITH the extensions is the
-# release gate's job (dev/release/run-session.R, the preload order).
+# release gate's job (its session runner sets the preload order).
 #
 # WHY EACH EXTENSION FROM THE CHECKOUT. Every frmtmb package an
 # extension job needs is installed from this commit, never taken from
@@ -101,7 +101,7 @@ jobs:
                        value = TRUE)
           if (length(left)) stop("still installed: ", toString(left))
         shell: Rscript {0}
-      # 74 minutes at 0.79.0, and the suite grows each round
+      # 74 minutes at 0.79.0, and the suite grows each release
       - name: Measure coverage
         id: measure
         timeout-minutes: 105

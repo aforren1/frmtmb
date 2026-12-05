@@ -29,7 +29,7 @@ test_that("a small concentration leaves every Dirichlet row a composition", {
   for (phi in c(0.01, 1e-3)) {
     for (draw in list(rd_dirichlet, rd_dirichlet2)) {
       x <- draw(phi, n)
-      # rellib-r10: 18 rows NaN at phi 0.01 and 9570 at 1e-3
+      # 0.72.0: 18 rows NaN at phi 0.01 and 9570 at 1e-3
       expect_identical(sum(!is.finite(rowSums(x))), 0L,
                        label = paste("phi", phi))
       expect_lt(max(abs(rowSums(x) - 1)), 64 * .Machine$double.eps)
@@ -67,7 +67,7 @@ test_that("the draws keep the Dirichlet's means and covariances", {
 })
 
 test_that("predict() runs on a dirichlet_multinomial fit with a small phi", {
-  # the fit of the review's case: phi near 0.02, where predict()'s
+  # phi near 0.02, where predict()'s
   # parameter draws reach smaller values; it stopped with "NA in
   # probability vector"
   set.seed(41)

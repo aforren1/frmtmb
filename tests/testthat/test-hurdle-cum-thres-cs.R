@@ -4,7 +4,7 @@
 # category 0 and (1 - hu) times brms:::dcumulative() at the row's own
 # thresholds for 1..K, each group's slice under thres(gr = ) and the
 # thresholds less the cs() offsets under cs(). The Stan-side identity
-# is test-ordinal-mixture-brms.R (gated) and dev/ordmix-lpcheck.R.
+# is test-ordinal-mixture-brms.R (gated).
 
 hcg_data <- function(seed, n = 400) {
   set.seed(seed)

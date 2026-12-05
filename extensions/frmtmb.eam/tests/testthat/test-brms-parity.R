@@ -49,8 +49,8 @@ test_that("brms bounds ndt only where ndt has no formula", {
   # a row whose decision time is not positive, which is a PER-ROW
   # constraint and so, through a subject's own rows, a per-subject one.
   # That is `ndt_group()`'s constraint, not the global one this family
-  # used to carry, and it decides what a brms cross-check of item 2.1
-  # would even be comparing. See dev/eamhier-findings.md.
+  # used to carry, and it decides what a brms cross-check of the
+  # hierarchical Wiener would even be comparing.
   set.seed(3)
   d <- ddm_simulate(120, mu = 0.8, bs = 1.4, ndt = 0.25)
   d$s <- factor(rep(1:4, each = 30))

@@ -1,9 +1,9 @@
 # A new row of a me() term has no latent value. brms 2.23.0 draws one per draw
 # from normal(x, sdx) (prepare_predictions(), "sample new values of latent
 # variables"). frm_linpred() here reads x and carries that draw's variance, and
-# fitted() reads the mean over the draw. Seen to fail on 0.78.0 (rellib-r16): predict() on new data
+# fitted() reads the mean over the draw. Seen to fail on 0.78.0: predict() on new data
 # plugged x in, so its sd over draws was sigma alone, and fitted()'s Est.Error
-# left the draw out (dev/predread-me-compare.R). brms's own
+# left the draw out. brms's own
 # numbers are in test-me-newdata-brms.R, and on draws in frmtmb.sample's
 # test-readers-resp-me.R.
 
@@ -134,7 +134,7 @@ test_that("conditional_effects(method = 'predict') draws it too", {
 test_that("new data must carry sdx, positive, and one value per level", {
   fit <- frm(bf(y ~ me(x, sx) + z), data = mn_data(), family = gaussian())
   nd <- mn_grid()
-  # brms 2.23.0 refuses each (dev/predread-me-brms-probe.R)
+  # brms 2.23.0 refuses each
   expect_error(fitted(fit, newdata = nd[c("x", "z")]), "measurement SD")
   expect_error(predict(fit, newdata = nd[c("x", "z")]), "measurement SD")
   nd0 <- transform(nd, sx = 0)

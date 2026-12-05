@@ -1,11 +1,10 @@
-## Item 3.1 of dev/extension-gaps-plan.md: frm_ode_records() splits one
+## frm_ode_records() splits one
 ## NONMEM-shaped table into the observations and the dosing events.
 ##
 ## It does no arithmetic on a dose, so the reference throughout is
 ## either the events table written by hand, or rxode2::et() on the same
-## schedule. dev/phase3a-ode-rxode2.R carries the trajectory comparison
-## against rxode2::rxSolve() over 200 random schedules and two real
-## datasets.
+## schedule. A separate comparison against rxode2::rxSolve() checked the
+## trajectories over 200 random schedules and two real datasets.
 ##
 ## Calls are caught with rec_run() so that, on a build without the
 ## function, each assertion fails rather than the block stopping at the
@@ -291,12 +290,10 @@ test_that("each record the split cannot carry is refused by name", {
   refuses(frm_ode_records(twice), "more than one `mdv` column")
 })
 
-## Punch round 1 of item 3.1. An order-dependent record (a reset, a
+## frm_ode_records(), continued. An order-dependent record (a reset, a
 ## steady state, a replace or a multiply) at the time of another event
 ## of the same id has no one reading: NONMEM reads the listed order,
-## frm_ode() a fixed order, and rxode2 neither. The constructions are
-## the reviewer's M2 to M7 (M5 and M6 are this lane's), measured in
-## dev/phase3a-ode-sametime.R.
+## frm_ode() a fixed order, and rxode2 neither.
 
 st_rec <- function(...) {
   d <- data.frame(...)
@@ -424,7 +421,7 @@ test_that("a table whose every dose is dropped says so", {
   expect_null(if (is.list(x)) x$events else "not a list")
 })
 
-## Review of punch round 2. NULL for an item whose column exists, the
+## NULL for an item whose column exists, the
 ## output fraction, censoring columns, and times that differ only in
 ## floating point.
 

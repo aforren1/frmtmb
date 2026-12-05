@@ -1,7 +1,7 @@
 # A nonlinear fit from its default start reaches the maximum where the
 # cause of a short stop is a sign pattern or a scale frm() can see:
 # nl_sign_probe() and nl_par_units() (R/par-template.R). Each defect test
-# below was seen to fail on 0.79.1 (dev/nlstart-findings.md).
+# below was seen to fail on 0.79.1.
 
 sat_data <- function(seed) {
   set.seed(seed)
@@ -52,8 +52,8 @@ test_that("a body whose maximum has both signs negative is reached", {
   }
 })
 
-# the review's two saturating terms (dev/review-nlstart-fresh.R, body
-# two_sat_rev, bernoulli, seed 33): every draw in the order it made them
+# two saturating terms (bernoulli, seed
+# 33): every draw in the order it made them
 two_sat_data <- function() {
   set.seed(33008)
   n <- 300
@@ -83,7 +83,7 @@ test_that("the order of the terms does not change the fit", {
 })
 
 test_that("a coefficient on a wide covariate starts at the body's scale", {
-  # b2 near 1e-3 with xb in 0 to 3000 (the review's body bigx, seed 22);
+  # b2 near 1e-3 with xb in 0 to 3000 (seed 22);
   # starts of +-1 overflow exp(b2 * xb), and 0.79.1 stopped 19.0 short
   set.seed(22009)
   n <- 300
@@ -109,7 +109,7 @@ test_that("a coefficient on a wide covariate starts at the body's scale", {
 
 test_that("a prior's curvature enters a coefficient's unit", {
   # a * xs with xs about 1e-20 under normal(0, 1e-3): a unit read from the
-  # likelihood alone stopped at code 1 below 0.79.1 (review, blocker 1)
+  # likelihood alone stopped at code 1 below 0.79.1
   set.seed(6201)
   n <- 200
   d <- data.frame(x = rnorm(n))
@@ -267,7 +267,6 @@ test_that("a body of order-1 derivatives keeps its units at 1", {
 test_that("a prior whose curvature the unit does not read leaves no unit", {
   # gamma(2, 1000) on `a` in a * xs, xs about 1e-20: read as no prior, the
   # unit was 1.5e20 and the fit stopped at code 1, 992 below 0.79.1
-  # (review, short check, R1)
   set.seed(6201)
   n <- 200
   d <- data.frame(x = rnorm(n))
@@ -285,8 +284,8 @@ test_that("a prior whose curvature the unit does not read leaves no unit", {
 })
 
 test_that("a curve's coefficient is sized before the one that scales it", {
-  # b1 * (1 - exp(-b2 * xs)) with xs about 1e-4 (review, short check, R2,
-  # seed 1): b1 sized with b2 at 1 got b2's size, 32768, and 0.79.1 and
+  # b1 * (1 - exp(-b2 * xs)) with xs about 1e-4 (seed 1):
+  # b1 sized with b2 at 1 got b2's size, 32768, and 0.79.1 and
   # the first fix stayed 74 to 86 short with no warning
   set.seed(38)
   n <- 300
@@ -304,7 +303,7 @@ test_that("a curve's coefficient is sized before the one that scales it", {
 
 test_that("a curve's coefficient on a covariate near 1e-6 fits as at 1", {
   # b2 near 1e6, stepped in absolute units, left this fit 45.9 short at
-  # code 0 with no warning (review, short check 2, R3, poisson seed 3)
+  # code 0 with no warning (poisson seed 3)
   set.seed(122)
   n <- 300
   d <- data.frame(x = round(rnorm(n), 3), xp = round(runif(n, 0, 2), 3))
@@ -343,8 +342,8 @@ test_that("a refit that did not settle is not returned silently", {
 test_that("the sign probe runs without a basis whitened at the first stop", {
   # a Gompertz curve whose default fit stops at a lower maximum, where
   # nl_basis_descent() keeps a basis of the body's Jacobian; with that
-  # basis the patterns' runs reached nothing (0.80.0 consolidation, 43.7
-  # below the probe's point, review of lane nlstart's fresh row gomp 22)
+  # basis the patterns' runs reached nothing (43.7 below the probe's
+  # point, row gomp 22)
   set.seed(22004)
   n <- 300
   d <- data.frame(x = round(rnorm(n), 3), z = round(rnorm(n), 3),
@@ -352,7 +351,7 @@ test_that("the sign probe runs without a basis whitened at the first stop", {
                   xq = round(runif(n, 0, 5), 3),
                   xb = round(runif(n, 0, 3000), 1),
                   g = factor(sample(1:15, n, TRUE)))
-  # the draws of the review's design, in its order
+  # the draws of the original design, in its order
   d$ug <- rnorm(15, 0, 0.4)[d$g]
   d$y <- 3 * exp(-2 * exp(-log(2) * d$xq)) + rnorm(n, 0, 0.5)
   fm <- bf(y ~ Asym * exp(-b2 * exp(-b3 * xq)), Asym ~ 1, b2 ~ 1, b3 ~ 1,
@@ -371,7 +370,7 @@ test_that("the sign probe runs without a basis whitened at the first stop", {
 })
 
 test_that("a probe winner on a ridge is not made silent by a second descent", {
-  # binomial Michaelis-Menten (review of lane nlstart, fresh row mm 22):
+  # binomial Michaelis-Menten (row mm 22):
   # the sign probe's winner runs to K -> Inf along the ridge to the linear
   # limit, 4.6 below the maximum, and its standard errors say so. A second
   # descent in the body's Jacobian basis from there slid further along
@@ -383,7 +382,7 @@ test_that("a probe winner on a ridge is not made silent by a second descent", {
                   xq = round(runif(n, 0, 5), 3),
                   xb = round(runif(n, 0, 3000), 1),
                   g = factor(sample(1:15, n, TRUE)))
-  # the draws of the review's design, in its order
+  # the draws of the original design, in its order
   d$ug <- rnorm(15, 0, 0.4)[d$g]
   d$nt <- 10L
   d$y <- rbinom(n, 10, plogis(3 * d$xp / (1 + d$xp) - 2))
@@ -400,9 +399,9 @@ test_that("a probe winner on a ridge is not made silent by a second descent", {
 })
 
 test_that("the multistart message names the penalized value under a prior", {
-  # merge step 3 of the 0.80.0 consolidation: what the fits maximized is
+  # what the fits maximized is
   # the penalized log-likelihood under a prior with a density, and the
-  # message must say so and print it (release review of 0.80.0, item 11)
+  # message must say so and print it
   fm <- bf(y ~ b1 * (1 - exp(-b2 * x)), b1 + b2 ~ 1, nl = TRUE)
   pr <- set_prior("normal(0, 5)", nlpar = "b1") +
     set_prior("normal(0, 5)", nlpar = "b2")

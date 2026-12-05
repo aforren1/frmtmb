@@ -1,5 +1,5 @@
 # ps(): a penalized coefficient block whose VALUE a nonlinear body
-# consumes. dev/spline-seam-proposal.md, Part 2.
+# consumes.
 
 test_that("the branch-free basis agrees with splines::splineDesign", {
   knots <- frmtmb:::ps_knots(0, 1.5, 12L, 4L)
@@ -251,7 +251,7 @@ test_that("frm_lp_basis() at newdata past the knot span says so, once", {
   expect_no_warning(frm_lp_basis(fit))
   expect_no_warning(frm_lp_basis(fit, newdata = nd_in, re_formula = NA))
 
-  # the defect the spline-core review left: the seam the curve functions
+  # the seam the curve functions
   # read was silent where frm_linpred() warned
   expect_warning(frm_lp_basis(fit, newdata = nd_out, re_formula = NA),
                  "outside the frozen knot span")

@@ -1,8 +1,7 @@
 # Nested and multi-membership group labels, as brms 2.23.0 writes them:
 # (1 + x | g1/g2) has the groups g1 and g1:g2, in that order, and
 # (1 | mm(m1, m2)) the group mmm1m2. The expected names are brms's own
-# from a fit of the same model (dev/prilabel-brms-fit.R,
-# dev/prilabel-log/brms-fit.txt and brms-vars.txt).
+# from a fit of the same model.
 
 lab_data <- function(n = 300, seed = 5) {
   set.seed(seed)
@@ -72,8 +71,8 @@ test_that("set_prior() takes brms's group labels and only those", {
                                  !nzchar(tab$coef)]
   expect_identical(row("g1:g2"), "normal(0, 0.5)")
   expect_identical(row("mmm1m2"), "normal(0, 0.3)")
-  # brms refuses reformulas's order and the term as written
-  # (dev/prilabel-log/brms-ref2.txt); no alias is kept
+  # brms refuses reformulas's order and the term as written;
+  # no alias is kept
   for (g in c("g2:g1", "mm(m1, m2)")) {
     expect_error(lab_fit(dd, prior = set_prior("normal(0, 1)", class = "sd",
                                                group = g)),
@@ -116,7 +115,7 @@ test_that("gr(g, id = ) is brms's |ID| key", {
   b <- frm(bf(y ~ x + (1 | a | g1) + (0 + x | a | g1)), family = gaussian(),
            data = dd)
   # one correlated block over both terms, as brms builds it
-  # (dev/prilabel-log/brms-ref.txt: one cor row, group g1)
+  # (one cor row, group g1)
   expect_identical(variables(a), variables(b))
   expect_true("cor_g1__Intercept__x" %in% variables(a))
   expect_equal(as.numeric(logLik(a)), as.numeric(logLik(b)))
@@ -166,7 +165,6 @@ test_that("a refused cor prior names a || term as it was written", {
 
 test_that("variables() lists sd, then cor, then a smooth's sds", {
   # brms's reorder_pars(): sd, cor, df, sds, sdgp, lscale
-  # (dev/prilabel-rev-log/order-brms.txt)
   dd <- lab_data()
   fit <- frm(bf(y ~ s(x) + (1 + x | g)), family = gaussian(), data = dd)
   v <- variables(fit)
@@ -177,7 +175,6 @@ test_that("variables() lists sd, then cor, then a smooth's sds", {
 
 test_that("groups are listed in brms's order, sorted by name", {
   # brms's terms_re(): out[order(out$group), ] within a predictor
-  # (dev/prilabel-rev-log/brmsfit.txt, fit A)
   dd <- lab_data()
   dd$k1 <- factor(sample(c("c:d", "e"), nrow(dd), TRUE))
   dd$k2 <- factor(sample(c("f", "h"), nrow(dd), TRUE))
@@ -217,8 +214,7 @@ test_that("re_formula names a group as brms writes it", {
 test_that("a block with no level map still reads brms's levels", {
   # a block whose parts could not be read keeps reformulas's label and
   # reads each ':' as a separator; that path once failed on any block
-  # with more than one level (found by the fix-5 mutant,
-  # dev/prilabel-prefix-run.R)
+  # with more than one level (found by the fix-5 mutant)
   bk <- list(levels = c("p1:q1", "p1:q2"), group_name = "g1:g2")
   expect_identical(frmtmb:::brms_levels(bk), c("p1_q1", "p1_q2"))
   bk$brms_levels <- c("p1:q1" = "p1_q1", "p1:q2" = "p1_q2")

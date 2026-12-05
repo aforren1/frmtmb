@@ -6,8 +6,7 @@
 # (chunks/fun_hurdle_negbinomial.stan, fun_zero_one_inflated_beta.stan),
 # not from the package code. Tolerances are ratios: to the double
 # epsilon for a density, to the measured log-likelihood for a fit, and to
-# the measured standard error for a coefficient. dev/fams-validate.R has
-# the same comparisons with every number printed.
+# the measured standard error for a coefficient.
 
 # P(0) = hu; y > 0: (1 - hu) NB(y) / P(Y > 0), the tail from pnbinom()
 ref_hnb <- function(y, mu, shape, hu) {
@@ -335,7 +334,7 @@ test_that("the compatibility registry lists both families", {
 test_that("the registry says simulate() works where a simulator exists", {
   # PIN: through 0.63.0 the registry's no_simulator group listed three
   # families whose simulators work, so frm_compat() called simulate()
-  # refused for them. Seen failing on the base build (dev/fams-findings.md)
+  # refused for them. Seen failing on the base build
   for (f in c("hurdle_poisson", "compois", "tweedie")) {
     expect_identical(frm_compat(f, "simulate")$status, "works", info = f)
     fam <- frmtmb:::family_registry[[f]]()

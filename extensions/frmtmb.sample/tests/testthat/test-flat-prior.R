@@ -304,8 +304,8 @@ test_that("frm()'s prior table is refused, however it was edited", {
 })
 
 test_that("as.data.frame() drops the route, and the (flat) rows are refused", {
-  # the 0.77.0 consolidation: as.data.frame() of a default_prior() table
-  # drops its route, and through 0.76.0 plus the lanes,
+  # as.data.frame() of a default_prior() table drops its route, and
+  # through the first 0.77.0 build,
   # as.brmsprior(as.data.frame(pe)) then put brms's (flat) on the
   # intercept, sigma, sd and cor of y ~ x + (1 + x | g) in silence. Its
   # rows carry frmtmb's printed "(flat)" with source "default", so it is
@@ -343,7 +343,7 @@ test_that("as.data.frame() drops the route, and the (flat) rows are refused", {
                "A default_prior() table is passed as it is", fixed = TRUE)
 })
 
-# ---- the 0.77.0 consolidation: (flat) meets sigmainn and mointerop ------
+# ---- (flat) meets the innovation sigma and the mo() interop -----------
 
 test_that("a bounds-only (flat) sigma under ar(cov = TRUE) is on sigma itself", {
   # sigma is brms's innovation sd there, so set_prior("", class =
@@ -419,7 +419,7 @@ test_that("(flat) on a mo() simplex is brms's dirichlet(1)", {
 })
 
 test_that("subset() and a column selection keep the route, and are refused", {
-  # the 0.77.0 release review, finding 1 (seed 11, y ~ x + (1 + x | g)):
+  # seed 11, y ~ x + (1 + x | g):
   # `[.data.frame` dropped the route on a column index, so subset(pf, ...)
   # and pf[, cols] of frm()'s table were read as written, and (flat)
   # replaced brms's defaults on the intercept, sigma and the sd in silence
@@ -439,7 +439,7 @@ test_that("subset() and a column selection keep the route, and are refused", {
   expect_error(suppressMessages(frm_sample(fit, prior = subset(pf,
                                                              class != "cor"))),
                msg, fixed = TRUE)
-  # the review's two smaller gaps: the coerced table with its `source`
+  # two smaller gaps: the coerced table with its `source`
   # column dropped, or set to "user", is marked by its printed (flat)
   cm <- "that as.data.frame() turned into a plain data frame"
   pd <- as.data.frame(pf)

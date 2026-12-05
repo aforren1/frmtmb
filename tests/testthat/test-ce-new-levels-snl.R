@@ -88,10 +88,10 @@ test_that("a fit's boot band at a new level is as wide as the Wald band", {
   # band was 4.096 3.963 3.922 wide, frmtmb's Wald band 3.967 3.840
   # 3.940, its gaussian boot band 4.036 4.344 4.560, and a boot band that
   # lent the replicate's modes 2.903 2.815 2.787 (ratio to Wald 0.71 to
-  # 0.73; dev/reviews/2026-11-13-parity2.md, F1). Over 30 boot seeds on
+  # 0.73). Over 30 boot seeds on
   # these data the minimum ratio over the three x values has mean 0.985
   # and sd 0.086, so 0.8 is about 2.1 sd below its mean (0 of 30 seeds
-  # at or below it; dev/reviews/2026-11-13-parity2-short.md), and above
+  # at or below it), and above
   # the lent band's 0.73. The fixed boot seed (2, ratio 0.961) carries
   # it, and 20 ulp perturbations of y keep 0.961 on both BLAS.
   skip_on_cran()

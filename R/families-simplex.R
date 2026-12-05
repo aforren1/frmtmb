@@ -187,8 +187,8 @@ simplex_probs <- function(dpars, sx, n = NULL) {
 #' `log G = log(Gamma(a + 1)) + log(U) / a`, which is `Gamma(a)` in
 #' distribution, and normalized by a softmax. Drawn on the probability
 #' scale, every variate of a row underflows to 0 at a small
-#' concentration and the row is 0 / 0: 9570 of 20000 rows at phi = 1e-3
-#' (dev/nb2dm-findings.md, "Fix round 1"), which stopped `predict()` on
+#' concentration and the row is 0 / 0: 9570 of 20000 rows at phi = 1e-3,
+#' which stopped `predict()` on
 #' an ordinary fit of strongly overdispersed counts.
 #'
 #' @noRd
@@ -276,10 +276,9 @@ fam_dirichlet_impl <- function(cats, ref, link_phi = "log") {
         # lgamma(a) as lgamma(1 + a) - log(a), with log(a) taken from the
         # log probability: a category whose softmax underflows has a = 0,
         # and lgamma(0) = Inf made the density -Inf from a predictor gap
-        # of about 745 (dev/ordinal-r87-softmax.R). a itself is phi times
+        # of about 745. a itself is phi times
         # the probability, as before: exp(log(phi) + lp) carries the ulp
-        # of log(phi) into a, 1.2e-9 relative at phi = e^12 (the review's
-        # dev/reviews/ordinal-rv-dm.R)
+        # of log(phi) into a, 1.2e-9 relative at phi = e^12
         la <- lphi + lp
         a <- phi * exp(lp)
         ll <- ll - (lgamma(1 + a) - la) + (a - 1) * ly[, k]

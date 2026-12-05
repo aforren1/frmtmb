@@ -1,4 +1,4 @@
-# Guardrail 1 of frmtmb's dev/core-boundary.md for the specials this
+# Guardrail 1 of frmtmb's core boundary rule for the specials this
 # package took out of core: without the package, frm() refuses each by
 # name and says how to load it; with it, a correct model fits.
 #

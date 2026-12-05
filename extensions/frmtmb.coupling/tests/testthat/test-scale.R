@@ -1,4 +1,4 @@
-## Phase 0 of dev/extension-gaps-plan.md: the coupling row.
+## The realistic-scale measurement tier: the coupling row.
 ##
 ## 40 subjects x 2 conditions x 60 frequencies, a smooth in frequency
 ## plus random effects. 4,800 rows.
@@ -28,7 +28,6 @@
 ## for them is the correct model and the ladder varies only the
 ## coherence, which is the quantity the package exists for.
 ##
-## See dev/scale-findings.md for the numbers this produced.
 
 coupling_truth <- list(n_sub = 40L, n_freq = 60L, n_seg = 8L,
                        b0 = -0.6, b_cond = 0.5, amp = 0.8,
@@ -104,7 +103,7 @@ coupling_models <- function() {
        c(name = "coh-id",
          rhs = paste("cond + s(freq, by = cond, k = 10) +",
                      "(1 | id)")),
-       # the survey's 28.9 s model, and the one item 2.6 names
+       # the survey's 28.9 s model, and the within-condition one
        c(name = "coh-full",
          rhs = paste("cond + s(freq, by = cond, k = 10) +",
                      "(1 | id) + (1 | id:cond)")))

@@ -3,9 +3,9 @@
 # integrated out. The draws methods read such draws in their own layout,
 # refuse by name a quantity that needs what was integrated out, and
 # compute the rest exactly. Before, every method read them in the full
-# layout: posterior_epred() returned NaN (4500 of 4500 cells, seed 1212
-# in dev/arcovsample-rev-11-laplace.R) and, at newdata, finite values
-# whose group effects were theta_1 and lp__ (dev/sampfix-06-probes.R).
+# layout: posterior_epred() returned NaN (4500 of 4500 cells, seed 1212)
+# and, at newdata, finite values
+# whose group effects were theta_1 and lp__.
 # The pairs below share every outer value, so a quantity the laplace
 # draws can compute must equal the full draws' one bit for bit.
 
@@ -191,7 +191,7 @@ test_that("pp_mixture() refuses laplace draws of a grouped mixture", {
 test_that("a later draw that overflows on its own is not taken for a read", {
   # exp(720) is Inf at draw 3 for a reason that has nothing to do with
   # the integrated values, and the full draws return it; a read of those
-  # values comes out NA, never Inf (dev/sampfix-12-fillpaths.R)
+  # values comes out NA, never Inf
   set.seed(77)
   dd <- data.frame(g = factor(rep(1:8, each = 10)))
   dd$x <- stats::rnorm(nrow(dd))
@@ -248,7 +248,7 @@ test_that("re_formula = NA is suggested only where it would compute", {
   p <- lap_pair(frm(bf(y ~ x + (1 | g)), family = gaussian(), data = dd))
   expect_match(msg(posterior_epred(p$lap)), hint, fixed = TRUE)
   expect_match(msg(fitted(p$lap)), hint, fixed = TRUE)
-  # bayes_R2() takes brms's re_formula since lane postfix, and with NA
+  # bayes_R2() takes brms's re_formula, and with NA
   # it computes from these draws, so the hint is right there too
   expect_match(msg(bayes_R2(p$lap)), hint, fixed = TRUE)
   expect_match(msg(bayes_R2(p$lap)), "without laplace = TRUE",
@@ -265,8 +265,7 @@ test_that("re_formula = NA is suggested only where it would compute", {
 test_that("a draw that reads an integrated value after the first is refused", {
   # The probe runs at the first draw. With k = 0 there, exp(a)^k is
   # NA^0 = 1 and the probe sees no read, while every later draw read `a`'s
-  # group effect and was returned as NaN (reviewer's construction,
-  # dev/sampfix-rev-01-probe.R, data seed 77)
+  # group effect and was returned as NaN (data seed 77)
   set.seed(77)
   G <- 8
   dn <- data.frame(g = factor(rep(seq_len(G), each = 10)))
@@ -296,7 +295,7 @@ test_that("a draw that reads an integrated value after the first is refused", {
 })
 
 test_that("a first draw NaN for its own reason does not hide a later read", {
-  # Backlog 1456 (dev/sampfix-rev-r2-01-watch.R, data seed 77): with
+  # Data seed 77: with
   # c1 = -1 and k = 0 on draw 1, log(c1) is NaN at every fill, so the
   # watch took draw 1's all-NA pattern as its reference and returned 480
   # of 480 cells NaN where the full draws have 80. Each draw is now
@@ -335,7 +334,7 @@ test_that("a first draw NaN for its own reason does not hide a later read", {
 })
 
 test_that("a group-level slope at a covariate of 0 reads no group value", {
-  # Backlog 1530: (0 + x | g) at x = 0 contributes b * 0, which is NA * 0
+  # (0 + x | g) at x = 0 contributes b * 0, which is NA * 0
   # = NA at the probe's NA fill and 0 at every finite one, so the call
   # was refused though it reads no group-level value
   dd <- lap_data()
@@ -362,9 +361,9 @@ test_that("a group-level slope at a covariate of 0 reads no group value", {
 })
 
 test_that("a group-level design that cancels or a step() still refuses", {
-  # Review 2026-11-11 of lane sampfront, finding 1: a second scalar fill
+  # a second scalar fill
   # let these through with every effect at 0 (max |laplace - full| 1.01,
-  # 1.74, 1.01, 0.30 and 0.93 in dev/review-sampfront-probe.R). Only a
+  # 1.74, 1.01, 0.30 and 0.93). Only a
   # design entry that is exactly 0 lets a cell skip the effects.
   set.seed(77)
   G <- 8
@@ -441,7 +440,7 @@ test_that("a group-level design that cancels or a step() still refuses", {
 })
 
 test_that("a predictive band reads the group-level terms of every dpar", {
-  # backlog 5362: the watch of conditional_effects(method =
+  # The watch of conditional_effects(method =
   # "posterior_predict") read the expected values, which do not read
   # sigma or shape, so sigma ~ (1 | h) drew an all-NA band (100 of 100
   # rows) with six "NAs produced" warnings and no refusal
@@ -525,7 +524,7 @@ test_that("laplace = TRUE refuses where a REML objective holds beta too", {
                  laplace = TRUE, .diagnostic = TRUE)), "flat"),
     "would integrate the population-level coefficients", fixed = TRUE)
   # the default priors rebuild the objective with beta sampled, and say
-  # that REML's integral over beta is not in it (backlog 1533)
+  # that REML's integral over beta is not in it
   said <- function(f) {
     ms <- character()
     ds <- allow_warnings(withCallingHandlers(

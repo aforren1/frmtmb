@@ -83,7 +83,7 @@ rw_block <- function(resp, spec, av, mf, y, n) {
 
 ## ---- rl-loglik ----
 # Broadcast a dpar the core handed back as a single value. rep(v, each =)
-# strips the advector class (see the RTMB notes in dev/); multiplying by
+# strips the advector class; multiplying by
 # a vector of ones does not.
 rw_bcast <- function(v, n) if (length(v) == 1L) v * rep(1, n) else v
 

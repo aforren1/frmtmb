@@ -1,7 +1,6 @@
 # The prior table's rows, bounds and refusals against brms 2.23.0's
 # default_prior() and validate_prior() on the same formulas (brms run
-# with no Stan compile, the lane priortab record of the round of
-# 2026-11-11). brms's answers, per case:
+# with no Stan compile). brms's answers, per case:
 #
 #   y ~ z + (1 | g): sd lb = 0 on the class row only; sigma lb = 0
 #   student(): nu lb = 1, sigma lb = 0
@@ -70,7 +69,7 @@ test_that("a table passed back moves no fit and leaves it an ML fit", {
   d <- ptb_data()
   cases <- list(list(y ~ z + (1 | g), gaussian()),
                 list(y ~ z + (1 | g), student()),
-                # an sds row carried lb = 0 before this round, and the
+                # an sds row carried lb = 0 before 0.82.0, and the
                 # fit read it as a prior
                 list(y ~ s(x, k = 5), gaussian()))
   # a Student-t on near-gaussian data leaves nu undetermined, on both
@@ -177,8 +176,8 @@ test_that("cor takes no dpar or nlpar; its rows are keyed by group", {
   tab <- validate_prior(set_prior("lkj(4)", class = "cor", group = "g"), fs,
                         data = d)
   expect_identical(ptb_row(tab, class = "cor", group = "g")$prior, "lkj(4)")
-  # and no resp, as brms refuses it (L_g__y2, dev/priors2-brms.R, C2 and
-  # C3; the user's decision of 2026-11-13 reverses that of 2026-09-24),
+  # and no resp, as brms refuses it (L_g__y2; the user's decision of
+  # 2026-11-13 reverses that of 2026-09-24),
   # on frm() and through validate_prior() alike, with group or without
   mv <- bf(mvbind(y, y2) ~ x + (1 + x | g))
   for (g in c("g", "")) {
@@ -333,7 +332,7 @@ test_that("the box reaches a dpar's own class and an uncentered intercept", {
 })
 
 test_that("zero-density ends get no box; a bound there reaches the mode", {
-  # the review's case: beta(2, 2) on a slope the data put below 0. Its
+  # beta(2, 2) on a slope the data put below 0. Its
   # mode is inside (0, 1), near 0.0068, where lb = 1e-8 finds it; a
   # closed box at 0 stopped there with the objective Inf and code 0
   d <- ptb_data()
@@ -351,7 +350,7 @@ test_that("zero-density ends get no box; a bound there reaches the mode", {
   # squares gives (below 0, where the density is 0) moves inside the
   # support, and the same mode is found. 0.82.0 failed on "NA/NaN
   # gradient evaluation" with no bound, and stopped at the box's end
-  # with the objective Inf (dev/famend-probe-beta22.R)
+  # with the objective Inf
   for (pr in list(sp(), sp(lb = 0, ub = 1))) {
     mi <- allow_warnings(frm(yneg ~ z, data = d, prior = pr), w)
     expect_identical(mi$opt$convergence, 0L)

@@ -114,7 +114,7 @@ test_that("simulate() refuses the duplicated column and names it", {
   # and newdata is not a way round it. Until frmtmb 0.58.0 the name was
   # swallowed by `...`, so this call reached the reward() refusal and
   # looked as though newdata had been considered and rejected. Core's
-  # simulate() takes newdata since lane wt-simnewdata, and refuses it for
+  # simulate() takes newdata now, and refuses it for
   # a family whose draw walks the fitted rows, which this one is
   expect_error(simulate(one, newdata = d, nsim = 1L, seed = 3L),
                "indexes the rows the model was fitted on", fixed = TRUE)

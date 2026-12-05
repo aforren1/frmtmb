@@ -4,7 +4,7 @@
 # when they are grouped; it lists none under equidistant thresholds and
 # refuses coef there ("The following priors do not correspond to any
 # model parameter"), and it accepts prior(coef = "2") as a density on
-# Intercept[2] (dev/fixes-prior-brms.R, dev/fixes-log/prior-brms.txt).
+# Intercept[2].
 # Up to 0.67.0 frmtmb listed no coef rows and refused the prior.
 #
 # And confint() names the internal threshold parameters by what they
@@ -156,7 +156,7 @@ test_that("confint() names the thresholds by what they are", {
 
 test_that("a threshold with no row of its own says where to read it", {
   # cumulative() holds its later thresholds as log increments, so
-  # Intercept[2] is no internal parameter (review m7)
+  # Intercept[2] is no internal parameter
   d <- otn_data()
   fc <- frm(y ~ x, family = cumulative(), data = d)
   m <- tryCatch(confint(fc, parm = "Intercept[2]"),
@@ -172,7 +172,7 @@ test_that("vcov_cluster() runs on an ordinal fit with disc held at 1", {
   # its template came from obj$env$parameters, where the map holds a
   # partly mapped component in a reduced shape: "A map factor length
   # must equal parameter length" on every ordinal fit without a modeled
-  # disc, on 0.67.0 too (review m5, dev/fixes-rev-vcl.R)
+  # disc, on 0.67.0 too
   d <- otn_data()
   d$cl <- factor(rep(seq_len(20), length.out = nrow(d)))
   for (fam in list(cumulative(), sratio())) {
@@ -187,9 +187,8 @@ test_that("vcov_cluster() runs on an ordinal fit with disc held at 1", {
   }
 })
 
-# Ordinal mixtures (lane ordmix) meet the per-threshold rows and the
-# confint() names (lane fixes) only on the merged 0.68.0 tree; these
-# pin the merge's resolution (dev/round-20261005.md, "Conflicts").
+# Ordinal mixtures meet the per-threshold rows and the confint() names
+# only from 0.68.0 on; these pin how the two combine.
 
 # A mixture fit whose subject is names or densities at the point it
 # keeps: its jittered starts may pass over a higher step function and

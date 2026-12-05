@@ -3,7 +3,7 @@
 # log prior. Through frmtmb 0.79.1 logLik() was the penalized value, so
 # a normal(0, 100) prior on one slope lowered it by log(100 * sqrt(2 pi))
 # = 5.52 at the same estimates, and AIC(m0, m1) compared the two with no
-# word (dev/loglik-findings.md, round r080).
+# word.
 
 lp_data <- function(seed = 4101L, n = 120L, ng = 12L) {
   set.seed(seed)

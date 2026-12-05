@@ -3,7 +3,7 @@
 # brms writes a body into its Stan program, and its nonlinear vignette calls
 # inv_logit() there. Through 0.78.0 frm() stopped with "could not find
 # function". The set is brms's names_stan_functions() less the names Stan
-# 2.32 does not parse with real arguments (dev/nlfix-stanc.R). The gated
+# 2.32 does not parse with real arguments. The gated
 # test at the end holds the values against Stan's own.
 
 stan_fun_grid <- function() {

@@ -6,8 +6,7 @@
 ## likelihood, and through frmtmb.eam 0.7.0 that was silent: the model
 ## fitted, no warning was raised, and adding 100 to a covariate on 118
 ## of 120 rows left the objective BITWISE identical at the same
-## parameter vector, for `mu`, `ndt`, `bs` and `bias` alike. See
-## dev/gddm-findings.md and dev/gddm-scripts/.
+## parameter vector, for `mu`, `ndt`, `bs` and `bias` alike.
 ##
 ## Every refusal below is a model that FITTED on 0.7.0, so this file
 ## fails on the unfixed package rather than erroring on an absent
@@ -268,7 +267,7 @@ test_that("the tolerance does not widen with the column's largest entry", {
   ## The first shipped form was 1e-8 times the COLUMN MAXIMUM, applied
   ## to every pair in the column, so a column whose dynamic range
   ## exceeds 1e8 carried a band wider than its own small entries.
-  ## Review construction: an intertemporal-choice delay of 1, 2 and 3
+  ## A constructed case: an intertemporal-choice delay of 1, 2 and 3
   ## seconds beside ten years. The band was 3.15 s against a
   ## within-condition spread of 2 s, the model was ACCEPTED, and two
   ## data sets differing on 116 of 120 rows gave a bitwise equal

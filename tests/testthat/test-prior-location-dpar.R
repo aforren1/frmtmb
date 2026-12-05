@@ -1,7 +1,5 @@
 # Where a prior names no dpar, no resp or a slot the model lacks, against
-# brms 2.23.0's stancode() on the same models
-# (dev/mvprior-log/brms-probe.txt, script dev/mvprior-brms-probe.R, data
-# dev/mvprior-cases.R, seed 2309):
+# brms 2.23.0's stancode() on the same models (seed 2309):
 #
 #   bf(cat ~ x) + categorical(): b, b coef x, Intercept: refused;
 #     b dpar = "mub": lprior += normal_lpdf(b_mub | 0, 5)
@@ -247,8 +245,7 @@ test_that("an unknown resp is named as such, not as a missing slope", {
 
 # cs() on the sequential ordinal families: brms 2.23.0 puts class "b" on
 # the category-specific coefficients too, and names each term's row by
-# its variable (dev/mvprior-log/cs-brms.txt, script dev/mvprior-cs.R,
-# seed 4417):
+# its variable:
 #   acat ord ~ cs(x), class b:      normal_lpdf(to_vector(bcs) | 0, 0.123)
 #   acat ord ~ z + cs(x), class b:  normal_lpdf(b ...) and to_vector(bcs)
 #   coef = "x":                     normal_lpdf(bcs[1] | 0, 0.123)

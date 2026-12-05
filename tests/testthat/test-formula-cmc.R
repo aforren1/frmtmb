@@ -139,7 +139,6 @@ test_that("cmc = FALSE is accepted where it changes no column", {
   # numeric slopes, and an interaction without its factor's main effect,
   # have the same columns under either setting, so the structures that
   # read one coefficient per level have nothing to lose
-  # (dev/reviews/2026-09-29-formula2.md, B3)
   set.seed(41)
   d <- data.frame(x1 = rnorm(60), x2 = rnorm(60),
                   f = factor(rep(c("a", "b", "c"), 20)),
@@ -192,8 +191,8 @@ test_that("cmc is a flag, and lf() says what it takes", {
                class = "frmtmb_error")
   # bf() on a formula already built takes cmc as well
   expect_false(bf(bf(y ~ 0 + g), cmc = FALSE)$cmc)
-  # a misspelled switch is still refused, not taken as a dpar setting
-  # (dev/argspell-findings.md): a flag is no constant, and a string is
+  # a misspelled switch is still refused, not taken as a dpar setting:
+  # a flag is no constant, and a string is
   # an equation only between two names of one class
   expect_error(bf(y ~ 0 + g, cmcc = FALSE),
                "Cannot interpret bf[(][)] argument 'cmcc'",

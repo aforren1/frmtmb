@@ -25,9 +25,6 @@
 #   `R CMD check`. That is what each extension's own
 #   `test-bracket-access.R` calls, in eight lines of assertion,
 #   with no copy of the list.
-#
-# dev/bracket-sweep.md holds the inventory the list was drawn from,
-# with the confirmed-versus-class split at the time of the sweep.
 
 hazard_containers <- frmtmb:::hazard_containers
 
@@ -58,7 +55,7 @@ bracket_advice <- paste0(
   "hold, so the read succeeds with the wrong slot instead of ",
   "returning NULL. If the symbol is not one of these containers, ",
   "rename the local: the names are reserved. See the header of this ",
-  "file for the rule and dev/bracket-sweep.md for the inventory."
+  "file for the rule."
 )
 
 # positive identification of the package SOURCE tree, not just an R/

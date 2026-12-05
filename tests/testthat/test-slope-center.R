@@ -1,11 +1,11 @@
-# Item 5025 of the backlog (lane slopecenter). Rescaling a random slope's
+# Rescaling a random slope's
 # column by its root mean square leaves it at the same angle to the
 # intercept, and on two slopes, a nested term, cs(), gr(by =) and
 # trt * year the default stopped 3.8 to 43.7 log-likelihood units short
-# on 0.84.0 (rellib-r23, dev/slopecenter-oos.R), some with no warning.
+# on 0.84.0, some with no warning.
 # The slopes are now centered on the block's other columns, the
 # covariance is mapped back exactly, and the outer Hessian is taken in
-# the centered coordinates (items 5045 and 5074).
+# the centered coordinates.
 
 slopecenter_data <- function(design, seed, s = 3) {
   set.seed(seed)
@@ -42,7 +42,7 @@ slopecenter_data <- function(design, seed, s = 3) {
              y = 0.5 + b0[g] + (0.3 + b1[g]) * z + stats::rnorm(300))
 }
 
-# The year design of item 5074 (dev/reviews/slopetrig-review-back.R):
+# The year design:
 # a slope of the response on z, fitted on x = 2000 + s z
 year_data <- function(seed, s, family = "gaussian") {
   set.seed(seed)
@@ -128,10 +128,10 @@ test_that("a block's slopes are centered and its covariance mapped exactly", {
 
 test_that("slopes near their intercept's span reach the maximum", {
   skip_on_cran()
-  # each was short on rellib-r23, by 43.7 (silent), 9.37, 41.1, 15.6
-  # (silent) and 3.84 units (dev/slopecenter-oos.R). trt * year at seed
+  # each was short on 0.84.0, by 43.7 (silent), 9.37, 41.1, 15.6
+  # (silent) and 3.84 units. trt * year at seed
   # 9 reaches the maximum too, but warns there on 6 of 21 roundings
-  # (dev/slopecenter-ulp.R; filed in dev/test-backlog.md)
+  # (filed in the test backlog)
   cases <- list(
     list("two_slopes", 2, y ~ 1 + (1 + x1 + x2 | g)),
     list("nested", 3, y ~ 1 + (1 + x | g1 / g2)),
@@ -159,10 +159,10 @@ test_that("slopes near their intercept's span reach the maximum", {
 
 test_that("a year slope's standard errors are those of its centered twin", {
   skip_on_cran()
-  # Item 5074: on 0.84.0 the fixed intercept's SE was 0.63 percent low,
+  # On 0.84.0 the fixed intercept's SE was 0.63 percent low,
   # the fitted values' up to 2.9 percent off, the sds' 19 percent low and
-  # the correlation's NaN, with a warning that theta_3 was flat
-  # (dev/slopecenter-se.R). Each is invariant to the column's affine
+  # the correlation's NaN, with a warning that theta_3 was flat.
+  # Each is invariant to the column's affine
   # change. The twin's sds and correlation in x's units take their SEs
   # by the delta method through A = [[1, -m/s], [0, 1/s]]
   rel <- function(a, b) max(abs(a - b) / abs(b))
@@ -213,7 +213,7 @@ test_that("a year slope's standard errors are those of its centered twin", {
 })
 
 test_that("a correlation far out in a year's units is not an edge", {
-  # The correlation of item 5074's fit is -0.9999995 in x's units, its
+  # The correlation of the year design's fit is -0.9999995 in x's units, its
   # parameter at -1047, past the clamp; in the centered coordinates it
   # is inside it, so se_cor_inner_centered() names it
   d <- year_data(2, 3)
@@ -225,7 +225,7 @@ test_that("a correlation far out in a year's units is not an edge", {
   expect_length(sdr_of(f)$se_lost, 0L)
   expect_identical(se_cor_inner_centered(f, f$estimates$theta), j)
   # the absent cases: a slope proportional to its intercept in the
-  # centered coordinates (dev/slopecenter-bnd.R, seed 1) puts the
+  # centered coordinates puts the
   # correlation at its limit there too, and a column near its spread's
   # scale has no centered block at all
   set.seed(1)
@@ -236,7 +236,7 @@ test_that("a correlation far out in a year's units is not an edge", {
                    y = 0.5 + b0[g] + 0.5 * b0[g] * z + 0.3 * z +
                      stats::rnorm(300))
   # it warns where its twin gives the boundary message, on 0.84.0 too
-  # (filed LOW, lane slopecenter)
+  # (filed LOW)
   f2 <- allow_warnings(frm(y ~ 1 + (1 + x | g), data = d2),
                       c("Optimizer did not report convergence",
                         "Large maximum absolute gradient"))
@@ -256,7 +256,7 @@ test_that("a raw quadratic in a year beside a year slope keeps its SEs", {
   # the fixed-effect SEs came out 2.75 times the twin's with no warning
   # (seed 7) or NaN with a false gradient warning (seed 8), and the
   # default kept a fit 14.3 units short (seed 9); 0.84.0 was right on
-  # all three (review of lane slopecenter, F1 and F2)
+  # all three
   rel <- function(a, b) max(abs(a - b) / abs(b))
   fo <- y ~ x + I(x^2) + (1 + x | g)
   for (seed in 7:9) {
@@ -288,12 +288,12 @@ test_that("a fit far out is reported at the pre-fit's mapped optimum", {
   # trt * year, seed 9: in the year's units the correlation parameters
   # run to the noise of the user's objective, and the fit there stopped
   # at "false convergence (8)" with two standard errors lost on 6 of 21
-  # roundings (dev/slopecenter-ulp.R). It is now reported at the
+  # roundings. It is now reported at the
   # pre-fit's optimum mapped back, with the pre-fit's curvature
   # (autoscale_route_b(); the user's decision of 2026-11-24)
   d <- slopecenter_data("fac", 9)
   # rounding k = 2 of that script, one where the present route warns
-  # (dev/slopecenter-r7k.R: k = 2, 3, 5, 10, 16 and 19 of 0 to 20)
+  # (k = 2, 3, 5, 10, 16 and 19 of 0 to 20)
   d$y <- d$y * (1 + 2e-15 * 2)
   dz <- d
   on <- d$trt == 1
@@ -333,7 +333,7 @@ test_that("a year over a few months keeps its group effects' SEs", {
   # The joint precision of the user's tape loses digits near a singular
   # Sigma, and the in-sample fitted() SEs, which read it, came out up to
   # 1.16 off at s = 0.1 and 1280 times at s = 0.03, with no warning
-  # (re-review of lane slopecenter, R1). They and ranef()'s conditional
+  # They and ranef()'s conditional
   # SDs are now taken on the centered tape and mapped exactly. The
   # twin's in x's units: b = A b' with A = [[1, -m/s], [0, 1/s]]
   for (s in c(0.1, 0.03)) {
@@ -360,8 +360,7 @@ test_that("a year over a few months keeps its group effects' SEs", {
   # without route (b), on the user's optimum (autoscale = FALSE): the
   # outer Hessian is the centered tape's at the fit's point mapped. On
   # the user's tape it was differenced along U, and the fitted() SEs
-  # were 1.6e-2 off at s = 1 with no warning (second re-review of lane
-  # slopecenter, F3; dev/slopecenter-r1meas.R)
+  # were 1.6e-2 off at s = 1 with no warning
   d <- year_data(11, 1)
   dz <- d
   dz$x <- (d$x - mean(d$x)) / stats::sd(d$x)
@@ -374,7 +373,7 @@ test_that("a year over a few months keeps its group effects' SEs", {
   expect_lt(max(abs(r - 1)), 1e-3, label = "autoscale = FALSE fitted SE")
   # under a prior the centered tape carries the prior's Hessian, and the
   # readers are as accurate and as quiet as without one; the warning
-  # fired on every such fit before (second re-review, F5)
+  # fired on every such fit before
   pr <- set_prior("normal(0, 1000)", class = "b")
   fp <- frm(y ~ x + (1 + x | g), data = year_data(12, 1), prior = pr)
   fpz <- frm(y ~ x + (1 + x | g), data = {
@@ -387,8 +386,7 @@ test_that("a year over a few months keeps its group effects' SEs", {
             label = "prior fitted SE")
   # REML integrates beta on the centered tape as well: its readers are as
   # accurate and as quiet. Without the tape they warned on every such fit,
-  # at fitted() SE errors of 1.8e-10 at a slope ratio of 7 (third
-  # re-review of lane slopecenter, G2)
+  # at fitted() SE errors of 1.8e-10 at a slope ratio of 7
   for (s in c(1, 0.03)) {
     d <- year_data(12, s)
     dz <- d
@@ -410,7 +408,7 @@ test_that("a year over a few months keeps its group effects' SEs", {
   expect_warning(fitted(fpr), class = "frmtmb_joint_lossy")
   # above the dense factor's limit a reader inverts the mapped precision
   # in the user's coordinates: at s = 0.03 its fitted() SEs were 2.4e-3
-  # off with no warning (dev/slopecenter-r1meas.R), and now it says so;
+  # off with no warning, and now it says so;
   # at s = 3 it loses nothing that shows and stays quiet
   withr::local_options(frmtmb.joint_root_max = 10L)
   f3 <- frm(y ~ x + (1 + x | g), data = year_data(12, 0.03))
@@ -425,9 +423,8 @@ test_that("marginaleffects reads a centered fit's covariance where it can", {
   # Every fit with a centered block holds its covariance as a factor, and
   # get_vcov() refused any factor: predictions() were NaN on every row
   # of an age slope (ratio 4) and a year slope (ratio 697), where 0.84.0
-  # gave them within 5e-6 and 9.6e-5 (second re-review of lane
-  # slopecenter, F1). A gate on the cancellation then refused averages
-  # accurate to 1e-7 (third re-review, G1). marginaleffects now
+  # gave them within 5e-6 and 9.6e-5. A gate on the cancellation then
+  # refused averages accurate to 1e-7. marginaleffects now
   # differentiates in the centered coordinates, scaled by their SEs
   # (interop_centered()), and the cluster sandwich takes its scores on the
   # centered tape: with vcov = ~ g the SEs were 6.5e-3 off at s = 0.03

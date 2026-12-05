@@ -134,7 +134,8 @@ ceiling for a hierarchical fit. The information about one subject's
 non-decision time is that SUBJECT's own fastest response, and with
 100 learners the global minimum is the fastest of all of them, so a
 subject deviation on \code{ndt} is a deviation on a fraction of somebody
-else's floor. The scale tier measured what that costs: the 100 by 200
+else's floor. A realistic-scale fit measured what that costs: the
+100 by 200
 design reached a maximum gradient of 6.36e+09, a Hessian that was not
 positive definite and four \code{NaN} standard errors.
 
@@ -167,7 +168,7 @@ even when the random effect on \code{ndt} is exactly zero, purely because
 the floors differ. A spread across learners is therefore not evidence
 that the variance component recovered anything.
 
-Measured on the 100 by 200 design of \code{dev/rlddm-findings.md}, where
+Measured on the 100 by 200 design, where
 the drawn truths have a spread of 0.0393041: the full model returns
 \strong{0.0333713} and the same model with the random effect on \code{ndt}
 switched OFF returns \strong{0.0380049}. On this statistic the random
@@ -201,8 +202,8 @@ minimum, and that second term depends on how fast the learner
 happened to decide, which is a property of their drift, their
 boundary and the luck of their trials.
 
-Measured over 60 replicates at 100 learners by 200 trials
-(\code{dev/learnhier-findings.md}), where the design drew
+Measured over 60 replicates at 100 learners by 200 trials,
+where the design drew
 \verb{sd(log ndt) = 0.15}:\tabular{ll}{
    term \tab value \cr
    \verb{sd(log ndt)}, the random effect the design drew \tab 0.1494 \cr
@@ -266,7 +267,7 @@ behaved since frmtmb.eam 0.7.0.
 
 \section{Recovery, measured}{
 
-\code{dev/learn-recovery-round2.R} runs it and \code{?frmtmb.learn} carries the
+\code{?frmtmb.learn} carries the
 table. All five parameters recover at 30 subjects by 100 trials with
 a random intercept on the learning rate: every bias is inside its
 Monte Carlo error, and 60 of 60 replicates produced a usable

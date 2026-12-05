@@ -5,8 +5,7 @@
 #
 # brms 2.23.0's variables() for this model, from a brmsfit built as
 # help("brm") builds one from brms's own Stan code and standata
-# (dev/brmsnames-1024-brms.R, case "re exp"; the b_, sd_ and cor_ names,
-# in brms's order).
+# (the b_, sd_ and cor_ names, in brms's order).
 
 skip_on_cran()
 
@@ -58,8 +57,8 @@ test_that("frm_sample() takes a coef in either spelling", {
 
 # brms's fixef() of the draws is in brms's row order, which is the fit's
 # fixef() order: every centered intercept first. brms 2.23.0 on this
-# model gives Intercept, sigma_Intercept, x, sigma_expz
-# (dev/brmsnames-1024-brms.R, case 32); the draws keep the template
+# model gives Intercept, sigma_Intercept, x, sigma_expz (case 32);
+# the draws keep the template
 # order, b_Intercept b_x b_sigma_Intercept b_sigma_expz, and fixef() of
 # the draws followed it through frmtmb.sample 0.21.1.
 test_that("fixef() of the draws is in brms's order", {

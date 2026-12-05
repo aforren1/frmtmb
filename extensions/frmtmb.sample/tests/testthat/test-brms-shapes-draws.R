@@ -1,9 +1,9 @@
-# brms's return shapes on DRAWS (item 2.6f): the three summarizing
+# brms's return shapes on DRAWS: the three summarizing
 # methods, the two deprecated accessors brms keeps live, and
 # point_estimate.
 #
-# Run against frmtmb.sample 0.8.0 first and recorded failing in
-# dev/shapes-log/seen-failing-sample.txt: fitted() and residuals()
+# Run against frmtmb.sample 0.8.0 first and seen to fail there:
+# fitted() and residuals()
 # returned NULL through stats::fitted.default(), nsamples() and
 # posterior_samples() were refused, and point_estimate was ignored.
 
@@ -13,7 +13,7 @@
 # What a short single chain may warn. The R-hat of one chain of 100
 # draws (split in two) is noise: it was 1.07 with OpenBLAS 0.3.26 here
 # and 1.11 on the Ubuntu runner for one test's chain, and under 1.05,
-# so silent, with the reference BLAS (dev/ciharden-findings.md)
+# so silent, with the reference BLAS
 short_chain <- c("Bulk Effective Samples Size",
                  "Tail Effective Samples Size",
                  "The largest R-hat is")
@@ -200,8 +200,6 @@ test_that("parnames() is variables(), with brms's warning", {
   expect_equal(p, variables(ds))
 })
 
-# Punch round 2.
-
 test_that("fixef() on ordinal draws has the thresholds, in brms's order", {
   skip_on_cran()
   skip_sampler()
@@ -260,10 +258,9 @@ test_that("allow_new_levels on draws refuses only an unseen level", {
 })
 
 test_that("posterior_samples(pars = ) orders a nonlinear model as brms", {
-  # review m5: fixef()'s order put every intercept first, a nonlinear
+  # fixef()'s order put every intercept first, a nonlinear
   # parameter's too. brms 2.23.0 keeps a nonlinear parameter's intercept
   # with its coefficients and puts a distributional parameter's first
-  # (dev/ceplot-log/p1-psorder-brms.txt)
   set.seed(11)
   n <- 200
   d <- data.frame(x = rnorm(n), z = rnorm(n), w = rnorm(n))

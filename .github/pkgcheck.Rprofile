@@ -17,7 +17,7 @@ options(repos = c(
 Sys.setenv(FRMTMB_SAMPLER_GATES = "false")
 
 # Two defects of pkgcheck 0.3.4.5 fail this job whatever the package's
-# state (dev/upstream-bugs.md, pkgcheck-1 and pkgcheck-2). They are
+# state (filed upstream as pkgcheck-1 and pkgcheck-2). They are
 # patched here, in this job's R session only, until upstream fixes them;
 # each patch does nothing once the defect is gone.
 local({

@@ -2,8 +2,7 @@
 # bf(center = FALSE). The likelihood is that of `y ~ 1 + x`; what brms
 # changes is the prior class of the intercept ("b", not "Intercept"),
 # the centering a class "Intercept" prior implies, and the coefficient
-# order. dev/icpt0-findings.md has the validation, and
-# dev/icpt0-validate.R the script behind its numbers.
+# order.
 
 ri_data <- local({
   set.seed(1)

@@ -1,5 +1,4 @@
-# The draws side of two brms behaviors core now has
-# (dev/formrobust-findings.md, sections 3 and 5):
+# The draws side of two brms behaviors core now has:
 # * posterior_predict(newdata = ) under ar(cov = FALSE) with the
 #   response NA in some rows: brms fills each missing response with a
 #   draw at that draw's parameters and runs the recursion over it.
@@ -69,8 +68,8 @@ test_that("posterior_predict(newdata = ) fills a missing response", {
   # epred draws of the row after it carry the fill's spread, ar * sigma
   # (about 0.55 here), where a row with an observed past carries only
   # the parameters' (about 0.08): brms gives 0.58 against the
-  # expected-value fill's 0.10 on these draws
-  # (dev/formrobust-rev-log/sample-arma.txt), so the ratio is about 7
+  # expected-value fill's 0.10 on these draws,
+  # so the ratio is about 7
   # with the fill and about 1.2 without it
   sd5 <- stats::sd(ep[, i4 + 1L])
   sd6 <- stats::sd(ep[, i4 + 2L])

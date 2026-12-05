@@ -1,8 +1,7 @@
 # spde(), a Matern field over a finite-element mesh, registered with
 # core through frmtmb_register_covstruct() (R/zzz.R). Everything here
 # moved from frmtmb's R/covstruct.R unchanged in arithmetic; the fits it
-# gives are the fits core gave (dev/spatial-fitcompare.R in the frmtmb
-# repository).
+# gives are the fits core gave.
 
 #' Matern fields over a mesh: `spde()`
 #'

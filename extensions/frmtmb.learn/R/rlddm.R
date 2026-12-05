@@ -93,7 +93,8 @@
 #' non-decision time is that SUBJECT's own fastest response, and with
 #' 100 learners the global minimum is the fastest of all of them, so a
 #' subject deviation on `ndt` is a deviation on a fraction of somebody
-#' else's floor. The scale tier measured what that costs: the 100 by 200
+#' else's floor. A realistic-scale fit measured what that costs: the
+#' 100 by 200
 #' design reached a maximum gradient of 6.36e+09, a Hessian that was not
 #' positive definite and four `NaN` standard errors.
 #'
@@ -125,7 +126,7 @@
 #' the floors differ. A spread across learners is therefore not evidence
 #' that the variance component recovered anything.
 #'
-#' Measured on the 100 by 200 design of `dev/rlddm-findings.md`, where
+#' Measured on the 100 by 200 design, where
 #' the drawn truths have a spread of 0.0393041: the full model returns
 #' **0.0333713** and the same model with the random effect on `ndt`
 #' switched OFF returns **0.0380049**. On this statistic the random
@@ -158,8 +159,8 @@
 #' happened to decide, which is a property of their drift, their
 #' boundary and the luck of their trials.
 #'
-#' Measured over 60 replicates at 100 learners by 200 trials
-#' (`dev/learnhier-findings.md`), where the design drew
+#' Measured over 60 replicates at 100 learners by 200 trials,
+#' where the design drew
 #' `sd(log ndt) = 0.15`:
 #'
 #' | term | value |
@@ -220,7 +221,7 @@
 #' behaved since frmtmb.eam 0.7.0.
 #'
 #' @section Recovery, measured:
-#' `dev/learn-recovery-round2.R` runs it and `?frmtmb.learn` carries the
+#' `?frmtmb.learn` carries the
 #' table. All five parameters recover at 30 subjects by 100 trials with
 #' a random intercept on the learning rate: every bias is inside its
 #' Monte Carlo error, and 60 of 60 replicates produced a usable
@@ -459,7 +460,7 @@ ln_valid_rt <- function(y, aterms) {
 #' seconds and report a converged fit at a non-decision time several
 #' times too small. That refusal is longer than the multiplication it
 #' guards, which is why it is [frmtmb.eam::ndt_apply()]'s and not a
-#' copy here: the review of this item found that a consumer copying the
+#' copy here: a consumer copying the
 #' documented arithmetic and not the undocumented refusal gets exactly
 #' the defect the item exists to remove.
 #'

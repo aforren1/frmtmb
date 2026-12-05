@@ -542,42 +542,27 @@ Three controls change the runtime measurably on `InstEval`:
 
 ## Reproducing the timings
 
-Every number above comes from a script in `dev/` of the source
-repository at <https://github.com/aforren1/frmtmb>. `dev/` is not part
-of the installed package, so clone the repository to run them.
+Every number above was measured on one machine, with one timing run at
+a time. The numbers move by about 15 percent when another R process
+runs on the machine, so compare them within a table, not across
+machines.
 
-| Script | Produces |
-|---|---|
-| `dev/bench-env.R` | machine, R and package versions |
-| `dev/bench-setup.R` | one-time install into a scratch library |
-| `dev/bench-op-baseline.R` | the per-stage table |
-| `dev/bench-op-profile.R` | the split of `optimize` into `obj$fn` and `obj$gr` |
-| `dev/bench-op-ceiling.R` | standalone per-call costs |
-| `dev/bench-op-context.R` | the frmtmb, glmmTMB and lme4 comparison |
-| `dev/bench-op-tight.R` | the same comparison at matched convergence tolerance |
-| `dev/bench-rtmbp-core.R` | the parallel-backend appendix |
-
-The comparison table is one command:
-
-```sh
-Rscript dev/bench-op-context.R
-```
-
-Run `Rscript dev/bench-setup.R` once first, and edit the scratch library
-path at the top of each script to a directory you can write to. Run the
-timing scripts one at a time; the numbers move by about 15 percent with
-another R process on the machine.
-
-The headline frmtmb against lme4 comparison does not need the harness.
-This one line reproduces it from an installed frmtmb:
+Only the `InstEval` comparison against lme4 can be reproduced from the
+package. This one line does it from an installed frmtmb:
 
 ```sh
 Rscript -e 'library(frmtmb); data(InstEval, package = "lme4"); print(system.time(frm(bf(y ~ service + (1 | s) + (1 | d)) + gaussian(), data = InstEval))); print(system.time(lme4::lmer(y ~ service + (1 | s) + (1 | d), data = InstEval, REML = FALSE)))'
 ```
 
-The findings behind these numbers, including why parallelizing the outer
-optimizer does not help and why an RTMB tape cannot be shipped to a
-worker process, are written up in `dev/benchmarks.md`.
+The other numbers (the per-stage table, the glmmTMB column, the
+`sleepstudy` row, the synthetic LMM at n = 50000, the Poisson GLMM at
+n = 100000, the negative binomial and the zero-inflated Poisson) were
+measured once, and the package does not include the code to reproduce
+them.
+
+The work behind these numbers also found that parallelizing the outer
+optimizer does not help, and that an RTMB tape cannot be shipped to a
+worker process.
 
 ```{r srr-tags, eval = FALSE, echo = FALSE}
 #' srr_stats_inputs
@@ -589,13 +574,14 @@ worker process, are written up in `dev/benchmarks.md`.
 #'   response, distributional parameter, linear predictor, link, outer
 #'   and inner parameters, the Laplace approximation, ML against REML,
 #'   and covariance structure.
-#' @srrstats {G1.5} The performance claims of the package are reproduced
-#'   by the scripts listed in "Reproducing the timings", each of which is
-#'   named against the table or claim it produces.
-#' @srrstats {G1.6} The comparison against alternative implementations
-#'   (lme4 and glmmTMB) is reproduced by `dev/bench-op-context.R`, and
-#'   the headline frmtmb against lme4 comparison by the single command
-#'   given in the same section.
+#' @srrstats {G1.5} The headline performance claim, the `InstEval` fit
+#'   against lme4, is reproduced by the single command in "Reproducing
+#'   the timings". The section says that the other timings were measured
+#'   once and are not reproducible from the package.
+#' @srrstats {G1.6} The comparison against an alternative implementation
+#'   that the package can reproduce is the `InstEval` fit against lme4,
+#'   by the single command in "Reproducing the timings". The glmmTMB
+#'   column and the other rows are stated as measured once.
 #' @srrstats {G2.0a} "Argument types and lengths" documents the expected
 #'   length of every argument of `frm()`, including the arguments that
 #'   must be length one and the named vectors whose names are checked

@@ -1,7 +1,7 @@
-# A cox() baseline on the sampler (dev/moparity-findings.md, item 4).
-# On 0.69.0 (rellib-r7) the baseline was sampled in the fit's softmax
-# coordinates with no density on them: on seed 2 of
-# dev/moparity-cox-sample.R two coordinates ran to -3e11 and -9e12, with
+# A cox() baseline on the sampler.
+# On 0.69.0 the baseline was sampled in the fit's softmax
+# coordinates with no density on them: on one data
+# seed two coordinates ran to -3e11 and -9e12, with
 # 239 divergences and R-hat 3.07. It is now sampled in softmax
 # coordinates under brms's dirichlet(1) and reported as brms's sbhaz[k];
 # the same script compares the draws with brms 2.23.0's.
@@ -64,7 +64,7 @@ test_that("a sbhaz prior replaces dirichlet(1) on the baseline", {
 # it again from newdata on an nl model. Here a subset of the fitted rows
 # is read off the fitted columns, which the fit's own basis made, and
 # other rows are refused, so no path builds the knots again. This held
-# on 0.86.0 as well (dev/cox-findings.md, item 2). The draws are built
+# on 0.86.0 as well. The draws are built
 # by hand around the ML estimates, as in test-loo-newdata-subset.R.
 test_that("log_lik() of fitted rows keeps the fit's baseline knots", {
   skip_if_not_installed("frmtmb.survival")
@@ -129,8 +129,8 @@ test_that("log_lik() of fitted rows keeps the fit's baseline knots", {
 })
 
 # The default prior note on a baseline steps aside for a sbhaz row
-# (punch round 1, m4). Seen to fail on the lane build before the fix,
-# which took no prior to read the row from.
+# Seen to fail on the build before the fix, which took no prior to
+# read the row from.
 test_that("the sbhaz note is left out when a sbhaz row priors the baseline", {
   skip_if_not_installed("frmtmb.survival")
   fit <- frm(bf(time | cens(cens) ~ x), family = frmtmb.survival::cox(),

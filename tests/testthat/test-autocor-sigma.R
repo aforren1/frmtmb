@@ -5,9 +5,8 @@
 # under sigma ~ x, normal_time_het_lpdf()). Through frmtmb 0.76.0 sigma
 # was the marginal sd there: the same model, but every reporter, the
 # standard errors, the priors and the coefficients of sigma ~ x were
-# about another parameter than brms's (on the AR(1) 0.9 data of
-# dev/acprior-agree.R, sigma(fit) 1.078 against brms's posterior mean
-# 0.432).
+# about another parameter than brms's (on AR(1) 0.9 data, sigma(fit)
+# 1.078 against brms's posterior mean 0.432).
 #
 # The reference here is written from brms's covariance, with no frmtmb
 # code: at frmtmb's estimates, read as brms reads them, the dense
@@ -225,7 +224,7 @@ test_that("a fit saved with the marginal sigma is refused where it
 
 test_that("insight::get_sigma() keeps insight's default on a current fit", {
   skip_if_not_installed("insight")
-  # the 0.77.0 consolidation: the method refuses only a fit saved with
+  # the method refuses only a fit saved with
   # the old sigma and hands every other fit to insight's default. Under
   # sigma ~ x, sigma() is NA, and insight falls back on
   # sqrt(|deviance| / residual df), as for any model (1.7285282 at
@@ -248,8 +247,8 @@ test_that("insight::get_sigma() keeps insight's default on a current fit", {
 
 test_that("marginaleffects reads sigma as fitted() does under ar(cov = TRUE)", {
   skip_if_not_installed("marginaleffects")
-  # the 0.77.0 consolidation: marginaleffects' dpar = (one lane) on the
-  # innovation sd (the other): the same estimate and standard error as
+  # marginaleffects' dpar = on the
+  # innovation sd: the same estimate and standard error as
   # fitted(dpar = "sigma"); a saved 0.76.0 fit answers on the mean and
   # is refused on sigma with frmtmb's reason
   set.seed(1)

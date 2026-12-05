@@ -1,6 +1,5 @@
 # Fits that stopped short of the maximum likelihood without saying so,
-# and the optimizer paths that died on the way there (lane optima,
-# dev/optima-findings.md).
+# and the optimizer paths that died on the way there.
 
 # ---- mo(): the simplex chart and the search over the other sign -------
 
@@ -147,7 +146,7 @@ test_that("a finite trial PORT rejected is not reported either", {
   # PORT also stops on a finite trial it rejected, with `objective` the
   # best value: fn(par) was 2 ulps above it on the ubuntu runners
   # (seed 12), and 1 to 9 ulps above it in 10 of 100 runs here with
-  # each BLAS (dev/ci691-port-probe.R). From the default start on Windows with
+  # each BLAS. From the default start on Windows with
   # 0.69.0, seeds 1, 9 and 13 end that way with the reference BLAS and
   # seed 13 with OpenBLAS; which seeds do depends on the platform's
   # rounding, so the property is asked of all three.
@@ -204,7 +203,7 @@ test_that("a cs() ordinal mixture at its crossing wall warns, not errors", {
 # ---- the robust log-odds in the far tails ----------------------------
 
 test_that("a cumulative probit stays defined past |eta| = 38.2", {
-  # dev/ordmix-rev-probit-sat.R: at slope 20 the 0.68.1 objective was
+  # at slope 20 the 0.68.1 objective was
   # NaN, since log(pnorm()) underflowed to an infinite log-odds
   set.seed(5)
   d <- data.frame(x = rnorm(200))
@@ -232,7 +231,7 @@ test_that("the cloglog and softit log-odds keep a derivative far below", {
 test_that("a skew normal escape reports the modes of its optimum", {
   # escape_stationary() kept the best of its runs but left the objective
   # at the last one, so parList() read the random effects' modes there:
-  # seed 20 of dev/optima-rev-escape.R reported modes 0.143 away
+  # seed 20 of this design reported modes 0.143 away
   set.seed(20)
   g <- factor(rep(1:15, each = 10))
   u <- rnorm(15, sd = 0.8)
@@ -249,12 +248,12 @@ test_that("a skew normal escape reports the modes of its optimum", {
 
 test_that("a lost direction's small loading stays out of a kept row", {
   # The seed-12 mo() fixture this replaces stood on a softmax plateau
-  # that lane optima removed. Built instead on a gaussian fit's own
+  # that a later fix removed. Built instead on a gaussian fit's own
   # objective and point, with a Hessian D S D whose S has eigenvalue
   # -0.5 along (z + 0.022 x), the seed-12 loading, and 1 elsewhere: z
   # is lost, x keeps its SE, and the null basis predictions read must be
-  # zero in x's row, or every prediction through x loses its band. The
-  # review's dev/optima-rev-loading2.R: without the line that zeroes a
+  # zero in x's row, or every prediction through x loses its band. In this
+  # case, without the line that zeroes a
   # kept parameter's loading that row holds 0.00189.
   set.seed(1)
   d <- data.frame(x = rnorm(200), z = rnorm(200))
@@ -295,8 +294,8 @@ test_that("summary() reports the simplex as brms names it", {
   expect_equal(sum(w[1:3]), 1)
   expect_equal(sum(w[4:6]), 1)
   # a weight at a face has no delta-method error: the chart folds there
-  # and the derivative is exactly 0, which printed an interval [0, 0]
-  # (the review's re-check, n1); the interaction's simplex has one
+  # and the derivative is exactly 0, which printed an interval [0, 0];
+  # the interaction's simplex has one
   face <- w / max(w) < 1e-6
   expect_true(any(face[4:6]))
   expect_identical(attr(mo, "face"), rownames(mo)[face])
@@ -321,7 +320,7 @@ test_that("summary() reports the simplex as brms names it", {
 test_that("a simplex at a vertex has no delta-method interval at 1", {
   # the weight at 1 is the complement of weights at 0, so the delta
   # method degenerates there too: it gave an error near 2e-4 and printed
-  # an interval of about [1, 1] (the review's final check, c1)
+  # an interval of about [1, 1]
   fit <- frm(ls ~ mo(income) * age, data = optima_mo_data(1234))
   s <- summary(fit)
   mo <- s[["mo"]]

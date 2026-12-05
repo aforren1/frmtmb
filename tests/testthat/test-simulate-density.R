@@ -53,8 +53,8 @@ skip_on_cran()
 #
 # The trade depends on the COUNT, so it is written down here: 389 of
 # this file's assertions are statistical (115 chi-square, 127 mean, 127
-# variance, 18 P(Y = 0) or P(Y = 1), 2 correlation; counted by
-# dev/rel071-simcount.R). The simplex families added 56 of them, and
+# variance, 18 P(Y = 0) or P(Y = 1), 2 correlation). The simplex
+# families added 56 of them, and
 # frechet, gen_extreme_value and discrete_weibull 18, negbinomial2 and
 # dirichlet_multinomial 20, quantile_elf 6. At this alpha
 # that is a 0.0004 chance that any reseed raises a permanent false

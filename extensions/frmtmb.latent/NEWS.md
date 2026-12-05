@@ -136,7 +136,7 @@ this package may write.
 * `frm_compat()` records `autoscale` as working for `hmm()` and `lca()`,
   which frmtmb's default now engages below a column spread of 1e-3:
   measured at 1e-6, both reach the scale-1 log-likelihood on 3 of 3
-  seeds (`dev/predfix-p1-ext.R` in the frmtmb repository).
+  seeds.
 
 * **BREAKING:** a prior on the location of `lca()` or `hmm()` names its
   class or state with `dpar`: `set_prior("normal(0, 1)", class = "b",
@@ -282,8 +282,8 @@ factorization slot.
 # frmtmb.latent 0.1.0
 
 First release. `hmm()` and `lca()` were part of frmtmb through
-v0.47.0 and move here unchanged, as step 10 (the last) of
-dev/structured-family-protocol.md.
+v0.47.0 and move here unchanged, as step 10 (the last) of the
+structured-family protocol.
 
 * `hmm(K, family)` fits hidden Markov models: covariate-dependent
   transitions, a choice of initial distribution, the forward algorithm

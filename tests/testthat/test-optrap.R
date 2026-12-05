@@ -1,11 +1,11 @@
 # Fits that stopped short of the maximum likelihood, or ended on luck,
-# without saying so (lane optrap, dev/optrap-findings.md).
+# without saying so.
 
 # ---- the units of the response --------------------------------------
 
 # y ~ x + (1 | g) with no group effect in the truth, 20 groups of 5:
-# the design on which a rescaled response stopped short (lane setier's
-# review, RB2). Seeds 19, 36 and 37 have an interior lme4 maximum.
+# the design on which a rescaled response stopped short. Seeds 19, 36 and 37
+# have an interior lme4 maximum.
 optrap_ri20 <- function(seed) {
   set.seed(seed)
   d <- data.frame(g = factor(rep(1:20, each = 5)), x = rnorm(100))
@@ -70,7 +70,7 @@ optrap_invariance <- function(form, d, scales = 10^c(-6, -3, 3, 6)) {
 
 test_that("a random intercept fit is the same at every scale of y", {
   skip_on_cran()
-  # rellib-r7: at y x 1e3 seeds 19, 36 and 37 stopped 0.67, 0.82 and
+  # 0.69.1: at y x 1e3 seeds 19, 36 and 37 stopped 0.67, 0.82 and
   # 1.68 log-likelihood units short of lme4 at code 0
   for (s in c(19, 36, 37)) {
     optrap_invariance(y ~ x + (1 | g), optrap_ri20(s))
@@ -79,7 +79,7 @@ test_that("a random intercept fit is the same at every scale of y", {
 
 test_that("a random slope fit is the same at every scale of y", {
   skip_on_cran()
-  # rellib-r7: 17 of 40 such fits at y x 1e3 and 40 of 40 at 1e6 short
+  # 0.69.1: 17 of 40 such fits at y x 1e3 and 40 of 40 at 1e6 short
   optrap_invariance(y ~ t + (1 + t | s), optrap_slope(2))
 })
 
@@ -127,10 +127,9 @@ test_that("a covariate that explains most of y leaves the fit silent", {
   skip_on_cran()
   skip_if_not_installed("lme4")
   # y = 1 + 1e4 x + b_g + e: sd(y) is near 1e4 and the residual sd near
-  # 1. A unit from sd(y), lane optrap's first rule, left these fits at
+  # 1. A unit from sd(y), an earlier rule, left these fits at
   # lme4's maximum but at "false convergence (8)" with a warning, 34 of
-  # 40 seeds, these three among them (dev/optrap-r2.R with
-  # OPTRAP_ROUND0=1; the review of lane optrap, B1)
+  # 40 seeds, these three among them
   for (s in 1:3) {
     set.seed(s)
     d <- data.frame(g = factor(rep(1:20, each = 5)), x = rnorm(100))
@@ -157,9 +156,9 @@ test_that("a covariate that explains most of y leaves the fit silent", {
 })
 
 test_that("a few outliers do not set the unit", {
-  # t(1) residuals, seed 18 of the review's heavy-tail case: the sd of
+  # t(1) residuals, seed 18 of a heavy-tail case: the sd of
   # the residuals gave a unit of 64 against a scale near 1, and the
-  # student fit stopped 29.8 short (the review of lane optrap, r1); the
+  # student fit stopped 29.8 short; the
   # MAD gives the scale of the bulk
   set.seed(18)
   d <- data.frame(g = factor(rep(1:20, each = 5)), x = rnorm(100))
@@ -174,11 +173,11 @@ test_that("a few outliers do not set the unit", {
 })
 
 test_that("a design above the least-squares size cap keeps the residual unit", {
-  # Above the cap the least squares runs on evenly spaced rows. Punch
-  # round 1 skipped it there and took the raw spread of y: 101000 rows
+  # Above the cap the least squares runs on evenly spaced rows. An
+  # earlier build skipped it there and took the raw spread of y: 101000 rows
   # by 50 columns got a unit of 8192 where the residual spread is 1, and
-  # ran to the evaluation limit 8.5e3 short (the review of lane optrap,
-  # dev/optrap-rev2-b1.R wide). The cap is lowered here so that a small
+  # ran to the evaluation limit 8.5e3 short.
+  # The cap is lowered here so that a small
   # design crosses it: 200 cells against 150, so 75 rows of 100 set the
   # spread, and the unit is the full design's within one power of two
   # (the raw spread would give 8192)
@@ -203,8 +202,8 @@ test_that("an ill-conditioned fixed-effect fit reaches lm()'s maximum", {
   # A raw polynomial of degree 6 on x in [1, 2]: nlminb's relative
   # function test passed 0.5 to 1 standard errors from lm() in every
   # coefficient, at code 0 and in silence, on 19 of 20 seeds with the
-  # residual unit and on 19 of 20 on 0.69.0 with y times 16
-  # (dev/optrap-p1-polystudy.R); newton_polish() takes the rest
+  # residual unit and on 19 of 20 on 0.69.0 with y times 16;
+  # newton_polish() takes the rest
   for (s in 1:2) for (k in c(1, 16)) {
     set.seed(6000 + s)
     d <- data.frame(x = runif(200, 1, 2))
@@ -227,8 +226,7 @@ test_that("an ill-conditioned fixed-effect fit reaches lm()'s maximum", {
 
 test_that("a Newton step needs a positive definite Hessian", {
   # f = x^2 - y^2 + 0.1 y has no minimum; from (1, 0.1) the Newton step
-  # goes to the saddle (0, 0.05) and f falls on the way (the review of
-  # lane optrap, r3)
+  # goes to the saddle (0, 0.05) and f falls on the way
   obj <- RTMB::MakeADFun(function(p) p$x^2 - p$y^2 + 0.1 * p$y,
                          list(x = 1, y = 0.1), silent = TRUE)
   opt <- list(par = c(x = 1, y = 0.1), objective = obj$fn(c(1, 0.1)),
@@ -238,9 +236,8 @@ test_that("a Newton step needs a positive definite Hessian", {
 })
 
 test_that("a caller's optimizer tolerance leaves the fit where it stopped", {
-  # L-BFGS-B's own tolerances count as nlminb's do (the review of lane
-  # optrap, r4; optim's reltol is refused since the round of
-  # 2026-12-03); the design is the one newton_polish() steps on in the
+  # L-BFGS-B's own tolerances count as nlminb's do (optim's reltol is
+  # refused since 0.87.0); the design is the one newton_polish() steps on in the
   # natural coordinates, which the optimizer no longer stops short in by
   # default (opt_basis())
   withr::local_options(frmtmb.opt_basis = FALSE)
@@ -261,8 +258,8 @@ test_that("a caller's optimizer tolerance leaves the fit where it stopped", {
 
 test_that("a Newton step that gains far less than it predicts is refused", {
   # negative binomial data at the Poisson limit, where the shape's
-  # maximum is at infinity; seed 2 of the 0.70.0 consolidation's
-  # dev/rel070-polishgate.R, with its draws in its order. A step that
+  # maximum is at infinity; seed 2 of a probe at 0.70.0,
+  # with its draws in its order. A step that
   # gained 3e-8 of a prediction above 1e-6 took the log shape from 20 to
   # 67, where the gradient is 565, and both coefficients lost their SEs
   set.seed(2)
@@ -284,14 +281,14 @@ test_that("a Newton step that gains far less than it predicts is refused", {
 })
 
 test_that("Newton steps on an ill-conditioned design reach the maximum", {
-  # lane seflags' B5 design without its group term, seeds 4 and 5:
+  # a degree-8 design without its group term, seeds 4 and 5:
   # degree-8 raw powers plus z and w. In natural units the steps gained
   # what they predicted and ended where the Hessian has no Cholesky
   # factor (a gradient of 0.0335 and 1.63 on sigma), and were undone, so
-  # the fits stayed 0.674 and 1.73 below the maximum (dev/optrap-c3-b5.R,
-  # filed at 0.70.0). Since lane illse they are taken in the design's
+  # the fits stayed 0.674 and 1.73 below the maximum (filed at 0.70.0).
+  # Since 0.71.0 they are taken in the design's
   # coordinates, where the Hessian factors (reparam_basis()), and reach
-  # the maximum of the same likelihood with poly(x, 8). Since lane bigx
+  # the maximum of the same likelihood with poly(x, 8). Since 0.80.0
   # the optimizer itself steps in those coordinates and leaves the steps
   # nothing to do (opt_basis()); the natural coordinates are asked for
   # here so that the steps are still what is tested
@@ -321,11 +318,11 @@ test_that("Newton steps on an ill-conditioned design reach the maximum", {
 })
 
 test_that("a Newton step the quadratic model overrates is still taken", {
-  # degree-7 raw powers, seed 17 of dev/optrap-c3-repoly.R, no group
+  # degree-7 raw powers, seed 17, no group
   # term: the first step gains 0.2 of its prediction (log sigma is not a
   # quadratic direction) and the later ones 1.00 to 1.06; a gate of a
-  # quarter refused the first and left the fit 1.16 short in silence
-  # (dev/optrap-c3-trace17.R). In the natural coordinates, as above
+  # quarter refused the first and left the fit 1.16 short in silence.
+  # In the natural coordinates, as above
   withr::local_options(frmtmb.opt_basis = FALSE)
   set.seed(7017)
   d <- data.frame(x = runif(200, 1, 2), g = factor(rep(1:20, 10)))
@@ -343,8 +340,8 @@ test_that("a Newton step the quadratic model overrates is still taken", {
 test_that("a near-collinear fit with a group term reaches the maximum", {
   skip_if_not_installed("lme4")
   # raw powers of x on [1, 2] to degree 6 with (1 | g): nlminb stopped
-  # short at code 0 with no warning on 13 of 20 seeds, these up to 1.1
-  # (dev/optrap-c3-repoly.R); lme4 reaches the maximum on all 20
+  # short at code 0 with no warning on 13 of 20 seeds, these up to 1.1;
+  # lme4 reaches the maximum on all 20
   for (s in c(1, 13, 14)) {
     set.seed(6000 + s)
     d <- data.frame(x = runif(200, 1, 2), g = factor(rep(1:20, 10)))
@@ -402,7 +399,7 @@ optrap_obj <- function() {
 }
 
 test_that("a restart that raises keeps the run before it", {
-  # rellib-r7: the error left optimize_obj() and took the fit with it,
+  # 0.69.1: the error left optimize_obj() and took the fit with it,
   # although the first run's optimum was finite (fuzz seed 20379118
   # under OpenBLAS's LAPACK)
   ctl <- frmtmb_control(optCtrl = list(iter.max = 3, eval.max = 100))
@@ -422,7 +419,7 @@ test_that("a restart that raises keeps the run before it", {
 })
 
 test_that("a restart that ends worse leaves the objective at the kept run", {
-  # rellib-r7: the restart's own last point stayed the objective's, so
+  # 0.69.1: the restart's own last point stayed the objective's, so
   # parList() would read the random effects' modes there
   ctl <- frmtmb_control(optCtrl = list(iter.max = 3, eval.max = 100))
   first <- optrap_obj()
@@ -480,10 +477,10 @@ optrap_mo_exact <- function(d) {
 }
 
 test_that("the other cone's search reaches its maximum", {
-  # rellib-r7: seed 194 stopped 0.0489 and seed 354 0.449 below the
+  # 0.69.1: seed 194 stopped 0.0489 and seed 354 0.449 below the
   # maximum at code 0 and no warning; seeds 80 (a coefficient near 0)
-  # and 184 stopped short on builds of this lane before the search
-  # covered them (dev/optrap-findings.md)
+  # and 184 stopped short on earlier builds before the search
+  # covered them
   for (s in c(80, 184, 194, 354)) {
     d <- optrap_mo_data(s)
     fit <- frm(ls ~ mo(income) * age, data = d)

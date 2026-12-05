@@ -374,8 +374,7 @@ test_that("autocor_row_loglik() refuses a response with no covariance
 })
 
 # A jacobian slot that is right at the start (sigma = 1, the start
-# parameter) and wrong elsewhere: the four slips of the fix round's
-# review (dev/reviews/2026-10-27-loglik.md, item 1), each accepted by
+# parameter) and wrong elsewhere: four constructed slips, each accepted by
 # the frame check of the first version and wrong in log_lik() by 9 to 44
 # percent. The check now also runs at a generic point.
 slip_fix <- function() {
@@ -526,9 +525,8 @@ test_that("a term without a jacobian slot warns above 1000 rows", {
 
 # a parameter that can only move down from its start: rho = theta on
 # (-1, 0], started at 0, a map that stops for theta > 0 on numbers. The
-# fix round 2 review (dev/reviews/2026-10-27-loglik.md, "Fix round 1
-# check") found that the generic point stepped upward only, so a slot
-# that ignores rho passed and log_lik() was 35 percent off.
+# generic point stepped upward only,
+# so a slot that ignores rho passed and log_lik() was 35 percent off.
 slip_oneside <- function(jac) {
   rho1 <- function(theta) {
     if (!inherits(theta, "advector") && theta[1] > 0) {

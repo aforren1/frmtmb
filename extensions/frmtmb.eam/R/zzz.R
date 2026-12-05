@@ -39,10 +39,9 @@
   # the design, which valid_y() never sees, so it runs here.
   frmtmb_register_frame_check(gd_check_condition_constancy)
   # The two families added after the first three, registered in their own
-  # call rather than folded into the one above. Two reasons: the rows
-  # below were measured on this worktree and the ones above were not, and
-  # a separate call keeps the two sets of rows from having to be merged
-  # by hand when the lanes meet.
+  # call rather than folded into the one above: the rows below were
+  # measured where they were written and the ones above were not, so the
+  # two sets stay separate.
   frmtmb_register_compat(
     features = c(rdm = "family", wiener_gng = "family"),
     rules = rdm_gng_compat_rules)
@@ -111,10 +110,9 @@ ddm_coerce_dec <- function(x) {
 #' outside.
 #'
 #' The `gddm` and `lba` rows are the exception and are marked as such
-#' where they sit: those two families were written in sibling worktrees
-#' and cannot be loaded from this one, so their rows are transcribed
-#' from the review that read all three lanes together. They become
-#' testable at the merge, and the merged suite is what confirms them.
+#' where they sit: those two families were written separately, so their
+#' rows were transcribed from an enumeration of all three families, and
+#' the package's own suite is what confirms them.
 #'
 #' @noRd
 ddm_compat_rules <- function() {
@@ -123,7 +121,7 @@ ddm_compat_rules <- function() {
   r("wiener", "dec()", "works",
     "The spelling to use, contributed to frmtmb's addition-term registry when this package loads. It takes a factor, a character vector or a logical the way brms does, reading the second level as the upper boundary, and it is required: the boundary a trial ended at is data and the density is meaningless without it.")
   r("wiener", "ndt_group()", "works",
-    "The grouping the non-decision time's bound is taken per. Without it `ndt` is a fraction of the whole data set's fastest response, which is the 0.6.0 behavior and the right one for a model with no subject deviation on `ndt`; with it the fraction is of the group's own fastest response, which is what a random effect on `ndt` needs. Measured on the Phase 0 eam design: without it the fit does not converge (gradient 1.25e11, seven NaN standard errors) and with it it does. It cannot be combined with max_ndt, which sets the same bound to a different thing, and that pair is refused by name.")
+    "The grouping the non-decision time's bound is taken per. Without it `ndt` is a fraction of the whole data set's fastest response, which is the 0.6.0 behavior and the right one for a model with no subject deviation on `ndt`; with it the fraction is of the group's own fastest response, which is what a random effect on `ndt` needs. Measured on simulated data of 30 subjects with 400 trials each and a subject deviation on `ndt`: without it the fit does not converge (gradient 1.25e11, seven NaN standard errors), and with it the fit converges. It cannot be combined with max_ndt, which sets the same bound to a different thing, and that pair is refused by name.")
   r("wiener", "vint()", "works",
     "The other spelling for the same thing, carrying the indicator as a plain 0/1 integer. It was the only route before frmtmb had an addition-term registry and it still works unchanged. Supplying neither is refused, because the density would otherwise read a NULL and the log likelihood would silently collapse to zero terms.")
   r("wiener", "cens()", "works",
@@ -156,16 +154,15 @@ ddm_compat_rules <- function() {
     "By frmtmb, and correctly. quadrature = TRUE marginalizes RANDOM EFFECTS by Gauss-Kronrod and refuses a model with no random-effect block. The across-trial variability of wiener(variability =) is a different integral entirely, over per-row parameter distributions that no level is shared across, and it is done inside the density.")
 
   # The other two families in this package. Their rows are written from
-  # the review's enumeration rather than from this file's own runs,
-  # because gddm() and lba() were built in sibling worktrees and are not
-  # loadable here; the merge is where they are exercised. Every row
-  # below is a statement about the merged package, and any of them that
-  # the merged suite contradicts is a defect in this table, not in the
+  # an enumeration rather than from this file's own runs, because gddm()
+  # and lba() were built separately; the package's suite is where they
+  # are exercised. Every row below is a statement about the package, and
+  # any of them that the suite contradicts is a defect in this table, not in the
   # family.
   r("gddm", "dec()", "works",
     "The boundary is read from dec() when it is there and from vint() otherwise, as wiener() does. vint() numbers positionally: alongside dec() the condition index is the first vint() value, and inside vint(upper, cond) it is the second.")
   r("gddm", "ndt_group()", "refused",
-    "Refused by declaration: gddm() does not name it in accepts_aterms, and the exclusion is on SCOPE rather than on impossibility. gd_densities() reads every dpar at the FIRST ROW of its condition, and ?gddm already requires every row sharing a condition to share every parameter value, so a valid model whose non-decision time varies by subject already carries a condition per subject; a per-condition bound would then reach the density exactly as ndt itself does, at the cost of one Fokker-Planck solve per subject. That cost, not a limit of the mechanism, is why this family keeps the single scaled logit and its ndt stays a TIME. See dev/ndt-findings.md.")
+    "Refused by declaration: gddm() does not name it in accepts_aterms, and the exclusion is on SCOPE rather than on impossibility. gd_densities() reads every dpar at the FIRST ROW of its condition, and ?gddm already requires every row sharing a condition to share every parameter value, so a valid model whose non-decision time varies by subject already carries a condition per subject; a per-condition bound would then reach the density exactly as ndt itself does, at the cost of one Fokker-Planck solve per subject. That cost, not a limit of the mechanism, is why this family keeps the single scaled logit and its ndt stays a TIME.")
   r("gddm", "vint()", "works",
     "Required, and twice over: vint1 is the boundary a trial ended at, coded 0/1, and vint2 is the condition index the solver groups on. Both are declared, so omitting either is refused by name rather than silently summed over no rows.")
   r("gddm", "vreal()", "works",
@@ -181,7 +178,7 @@ ddm_compat_rules <- function() {
   r("gddm", "fitted", "works",
     "The family defines post$mean_fn, so the mean response time comes back on the response scale.")
   r("gddm", "predict", "conditional",
-    "type = \"link\" works, on the training data and on newdata. type = \"response\" works on the training data and FAILS on newdata, and this row read works until it was run: predict(fit, newdata =, type = \"response\") dies in gd_densities() at vector(\"list\", 2L * d$ncond) with `invalid 'length' argument`, because the .gddm index the density reads is not rebuilt on that path. conditional_effects() fails the same way, since it predicts on a grid. Note what the old row claimed and what was measured: neither vint() column is mandatory on newdata today, because dropping cond and dropping upper each leave the link prediction returning the same values, and the response path that would read them fails for every newdata. Measured on frmtmb.eam 0.7.0 and unchanged by the within-condition refusal added after it; see dev/gddm-findings.md.")
+    "type = \"link\" works, on the training data and on newdata. type = \"response\" works on the training data and FAILS on newdata, and this row read works until it was run: predict(fit, newdata =, type = \"response\") dies in gd_densities() at vector(\"list\", 2L * d$ncond) with `invalid 'length' argument`, because the .gddm index the density reads is not rebuilt on that path. conditional_effects() fails the same way, since it predicts on a grid. Note what the old row claimed and what was measured: neither vint() column is mandatory on newdata today, because dropping cond and dropping upper each leave the link prediction returning the same values, and the response path that would read them fails for every newdata. Measured on frmtmb.eam 0.7.0 and unchanged by the within-condition refusal added after it.")
   r("gddm", "residuals", "conditional",
     "type = \"response\" works. \"pearson\" and \"deviance\" are refused for the same reason as wiener: no variance function and no unit deviance.")
   r("gddm", "residuals_osa", "untested",

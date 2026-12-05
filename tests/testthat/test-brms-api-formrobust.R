@@ -1,5 +1,5 @@
-# Small brms spellings frmtmb refused (dev/formrobust-findings.md
-# section 6): the deprecated lower-case `0 + intercept` (ledger rows
+# Small brms spellings frmtmb refused:
+# the deprecated lower-case `0 + intercept` (brms's tests
 # standata:970, :974), frm(drop_unused_levels = ) (standata:1133),
 # autocorrelation terms as objects (brm:112) and autocor() on a fit
 # (brmsfit-methods:112, :113).

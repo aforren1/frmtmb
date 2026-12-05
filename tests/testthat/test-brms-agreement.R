@@ -308,9 +308,9 @@ test_that("mgcv smooths agree with brms's Zs/Xs bases", {
                       cbind(sd$Zs_1_1, sd$Zs_1_2, sd$Zs_1_3), tol = 1e-10)
 
   # s(): the same basis as brms. brms calls mgcv::smoothCon() with
-  # diagonal.penalty = TRUE, and so does frmtmb since the round of
+  # diagonal.penalty = TRUE, and so does frmtmb since
   # 2026-10-05; before, the spans coincided and the columns did not, so
-  # a null-space coefficient was not brms's (dev/fixes-findings.md).
+  # a null-space coefficient was not brms's.
   sd <- brms_standata(brms::bf(yg ~ s(x)), data = dd, family = gaussian())
   fr <- frm(bf(yg ~ s(x)) + gaussian(), data = dd, dry_run = "frame")
   sm <- fr$linpreds[["yg.mu"]]$smooths[[1]]

@@ -516,7 +516,7 @@ frm_ode_records <- function(d, id = "id", time = "time", evid = "evid",
   # A repeat instant t0 + k * ii carries the rounding of one multiply
   # and one add, and a user writes the same instant as a literal. The
   # two differ by at most 1.96 eps * max(|t0|, k * ii), measured over
-  # 183062 draws up to epoch-second scale (dev/phase3a-tol.R), so 64
+  # 183062 draws up to epoch-second scale, so 64
   # eps of that scale is a 32x margin: 0 + 3 * 0.1 meets 0.3, while
   # 1 ms at t = 1e7 and 1 s at t = 1.7e9 stay apart. Each point keeps
   # its own tolerance, and a cluster is measured from its first point,

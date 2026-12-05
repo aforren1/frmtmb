@@ -514,7 +514,7 @@ test_that("log_lik() says once per call that a term takes the dense
   expect_true(all(is.finite(ll)))
 })
 
-## ---- the 0.76.0 consolidation: the round's three changes together -----
+## ---- 0.76.0: three changes together ---------------------------------
 # mo()'s coding from the minimum, the residual-correlation priors (cosy
 # sampled on brms's [0, 1] through one logistic, sigma's prior read at
 # the innovation sd under a first-order cov = TRUE ar()) and log_lik()
@@ -522,7 +522,7 @@ test_that("log_lik() says once per call that a term takes the dense
 # These blocks sample real chains and read their draws: the mo() mean is
 # written from brms's definition, D * sum(simo[1:(k - min)]), and the
 # reference is the dense conditional of each group at each draw, from
-# the draws' own columns (dev/rel076-overlap.R is the probe).
+# the draws' own columns.
 
 test_that("cosy() and mo() together: log_lik() of the draws is the dense
            conditional, with brms's mo() coding and cosy on [0, 1]", {
@@ -617,7 +617,7 @@ test_that("conditional_effects(method = 'posterior_predict') on draws draws
 })
 
 test_that("log_lik(newdata =) names only an alternative that answers", {
-  # the 0.76.0 release review, finding 5: the refusal named
+  # the refusal named
   # posterior_predict(newdata =), which a correlated residual refuses
   d <- lla_data()
   fit <- frm(y ~ x + ar(t, g, cov = TRUE), data = d, dry_run = "objective")

@@ -2,7 +2,7 @@
 # trunc(), rate() and thres(gr = ) from newdata and to hand the
 # simulator an empty list otherwise, and binomial's simulator read a
 # missing trials() as one trial: with newdata N = 1000 every draw was 0
-# or 1, and nothing was raised (dev/ndaterm-findings.md). simulate() and
+# or 1, and nothing was raised. simulate() and
 # fitted() read every term, so they are the references here.
 #
 # Every tolerance is a multiple of a Monte Carlo standard error that the
@@ -64,7 +64,7 @@ test_that("predict(newdata) summarizes draws out of newdata's trials()", {
 test_that("a model without trials() in newdata is refused, as brms does", {
   cs <- nd_binom()
   # brms 2.23.0: "The following variables can neither be found in 'data'
-  # nor in 'data2'" (dev/ndaterm-brms.R); 0.71.0 drew 0/1 counts
+  # nor in 'data2'"; 0.71.0 drew 0/1 counts
   expect_error(predict(cs$fit, newdata = data.frame(x = 0), ndraws = 5),
                "trials(N) could not be evaluated on newdata", fixed = TRUE)
 })
@@ -235,13 +235,12 @@ test_that("nothing new fires where no term is due", {
   expect_true(all(sweep(p, 2, cs$d$N, "<=")))
 })
 
-# --- class-wise draws (fix round 1, review finding 1) -------------------
+# --- class-wise draws -------------------------------------------------
 #
 # A mixture draws each component on the rows of its class. It handed the
 # component the whole term list, so the j-th row of a class read the
 # trials() of the j-th row of the data: 25% of in-sample draws exceeded
-# N on 0.71.0. Seed 7, the reviewer's construction
-# (dev/ndaterm-rev-probe2.R, probe3.R).
+# N on 0.71.0. Seed 7.
 
 nd_mix <- local({
   cache <- NULL
@@ -421,10 +420,10 @@ test_that("a grid that cannot evaluate a vreal() payload is refused", {
 })
 
 test_that("a payload whose length matches the new rows by chance is refused", {
-  # backlog 5235: a value that reads no column of the new rows is the
+  # a value that reads no column of the new rows is the
   # fitted rows' values. Through 0.82.0 a 120-row grid or newdata on a
   # 120-row fit paired them row by row: rows 1 and 2 of a grid with
-  # nearly equal x came out 6.6 times apart (dev/silent2-repro.R)
+  # nearly equal x came out 6.6 times apart
   scaled <- custom_family(
     "nd_scaled", dpars = c("mu", "sigma"),
     links = list(mu = "identity", sigma = "log"),
@@ -464,7 +463,7 @@ test_that("a payload whose length matches the new rows by chance is refused", {
 })
 
 test_that("a payload of one repeated value is that value on any rows", {
-  # review of 2026-11-13, F5: vreal(rep(2, 120)) was refused on 120 new
+  # vreal(rep(2, 120)) was refused on 120 new
   # rows and on a 120-row grid, where its value is the constant 2
   scaled <- custom_family(
     "nd_scaled2", dpars = c("mu", "sigma"),

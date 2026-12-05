@@ -2,8 +2,7 @@
 # arguments of brms 2.23.0's plot.brms_conditional_effects() and
 # plot.brmshypothesis(), drawing with base graphics. On 0.66.0 every one
 # of these calls stopped at "plot() has no argument" (the ported rows
-# brmsfit-methods:154, :162, :164, :391 and :396;
-# dev/ceplot-log/probe-base.txt).
+# brmsfit-methods:154, :162, :164, :391 and :396).
 
 ce_plot_data <- local({
   cache <- NULL
@@ -55,7 +54,7 @@ display_ops <- function(expr) {
 }
 
 test_that("plot() takes every argument brms's two plot methods take", {
-  # brms 2.23.0's formals, from dev/ceplot-brmssrc/; kept here rather
+  # brms 2.23.0's formals, from its source; kept here rather
   # than read from brms so that a machine without brms checks them too
   brms_ce <- c("x", "ncol", "points", "rug", "mean", "jitter_width",
                "stype", "line_args", "cat_args", "errorbar_args",
@@ -234,7 +233,6 @@ test_that("plot() of a hypothesis takes brms's arguments", {
 
 test_that("a long hypothesis is cut in its title as brms cuts it", {
   # brms 2.23.0's limit_chars() on the same labels
-  # (dev/ceplot-limitchars.R)
   x <- c("(x+fb+z+x:fb+x:z)-(0.123456789) = 0", "(x) > 0",
          "(abcdefghijklmnopqrst) = 0", "(abcdefghijklmnopq) < 0")
   expect_identical(hyp_limit_chars(x, 20),
@@ -246,7 +244,7 @@ test_that("a long hypothesis is cut in its title as brms cuts it", {
 })
 
 test_that("graphical parameters are named when they are ignored", {
-  # review m7: col, main, xlab and lwd passed in silence, against the
+  # col, main, xlab and lwd passed in silence, against the
   # rule that a setting the caller asked for must not
   s <- ce_plot_data()
   n <- allow_warnings(pages(plot(s$ce, ask = FALSE, col = "red",
@@ -272,7 +270,7 @@ test_that("graphical parameters are named when they are ignored", {
 })
 
 test_that("printing a plot object treats graphical parameters as plot()", {
-  # punch round 2: print(p$x, main = ) stopped where plot(p$x, main = )
+  # print(p$x, main = ) stopped where plot(p$x, main = )
   # warned
   s <- ce_plot_data()
   p <- plot(s$ce, plot = FALSE)

@@ -2,8 +2,8 @@
 # as brms's update.brmsfit() does through update.brmsformula(), which
 # pools object$pforms with the new ones. Before, a complete formula
 # replaced the whole bf(), and bf(y ~ a + b, nl = TRUE) was refused at
-# bf() for having no parameter formulas (ledger row brmsfit-methods:955;
-# brms's own output in dev/formrobust-log/brms-update.txt).
+# bf() for having no parameter formulas (brms's test
+# brmsfit-methods:955).
 
 up_data <- local({
   set.seed(41)
@@ -83,9 +83,9 @@ test_that("a complete formula on a multivariate fit is refused, as brms", {
 })
 
 test_that("a pooled update keeps a family's options that are not links", {
-  # the round-1 call wrote huber(k = 3) as huber(link = , link_sigma = )
+  # a first build's call wrote huber(k = 3) as huber(link = , link_sigma = )
   # and the update refitted at the default k = 1.345 without a word
-  # (dev/formrobust-rev2-famcall.R, logLik -231.496 against -237.750)
+  # (logLik -231.496 against -237.750)
   set.seed(95)
   d <- data.frame(x = stats::rnorm(120), z = stats::rnorm(120))
   d$y <- 0.5 * d$x + stats::rt(120, 3)

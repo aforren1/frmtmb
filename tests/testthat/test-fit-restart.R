@@ -1,12 +1,11 @@
 # Fits that ended at a lower maximum with nothing to mark it
 # (R/fit-restart.R): a prior far from the data's value of a coefficient,
 # and a nonlinear body on a ridge that runs to a limit. Each defect test
-# below was seen to fail on 0.81.0 (dev/nlstop-findings.md); those from a
-# bending ridge on were seen to fail on 0.82.0 (dev/nlstop2-findings.md).
+# below was seen to fail on 0.81.0; those from a
+# bending ridge on were seen to fail on 0.82.0.
 # Then a body's poles among the rows, and in a hole of the data (seen to
-# fail on 0.83.0, dev/nlband-findings.md); between adjacent rows of dense
-# data, near a row's pole, and a separating body (seen to fail on 0.84.0,
-# dev/nlpole-findings.md).
+# fail on 0.83.0); between adjacent rows of dense
+# data, near a row's pole, and a separating body (seen to fail on 0.84.0).
 
 # A fit's messages, recorded and muffled, and the warnings `allowed`
 # names, recorded and muffled by allow_warnings(); any other warning
@@ -25,7 +24,7 @@ has_class <- function(conds, cls) {
   any(vapply(conds, function(cnd) inherits(cnd, cls), NA))
 }
 
-# dev/review-nlstart-prior.R, rows apbx 1e6 1000: the response near 1e6,
+# rows apbx 1e6 1000: the response near 1e6,
 # its slope 5e4, a normal(0, 1000) prior on the slope
 conflict_data <- function(seed) {
   set.seed(seed)
@@ -63,7 +62,7 @@ test_that("a prior far from the data's slope reaches the higher mode", {
 
 test_that("a prior on the centered intercept far from the data moves it", {
   skip_on_cran()
-  # the review's window: normal(0, 1e3) and 3e3 reach the prior's mode
+  # the window: normal(0, 1e3) and 3e3 reach the prior's mode
   # from the default start already, from 2e4 the data's mode is the higher;
   # 1e4 is the case 0.81.0 stopped 3613.6 below the mode, at code 0
   d <- conflict_data(6201)
@@ -161,7 +160,7 @@ test_that("a conflicting prior under a one-mode likelihood keeps the fit", {
                as.numeric(logLik_penalized(ref)), tolerance = 1e-8)
 })
 
-# the review's fresh rows (dev/review-nlstart-fresh.R, body mm): every
+# fresh rows (body mm): every
 # draw in the order it made them
 mm_data <- function(seed, family) {
   set.seed(seed * 1000 + 1)
@@ -194,8 +193,8 @@ test_that("a body on a ridge to its linear limit says so", {
   # 0.81.0 returned Vm 1.3e4 and K 1.8e5 at code 0 with no warning. The
   # fit ends at one of two stops by rounding: at the linear limit, where
   # the limit warning is given, or 0.0065 below it, where the
-  # standard-error check's own warning is (17 and 3 of 20 ulp draws,
-  # dev/nlstop-limit.R; OpenBLAS 0.3.26 takes the second). Either warns,
+  # standard-error check's own warning is (17 and 3 of 20 ulp draws;
+  # OpenBLAS 0.3.26 takes the second). Either warns,
   # and the check itself finds the ridge from either
   expect_true(any(vapply(got$conds, inherits, NA, "warning")))
   expect_false(is.null(nl_limit_message(fit)))
@@ -231,14 +230,14 @@ test_that("an identified body, or a coefficient near 0, gives no limit", {
 test_that("a ridge that bends is read after a step across it", {
   # a * (exp(b * x) - 1) on linear data: 0.82.0 stopped at a 1.40e4, b
   # 1.44e-4, code 0, with no warning, 0.0033 below the ridge's own value at
-  # (1000 a, b / 1000) (review of lane nlstop, MINOR 1)
+  # (1000 a, b / 1000)
   set.seed(2)
   d <- data.frame(x = runif(1000, 0, 3))
   d$y <- 2 * d$x + rnorm(1000, 0, 0.5)
   # by rounding the fit ends on the ridge at code 0 with the limit
   # warning, at code 0 with the gradient warning, or further along at code
-  # 1 with the optimizer's warnings (dev/nlstop2-ulp.R explin; review of
-  # lane nlstop2, F1); every ending warns, and the check itself finds the
+  # 1 with the optimizer's warnings (design explin); every ending
+  # warns, and the check itself finds the
   # ridge from each
   got <- fit_conds(frm(bf(y ~ a * (exp(b * x) - 1), a + b ~ 1, nl = TRUE),
                        data = d, start = list(beta = c(2, 0.5))),
@@ -255,7 +254,7 @@ test_that("a fit between the poles of its body is taken beyond them", {
   # with no warning at K -0.1825 (seed 11), between the poles of rows
   # inside the data, and at K -0.1103 (seed 44), beside the pole of the
   # smallest xp; a start at K -6 reaches the maxima at K -6.0152 and
-  # -6.4531, 4.32 and 0.92 higher (review of lane nlstop, MINOR 3)
+  # -6.4531, 4.32 and 0.92 higher
   for (seed in c(11, 44)) {
     d <- mm_data(seed, "binomial")
     fm <- bf(y | trials(nt) ~ Vm * xp / (K + xp), Vm + K ~ 1, nl = TRUE)
@@ -310,7 +309,7 @@ test_that("a body clear of its poles takes no start beyond them", {
   expect_null(nl_pole_escape(function(...) stop("no refit"), fit$frame, fit))
   # walls on both sides of the fit, 1 + b * x with x of both signs: the
   # denominator is positive on every row, and the fit is 10.4 median gaps
-  # from the nearest wall (dev/nlstop2-gaps.R, seed 1)
+  # from the nearest wall
   set.seed(1)
   d2 <- data.frame(x = rnorm(300))
   d2$y <- 2 / (1 + 0.1 * d2$x) + rnorm(300, 0, 0.3)
@@ -327,8 +326,8 @@ test_that("a body clear of its poles takes no start beyond them", {
 })
 
 # y = 1 / (x - 2) + noise with no rows within 0.3 of 2: the pole of a / (x
-# + b) belongs in that gap of the data, at b -2 (review of lane nlstop2,
-# F4); `inv` = 1 / (x + inv) is the truth beyond the data instead
+# + b) belongs in that gap of the data, at b -2; `inv` = 1 / (x + inv) is the
+# truth beyond the data instead
 band_data <- function(seed, inv = -2) {
   set.seed(seed)
   x <- runif(400, 0, 4)
@@ -452,7 +451,7 @@ test_that("a hole run that rises without end is not kept", {
   # row, and the likelihood rises without end as a grows. The first hole
   # build kept the run on seeds 2 to 10: a 1052 to 1237, logLik about
   # -1e-268, standard errors about 1e133, code 0, no warning, with the
-  # message (review of lane nlband, item 1); 0.83.0 warned on all 10
+  # message; 0.83.0 warned on all 10
   stop_warn <- c("Optimizer did not report convergence",
                  "Large maximum absolute gradient",
                  "Standard errors are not available")
@@ -472,8 +471,7 @@ test_that("a hole run starts the rest of the model at the default start", {
   skip_on_cran()
   # student band data: the clear fit has log nu at its limit, 19.7, and
   # hole runs that kept it there ended 16.2, 20.3 and 44.0 below the
-  # maximum, with the boundary message of the clear fit (review of lane
-  # nlband, item 2)
+  # maximum, with the boundary message of the clear fit
   for (seed in 1:3) {
     set.seed(seed)
     x <- band_data(seed)$x
@@ -497,8 +495,7 @@ test_that("a kept hole fit says its own boundary message", {
   skip_on_cran()
   # student() on the gaussian band data, seed 2: the maximum has nu at its
   # limit; the fit from (1, -2) says so, and the kept hole fit said
-  # nothing, its refit's messages suppressed (short check of lane nlband,
-  # item 1)
+  # nothing, its refit's messages suppressed
   d <- band_data(2)
   ref <- fit_conds(frm(band_body, data = d, family = student(),
                        start = list(beta = c(1, -2)),
@@ -514,8 +511,8 @@ test_that("a hole fit is kept where the data place its pole loosely", {
   # n 60 with the narrowest hole about 2 the rule flags, y = 0.2 / (x - 2)
   # + N(0, 2), seed 13: the hole's refit is a maximum 1.46 above the first
   # fit with a standard error of b 0.29, above half the hole's width,
-  # 0.27, and far below the span of the poles, 3.9; the round-1 rule
-  # refused it in silence (short check of lane nlband, item 2)
+  # 0.27, and far below the span of the poles, 3.9; an earlier rule
+  # refused it in silence
   for (h in seq(0.2, 1.6, by = 0.02)) {
     set.seed(13)
     x <- runif(2000, 0, 4)
@@ -531,7 +528,7 @@ test_that("a hole fit is kept where the data place its pole loosely", {
   # a standard error of b of 0.29: no row carries the gain, so no warning
   # (none is allowed, so any would reach testthat). A rule that read the
   # top row's share of the gain warned here, naming a row 11.3 median gaps
-  # from the pole (short check of lane nlpole, finding 1)
+  # from the pole
   got <- fit_conds(frm(band_body, data = d))
   expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
   expect_false(has_class(got$conds, "frmtmb_nl_pole_carried"))
@@ -541,7 +538,7 @@ test_that("a hole fit is kept where the data place its pole loosely", {
 })
 
 # y = 1 / (x - 2) + noise on 400 rows of U(0, 4), no hole: the pole of a /
-# (x + b) lies between two adjacent rows (review of lane nlband, item 3)
+# (x + b) lies between two adjacent rows
 dense_data <- function(seed) {
   set.seed(seed)
   x <- runif(400, 0, 4)
@@ -576,7 +573,7 @@ test_that("a pole between adjacent rows of dense data is reached", {
     b <- got$value$estimates$beta[[2L]]
     expect_true(b > -min(d$x[d$x > 2]) && b < -max(d$x[d$x < 2]))
     # a stop at "false convergence (8)" says that it is the maximum (it
-    # gave only its code, review of lane nlpole, finding 6)
+    # gave only its code)
     if (!identical(as.integer(got$value$opt$convergence), 0L)) {
       expect_true(has_class(got$conds, "frmtmb_converged_at_max"))
     }
@@ -597,7 +594,7 @@ test_that("a maximum with its pole near a row's wall is kept", {
   # a pole 0.003 below the first row above the hole, nearer that row's
   # wall than the walls' median gap: 0.84.0 refused the hole run that
   # reached it by that distance, and ended 1510 to 1611 below with a
-  # warning (review of lane nlband, item 4)
+  # warning
   for (seed in 1:3) {
     d <- band_data(seed)
     p <- min(d$x[d$x > 2]) - 0.003
@@ -615,7 +612,7 @@ test_that("a gap run that ends against a row's pole is not kept", {
   # toward b = -x1 and has no maximum in the hole. A hole run ended 5.5e-14
   # from that wall, the row's probability 1 at every point between, and a
   # rule that read only a fall toward the wall kept it with code 1 and two
-  # convergence warnings (dev/nlpole-wallsup.R, seed 3)
+  # convergence warnings
   d <- band_data(3)
   x1 <- min(d$x[d$x > 2])
   set.seed(503)
@@ -626,14 +623,13 @@ test_that("a gap run that ends against a row's pole is not kept", {
                    allowed = "The likelihood has no maximum where")
   expect_false(has_class(got$conds, "frmtmb_nl_pole_start"))
   # the supremum on the wall is above the fit returned, so the maximum
-  # likelihood estimate does not exist (review of lane nlpole, finding 3)
+  # likelihood estimate does not exist
   expect_true(has_class(got$conds, "frmtmb_nl_pole_wall"))
   expect_gt(got$value$estimates$beta[[2L]], -min(d$x))
 })
 
 # the 5199 design with a bounded density: logit p = 1 / (x - p0), p0
-# 0.003 below the first row above a hole (review of lane nlpole, finding
-# 3, dev/reviews/nlpole-review-binnear.R)
+# 0.003 below the first row above a hole
 binnear_data <- function(seed, trials) {
   set.seed(seed)
   x <- runif(300, 0, 4)
@@ -675,7 +671,6 @@ test_that("a body spelled a / (x + b)^2 has its poles read", {
   skip_on_cran()
   # the same model as a * (x + b)^-2: 0.84.0 did not read the base of the
   # square and stopped 745, 710 and 862 below the hole's maximum
-  # (review of lane nlband, finding 10)
   expect_true(any(vapply(nl_denoms(quote(a / (x + b)^2)), identical, NA,
                          quote((x + b)))))
   body2 <- bf(y ~ a / (x + b)^2, a + b ~ 1, nl = TRUE)
@@ -704,7 +699,7 @@ test_that("a prior that gives the objective a maximum is not separation", {
   # objective at 1000 times a is 1.3e5 to 2.9e6 worse than at the fit, and
   # a certificate that read the likelihood alone warned separation on 12
   # of 12 seeds, among them seed 2, a converged fit with finite standard
-  # errors (review of lane nlpole, finding 1)
+  # errors
   pr <- c(prior(normal(0, 2), nlpar = "a"),
           prior(normal(-2, 1), nlpar = "b"))
   conv <- c("Optimizer did not report convergence",
@@ -729,8 +724,7 @@ test_that("a prior that gives the objective a maximum is not separation", {
   # cauchy(0, 1) on a, seed 4: the objective along a falls from 18.90 at
   # the fit to 9.31 at 2 times and 7.96 at 10, then rises to 17.16 at 1000
   # times, so the penalized fit has a maximum the two points 2 and 1000
-  # did not see; that certificate warned separation (short check of lane
-  # nlpole, finding 2)
+  # did not see; that certificate warned separation
   set.seed(804)
   x <- runif(100, 0, 4)
   d <- data.frame(x = x, y = as.integer(x > 2))
@@ -791,7 +785,7 @@ test_that("a jump is a change of the response far beyond those around it", {
 test_that("the walls of a dilution series are read on every draw", {
   # 30 two-fold levels to x 5.4e5: the affine test compared a rounding
   # error of about |x| eps with 1e-8 of the step, and read the walls on
-  # seed 1 only (review of lane nlband, finding 11)
+  # seed 1 only
   for (seed in 1:3) {
     set.seed(seed)
     x <- rep(0.001 * 2^(0:29), each = 4)
@@ -812,7 +806,7 @@ test_that("a nonlinear body that separates the outcomes says so", {
   skip_on_cran()
   # y = 1 for x > 2 on the band data, a / (x + b) from a = 1221, b = -2.01:
   # 0.84.0 stopped at code 0 with log-likelihood -5e-268 and kept standard
-  # errors of 9e133 and 1e131 with no warning (dev/nlpole-5208.R)
+  # errors of 9e133 and 1e131 with no warning
   for (seed in 2:4) {
     d <- band_data(seed)
     d$y <- as.integer(d$x > 2)
@@ -837,7 +831,7 @@ test_that("a pole maximum that one row carries is kept, with a warning", {
   # smooth data under c + a / (x + b), the pole outside the data, one row
   # moved by 8 (40 noise sd): the jump start reaches the maximum that puts
   # the pole beside that row, 176 above the smooth fit, and 0.84.0 said
-  # nothing of either (review of lane nlpole, finding 2). The user chose
+  # nothing of either. The user chose
   # on 2026-11-24 to keep that maximum and to warn
   cab <- bf(y ~ c + a / (x + b), c + a + b ~ 1, nl = TRUE)
   outl <- function(seed, bump) {
@@ -879,7 +873,7 @@ test_that("a pole maximum that one row carries is kept, with a warning", {
 test_that("t2 noise: a pole on one row warns, from the rows' contributions", {
   skip_on_cran()
   # t2 noise on 1000 rows under c + a / (x + b): 6 of 20 fits move to a
-  # pole on one row (review of lane nlpole, finding 2); seed 1 of those
+  # pole on one row; seed 1 of those
   cab <- bf(y ~ c + a / (x + b), c + a + b ~ 1, nl = TRUE)
   set.seed(2001)
   x <- runif(1000, 0, 4)
@@ -898,8 +892,8 @@ test_that("t2 noise: a pole on one row warns, from the rows' contributions", {
 test_that("two outlying rows side by side warn, and name both rows", {
   skip_on_cran()
   # two adjacent rows both moved by 8 (40 noise sd, a double entry)
-  # under c + a / (x + b): 0 of 5 kept fits warned in fix round 2 (second
-  # short check of lane nlpole, finding 1). On seed 7001 the pole sits
+  # under c + a / (x + b): 0 of 5 kept fits warned under an earlier
+  # rule. On seed 7001 the pole sits
   # between the two rows; on seed 7005 it fits one of them, and without
   # it the refit moves the pole to the other, the row the second-largest
   # gain at the kept fit does not name
@@ -926,12 +920,12 @@ test_that("two outlying rows side by side warn, and name both rows", {
     if (seed == 7001) {
       # the pole fits both rows, so the text names both beside it,
       # though the inner row's wall lies between the outer row's and the
-      # pole (third short check of lane nlpole, L1)
+      # pole
       expect_setequal(named, k)
     } else {
       # the pole fits row 24 alone; at the kept fit row 385 is the
       # worst-fitted of the 400, so the text does not say the pole fits
-      # it (fourth short check of lane nlpole, finding 1)
+      # it
       expect_identical(named, 24L)
     }
   }
@@ -940,7 +934,7 @@ test_that("two outlying rows side by side warn, and name both rows", {
 test_that("a pole row the gap does not border still warns (t2 seed 11)", {
   skip_on_cran()
   # the row of the largest gain sits two rows' walls from the pole, so
-  # the fix-round-2 rule, which asked its wall to bound the pole's gap,
+  # an earlier rule, which asked its wall to bound the pole's gap,
   # did not test it; without it the fit with the pole trails by 59.6
   cab <- bf(y ~ c + a / (x + b), c + a + b ~ 1, nl = TRUE)
   set.seed(2011)
@@ -965,8 +959,8 @@ test_that("refits that meet do not call a true pole carried", {
   skip_on_cran()
   # 15 rows of 1 / (x - 2) + N(0, 1): the fit beaten is a pole fit in the
   # next gap, and without the two rows beside the pole both refits end
-  # at one point, a lead of -6e-14 (second short check of lane nlpole,
-  # finding 2); no warning is allowed, so any would reach testthat
+  # at one point, a lead of -6e-14; no warning is allowed, so any would reach
+  # testthat
   ab <- bf(y ~ a / (x + b), a + b ~ 1, nl = TRUE)
   set.seed(15002)
   x <- runif(15, 0, 4)

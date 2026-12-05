@@ -9,7 +9,6 @@
 # because it cannot sample a discrete parameter, while frmtmb has to do
 # it because a maximum over a discrete parameter is not an estimate.
 #
-# See dev/structured-family-protocol.md for the slot contracts.
 # vignette("bayesian-cognitive-modeling") shows these in place;
 # tests/testthat/test-bcm-binomial.R,
 # tests/testthat/test-bcm-data-analysis.R and

@@ -325,7 +325,7 @@ test_that("Malingering_2 matches its Stan program", {
   # difference of log-gamma values of size phi2 log(phi2), which Stan
   # and frmtmb round differently, so the two densities agree to a few
   # eps of the size of those terms and no better: 0.080 and 0.152 of it
-  # measured (dev/ciharden-bcmmal.R), where 1e-6 of the density was
+  # measured, where 1e-6 of the density was
   # 5.9e-5 against a disagreement of 1.3e-4 with OpenBLAS
   p <- bcm_betamix_pars(fit)
   size <- function(mu, phi) {

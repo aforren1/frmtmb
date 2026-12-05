@@ -10,9 +10,8 @@
 # the three lists in helper-fuzz.R, each carrying the reason it stands -
 # FUZZ_KNOWN_PENDING (fixed on an unmerged sibling branch),
 # FUZZ_KNOWN_REFUSAL (refused on purpose), FUZZ_KNOWN_DIVERGENCE (a
-# deliberate departure from brms). dev/fuzz-findings.md is the long
-# form. A red line here is therefore a new defect, and the failure
-# message prints it.
+# deliberate departure from brms). A red line here is therefore a new
+# defect, and the failure message prints it.
 
 #' @srrstats {G5.6b} Parameter recovery is checked across many random
 #'   seeds. G5.6b allows this to live in an extended rather than a

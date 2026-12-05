@@ -1,8 +1,8 @@
-# Harness for the brms suite port (item 2.6b): brms's own bin-1
-# assertions (the release dev/brmsport-suite.R names), run against
-# frmtmb by the generated files
-# test-brms-suite-*.R. dev/brmsport-gen.R writes those files and
-# dev/brmsport-ledger.R turns a recorded run into dev/brmsport-ledger.tsv.
+# Harness for the brms suite port: brms's own bin-1
+# assertions of one named brms release, run against frmtmb by the
+# generated files test-brms-suite-*.R. The port's generator writes
+# those files, and its ledger script turns a recorded run into the
+# ledger table.
 #
 # Every brms assertion is wrapped in brms_port() with the verdict the
 # ledger gives it. A "pass" must hold. Anything else (a defect, a
@@ -21,7 +21,7 @@ skip_unless_brms_suite <- function() {
 }
 
 # An error of this kind means an assertion never reached frmtmb code, so
-# an expect_error() that catches it is not a pass. The famlink lane's
+# an expect_error() that catches it is not a pass. The port's
 # ledger found ten such passes on base.
 brms_vacuous_pattern <- paste0(
   "could not find function|object '[^']*' not found|",
@@ -88,7 +88,7 @@ brms_hollow_read <- function(e, env, intermediate = FALSE) {
 # The spellings read through: `testthat::` on either side, `isTRUE()`,
 # parentheses, `!` (which turns all() into any() and back), and a named
 # argument such as `na.rm` beside the operand. Missed, and recorded in
-# dev/brmsport-findings.md section 13: `expect_equal(all(x), TRUE)` and
+# the port's findings: `expect_equal(all(x), TRUE)` and
 # its kin, `all(x) && TRUE`, `!anyNA(x)`, and brms's own expect_range().
 # An all() over nothing that IS the right answer is flagged too, which
 # is loud: the row fails and needs a verdict.
@@ -334,7 +334,8 @@ brms_port <- function(id, verdict, reason, code) {
   } else if (res$held) {
     testthat::fail(sprintf(paste(
       "brms %s now HOLDS but is recorded as '%s' (%s). Change its row in",
-      "dev/brmsport-verdicts.tsv and regenerate."), id, verdict, reason))
+      "the port's verdicts table and run the generator again."),
+      id, verdict, reason))
   } else {
     testthat::succeed()
   }
@@ -461,7 +462,7 @@ brms_setup <- function(id, code) {
   if (res$held && length(stale)) {
     # it ran on the object a failed line left behind, where brms's block
     # would have stopped, so what it assigns is stale in turn; it used
-    # to come out fresh (the remeasure review, R7)
+    # to come out fresh
     brms_mark(call, FALSE, brms_port_clean(sprintf(
       "STALE: reads '%s', whose last assignment failed: %s",
       stale[1], brms_port_state$stale[[stale[1]]])))
@@ -655,7 +656,7 @@ brms_shim_rename_pars <- function(x) x
 
 # brms:::validate_newdata() is what brms's prediction methods call on
 # newdata; fitted() is frmtmb's prediction method that takes brms's
-# arguments today (predict() moves under item 2.6d).
+# arguments (predict() too, since 0.61.0).
 brms_shim_validate_newdata <- function(newdata, object, ...) {
   invisible(stats::fitted(object, newdata = newdata, ...))
 }
@@ -709,7 +710,7 @@ brms_fixture_spec <- function(k) {
       changed = paste("Trt enters the nonlinear body as its numeric codes",
                       "0 and 1, the covariate brms's own Stan data C_1",
                       "carries; frm() dies on the factor with an RTMB",
-                      "advector error (dev/brmsport-probe-nl.R)")),
+                      "advector error")),
     list(
       brms = paste("count ~ Trt * me(Age, AgeSD) +",
                    "(1 + mmc(Age, volume) | mm(patient, visit)); gaussian"),
@@ -718,7 +719,7 @@ brms_fixture_spec <- function(k) {
       family = gaussian(),
       changed = paste("me(Age, AgeSD) becomes Age: frmtmb's me()",
                       "takes numeric interaction multipliers only, and",
-                      "brms's Trt is a factor (dev/me-findings.md)")),
+                      "brms's Trt is a factor")),
     list(
       brms = "rating ~ x1 + cs(x2) + (cs(x2) || subject), disc ~ 1; sratio",
       formula = bf(rating ~ x1 + cs(x2) + (1 + x2 || subject)),

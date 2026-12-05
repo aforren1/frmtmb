@@ -2,7 +2,7 @@
 # (frmtmb's gev_xi_chart_frame()). Sampled on its log1p scale instead,
 # the support's edge was a wall: on this data set (seed 1402, n = 40,
 # xi = -0.85) 3856 of 4000 transitions diverged under frm_sample(), Rhat
-# 2.30, against 0 in brms (dev/reviews/2026-10-13-famuni.md, fix 5).
+# 2.30, against 0 in brms.
 
 skip_on_cran()
 skip_if_not_installed("tmbstan")
@@ -23,8 +23,8 @@ test_that("a scalar xi samples without divergences, every draw in support", {
   dr <- suppressMessages(frm_sample(fit, chains = 2, iter = 1000, seed = 1,
                                     refresh = 0))
   nd <- nrow(as.data.frame(dr))
-  # the chart removes the wall: 0 of 4000 on 4 x 2000 at this seed
-  # (dev/famuni-out/tmpxi-sample.txt); a stray divergence is not the
+  # the chart removes the wall: 0 of 4000 on 4 x 2000 at this seed;
+  # a stray divergence is not the
   # defect, a fraction of a percent is the bound
   expect_lte(divergent(dr), 0.005 * nd)
   dm <- as.data.frame(dr)
@@ -93,7 +93,6 @@ test_that("a prior on class xi is read on tmp_xi, and a cens() fit warns", {
 test_that("a mixture of GEV components is named, not charted", {
   # the chart maps a plain GEV response's xi only; a two-GEV mixture at
   # xi -0.3 had 84 of 4000 transitions divergent and no word about why
-  # (dev/reviews/2026-10-13-famuni.md, round 2, item 3)
   rg <- function(n, m, s, k) m + s * (stats::rexp(n)^(-k) - 1) / k
   set.seed(35)
   d <- data.frame(y = c(rg(100, 0, 1, -0.3), rg(100, 6, 1, -0.3)))

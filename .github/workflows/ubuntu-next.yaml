@@ -4,7 +4,7 @@
 # between 2026-10-19 and 2026-11-19 (GitHub changelog, 2026-09-17). The
 # new image brings a newer compiler and, through apt, OpenBLAS 0.3.32 in
 # place of 0.3.26, and this package's Linux failures so far have been
-# OpenBLAS rounding (dev/cifix-findings.md, dev/ciharden-findings.md).
+# OpenBLAS rounding.
 # So every other workflow is pinned to ubuntu-24.04, and the move is
 # made on purpose: when this workflow is green on ubuntu-26.04, change
 # the pins (search the workflows for "Pinned 2026-10-06") to
@@ -18,7 +18,7 @@
 #                brms-likelihood.yaml; rstan compiles every model with
 #                the runner's g++, which is where a newer compiler can
 #                break something the core check never builds
-# (user decision of 2026-10-07, dev/ciharden-findings.md).
+# (user decision of 2026-10-07).
 on:
   schedule:
     - cron: '17 5 * * 1'
@@ -49,8 +49,8 @@ jobs:
           extra-packages: any::rcmdcheck
           needs: check
       # which BLAS, LAPACK and compiler the check ran with, so that a
-      # failure on one image can be reproduced with
-      # dev/ciharden-openblas.sh <version> lapack. Also the CPU and the
+      # failure on one image can be reproduced on the same OpenBLAS
+      # version and LAPACK. Also the CPU and the
       # OpenBLAS kernel it chose (OPENBLAS_VERBOSE prints "Core: ..." at
       # load), and the OpenBLAS package with its architecture variant:
       # the 2026-11-02 failure on 26.04 did not reproduce on the Windows

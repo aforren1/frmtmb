@@ -6,8 +6,7 @@
 # dordbeta(), posterior_epred_ordbeta() and rordbeta(), not from the
 # package code. Tolerances are ratios: to the double epsilon for a
 # density, to the measured value for a closed form, and to the measured
-# standard error for an estimate. dev/ordbeta-findings.md has the
-# comparisons with brms itself.
+# standard error for an estimate.
 
 ref_ordbeta <- function(y, mu, phi, xi, kappa) {
   m <- stats::qlogis(mu)
@@ -331,7 +330,7 @@ test_that("one-step residuals are refused by name", {
 
 test_that("weights above 1 with a row-level effect in mu are refused", {
   # Beta on the interior rows: the Laplace objective rises without bound
-  # in phi (dev/ordbeta-spike.R: 4.40 per unit of log phi, the interior
+  # in phi (4.40 per unit of log phi, the interior
   # rows' excess times 1/2), while the rows at 0 and 1 do not read phi
   set.seed(20261203)
   n <- 80
@@ -426,8 +425,7 @@ test_that("no 0 with a group-level term in a log-link kappa does not warn",
   skip_on_cran()
   # kappa_g = exp(b + v_g) is lognormal across groups, and only a finite
   # xi can express that spread: these fits have a finite maximum (the
-  # review's probe K, dev/reviews/ordbeta-rv-k.R: the logLik falls with
-  # xi held beyond the estimate), so a warning would be false
+  # logLik falls with xi held beyond the estimate), so a warning would be false
   for (seed in c(31, 32)) {
     set.seed(seed)
     G <- 40
@@ -459,7 +457,7 @@ test_that("no 0 with a group-level term in a log-link kappa does not warn",
 test_that("a prior with a density on kappa silences the no-1 warning", {
   dd <- ob_data(315, n = 300)
   dd$y[dd$y == 1] <- 0.99
-  # MAP has a maximum: kappa 4.86 and 2.13 on the review's data (probe I)
+  # MAP has a maximum: kappa 4.86 and 2.13 on these data
   fit <- expect_no_warning(frm(bf(y ~ x), family = ordbeta(), data = dd,
                                prior = set_prior("normal(1, 0.5)",
                                                  class = "kappa")))

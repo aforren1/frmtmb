@@ -4,7 +4,7 @@
 # centered joint precision by sparse solves (re_cov_ctx(), route
 # "sparse"). The dense route took 32.6 s and 1.2 GB at 3000 groups, and
 # above options(frmtmb.ranef_dense_max = ) it gave NA with a warning that
-# named a repair (release review of 0.85.0, F1).
+# named a repair.
 
 centered_year <- function(seed, s, k = 0) {
   set.seed(seed)
@@ -87,7 +87,7 @@ test_that("above joint_root_limit() ranef() skips the reader check", {
   # (joint_reader_check(), once per fit). ranef() reads Qc and inverts
   # nothing, so it neither runs that check nor says its loss: at
   # x = 2000 + 0.1 z the check finds 1.7e-4 for fitted(), where ranef()
-  # is exact (short check of the 0.85.0 release review).
+  # is exact.
   old <- options(frmtmb.joint_root_max = 10L)
   on.exit(options(old), add = TRUE)
   for (s in c(1, 0.1)) {
@@ -132,7 +132,7 @@ test_that("a centered joint that cannot be read exactly is not route sparse", {
   # The sparse route needs K in the dimensions of the joint precision and
   # a Qc that factors. Without either it factored the mapped Q with no
   # reader check, or fell to route "jc", while joint_lossy_warn() said
-  # ranef() kept its digits (short checks of the 0.85.0 release, L3, N1).
+  # ranef() kept its digits.
   d <- centered_year(1, 1)
   for (how in c("K", "Qc")) {
     fd <- allow_at_max(frm(y ~ x + (1 + x | g), data = d))

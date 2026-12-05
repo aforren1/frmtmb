@@ -16,7 +16,7 @@
   # When a garbage collection runs the first finalizer of a session, it
   # forces that promise, and every finalizer pending with it fails with
   # "promise already under evaluation" (printed to the console) and
-  # leaks its tape (dev/illse2-findings.md, dev/upstream-bugs.md TMB-4).
+  # leaks its tape (filed as upstream issue TMB-4).
   # Forcing it here, before any tape exists, costs one lazy-load fetch
   tryCatch(invisible(get("isNullPointer", envir = asNamespace("TMB"),
                          inherits = FALSE)),

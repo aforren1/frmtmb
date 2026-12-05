@@ -1,12 +1,11 @@
 # update() drops a stored prior the updated model cannot take, as
-# brms's update() does (lane surface, 2026-10-06, vigport defect 4).
+# brms's update() does.
 #
-# Seen to fail on 0.68.1 (rellib-r6): the update of brms_overview's
+# Seen to fail on 0.68.1: the update of brms_overview's
 # fit2, which removes the last correlation, stopped with "No
-# random-effect correlations match class=cor" (dev/surface-repros.R).
+# random-effect correlations match class=cor".
 # brms 2.23.0's update.brmsfit() marks the stored prior
-# `allow_invalid_prior` and drops the lkj(2) row silently
-# (dev/vigport-rev-brms-update.R, dev/surface-brms-src2.R).
+# `allow_invalid_prior` and drops the lkj(2) row silently.
 
 kidney_like <- function() {
   set.seed(3)
@@ -87,11 +86,11 @@ test_that("a prior given to update() itself is still checked", {
 })
 
 # update(prior = ) merges the new prior into the stored one, as brms's
-# update.brmsfit() does (dev/moparity-findings.md, item 3). Seen to
-# fail on 0.69.0 (rellib-r7): the new prior replaced the stored one, so
-# a stored normal(0, 0.05) on b_x was lost (b_x 0.236 to 0.766 in the
-# surface review's construction). brms 2.23.0 keeps it
-# (dev/moparity-brms-update.R: stored rows normal(0, 0.05) on b x and
+# update.brmsfit() does. Seen to
+# fail on 0.69.0: the new prior replaced the stored one, so
+# a stored normal(0, 0.05) on b_x was lost (b_x 0.236 to 0.766 in one
+# construction). brms 2.23.0 keeps it
+# (stored rows normal(0, 0.05) on b x and
 # normal(0, 10) on Intercept, then exponential(2) on sigma added).
 merge_data <- function() {
   set.seed(11)
@@ -152,11 +151,10 @@ test_that("a stored row is dropped and a new row is checked", {
                "nosuch")
 })
 
-# Every spelling frm() takes merges as set_prior() does (punch round 1,
-# B1). Seen to fail on the lane build before the fix: a brmsprior and a
+# Every spelling frm() takes merges as set_prior() does. Seen to fail
+# on a build before the fix: a brmsprior and a
 # default_prior() table went to frm() untranslated and replaced the
-# stored prior, so b_x moved from 0.081 to 0.456 in the review's
-# construction (dev/moparity-rev-update.R, dev/moparity-b1-probe.R).
+# stored prior, so b_x moved from 0.081 to 0.456 in one construction.
 test_that("update(prior = ) merges a brms prior() object", {
   skip_if_not_installed("brms")
   dd <- merge_data()
@@ -181,13 +179,12 @@ test_that("update(prior = ) merges a brms prior() object", {
   expect_identical(fixef(ue), fixef(flat_x))
 })
 
-# Every row of a prior table takes its slot, an empty row too (punch
-# round 2, B2). brms 2.23.0 binds the new rows ahead of the stored ones
+# Every row of a prior table takes its slot, an empty row too.
+# brms 2.23.0 binds the new rows ahead of the stored ones
 # and drops the stored row of each slot a new row names, so "" returns
 # the slot to its default: a one-row table b x "" gives b_x 0.625 in
-# brms, 0.0511 on the lane before the fix, which kept the stored
-# normal(0, 0.05) (dev/moparity-rev2-brms-update.R,
-# dev/moparity-rev2-update.R). Seen to fail on the lane build of round 1.
+# brms, 0.0511 on a build before the fix, which kept the stored
+# normal(0, 0.05).
 test_that("a prior table's rows take their slots, empty rows too", {
   dd <- merge_data()
   f0 <- frm(y ~ x + z, family = gaussian(), data = dd, prior = merge_pr0())

@@ -1,8 +1,8 @@
 # A class "sd" prior narrowed to one coefficient, as brms 2.23.0 lists
 # and honors it: default_prior() has a row per coefficient below each
 # group row, and set_prior(class = "sd", group = "g", coef = "x") puts
-# the density on sd_g__x alone. The expected tables are brms's own
-# (dev/prilabel-log/brms-ref.txt, from dev/prilabel-brms-ref.R); the
+# the density on sd_g__x alone. The expected tables are brms's own;
+# the
 # gated test at the end compares against brms directly.
 
 sdcoef_data <- function(n = 240, seed = 11) {
@@ -126,7 +126,7 @@ test_that("per-coefficient sd priors cover brms's spellings of a block", {
   expect_identical(one(bf(y ~ x + (1 | g), sigma ~ (1 + x | g)),
                        group = "g", coef = "Intercept"), 1L)
   # brms puts a coef with no dpar on the location's column alone, even
-  # in a block that spans mu and sigma (dev/prilabel-log/brms-ref3.txt)
+  # in a block that spans mu and sigma
   expect_identical(one(bf(y ~ x + (1 + x | p | g), sigma ~ (1 | p | g)),
                        group = "g", coef = "Intercept"), 1L)
 })
@@ -186,8 +186,7 @@ test_that("brms's per-coefficient sd row translates and lands", {
 })
 
 test_that("a shared-sd block refuses a coef of its own prefix only", {
-  # lane prilabel's review, finding 2 (dev/prilabel-rev-probe.R): brms
-  # puts a coef prior with no dpar on the location's block alone, so a
+  # brms puts a coef prior with no dpar on the location's block alone, so a
   # homdiag() block on sigma is no reason to refuse it
   dd <- sdcoef_data()
   pr <- set_prior("normal(0, 0.5)", class = "sd", group = "g", coef = "x")
@@ -218,8 +217,7 @@ test_that("a shared-sd block refuses a coef of its own prefix only", {
 test_that("validate_prior() lists the sd rows in brms's order", {
   # brms's validate_prior(): order(class, group, resp, dpar, nlpar, coef),
   # every class-wide sd row first, then group by group, the responses
-  # inside each (lane prilabel's review, finding 8;
-  # dev/prilabel-rev-log/brmsfit.txt, fit B)
+  # inside each
   dd <- sdcoef_data()
   dd$y2 <- dd$y + stats::rnorm(nrow(dd))
   vp <- as.data.frame(validate_prior(

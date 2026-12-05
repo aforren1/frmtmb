@@ -2,7 +2,7 @@
 # needs there: the GEV's non-regular range and its far lower tail, the
 # Frechet at nu = 1, the cs() ordinal-mixture wall, a negbinomial at
 # its poisson limit in either spelling, and a start where a prior's
-# density is 0 (lane famend, dev/famend-findings.md).
+# density is 0.
 
 fe_conds <- function(expr) {
   w <- list()
@@ -37,7 +37,7 @@ fe_rgev <- function(n, mu, s, xi) {
 
 test_that("a GEV fit with xi below -0.5 says its maximum is not regular", {
   # PIN: 0.82.0 returned the standard errors of these fits in silence
-  # (dev/famend-repro.R, case gev: xi -0.663 and -0.936 on seed 4)
+  # (xi -0.663 and -0.936 on seed 4)
   for (xi0 in c(-0.63, -0.89)) {
     set.seed(4)
     d <- data.frame(y = fe_rgev(300, 0, 1, xi0))
@@ -70,11 +70,10 @@ test_that("a GEV row far below its support has a finite gradient", {
   # PIN: on 0.82.0 an outside row 19.47 to 20.26 scale units below the
   # location had a NaN gradient at xi from 0.06 to 10: exp(-w), up to
   # exp(700), times the 1e15 slope of log1p_ratio() at the clamp
-  # overflowed before the clamp's zero met it (dev/famend-gevbit.R: 16
+  # overflowed before the clamp's zero met it (16
   # of 1200 sampled rows at each xi). At xi 0.44 to 0.84 the clamped z
   # rounded 7 ulps above the clamp, past the ratio's hold, and 490 of
   # 901 rows stayed NaN after a first fix
-  # (dev/reviews/2026-11-13-famend-short.md)
   fam <- gen_extreme_value()
   xs <- seq(-19.4, -20.3, by = -0.01)
   for (xi in c(0.06, 0.5, 0.7, 1, 10)) {
@@ -106,7 +105,6 @@ fe_frechet_data <- function(seed, n = 300, nu0 = 1.1) {
 test_that("a Frechet fit that runs to nu = 1 names that edge", {
   # PIN: on 0.82.0 seed 9031 ran to nu = 1 + 4.9e-9 with the mean
   # intercept at 17.38, and only the standard-error warning was given
-  # (dev/famend-repro.R, case frechet)
   d31 <- fe_frechet_data(9031)
   r <- fe_conds(frm(y ~ x, family = frechet(), data = d31))
   expect_true(fe_has(r$warnings, "frmtmb_frechet_nu_edge"))
@@ -116,8 +114,8 @@ test_that("a Frechet fit that runs to nu = 1 names that edge", {
   nu <- frm_linpred(f, dpar = "nu", type = "response")[1]
   expect_lt(nu - 1, 1e-3)
   # PIN: the check's probe toward the edge is better than the stop, and
-  # TMB kept it as its best point, which sdreport() and the profile read
-  # (dev/reviews/2026-11-13-famend.md, F2). The fit's state is the stop,
+  # TMB kept it as its best point, which sdreport() and the profile read.
+  # The fit's state is the stop,
   # and every SE and profile is the one the fit gives without the check
   env <- f$obj$env
   expect_identical(unname(env$last.par.best), unname(f$opt$par))
@@ -166,8 +164,7 @@ test_that("a cs() ordinal mixture at its crossing wall names the wall", {
   # brms's own warning on cs() for these families
   brms_cs <- "Category specific effects for this family"
   # PIN: on 0.82.0 seed 3 stopped at false convergence with a row's
-  # category 1.4e-14 wide, and no warning named it (dev/famend-repro.R,
-  # case csmix)
+  # category 1.4e-14 wide, and no warning named it
   r <- fit_cs(mk(3))
   expect_true(wall(r))
   fe_only(r, c(brms_cs, "frmtmb_conv_code", "frmtmb_conv_gradient",
@@ -181,11 +178,10 @@ test_that("a cs() ordinal mixture at its crossing wall names the wall", {
 
 test_that("negbinomial and negbinomial2 both name the poisson limit", {
   # both spellings stop on the ridge where the likelihood is flat, on its
-  # boundary (dev/famend-repro.R, case nbmirror; backlog item of lane
-  # nb2dm). Where the stop fell on that ridge was rounding, through the
-  # noise of RTMB::dnbinom_robust()'s derivative in the shape, and 22 of
-  # 84 roundings stopped at code 1; with the exact derivative all 84
-  # stop at code 0 with the message (dev/nbrobust-findings.md). The
+  # boundary. Where the stop fell on that
+  # ridge was rounding, through the noise of RTMB::dnbinom_robust()'s
+  # derivative in the shape, and 22 of 84 roundings stopped at code 1;
+  # with the exact derivative all 84 stop at code 0 with the message. The
   # log-likelihood is the limit's wherever the stop is: the stops of
   # seeds 4 and 6 differ by 2.7e-6 at most, below 1e-8 of its 555
   set.seed(4)
@@ -209,7 +205,6 @@ test_that("a negbinomial fit started far along its poisson limit stops there", {
   # "false convergence" on 0.83.0, and all 21 under check_se = "ignore".
   # That gradient was the noise of RTMB::dnbinom_robust()'s derivative;
   # the true one is about 1e-13, so the start is already the limit
-  # (dev/nbrobust-start.R)
   set.seed(2)
   d <- data.frame(x = stats::rnorm(200))
   d$y <- stats::rpois(200, exp(1 + 0.4 * d$x))
@@ -227,7 +222,7 @@ test_that("a negbinomial fit started far along its poisson limit stops there", {
 test_that("a start where a prior's density is 0 moves inside its support", {
   # PIN: on 0.82.0 gamma(2, 1) on the coefficients of shape ~ 0 + fac,
   # which start at 0, left the fit at its start with logLik NaN, with or
-  # without lb = 0 (dev/famend-probe-gprior.R)
+  # without lb = 0
   set.seed(20261021)
   n <- 80
   d <- data.frame(x = stats::rnorm(n), fac = factor(rep(c("a", "b"), 40)))

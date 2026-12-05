@@ -1,8 +1,8 @@
 # me() on new data against brms 2.23.0 at the same parameter values (a
 # Fixed_param brmsfit, 4000 equal draws, so the spread over draws is the
-# latent value's and the observation's alone). Seen to fail on 0.78.0
-# (rellib-r16): predict() had the spread of sigma alone, sd ratio 0.55 at
-# sdx = 0.8 (dev/predread-me-compare.R).
+# latent value's and the observation's alone). Seen to fail on 0.78.0:
+# predict() had the spread of sigma alone, sd ratio 0.55 at
+# sdx = 0.8.
 
 skip_unless_brms()
 skip_on_cran()
@@ -126,13 +126,13 @@ test_that("two responses read one latent; brms draws one per predictor", {
         frm_linpred(sh, newdata = nd, resp = "y2"))
     }))
     # one latent, a stated divergence: brms's Stan program has one Xme_1, and its
-    # replicates contradict it (dev/review-predread-mejoint.R)
+    # replicates contradict it
     for (i in 1:3) expect_gt(stats::cor(fp[, i], fp[, 3L + i]), 0.999)
   })
 })
 
 test_that("fitted() on a new row is brms's mean, and its interval brms's", {
-  # dev/review-predread-mefam.R, seed 7971: brms over frm read 1.41 to 1.76 at
+  # seed 7971: brms over frm read 1.41 to 1.76 at
   # sdx 1.2 on log links, and fitted()'s interval left the support
   set.seed(7971)
   n <- 300

@@ -1,5 +1,4 @@
-# Plan item 2.5e. Two things are asserted here and they are different
-# claims.
+# Two things are asserted here and they are different claims.
 #
 # The INSTANCE: `fitted()` took only `...`, so `fitted(fit, re_formula =
 # NA)` returned the conditional fit and said nothing. On the fixture
@@ -7,7 +6,7 @@
 # `fitted(fit)`, where the population answer the caller asked for is
 # 1.954262 and the largest gap over the 120 rows is 3.065438. A
 # misspelled argument was swallowed the same way. Measured against
-# frmtmb 0.57.0 by dev/argspell-defect.R, seeds 2505 and 25051.
+# frmtmb 0.57.0, seeds 2505 and 25051.
 #
 # The CLASS: a method whose `...` is never read accepts every name at
 # all, so it will take every argument brms adds in future in the same
@@ -101,9 +100,9 @@ test_that("a misspelled argument is refused and named", {
 
 test_that("an argument brms has and a point fit cannot honor says why", {
   fit <- ar_case()
-  # `probs` and `nlpar` left this list at item 2.6f: fitted() reports
+  # `probs` and `nlpar` left this list at 0.61.0: fitted() reports
   # brms's quantile columns now, as a Wald interval, and `nlpar` is a
-  # synonym for `dpar` here. `ndraws` left it in the postfix lane of
+  # synonym for `dpar` here. `ndraws` left it on
   # 2026-10-13: it sets brms's Monte Carlo error, which a fit has none
   # of, so it is accepted and said to change nothing
   # (test-brms-shapes.R)
@@ -158,7 +157,7 @@ test_that("a brms argument is refused with its reason, not as unknown", {
   # 2.6f: summary() sets the interval width and prints the priors,
   # fixef() and vcov() filter rows, and vcov() returns the correlation
   # matrix, each as brms does. `groups` on ranef() and `resp` on
-  # family() left it at lane wt-defects, which made both do what
+  # family() left it when both were made to do what
   # brms's do (test-brms-parity-defects.R); nobs(resp =) left it with
   # subset(): it counts that response's rows, as brms's does
   # (test-subset-rate.R)
@@ -293,9 +292,9 @@ ar_swallows <- function(fn) {
 # would break the caller, not the caller's typo.
 #
 # An exemption is a hole in the guard, so each name here has evidence
-# behind it. `dev/argspell-exempt2.R` counts, per generic, the WRITTEN
-# call sites in those three packages that pass a name our method has no
-# formal for. The list was thirteen and is nine:
+# behind it. A scan counted, per generic, the WRITTEN call sites in
+# those three packages that pass a name our method has no formal for.
+# The list was thirteen and is nine:
 # `recover_data.frmtmb_fit` left because it READS its dots, so exempting
 # it did nothing, and three left because they had no need by either
 # measurement AND survive the runtime harness.
@@ -304,9 +303,8 @@ ar_swallows <- function(fn) {
 # count. Both static passes scored them 0, and guarding them broke four
 # marginaleffects entry points, because the call is assembled rather
 # than written: `get_coef() has no argument 'variables' (and 2 more:
-# numderiv, internal_call)`. `dev/argspell-interop.R` is the harness
-# and `dev/argspell-interop-log.txt` the run. A count of zero written
-# call sites is not evidence that none exists.
+# numderiv, internal_call)`, seen in a runtime harness. A count of zero
+# written call sites is not evidence that none exists.
 ar_dots_exempt <- c(
   "emm_basis.frmtmb_fit", "get_predict.frmtmb_fit",
   "get_vcov.frmtmb_fit", "get_varcov.frmtmb_fit",
@@ -401,7 +399,7 @@ test_that("R's own S3 contract is honored, and the scan finds the next hop", {
     character()
   }
   # Two names R passes through predict() are refused here ON PURPOSE,
-  # by item 2.6d: predict() is brms's predictive summary and has no
+  # since 0.61.0: predict() is brms's predictive summary and has no
   # `type` or `se.fit`, and the refusal names frm_linpred(), which does.
   # Neither caller reaches a frmtmb fit: this package has its own
   # residuals() method, and termplot() has no frmtmb support. Listed

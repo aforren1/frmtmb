@@ -11,7 +11,7 @@
 # It skips unless all of them are installed: under R CMD check, which
 # hides packages the DESCRIPTION does not name, and on the core
 # coverage job, which removes them. The release gate's one-session runs
-# (dev/release/run-session.R) and a local run of this suite reach it.
+# and a local run of this suite reach it.
 
 compat_extensions <- c("frmtmb.coupling", "frmtmb.eam", "frmtmb.latent",
                        "frmtmb.learn", "frmtmb.ode", "frmtmb.sample",

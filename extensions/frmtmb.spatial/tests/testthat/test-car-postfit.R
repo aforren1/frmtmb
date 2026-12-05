@@ -2,15 +2,15 @@
 # test-re-formula-partial.R and test-data2.R, unchanged.
 
 test_that("a block whose b is not positionwise refuses to batch", {
-  # Punch round 2, B1. The batch assumes expand_b() carries b to the
+  # The batch assumes expand_b() carries b to the
   # coefficients POSITIONWISE. Two blocks break that: an rr block's
   # coefficient is that level's factors through the loadings, and
   # car(type = "esicar")'s is b with its connected component's mean
   # removed, so perturbing every level at once moves each row by its
   # own step MINUS the mean of all of them. The earlier test was
   # length(c_idx) != length(b_idx), which catches rr below full rank
-  # and misses both esicar and rr at full rank. dev/reunc-log/fdcar.txt
-  # has the wrong answer that produced: 0.583 relative in sample.
+  # and misses both esicar and rr at full rank. That
+  # gave a wrong answer: 0.583 relative in sample.
   skip_on_cran()
   lat <- expand.grid(r = 1:3, c = 1:3)
   W <- matrix(0L, nrow(lat), nrow(lat))

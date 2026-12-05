@@ -1,5 +1,5 @@
 # A fit whose family is from one extension and whose structure is from
-# another (backlog "A saved fit that needs two extensions", 0.74.0).
+# another, which works since 0.74.0.
 # Each check fires only for its own part, so a method that needs
 # nothing of an absent package still answers, but a refusal names every
 # part this session cannot use, so one install covers them all. Until
@@ -67,7 +67,6 @@ mx_calls <- list(
   ngrps = function(f) ngrps(f), variables = function(f) variables(f),
   # emmeans runs recover_data() inside try() and replaced a refusal
   # raised there with "Perhaps a 'data' or 'params' argument is needed"
-  # (the 0.75.0 release review, finding 1)
   ref_grid = function(f) emmeans::ref_grid(f),
   emmeans = function(f) emmeans::emmeans(f, ~ x))
 
@@ -306,7 +305,7 @@ test_that("fixef() refuses a fit with a missing part, not NA errors", {
 })
 
 test_that("the instruction names the package after another sentence", {
-  # review finding 3: with a session structure's sentence between the
+  # with a session structure's sentence between the
   # missing package's sentence and the instruction, "Install it" read as
   # the structure
   f <- mx_fit(mx_absent_a, NULL)
@@ -323,7 +322,7 @@ test_that("the instruction names the package after another sentence", {
 
 test_that("an old family's home that cannot be loaded is to be reinstalled", {
   skip_on_cran()
-  # review finding 4: the home of a family an older frmtmb built is not
+  # the home of a family an older frmtmb built is not
   # loaded by the check, so an installed copy that cannot load was told
   # to "Refit the model with library(frmtmb.survival) loaded", which
   # fails. An installed package without Meta/package.rds is not whole
@@ -359,7 +358,7 @@ test_that("an old family's home that cannot be loaded is to be reinstalled", {
     "library(frmtmb.survival) loaded"), fixed = TRUE)
 })
 
-# Added at the 0.75.0 consolidation (dev/rel075-resolve.R, item 6): the
+# Added in 0.75.0: the
 # combined refusal above and the residual correlation seam
 # (frmtmb_register_autocor(), sar() in frmtmb.spatial) meet only in the
 # merged tree. One model cannot hold cox() and sar() (sar() takes a

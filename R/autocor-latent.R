@@ -49,8 +49,8 @@
 # log|Q_s + A'WA| - log|Q_s| = log|I + A Q_s^-1 A' W| by Sylvester's identity,
 # which reads A only through Cov(err). So every coordinate system with the
 # same Cov(err) gives one Laplace approximation, whatever its dimension.
-# Check C of the identity with brms's log_prob measures the joint density;
-# dev/latres-findings.md measures this value too.
+# Check C of the identity with brms's log_prob measures the joint density,
+# and this value too.
 #
 # THE ROUTE. The block is a field of the covariance-structure registry, so
 # everything that reads a field (se.fit, the outer covariance, frm_sample())
@@ -73,7 +73,7 @@ autocor_is_latent_on <- function(ac, fam) {
 #' The refusals of a latent residual, in brms's words.
 #'
 #' `stan_ac()` and `.arma()` say these; each was read from a run of brms
-#' 2.23.0 (dev/latres-grid.R). What the mixture and multi-category families
+#' 2.23.0. What the mixture and multi-category families
 #' say is in `pull_autocor()`, which refuses before the frame sees a family.
 #'
 #' @noRd
@@ -118,8 +118,7 @@ check_autocor_latent <- function(resp, ac, av = NULL) {
     # fit is not the maximum: on skew_normal(), 12 groups of 6, the
     # Laplace log-likelihood was 5.40 nats above the exact marginal at
     # its own optimum, the exact maximum 2.6 nats above that, with
-    # the slope 2.6 standard errors away (dev/parity3-findings.md,
-    # item 7075)
+    # the slope 2.6 standard errors away
     if (isFALSE(ac[["cov"]]) && !is.null(av[["se"]])) {
       frm_stop(fn, "(): se() cannot be combined with cov = FALSE. brms ",
                "refuses the same call (\"Please set cov = TRUE in ARMA ",
@@ -208,7 +207,7 @@ latres_mu_range <- function(fam, on_response) {
 #' on the tape too. Stan's density rejects a mean outside its range, and brms
 #' can put one there, since the AR part is added after the inverse link. A
 #' density on doubles says NaN as well, but on the tape RTMB folds `0 * log(mu)`
-#' at a zero count (dev/rtmb-pitfalls.md, item 22), so a row with `y = 0` would
+#' at a zero count, so a row with `y = 0` would
 #' keep a finite density at a negative rate.
 #'
 #' @noRd
@@ -382,7 +381,7 @@ latres_expand <- function(b, blk, theta) {
 #' Under `ar(cov = FALSE)` it is `sderr * zerr`, brms's iid residual,
 #' whose lagged sum brms adds to `mu` apart from it; under every other
 #' term it is the residual itself, `latres_expand()`. brms 2.23.0 saves
-#' `err[1..n]` and not `zerr` on both (dev/parity2-brms-probe2.R).
+#' `err[1..n]` and not `zerr` on both.
 #'
 #' @noRd
 latres_err <- function(theta, b, blk) {
@@ -743,7 +742,7 @@ autocor_cond_strip_latent <- function(fit) {
 # ------------------------------------------------- what a fit tells the user
 
 # On a true ridge the SE of log sderr was 1.4 to 192 or NaN; on a
-# well-determined strong AR, 0.03 to 0.07 (dev/review-latres-m35b.R, -m3c.R). So
+# well-determined strong AR, 0.03 to 0.07. So
 # nearness to 1 alone says nothing: ar 0.99922 on 2000 rows is a number the data
 # give.
 latres_se_flat <- 1
@@ -959,8 +958,8 @@ latres_row_derivs <- function(fit, bk) {
 #' @noRd
 latres_row_info <- function(fit, bk) pmax(latres_row_derivs(fit, bk)$d2, 0)
 
-# M1's condition, chosen on 57 designs against the exact MLE (dev/latres-r3.R
-# and dev/latres-findings.md, "R3"). No number here has the response's units: a
+# M1's condition, chosen on 57 designs against the exact MLE.
+# No number here has the response's units: a
 # row's share of its latent is d2 v / (1 + d2 v), and the third derivative is
 # taken at the posterior sd of the latent. A log density quadratic in eta is
 # exact whatever the share: lognormal reads 6e-9 here and a poisson of mean 1,
@@ -976,7 +975,7 @@ latres_trials_floor <- 3
 #' the row's derivatives of `-log density` in `eta` and `v = A H^-1 A'` the
 #' covariance of the latents at the inner mode. Read at the fit it is the exact
 #' value's distance from Laplace: median 0.340 to 0.012 on designs no side had
-#' seen (dev/reviews/2026-11-02-latres.md, RF1).
+#' seen.
 #'
 #' @noRd
 latres_tk <- function(fit, par, bk, map) {
@@ -1084,7 +1083,6 @@ latres_laplace_reason <- function(fit, bk) {
   # a log density quadratic in eta is exact, and the correction's
   # differences then read rounding: lognormal fired on 1 of 10 fits, on
   # one spelling of a model and not the other
-  # (dev/quadseam2-findings.md, items 5615 and 5620)
   if (isTRUE(tryCatch(latres_quadratic(fit, bk),
                       error = function(e) FALSE))) {
     return(NULL)
@@ -1107,7 +1105,7 @@ latres_laplace_reason <- function(fit, bk) {
 #' The step is the latent's marginal sd, but at least 1 on the link
 #' scale: the differences shrink as its cube and fourth power, so at the
 #' marginal sd of 7.6e-5 of a bernoulli whose sderr sat at exp(-10.12)
-#' every row read as quadratic (review of lane quadseam2, F2). A row whose
+#' every row read as quadratic. A row whose
 #' density is finite at the fit and not at a moved point leaves the
 #' support there and is not quadratic; a row that is not finite at the
 #' fit (an unread `mi()` row) is not in the likelihood.
@@ -1350,8 +1348,8 @@ latres_held_pos <- function(fit, map) {
 #'
 #' `cov = FALSE` after the inverse link: on benign designs 54 of 120 fits read
 #' true, and no number from the fit says which: Beta at a margin of 6.6 reads
-#' true and Gamma(log) at 23.6 reads ar -0.86 for 0.47
-#' (dev/review-latres-m4b.R). A link that does not hold the mean under `cov =
+#' true and Gamma(log) at 23.6 reads ar -0.86 for 0.47.
+#' A link that does not hold the mean under `cov =
 #' TRUE` has such a number, and `latres_refuse_margin()` reads it after the fit.
 #'
 #' @noRd
@@ -1362,12 +1360,12 @@ latres_refuse_laplace <- function(spec, frame) {
     fam <- resp$family
     lab <- a[["ac"]][["label"]]
     # A missing value no other density reads leaves the objective first
-    # (mi_ml_frame()), and its row's latent is then one with no observation
-    # (dev/fitedge-findings.md, item 4). A read value of a predictor, `mi(xm)`,
+    # (mi_ml_frame()), and its row's latent is then one with no observation.
+    # A read value of a predictor, `mi(xm)`,
     # shares the inner problem with the latents too, and there the fit is the
     # exact marginal on lognormal to 5e-7 on 5 seeds; a read value of the
     # response itself sits in its own density beside its row's latent, which
-    # nobody has measured (dev/fitedge-findings.md, fix round, m3)
+    # nobody has measured
     rn <- resp$resp_name %||% a[["ac"]][["resp"]]
     if (isTRUE(resp$aterms[["mi"]]) &&
           length(mi_ml_frame(frame)[["mi_map"]][[rn]][["rows"]])) {
@@ -1431,7 +1429,7 @@ latres_par_text <- function(fit, s) {
 # gives the logLik the uncapped fit gave where that one stayed sane, within 1e-3
 # but on seeds where the uncapped fit was already rounding, and fewer fits stop
 # with a nonzero code than NaN on the tape or no cap: 2 of 30 on beta_binomial
-# where those give 13 and 9 (dev/latres-r1.R). A dispersion with a predictor has
+# where those give 13 and 9. A dispersion with a predictor has
 # no box to hold it, so the tape reads NaN above 25.
 latres_disp_box <- 15
 latres_disp_cap <- 25
@@ -1511,8 +1509,7 @@ latres_margin <- function(fit, bk) {
 
 # Below this, by each fit's own margin, 14 of 150 fits read true, a start reads
 # NaN on 0.42 of them and log sderr covers at 0.08. From 2 up, 0.56 read true
-# with no NaN, as on links that hold the mean (dev/review-latres-m4bm.R, 680
-# fits).
+# with no NaN, as on links that hold the mean.
 latres_margin_floor <- 2
 
 #' The refusal of a fit whose mean stands too near its link's edge, after the

@@ -66,7 +66,7 @@ test_that("the default priors are brms's default_prior()", {
     expect_identical(ours[names(dens)], dens)
     n_dens <- n_dens + length(dens)
   }
-  # the count the cases hold (dev/nb2dm-out/priors.txt): a case that
+  # the count the cases hold: a case that
   # lost its rows would otherwise pass on nothing
   expect_identical(n_dens, 18L)
   # brms's own hook for negbinomial2: gamma, not negbinomial's inv_gamma

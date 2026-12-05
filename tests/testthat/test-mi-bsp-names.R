@@ -1,7 +1,6 @@
 # brms names a mi() predictor's coefficient bsp_<resp>_mi<x>, in the
 # special-term vector it shares with mo(), and lists it after every b_
-# coefficient (brms 2.23.0, dev/correct-log/brms-mi.txt, script
-# dev/correct-brms-probe.R, data seed 108):
+# coefficient (brms 2.23.0, data seed 108):
 #   variables: b_y_Intercept b_xm_Intercept b_y_z b_xm_z bsp_y_mixm ...
 #   fixef rows: y_Intercept xm_Intercept y_z xm_z y_mixm
 #   interaction: bsp_y_mixm bsp_y_mixm:z; fixef ... y_mixm y_mixm:z

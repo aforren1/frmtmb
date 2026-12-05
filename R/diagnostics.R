@@ -178,7 +178,7 @@ dharma_residuals <- function(fit, nsim = 250, re_formula = NULL,
 #' row's tie onto values outside its event, and `rotation` mixes rows
 #' before the tie is read. On a correct right-censored gaussian fit (94
 #' of 300 rows censored) they gave KS p-values of 2.3e-25 and 2.3e-14,
-#' where the default gives 0.86 (dev/silent-findings.md, "Fix round").
+#' where the default gives 0.86.
 #'
 #' @noRd
 dharma_censor_args <- function(dots) {
@@ -216,7 +216,7 @@ dharma_censor_args <- function(dots) {
 #' row. An uncensored row keeps its draws: its residual is `F(y)`.
 #' Through 0.81.0 a censored row was scored as the exact value `y`, so a
 #' right-censored row read `F(y)` instead of a draw from `(F(y), 1)`,
-#' and nothing was said (dev/silent-findings.md, item 650).
+#' and nothing was said.
 #'
 #' `s` must sit above every draw at or below `a` and below every draw
 #' above `b`. On the integer lattice `a < Y` is `Y >= a + 1`, so a

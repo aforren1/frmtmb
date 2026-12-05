@@ -10,8 +10,8 @@
 # the clustering factor. All of the guards below exist to establish
 # that condition before any number is computed.
 #
-# How the scores are computed (see dev/sandwich/probe-scores.R for the
-# two candidates and their timings). Give the objective one extra
+# How the scores are computed (two candidates were timed). Give the
+# objective one extra
 # parameter per cluster, `clw`, multiplying that cluster's per-row data
 # weights. Evaluating the gradient at clw = e_g leaves an objective
 # that IS cluster g's marginal negative log-likelihood: the clusters
@@ -378,7 +378,7 @@ cluster_scores_at <- function(fit, cl) {
   # carried through the exact map, S = S_c J^-1: the user's tape's
   # gradient there has the inner Hessian's lost digits, and
   # predictions(vcov = ~ g) SEs were 6.5e-3 off the twin's at a year's sd
-  # of 0.03 and 1.1 at 0.01 (dev/slopecenter-g1proto.R)
+  # of 0.03 and 1.1 at 0.01
   ct <- tryCatch(centered_tape(fit), error = keep_missing(NULL))
   if (!is.null(ct)) {
     Sc <- tryCatch(cluster_scores_on(fit, cl,
@@ -667,7 +667,7 @@ cluster_sandwich_full <- function(object, cl, type) {
 #' degree-8 raw polynomial with `(1 | g)` the sandwich from the whole
 #' bread was off by 2.3 to 12 on the correlation scale, and even the
 #' exact bread rounded to double gave 3.5 to 10; through the factor the
-#' error was 6.4e-6 to 1.5e-5 (review of lane illse, item 1). With more
+#' error was 6.4e-6 to 1.5e-5. With more
 #' clusters than parameters `F` is reduced to a square factor by a QR
 #' of `F'`. NULL on any other fit, or when `cf` is not positive.
 #'

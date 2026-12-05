@@ -19,7 +19,7 @@ test_that("frm_sample runs a short chain on a wiener model", {
   # and tmbstan here, but a developer machine does.
   skip_if(frmtmb.sample:::tmbstan_build_broken(),
           paste("this tmbstan samples a standard normal instead of",
-                "the model; see dev/prior-dropping-investigation.md"))
+                "the model"))
 
   set.seed(77)
   dat <- ddm_simulate(250, mu = 0.9, bs = 1.4, ndt = 0.25)
@@ -28,7 +28,7 @@ test_that("frm_sample runs a short chain on a wiener model", {
 
   # One chain of 200 draws: whether its ESS or R-hat crosses rstan's
   # warning line is rounding (both ESS warnings with OpenBLAS 0.3.26,
-  # none with the reference BLAS; dev/ciharden-findings.md), and this
+  # none with the reference BLAS), and this
   # block asserts the chain runs and sits at the mode, not its mixing
   smp <- allow_warnings(
     frmtmb.sample::frm_sample(fit, chains = 1, iter = 400, warmup = 200,
@@ -44,7 +44,7 @@ test_that("frm_sample runs a short chain on a wiener model", {
   # works: no divergent transition, and each parameter's posterior mean
   # within 3 posterior sds of the mode on the sampler's scale (measured
   # at most 0.152 sd with the reference BLAS and 0.096 with OpenBLAS
-  # 0.3.32, dev/ciharden-rev-eamchain.R)
+  # 0.3.32)
   sf <- smp$stanfit
   sp <- rstan::get_sampler_params(sf, inc_warmup = FALSE)
   expect_identical(sum(vapply(sp, function(m) sum(m[, "divergent__"]), 0)),

@@ -37,10 +37,9 @@
 #' smoothing prior, as every release through 0.62.0 did for a
 #' population smooth and through 0.64.0 for a group-indexed one,
 #' replaced the fitted curve with a random one: on `y ~ s(x)` the draws
-#' spread with an sd of 2.13 around a curve whose residual sd is 0.28
-#' (dev/simnewdata-log/probe2-base.txt), and on
-#' `y ~ s(x, g, bs = "fs")` with 1.741 times sigma against 1.000 now
-#' (dev/resmooth-before.txt, dev/resmooth-after.txt).
+#' spread with an sd of 2.13 around a curve whose residual sd is 0.28,
+#' and on
+#' `y ~ s(x, g, bs = "fs")` with 1.741 times sigma against 1.000 now.
 #'
 #' `frm_bootstrap()` reads this plan too. It used to redraw the smooths
 #' under `NA` as well (user decision, 2026-09-24), which the user

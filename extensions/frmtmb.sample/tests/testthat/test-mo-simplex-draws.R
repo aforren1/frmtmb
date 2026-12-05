@@ -1,8 +1,8 @@
-# A mo() simplex on the sampler (lane optima, punch round 1). The fit
+# A mo() simplex on the sampler. The fit
 # holds the simplex in frmtmb's maximum-likelihood chart, whose folds
 # wall a density off into sheets; frm_sample() samples the softmax under
 # brms's default dirichlet(1) instead, and reports brms's simo_ weights.
-# dev/optima-findings.md has the comparison with brms 2.23.0.
+# The draws were compared with brms 2.23.0's.
 
 mo_weak_data <- function() {
   set.seed(1)
@@ -86,13 +86,11 @@ test_that("the default prior note names the simplex prior", {
   expect_true(any(grepl("simo: dirichlet(1)", msg, fixed = TRUE)))
 })
 
-# ---- punch round 2 ----------------------------------------------------
-
 test_that("check_laplace() compares a simplex on the weight scale", {
   skip_on_cran()
   skip_sampler()
   # the draws carry D weights and the fit D - 1 coordinates, on a sheet
-  # the draws need not share: the first punch round stopped here with
+  # the draws need not share: an earlier build stopped here with
   # "length(ml) == length(keep) is not TRUE"
   fit <- frm(ls ~ mo(income), data = mo_strong_data())
   msg <- character()
@@ -140,8 +138,7 @@ test_that("check_laplace() names a weight at 1 instead of judging it", {
   skip_on_cran()
   skip_sampler()
   # the interaction's simplex sits at a vertex: its weight at 1 had a
-  # Wald error near 2e-4 and was flagged with sd_ratio 1262 (the
-  # review's final check, c1)
+  # Wald error near 2e-4 and was flagged with sd_ratio 1262
   fit <- frm(ls ~ mo(income) * age, data = mo_strong_data(age = TRUE))
   vert <- "simo_moincome:age1[2]"
   msg <- character()
@@ -195,10 +192,10 @@ test_that("as_tmbstan() says a mo() simplex has no density there", {
   expect_true(any(grepl("has no density on this route", msg, fixed = TRUE)))
 })
 
-# A simo prior on the sampler (dev/moparity-findings.md, item 2). On
-# 0.69.0 (rellib-r7) frm_sample() refused a class = "simo" row, as
-# frm() did. dev/moparity-dir-sample.R compares the draws with brms
-# 2.23.0's under the same prior.
+# A simo prior on the sampler. On
+# 0.69.0 frm_sample() refused a class = "simo" row, as
+# frm() did. The draws were compared with brms 2.23.0's under the
+# same prior.
 test_that("a simo prior replaces dirichlet(1) on its simplex", {
   skip_on_cran()
   skip_sampler()
@@ -254,8 +251,8 @@ test_that("as_tmbstan() leaves a MAP fit's priored simplex out", {
 })
 
 # The default prior note names only the simplexes that get brms's
-# dirichlet(1) (punch round 1, m4). Seen to fail on the lane build
-# before the fix: the note listed simo_mox11, the simplex the user's
+# dirichlet(1). Seen to fail on the build before the fix: the note
+# listed simo_mox11, the simplex the user's
 # row priors, as taking dirichlet(1).
 test_that("the default prior note leaves out a simplex with its own row", {
   skip_on_cran()

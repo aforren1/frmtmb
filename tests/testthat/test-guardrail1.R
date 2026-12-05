@@ -1,4 +1,4 @@
-# Guardrail 1 of dev/core-boundary.md: no silent gaps. Every brms name
+# Guardrail 1 of the core-boundary rule: no silent gaps. Every brms name
 # (brms 2.24.0's families, addition terms and formula specials,
 # frmtmb:::brms_vocabulary) resolves in core, resolves in an installed
 # extension, or is refused by name.

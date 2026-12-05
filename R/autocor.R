@@ -688,7 +688,7 @@ autocor_arg <- function(expr, nm, env, fn) {
 #' frame, so `ar(x + t, g, cov = TRUE)` indexed the correlation by the
 #' sum and fitted a different likelihood with nothing said, logLik
 #' -30.33421 against -30.88513 for `ar(t, g, cov = TRUE)` on the same
-#' data (dev/adefects-findings.md, D1). The refusal loses no model: the
+#' data. The refusal loses no model: the
 #' distinct values of the index are the time points and their spacing is
 #' the lag, so an expression has to become a column before it can be one.
 #'
@@ -715,7 +715,7 @@ autocor_time_name <- function(e, fn) {
 #' group codes grouped the residual by the quotient and merged the series
 #' (1, 1) and (2, 2) with nothing said, logLik -30.87554 against
 #' -30.88513, while `gr = g1:g2` on numeric codes was R's sequence
-#' operator (dev/adefects-findings.md, D2).
+#' operator.
 #'
 #' @noRd
 autocor_gr_vars <- function(e, fn) {
@@ -972,7 +972,7 @@ autocor_cor <- function(theta, ac) {
 #' diagonal `1 / (1 - ar^2)`, `1 + ma^2` and
 #' `(1 + ma^2 + 2 ar ma) / (1 - ar^2)`, the process's autocovariance at
 #' unit innovation variance, and `normal_time_het_lpdf()` scales them by
-#' `sigma` row by row (dev/sigmainn-brms-code.R). So brms's
+#' `sigma` row by row. So brms's
 #' `sigma` is the sd of the innovations, under `sigma ~ x` too, and the
 #' marginal sd of a residual is `sigma` times `exp(autocor_log_marg())`.
 #' brms has no covariance form above order one; the same reading holds
@@ -2199,8 +2199,7 @@ autocor_cond_mu_values <- function(fit, lp, rspec, ac, use_re) {
 autocor_cond_fd_se <- function(object, f, use_re) {
   # every smooth is in the estimate whatever re_formula says, so its
   # coefficients are differenced whatever re_formula says
-  # (smooth_b_idx(), and dev/resmooth-fdse.txt for what leaving them out
-  # costs); `use_re` still governs the group-level blocks
+  # (smooth_b_idx()); `use_re` still governs the group-level blocks
   b_idx <- if (length(object$estimates[["b"]])) {
     ids <- smooth_b_idx(object)
     if (use_re) ids <- sort(unique(c(ids, re_governed_b(object))))
@@ -2253,7 +2252,6 @@ linpred_arma_cond <- function(object, lp, rspec, ac, newdata, type, use_re,
     # after it, and each latent is a draw of its own: moved one at a time.
     # brms's
     # draws read sd 0.364, 0.478, 0.479, 0.476 on a four-row series
-    # (dev/review-predread-misc.R, block G)
     ed <- lp_eta_design(object, lp, newdata, use_re, allow_new_levels)
     key <- linpred_key(lp[["resp"]], lp[["dpar"]])
     move <- function(h) {

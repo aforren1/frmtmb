@@ -1,6 +1,6 @@
 # A term that calls a function with a covariance-structure name, such as
 # exp(x), is protected from reformulas::splitForm() by an alias
-# (`.frm_exp`, dev/rtmb-pitfalls.md item 9). Through 0.74.0 the alias
+# (`.frm_exp`). Through 0.74.0 the alias
 # reached model.matrix(), so the coefficient of exp(x) was `.frm_expx`
 # in fixef(), vcov(), summary(), coef() and VarCorr(), `b_.frm_expx` in
 # variables() and the draws, and `.frm_exp(x)` in confint() and
@@ -12,9 +12,7 @@
 # spelling for any column whose rename is more than dropped parentheses.
 #
 # brms's names are computed here from brms itself (standata() and
-# default_prior(), no compile). The table of every term against brms,
-# with each interface, is dev/brmsnames-1024-findings.md
-# (dev/brmsnames-1024-table.R). Seen to fail on 0.74.0 (rellib-r12).
+# default_prior(), no compile). Seen to fail on 0.74.0.
 
 bns_data <- function() {
   set.seed(1024)
@@ -190,8 +188,7 @@ test_that("confint() names the design column as written", {
 # brms centers a predictor's intercept and stores it ahead of the b
 # vector, but a nonlinear parameter's sub-formula is not centered: its
 # intercept is an element of its b vector. brms 2.23.0's fixef() order
-# for this model, from a brmsfit (dev/brmsnames-1024-brms.R, case 39,
-# data of dev/brmsnames-1024-cases.R): through 0.74.0 frmtmb put
+# for this model, from a brmsfit: through 0.74.0 frmtmb put
 # a_Intercept and b_Intercept ahead of everything.
 test_that("a nonlinear parameter's intercept keeps its place, as in brms", {
   d <- bns_data()
@@ -208,7 +205,7 @@ test_that("a nonlinear parameter's intercept keeps its place, as in brms", {
 # dpar, resp, nlpar (vars_prefix()), so yn_a_Intercept and
 # sd_g__yn_a_Intercept, where frmtmb through 0.74.0 wrote a_yn_Intercept
 # and refused brms's names in hypothesis(). The fixef() order is brms
-# 2.23.0's from a brmsfit (dev/brmsnames-1024-brms.R, case 40): response
+# 2.23.0's from a brmsfit: response
 # by response, the centered intercepts first.
 test_that("a multivariate nonlinear parameter is named as brms names it", {
   d <- bns_data()
@@ -309,7 +306,7 @@ test_that("set_prior(coef =) takes the design column and brms's name", {
 
 # A smooth's unpenalized column, s(x).fx1, and brms's sx_1 are one slot
 # too. Through 0.74.0 they were two, and the later prior replaced the
-# earlier one without a word (dev/brmsnames-1024-smoothdup.R).
+# earlier one without a word.
 test_that("a smooth column's two spellings are one prior slot", {
   d <- bns_prior_data()
   fs <- bf(y ~ s(x) + z)
@@ -344,7 +341,7 @@ test_that("class sd and cs() take the design column's spelling too", {
       # (808, 1814), and the VarCorr() entries that move along it have no
       # SE; the fixed effects and the other sds keep theirs. Both of the
       # row's entries lose theirs, although its direction (cor(Intercept,
-      # polyx22) = 0.41) is determined: a known limit (dev/test-backlog.md)
+      # polyx22) = 0.41) is determined: a known limit
       vc <- allow_warnings(VarCorr(fit),
                            "move along a direction the fit does not")
       sdv <- vc$g$sd[, "Estimate"]
@@ -365,8 +362,7 @@ test_that("class sd and cs() take the design column's spelling too", {
 
 # exp() in the second response's nonlinear formula: through 0.74.0 the
 # fit stopped with 'could not find function ".frm_exp"', because the
-# alias was bound where only the first response's frame looked
-# (dev/brmsnames-1024-mvnl2.R).
+# alias was bound where only the first response's frame looked.
 test_that("a second nonlinear response may call exp()", {
   d <- bns_data()
   fit <- bns_fit(paste("mvbf(bf(yn ~ a * exp(b * x), a ~ 1, b ~ 1,",

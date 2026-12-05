@@ -183,7 +183,7 @@ test_that("a mixing weight's response-scale SE is the joint delta method", {
 
   # The softmax response scale takes the delta method through EVERY
   # theta predictor, dp1/dtheta1 = p1 (1 - p1) and dp1/dtheta2 = -p1 p2,
-  # with their joint covariance. Through the round of 2026-12-03 it took
+  # with their joint covariance. Through 0.86.0 it took
   # theta1's own predictor alone, 5.5% to 26.1% wider than this on the
   # fit below; this block pinned that limit and now pins the fix. At
   # K = 2 both rules are the same, and the last part checks that.
@@ -207,7 +207,7 @@ test_that("a mixing weight's response-scale SE is the joint delta method", {
   p2 <- exp(eta[, 2]) / den2
   X <- cbind(1, d$x)
   # vcov_estimated() keeps the internal names; vcov() takes brms's
-  # since item 2.6f, and a skip_if_not() here skipped this whole
+  # since 0.61.0, and a skip_if_not() here skipped this whole
   # measurement in silence when that happened. An assertion fails.
   V <- vcov_estimated(fit)
   cn <- c("theta1_(Intercept)", "theta1_x", "theta2_(Intercept)", "theta2_x")

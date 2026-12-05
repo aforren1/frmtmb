@@ -434,8 +434,8 @@ me_col_value <- function(mt, values) {
 #' by the call. brms draws anew for each predictor, against its own Stan
 #' program, which holds one `Xme_1`: at the training rows the observed
 #' correlation of two responses' residuals is 0.734, one shared latent predicts
-#' 0.739 and brms's replicates give -0.001 (dev/review-predread-mejoint.R, seed
-#' 7701). So this is a stated divergence.
+#' 0.739 and brms's replicates give -0.001.
+#' So this is a stated divergence.
 #'
 #' @noRd
 me_newdata_value <- function(fit, lp, mt, newdata, env, nd_mult) {
@@ -467,7 +467,7 @@ me_newdata_x <- function(t, newdata, env) {
 #'
 #' A row with no `x` or `sdx` reads `NA`, as a plain predictor's does, and the
 #' fit's own data can hold such rows: refusing stopped `fitted(fit, newdata = )`
-#' on the 198 rows that have values (dev/review-predread-r1-check5.R). brms
+#' on the 198 rows that have values. brms
 #' reads `NaN` and warns.
 #'
 #' One reader builds the design many times, once per finite-difference step and
@@ -665,8 +665,8 @@ me_newdata_extra <- function(fit, lp, newdata, env, nd_mult, n) {
 
 #' Which values of `v` are one value, as an id per position. Exact equality made
 #' the standard error of a difference jump by 20 times: 0.0485 at `dx = 0`,
-#' 0.9979 at `dx = 1e-12`, on a grid built by arithmetic
-#' (dev/review-predread-r1-check2.R). The tolerance is `all.equal()`'s, relative
+#' 0.9979 at `dx = 1e-12`, on a grid built by arithmetic.
+#' The tolerance is `all.equal()`'s, relative
 #' to the pair and to the column's scale, so a column near 0 has a scale too.
 #'
 #' @noRd
@@ -701,7 +701,7 @@ me_same_value <- function(v) {
 #' one of its components through the same draw. Through 0.79.1 a second
 #' predictor moved by its regression on the lead alone, which is exact only
 #' when one call carries both: on a `hurdle_poisson()` row with a latent the
-#' draw's sd read 0.733 against 0.925 (dev/readers-probe2.R).
+#' draw's sd read 0.733 against 0.925.
 #'
 #' @noRd
 me_row_loads <- function(fit, rspec, newdata, use_re, anl, dpar = NULL) {
@@ -1005,7 +1005,7 @@ me_keep_steps <- c(sqrt(2) / 2, (1 + sqrt(5)) / 2 / 1.3, sqrt(3))
 
 #' The draws that move what is read: a direction whose unit step changes no
 #' cell is left out, so it costs no nodes, and past `length(me_gh_size)`
-#' directions the ones that move it most are kept. Through the first round
+#' directions the ones that move it most are kept. Through the first version
 #' of this rule a mixture kept its first four by dpar order, two of which
 #' moved nothing: the mean read 1.3395 against 1.0736.
 #'
@@ -1243,7 +1243,6 @@ me_band_end <- function(mm, se_coef, p) {
   # the coefficients' share against the draw's own variance on the response
   # scale: the first predictor's gradient alone understates the draw when others
   # read the term, up to 3.3 times too wide on me() in mu and zi
-  # (dev/review-predread-r1-band.R)
   extra <- ifelse(mm$var > 0, as.numeric(se_coef)^2 / mm$var, 0)
   if (!is.null(mm$var1)) {
     # several draws read along one direction: the others' variance widens it

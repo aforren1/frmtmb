@@ -1,5 +1,5 @@
 # frm_compat() said "conditional", with a note promising a latent residual, on families
-# that have no mu, where frm() refuses (dev/reviews/2026-11-04-release.md, finding 10).
+# that have no mu, where frm() refuses.
 
 test_that("an autocor term on lba and rdm reads refused, as frm() does", {
   cp <- as.data.frame(frm_compat())

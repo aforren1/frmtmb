@@ -45,8 +45,7 @@ fam_log_pair <- function(fam, q, dpv, av, extra, n) {
 #' at most one half, or the difference is at least about `F(hi) - 1/2`,
 #' so neither form subtracts two numbers near one: the probability-scale
 #' `F(hi) - F(lo)` had both terms round toward one above the median, and
-#' a hurdle's `(0, y2]` was `(hu + tiny) - hu`
-#' (dev/reviews/2026-10-20-cdfs.md, finding 3).
+#' a hurdle's `(0, y2]` was `(hu + tiny) - hu`.
 #'
 #' Through frmtmb 0.86.0 the rule was the other way round, the large
 #' tail at the lower edge, on the ground that a log near zero keeps the
@@ -56,7 +55,7 @@ fam_log_pair <- function(fam, q, dpv, av, extra, n) {
 #' `log1m_exp_ad()`, -690.8, with a zero gradient (gaussian `(40, 41]`,
 #' -804.6). And a family whose log near zero is only absolutely
 #' accurate lost it far sooner: student's `(1e6, 2e6]` at `nu = 4`,
-#' -54.2, was the floor too (dev/trunc-findings.md, item 1).
+#' -54.2, was the floor too.
 #'
 #' A zero-inflated or hurdle pair also carries its base family's pair
 #' (`base`), the log weight of the base part (`lw`) and the rows whose
@@ -190,7 +189,7 @@ trunc_edges <- function(fam, av, n) {
 #' normalizer does, so a censored row under `trunc()` observes its
 #' event inside the window. brms does not: it divides the event over
 #' the whole line by the window's mass, which is not a probability
-#' (brms-34 in dev/upstream-bugs.md), so the two differ for right
+#' (filed as upstream issue brms-34), so the two differ for right
 #' censoring with an upper bound and left censoring with a lower one.
 #'
 #' `exact = TRUE` is for a reader that reports the densities
@@ -415,7 +414,7 @@ row_lpdf_prob <- function(fam, ll, yraw, dpv, av, extra, te, trunc_on) {
 #' a vertex stops on that plateau with code 0, wherever the likelihood
 #' still rises: on brms_monotonic's `ls ~ mo(income) * age`, 84 of 200
 #' data sets stopped more than 1e-6 below the exact maximum, 53 by more
-#' than 0.01 and up to 1.95 (dev/optima-findings.md). Here every face
+#' than 0.01 and up to 1.95. Here every face
 #' of the simplex is at a finite point, `u_j = 0`, where `w_j = u_j^2`
 #' folds: the likelihood is quadratic in `u_j` there, with curvature
 #' twice the derivative along the face's normal, so a face the

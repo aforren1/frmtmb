@@ -3,9 +3,8 @@
 # same set, because a similarity has to be normalized over the set
 # before it is a decision probability.
 #
-# That is what frmtmb_structure() is for. See
-# dev/structured-family-protocol.md for the slot contracts and
-# inst/rl/rw-delta.R for the worked example the protocol documents.
+# That is what frmtmb_structure() is for. See ?frmtmb_structure for
+# the slot contracts and inst/rl/rw-delta.R for a worked example.
 # vignette("bayesian-cognitive-modeling") shows these in place;
 # tests/testthat/test-bcm-gcm.R and tests/testthat/test-bcm-simple.R
 # fit this code. Load it with:

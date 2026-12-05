@@ -1,7 +1,6 @@
-# Three multivariate gaps closed together (lane mv, 2026-09-25): any
+# Three multivariate gaps closed together: any
 # number of bf() formulas summed with `+`, student() with rescor = TRUE,
-# and the ordinal families inside a multivariate model. The references
-# and their numbers are in dev/mv-findings.md.
+# and the ordinal families inside a multivariate model.
 
 mv_gap_data <- function(seed = 5, n = 150) {
   set.seed(seed)
@@ -132,8 +131,8 @@ test_that("the pointwise rescor density holds at a large nu", {
   # lgamma((nu + K) / 2) - lgamma(nu / 2) or log(nu * pi) as they read.
   # Against the taped objective, which goes through lgamma_shift_diff(),
   # the as-written version drifts by 5.6e-6 at nu = 1e10, by 227 log
-  # units at nu = 1e20 and returns NaN at nu = 1e306
-  # (dev/arcovsample-log/tnu.txt). SEEN TO FAIL: on frmtmb 0.64.0 this
+  # units at nu = 1e20 and returns NaN at nu = 1e306.
+  # SEEN TO FAIL: on frmtmb 0.64.0 this
   # block fails at every nu from 1e10 up.
   set.seed(9)
   n <- 120

@@ -232,7 +232,7 @@ test_that("an spde mesh node the data never visits keeps its column", {
   expect_equal(nrow(re), s$nn)
   expect_equal(rownames(re), as.character(seq_len(s$nn)))
   # an spde block is not a brms grouping factor, so ngrps() has no
-  # entry for it since item 2.6f
+  # entry for it since 0.61.0
   expect_null(ngrps(f))
   expect_equal(f$frame[["re_blocks"]][[1L]][["n_levels"]], s$nn)
   rows <- c(1L, 20L, nrow(d))

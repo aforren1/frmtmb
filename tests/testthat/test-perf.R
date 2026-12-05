@@ -6,8 +6,7 @@
 #'   observations and the Laplace step over the sparse random-effect
 #'   block. The cost is COUNTED, not timed: the operations on the tape
 #'   and the bytes R allocates to build and evaluate it. Both are the
-#'   same on a loaded machine and an idle one, where wall clock is not
-#'   (dev/ciharden-findings.md).
+#'   same on a loaded machine and an idle one, where wall clock is not.
 #' @noRd
 NULL
 
@@ -18,7 +17,7 @@ NULL
 #   CppAD records nothing for a product by a constant 0 or 1, so a row
 #   with y = 0 costs fewer operations, and the ratio follows the share
 #   of zeros in the two samples. Over 31 GLM seed pairs it ran from
-#   98.6 to 101.0 for a hundredfold n (dev/ciharden-rev-perfseeds.R).
+#   98.6 to 101.0 for a hundredfold n.
 # - Allocation: R's allocator and hash tables round some sizes up to a
 #   power of two, and one-time allocations land in whichever call comes
 #   first in the process, so the ratio depends on what ran before it
@@ -27,12 +26,12 @@ NULL
 # A factor of 2 costs nothing against what these guard, which is
 # superlinear: a quadratic is about fold^2. The allocation count is the
 # canary for an elementwise sub-assignment loop in the objective (SPEC.md
-# section 2a; dev/rtmb-pitfalls.md item 14), which copies the vector at
+# section 2a), which copies the vector at
 # every step; the tape count does NOT see that loop, since the loop
-# records one operation per element either way (the mutation test below,
-# and dev/ciharden-rev-perfmut.R). The tape count guards the tape's
+# records one operation per element either way (the mutation test
+# below). The tape count guards the tape's
 # size. Neither count reads a floating-point result, so both are the
-# same on every BLAS (dev/ciharden-perfcount2.R).
+# same on every BLAS.
 perf_census <- function(formula, d, random = NULL) {
   profmem <- isTRUE(capabilities("profmem"))
   tf <- tempfile()
@@ -104,10 +103,10 @@ test_that("a GLMM's taping stays linear in n", {
 })
 
 test_that("the census catches an elementwise loop in the objective", {
-  # The guard on the guard: item 14's loop put INSIDE the objective that
+  # The guard on the guard: an elementwise loop put INSIDE the objective that
   # build_objective() returns must fail the allocation bound. A tenfold
   # n keeps it cheap; the loop's ratio there is about 97 against a
-  # bound of 20 (dev/ciharden-rev-perfmut.R; 9676 for a hundredfold n).
+  # bound of 20 (9676 for a hundredfold n).
   # The tape count passes it, which is why the allocation count is the
   # canary.
   skip_on_cran()

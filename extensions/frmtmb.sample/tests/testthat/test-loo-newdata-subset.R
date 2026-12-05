@@ -1,8 +1,8 @@
 # brms answers log_lik(), loo() and waic() of a subset of the fitted
 # rows with those rows' pointwise values: on brms 2.23.0, 0 difference
 # from its fitted columns on y ~ x + (1 | g), and up to 0.46 on an ar()
-# model, whose rows read their neighbors in newdata
-# (dev/sampfront-brms-probe.R, dev/sampfront-findings.md). Through
+# model, whose rows read their neighbors in newdata.
+# Through
 # frmtmb.sample 0.28.0 every such subset was refused. The draws here are
 # built by hand around the ML estimates, so no sampler is needed and the
 # columns are exact.
@@ -116,7 +116,7 @@ test_that("loo_model_weights() of a subset weights those rows", {
 })
 
 test_that("rows without the fitted row names are placed by their values", {
-  # Review 2026-11-11 of lane sampfront, finding 2: a tibble has no row
+  # a tibble has no row
   # names and dplyr's verbs number the rows anew, so tibble[11:20, ] and
   # dplyr::filter() were refused. Such rows are emulated here by
   # renumbering a data frame's rows, which is what those verbs leave
@@ -185,8 +185,8 @@ test_that("rows that are not a subset of the fitted ones are refused", {
     expect_match(e, why[[nm]], fixed = TRUE, info = nm)
     expect_error(psis(ds, nd), "does not take newdata", info = nm)
   }
-  # the loo_*() functions take a subset too since the round of
-  # 2026-11-13 (test-draws-brms-surface.R), and refuse these rows in
+  # the loo_*() functions take a subset too
+  # (test-draws-brms-surface.R), and refuse these rows in
   # log_lik()'s words
   expect_error(loo_epred(ds, newdata = moved),
                "the loo_*() functions and the loo_* types", fixed = TRUE)

@@ -21,7 +21,7 @@ test_that("accessor methods are consistent", {
   expect_named(fe$mu, c("(Intercept)", "Days"))
 
   V <- vcov(fit)
-  # brms's population-level block since item 2.6f: sigma has no formula
+  # brms's population-level block since 0.61.0: sigma has no formula
   # here, so it is a distributional parameter and not a coefficient
   expect_identical(dim(V), c(2L, 2L))
   expect_identical(rownames(V), c("Intercept", "Days"))

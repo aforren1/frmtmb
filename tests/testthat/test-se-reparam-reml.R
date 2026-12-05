@@ -1,7 +1,7 @@
 # REML on an ill-conditioned fixed design: beta is integrated with the
 # group effects, so the objective is taped in the design's coordinates
 # (beta_whitener()) and the joint covariance is held as a factor
-# (sdr_unwhiten()). Lane illse2, dev/illse2-findings.md, item 3.
+# (sdr_unwhiten()).
 
 reml_data <- function(seed, deg) {
   set.seed(seed)
@@ -37,7 +37,7 @@ test_that("REML on a degree-7 raw polynomial gets the exact covariance", {
   # 0.71.0 stopped short with a convergence warning and coefficient SEs
   # 1.5 to 1.9 times the exact ones (degree 7, seeds 1 to 3); at degree
   # 8 every SE was NaN, and lme4 stops with "Downdated VtV is not
-  # positive definite" (dev/illse2-p3reml.R, 256-bit reference)
+  # positive definite" (against a 256-bit reference)
   d <- reml_data(1, 7)
   fo <- y ~ x1 + x2 + x3 + x4 + x5 + x6 + x7 + (1 | g)
   w <- character()
@@ -80,12 +80,12 @@ test_that("REML on a degree-7 raw polynomial gets the exact covariance", {
 
 test_that("a whitened REML fit with a lost sd predicts through the factor", {
   skip_on_cran()
-  # Backlog item 3370. With no group effect the sd runs to 0 and is lost,
+  # With no group effect the sd runs to 0 and is lost,
   # so the joint covariance is repaired (joint_cov_repair()), which
   # inverted the inner block in natural coordinates, where beta's block
   # has the design's condition number squared. vcov() kept its digits;
   # fitted(re_formula = NA) was 0.7 to 3.2 percent off at degree 7
-  # (seeds 1 to 5, dev/selimit2-3370.R). With the sd at 0 the GLS weights
+  # (seeds 1 to 5). With the sd at 0 the GLS weights
   # are 1, so the conditional covariance is s2 (X'X)^-1, and the variance
   # parameters move the estimate by nothing
   set.seed(1)
@@ -115,7 +115,7 @@ test_that("a whitened REML fit with a lost sd predicts through the factor", {
 
 test_that("a whitened REML fit above the size limit reads sparse solves", {
   skip_on_cran()
-  # Backlog item 4952. Above options(frmtmb.joint_root_max) no dense
+  # Above options(frmtmb.joint_root_max) no dense
   # factor is formed. Through 0.82.0 the natural inverse then gave
   # standard errors of exactly 0 or 7 percent high at 4510 joint
   # parameters, with no warning, and 0.83.0 made them NaN with a
@@ -161,7 +161,7 @@ test_that("the sparse route agrees with the dense one on every reader", {
   # One fit read twice: through the dense factor (the default limit) and
   # through sparse solves (the limit lowered before the fit). Both are the
   # same algebra, so they agree to the rounding of the factors: within
-  # 5.6e-10 at 3510 joint parameters (dev/sparsese-agree.R). The group
+  # 5.6e-10 at 3510 joint parameters. The group
   # effect is real, so nothing is lost and the whole inverse is read
   d <- reml_data(1, 7)
   fo <- y ~ x1 + x2 + x3 + x4 + x5 + x6 + x7 + (1 | g)
@@ -200,7 +200,7 @@ test_that("the sparse route agrees with the dense one on every reader", {
 
 test_that("the item's whole-route fit above 4000 parameters is exact", {
   skip_on_cran()
-  # Backlog item 4952, seed 1: 4500 groups of 2 rows, 4510 joint
+  # Seed 1: 4500 groups of 2 rows, 4510 joint
   # parameters, the default limit. The sd is not lost, so nothing is
   # repaired; vcov() and fitted() read the whole inverse, which 0.82.0
   # and 0.83.0 took in the natural coordinates: fitted(re_formula = NA)
@@ -270,12 +270,11 @@ sparse_route_data <- function(seed) {
 }
 
 test_that("frm_curve() and frm_lp_basis()'s V_root read the sparse route", {
-  # Review of lane sparsese, F1. frm_lp_basis() gave no V_root on the
+  # frm_lp_basis() gave no V_root on the
   # sparse route, so frm_curve() refused ("disagrees with
   # frm_linpred(se.fit = TRUE) by 0.00132 relative") and the documented
   # recipe through V_root was not there. With the factor taken in the
   # whitened coordinates both agree with the dense route to 7.6e-10
-  # (dev/sparsese-fix1.R, seeds 1 to 3)
   d <- sparse_route_data(1)
   fo <- y ~ f + x1 + x2 + x3 + x4 + x5 + x6 + x7 + (1 | g)
   grid <- data.frame(x = seq(1, 2, by = 0.1), f = factor("a", c("a", "b")))
@@ -302,13 +301,13 @@ test_that("frm_curve() and frm_lp_basis()'s V_root read the sparse route", {
 })
 
 test_that("a cumulative fit's fitted() reads the sparse route", {
-  # Review of lane sparsese, F2. fit_fd_se() needs the factor's rows at
+  # fit_fd_se() needs the factor's rows at
   # the group effects (fd_joint_root()); the sparse route had none, and
   # the per-parameter differences that took over lose every digit of
   # J V J' on a raw polynomial: Est.Error up to 7.39 for a probability,
   # 124 times the dense route's. The factor is now taken over the drawn
   # parameters in the whitened coordinates (jcs_fd_root()): within 4e-7
-  # of the dense route (dev/sparsese-fix1.R, seeds 1 to 3)
+  # of the dense route
   d <- sparse_route_data(1)
   nd <- d[c(1:6, 151:156), ]
   read <- function(lim) {
@@ -332,18 +331,18 @@ test_that("a cumulative fit's fitted() reads the sparse route", {
 
 test_that("a cumulative REML fit with a lost sd predicts as one without it", {
   skip_on_cran()
-  # Backlog item 4915. At seed 2 the group log sd runs to -354.9 and its
+  # At seed 2 the group log sd runs to -354.9 and its
   # Hessian row is not finite, so it is lost. The inverse of the joint
   # precision was then NaN, and fitted() differenced the raw polynomial's
   # natural coefficients: Est.Error up to 5.59, 141 times an independent
-  # reference, with no warning (dev/cumse-findings.md). With the sd held
+  # reference, with no warning. With the sd held
   # at its estimate the group effects stay at 0, so the fit predicts as
   # the model without the group term. The covariate is moved by a few
   # ulps per draw: a draw whose sd stops short of the loss predicts the
   # same way. Each fit takes its outer Hessian by differences, which are
-  # up to 7.8e-4 off on a cumulative fit (backlog item 4942); the two
+  # up to 7.8e-4 off on a cumulative fit; the two
   # agreed within 5.3e-5 (fitted()) and 1.4e-4 (summary()) over these
-  # draws (dev/cumse-cumdraws.R)
+  # draws
   d0 <- sparse_route_data(2)
   rows <- c(1:6, 151:156)
   lost <- 0L
@@ -371,7 +370,7 @@ test_that("a cumulative REML fit with a lost sd predicts as one without it", {
   expect_gt(lost, 0L)
 })
 
-# The degree-7 cumulative design of the review of lane cumse (F1, F2): x
+# A degree-7 cumulative design: x
 # in [1, 2], so the constant is nearly in the span of x..x^7 and the
 # first threshold trades off with the coefficients
 cum7_data <- function(seed, k = 0L) {
@@ -394,7 +393,7 @@ cum7_data <- function(seed, k = 0L) {
 # at `at` = (a1, a2, theta), the package's outer estimates, where given:
 # along the nearly flat threshold the optimizer can stop hundreds of units
 # from the reference's optimum (-879.3 against -9.2e-5 under OpenBLAS
-# 0.3.26, dev/cumse-f2path.R), and the covariance there is what the
+# 0.3.26), and the covariance there is what the
 # package's fit reads
 cum7_reference <- function(d, at = NULL) {
   X <- as.matrix(d[, paste0("x", 1:7)])
@@ -455,7 +454,7 @@ cum7_reference <- function(d, at = NULL) {
 # of the reference's marginal SE. Returns the lost names, or NULL where
 # the reference is not finite at the package's estimates (a stop far
 # along the ridge can leave its joint precision indefinite there: one
-# draw under OpenBLAS 0.3.26, dev/cumse-f2path.R). `lost_only` checks a
+# draw under OpenBLAS 0.3.26). `lost_only` checks a
 # draw only where something was lost
 cum7_check <- function(k, lost_only = FALSE) {
   d <- cum7_data(1, k)
@@ -487,7 +486,7 @@ cum7_check <- function(k, lost_only = FALSE) {
 
 test_that("a REML direction lost through the coefficients takes them", {
   skip_on_cran()
-  # Review of lane cumse, F1 and F2. With the check's re-measurement of an
+  # With the check's re-measurement of an
   # unresolved row (se_axis_remeasure()) taken out, the fit loses its
   # first threshold ("flat" or "concave"), and the coefficients' mode
   # moves with it through J = -Qrr^-1 Qrf. Held at the threshold alone,
@@ -498,7 +497,7 @@ test_that("a REML direction lost through the coefficients takes them", {
   # and an estimable fitted value reads the marginal covariance, with the
   # curvature the objective measures along the direction
   # (joint_cov_marginal()): within 4.8e-4 of the reference over seeds 1
-  # to 8 (dev/cumse-f2check.R). Every draw moves the covariate by a few
+  # to 8. Every draw moves the covariate by a few
   # ulps; a draw that keeps the threshold reads the Hessian's noise there
   # without the re-measurement, which is the next test's case
   local_mocked_bindings(se_axis_remeasure = function(...) NULL)
@@ -512,14 +511,14 @@ test_that("a REML direction lost through the coefficients takes them", {
 
 test_that("an unresolved REML threshold is measured by the objective", {
   skip_on_cran()
-  # Review of lane cumse, F1 and the lane's filed HIGH. The first
+  # The first
   # threshold's diagonal in the fit-time Hessian is noise (-3.75e-7,
   # 5.96e-8, 9.77e-7 on draws 0, 2 and 7, against row noise of 4.3e-7,
   # 3.2e-7, 1.8e-7), where the objective's curvature along it is
-  # 1.3069e-9 (dev/cumse-r2noise.R). Through 0.84.0 the check lost it on
+  # 1.3069e-9. Through 0.84.0 the check lost it on
   # most draws and kept a covariance 750 times too narrow along it on the
   # rest, with coefficient standard errors 0.85 to 0.96 relative off and
-  # fitted() 0.14, in silence (dev/cumse-f1draws.R). Measured by the
+  # fitted() 0.14, in silence. Measured by the
   # objective, nothing is lost and every coefficient gets the reference's
   # marginal SE: within 2.9e-3 over these draws, fitted() within 7.6e-4
   checked <- 0L
@@ -535,16 +534,16 @@ test_that("an unresolved REML threshold is measured by the objective", {
 })
 
 test_that("jcs_fd_root() factors drawn parameters whose sds differ by 1e9", {
-  # Backlog item 4963. The drawn block's factor has full column rank by
+  # The drawn block's factor has full column rank by
   # construction, but qr.solve()'s default rank tolerance of 1e-7 called
   # it singular at sd ratios of 1e8 and more with a correlation, and
-  # fitted() stopped with "singular matrix 'a' in solve" (short check of
-  # lane sparsese, section 3b). One group effect and three drawn
+  # fitted() stopped with "singular matrix 'a' in solve". One group effect and
+  # three drawn
   # parameters, held as a sparse joint covariance with M the identity.
   # The group effect's variance given the drawn parameters is Qrr^-1 =
   # 0.25 whatever Vf is (V_bd = J Vf), so Vrest[b, b] is checked against
   # it: K K' + Vrest = V holds at that entry by construction and cannot
-  # see an error there (review of lane cumse, F3)
+  # see an error there
   sparse_one <- function(Vf, J) {
     Qrr <- Matrix::forceSymmetric(Matrix::sparseMatrix(i = 1, j = 1, x = 4))
     structure(
@@ -563,7 +562,6 @@ test_that("jcs_fd_root() factors drawn parameters whose sds differ by 1e9", {
   V <- jcs_block(S, pos, pos)
   # against each entry's own scale: the sds span nine orders, and the
   # error grows with their ratio, 1.1e-9 at 1e7 and 9.9e-9 at 1e9
-  # (dev/cumse-qrsolve.R)
   err <- abs(tcrossprod(out$K) + out$Vrest - V) /
     sqrt(outer(diag(V), diag(V)))
   expect_lt(max(err), 1e-6)
@@ -571,7 +569,7 @@ test_that("jcs_fd_root() factors drawn parameters whose sds differ by 1e9", {
   # A drawn covariance of rank 2 of 3 whose correlation chol() takes on
   # rounding (a lost direction that mixes parameters leaves
   # cov_fixed_prop so): the factor of that chol() gave Vrest[b, b] off
-  # by up to 4e12 or below 0 (dev/reviews/cumse-review-qrsolve.R), and
+  # by up to 4e12 or below 0, and
   # takes the eigen route now (jcs_psd_factor())
   set.seed(11)
   took <- 0L
@@ -590,11 +588,11 @@ test_that("jcs_fd_root() factors drawn parameters whose sds differ by 1e9", {
 })
 
 test_that("emmeans() of a whitened REML fit reads the joint factor", {
-  # Backlog item 4972. emm_basis()'s test for a covariance held as a
+  # emm_basis()'s test for a covariance held as a
   # factor read `cov_fixed_root` only, so a whitened REML fit took the
   # design route, where emmeans forms X V X' from the natural matrix:
   # 1.6e-4 off frm_linpred() on the dense route and 1.5e-5 on the sparse
-  # one (review of lane sparsese, P3). The response is moved by a few ulps
+  # one. The response is moved by a few ulps
   # per draw
   skip_if_not_installed("emmeans")
   skip_on_cran()
@@ -618,14 +616,14 @@ test_that("emmeans() of a whitened REML fit reads the joint factor", {
 
 test_that("a REML fit shows a lost parameter as NaN and reads it held", {
   skip_on_cran()
-  # Backlog item 4953 and the coefficient table. The `(1 + x1 | g)` fit's
+  # The `(1 + x1 | g)` fit's
   # correlation runs to its boundary and is lost. vcov(full = TRUE) read
   # the inverse of the joint precision, whose row of the correlation is
   # no covariance: a variance of -1.7e5, beside sds whose variances
   # (0.018) were not the ones summary() reads (0.242, 0.046). summary()
   # gave the coefficients the standard errors of the whitened
-  # coordinates, 0.029 for x1 where vcov() gave 372 (z value 4752;
-  # dev/cumse-corfixed.R). The response is moved by a few ulps per draw;
+  # coordinates, 0.029 for x1 where vcov() gave 372 (z value 4752).
+  # The response is moved by a few ulps per draw;
   # a draw whose correlation stops short of the boundary loses nothing
   set.seed(2)
   d <- data.frame(x = stats::runif(300, 1, 2),
@@ -741,12 +739,12 @@ reml_loglik <- function(X, y, g, th) {
 }
 
 test_that("REML logLik of a whitened fit is the restricted likelihood", {
-  # Laplace over gamma integrated over beta / |det T|: 0.71.0's round-1
-  # build of this lane put logLik 13.5, 20.3 and 28.4 below lme4's at
-  # degrees 4 to 6 (review of lane illse2, finding 1). Against the
+  # Laplace over gamma integrated over beta / |det T|: a development
+  # build after 0.71.0 put logLik 13.5, 20.3 and 28.4 below lme4's at
+  # degrees 4 to 6. Against the
   # restricted log-likelihood in double (whitened QR) at the fit's own
   # estimates, and lme4's where lme4 keeps its digits (degree 4 and 5;
-  # at degree 6 lme4's own criterion is 1.6e-4 off, dev/illse2-fx-remlll.R)
+  # at degree 6 lme4's own criterion is 1.6e-4 off)
   skip_if_not_installed("lme4")
   for (deg in 4:6) {
     d <- reml_data(1, deg)

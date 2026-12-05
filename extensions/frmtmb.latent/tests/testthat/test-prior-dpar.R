@@ -3,9 +3,7 @@
 # addresses each by dpar, as brms does for the several-location
 # families it has (categorical, mixture). Through frmtmb 0.62.0 a class
 # "b" or "Intercept" prior with no dpar reached every class or state at
-# once, and default_prior() listed one row with an empty dpar
-# (dev/mvprior-log/extfam-base.txt, -lane.txt in the frmtmb tree, script
-# dev/mvprior-extfam.R).
+# once, and default_prior() listed one row with an empty dpar.
 
 pd_msg <- function(expr) {
   e <- tryCatch({

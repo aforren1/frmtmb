@@ -15,8 +15,7 @@ ald_se_reason <- "kink"
 #' frmtmb's own routes read the same working likelihood, so they are
 #' named with that caveat: on gaussian data at quantile 0.9 (400 rows),
 #' frm_bootstrap()'s slope standard error was 0.106 to 0.125 against a
-#' Monte Carlo sd of rq()'s slope of 0.298 (dev/squant-boot-ald.R on
-#' 0.83.0; dev/alapse-findings.md on this code).
+#' Monte Carlo sd of rq()'s slope of 0.298 (measured on 0.83.0).
 #'
 #' @noRd
 ald_se_routes <- c(
@@ -34,8 +33,7 @@ ald_se_routes <- c(
 #' name: asym_laplace() or zero_inflated_asym_laplace() responses of a
 #' fit with no random effect, no latent value and no integration. With
 #' random effects the outer Hessian is that of a Laplace or quadrature
-#' marginal, which the refusal of check_ald_laplace() and backlog item
-#' 5449 are about.
+#' marginal, which the refusal of check_ald_laplace() is about.
 #'
 #' @noRd
 ald_fixed_resps <- function(fit) {
@@ -50,7 +48,7 @@ ald_fixed_resps <- function(fit) {
   rs <- names(fams)[fams %in% ald_laplace_families]
   # the proof is about the density of an exact row; a response whose
   # every row is censored reads only tail probabilities, which are
-  # curved, and the usual analysis judges it (backlog item 5490)
+  # curved, and the usual analysis judges it
   rs[vapply(rs, function(r) {
     av <- fit$frame[["aterm_values"]][[r]]
     y <- as.numeric(fit$frame[["y"]][[r]])
@@ -89,8 +87,8 @@ ald_lp_pos <- function(fit, lp, om) {
 #' density of the data at the quantile (the sparsity), a quantity the
 #' likelihood never reads. Another link adds `rho'(u) f''(eta)`, which is
 #' not that either. The standard errors of sigma and the quantile need
-#' the inverse of the whole matrix, so they go too. Measured on 0.82.0
-#' (dev/selimit2-asym.R): every fit lost every parameter as "nocurv",
+#' the inverse of the whole matrix, so they go too. Measured on 0.82.0:
+#' every fit lost every parameter as "nocurv",
 #' or kept standard errors of exactly 0 before that repair.
 #'
 #' @noRd
@@ -534,9 +532,8 @@ ald_tie_eps <- 1e-9
 #' vertices degenerate: several rows off the basis have a zero residual,
 #' the steps can pivot with a step of 0 and cycle, and the test that
 #' gives each such row the subgradient `p_i` can fail at an optimal
-#' vertex (on the review's integer-y fits, 17 of 18 kept their warnings,
-#' 5 of them at rq()'s own optimum; dev/reviews/2026-11-17-alapse.md,
-#' finding 2).
+#' vertex (on integer-y fits, 17 of 18 kept their warnings,
+#' 5 of them at rq()'s own optimum).
 #'
 #' The search runs on `y` perturbed by a fixed pattern of size
 #' `ald_tie_eps` (a symbolic perturbation in the sense of the simplex
@@ -736,11 +733,11 @@ ald_scale_dir <- function(ls, ps, blk) {
 #' ald_quantile_search() decides ("search"). With a scale model of one
 #' log-linear slope, `sigma ~ z`, the profile in the slope has several
 #' local maxima too (with the quantile fixed at 0.2, 4 of 40 fits stopped
-#' up to 0.153 below a multi-start maximum, dev/alapse-fixsig.R), and
+#' up to 0.153 below a multi-start maximum), and
 #' ald_scale_search() decides, inside ald_quantile_search() when the
 #' quantile is estimated ("scale"). A quantile model (`quantile ~ z`) or
-#' a scale model with more terms has no proof: the review found
-#' `quantile ~ z` fits 1.89 below a multi-start maximum.
+#' a scale model with more terms has no proof: `quantile ~ z` fits
+#' were measured 1.89 below a multi-start maximum.
 #'
 #' The constant's link may be any that maps its coefficient one-to-one
 #' onto the parameter's range: the likelihood is then the same function
@@ -748,12 +745,11 @@ ald_scale_dir <- function(ls, ps, blk) {
 #' (an interval in `t` is convex); a box on the quantile's coefficient
 #' limits the search to the quantiles inside it. The searches profile
 #' sigma freely, so a bound on it, or on the scale model, leaves the fit
-#' local (the short review of the fix round,
-#' dev/reviews/alapse-short.md, finding 1: a bound was crossed).
+#' local (a bound was seen crossed).
 #'
 #' Responses that share no parameter separate: the log-likelihood is
 #' the sum of theirs, so the highest maximum is each response's highest
-#' (backlog item 5178). Returns `list(cases = )`, one case per response
+#' Returns `list(cases = )`, one case per response
 #' with each constant's link, or the sentence with attribute `advice`,
 #' the remedy the warning gives.
 #'
@@ -1052,9 +1048,8 @@ ald_quantile_search <- function(blk, p_fit, b_fit, tol, range = c(0, 1),
               capped = isTRUE(acc$capped), end = end))
 }
 
-#' The most linear programs ald_quantile_search() solves: on the review's
-#' design B (100 rows) and the lane's designs the search ends well
-#' below it (dev/alapse-findings.md).
+#' The most linear programs ald_quantile_search() solves: on the
+#' measured designs (100 rows and more) the search ends well below it.
 #'
 #' @noRd
 ald_search_evals <- 600L
@@ -1286,7 +1281,7 @@ ald_case_search <- function(cs, blk, par, p_fix, tol) {
   # toward the end (higher halfway to it): the likelihood's highest value
   # is the limit at quantile 0 or 1, which no quantile reaches, so it has
   # no maximum (a quantile run out to 1e-8 was reported the highest
-  # maximum; dev/reviews/aldglobal-short-pend.R)
+  # maximum)
   if (isTRUE(s$proved) && !is.null(cs$q) && !identical(s$end, 0L) &&
         !is.null(s$end)) {
     p2 <- if (s$end < 0) s$p / 2 else (1 + s$p) / 2
@@ -1330,8 +1325,8 @@ ald_case_search <- function(cs, blk, par, p_fix, tol) {
 #' a Newton step back inside would gain at most `tol`. The step moves the
 #' smooth parameters `free` too: with them held, a held parameter
 #' correlated with a free one reads a gain smaller by `1 - rho^2` (on a
-#' zi model of two correlated terms, 1.5e-6 where the step gains 1.5e-4,
-#' dev/reviews/aldglobal-review-held.R). NULL when so, else why not.
+#' zi model of two correlated terms, 1.5e-6 where the step gains 1.5e-4).
+#' NULL when so, else why not.
 #'
 #' @noRd
 ald_held_ok <- function(obj, par, at_lo, at_hi, tol, free = integer(0)) {
@@ -1373,8 +1368,8 @@ ald_held_ok <- function(obj, par, at_lo, at_hi, tol, free = integer(0)) {
 #' The optimizer stops on the kinks of the likelihood (code 8, or a
 #' gradient of 0.1 to 3 at code 0 or 4): measured against
 #' quantreg::rq() at the fit's own scale and quantile, 43 of 179 fits on
-#' 0.83.0 stopped more than 2e-5 below it, up to 0.042
-#' (dev/alapse-rq.R, dev/alapse-findings.md). With the scale and the
+#' 0.83.0 stopped more than 2e-5 below it, up to 0.042.
+#' With the scale and the
 #' quantile held, the location coefficients minimize a weighted check
 #' function, a linear program, so they are found exactly
 #' (ald_vertex_try()); the scale, the quantile and every other parameter
@@ -1391,8 +1386,8 @@ ald_held_ok <- function(obj, par, at_lo, at_hi, tol, free = integer(0)) {
 #' likelihood (strict when the vertex condition holds with a positive
 #' margin; a margin of 0 is a solution that is not unique). A smooth
 #' parameter the optimizer left at a bound of its box stays there, and
-#' the likelihood must not rise from it into the box (ald_held_ok(),
-#' backlog item 5695: such fits warned that they had not converged).
+#' the likelihood must not rise from it into the box (ald_held_ok():
+#' such fits warned that they had not converged).
 #'
 #' The global proof (ald_global_case()): with a fixed quantile and a
 #' constant sigma the likelihood is concave in a reparameterization, so
@@ -1567,8 +1562,8 @@ ald_polish <- function(fit, bounds) {
         } else {
           # a point where sigma on some rows is below the rounding of
           # their residuals (a spike) is real in exact arithmetic only, so
-          # no run in doubles reaches it (heavy-tailed z, seed 3 of the
-          # review's heavyE: sigma about 3e-17 on the two basis rows)
+          # no run in doubles reaches it (heavy-tailed z, seed 3: sigma
+          # about 3e-17 on the two basis rows)
           blk_t <- blocks[[tg$cs$resp]]
           st <- tg$search
           sig <- if (!is.null(st$S) && !is.null(tg$cs$dir)) {
@@ -1651,8 +1646,8 @@ ald_local_message <- function(fit) {
 
 #' An asym_laplace() fit whose every row is censored on the same side, in
 #' the form separation_check() returns (`list(message, pars, named)`),
-#' or NULL. Its maximum likelihood estimate does not exist (backlog item
-#' 5490), as for a gaussian response, which the limit rule of the
+#' or NULL. Its maximum likelihood estimate does not exist, as for a
+#' gaussian response, which the limit rule of the
 #' standard-error check names.
 #'
 #' The proof reads the data alone. A right-censored row reads
@@ -1671,8 +1666,8 @@ ald_local_message <- function(fit) {
 #' ald_cens_unbounded().
 #'
 #' The limit rule does not reach this stop itself: the optimizer runs
-#' until every probability is 1 in double precision (on
-#' dev/wcheck2-allcens.R's data the quantile at 3.4e-217 without the
+#' until every probability is 1 in double precision (on data with every
+#' row censored, the quantile at 3.4e-217 without the
 #' group term, sigma at exp(-38.6) with it), where every direction it
 #' probes is level, so it calls the parameters flat.
 #'
@@ -1738,7 +1733,7 @@ ald_cens_sep <- function(fit) {
 
 #' An asym_laplace() fit without random effects whose exact rows the
 #' location can pass through while every censored row lies on its
-#' censored side (backlog item 5173), in the form of ald_cens_sep(), or
+#' censored side, in the form of ald_cens_sep(), or
 #' NULL.
 #'
 #' The proof is a construction: the location coefficients nearest the
@@ -1749,8 +1744,8 @@ ald_cens_sep <- function(fit) {
 #' every row), each exact row's log density `log p(1 - p) - log sigma`
 #' grows without bound and each censored row's probability goes to 1, so
 #' the likelihood has no maximum. It needs no bound on a location
-#' coefficient, which could hold the location off the exact rows
-#' (dev/reviews/2026-11-24-aldglobal.md, finding 2). When the
+#' coefficient, which could hold the location off the exact rows.
+#' When the
 #' construction fails, nothing is claimed: the fit keeps the usual
 #' checks.
 #'

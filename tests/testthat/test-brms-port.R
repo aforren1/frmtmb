@@ -3,8 +3,8 @@
 # MCMC arguments removed and nothing else changed, so a future grammar or
 # default change that breaks a ported vignette breaks a test here.
 #
-# The full audit is dev/brms-vignette-port.md; this file is the subset
-# that is cheap enough to run every time.
+# This file is the subset of the full audit that is cheap enough to run
+# every time.
 
 test_that("brms_overview: kidney lognormal with censoring ports verbatim", {
   skip_on_cran()

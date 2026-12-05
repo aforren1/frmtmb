@@ -5,9 +5,9 @@
 # prior-defaults registry unconditionally, so the same call on the same
 # fit printed "(flat)" everywhere with frmtmb alone and brms's
 # weakly-informative defaults after library(frmtmb.sample).
-# dev/getprior-load-order-probe.R is that demonstration; the first test
-# below is the same comparison with the attach replaced by the registry
-# swap, because the two states have to exist inside one process.
+# The first test below is that comparison with the attach replaced by
+# the registry swap, because the two states have to exist inside one
+# process.
 
 # A stand-in for what a sampling package registers. Deliberately NOT
 # frmtmb.sample's: this file must fail for the right reason whether or
@@ -190,7 +190,7 @@ test_that("coercion drops the class and the label together", {
 })
 
 test_that("every row get_prior() lists is one set_prior() accepts", {
-  # F1 of the punch round, and the test that stops it recurring. The
+  # A defect, and the test that stops it recurring. The
   # table is a promise: each row names a slot the caller can address.
   # A predictor-free dpar was routed to its own class without asking
   # whether that class is one the package REFUSES, so a mixture listed

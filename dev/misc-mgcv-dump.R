@@ -1,6 +1,0 @@
-.libPaths("C:/Users/adf44/AppData/Local/R/win-library/4.6")
-sink(commandArgs(trailingOnly = TRUE)[1])
-cat("mgcv", as.character(packageVersion("mgcv")), "\n")
-print(mgcv:::ExtractData)
-print(mgcv:::Predict.matrix.mrf.smooth)
-sink()

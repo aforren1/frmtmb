@@ -3,17 +3,17 @@
 # validation program re-derived.
 skip_on_cran()
 
-# Confirmed defects from the v0.28 wave review.
+# Confirmed defects found at v0.28.
 #
-# The one that changed answers is A1: spde() derived its mesh node
+# The one that changed answers: spde() derived its mesh node
 # ordering from the grouping variable's labels, which the finite-element
 # matrices know nothing about, so integer node ids were read
 # lexicographically and the field was fitted against a permuted
 # precision. The rest are diagnosis and validation surfaces that either
 # over-claimed, under-checked, or repeated themselves.
 
-# The car() and spde() items of this review (A1, A5, A7 and the
-# call-valued gr) moved to frmtmb.spatial with the two terms
+# The car() and spde() items (node order, escar at rho -> 1, adjacency
+# validation and the call-valued gr) moved to frmtmb.spatial with the two terms
 # (extensions/frmtmb.spatial/tests/testthat/test-car-v28.R and
 # test-spde.R).
 
@@ -32,7 +32,7 @@ v28_warnings_under_cores <- function(cores, expr) {
   list(value = val, warnings = msgs)
 }
 
-# --------------------------------------------------- A1 spde node order
+# ------------------------------------------------------ spde node order
 
 
 
@@ -40,14 +40,14 @@ v28_warnings_under_cores <- function(cores, expr) {
 
 
 
-# ------------------------------------------------- A2 call-valued gr
+# ---------------------------------------------------- call-valued gr
 
 
 
-# ------------------------------------------- A3 cores vs options(mc.cores)
+# ---------------------------------------------- cores vs options(mc.cores)
 
 
-# --------------------------------------------- A4 fit_error_context
+# ------------------------------------------------ fit_error_context
 
 test_that("only numerical failures get the undefined-likelihood cause", {
   set.seed(8)
@@ -81,10 +81,10 @@ test_that("only numerical failures get the undefined-likelihood cause", {
   expect_match(e3, "frmtmb_control\\(optimizer")
 })
 
-# ------------------------------------------------ A5 escar at rho -> 1
+# --------------------------------------------------- escar at rho -> 1
 
 
-# ------------------------------------- A6 extreme-theta reads log sds only
+# ---------------------------------------- extreme-theta reads log sds only
 
 
 test_that("a collapsed log sd is still reported, by name", {
@@ -104,11 +104,11 @@ test_that("a collapsed log sd is still reported, by name", {
   expect_true(any(grepl("1 | g", out, fixed = TRUE)))
 })
 
-# --------------------------------------------- A7 car adjacency validation
+# ------------------------------------------------ car adjacency validation
 
 
 
-# --------------------------------------- A8 one non-finite-cov warning
+# ------------------------------------------ one non-finite-cov warning
 
 test_that("a degenerate covariance warns once per fit", {
   cache <- new.env(parent = emptyenv())

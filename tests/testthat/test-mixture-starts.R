@@ -1,9 +1,7 @@
 # The jittered and swapped starts of an ordinal mixture
 # (mixture_starts()): the best maximum at which no component is a step
 # function of its predictors, the degenerate boundary where maximum
-# likelihood often has its supremum. The data are the two-class process
-# of dev/optima-ordmix-starts.R (dev/ordstart-findings.md has the 40-fit
-# tables, dev/ordstarts-findings.md the swapped start's).
+# likelihood often has its supremum. The data are a two-class process.
 
 oms_data <- function(seed, n = 300, k = 0) {
   set.seed(seed)
@@ -16,7 +14,7 @@ oms_data <- function(seed, n = 300, k = 0) {
   d
 }
 
-# no fit runs jittered starts by default (backlog 6136), so a test of
+# no fit runs jittered starts by default, so a test of
 # them asks for the count the default ran before
 oms_ten <- frmtmb_control(starts = 10)
 
@@ -100,7 +98,7 @@ test_that("an unconverged step-function default gives way to a proper one", {
   skip_on_cran()
   # cum_sratio seed 4: 0.81.0 ends at a step function with singular
   # convergence (code 1, logLik -383.63); the first build moved it to a
-  # proper maximum at -388.08, and the fix round's code-0 rule kept the
+  # proper maximum at -388.08, and a later code-0 rule kept the
   # step function, while the autoscaled fit of the same data moved.
   # Valid endings: a converged fit with no step function, or the default
   # itself when no converged proper start exists (the starts ran, and the
@@ -129,7 +127,7 @@ test_that("a step-function default gives way to a proper maximum", {
   skip_on_cran()
   # cum_sratio seed 9: 0.81.0 ended at a step function (logLik -374.88,
   # code 0); 10 of 40 jittered starts reach a point without one, the
-  # best at -378.61 (dev/ordstart-classes.R). Valid endings: no step
+  # best at -378.61. Valid endings: no step
   # function, with the message that a higher step function was passed
   # over when one was; a step function that the fit-end check says no
   # start escaped; or a default the optimizer did not call converged,
@@ -162,8 +160,8 @@ test_that("a step-function default gives way to a proper maximum", {
 test_that("a proper default never loses likelihood or gains the warning", {
   skip_on_cran()
   # cum_cum seed 4: the default start ends at a proper maximum (-388.10)
-  # and 13 of 40 jittered starts at step functions up to 6.1 higher
-  # (dev/ordstart-classes.R). On every rounding the fit keeps a proper
+  # and 13 of 40 jittered starts at step functions up to 6.1 higher.
+  # On every rounding the fit keeps a proper
   # maximum at least as high as the default start's.
   fam <- mixture(cumulative(), cumulative())
   for (k in 0:2) {
@@ -254,7 +252,7 @@ test_that("the same call gives the same fit under any RNG kind", {
   skip_on_cran()
   # cum_cum seed 14: under the session's kind the starts gave -389.68 with
   # the default kind and -379.31 under L'Ecuyer-CMRG; 11 of the 40 fits
-  # differed so (dev/reviews/2026-11-11-ordstart.md, finding 1)
+  # differed so
   old <- RNGkind()
   on.exit(suppressWarnings(do.call(RNGkind, as.list(old))), add = TRUE)
   d <- oms_data(14)
@@ -298,7 +296,7 @@ test_that("the starts run only where they are asked for", {
                        c("converge", "Standard errors are not available"))
   expect_null(fg$opt$mixture_starts)
   # the default runs no jittered starts, and a mixture of one family has
-  # no swap to run (backlog 6136), so no record; a count runs them, from
+  # no swap to run, so no record; a count runs them, from
   # a start of one's own too
   expect_null(oms_fit(d, mix)$fit$opt$mixture_starts)
   expect_null(oms_fit(d, mix, control = frmtmb_control(starts = 0))$fit$opt$
@@ -316,7 +314,7 @@ test_that("the starts run only where they are asked for", {
 test_that("an unmeasured sharpening counts as a step function", {
   # three cumulative components: the doubled likelihood is not finite at
   # points with coefficients of 740 to 9.5e4, and an NA sharpening ranked
-  # them as sound (dev/reviews/2026-11-11-ordstart.md, finding 3)
+  # them as sound
   local_mocked_bindings(
     mixture_ord_degeneracy = function(fit, resp) {
       data.frame(component = 1:3, sharpen = c(NA, -5, 0.2),
@@ -334,9 +332,8 @@ test_that("an unmeasured sharpening counts as a step function", {
 test_that("a threshold above the cut, or lost, is flat to the ranking", {
   # the ranking called proper what the degenerate check warned about:
   # today's 10 starts moved 3 of 120 proper fits without random effects to
-  # such a point (review of 2026-11-17), and 7 upward moves with (1 | g)
+  # such a point, and 7 upward moves with (1 | g)
   # ended at a threshold the standard-error check lost
-  # (dev/ordstarts-findings.md)
   dg <- data.frame(component = 1:3, sharpen = c(-5, -5, -5),
                    near = c(1, 1, 1), collapsed = c(FALSE, FALSE, FALSE))
   for (se in list(c(1, 101, 1), c(1, Inf, 1))) {
@@ -365,7 +362,7 @@ test_that("a threshold above the cut, or lost, is flat to the ranking", {
   expect_identical(cl$unplaced, integer(0))
   # the pick: a default flat by travel stays (sticky), one flat by its
   # standard errors gives way to a better proper point, and only to a
-  # better one (review of 2026-11-18, item 1)
+  # better one
   pick <- frmtmb:::mixture_starts_pick
   expect_identical(pick(c(10, 9), c(1L, 0L), 1e-3, sticky = TRUE), 1L)
   expect_identical(pick(c(10, 9), c(1L, 0L), 1e-3, sticky = FALSE), 2L)
@@ -375,7 +372,7 @@ test_that("a threshold above the cut, or lost, is flat to the ranking", {
 
 test_that("a lost threshold has no standard error, not its entry's", {
   # the covariance entry of a lost threshold read as 1.8 (cum_sratio n =
-  # 300 seed 24 of dev/ordstarts-run.R), below the cut
+  # 300 seed 24), below the cut
   d <- oms_data(13)
   f <- suppressMessages(frm(bf(y ~ x + z), family = mixture(cumulative(),
                                                             sratio()),
@@ -401,8 +398,8 @@ test_that("a lost threshold has no standard error, not its entry's", {
 
 test_that("only converged runs are ranked, and an unconverged default stays", {
   skip_on_cran()
-  # the review's three-component process (dev/reviews/ordstart-review-
-  # sweep.R, K = 5): seed 1 traded a code-0 default for a run stopped at
+  # a three-component process (K = 5): seed 1 traded a code-0
+  # default for a run stopped at
   # the evaluation limit, seed 7 for a singular-convergence point, and
   # seed 4's code-1 default for a point with coefficients of 1e4
   gen <- function(seed, n = 300, K = 5) {
@@ -440,7 +437,7 @@ test_that("autoscale runs the starts once, in the fit that is reported", {
   skip_on_cran()
   # x on a 1e-4 scale engages autoscale's pre-fit. The starts ran there
   # and again in the fit, and the pre-fit muffled the step-start warning
-  # on 11 of 11 fits (dev/reviews/2026-11-11-ordstart.md, finding 2)
+  # on 11 of 11 fits
   picks <- oms_count_picks()
   fam <- mixture(cumulative(), cumulative())
   wfit <- function(d, f) {
@@ -464,7 +461,7 @@ test_that("autoscale runs the starts once, in the fit that is reported", {
   # optimizer path, which rescaling and rounding change: 0 to 6 of 10
   # over 240 fits of these data, every one at the same maximum, and with
   # x scaled by 1 + 48e-15 the scaled fit's starts reached none while the
-  # plain fit's reached 5 (dev/ci082-findings.md)
+  # plain fit's reached 5
   for (a in list(plain, scaled)) {
     rec <- a$fit$opt$mixture_starts
     expect_identical(a$step, rec[["degenerate_above"]] > 0 &&
@@ -495,9 +492,9 @@ test_that("frm_allfit() refits run no starts", {
 })
 
 test_that("no fit runs jittered starts unless a count asks", {
-  # backlog 6136, the user's decision of 2026-11-17: a median 18 times
-  # the fit with random effects, 5.6 to 7.1 times without
-  # (dev/ordstarts-findings.md), so no model form runs them by default
+  # the starts cost a median 18 times
+  # the fit with random effects, 5.6 to 7.1 times without,
+  # so no model form runs them by default
   cnt <- frmtmb:::mixture_starts_count
   expect_identical(cnt(list(), cold = TRUE), 0L)
   expect_identical(cnt(list(), cold = FALSE), 0L)
@@ -507,8 +504,7 @@ test_that("no fit runs jittered starts unless a count asks", {
 
 test_that("the ranking keeps today's three proper fits proper", {
   skip_on_cran()
-  # the review of 2026-11-17 (dev/reviews/ordstarts-review-nore.R): 10
-  # starts moved these proper fits without the degenerate warning to a
+  # 10 starts moved these proper fits without the degenerate warning to a
   # higher point with it (largest threshold standard error 2705, 2853 and
   # 5190), which frmtmb 0.83.0 did by default. Valid endings: the fit with
   # starts = 0, or a higher point with no degenerate component
@@ -533,7 +529,7 @@ test_that("the ranking keeps today's three proper fits proper", {
 
 test_that("a mixture of two families keeps a swapped fit that is better", {
   skip_on_cran()
-  # cum_sratio n = 1000 seed 13 (dev/ordstarts-smoke.R): the swapped
+  # cum_sratio n = 1000 seed 13: the swapped
   # start reached a proper maximum 0.835 above the default's. Valid
   # endings on each rounding: that point, said in a message, or the
   # default's own when the swap is not better or does not hold
@@ -570,8 +566,8 @@ test_that("a mixture of two families keeps a swapped fit that is better", {
 test_that("a swap that is the same model is not run: the objective says", {
   # permuting components of one family, link and layout is label
   # switching: from the swapped start the objective differed by at most
-  # 2.8e-9 on 78 cum_cum fits (dev/ordstarts-sum4.R). The objective
-  # decides, not the families' names (review of 2026-11-18, item 3)
+  # 2.8e-9 on 78 cum_cum fits. The objective
+  # decides, not the families' names
   d <- oms_data(1)
   same <- frmtmb:::mixture_swap_distinct
   cc <- oms_fit(d, mixture(cumulative(), cumulative()))$fit
@@ -611,7 +607,7 @@ test_that("a swap that is the same model is not run: the objective says", {
   # K = 3: every assignment but the identity
   expect_length(frmtmb:::mixture_swap_assignments(3), 5L)
   expect_length(frmtmb:::mixture_swap_assignments(2), 1L)
-  # from K = 4 the transpositions only (dev/ordstarts-sum5.R)
+  # from K = 4 the transpositions only
   expect_length(frmtmb:::mixture_swap_assignments(4), 6L)
 })
 
@@ -642,7 +638,7 @@ test_that("warm refits, starts = 0 and a start of one's own run no swap", {
 })
 
 test_that("the swap's check keeps its best proper end, not the default", {
-  # review of 2026-11-18, item 5: a jittered end that climbs to a proper
+  # a jittered end that climbs to a proper
   # point is the better answer, and one that climbs to a step function
   # is the supremum the pick avoids
   settle <- frmtmb:::mixture_swap_settle
@@ -655,7 +651,7 @@ test_that("the swap's check keeps its best proper end, not the default", {
   expect_identical(settle(o, up, 2L, 1e-3, yes)$objective, 9)
   expect_identical(settle(o, up, 2L, 1e-3, function(r) FALSE), o)
   # four runs, the last one counts too (it alone caught the one point
-  # that is not a maximum, dev/ordstarts-findings.md); the best is kept
+  # that is not a maximum); the best is kept
   n <- 0L
   runs <- function(p) {
     n <<- n + 1L
@@ -672,7 +668,7 @@ test_that("the swap's check keeps its best proper end, not the default", {
 
 test_that("the starts named by the warning run on a default flat by its SE", {
   skip_on_cran()
-  # review of 2026-11-18, item 1: a default flat only by a threshold's
+  # a default flat only by a threshold's
   # standard error (or a lost one) kept the starts off, so the call the
   # degenerate warning names did nothing on 30 of 120 fits. cum_cum seeds
   # 3 and 16 (0.83.0's starts reached -385.4217 and -379.8336 there)
@@ -730,7 +726,7 @@ test_that("a default flat by its thresholds' travel names no starts", {
 
 test_that("constant weights do not change the maximum returned", {
   skip_on_cran()
-  # review of 2026-11-18, item 2: gains were compared on the weighted
+  # gains were compared on the weighted
   # objective, so weights 1/1000 dropped the swap on 5 of 6 seeds and
   # the estimates moved by up to 4.39, with no warning. cum_sratio
   # n = 1000 seed 13, whose swap is kept
@@ -745,7 +741,7 @@ test_that("constant weights do not change the maximum returned", {
   # what the swap buys at weights 1, against the fit without it: the
   # per-unit logLik of every weighting must agree far inside that gain.
   # The parameters are not compared: along a flat direction they move
-  # by up to 30 at one likelihood (short check of 2026-11-18)
+  # by up to 30 at one likelihood
   d$w <- 1
   off <- oms_fit(d, fam, f = bf(y | weights(w) ~ x + z),
                  control = frmtmb_control(starts = 0))$fit
@@ -759,7 +755,7 @@ test_that("constant weights do not change the maximum returned", {
 
 test_that("a swap moves the weights against their reference", {
   skip_on_cran()
-  # review of 2026-11-18, item 4: theta2 ~ 1 moves the reference to
+  # theta2 ~ 1 moves the reference to
   # component 1, and the swapped start left theta2 as it was
   d <- oms_data(13, n = 1000)
   f <- oms_fit(d, mixture(cumulative(), sratio()),

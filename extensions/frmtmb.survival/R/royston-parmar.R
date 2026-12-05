@@ -94,8 +94,8 @@
 #' own scale.
 #'
 #' Measured over 200 replicates at 2000 subjects in 40 centres, 40
-#' percent censored, `df = 3`, true `sd` 0.5, seeds 20260910 upward
-#' (`dev/frailty-findings.md`): the treatment coefficient agrees with
+#' percent censored, `df = 3`, true `sd` 0.5, seeds 20260910 upward:
+#' the treatment coefficient agrees with
 #' rstpm2's to 3.2e-04 of the run's own standard error on average and
 #' 8.8e-04 at worst, the frailty standard deviation to 1.4e-03 relative,
 #' and the two standard errors on that coefficient to 2.6e-06 relative.
@@ -234,7 +234,7 @@
 #' `log(1 + exp(eta))` on `"odds"` and `-log(Phi(-eta))` on `"normal"`.
 #' [rp_floored()] checks it on every censored row and refuses past 19.2,
 #' which is where `eps / S` passes 1e-8. The real fix is a core one, an
-#' `lccdf` slot, and it is in `dev/spline-seam-proposal.md`.
+#' `lccdf` slot.
 #'
 #' @param df Degrees of freedom: the number of interior knots plus one,
 #'   which is Royston and Parmar's convention. `df = 1` is no interior

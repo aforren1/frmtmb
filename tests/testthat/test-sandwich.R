@@ -90,7 +90,7 @@ test_that("clustered LMM matches clubSandwich on the matched lme4 fit", {
   # fixed-effect block carries log(sigma) too, as vcov() does.
   V0 <- vcov_cluster(fit, ~ g, type = "CR0")
   # vcov_cluster() keeps every estimated coefficient under the internal
-  # names; vcov() takes brms's population-level block since item 2.6f
+  # names; vcov() takes brms's population-level block since 0.61.0
   expect_equal(dim(V0), dim(vcov_estimated(fit)))
   expect_lt(max(abs(sqrt(diag(V0)[bi]) / sqrt(diag(cs0)) - 1)), 0.05)
   expect_equal(attr(V0, "nclusters"), G)
@@ -293,9 +293,9 @@ test_that("robust SEs recover nominal coverage where model-based ones do not", {
     # heteroskedastic clusters AND an unmodeled random slope on a
     # predictor that varies mostly BETWEEN clusters: the fitted
     # (1 | g) model is misspecified in exactly the way cluster-robust
-    # inference is meant to survive. See dev/sandwich/probe-coverage.R
-    # for the tuning - plain heteroskedasticity alone barely dents the
-    # model-based interval, because sigma absorbs its average.
+    # inference is meant to survive. Plain heteroskedasticity alone
+    # barely dents the model-based interval, because sigma absorbs its
+    # average.
     x <- rep(rnorm(G, 0, 2), each = m) + rnorm(n)
     sd_g <- rep(runif(G, 0.2, 2.5), each = m)
     slope_g <- rep(rnorm(G, 0, 1), each = m)

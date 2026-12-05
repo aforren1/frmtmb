@@ -129,11 +129,11 @@ draws_seed_now <- function() {
 #' it is `NA` at `0` too (`NA` for its own reason, a missing covariate),
 #' or when `skip`, from `integrated_design_zero()`, says that every
 #' design entry multiplying an integrated value at its row is exactly 0:
-#' `(0 + x | g)` at `x = 0`, where `NA * 0` is `NA` (backlog 1530).
+#' `(0 + x | g)` at `x = 0`, where `NA * 0` is `NA`.
 #' Nothing else is taken from the values. A second scalar fill passed
 #' cells whose effects cancel, `(1 + x | g)` at `x = -1`, or that a
-#' `step()` hides, and returned their value with every effect 0
-#' (review 2026-11-11 of lane sampfront, finding 1). Two missing values
+#' `step()` hides, and returned their value with every effect 0. Two
+#' missing values
 #' count as the same, whether `NA` or `NaN`.
 #'
 #' `skip` is per row of the call's data, or `NULL` for none; a cell takes
@@ -181,7 +181,7 @@ draws_cell_skip <- function(v, skip) {
 #' coefficients. laplace = TRUE samples an approximate posterior whose
 #' use is checking the approximation, so the refusal points at sampling
 #' without it rather than filling the values in (the user's decision,
-#' 2026-09-29; dev/sampfix-findings.md).
+#' 2026-09-29).
 #'
 #' @noRd
 draws_laplace_probe <- function(x, what, at, at_na = NULL, skip = NULL) {
@@ -254,8 +254,8 @@ is_na_re_form <- function(re_form) {
 #' draw only: in `c0 + exp(a)^k` with `k = 0` on draw 1, `NA^0` is 1 and
 #' draws 2 to 6 were NaN. So on laplace draws a draw with `NA` cells is
 #' evaluated again at fill 0 and compared with itself, and refused when
-#' `draws_fill_cells()` says it read an integrated value. Until backlog
-#' 1456 the reference was the first draw's pattern of `NA` cells, so a
+#' `draws_fill_cells()` says it read an integrated value. Before, the
+#' reference was the first draw's pattern of `NA` cells, so a
 #' first draw that is NaN for its own reason in every cell let every
 #' later read through: 480 of 480 cells NaN where the full draws have
 #' 80. A cell `NA` at both fills stays `NA`; a cell the design skips
@@ -264,7 +264,7 @@ is_na_re_form <- function(re_form) {
 #'
 #' `is.na()`, not `!is.finite()`: a read of the `NA` fill came out `NA`
 #' or NaN on every watched path and never `Inf` (38 path and model
-#' combinations, dev/sampfix-12-fillpaths.R), while a later draw that
+#' combinations), while a later draw that
 #' overflows to `Inf` on its own was refused as a read. The names are
 #' dropped because `unlist()` building one per cell was nearly all of
 #' the watch's cost, about as much as the prediction itself.
@@ -338,8 +338,7 @@ draws_base_fit <- function(x) {
 #' output: every predictive method then runs once at that one vector.
 #' It was accepted and ignored before, so `posterior_epred(ds,
 #' point_estimate = "median", ndraws_point_estimate = 2)` returned all
-#' 25 draws where brms returns 2 (defect S1 of
-#' dev/brmsport-findings.md).
+#' 25 draws where brms returns 2.
 #'
 #' @noRd
 draws_at_point_estimate <- function(x, point_estimate,
@@ -1126,12 +1125,12 @@ posterior_epred.frmtmb_draws <- function(object, newdata = NULL,
                                          ndraws_point_estimate = 1, ...) {
   object <- draws_me_stores(object)
   resp <- draws_resp_read(object, resp)
-  # unknown names are refused rather than swallowed (item 2.5e); the
+  # unknown names are refused rather than swallowed; the
   # new-level spellings pass to draws_refuse_new_levels(), which answers
   # them. Forwarding allow_new_levels to the per-draw predictor, as this
   # method did briefly, put an unseen level at a group effect of exactly
   # 0: bit-identical to re_formula = NA, the group sd (1.02 there)
-  # missing from every draw. See dev/shapes-findings.md.
+  # missing from every draw.
   frm_check_dots(..., .allow = draws_new_level_args)
   re_form <- re_form_arg(re_formula, re.form, "posterior_epred()")
   object <- draws_refuse_new_levels(object, newdata, list(...),
@@ -1344,8 +1343,7 @@ posterior_linpred.frmtmb_draws <- function(object, transform = FALSE,
     }
     if (is.matrix(p)) {
       # draws x observations x layers, every margin unnamed, as brms 2.23.0
-      # returns it (dev/catmulti-out/brms-fits.txt,
-      # dev/predread-cs-layout-brms.R)
+      # returns it
       if (is.null(out)) {
         out <- array(NA_real_, c(length(rows), nrow(p), ncol(p)))
       }
@@ -1521,7 +1519,7 @@ posterior_predict.frmtmb_draws <- function(object, newdata = NULL,
 
 #' `resp` as a method of a univariate model reads it: not at all. brms's
 #' prepare_predictions() ignores it there, whatever it holds (run on brms
-#' 2.23.0, dev/predread-resp-brms-probe.R: an empty vector, a name given
+#' 2.23.0: an empty vector, a name given
 #' twice, an unknown name, `NA`, a number).
 #'
 #' @noRd
@@ -1580,7 +1578,7 @@ draws_resp_stack <- function(fit, want, layers, what, thresholds = FALSE) {
   nm <- brms_stan_name(resps)[match(want, resps)]
   if (thresholds) {
     # a cs() response on the linear scale: one layer per threshold, which
-    # brms names <resp>1, <resp>2, ... (dev/predread-resp-brms-probe.R)
+    # brms names <resp>1, <resp>2, ...
     k <- vapply(layers, function(l) {
       if (length(dim(l)) == 3L) dim(l)[3L] else 1L
     }, 1L)
@@ -1933,7 +1931,7 @@ pp_check.frmtmb_draws <- function(object, type, ndraws = NULL,
   fit <- draws_base_fit(object)
   # `resp` is IGNORED on a model with one response, as brms ignores it
   # (validate_resp() returns NULL there) and as the fit method does
-  # since punch round 1; on several responses it selects one, and the
+  # now; on several responses it selects one, and the
   # refusals are brms 2.23.0's words, core's pp_check_resp() for both
   rspec <- pp_check_resp(fit, resp)
   resp <- rspec$resp_name
@@ -1997,7 +1995,7 @@ pp_check.frmtmb_draws <- function(object, type, ndraws = NULL,
   if (identical(type, "error_binned")) {
     # the same refusal the fit method gives, in the same words: brms
     # refuses this type for every polytomous family, and two methods
-    # should not describe one case two ways (punch round 1, minor 3)
+    # should not describe one case two ways
     fam <- rspec$family
     if (isTRUE(fam[["type"]] %in% c("ordinal", "categorical")) ||
           isTRUE(fam[["family"]] %in% draws_count_cats)) {
@@ -2355,8 +2353,8 @@ as.mcmc.frmtmb_draws <- function(x, pars = NA, fixed = FALSE,
 NULL
 
 # posterior's nchains(), ndraws() and niterations() generics take x
-# alone and nvariables() takes (x, ...); dev/generics-audit2.R in
-# core measured it. The signatures have to agree, because core now
+# alone and nvariables() takes (x, ...); core measured
+# it. The signatures have to agree, because core now
 # hands these generics back to posterior.
 #' @rdname draws-dimensions
 #' @exportS3Method posterior::ndraws
@@ -2645,7 +2643,7 @@ predictive_error.frmtmb_draws <- function(object, newdata = NULL,
 draws_error_y <- function(fit, resp, newdata) {
   # brms refuses a predictive error, and so residuals(), for every
   # polytomous family whatever the method (its is_polytomous(); brms
-  # 2.23.0, dev/correct-log/brms-resid.txt). The same families as
+  # 2.23.0). The same families as
   # frmtmb's residuals() refuses: a category, or counts or proportions
   # over categories (brms's simplex families are polytomous too)
   fam <- fit$spec$responses[[resp]]$family
@@ -2731,8 +2729,8 @@ draws_response_values <- function(fit, resp, newdata, what) {
 #'
 #' `coef()`, `fixef()`, `ranef()` and `VarCorr()` are posterior
 #' quantities, not structural ones, and they are brms's methods on these
-#' draws, compared `identical()` against brms's own installed methods in
-#' `dev/brmsnames-findings.md`. `fixef()` is a coefficients x statistics
+#' draws, compared `identical()` against brms's own installed methods.
+#' `fixef()` is a coefficients x statistics
 #' matrix; `ranef()` and `coef()` are a list keyed by grouping factor of
 #' `levels x statistics x coefficients` arrays, and `coef()` broadcasts
 #' every population-level coefficient over the levels, as brms's does;
@@ -2959,9 +2957,7 @@ coef.frmtmb_draws <- function(object, summary = TRUE, robust = FALSE,
 #'   the saved warmup too, as brms's `...` to `as_draws_array()` does,
 #'   and an argument they do not have, such as `variable = "x"`, is
 #'   accepted and IGNORED rather than refused, and the whole set of
-#'   variables comes back. brms errors on that call. A refusal is
-#'   coming from `frm_check_dots()` (plan item 2.5e); until it lands,
-#'   this is the accurate statement of what happens.
+#'   variables comes back. brms errors on that call.
 #' @return A ggplot object, or the diagnostic data frame / vector
 #'   bayesplot returns.
 #' @examples
@@ -3131,8 +3127,7 @@ neff_ratio.frmtmb_draws <- function(object, pars = NULL, regex = FALSE,
 #' variable" and a string is a regular expression. These two instead
 #' pass `variable = pars` to `as_draws_array()`, so `NULL` means every
 #' variable and a string is an EXACT name unless `regex = TRUE`. The
-#' difference is brms's, not this package's, and it is measured in
-#' `dev/brmsmatch-findings.md`.
+#' difference is brms's, not this package's, and it was measured.
 #'
 #' brms passes `...` on to `as_draws_array()`, so `inc_warmup = TRUE`
 #' computes the diagnostic over the warmup too, as it does there.
@@ -3340,9 +3335,9 @@ draws_pp_refuses_newdata <- function(fit, resp,
 #' The variables are the frame's variables and those stored beside it
 #' (`frame$raw_vars`: a transform's variable, `x` of `poly(x, 2)`, and
 #' the upper bound `y2` of `cens(cc, y2)`), so a frame column alone does
-#' not vouch for a variable the frame does not hold: in the first review
-#' a moved `y2` was taken for the fitted rows, whose density it changes
-#' (review 2026-11-10, item 1). Every frame column `newdata` holds is
+#' not vouch for a variable the frame does not hold: a moved `y2` was
+#' once taken for the fitted rows, whose density it changes. Every frame
+#' column `newdata` holds is
 #' compared as well. A variable with no stored value cannot be checked,
 #' and refuses. A frame rebuilt from the variables is not compared:
 #' `poly()` rebuilt from its stored coefficients differs from the fitted
@@ -3460,8 +3455,8 @@ draws_row_key <- function(v) {
 #' The fitted rows a SUBSET of them given as `newdata` holds, for
 #' `log_lik()` and the criteria on its matrix: brms answers such newdata
 #' with those rows' pointwise values (brms 2.23.0: 0 difference from the
-#' fitted columns on a model without autocorrelation,
-#' dev/sampfront-brms-probe.R), and here they are those columns.
+#' fitted columns on a model without autocorrelation),
+#' and here they are those columns.
 #'
 #' The rows are placed by their row names, which `fit$data[1:10, ]` and
 #' a subset of the data keep and which the model frame keeps from the
@@ -3895,7 +3890,7 @@ restructure.frmtmb_draws <- function(x, ...) {
            call. = FALSE)
 }
 
-# brms's deprecated draws accessors (item 2.6f).
+# brms's deprecated draws accessors.
 #
 # These three were refused as "the deprecated brms spelling". brms keeps
 # all three LIVE, with a deprecation warning, and the user's rule of
@@ -4033,8 +4028,8 @@ via_brms_generic <- function(name) {
 #' an ordinal fit's `b_Intercept[k]`), then every other population
 #' coefficient in the order of its predictor, a nonlinear parameter's
 #' intercept staying with its own coefficients (`b_a_Intercept`,
-#' `b_a_z`, `b_b_Intercept`), as measured on brms 2.23.0
-#' (`dev/ceplot-p1-psorder-brms.R`). frmtmb's `variables()` lists each
+#' `b_a_z`, `b_b_Intercept`), as measured on brms 2.23.0.
+#' frmtmb's `variables()` lists each
 #' predictor's coefficients together, so the `b_` columns are put in
 #' brms's order before the patterns are matched. `variables()` itself
 #' keeps its own order, so that `posterior_samples(x)` with no `pars`
@@ -4131,7 +4126,7 @@ parnames.frmtmb_draws <- function(x, ...) {
 # posterior_epred(), posterior_predict() and predictive_error(). Without
 # them `fitted(ds)` reached stats::fitted.default(), which reads
 # `object$fitted.values` and returns NULL: a wrong answer with nothing
-# said (defect S4 of dev/brmsport-findings.md).
+# said.
 
 #' Summaries of the posterior predictive quantities
 #'
@@ -4217,7 +4212,7 @@ fitted.frmtmb_draws <- function(object, newdata = NULL,
   if (summary && identical(scale, "linear") && length(dim(s)) == 3L &&
       length(object$fit$spec$responses) > 1L) {
     # and a multivariate summary's thresholds eta1, eta2, ..., where its
-    # draws say <resp>1, <resp>2, ... (dev/predread-sample-cells.R)
+    # draws say <resp>1, <resp>2, ...
     dn <- dimnames(s)[[3L]]
     lay <- !dn %in% brms_stan_name(names(object$fit$spec$responses))
     dn[lay] <- sub("^.*?([0-9]+)$", "eta\\1", dn[lay], perl = TRUE)

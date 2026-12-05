@@ -130,7 +130,7 @@ test_that("the taped log CDF pair has the derivatives -f / F and f / S", {
   # PIN: the continuation past 690 widths once reached the derivative
   # inside it, where F is small: d lF / d mu was off by about eps / F,
   # and exactly 0 or doubled below F = 1e-16 (seen failing on the first
-  # build of this family, dev/reviews/2026-11-17-squant.md, item 1)
+  # build of this family)
   t <- c(-700, -690, -689, -500, -300, -200, -150, -100, -40, -10, -1, 0,
          1, 10, 40, 100, 150, 200, 300, 500, 689, 690, 700)
   worst <- 0
@@ -173,9 +173,9 @@ test_that("the quantile function inverts the CDF", {
       expect_equal(exp(lf), pr, tolerance = 1e-8, label = paste(lam, p))
     }
   }
-  # PIN: qbeta() alone gave 177.44568, 24.556743 and 0.70978271 for these
-  # (dev/reviews/2026-11-17-squant.md, item 5); the roots are the
-  # review's uniroot() on the log CDF, and p 0.99 is the mirror image
+  # PIN: qbeta() alone gave 177.44568, 24.556743 and 0.70978271 for these;
+  # the roots are
+  # uniroot() on the log CDF, and p 0.99 is the mirror image
   roots <- c(229.34003, 68.313613, 68.309686)
   got <- c(elf_ns$elf_quantile(0.9, 0, 1, 0.01, 0.25),
            elf_ns$elf_quantile(0.5, 0, 1, 0.01, 0.05),
@@ -305,7 +305,7 @@ test_that("fitted() is the distribution's mean and osa residuals its CDF", {
 
 test_that("with (1 | g) in mu the Laplace approximation has a maximum", {
   skip_on_cran()
-  # backlog item 5449's design: 80 rows in groups of 4, where
+  # 80 rows in groups of 4, where
   # asym_laplace()'s Laplace objective rises without end in log sd
   set.seed(20261114)
   n <- 80
@@ -334,9 +334,9 @@ test_that("with (1 | g) in mu the Laplace approximation has a maximum", {
 
 test_that("a stop on a tooth of the Laplace sawtooth is warned", {
   skip_on_cran()
-  # backlog item 5381 (dev/aldglobal-elfcount.R, design g4, quantile 0.9,
-  # seed 20261123): at smoothing 0.25 the fit stopped at code 0 with no
-  # warning, 1.76 below a point of its own Laplace profile in log sd
+  # design g4, quantile 0.9, seed 20261123: at
+  # smoothing 0.25 the fit stopped at code 0 with no warning, 1.76 below
+  # a point of its own Laplace profile in log sd
   set.seed(20261123)
   n <- 80
   d <- data.frame(x = stats::rnorm(n), g = factor(rep(seq_len(n / 4),
@@ -392,7 +392,7 @@ test_that("a stop on a tooth of the Laplace sawtooth is warned", {
 
 test_that("a nonlinear fit that a refit replaced is scanned too", {
   skip_on_cran()
-  # the short review's item S5 (dev/aldglobal-nlscan.R): the tooth data
+  # the tooth data
   # with a nonlinear body; the sign probe returned a refit, which ran
   # unannounced, and the fit frm() returned was never scanned
   set.seed(20261123)
@@ -412,8 +412,7 @@ test_that("a nonlinear fit that a refit replaced is scanned too", {
 
 test_that("the sawtooth scan reads only points inside the bounds", {
   skip_on_cran()
-  # the review of the scan (dev/reviews/aldglobal-review-elfbound.R): a
-  # bound holds the group sd at smoothing 1, so the fit is the box's
+  # a bound holds the group sd at smoothing 1, so the fit is the box's
   # maximum; the scan read points beyond the bound and called it a tooth
   set.seed(20261114)
   n <- 80

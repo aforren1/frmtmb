@@ -1,5 +1,5 @@
-# The defect rows of the ported brms suite that lane wt-defects fixed
-# (dev/defects-findings.md). Each test pins brms 2.23.0's behavior on
+# The defect rows of the ported brms suite, fixed.
+# Each test pins brms 2.23.0's behavior on
 # a model built here, so it runs in the ordinary suite; the ported row
 # it answers is named in each test.
 
@@ -189,7 +189,7 @@ test_that("fitted() takes sample_new_levels = \"old_levels\"", {
   # brmsfit-methods:314. 0.66.0 refused it ("honors sample_new_levels =
   # \"gaussian\" only"). An unseen level reads one seen level, chosen at
   # random once per call as brms chooses it: at seeds 1 to 12 brms
-  # 2.23.0 and this pick the same level (dev/ceplot-log/oldlevels.txt)
+  # 2.23.0 and this pick the same level
   set.seed(3)
   ng <- 12L
   dg <- data.frame(x = stats::rnorm(120), g = factor(rep(seq_len(ng), 10)))
@@ -225,12 +225,11 @@ test_that("fitted() takes sample_new_levels = \"old_levels\"", {
 })
 
 test_that("\"old_levels\" reads ONE seen group for every term of a factor", {
-  # review B1: the choice was made per BLOCK, so bf(y ~ x + (1 | g),
+  # the choice was made per BLOCK, so bf(y ~ x + (1 | g),
   # sigma ~ (1 | g)) and (1 + x || g) took each block's effects from a
   # different seen group, a group the data does not have. brms's
   # get_new_rdraws() runs once per grouping factor; at seeds 1 to 12 it
   # reads one group for mu and sigma, and so does this now
-  # (dev/ceplot-log/p1-rev-oldlevels.txt)
   set.seed(3)
   ng <- 12L
   dg <- data.frame(x = stats::rnorm(240), g = factor(rep(seq_len(ng), 20)))
@@ -274,7 +273,7 @@ test_that("\"old_levels\" reads ONE seen group for every term of a factor", {
 })
 
 test_that("\"old_levels\" on gr(by = ) chooses within the row's by-level", {
-  # review m4: one wasted choice was made for the by-level's block the
+  # one wasted choice was made for the by-level's block the
   # row does not read, so the level agreed with brms at 3 of 12 seeds.
   # brms samples among the seen groups of the row's by-level, once
   set.seed(4)
@@ -299,10 +298,10 @@ test_that("\"old_levels\" on gr(by = ) chooses within the row's by-level", {
 })
 
 test_that("\"old_levels\" chooses once for a factor two responses share", {
-  # review P1-B1: fitted_mv() asked each response on its own and
+  # fitted_mv() asked each response on its own and
   # predict() drew per response, so bf(y ~ x + (1 | g)) + bf(y2 ~ x +
-  # (1 | g)) read two seen groups at 12 of 12 seeds where brms reads one
-  # (dev/ceplot-rev-log/p1/oldlevels4.txt). brms draws the choice once
+  # (1 | g)) read two seen groups at 12 of 12 seeds where brms reads one.
+  # brms draws the choice once
   # per call, sample(levels, 1), the first draw of the call
   set.seed(3)
   ng <- 12L
@@ -406,7 +405,7 @@ test_that("fitted(scale = \"linear\") on a cs() fit: a layer per threshold", {
   fit <- frm(bf(y ~ x1 + cs(x2)), family = sratio(), data = dd)
   fl <- fitted(fit, scale = "linear")
   expect_identical(dim(fl), c(as.integer(n), 4L, 2L))
-  # brms names the layers eta1, eta2 (dev/defects-brms-mvcs.R)
+  # brms names the layers eta1, eta2
   expect_identical(dimnames(fl)[[3]], c("eta1", "eta2"))
   # IDENTITY: sratio's P(Y = 1) is F(tau_1 - eta_1) and P(Y = 2) is
   # (1 - P(Y = 1)) F(tau_2 - eta_2), with the density's own arithmetic
@@ -545,7 +544,7 @@ test_that("\"old_levels\" picks the seen level at random, per call", {
 })
 
 test_that("a missing mi() response has no residual", {
-  # punch round 1, B1: the frame holds the placeholder 0 at a missing
+  # the frame holds the placeholder 0 at a missing
   # row, and residuals() reported 0 - mu there; brms's is NA
   set.seed(21)
   n <- 100
@@ -559,19 +558,18 @@ test_that("a missing mi() response has no residual", {
     r <- rr[, "Estimate"]
     expect_true(all(is.na(r[miss])), info = ty)
     expect_false(anyNA(r[!miss]), info = ty)
-    # all four columns, as brms's (punch round 2, R1: Est.Error kept
-    # the fitted value's standard error there)
+    # all four columns, as brms's (Est.Error used to keep the fitted
+    # value's standard error there)
     expect_true(all(is.na(rr[miss, ])), info = ty)
   }
   expect_false(anyNA(residuals(fu)[!miss, "Est.Error"]))
-  # punch round 2, R2: TMB's own "'observation.name' must be in data
-  # component" before
+  # TMB's own "'observation.name' must be in data component" before
   expect_error(residuals(fu, type = "osa"),
                "not available for a response with mi()", fixed = TRUE)
   r <- residuals(fu)[, "Estimate"]
   expect_identical(unname(r[!miss]),
                    unname(d$ymi[!miss] - fitted(fu)[!miss, "Estimate"]))
-  # the multivariate form, which residuals() refused before this lane
+  # the multivariate form, which residuals() used to refuse
   d$xmi <- ifelse(runif(n) < 0.2, NA, d$x)
   mx <- is.na(d$xmi)
   fm <- frm(bf(y ~ mi(xmi)) + bf(xmi | mi() ~ z) + set_rescor(FALSE),
@@ -594,9 +592,9 @@ test_that("a missing mi() response has no residual", {
 })
 
 test_that("fitted(scale = \"linear\") stacks a cs() response's layers", {
-  # punch round 1, B2: a multivariate fit with an ordinal cs() response
+  # a multivariate fit with an ordinal cs() response
   # died in array() on "length of 'dimnames'". brms 2.23.0 answers
-  # 150 x 4 x 3 named yg, eta1, eta2 (dev/defects-brms-mvcs.R)
+  # 150 x 4 x 3 named yg, eta1, eta2
   set.seed(5)
   n <- 150
   d <- data.frame(x = rnorm(n), z = rnorm(n))
@@ -613,7 +611,7 @@ test_that("fitted(scale = \"linear\") stacks a cs() response's layers", {
 })
 
 test_that("the prior table refuses an ordinal response it cannot count", {
-  # punch round 1, minor 3: the threshold rows are counted from the
+  # the threshold rows are counted from the
   # response, so brms refuses, "Could not extract the number of
   # thresholds"; validate_prior() answers what default_prior() answers
   set.seed(17)

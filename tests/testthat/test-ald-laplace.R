@@ -3,9 +3,9 @@
 # curvature: the Laplace approximation is max_b (l(b) - b' Sigma^-1 b /
 # 2), which never falls as the block's scale grows. Through 0.82.0 such
 # fits ended at whatever scale TMB's inner search left (all 40 of the
-# review's fits at "false convergence", the approximation at exact
-# inner modes 2.9 to 49 above the reported logLik in median,
-# dev/reviews/wcheck2-review-al.R); frm() now refuses them.
+# measured fits at "false convergence", the approximation at exact
+# inner modes 2.9 to 49 above the reported logLik in median);
+# frm() now refuses them.
 
 ald_data <- function() {
   set.seed(20261114)
@@ -75,8 +75,7 @@ test_that("the refusal stays open where the proof does not hold", {
   open(frame_of(bf(y ~ x + gp(z))))
   # a Student-t block beside a gaussian one: its curvature depends on
   # its mode, which moves with the gaussian block's sd, so the
-  # approximation can fall in that sd (by 10.4 at nu 2.5,
-  # dev/reviews/wcheck2-short-student.R)
+  # approximation can fall in that sd (by 10.4 at nu 2.5)
   d$h <- d$g
   open(frame_of(bf(y ~ x + (1 | g) + (1 | gr(h, dist = "student")))))
   # a smooth density: gaussian gives the effect its curvature
@@ -87,10 +86,10 @@ test_that("the refusal stays open where the proof does not hold", {
 })
 
 test_that("the scaled structures profiled later are refused too", {
-  # backlog item 5449: each structure's covariance is its sds times a
+  # each structure's covariance is its sds times a
   # correlation, so scaling the sds by c scales it by c^2, and its
-  # Laplace objective rose along that scale in every profile
-  # (dev/alapse-ald-profile.R). Data with two rows per group and time,
+  # Laplace objective rose along that scale in every profile.
+  # Data with two rows per group and time,
   # so no effect is observation-level
   set.seed(20261116)
   d <- data.frame(g = factor(rep(1:20, each = 8)),

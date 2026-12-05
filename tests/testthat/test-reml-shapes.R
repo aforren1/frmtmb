@@ -1,4 +1,4 @@
-# Two defects of item 2.6d/2.6f found at the 0.61.0 consolidation, both
+# Two defects found at 0.61.0, both
 # on fits whose fixed effects are integrated out (REML = TRUE, or
 # control(profile = TRUE)): there the fixed effects are not outer
 # parameters, and code that read the OUTER covariance by position, or

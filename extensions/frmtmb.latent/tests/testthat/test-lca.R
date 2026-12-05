@@ -151,11 +151,11 @@ test_that("a covariate on the formula gates class membership", {
 
 # -------------------------------------------------- poLCA agreement
 
-# Item 2.4 of dev/extension-gaps-plan.md's realistic-scale design, at
+# The realistic-scale design, at
 # one seed: n = 2000, ten binary items, four classes, two covariates on
-# membership. Byte-identical to `lca_sim()` in dev/latent-lca-sim.R,
-# which is what every replicate sweep in that item used, so a fit here
-# and a row in dev/latent-2p4-lca.tsv or -oos.tsv are the same data.
+# membership. Byte-identical to the simulator every replicate sweep in
+# that item used, so a fit here and a row of those sweeps are the same
+# data.
 sim_lca_scale <- function(seed, n = 2000L, J = 10L, K = 4L) {
   set.seed(seed)
   x1 <- stats::rnorm(n)
@@ -178,12 +178,12 @@ sim_lca_scale <- function(seed, n = 2000L, J = 10L, K = 4L) {
 
 test_that("the starting rule's shrink weight is pinned", {
   skip_on_cran()
-  # THE ONE CONSTANT IN THE STARTING RULE, WHICH MOVED TWICE IN REVIEW.
+  # THE ONE CONSTANT IN THE STARTING RULE, WHICH HAS MOVED TWICE.
   # It is one number in one place (`lca_init_extras()`), it ships at
   # 0.9, and until this block nothing in the suite noticed it moving.
   #
   # Seed 20270476 discriminates in BOTH directions, which is why it is
-  # the one used. Measured in dev/latent-2p4-oos.tsv, poLCA start seed
+  # the one used. Measured in the fresh block, poLCA start seed
   # 930076: shrink weights 0, 0.25, 0.5 and 0.99 reach -11763.41,
   # -11749.43, -11764.04 and -11763.41 there, while 0.75, 0.9 and 0.95
   # all reach poLCA(nrep = 10)'s -11507.6035576. So an edit toward
@@ -206,8 +206,8 @@ test_that("lca() reproduces poLCA at the realistic scale (K = 4, n = 2000)", {
   skip_on_cran()
   skip_if_not_installed("poLCA")
   suppressMessages(loadNamespace("poLCA"))
-  # one replicate of the 200 in dev/latent-2p4-lca.R, at that run's
-  # first seed
+  # one replicate of the 200 of the recovery sweep, at that run's first
+  # seed
   s <- sim_lca_scale(20260910L)
   n <- 2000L
   J <- s$J
@@ -252,7 +252,7 @@ test_that("lca() reproduces poLCA at the realistic scale (K = 4, n = 2000)", {
 
   # and the model recovers the truth exactly as well as poLCA does on
   # the same data, which is the only recovery claim ONE replicate can
-  # carry. The 200-replicate table is in ?lca and dev/latent-findings.md
+  # carry. The 200-replicate table is in ?lca
   dt <- apply(perms, 1L, function(p) max(abs(Pf[p, ] - base)))
   dq <- apply(perms, 1L, function(p) max(abs(Pp[p, ] - base)))
   expect_lt(abs(min(dt) - min(dq)) / se_pr, 1e-3)

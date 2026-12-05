@@ -1,7 +1,7 @@
-# The sampler half of lane wt-adefects: `log_lik()` is frmtmb's generic
+# On the sampler: `log_lik()` is frmtmb's generic
 # now, re-exported here, so that a user who has not sampled is told to
-# sample rather than told the function does not exist
-# (dev/adefects-findings.md, D7). This file was SEEN FAILING against the
+# sample rather than told the function does not exist.
+# This file was SEEN FAILING against the
 # base build, where frmtmb.sample defined its own generic and frmtmb had
 # none.
 
@@ -47,9 +47,8 @@ test_that("log_lik on a fit refuses with this package attached", {
   expect_error(log_lik(fit), "Sample first")
 })
 
-# Punch round 1, MINOR 3 of lane adefects, revised at the merge with
-# lane shapes. Both methods used to swallow `allow_new_levels` in `...`.
-# adefects FORWARDED it to the per-draw predictor, which is what brms
+# Both methods used to swallow `allow_new_levels` in `...`. A first
+# fix FORWARDED it to the per-draw predictor, which is what brms
 # does, but frmtmb's per-draw predictor puts an unseen level at a group
 # effect of exactly 0: posterior_epred() there was bit-identical to
 # re_formula = NA, the group sd (1.02 on a 12-group fixture measured at
@@ -93,7 +92,7 @@ test_that("the draws methods refuse an unseen level rather than drop its varianc
     ep <- f(ds, newdata = known, allow_new_levels = TRUE, ndraws = 3)
     expect_equal(dim(ep), c(3L, 3L))
     # without the flag it is the same refusal, which says the flag is
-    # refused too: core's own hint recommended it (lane wt-predfix)
+    # refused too: core's own hint recommended it
     expect_error(f(ds, newdata = nd, ndraws = 3), class = "frmtmb_error")
     expect_error(f(ds, newdata = nd, ndraws = 3),
                  "allow_new_levels = TRUE is refused here as well",

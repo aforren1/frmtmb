@@ -1,6 +1,6 @@
 # brms's class "sds", the standard deviation of a smooth's penalized part:
 # its spelling, its reach and its rows on default_prior(), as brms 2.23.0
-# has them (dev/refuse-brms-sds.R, dev/refuse-table-compare.R).
+# has them.
 
 sds_data <- function(seed = 43, n = 120) {
   set.seed(seed)

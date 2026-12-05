@@ -46,8 +46,7 @@ test_that("student matches MASS::fitdistr", {
 # is what data with no heavy tails asks of it. `RTMB::dt()` sends a
 # double straight to `stats::dt()` and an AD number to a tape that
 # subtracts two `lgamma()` values agreeing in every leading digit, so
-# the accurate branch is the one no fit uses. dev/remlopt-findings.md
-# carries the measurement.
+# the accurate branch is the one no fit uses.
 
 test_that("the student density keeps its digits as nu runs off", {
   set.seed(11)

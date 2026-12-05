@@ -2,9 +2,9 @@
 ## bound a non-decision time is measured against. R/ndt-seam.R says what
 ## is and is not promised; this file is that promise, asserted.
 ##
-## Item 1.0b of dev/extension-gaps-plan.md asked for the seam because
-## frmtmb.learn::rlddm() had written its own copy of the scaled logit
-## and so inherited the one-global-bound defect item 1.0a removed here.
+## The seam exists because frmtmb.learn::rlddm() had written its own
+## copy of the scaled logit and so inherited the one-global-bound defect
+## removed here.
 ## What the seam has to be worth is that the copy goes away and the
 ## behavior does not.
 

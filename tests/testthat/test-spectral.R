@@ -260,7 +260,7 @@ test_that("frm_series_draw refuses what has no single spectrum", {
 test_that("leakage-dominated ordinates are refused too", {
   # An untapered periodogram of a spectrum steeper than f^-2 is leakage,
   # not signal: the ordinates stop being independent exponentials and
-  # the same dispersion check sees it. Measured in dev/freq-findings.md:
+  # the same dispersion check sees it. Measured:
   # refused 97% of the time at exponent 3, 0% at exponent 1.
   set.seed(21)
   fs <- 256
@@ -342,7 +342,7 @@ test_that("the smoothness check reaches short responses", {
   # the length this family is aimed at: a one-second epoch at 256 Hz is
   # 127 ordinates. The threshold now shrinks with the row count instead.
   set.seed(31)
-  # the review's own reproduction line, which used to be accepted
+  # a reproduction line, which used to be accepted
   sm <- frm_periodogram(stats::rnorm(1024), segments = 4)
   expect_identical(nrow(sm), 127L)
   expect_error(frm(bf(pgram ~ freq), family = whittle(), data = sm),

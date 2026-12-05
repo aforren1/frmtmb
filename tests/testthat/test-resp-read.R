@@ -1,7 +1,6 @@
-# How the fit methods read `resp`, each against brms 2.23.0 as run in
-# dev/predread-resp-brms-probe.R. On a
+# How the fit methods read `resp`, each against brms 2.23.0. On a
 # univariate model brms ignores the argument whatever it holds. Seen to fail
-# on 0.78.0 (rellib-r16): fitted(resp = character(0)) stopped with "attempt to
+# on 0.78.0: fitted(resp = character(0)) stopped with "attempt to
 # select less than one element", resp = c("y", "y") with "Unknown response:
 # 'yy'", and conditional_effects() of a multivariate fit returned the first
 # response alone, or an internal "'length = 2' in coercion" for several.
@@ -90,7 +89,7 @@ test_that("pp_mixture() takes one response of a multivariate mixture", {
   fm <- frm(mvbf(bf(y ~ x), bf(y2 ~ x), rescor = FALSE), data = d,
             family = mixture(gaussian(), gaussian()),
             control = frmtmb_control(check_se = "ignore"))
-  # brms's words for each (dev/predread-resp-brms-probe.R)
+  # brms's words for each
   for (r in list(NULL, character(0), c("y", "y"), c("y", "y2"))) {
     expect_error(pp_mixture(fm, resp = r), "must be a single variable name")
   }
@@ -136,7 +135,6 @@ test_that("panels are in brms's order: effects outside, responses inside", {
   fit <- frm(mvbf(bf(y2 ~ x), bf(y3 ~ x + f), rescor = FALSE), data = d,
              family = gaussian())
   # brms 2.23.0 gives y2.y2_f though y2 does not read f, a flat panel
-  # (dev/review-predread-misc.R, block D)
   ce <- conditional_effects(fit, resolution = 3L)
   expect_named(ce, c("y2.y2_x", "y3.y3_x", "y2.y2_f", "y3.y3_f"))
   flat <- ce[["y2.y2_f"]]$estimate__

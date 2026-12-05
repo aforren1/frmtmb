@@ -300,7 +300,7 @@ thres_start <- function(y, k, type, ordered, link) {
 #' highest category observed in the group less one. An ordered-factor
 #' response counts the same way, because the levels no row takes are
 #' dropped with the model frame, in brms as here (measured on brms
-#' 2.23.0, dev/thres-findings.md).
+#' 2.23.0).
 #'
 #' @noRd
 thres_counts <- function(y, x, gi, G, labels) {

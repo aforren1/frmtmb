@@ -1,8 +1,7 @@
 # Fits whose likelihood has no maximum at finite values, and the edge of
 # a family parameter's range: the standard-error check's limit rule
 # (R/se-check.R, se_edge_limit()). And a covariance interval of zero
-# width (R/confint.R, varcorr_trans_rows()). Lane boundfam,
-# dev/boundfam-findings.md.
+# width (R/confint.R, varcorr_trans_rows()).
 
 limit_conds <- function(expr) {
   w <- character()
@@ -97,8 +96,8 @@ test_that("a negbinomial shape at its poisson limit is a boundary fit", {
   # check_se = "ignore" says nothing of the limit, "stop" stops, as for a
   # variance at zero. At the supremum nlminb's code is rounding's choice:
   # "relative convergence (4)" or "false convergence (8)", the latter on
-  # 4 of 40 ulp-perturbed fits and on the ubuntu runner for these data
-  # (dev/ci082-findings.md). The check that reads a code-8 stop as a
+  # 4 of 40 ulp-perturbed fits and on the ubuntu runner for these data.
+  # The check that reads a code-8 stop as a
   # limit is the one "ignore" turns off, so that stop keeps its
   # convergence warning (test-se-conv.R) and is the other valid ending,
   # but only at the maximum: a stop short of it, or one whose curvature
@@ -157,7 +156,7 @@ test_that("a mixture precision at the binomial limit is a boundary fit", {
 })
 
 test_that("a family parameter held at its limit keeps fitted() SEs", {
-  # backlog item 3269: zi's intercept runs to its limit and the fit is
+  # zi's intercept runs to its limit and the fit is
   # the binomial model. fitted() moves by at most 2.7e-9 per logit unit
   # along zi, and its standard errors are the binomial model's (0.81.0
   # to 2.8e-10); with zi's direction kept as lost, every row was NaN
@@ -188,7 +187,7 @@ test_that("a fitted value that barely moves along a limit keeps its SE", {
   # zi ~ x (or hu ~ x) at the probability's end: the intercept is at its
   # end and the slope undetermined there, and the rows move by about
   # 1e-9 per unit along them. The cosine test called 195 of 200 (297 of
-  # 300) fitted values NaN; 0.81.0 gave finite values, which the lane
+  # 300) fitted values NaN; 0.81.0 gave finite values, which the fix
   # keeps to 1.7e-8 relative
   set.seed(1)
   d <- data.frame(x = stats::rnorm(200), N = 10L)
@@ -244,7 +243,7 @@ test_that("a quantity reading a NaN variance is non-estimable on any route", {
 
 test_that("a family limit on a nonlinear fit still triggers the restart", {
   skip_on_cran()
-  # lane gpstop's sweep row pow_a_student_n120_s2: from the default start
+  # sweep row pow_a_student_n120_s2: from the default start
   # a student() nu runs to exp(22.7) at a log-likelihood of -4.95. 0.81.0
   # called nu flat, and that warning sent frm() to restart, which
   # reaches a maximum at 55.67. The quiet limit message must do the same
@@ -360,7 +359,7 @@ test_that("a zero standard error gives no interval", {
   # The delta method gives a zero standard error where the jacobian row
   # is flat or the quadratic form rounds to zero or below. 0.72.0 to
   # 0.81.0 reported such a correlation as an interval of zero width,
-  # [-0.122416, -0.122416] on the 0.72.0 review's seed 7. Here the
+  # [-0.122416, -0.122416] on seed 7. Here the
   # covariance of the theta block is set to zero, so every row's
   # standard error is zero
   set.seed(62)
@@ -447,7 +446,7 @@ test_that("confint_varcorr() gives a singular three-term block no interval", {
 })
 
 test_that("coefficients that run off together are a limit in any coding", {
-  # Backlog item 4800. With group a all zero, `y ~ g` runs the intercept
+  # With group a all zero, `y ~ g` runs the intercept
   # to -22.3 and gb to 23.5 together; each alone moves group b, so the
   # one-coefficient probe read no end and 0.82.0 called both "flat",
   # while `y ~ 0 + g` called ga a limit. The one count at the largest x
@@ -496,7 +495,7 @@ test_that("coefficients that run off together are a limit in any coding", {
   # the absent case the joint search reaches: two counts delta apart at
   # the top cannot both be matched as the slope grows, so the MLE is
   # finite, though the ray is level to 1e-6 two and fourteen units out;
-  # the lane's first build called it a limit (review of lane selimit2, F2)
+  # a first build of the fix called it a limit
   for (delta in c(1e-3, 1e-4, 1e-5)) {
     dp <- data.frame(x = c(seq(0, 10, length.out = 30), 15 - delta, 15),
                      y = c(rep(0L, 30), 1L, 1L))
@@ -508,7 +507,7 @@ test_that("coefficients that run off together are a limit in any coding", {
 })
 
 test_that("a stop short across a joint end keeps its convergence warnings", {
-  # Review of lane selimit2, F1. Started far along the joint end of
+  # Started far along the joint end of
   # `y ~ g` (group a all zero) with one iteration, the fit stops with a
   # gradient of 94.2 on each coefficient, all of it along (1, 1), across
   # the end (-1, 1), and group b's mean 85 percent off. Dropping the
@@ -527,7 +526,7 @@ test_that("a stop short across a joint end keeps its convergence warnings", {
 })
 
 test_that("a zero-inflation probability sent to 1 on a level separates", {
-  # Backlog items 4814 and 4800. With level a all zero, `zi ~ 0 + f` runs
+  # With level a all zero, `zi ~ 0 + f` runs
   # zi_fa to 21.9, which sends zi to 1 on a's rows: 0.82.0 called it the
   # family's limit in the quiet message ("drops that part of the model").
   # Treatment-coded, `zi ~ f` runs both coefficients off together and
@@ -576,7 +575,7 @@ test_that("a zero-inflation probability sent to 1 on a level separates", {
 })
 
 test_that("a prediction a limit moves away from the data has no SE", {
-  # Backlog item 5433. zi ran to its end and zi_x (-0.32) is
+  # zi ran to its end and zi_x (-0.32) is
   # undetermined: any slope in about (-3, 3) fits as well, which leaves
   # every fitted row where it is but sends zi to 1 at x = -10 or 10.
   # 0.82.0 read x = -10 as 0.099 with a standard error of 0.049, from
@@ -604,7 +603,7 @@ test_that("a prediction a limit moves away from the data has no SE", {
 })
 
 test_that("a row inside the data that the limit moves has no SE", {
-  # Review of lane selimit2, F3. zi ~ x + z: rows at x = 0 fix zi's
+  # zi ~ x + z: rows at x = 0 fix zi's
   # intercept and z slope, rows at z = 0 have no zeros, so zi_x runs to
   # -Inf. A new row at (1, 1) lies inside every column's range and reads
   # 0.22 at the stop, while zi_x at its limit, which fits as well, gives
@@ -636,7 +635,7 @@ test_that("a row inside the data that the limit moves has no SE", {
 })
 
 test_that("a limit's noisy gradient does not hide the limit", {
-  # Backlog item 4824. A negbinomial shape on poisson data (seed 17)
+  # A negbinomial shape on poisson data (seed 17)
   # stopped at log shape 23.2 with code 8 and a gradient of 1.35e-3 on
   # the shape, above grad_tol, while two units further out the objective
   # moves by 2.1e-9. 0.82.0 gave the false-convergence and gradient
@@ -655,11 +654,11 @@ test_that("a limit's noisy gradient does not hide the limit", {
 })
 
 test_that("a NaN prediction at a stop without curvature says so", {
-  # Backlog item 5423. asym_laplace() stops at false convergence on the
+  # asym_laplace() stops at false convergence on the
   # kinks of its likelihood with every parameter "nocurv"; its fitted
   # values were NaN under the words "move along a direction the fit does
-  # not determine", which describe a different case. Since backlog item
-  # 4982 every such parameter is refused by name ("kink"), which reads
+  # not determine", which describe a different case. Now every such
+  # parameter is refused by name ("kink"), which reads
   # as "nocurv" does
   set.seed(5)
   d <- data.frame(x = stats::rnorm(100))

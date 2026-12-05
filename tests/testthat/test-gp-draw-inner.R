@@ -1,7 +1,7 @@
 # predict()'s draw of an exact gp() field where beta is inner (REML = TRUE,
 # profile = TRUE): the field's mode at each replicate's own beta, and its
 # deviation given beta (R/predict-brms.R gp_field_draw_plan()). Data of
-# test-gp-predict-draw.R; numbers in dev/gp-findings.md, 6403.
+# test-gp-predict-draw.R.
 
 gpdi_data <- function() {
   set.seed(9200)

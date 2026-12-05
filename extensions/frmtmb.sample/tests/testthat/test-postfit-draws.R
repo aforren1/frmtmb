@@ -1,7 +1,7 @@
 # conditional_smooths() and posterior_average() on draws. The values
 # are checked draw by draw against the fit machinery at that draw, and
-# against brms at the same parameter vectors in
-# dev/postfit2-brms-compare.R of the frmtmb repository.
+# against brms at the same parameter vectors
+# outside this suite.
 
 skip_on_cran()
 withr::local_options(mc.cores = 1, .local_envir = teardown_env())
@@ -122,7 +122,7 @@ test_that("posterior_average() takes draws in proportion to the weights", {
 
 test_that("posterior_average()'s refusals quote the names, as brms's do", {
   # brms 2.23.0: "Parameters 'b_x', 'nope' cannot be found in all of the
-  # models." (dev/sampfront-brms-probe.R, backlog 1559)
+  # models."
   cs <- pf_case()
   expect_error(posterior_average(cs$d1, cs$d2, variable = c("b_z", "nope"),
                                  weights = c(1, 1)),
@@ -278,7 +278,7 @@ test_that("on draws, an unseen or unset row is a new group, per row", {
   new_g <- at(list())
   pop <- conditional_effects(ds, "x", resolution = 3)$x
   # the same draws of one new level, whatever the level is called; the
-  # round-0 build gave "99" the population band, or refused it
+  # first build gave "99" the population band, or refused it
   unseen <- at(list(g = "99"))
   expect_identical(as.character(unseen$g), rep("99", 3))
   expect_equal(unseen$lower__, new_g$lower__)
@@ -311,7 +311,7 @@ test_that("on draws, a nested term set at its parent reads the parent", {
   expect_equal(at(moved, cond)$estimate__ - at(ds, cond)$estimate__,
                rep(10, 3))
   # and the new g:h level's spread is in the band: wider than at an
-  # observed g:h (the round-0 build gave the two the same width)
+  # observed g:h (the first build gave the two the same width)
   both <- list(g = factor("5", levels = 1:8), h = factor("1", levels = 1:4))
   w_new <- at(ds, cond)
   w_obs <- at(ds, both)
@@ -347,7 +347,7 @@ test_that("on draws, a gr(g, by = f) row reads its own f level's term", {
     conditional_effects(o, "x", resolution = 3, re_formula = NULL,
                         conditions = cond, seed = 1)$x
   }
-  # the round-1 build refused both calls, and a draws display has no
+  # the second build refused both calls, and a draws display has no
   # other band
   moved <- ds
   moved$draws[, "r_g[3,Intercept]"] <- moved$draws[, "r_g[3,Intercept]"] + 10
@@ -390,7 +390,7 @@ test_that("on draws, an mm() term reads a level per member", {
   one <- list(g1 = "2")
   expect_equal(at(moved, one)$estimate__ - at(ds, one)$estimate__,
                rep(5, 3))
-  # nothing set: a new group, not the first observed one (round 1)
+  # nothing set: a new group, not the first observed one
   new <- at(ds, list())
   expect_true(all(is.na(new$g1) & is.na(new$g2)))
   expect_gt(min((new$upper__ - new$lower__) /
@@ -398,7 +398,7 @@ test_that("on draws, an mm() term reads a level per member", {
   # the two unset members are ONE new level with their weights added,
   # the Wald band's reading and brms's: over 200 draws the band is
   # 0.94 to 0.97 of the Wald band, and 0.60 to 0.66 with the members
-  # drawn as two levels (dev/postfit2-rev-p2-mmsplit.R)
+  # drawn as two levels
   d200 <- at(hand_draws(ds$fit, n = 200), list())
   wald <- conditional_effects(ds$fit, "x", resolution = 3,
                               re_formula = NULL)$x
@@ -408,7 +408,7 @@ test_that("on draws, an mm() term reads a level per member", {
 })
 
 test_that("on draws, mm() beside (1 | g1) draws both new levels", {
-  # refused before (review P2-M1): the plain term placed g1 first
+  # refused before: the plain term placed g1 first
   set.seed(61)
   d <- data.frame(x = stats::rnorm(240),
                   g1 = factor(sample(1:10, 240, TRUE)),
@@ -454,7 +454,6 @@ test_that("on draws, crossed terms at an unseen combination answer", {
   # data never has together. frmtmb.sample on 0.66.0 refused it ("cannot
   # draw a new level of the group-level term (1 | g:h)"); against brms
   # 2.23.0 at the same draws and seed the band agrees to 4.4e-16
-  # (dev/ceplot-log/crossed-brms.txt)
   set.seed(49)
   dc <- expand.grid(g = factor(1:6), h = factor(1:5), r = 1:4)
   dc <- dc[!(dc$g == "1" & dc$h == "1"), ]

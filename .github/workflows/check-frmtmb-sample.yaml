@@ -59,7 +59,7 @@ jobs:
       # pkgcheck workflow: platform sampler variance is real, and the
       # structural assertions are never gated
       FRMTMB_SAMPLER_GATES: "false"
-      # The donttest examples carry this lane's build guard, and they
+      # The donttest examples carry the tmbstan build guard, and they
       # are the only place a sampler call is not a test. This runs them
       # so that guard is exercised. Restoring --as-cran would do it
       # too, and was rejected: under check-r-package's error-on:
@@ -100,8 +100,8 @@ jobs:
       # and lca sampling tests skip instead of run; without frmtmb.ode
       # the compatibility pre-flight's end-to-end refusal skips; without
       # frmtmb.eam the block asserting that the eam and latent rows stay
-      # `conditional`, which is the extension-gaps plan's own check for
-      # item 1.2, skips; and without frmtmb.survival the cox() baseline
+      # `conditional`, which is the check that their state stays
+      # conditional, skips; and without frmtmb.survival the cox() baseline
       # draws skip. Each would hide exactly the cross-package pair this
       # job exists to exercise.
       - name: Install the sibling extensions from this checkout
@@ -130,7 +130,6 @@ jobs:
       # here is gone. The DESCRIPTION floor, tmbstan (>= 1.2.1), is what
       # keeps an old build out; test-tmbstan-build-guard.R still turns
       # this job red if a broken build ever returns.
-      # dev/tmbstan121-findings.md has the measurement.
       - uses: r-lib/actions/check-r-package@v2
         id: check
         with:

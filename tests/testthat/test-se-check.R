@@ -1,8 +1,8 @@
 # Standard errors the outer Hessian cannot give (R/se-check.R): the
 # repairs that recover them, the fit-time warning that names the rest,
-# and summary()'s reason line. Lane nanse, dev/nanse-findings.md.
+# and summary()'s reason line.
 
-# brms_monotonic's own data code, as dev/nanse-mo-sweep.R builds it
+# brms_monotonic's own data code
 se_mo_data <- function(seed) {
   set.seed(seed)
   lev <- c("below_20", "20_to_40", "40_to_100", "greater_100")
@@ -21,7 +21,7 @@ test_that("a mo() simplex on its boundary keeps a finite Hessian", {
   # outer Hessian's reciprocal condition number was 3.7e-25, solve()
   # refused it, and the SE check held the coordinate fixed to get the
   # rest. The simplex chart of mo_simplex() reaches the face at a
-  # finite coordinate with a finite curvature (lane optima), so the
+  # finite coordinate with a finite curvature, so the
   # plain inverse exists and is what the fit reports.
   d <- se_mo_data(7)
   w <- character()
@@ -106,7 +106,7 @@ test_that("a covariate spanning 1e5 in a nonlinear body keeps its SEs", {
 test_that("an unidentified ridge names its parameters and keeps sigma", {
   # a + b + log(c0) with a, b ~ 1 + x: only a + b + log(c0) and
   # a_x + b_x are identified. With c0 at 5.9e-5 optimHess() steps into
-  # c0 < 0, its Hessian row is NaN, and lane fixes' flat-direction
+  # c0 < 0, its Hessian row is NaN, and the flat-direction
   # check returns NULL there; the fit used to say nothing.
   set.seed(45)
   d <- data.frame(x = rnorm(200))
@@ -139,8 +139,8 @@ test_that("an unidentified ridge names its parameters and keeps sigma", {
 })
 
 test_that("a bound-held parameter loses its SE and the others keep theirs", {
-  # test-backlog "The covariance machinery is not bound-aware":
-  # gradcheck-01's construction, seed 101. The full Hessian is
+  # the covariance machinery was not bound-aware:
+  # a gradient-check construction, seed 101. The full Hessian is
   # indefinite at the constrained optimum and every SE was NaN.
   set.seed(101)
   dd <- data.frame(x = rnorm(300))
@@ -170,8 +170,8 @@ test_that("a healthy fit is untouched and never warns", {
   # covariance is exactly sdreport()'s inverse of the Hessian it is
   # handed, the AD one without random effects. 0.71.0 pinned
   # RTMB::sdreport(fit$obj), the inverse of optimHess()'s differences,
-  # which is 6.0e-6 from the exact SEs here (lane adhess,
-  # dev/adhess-secheck-pin.R). On a response near unit spread:
+  # which is 6.0e-6 from the exact SEs here.
+  # On a response near unit spread:
   # a response in other units has its coefficients' unit
   # (predictor_units()), and the covariance is then the inverse of the
   # Hessian taken in that unit (autoscale_sdreport()), not sdreport()'s
@@ -227,9 +227,9 @@ test_that("se = TRUE says it once, and a fit that stopped short not at all", {
   expect_identical(unname(V), unname(ref))
 })
 
-# ---- punch round 1 (dev/reviews/2026-10-06-nanse.md) ------------------
+# ---- ridges and lost directions ----
 
-# the review's spread ridge: y ~ a + b, a ~ 0 + f, b ~ 1. Only a_k + b
+# a spread ridge: y ~ a + b, a ~ 0 + f, b ~ 1. Only a_k + b
 # is identified; the null vector loads sqrt(1 / (2k)) on each a_k
 se_spread <- function(k, m = 5, seed = 1) {
   set.seed(seed)
@@ -247,11 +247,11 @@ se_capture <- function(expr) {
 }
 
 test_that("a flat direction shared by many coefficients takes all of them", {
-  # B1: at k = 60 each a_k loads 0.091 on the flat direction, under the
+  # at k = 60 each a_k loads 0.091 on the flat direction, under the
   # old loading threshold of 0.1, and kept an SE of 0.197 with z = 7.1
   r <- se_capture(frm(bf(y ~ a + b, a ~ 0 + f, b ~ 1, nl = TRUE),
                       data = se_spread(60)))
-  # on the merged tree lane fixes' flat-direction warning speaks first and
+  # the flat-direction warning speaks first and
   # explains the lost SEs; it must name all 60 a_f* coefficients
   hit <- grep("are not identified: at the optimum", r$warnings,
               fixed = TRUE, value = TRUE)
@@ -274,7 +274,7 @@ test_that("a flat direction shared by many coefficients takes all of them", {
 })
 
 test_that("a small loading on a downward direction keeps its SE", {
-  # B1's other half and m1: frmtmb.sample's gr(g, by = f) fixture. A
+  # frmtmb.sample's gr(g, by = f) fixture. A
   # slope SD at exp(-6.6) and its correlation load 0.70 each on an
   # eigenvalue of -1.18, x loads 0.10, and a step along it gains 1e-4 in
   # log-likelihood. x keeps an SE (lme4 0.1009 on the same model);
@@ -288,7 +288,7 @@ test_that("a small loading on a downward direction keeps its SE", {
   # the stop described above is the one from 0.70.0's start, given here;
   # from the least-squares start the fit runs on to the boundary
   # (objective 1.4e-4 lower, the correlation at its end, "singular
-  # convergence (7)"; dev/optstart-grby.R)
+  # convergence (7)")
   r <- se_capture(frm(bf(y ~ x + (1 + x | gr(g, by = f))),
                       family = gaussian(), data = dd,
                       start = list(beta = c(mean(dd$y), 0),
@@ -298,7 +298,7 @@ test_that("a small loading on a downward direction keeps its SE", {
   expect_match(hit, "theta_2, theta_3: the likelihood is flat", fixed = TRUE)
   expect_false(grepl("not a maximum", hit, fixed = TRUE))
   # not a boundary fit: moving the slope sd down by 2 costs 1.4e-5 and
-  # the correlation still rises toward its end (dev/setier-grby.R)
+  # the correlation still rises toward its end
   expect_false(any(sdr_of(r$value)$se_lost == "boundary"))
   se_x <- fixef(r$value)["x", "Est.Error"]
   # the plain sdreport() inverse, which keeps x finite on this fit
@@ -307,7 +307,7 @@ test_that("a small loading on a downward direction keeps its SE", {
 })
 
 test_that("a prediction along a lost direction gets NaN and one warning", {
-  # B2: round 0 of the lane gave fitted(dpar = "a") an Est.Error of
+  # a first build gave fitted(dpar = "a") an Est.Error of
   # 0.1818 from the pseudo-inverse, silently
   fit <- suppressWarnings(frm(bf(y ~ a + b, a ~ 0 + f, b ~ 1, nl = TRUE),
                               data = se_spread(10)))
@@ -337,7 +337,7 @@ test_that("a prediction along a lost direction gets NaN and one warning", {
 })
 
 test_that("hypothesis() and emmeans() treat a lost direction the same way", {
-  # B2: hypothesis() read the masked covariance, so a_f1 + b, which the
+  # hypothesis() read the masked covariance, so a_f1 + b, which the
   # data determine, got NaN; emmeans() gave NaN without the warning
   dd <- se_spread(10)
   fit <- suppressWarnings(frm(bf(y ~ a + b, a ~ 0 + f, b ~ 1, nl = TRUE),
@@ -365,7 +365,7 @@ test_that("hypothesis() and emmeans() treat a lost direction the same way", {
 })
 
 test_that("an earlier warning explains only the parameters it names", {
-  # m3: a one-level (1 | g1) warns about its own variance; x, held by a
+  # a one-level (1 | g1) warns about its own variance; x, held by a
   # bound, still gets the SE warning
   set.seed(101)
   d3 <- data.frame(x = rnorm(300), g1 = factor("only"))
@@ -396,8 +396,8 @@ test_that("an earlier warning explains only the parameters it names", {
 })
 
 test_that("REML keeps the coefficients' standard errors, held", {
-  # m5 said that under REML the coefficients come from the joint
-  # precision, which the repair did not reach. The joint covariance now
+  # Under REML the coefficients come from the joint precision, which
+  # the repair did not reach. The joint covariance now
   # carries it (joint_cov_whole()), so the warning says what ML's says,
   # and the coefficients are read with the lost parameters held
   set.seed(5)
@@ -420,13 +420,13 @@ test_that("REML keeps the coefficients' standard errors, held", {
 })
 
 test_that("separated data are named as separation", {
-  # m7: test-predfix's design, seed 514. The estimates run off toward
+  # test-predfix's design, seed 514. The estimates run off toward
   # infinity, so where nlminb stops is a matter of rounding: at the
   # default budget of 1000 it stopped at code 0 on Windows and hit the
   # limit (code 9) on Ubuntu, whose convergence warning then explains
   # the fit and the SE check stays silent. At 4000 it stops at code 0
   # on both, after 1939 objective and gradient calls here and 2090 with
-  # OpenBLAS 0.3.26 (dev/cifix-findings.md).
+  # OpenBLAS 0.3.26.
   set.seed(514)
   d <- data.frame(x = stats::rnorm(240) * 1e-4, z = stats::rnorm(240))
   d$yb <- as.integer(d$z > 0)
@@ -444,7 +444,7 @@ test_that("separated data are named as separation", {
 })
 
 test_that("the fit-time Hessian is sdreport()'s", {
-  # m2: at its default steps fd_hessian() is optimHess() step for step,
+  # at its default steps fd_hessian() is optimHess() step for step,
   # names included; the fit hands sdreport() the matrix taken with the
   # steps of outer_fd_steps() instead (below)
   fit <- frm(Reaction ~ Days + (Days | Subject), data = lme4::sleepstudy)
@@ -468,7 +468,7 @@ test_that("the fit-time Hessian is sdreport()'s", {
 })
 
 test_that("whether the check waits is decided by counted work", {
-  # RB1: a wall-clock budget deferred the same call 1 time in 20 idle
+  # a wall-clock budget deferred the same call 1 time in 20 idle
   # and 3 in 20 under load. The decision reads the parameter count and
   # the optimizer's counted evaluations, nothing else.
   ns <- asNamespace("frmtmb")
@@ -489,7 +489,7 @@ test_that("whether the check waits is decided by counted work", {
 })
 
 test_that("a waiting check reaches the caller, even through fixef()", {
-  # RB1: fixef() reads vcov() under suppressWarnings(); the report was
+  # fixef() reads vcov() under suppressWarnings(); the report was
   # raised there, muffled, and marked as given
   set.seed(5)
   d2 <- data.frame(id = factor(1:80), x = rnorm(80))
@@ -520,7 +520,7 @@ test_that("a waiting check reaches the caller, even through fixef()", {
 })
 
 test_that("a lost group sd does not take the other variance components", {
-  # RB2: VarCorr() multiplied the shown covariance, whose lost rows are
+  # VarCorr() multiplied the shown covariance, whose lost rows are
   # NaN, so g1's sd and the residual sd lost their errors too
   set.seed(1)
   n <- 60
@@ -539,7 +539,7 @@ test_that("a lost group sd does not take the other variance components", {
   expect_true(is.finite(vc$residual__$sd[1, "Est.Error"]))
   expect_true(all(is.nan(vc$g2$sd[, "Est.Error"])))
   # g2 sits at the edge of its parameter space, which the fit's boundary
-  # message said; VarCorr() does not say it again (lane setier)
+  # message said; VarCorr() does not say it again
   expect_true(all(sdr_of(fit)$se_lost == "boundary"))
   expect_length(r$warnings, 0L)
   # a lost sd that is not at a boundary still gets VarCorr()'s warning:
@@ -561,12 +561,12 @@ test_that("a lost group sd does not take the other variance components", {
 })
 
 test_that("a lost simplex coordinate does not take the other predictions", {
-  # m1 follow-up: on mo() seed 12 a concave direction of zeta2_2 loaded
+  # on mo() seed 12 a concave direction of zeta2_2 loaded
   # 0.022 on zeta1_2, which kept its SE; the whole vector in the null
   # basis took every conditional_effects() band, and the plot stopped
   # on "need finite 'ylim' values". That fit stood on a softmax plateau
-  # short of the maximum, which the simplex chart of lane optima no
-  # longer gives (dev/optima-findings.md), so the fixture is now two
+  # short of the maximum, which the simplex chart no
+  # longer gives, so the fixture is now two
   # exactly flat coordinates, one per term (helper-mo-flat.R).
   fm <- suppressWarnings(frm(ls ~ mo(inc) * age, data = mo_flat_data()))
   expect_identical(unname(sdr_of(fm)$se_lost), c("flat", "flat"))
@@ -581,7 +581,7 @@ test_that("a lost simplex coordinate does not take the other predictions", {
 })
 
 test_that("an identified remainder keeps its SEs after a flat row goes", {
-  # RB4: (1 + x | g2) with no g2 variation empties theta_3's row; the
+  # (1 + x | g2) with no g2 variation empties theta_3's row; the
   # rest is positive definite, but its smallest eigenvalue (0.022 on
   # seed 11, the intercept against the 39 contrasts) sat below a noise
   # threshold summed over the whole 44 x 44 block, and the intercept and
@@ -617,7 +617,7 @@ test_that("a fit with random effects and a lost sd gets a covariance", {
   # on it. 0.68.0 inverted that precision as it was: grid rows got
   # coefficient variances as low as -0.0026 here, and
   # frm_linpred(se.fit = TRUE) reported the kriging variance alone
-  # (dev/cifix-findings.md, scan seed 21, n = 100). The repaired
+  # (scan seed 21, n = 100). The repaired
   # covariance propagates only the outer parameters that keep a
   # standard error, so no row can fall below its variance with every
   # outer parameter held at its estimate: that is the law of total
@@ -649,8 +649,8 @@ test_that("a fit with random effects and a lost sd gets a covariance", {
   expect_equal(se^2, q + lb$extra_var, tolerance = 1e-10)
   # Whether this fit loses the sds at all is rounding: it does with the
   # reference BLAS and OpenBLAS 0.3.26 as BLAS, and keeps them with
-  # OpenBLAS as LAPACK too, as on the Ubuntu runners
-  # (dev/ciharden-findings.md). What a lost sd does to frm_joint_cov()
+  # OpenBLAS as LAPACK too, as on the Ubuntu runners.
+  # What a lost sd does to frm_joint_cov()
   # is asserted on a fit that loses its sds by construction, in
   # test-se-lost-re-predict.R.
 })

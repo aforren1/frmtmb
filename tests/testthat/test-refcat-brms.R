@@ -5,9 +5,8 @@
 # frmtmb's maximum. A refcat brms object is passed as brms spells it.
 #
 # A categorical category with its own formula is not here: brms 2.23.0
-# stops on it in stancode() (brms-B in dev/famsimplex-findings.md),
-# under refcat = "c" for the second predicted category too
-# (dev/catmulti-findings.md).
+# stops on it in stancode(),
+# under refcat = "c" for the second predicted category too.
 #
 # Stan compiles here, so the file is opt-in:
 #   Sys.setenv(FRMTMB_BRMS_FIT_TESTS = "true", NOT_CRAN = "true")
@@ -102,8 +101,8 @@ test_that("logistic_normal() inside mvbf() is brms's model block", {
                   bf(w ~ x, family = gaussian())), data = dd,
              control = rcb_tight)
   # brms 2.23.0 cannot compile this model: its generated quantities read
-  # Llncor and nlncor where it declared Llncor_Y and nlncor_Y
-  # (dev/catmulti-out/brms-fits.txt). The repair touches the generated
+  # Llncor and nlncor where it declared Llncor_Y and nlncor_Y.
+  # The repair touches the generated
   # quantities alone, which log_prob() does not evaluate.
   fix <- function(code) {
     out <- gsub("multiply_lower_tri_self_transpose(Llncor);",

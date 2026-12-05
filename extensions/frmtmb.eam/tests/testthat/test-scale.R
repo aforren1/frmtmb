@@ -1,4 +1,4 @@
-## Phase 0 of dev/extension-gaps-plan.md: the eam row.
+## The realistic-scale measurement tier: the eam row.
 ##
 ## 30 subjects x 400 trials, two conditions, random effects on the drift
 ## rate, the boundary separation and the non-decision time, and a second
@@ -6,15 +6,14 @@
 ##
 ## What the row decides: whether a hierarchical DDM is minutes or hours,
 ## and whether the bounded non-decision-time link tolerates a random
-## effect at all. The second question is the one item 2.1 of the plan
+## effect at all. The second question is the one a recovery study
 ## expects trouble on, because ndt's link is bounded by the GLOBAL
 ## fastest response, so a subject deviation on it is a deviation on a
 ## fraction of one subject's floor. The tier RECORDS that recovery and
-## does not assert it: Phase 0 measures cost, Phase 2 validates
-## recovery, and a tier that fails on the question it was built to ask
+## does not assert it: this tier measures cost, a recovery study
+## validates recovery, and a tier that fails on the question it was built to ask
 ## would report nothing.
 ##
-## See dev/scale-findings.md for the numbers this produced.
 
 # The truth, in one place, because both designs draw from it.
 eam_truth <- list(mu0 = 0.4, mu_cond = 0.9, bs = 1.4, ndt = 0.25,
@@ -54,7 +53,7 @@ eam_scale_data <- function(seed = 20260908L, sv = 0,
   d
 }
 
-# ITEM 1.0a. `ndt_group(s)` is what makes the non-decision time's bound
+# `ndt_group(s)` is what makes the non-decision time's bound
 # each SUBJECT's own fastest response rather than the whole data set's.
 # The bound-lifted arm cannot carry it, because max_ndt and ndt_group()
 # set the same bound to different things and the pair is refused, so
@@ -81,7 +80,7 @@ eam_ci <- function(ci, key) {
   as.numeric(ci[j[1L], 1:2])
 }
 
-# One design, measured. Everything the plan's Phase 0 asks for: the
+# One design, measured. Everything the cost measurement asks for: the
 # tape build, one gradient, the whole frm() call including sdreport(),
 # the peak R heap and the estimates against the truth.
 eam_scale_run <- function(row, fam, sv, group = TRUE) {
@@ -144,7 +143,7 @@ eam_scale_run <- function(row, fam, sv, group = TRUE) {
   # the spread this run measured and the standard error it reported, and
   # never from a constant. The ungrouped row used to fail it by a factor
   # of its own bound: `ndt` was recorded as 0.1315 s where `ndt_time()`
-  # on the same fit said 0.2921 (dev/eamhier-findings.md).
+  # on the same fit said 0.2921.
   testthat::expect_lt(abs(ndt_hat - mean(ndt_sub)),
                       3 * (stats::sd(ndt_sub) + ndt_se))
 
@@ -170,7 +169,7 @@ eam_scale_run <- function(row, fam, sv, group = TRUE) {
     # this seed drew, which is the estimand the fit is actually
     # estimating. They differ by more than the fit's own standard
     # error: the first exceeds 4 on 8 of 60 replicates and the second
-    # on 0 of 60 (dev/eamhier-findings.md).
+    # on 0 of 60.
     ndt_z = scale_z(ndt_hat, ndt_se, tr$ndt),
     ndt_z_drawn = scale_z(ndt_hat, ndt_se,
                           mean(attr(d, "ndt_subject"))),
@@ -206,7 +205,7 @@ test_that("the eam scale row fits and reports its cost", {
     expect_true(i[1L] <= eam_truth$mu_cond &&
                   i[2L] >= eam_truth$mu_cond)
   } else {
-    # ITEM 1.0a of dev/extension-gaps-plan.md, LANDED. Through 0.6.0 this
+    # Through 0.6.0 this
     # fit could not converge: `ndt`'s scaled logit was bounded by the
     # GLOBAL fastest response and 20 of the 30 subjects have a true
     # `ndt` above it, so every standard error was NaN and this row
@@ -219,7 +218,7 @@ test_that("the eam scale row fits and reports its cost", {
     # The plan's target for this row is a log-likelihood of at least
     # -7027.4, the value the bound-lifted arm reached, against -7148.8
     # with the global bound; the run RECORDS it in the `logLik` field
-    # above and `dev/ndt-findings.md` carries the comparison. It is not
+    # above. It is not
     # asserted here, and deliberately: helper-scale.R's own rule is
     # that nothing absolute goes in a tier assertion, and a
     # log-likelihood carried over from another arm at another seed is
@@ -236,8 +235,8 @@ test_that("the eam scale row fits and reports its cost", {
     # subjects the sample mean of that log-normal carries a standard
     # error of about 5.5 ms, more than twice the 2.5 ms this fit
     # reports, so scoring against the constant tests the draw and not
-    # the fit. Measured over 60 replicates of this design
-    # (dev/eamhier-findings.md): against 0.25 the assertion passes on
+    # the fit. Measured over 60 replicates of this design:
+    # against 0.25 the assertion passes on
     # 52 of 60 and reaches z = 10.10 at seed 20260936, whose 30
     # subjects have a mean ndt of 0.27013 and whose fit returns
     # 0.27545; against the draw's own mean, 60 of 60 with a maximum of
@@ -253,7 +252,7 @@ test_that("the eam scale row fits and reports its cost", {
     expect_lt(scale_z(as.numeric(nd$fit[1L]) * fl,
                       as.numeric(nd$se.fit[1L]) * fl,
                       mean(attr(d, "ndt_subject"))), 4)
-    # ITEM 1.0a's note, and item 2.1's first carry-in: what separates
+    # What separates
     # this model from its floors is the PER-SUBJECT error, so that is
     # what is asserted, against the between-subject spread this same
     # run measured rather than against a constant. Over the same 60
@@ -301,7 +300,7 @@ test_that("the eam scale row fits with across-trial drift variability", {
     # why. It used to assert that the condition effect's Wald interval
     # covers 0.9. Under the per-subject bound it does not, at this one
     # seed, and the bound is NOT what broke it. The same 12,000 rows,
-    # both parameterizations, `dev/ndt-scripts/ndt-sv-arm.R`:
+    # both parameterizations:
     #
     #   per-group bound: mu.condb 0.8223 (0.7621, 0.8825), sv 0.3105,
     #     population ndt within 3.8 ms of the truth, logLik -6926.65
@@ -314,11 +313,12 @@ test_that("the eam scale row fits with across-trial drift variability", {
     # which is 0.31 and 0.56 against 0.4. What moved is the
     # drift-against-variability trade-off, not the bound: with `ndt`
     # pinned 22.7 ms low the drift spread is absorbed by `sv`, and with
-    # `ndt` right it is not. That is a question for Phase 2's 60
+    # `ndt` right it is not. That is a question for a recovery study's 60
     # replicates, which is where recovery is decided, so this row
     # RECORDS the estimate and asserts only what one draw can carry.
     #
-    # Item 2.1 has since measured the trade-off over replicates, in a
+    # A recovery study has since measured the trade-off over replicates,
+    # in a
     # design with NO hierarchy and NO per-group bound: 60 single-subject
     # replicates of the same 12,000 trials recover `sv` (57 of 59
     # covered once one collapsed fit is set aside), the estimated `sv`
@@ -327,11 +327,10 @@ test_that("the eam scale row fits with across-trial drift variability", {
     # `sv`. So a single seed's 0.31 was inside this estimator's
     # ordinary spread. And THIS row's arm, at 60 replicates, covers the
     # condition effect 57 times and `sv` 57 times, both nominal.
-    # dev/eamhier-findings.md.
     expect_identical(r$fit$opt$convergence, 0L)
     expect_true(all(is.finite(i)))
     # the non-decision time itself does recover under the bound, which
-    # is what this lane changed
+    # is what the bound changed
     d <- eam_scale_data(sv = eam_truth$sv)
     one <- d[match(levels(d$s), as.character(d$s)), , drop = FALSE]
     own <- as.numeric(tapply(d$rt, d$s, min))

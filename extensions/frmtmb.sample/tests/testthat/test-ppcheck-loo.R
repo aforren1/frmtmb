@@ -2,10 +2,10 @@
 # need the PSIS weights (`lw`) or the psis object, which
 # brms:::pp_check.brmsfit() builds with loo(save_psis = TRUE) on the same
 # draws as the predictions. The draws method built neither, so 4 of 6
-# types failed on 3 of 3 models (dev/arcovsample-rev-07-ppcheck.R, seed
-# 31). Against a compiled brms fit, with brms's own draws handed to both,
+# types failed on 3 of 3 models (seed 31).
+# Against a compiled brms fit, with brms's own draws handed to both,
 # the weights bayesplot receives are identical, max |diff| 0, for all
-# draws and for a subset (dev/sampfix-05-ppcheck-brms.R).
+# draws and for a subset.
 
 ppc_data <- function() {
   set.seed(31L)
@@ -94,7 +94,7 @@ test_that("bayesplot receives loo's PSIS weights of log_lik()", {
   allow_warnings(expect_weights(NULL), ppc_ok_warnings)
   allow_warnings(expect_weights(seq(1L, 200L, by = 3L)), ppc_ok_warnings)
   # a subset of the fitted rows: the weights are those rows' columns of
-  # log_lik(), and the response is theirs (backlog 4717)
+  # log_lik(), and the response is theirs
   sub <- dd[-c(1, 7), ]
   ll <- log_lik(ds)[, -c(1, 7)]
   ps <- allow_warnings(loo::psis(-ll, r_eff = loo::relative_eff(
@@ -173,9 +173,9 @@ test_that("a type bayesplot no longer lists is refused, as brms refuses it", {
                "Type 'loo_pit' is not a valid ppc type", fixed = TRUE)
 })
 
-# Lane postfix (2026-10-13): on a multivariate model the draws method
+# On a multivariate model the draws method
 # refuses a missing, plural or unknown `resp` in brms 2.23.0's words, as
-# the fit method now does (dev/postfix-brms.R). 0.18.0 said "pp_check()
+# the fit method now does. 0.18.0 said "pp_check()
 # is not supported yet for multivariate fits" for a missing `resp`, and
 # named the unknown one in its own words.
 test_that("pp_check(resp = ) on multivariate draws speaks brms's words", {

@@ -1,5 +1,5 @@
 # brms portability: the spellings a ported vignette uses. Every block
-# names the finding it closes in dev/brms-vignette-port.md.
+# names the finding of the vignette port it closes.
 
 port_data <- function(seed = 1, n = 60) {
   set.seed(seed)
@@ -327,7 +327,7 @@ test_that("FN-11: frm_multiple refuses what it cannot pool", {
   })
   fm <- frm_multiple(y ~ x, data = imps, family = gaussian())
   expect_error(plot(fm), "no pooled display")
-  # conditional_effects() pools by Rubin's rules since lane surface
+  # conditional_effects() pools by Rubin's rules since 0.69.0
   # (test-multiple-methods.R); the bands it cannot pool are refused
   expect_s3_class(conditional_effects(fm, "x"), "frmtmb_conditional_effects")
   expect_error(conditional_effects(fm, "x", band = "boot"),

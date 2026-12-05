@@ -147,7 +147,7 @@ nl_shadow_for <- function(expr) {
 #' function of the Stan language that takes one row's values, and brms
 #' mirrors a list of them in R for its post-processing
 #' (`brms:::names_stan_functions()`). These are the members of that list
-#' that Stan 2.32 parses with real arguments (dev/nlfix-stanc.R), which
+#' that Stan 2.32 parses with real arguments, which
 #' is what a row-wise body passes. `softmax()` and `log_softmax()` take a
 #' vector only, so no brms body can call them on a row. Each is written
 #' for the tape and for doubles alike, so the fitted and the post-fit
@@ -224,7 +224,7 @@ nl_stan_funs <- list(
 # edges, which the tape forms reach through `0 * x`: on doubles that is
 # NaN at an infinite `x`, so log_sum_exp(-Inf, 2) was NaN where Stan
 # gives 2, and a data column at -Inf beside a parameter made the
-# objective NaN (dev/trunc-findings.md, item 4). On the tape `0 * x`
+# objective NaN. On the tape `0 * x`
 # folds to the constant 0 and is harmless; a double beside a parameter
 # is broadcast with zeros instead.
 

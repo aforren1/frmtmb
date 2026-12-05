@@ -183,7 +183,7 @@ ln_stan_data_cor <- function(fit, data, form, extra = list()) {
 #      up with beta then betad without further bookkeeping.
 #
 # Setting FRMTMB_LEARN_LP_LOG to a file path makes each check append its
-# numbers there. The identity table in dev/learn-findings.md is that
+# numbers there. The published identity table is that
 # file rather than a transcription of it, so the published residuals
 # cannot drift from the ones the suite asserts.
 #

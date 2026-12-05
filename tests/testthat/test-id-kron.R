@@ -192,11 +192,11 @@ test_that("merging across dpars of one response takes the same path", {
   # the sigma component is weakly identified on one row per animal, so
   # the merged correlation runs to its limit along a flat ridge, and
   # where nlminb stops on it follows the core type the process starts
-  # on (dev/rtmb-pitfalls.md item 21): pinned to P cores, 6 of 6 runs
+  # on. Pinned to P cores, 6 of 6 runs
   # stop where the standard-error check calls the correlation a
   # boundary (a message); pinned to E cores, 6 of 6 stop a little
   # further along, where "singular convergence (7)" stands (a warning),
-  # from the same start to the bit (dev/optrap-findings.md). The fit
+  # from the same start to the bit. The fit
   # says so once, either way; the block structure is what this test is
   # about.
   said <- character(0)

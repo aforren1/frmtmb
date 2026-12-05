@@ -10,7 +10,7 @@
 # The rows are the ones core and frmtmb.spline registered for these
 # features before the two families moved here, word for word, so that
 # frm_compat() reports the same pairs with this package loaded as it
-# did before (dev/splitsurv-compat-dump.R compares the two sessions).
+# did before.
 
 #' @noRd
 .onLoad <- function(libname, pkgname) {

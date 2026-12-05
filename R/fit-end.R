@@ -76,8 +76,8 @@ fit_se_waits <- function(fit) {
 #' Leave a fit-end check that reads the covariance to the first
 #' standard-error use, for a fit whose standard-error check waits
 #' (`fit_se_waits()`): at the fit there is no covariance to read, and
-#' building one there costs 1.31 to 1.36 times an ordinal mixture's fit
-#' (dev/silent2-recost.R). `fun(fit, resp, ...)` runs once, after the
+#' building one there costs 1.31 to 1.36 times an ordinal mixture's fit.
+#' `fun(fit, resp, ...)` runs once, after the
 #' deferred standard-error report (`fit_end_deferred_checks()`).
 #'
 #' @noRd

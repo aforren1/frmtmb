@@ -1,10 +1,9 @@
 # A one-sided re_formula keeps the group-level terms it names and drops
-# the rest, as brms's update_re_terms() does. Until this lane it was a
+# the rest, as brms's update_re_terms() does. It used to be a
 # two-way switch: a formula naming SOME terms returned the prediction
-# with ALL of them (dev/adefects-findings.md section 11, item 7), and a
-# formula naming a grouping factor the fit does not have did the same
-# (dev/test-backlog.md). dev/reunc-brms.R measures the same selections
-# against brms 2.23.0 on one data set.
+# with ALL of them, and a
+# formula naming a grouping factor the fit does not have did the same.
+# The same selections were measured against brms 2.23.0 on one data set.
 
 partial_fixture <- function() {
   set.seed(3)

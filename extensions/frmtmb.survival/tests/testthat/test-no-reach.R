@@ -1,4 +1,4 @@
-# Guardrail 2 of frmtmb's dev/core-boundary.md: this package uses only
+# Guardrail 2 of frmtmb's core boundary rule: this package uses only
 # frmtmb's exported functions. A reach into the namespace would tie it
 # to an internal that core may change without notice, which is what the
 # seams it uses (simplex_pars =, aterm_data =, post$curve_check) exist

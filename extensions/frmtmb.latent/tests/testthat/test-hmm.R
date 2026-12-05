@@ -175,7 +175,7 @@ test_that("a T = 1 grouping is refused; fixed transitions collapse it to mixture
                      init = "estimated"), data = dd),
     "every sequence has length 1")
   # held at constants the transition block is identified again, and the
-  # model IS a two-component mixture: probe F2 of dev/hmm-feasibility.md
+  # model IS a two-component mixture: probe F2 of the feasibility study
   fh <- frm(bf(y ~ 1, tr12 = 0, tr22 = 0),
             family = hmm(K = 2, gaussian(), time = t, group = id,
                          init = "estimated"), data = dd)
@@ -367,7 +367,7 @@ test_that("categorical (multinomial) emissions agree with depmixS4", {
   # a rare category inside a state drives its emission logit to the
   # boundary, which an unpenalized multinomial logit will always do and
   # which the optimizer reports as singular convergence; the optimum
-  # itself is depmixS4's (probe E of dev/hmm-feasibility.md)
+  # itself is depmixS4's (probe E of the feasibility study)
   fit <- suppressWarnings(
     frm(bf(Y ~ 1),
         family = hmm(K = 2, multinomial(K = 4), time = t, group = id,
@@ -494,16 +494,16 @@ test_that("hmm agrees with hmmTMB on the stationary fixed-effect model", {
   expect_equal(as.numeric(hp$tpm[, , 1]), as.numeric(G), tolerance = 1e-5)
 })
 
-## ---- item 2.3: the two third-party identities of the plan's row -------
+## ---- the two third-party identities of the realistic-scale row -------
 ##
 ## Both are the plan's model shrunk to a size the ordinary suite can
 ## afford: K = 3 gaussian with the same transition matrix, and the same
 ## random effect on `tr12`. The realistic scale, 50 sequences of 500,
-## runs in dev/latent-2p3-hmm.R and its tables are in ?hmm and
-## dev/latent-findings.md. Every tolerance here is a RATIO to something
+## has its tables in ?hmm. Every tolerance here is a RATIO to something
 ## the run measures.
 
-# item 2.3's transition matrix, state 1 the reference of every row
+# the realistic-scale transition matrix, state 1 the reference of every
+# row
 eta3 <- rbind(c(-1.5, -2.5), c(2.0, -1.0), c(-1.0, 2.0))
 tpm3 <- t(apply(cbind(0, eta3), 1L,
                 function(z) exp(z) / sum(exp(z))))
@@ -591,7 +591,7 @@ test_that("a random effect on a transition agrees with hmmTMB", {
   # init = "uniform" on BOTH sides. hmmTMB's initial_state =
   # "estimated" fits one initial distribution PER SEQUENCE where
   # frmtmb's fits one shared, which is a different model and a
-  # different log-likelihood (dev/latent-findings.md).
+  # different log-likelihood.
   fit <- suppressWarnings(
     frm(bf(y ~ 1, tr12 ~ 1 + (1 | id)),
         family = hmm(K = 3, gaussian(), time = t, group = id,

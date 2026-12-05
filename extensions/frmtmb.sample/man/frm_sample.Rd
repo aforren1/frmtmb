@@ -340,8 +340,8 @@ is dense.
 so \verb{b = L z} is not a bijection there.
 }
 
-\emph{What it is worth.} One chain of 2000 iterations, three seeds
-(dev/benchmarks.md). Where each group's own data say little (the
+\emph{What it is worth.} One chain of 2000 iterations, three seeds.
+Where each group's own data say little (the
 regime the funnel lives in) it is decisive: 80 groups of 2 binary
 observations run at a min-ESS of 236 against 5 centered, 55 times the
 effective draws per second. Where the groups are informative it is a

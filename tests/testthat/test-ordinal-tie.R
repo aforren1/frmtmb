@@ -1,11 +1,11 @@
 # An end category of an ordinal family at tied thresholds, on doubles.
 # frmtmb 0.71.0's cumulative() gave NaN there where the category has a
 # positive probability: the masked interior pair of an end row was
-# log(0), and 0 * -Inf is NaN (found by lane bin2port, log_lik:462 of
+# log(0), and 0 * -Inf is NaN (found by log_lik:462 of
 # brms's suite). The tape folded the masked product away, so fits were
-# not affected; log_lik() of draws evaluates on doubles and was.
-# dev/catmulti-tie-identity.R shows the taped value and gradient are
-# bit for bit 0.71.0's at distinct thresholds.
+# not affected; log_lik() of draws evaluates on doubles and was. The
+# taped value and gradient are bit for bit 0.71.0's at distinct
+# thresholds.
 
 ot_exact <- function(y, mu, tau, cdf) {
   vapply(seq_along(mu), function(s) {
@@ -65,8 +65,7 @@ test_that("hurdle_cumulative() and the sequential families stay finite", {
     ot_check(v, log(0.8) + ot_exact(rep(y, 3), mu, tau, stats::plogis))
   }
   # a zero row reads category 1 in its masked ordinal term, so it was
-  # NaN at a tie too (found by lane bin2port's reviewer,
-  # dev/catmulti-bin2port-rev-cumfix.R); it is log(hu)
+  # NaN at a tie too; it is log(hu)
   v0 <- as.numeric(lph(rep(0, 3), list(mu = mu, hu = 0.2, disc = 1),
                        list(), list(tau_raw = tau)))
   ot_check(v0, rep(log(0.2), 3))

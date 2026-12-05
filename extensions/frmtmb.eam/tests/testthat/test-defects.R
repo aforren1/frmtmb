@@ -98,7 +98,6 @@ test_that("max_ndt above min(rt) is refused alone and allowed in a mixture", {
   # parameters by a negligible amount, and frmtmb keeps their standard
   # errors. Through frmtmb 0.81.0 they were NaN with a warning, from a
   # cosine of up to 8.3e-5 in the Hessian's unit-diagonal metric
-  # (dev/seflags-eamdbg.R in frmtmb's tree)
   res <- stats::residuals(fit, type = "response")
   expect_true(all(is.finite(res[, "Estimate"])))
   expect_true(all(is.finite(res[, "Est.Error"])))
@@ -130,7 +129,7 @@ test_that("an unreachable row is a clean zero, not a NaN gradient", {
 
 test_that("dec() carries the indicator the way brms spells it", {
   skip_if_not_installed("RWiener")
-  # The ledger's finding 1: frmtmb's addition terms used to be a closed
+  # frmtmb's addition terms used to be a closed
   # set with no way in, so the indicator had to travel as vint() and the
   # user had to hand-code a factor to 0/1. frmtmb 0.49.0 added the
   # registry and this package registers `dec` when it loads.
@@ -183,7 +182,7 @@ test_that("the missing decision indicator is refused, naming both spellings", {
 
 test_that("the family derives its link from the data through family_finalize", {
   skip_if_not_installed("RWiener")
-  # The ledger's finding 3: the bound on the non-decision time is a
+  # The bound on the non-decision time is a
   # property of the response, and the family object is built before
   # frm() sees any data. This package used to have valid_y() write the
   # bound into an environment the link closures read at call time, which

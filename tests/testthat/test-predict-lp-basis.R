@@ -1,5 +1,5 @@
-# frm_joint_cov() and frm_lp_basis(): the two exported seams of
-# dev/spline-seam-proposal.md, Parts 1a and 1b. The property that
+# frm_joint_cov() and frm_lp_basis(): the two exported seams for spline
+# consumers. The property that
 # matters is that frm_linpred(se.fit = TRUE) IS a consumer of the seam, so
 # the two can never report different numbers.
 

@@ -1,4 +1,4 @@
-## Phase 0 of dev/extension-gaps-plan.md: the spline curves row.
+## The realistic-scale measurement tier: the spline curves row.
 ##
 ## `s(t) + s(t, subject, bs = "fs")` at 40 subjects, 200 points each,
 ## then frm_curve() and frm_curve_feature() on it. 8,000 rows.
@@ -10,13 +10,12 @@
 ##
 ## The plan's spline row names only the curves design, so the Royston
 ## and Parmar survival design in the same package's "Realistic scale"
-## line is Phase 2's item 2.5 and is not run here.
+## line is a separate measurement and is not run here.
 ##
 ## The subject curves are a peak whose HEIGHT and LOCATION vary by
 ## subject, which is the movement-science design the package's own
 ## fs test uses, at 40 subjects and 200 points instead of 20 and 30.
 ##
-## See dev/scale-findings.md for the numbers this produced.
 
 spline_truth <- list(n_sub = 40L, n_t = 200L, height = 1, loc = 0.45,
                      width = 0.16, sd_h = 0.12, sd_loc = 0.04,

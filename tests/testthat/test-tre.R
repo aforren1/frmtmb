@@ -3,7 +3,7 @@
 # The reference for a scalar t latent is exact, because each group's
 # marginal likelihood is a one-dimensional integral. So most of these
 # tests compare against adaptive quadrature rather than against another
-# approximation. dev/tre-feasibility.md carries the full probe.
+# approximation.
 
 # --------------------------------------------------------------- setup
 

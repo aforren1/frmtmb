@@ -2,8 +2,7 @@
 # what it must still warn on.
 #
 # Every construction here was run against the 0.64.0 reference build
-# first and the false-alarm blocks were SEEN TO FAIL there; the numbers
-# are in dev/gradcheck-findings.md beside the script that produced them.
+# first and the false-alarm blocks were SEEN TO FAIL there.
 #
 # No absolute tolerance appears below. Each assertion is a ratio to
 # something the run measures: the fit's own `grad_tol`, its own standard
@@ -87,8 +86,8 @@ test_that("the covariance report reads the full Hessian, not the free one", {
   # `expect_false(pdHess)`, which holds at cap 0.1 and 0.5 and fails at
   # every cap from 1 up, where the bound still holds `x` and the
   # machinery is still not bound-aware: it pinned how far the bound sits
-  # from the unconstrained optimum, not bound-awareness
-  # (dev/gradcheck-rev-10-flip.R). Filed in dev/test-backlog.md.
+  # from the unconstrained optimum, not bound-awareness. Filed in the
+  # test backlog.
   r <- bounded_fit()
   d <- diagnose(r$fit, quiet = TRUE)
   expect_identical(d$grad_bound_held, "x")
@@ -181,8 +180,7 @@ test_that("an importance-corrected fit gets no verdict at all", {
 # against 0.64.0: that build gated the line on the raw gradient, which a
 # well-converged importance fit passes. The rule is that no verdict means
 # the old gate decides, so this needs a fit on each side of `grad_tol` and
-# asserts the two opposite outcomes. Seeds and designs from
-# dev/gradcheck-rev-20-impclean.R.
+# asserts the two opposite outcomes.
 
 imp_clean <- function(seed, ng, per, nd, grad_tol = 1e-3) {
   set.seed(seed)
@@ -331,7 +329,7 @@ test_that("the headroom predicts what a Newton step actually gains", {
   # the half-step drop is exactly 0.75 of the full one; the departure
   # from 0.75 is this objective's non-quadraticity AT THIS POINT, and the
   # headroom's own error is that same third-order term. Measured over six
-  # constructions (dev/gradcheck-14-quadyard.R) the ratio of the two is
+  # constructions the ratio of the two is
   # 0.96 to 1.29, so 10 is an order of magnitude of headroom. The floor
   # keeps an objective that is quadratic to the last bit from demanding
   # exactness of a floating-point difference.

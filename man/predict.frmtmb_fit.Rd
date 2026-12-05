@@ -184,7 +184,6 @@ the nominal coverage AVERAGED over the groups. It is not a coverage
 statement for one group's realized effect. The predictor shrinks a
 group toward the population, so for a group far from the population
 the interval covers less than nominal and for a group near it more.
-\code{dev/reunc-findings.md} reports the measured coverage.
 
 A new row of a \code{me()} term also has no latent value, so each replicate
 draws one from \code{normal(x, sdx)}, per row, or per level under \code{me(gr = )}, as

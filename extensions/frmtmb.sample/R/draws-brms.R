@@ -1,8 +1,8 @@
 # The draws surface in brms's shapes.
 #
-# frmtmb.sample is held to brms's OUTPUT, not only to its argument names
-# (dev/brmsmatch-findings.md, dev/brmsnames-findings.md). The helpers
-# here are the pieces every brms-shaped accessor shares: one route from
+# frmtmb.sample is held to brms's OUTPUT, not only to its argument names.
+# The helpers here are the pieces every brms-shaped accessor shares:
+# one route from
 # the stored draws matrix to a posterior draws object, brms's `pars` and
 # `subset` aliases with brms's own deprecation warnings, and the layout
 # of the group-level coefficients that `ranef()`, `coef()` and
@@ -207,7 +207,7 @@ draws_cov_cols <- function(fit, have = character(0)) {
 #' Where each `sd_` and `cor_` name sits in its block's covariance
 #' matrix, so a draw's value is one `varcorr_matrices()` call rather than
 #' the whole of `hyp_env_vals()`, whose names cost about 1 ms a draw and
-#' do not change from draw to draw (dev/sampleprior-names-prof.R). The
+#' do not change from draw to draw. The
 #' names are core's, read off `hyp_env_vals()` itself: for each block,
 #' a name is taken only where perturbing that block alone moves it, and
 #' the map is kept only where it reproduces every value `hyp_env_vals()`
@@ -665,8 +665,7 @@ draws_internal_matrix <- function(x, rows = NULL) {
 #' `format` converts the draws array before the draw subset, because
 #' brms subsets in the format the method returns. Each method refuses an
 #' unknown argument itself, with `draws_accessor_dots`, so that the
-#' refusal names the function the caller called and not this one
-#' (backlog 1547).
+#' refusal names the function the caller called and not this one.
 #'
 #' @noRd
 draws_accessor_args <- function(x, pars, variable, draw, subset, what,

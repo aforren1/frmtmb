@@ -24,7 +24,7 @@ cdfs_lp_data <- function(y, seed, discrete, step = 0.5) {
 # Stan's AD gradient of gamma_lcdf() and gamma_lccdf() in the shape is
 # wrong at frmtmb's estimates while their values agree: -0.182 against
 # 0.000203 from finite differences of the same log_prob, on the
-# hurdle_gamma case below (dev/cdfs-dbg16.R). For a gamma CDF the
+# hurdle_gamma case below. For a gamma CDF the
 # gradient is therefore taken by central differences of brms's log
 # density, which is brms's likelihood, not Stan's derivative of it.
 cdfs_fd_grad <- function(r) {
@@ -99,8 +99,8 @@ test_that("continuous families: censored rows are brms's likelihood", {
 
 test_that("inverse.gaussian's censored rows, right-censored too, are brms's", {
   skip_unless_brms_fit()
-  # brms 2.23.0's inv_gaussian_lccdf() had the sign of a term wrong
-  # (brms-33 in dev/upstream-bugs.md); 2.24.0 takes log1m_exp() of the lcdf
+  # brms 2.23.0's inv_gaussian_lccdf() had the sign of a term wrong;
+  # 2.24.0 takes log1m_exp() of the lcdf
   skip_if_not_installed("brms", "2.24.0")
   set.seed(106)
   d <- cdfs_lp_data(brms::rinv_gaussian(150, 2, 4), 7, FALSE)
@@ -115,7 +115,7 @@ test_that("the asymmetric Laplace's censored rows are brms's likelihood", {
   d <- cdfs_lp_data(brms::rasym_laplace(150, 1, 1, 0.3), 9, FALSE)
   # the gradient is not asserted: the likelihood has a kink at every
   # observation and nlminb stops short of the maximum on these data
-  # whether or not any row is censored (dev/cdfs-dbg14.R); the value
+  # whether or not any row is censored; the value
   # identity holds at the stop. Its Hessian standard errors are refused
   # by name
   allow_warnings(cdfs_lp_case(asym_laplace(), brms::asym_laplace(), d, FALSE,

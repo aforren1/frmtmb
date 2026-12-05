@@ -1,7 +1,6 @@
 # One Student-t latent scale per grouping factor, as brms 2.23.0 builds
 # it: every Student-t term of a factor reads the same dfm_1, in mu and
-# in sigma alike, and a term on another factor gets its own
-# (dev/prilabel-log/brms-ref.txt, brms-ref2.txt; dev/prilabel-brms-ref.R).
+# in sigma alike, and a term on another factor gets its own.
 
 st_data <- function(n = 360, seed = 21) {
   set.seed(seed)
@@ -130,8 +129,8 @@ test_that("draws of shared terms read one mixing variable per level", {
                "share one latent scale", fixed = TRUE)
 })
 
-# lane prilabel's review, finding 1 (dev/prilabel-rev-tby.R, data seed
-# 21): frmtmb splits gr(g, by = f) into one block per by-level, each
+# Data seed 21: frmtmb splits
+# gr(g, by = f) into one block per by-level, each
 # over its own levels of g, and the first sharing refused that.
 st_by_data <- function() {
   set.seed(21)
@@ -145,7 +144,7 @@ st_by_data <- function() {
 
 test_that("a Student-t by-term alone is the model of 0.71.0", {
   d <- st_by_data()
-  # rellib-r9 (0.71.0), dev/prilabel-rev-log/tby-base.txt: one block per
+  # 0.71.0: one block per
   # by-level, each its own multivariate t; they hold different levels
   # of g, so there is nothing to share
   ll <- c(-361.6239067, -364.5278394)
@@ -170,7 +169,6 @@ test_that("a Student-t by-term alone is the model of 0.71.0", {
 test_that("a by-term and a plain term share one scale per level of g", {
   d <- st_by_data()
   # brms 2.23.0 writes dfm_1 into both terms, over every level of g
-  # (dev/prilabel-rev-log/misc.txt)
   fit <- frm(bf(y ~ x + (1 | gr(g, by = hg, dist = "student")) +
                   (0 + z | gr(g, dist = "student"))),
              family = gaussian(), data = d)

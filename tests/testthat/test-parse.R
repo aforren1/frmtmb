@@ -90,7 +90,7 @@ test_that("unsupported covariance structures error at parse time", {
   expect_identical(spec$responses[[1]]$dpars$mu$re[[1]]$rank, 2L)
 })
 
-# --- the addition-term registry (frmtmb.eam finding 1) ----------------
+# --- the addition-term registry --------------------------------------
 # `side()` and not `dec()`: frmtmb.eam registers dec() when it loads,
 # and covr runs every file in one session, so an earlier file that
 # loads frmtmb.eam made dec() parse here and the on.exit() that was

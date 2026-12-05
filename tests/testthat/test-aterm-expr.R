@@ -2,8 +2,7 @@
 # on the data rows, as brms's get_ad_values() evaluates it. Before, the
 # expression went into the model-frame formula as it stood, where
 # `wt * 2` is an interaction and `s / 2` a nesting, and the frame died
-# with "invalid model formula in ExtractVars" (dev/formrobust-findings.md
-# section 1, dev/formrobust-repro1.R and -repro1b.R).
+# with "invalid model formula in ExtractVars".
 
 ae_data <- local({
   set.seed(11)

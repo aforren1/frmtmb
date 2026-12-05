@@ -1,5 +1,5 @@
-# frm_sample() on mm() with an |ID| key and with cov = A, which core builds
-# as of this round. brms's names and the prior table are read here; the
+# frm_sample() on mm() with an |ID| key and with cov = A, which core
+# builds. brms's names and the prior table are read here; the
 # log density is the one core's L1 identities pin.
 
 skip_on_cran()

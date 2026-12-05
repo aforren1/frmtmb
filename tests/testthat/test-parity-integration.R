@@ -1,6 +1,6 @@
-# Where the brms-parity lanes of 2026-09-25 meet. Each lane tested its
-# feature alone; these blocks cover the combinations the merge created,
-# including two defects that neither lane could have seen: the grouped-
+# Where several brms-parity features meet. Each was tested
+# alone; these blocks cover the combinations, including two defects that
+# neither test alone could have seen: the grouped-
 # threshold category count read the FIRST response's family, and a
 # cs() term sized its coefficients from a threshold vector that a
 # multivariate frame stores under the response's own name.

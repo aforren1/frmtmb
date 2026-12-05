@@ -4,9 +4,7 @@
 # brms. Through frmtmb.sample 0.24.0 the group rows of sd, cor and the
 # new corme printed the inherited default, which the table then applied
 # as an explicit prior over the edit: an edited lkj(4) class row
-# sampled lkj(1), KS against Beta(4, 4) p = 1.3e-32
-# (dev/reviews/2026-10-28-meme.md, finding 1; brms's rows in
-# dev/meme-out/fix-brms-grp.txt).
+# sampled lkj(1), KS against Beta(4, 4) p = 1.3e-32.
 
 skip_on_cran()
 withr::local_options(mc.cores = 1, .local_envir = teardown_env())
@@ -113,7 +111,7 @@ test_that("the edited class rows are what the prior draws come from", {
 test_that("without me(), the sd and cor group rows round-trip too", {
   # the same trap on a model 0.24.0 could already sample: the edited
   # lkj(4) and exponential(3) class rows sampled lkj(1) and the
-  # student_t of the printed group row (dev/review-meme-out/grpinh2.txt)
+  # student_t of the printed group row
   d <- ptg_data()
   f <- bf(y ~ x + (1 + x | g))
   fit <- frm(f, data = d, dry_run = "objective")

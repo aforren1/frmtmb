@@ -1,13 +1,13 @@
 # The core/extensions boundary. The protocol is complete.
 #
-# This test began as a growth-only ratchet: dev/structured-family-
-# protocol.md replaced the per-family branches in core with one
+# This test began as a growth-only ratchet: the structured-family
+# protocol replaced the per-family branches in core with one
 # `fam$structure` slot, and the pinned inventory measured the distance
-# left to go, shrinking release by release. The extraction round
+# left to go, shrinking release by release. The extraction
 # emptied it. The ODE seam left for extensions/frmtmb.ode, the sampling
 # surface for extensions/frmtmb.sample, and step 10 took the two
-# structured families themselves to extensions/frmtmb.latent. The first
-# round under dev/core-boundary.md took mixture_mvn() there too.
+# structured families themselves to extensions/frmtmb.latent. Under the
+# core-boundary rule, mixture_mvn() went there too.
 #
 # So there is nothing left to ratchet. Every policed token now has an
 # empty list of allowed homes: no core file may name hmm, lca,

@@ -1,7 +1,7 @@
-# What the recheck of punch round 1 found (dev/reviews, 2026-09-21):
-# two silent wrong answers the round-1 fixes introduced, three majors
-# and the minors. Every block here was run against the round-1 build
-# first and recorded failing in dev/shapes-log/seen-failing-punch2.txt.
+# What a recheck of those fixes found (2026-09-21):
+# two silent wrong answers the first fixes introduced, three majors
+# and the minors. Every block here was run against the first fixed build
+# first and recorded failing.
 
 p2_data <- local({
   cache <- new.env(parent = emptyenv())
@@ -150,7 +150,7 @@ test_that("insight::get_parameters() reports the thresholds fixef() does", {
 test_that("predict(summary = FALSE) names no draw and no row, as brms", {
   # brms's predict(summary = FALSE) and posterior_predict() on the same
   # kind of fit return dimnames list(NULL, NULL), and list(NULL, NULL,
-  # c("y1", "y2")) on a multivariate one (dev/shapes-p2-brmsref.R). The
+  # c("y1", "y2")) on a multivariate one. The
   # draws kept the data's row names on the observation margin while the
   # summary dropped them.
   fit <- p2_fit("pois")

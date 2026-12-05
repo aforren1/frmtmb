@@ -1,6 +1,5 @@
 # brms's prior classes of the me() hyperparameters: meanme, sdme and
-# corme (dev/meme-findings.md). brms 2.23.0's rows, bounds and refusals
-# are in dev/meme-out/brms.txt (script dev/meme-brms.R). Through 0.77.0
+# corme, against brms 2.23.0's rows, bounds and refusals. Through 0.77.0
 # frmtmb listed no row for the three classes and refused them by name.
 
 mp_data <- function(seed = 51, n = 60) {
@@ -38,7 +37,6 @@ mp_forms <- list(
 test_that("default_prior() lists brms's meanme, sdme and corme rows", {
   d <- mp_data()
   # brms 2.23.0's rows for these shapes, in its order
-  # (dev/meme-out/brms.txt, cases A, B, C, E and G)
   want <- list(
     one = c("meanme|||", "meanme|mex||", "sdme|||0", "sdme|mex||"),
     two = c("corme|||", "meanme|||", "meanme|mex||", "meanme|mez||",
@@ -274,7 +272,7 @@ test_that("validate_prior() fills the me() rows as it fills class b's", {
 test_that("default_prior() answers me(x) written without sdx; frm() refuses", {
   d <- mp_data()
   # brms 2.23.0's default_prior() lists these rows and only standata()
-  # refuses (dev/meme-out/fix-brms-grp.txt); through 0.77.0 frmtmb
+  # refuses; through 0.77.0 frmtmb
   # refused at the parse, so no table answered
   expect_identical(mp_rows(default_prior(y ~ me(x), data = d)),
                    c("meanme|||", "meanme|mex||", "sdme|||0", "sdme|mex||"))

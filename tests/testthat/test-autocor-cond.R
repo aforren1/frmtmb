@@ -6,7 +6,6 @@
 # reference side calls frmtmb's recursion or its row bookkeeping. The
 # classical reference is stats::arima(method = "CSS"), the conditional
 # sum of squares, which is the same likelihood for one series.
-# dev/arcov-validate.R runs the wider grid and records the numbers.
 
 # for (n in 1:N) {
 #   mu[n] += Err[n, 1:Kma] * ma;
@@ -213,7 +212,7 @@ test_that("fitted() is brms's one-step mean, residuals follow it", {
                tolerance = cond_tol)
   # newdata without the response is brms's forecast, each missing
   # response filled with its expected value (test-arma-na-newdata.R);
-  # it was refused until lane formrobust
+  # it was refused before
   expect_false(anyNA(fitted(f, newdata = transform(d, y = NULL))))
 })
 
@@ -277,7 +276,7 @@ test_that("the coefficients are unconstrained, named and bounded as brms's", {
   # and a box on an order-2 AR is a box on both coefficients, which the
   # transformed cov = TRUE parameterization cannot offer
   # (the box holds ar[1], whose standard error the check now reports
-  # lost on every fit, not only beside a flat direction; lane setier)
+  # lost on every fit, not only beside a flat direction)
   fb <- allow_warnings(
     frm(y ~ x + ar(week, subj, p = 2), data = d, family = gaussian(),
         prior = set_prior("", class = "ar", lb = -0.05, ub = 0.05)),

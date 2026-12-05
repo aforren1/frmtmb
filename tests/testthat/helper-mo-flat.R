@@ -5,12 +5,12 @@
 # data set. test-se-check.R and test-diagnostics-ux.R read it as an
 # exactly flat parameter.
 #
-# Before lane optima those tests read a saturated softmax coordinate of
+# Earlier, those tests read a saturated softmax coordinate of
 # brms_monotonic's `ls ~ mo(income) * age` (seeds 71 and 12), whose
 # Hessian row was zero only because the softmax had run its weight to
 # 1e-20 or below. The simplex chart of mo_simplex() reaches a weight of
 # 0 at a finite coordinate with a finite curvature, so those fits keep
-# every standard error now (dev/optima-findings.md).
+# every standard error now.
 mo_flat_data <- function(seed = 1, n = 100) {
   set.seed(seed)
   inc <- sample(c(0L, 2L), n, TRUE)

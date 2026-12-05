@@ -1,6 +1,5 @@
-# Lane wt-predfix: five defects filed in the 0.62.0 round. Each block
-# was seen to FAIL on the released 0.62.0 build (dev/predfix-log/).
-# Records: dev/predfix-findings.md.
+# Five defects filed against 0.62.0. Each block
+# was seen to FAIL on the released 0.62.0 build.
 
 # --- fitted() on a multivariate fit ------------------------------------
 
@@ -27,7 +26,7 @@ test_that("fitted() answers a multivariate fit in brms's n x 4 x nresp", {
   out <- tryCatch(fitted(m$fit), error = function(e) conditionMessage(e))
   expect_true(is.array(out) && length(dim(out)) == 3L)
   # brms 2.23.0 on the same data: dim 150 x 4 x 2, rows unnamed, the
-  # third dimension named by response (dev/predfix-log/brms.txt)
+  # third dimension named by response
   expect_identical(dim(out), c(150L, 4L, 2L))
   expect_identical(dimnames(out),
                    list(NULL, c("Estimate", "Est.Error", "Q2.5", "Q97.5"),
@@ -74,7 +73,7 @@ test_that("fitted(mv) stacks a categorical response's layers as brms does", {
   f <- frm(mvbf(bf(y1 ~ x) + gaussian(), bf(o ~ x) + categorical()),
            data = d)
   out <- tryCatch(fitted(f), error = function(e) NULL)
-  # brms 2.23.0 on these data (dev/predfix-log/brms-mvcat.txt): 120 x 4
+  # brms 2.23.0 on these data: 120 x 4
   # x 4, layers y1, P(Y = a), P(Y = b), P(Y = c); resp reorders them
   expect_identical(dim(out), c(120L, 4L, 4L))
   expect_identical(dimnames(out)[[3L]],
@@ -116,7 +115,7 @@ pf_quad <- local({
 test_that("fitted() on a quadrature fit says the group term is missing", {
   q <- pf_quad()
   nd <- q$d[1:2, c("x", "g")]
-  # the scalar route, which lane wt-reunc found silent: 0.09407 against
+  # the scalar route, which was silent: 0.09407 against
   # 0.09340 at re_formula = NA, the group-effect term absent
   expect_warning(fitted(q$fit, newdata = nd),
                  class = "frmtmb_modes_conditional_se")
@@ -257,7 +256,7 @@ test_that("autoscale = FALSE still turns the default off", {
 
 test_that("an engaged pre-fit warns no more than autoscale = FALSE", {
   # the pre-fit applies an Intercept bound to the CENTERED intercept,
-  # where it binds, and warned on a fit that converged (punch round 1, B1)
+  # where it binds, and warned on a fit that converged
   set.seed(1)
   n <- 200
   x <- stats::rnorm(n) * 1e-4 + 5e-4
@@ -285,7 +284,7 @@ test_that("an engaged pre-fit warns no more than autoscale = FALSE", {
     b <- count(FALSE, pr, fos[[i]])
     # the Intercept bound engages; the lb bound's pre-fit stops at the
     # scaled bound without converging and the default falls back to the
-    # FALSE fit (punch round 2), which is allowed and is what this pins
+    # FALSE fit, which is allowed and is what this pins
     if (i == 1L) expect_false(is.null(a$fit$par_units))
     expect_identical(a$k, b$k)
     # the reported fit is the one FALSE finds; a is at least as converged
@@ -304,7 +303,7 @@ test_that("a random slope on a tiny column reaches the scale-1 optimum", {
   fo <- bf(y ~ x + (1 + x | g))
   d$x <- d$x0
   ref <- as.numeric(logLik(frm(fo, family = gaussian(), data = d)))
-  # 0.62.0 and the first lane build: 1.88 units short at sd 1.07e-3
+  # 0.62.0 and a first build of the fix: 1.88 units short at sd 1.07e-3
   # and 6.35 at 1.07e-6, code 0, because the slope's log sd started at
   # the scale-1 value and the X column alone was rescaled
   for (s in c(1e-2, 1e-3, 1e-6)) {
@@ -366,7 +365,7 @@ test_that("predict() carries cs() in sample and at newdata", {
     set.seed(1)
     pr <- predict(f, ndraws = ND, propagate_error = FALSE)
     # 0.62.0: max |z| 940.8 (sratio) and 533.4 (acat) in sample, every
-    # row drawn as if cs(x) were absent (dev/predfix-log/cs-base.txt)
+    # row drawn as if cs(x) were absent
     expect_lt(pf_cs_maxz(pr, fitted(f)[, "Estimate", ], ND), 6,
               label = paste(lab, "in sample"))
     set.seed(1)
@@ -391,7 +390,7 @@ pf_count <- function(expr) {
 }
 
 test_that("a separated fit warns under the default as under FALSE", {
-  # the reviewer's design (punch round 2): the pre-fit ran to the
+  # on this design the pre-fit ran to the
   # separated point, the reported fit started there and stopped with
   # code 0, no warning and Est.Error 2.8e132
   for (seed in 511:514) {
@@ -411,7 +410,7 @@ test_that("a separated fit warns under the default as under FALSE", {
 })
 
 test_that("a pre-fit that errors falls back under the default", {
-  # seed 533 of the reviewer's random-slope design: the pre-fit died on
+  # seed 533 of a random-slope design: the pre-fit died on
   # "NA/NaN gradient evaluation" and the default raised it, where
   # autoscale = FALSE returns a fit
   set.seed(533)
@@ -449,7 +448,7 @@ test_that("a pre-fit that errors falls back under the default", {
 
 test_that("an engaged nonlinear fit announces its prior-placed start once", {
   # the pre-fit's template replaced the cold start and the message with
-  # it (punch round 2, minor 3); autoscale = FALSE prints it once
+  # it; autoscale = FALSE prints it once
   set.seed(7)
   n <- 200
   x <- stats::rnorm(n) * 1e-4
@@ -481,7 +480,7 @@ test_that("a sound seeded fit is kept where the plain fit stalls", {
   # skew_normal alpha ~ 0 + xs at 1e-6: the pre-fit stops with a flat
   # direction, the plain fit stalls 12.09 units short with a gradient
   # warning, and the fit seeded from the pre-fit is a verified optimum
-  # (punch round 2: refusing it lost 9.6 to 14.5 units on 4 seeds)
+  # (refusing it lost 9.6 to 14.5 units on 4 seeds)
   mk <- function(s) {
     set.seed(4)
     xs <- -abs(stats::rnorm(250)) * 3

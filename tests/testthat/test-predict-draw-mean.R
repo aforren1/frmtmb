@@ -1,7 +1,7 @@
 # fitted() on a new row is the mean over the row's draws: a me() value, a
 # latent residual, and the effects of a grouping level the fit did not see,
 # as brms's posterior_epred() draws each of them. Each test was seen to fail
-# on 0.79.1 (dev/readers-findings.md has the output).
+# on 0.79.1.
 
 dm_lp <- function(f, nd, dp) {
   as.numeric(frm_linpred(f, newdata = nd, dpar = dp, type = "link"))
@@ -202,7 +202,7 @@ test_that("a latent and one me() on two predictors are two draws", {
 })
 
 test_that("a lognormal whose sigma reads a draw reads the quadrature mean", {
-  # the exact mean is infinite from the draw's far tail; 0.79.1's lane rule
+  # the exact mean is infinite from the draw's far tail; 0.79.1's rule
   # read Inf, and a mean of draws reads a finite value at these sizes
   set.seed(7102)
   n <- 800
@@ -376,7 +376,7 @@ test_that("a draw whose unit step lands on a period is kept", {
 })
 
 test_that("a log-linear mean is finite at any draw size", {
-  # the first round of this rule read Inf from a link sd of 6.6
+  # a first version of this rule read Inf from a link sd of 6.6
   set.seed(7103)
   n <- 800
   d <- data.frame(l = stats::rnorm(n), sx = 0.3)

@@ -3,8 +3,8 @@
 # levels(as.factor(y)), and stores the coding with the fit
 # (frame$basis$resp_levels) so that newdata is coded the same way.
 # Before, frmtmb refused anything but 0/1 ("bernoulli: response must be
-# 0/1", ledger row standata:75). brms's codes for each input type are in
-# dev/formrobust-log/brms-binary.txt.
+# 0/1", brms's test standata:75). The codes below are brms's for each
+# input type.
 
 bc_data <- local({
   set.seed(5)

@@ -177,8 +177,7 @@ test_that("a rw_delta() fit refuses what its structure declares", {
   # loo() refuses one step earlier than the structure would: an elpd is
   # a posterior quantity and this is a maximum-likelihood fit. The
   # structure's `unit` string is read by frmtmb.sample's loo(), which is
-  # where a sampled rw_delta() fit would meet the pointwise gap
-  # dev/rl-findings.md records.
+  # where a sampled rw_delta() fit would meet the pointwise gap.
   expect_error(loo(fx$fit), "maximum-likelihood fit")
 })
 

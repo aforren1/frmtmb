@@ -77,12 +77,12 @@ gl_unit <- function(n) {
 #' would (`z^2 / (nu + z^2)` beside `nu / (nu + z^2)`).
 #'
 #' `log_ibeta_half()` is exact to 1.1e-14 relative on `x <= 0.6` for
-#' shapes from 0.01 to 1e6 and `x` down to 1e-300 (dev/cdfs-probe4.R).
+#' shapes from 0.01 to 1e6 and `x` down to 1e-300.
 #' Above 0.6 it stays exact in the tail below the mean (5.0e-16 at
 #' `x = 0.8` with shapes (50000, 25), where `log I = -10991`, against
-#' 300-bit `Rmpfr::pbetaI()`; dev/cdfs-dbg4.R), but not where `x` is
+#' 300-bit `Rmpfr::pbetaI()`), but not where `x` is
 #' within 1e-5 of 1 and both shapes are small: 0.21 relative at shapes
-#' (0.01, 0.01), where `log I = -0.44` (dev/cdfs-dbg5.R). So each tail
+#' (0.01, 0.01), where `log I = -0.44`. So each tail
 #' is taken directly below `x = 0.5` and as the complement of the other
 #' tail above 0.6, blended in between, where both direct forms hold. The
 #' complement of a log near zero keeps every digit of a small
@@ -108,7 +108,7 @@ log_ibeta_two <- function(x, y, a, b) {
 #'
 #' Formed directly its terms are each about `a` in size and cancel to
 #' the size of the answer, which costs about `a * 1e-16` of it: 3e-11
-#' relative at `a = 3e4` (dev/cdfs-gamma-proto.R). Once `a` passes 12,
+#' relative at `a = 3e4`. Once `a` passes 12,
 #' where `lgamma_binet()` is exact, it is formed around `x = a` instead,
 #' as `a (log(x / a) - (x - a) / a) + log(a / (2 pi)) / 2 - binet(a)`,
 #' with the log ratio from `log1p()` of the relative distance near the
@@ -134,8 +134,8 @@ log_igamma_pre <- function(x, a) {
 #' its upper tail and `log.p` do not tape (they reach
 #' `stats::pgamma()` and stop at "Non-numeric argument to mathematical
 #' function"), and its third derivatives are not finite at 960 of 2000
-#' random points (dev/cdfs-probe1.R, dev/cdfs-probe3.R,
-#' dev/cdfs-dbg9.R), which a Laplace approximation needs. Each region
+#' random points,
+#' which a Laplace approximation needs. Each region
 #' has its own form instead:
 #'
 #' - the power series of `P` to 170 terms, which holds below
@@ -143,13 +143,12 @@ log_igamma_pre <- function(x, a) {
 #'   deviations above the mode while `a` is below about 185;
 #' - the Legendre continued fraction of `Q` to 60 terms, evaluated
 #'   bottom up, good to 1e-11 from two standard deviations above
-#'   `a + 1` (dev/cdfs-gamma-proto.R);
+#'   `a + 1`;
 #' - for `a` above 60, between the two, the tail on the far side of
 #'   `x` from the mode by 40-point Gauss-Legendre quadrature of the
 #'   integrand divided by its value at `x` (after Numerical Recipes'
 #'   `gammpapprox()`, with a window that stops where the integrand has
-#'   fallen by `exp(-40)`), good to 1e-14 from `a = 60` to 1e4
-#'   (dev/cdfs-gamma-gl.R).
+#'   fallen by `exp(-40)`), good to 1e-14 from `a = 60` to 1e4.
 #'
 #' Neighboring forms are blended where both hold, each read at its
 #' argument clamped into its own region, and the two schemes in the
@@ -214,7 +213,7 @@ igamma_gl_tails <- function(x, a) {
   # side, so w = sqrt(100 + k^2) - k, which is 10 at the mode, crosses
   # it when k < 0, and tends to 50 / k far off, where the slope sets it.
   # Numerical Recipes' fixed windows lost 6e-7 relative at x one sd
-  # below the mode of a = 1e4 (dev/cdfs-acc.R)
+  # below the mode of a = 1e4
   k <- (a1 - x) / s
   lo <- ad_max(x - s * 100 / (sqrt(100 + k * k) + k), 0)
   wup <- s * 100 / (sqrt(100 + k * k) - k)
@@ -224,8 +223,7 @@ igamma_gl_tails <- function(x, a) {
   # x to 0.7 (a + 1) passes exp(709), and the arm the blend weights
   # zero became 0 * Inf = NaN on the whole region below the mode. The
   # cap is active only where the arm is weighted zero: 40 terms of
-  # exp(600) times the window stay finite, where exp(700) does not
-  # (dev/reviews/2026-10-20-cdfs.md, finding 1).
+  # exp(600) times the window stay finite, where exp(700) does not.
   sl <- 0
   su <- 0
   for (k in seq_along(gl40$x)) {
@@ -281,8 +279,7 @@ cdf_rows <- function(v, n) if (length(v) == n) v else v + numeric(n)
 #' Through frmtmb 0.86.0 these five families had no `cdf_log`: a window
 #' was `log(F(hi) - F(lo))` on the probability scale, `-Inf` once both
 #' edges were past `F = 1 - 1e-16` or below `F = 1e-16` for the three
-#' whose `F` was `1 - exp(.)`, with a `NaN` gradient
-#' (dev/trunc-findings.md, item 1).
+#' whose `F` was `1 - exp(.)`, with a `NaN` gradient.
 #'
 #' On the tape `exp(-w)` is held at `exp(700)` and the log survivor is
 #' continued with slope -1 past `w = 600` (`exp_neg_capped()`,
@@ -371,8 +368,8 @@ mixture_cdf_log <- function(pairs, lp) {
 #' `(1 + I_y(1 / 2, nu / 2)) / 2` with `y = z^2 / (nu + z^2)`; both
 #' come from one `log_ibeta_two()`, so the tail is exact far out.
 #' `RTMB::pbeta()` is not used: its derivative in a shape is exactly 0
-#' at an integer shape (0 against -0.2524 at `pbeta(0.3, 2, 5)`,
-#' dev/cdfs-probe2.R), and `nu / 2` is an integer at frmtmb's own start
+#' at an integer shape (0 against -0.2524 at `pbeta(0.3, 2, 5)`), and `nu / 2`
+#' is an integer at frmtmb's own start
 #' of `nu = 4`.
 #'
 #' Both forms read `z` through `z^2`, whose derivative is zero at
@@ -484,11 +481,10 @@ owen_g_angle <- function(z, a) {
 #' from 1.2 to 1.6, the shallow form read at `z` held inside its region.
 #' Against `stats::integrate()` on the angle at `rel.tol = 1e-13`, and
 #' the closed forms at `a = 0` and `a = +-1`, the worst relative error
-#' on 281 points (`z` to +-38, `a` to +-1000) is 3.0e-13
-#' (dev/cdfs-owen-proto3.R). The angle integral alone with this rule
+#' on 281 points (`z` to +-38, `a` to +-1000) is 3.0e-13.
+#' The angle integral alone with this rule
 #' lost 5.4e-11 at `|z| = 0.8`, and a geometric Gauss-Legendre rule
-#' 1.4e-3 near `z = 0`, where the drop sits at the end of the interval
-#' (dev/cdfs-owen-proto2.R, dev/cdfs-owen-proto.R).
+#' 1.4e-3 near `z = 0`, where the drop sits at the end of the interval.
 #'
 #' @noRd
 owen_g_log <- function(z, a) {
@@ -552,10 +548,10 @@ log_mills <- function(t, N = 60L) {
 #' paper. Formed as written, `u^2 / 2 - u z` and `log Phi(z - u)` are
 #' each about `u^2 / 2` and cancel to `O(log u)`: the value keeps its
 #' digits to about `u = 1e3`, but its derivatives were 5.8e-2 wrong
-#' there and 2e4 at `u = 2.2e4` (dev/reviews/2026-10-20-cdfs.md,
-#' finding 5). `RTMBdist::dexgauss()` switches to a gaussian
+#' there and 2e4 at `u = 2.2e4`.
+#' `RTMBdist::dexgauss()` switches to a gaussian
 #' approximation from `u` of about 20, which is 0.16 wrong in the log
-#' density at `u = 20` (RTMBdist-4 in dev/upstream-bugs.md), so the
+#' density at `u = 20` (an upstream issue in RTMBdist), so the
 #' family's density reads this function too.
 #'
 #' The Mills form cancels the other way, `z^2 / 2` against `t^2 / 2`
@@ -620,7 +616,7 @@ asym_laplace_cdf_log <- function(q, mu, sigma, p, gq) {
 
 # The tanh-sinh rule at step 0.075 to |k h| = 3, which vm_tail_log()
 # reads: at step 0.1 the tail lost 1.0e-9 at u = 0.001, k = 3e4, and at
-# 0.075 at most 5.7e-13 (dev/cdfs-vm-proto.R)
+# 0.075 at most 5.7e-13
 ts_rule_vm <- local({
   k <- seq(-40L, 40L) * 0.075
   x <- tanh(pi / 2 * sinh(k))
@@ -640,10 +636,9 @@ ts_rule_vm <- local({
 #' Fourier series (Stan's below `k = 50`) or a normal approximation
 #' (Hill 1977, Stan's above) gives the mass on the far side only as a
 #' difference of numbers near one; Hill's had 0.59 relative error at
-#' `k = 10.5`, a millirad from `-pi` (dev/cdfs-acc.R, first version).
+#' `k = 10.5`, a millirad from `-pi`.
 #' Against adaptive quadrature of the density, 168 points with `k` from
-#' 1e-8 to 3e4, the worst relative error is 5.7e-13
-#' (dev/cdfs-vm-proto.R).
+#' 1e-8 to 3e4, the worst relative error is 5.7e-13.
 #'
 #' @noRd
 vm_tail_log <- function(u, k) {
@@ -745,7 +740,7 @@ vm_lmass_tails <- function(a, b, k) {
 #' A `q` outside `[-pi, pi]` (data, a `trunc()` bound) is read at the
 #' end it passed, where `F` is 0 or 1: read where it lies, the arc from
 #' `-pi` had a negative length, and `trunc(lb = -4)` moved a fit's
-#' logLik by 6.4 (dev/support-ndt-probe.R). At the end the arc that is
+#' logLik by 6.4. At the end the arc that is
 #' empty has a floored log mass of about -690.8 on the tape; a reader
 #' that asks for the exact value (`exact_support()`) gets `-Inf`.
 #'
@@ -820,7 +815,6 @@ nbinom_cdf_log <- function(q, lmu, lsh) {
   # at a count of 0, which is data, F is p^shape in closed form: every
   # row of a zero-truncated model's normalizer, where the incomplete
   # beta costs about 300 times RTMB::ppois() per row
-  # (dev/cdfs-fix1-cost.R)
   i0 <- which(q == 0)
   if (length(i0)) {
     lF[i0] <- exp(lsh[i0]) * lp[i0]
@@ -876,10 +870,10 @@ binomial_cdf_log <- function(q, size, pq) {
 #' - `q > 30`: both tails from one `log_igamma_two()`,
 #'   `P(Y <= q) = Q(q + 1, mu)` and `P(Y > q) = P(q + 1, mu)`.
 #'
-#' The incomplete gamma costs about 170 times `RTMB::ppois()` per row
-#' (dev/cdfs-fix1-cost.R): on every row of an importance-sampled
+#' The incomplete gamma costs about 170 times `RTMB::ppois()` per row:
+#' on every row of an importance-sampled
 #' zero-truncated fit it took 428 seconds and 27 GB where 0.72.0 took
-#' 5 seconds, and with these forms it takes 11 (dev/cdfs-fix1-imp.R).
+#' 5 seconds, and with these forms it takes 11.
 #'
 #' @noRd
 poisson_cdf_log <- function(q, mu, qmax = 30L, K = 40L) {
@@ -915,7 +909,7 @@ poisson_cdf_log <- function(q, mu, qmax = 30L, K = 40L) {
     # the next K masses and the remainder as one Horner sweep of
     # products, pmf(q + 1) (1 + r_2 (1 + r_3 (... (1 + r_K / (1 - rr))))),
     # r_k = m / (q + k): 39 logspace_add() terms made the survivor's tape
-    # 7 times this one's (dev/famend-cost-pois.R). m is held at q + K + 1,
+    # 7 times this one's. m is held at q + K + 1,
     # which keeps every product below 14^40; past that the survivor is
     # within 1e-7 of 1, where this arm is weighted 0
     mc <- ad_min(m, qs + K + 1)
@@ -1046,7 +1040,7 @@ beta_binomial_cdf_log <- function(q, size, a, b) {
 #' The rows are as many as the longest of `q`, the base pair and `g`:
 #' a constant `trunc()` bound reaches here as one `q` beside one base
 #' value per row, and sizing the rows by `q` gave the point mass to
-#' row 1 alone (dev/reviews/2026-10-20-cdfs.md, finding 2).
+#' row 1 alone.
 #'
 #' Beside the pair it returns the base pair, the base part's log
 #' weight `lw = log(1 - zi)` and the rows with `q >= 0`, from which
@@ -1172,12 +1166,12 @@ lognormal_cdf_log <- function(q, mu, sigma) {
 #' that asks for the exact value (`exact_support()`) gets `lF = -Inf`
 #' there on doubles.
 #'
-#' The floor is the positive part plus the floor (dev/rtmb-pitfalls.md,
-#' item 11). Through 0.80.0 it was `ad_max(q - ndt, 1e-300)`, which forms
+#' The floor is the positive part plus the floor.
+#' Through 0.80.0 it was `ad_max(q - ndt, 1e-300)`, which forms
 #' `x + ((1e-300 - x) + |1e-300 - x|) / 2`: at `x = -1.02` the sum
 #' rounds to exactly 0, `log(0)` is `-Inf`, and the taped gradient of
 #' every row under `trunc(lb = )` at or below 0 was `NaN`, so the fit
-#' stopped (dev/reviews/2026-11-10-support.md, finding 3).
+#' stopped.
 #'
 #' @noRd
 shifted_lognormal_cdf_log <- function(q, mu, sigma, ndt) {
@@ -1259,8 +1253,8 @@ compois_cdf_log <- function(q, mu, nu, K = 100L) {
 #' That constant is a Laplace approximation where the mode passes 100
 #' and the mode times `nu` passes 200, up to `2e-6` off on the log scale,
 #' and a complement magnifies its error by `F / S`: `7e-4` in `log S` at
-#' `mu = 100`, `nu = 3`, `S = 1.3e-3`, mode form
-#' (`dev/compois-findings.md`). Where the bound is not that small, the
+#' `mu = 100`, `nu = 3`, `S = 1.3e-3`, mode form.
+#' Where the bound is not that small, the
 #' upper sum is used below `S = 1e-3`, as brms 2.24.0 sums the smaller
 #' tail, and the complement above it.
 #'
@@ -1268,7 +1262,7 @@ compois_cdf_log <- function(q, mu, nu, K = 100L) {
 #' more: about 6 standard deviations of the distribution for a dispersion
 #' down to 0.02, which is what a survivor of `1e-3` needs past `q`. Its
 #' length is data, so each window term is one `logspace_add()` per row on
-#' the tape (`dev/compois-findings.md`, fix round 1, for the cost).
+#' the tape.
 #'
 #' @noRd
 compois_cdf_sum <- function(q, lp0, llam, nu, K) {

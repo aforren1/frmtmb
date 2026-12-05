@@ -1,7 +1,6 @@
 # conditional_effects() against brms 2.23.0 where a call names effects,
 # asks an ordinal fit for the expected category number, or displays a
-# model with mi(x, idx = ). brms's answers are dev/ceplot-log/brms-mi.txt
-# (dev/ceplot-brms-mi.R); 0.66.0's are dev/ceplot-log/probe-base.txt.
+# model with mi(x, idx = ). The expected answers are brms's own.
 
 parity_fit <- local({
   cache <- NULL
@@ -84,7 +83,7 @@ test_that("the expected category number of an ordinal fit warns as brms", {
 test_that("a display of mi(x, idx = ) is refused by name, with the reason", {
   # 0.66.0 stopped inside the prediction with "Could not match all
   # indices"; brms stops with "Index of response 'x' contains duplicated
-  # values." (dev/ceplot-log/brms-mi.txt)
+  # values."
   set.seed(26)
   n <- 120
   dm <- data.frame(g1 = sample(seq(1, n - 1, 2), n, TRUE), g2 = seq_len(n),
@@ -113,10 +112,8 @@ test_that("a display of mi(x, idx = ) is refused by name, with the reason", {
                "y.y_w")
 })
 
-# Punch round 1.
-
 test_that("a cs() variable is a valid effect", {
-  # review m2: the valid set without the cs() variables survived this
+  # the valid set without the cs() variables survived this
   # file; brms's get_all_effects() counts a cs() term's variables
   set.seed(405)
   n <- 300
@@ -132,7 +129,7 @@ test_that("a cs() variable is a valid effect", {
 })
 
 test_that("a nonlinear parameter's name is not a valid effect", {
-  # review m3: `a` and `b` were listed as valid, and effects = c("a",
+  # `a` and `b` were listed as valid, and effects = c("a",
   # "x") stopped with "Variable 'a' is not stored"; brms drops `a` with
   # its warning and lists x and z
   set.seed(11)
@@ -157,7 +154,7 @@ test_that("a nonlinear parameter's name is not a valid effect", {
 })
 
 test_that("method = \"predict\" on an ordinal fit stops before it warns", {
-  # review m8: the ordinal warning came first and the call then stopped
+  # the ordinal warning came first and the call then stopped
   set.seed(2)
   do <- data.frame(x = stats::rnorm(200))
   do$y <- factor(cut(do$x + stats::rlogis(200), c(-Inf, -1, 0, 1, Inf)),

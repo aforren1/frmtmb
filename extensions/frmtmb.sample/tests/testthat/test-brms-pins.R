@@ -3,8 +3,8 @@
 # model itself computes at the same draw, by position. A mislabeled
 # r_ level or coefficient, a b_ coefficient under another's name, a
 # correlation matrix read in the wrong order or a sigma column left on
-# the log scale fails here. dev/brmsnames-mutants.R records each of
-# those mutations failing this file.
+# the log scale fails here; each of those mutations was seen to fail
+# this file.
 
 skip_on_cran()
 withr::local_options(mc.cores = 1, .local_envir = teardown_env())
@@ -142,7 +142,7 @@ test_that("ranef() and coef() compute a reduced-rank block per draw", {
 test_that("ranef() and coef() refuse draws with no group-level draws", {
   # laplace-shaped draws: the random effects are in the model and no r_
   # column is in the draws. Real frm_sample(laplace = TRUE) draws give the
-  # same refusal (dev/brmsnames-log/probe-laplace.txt); without it the
+  # same refusal; without it the
   # fill dies on "subscript out of bounds"
   cs <- bp_case()
   ld <- cs$ds
@@ -178,7 +178,7 @@ test_that("multivariate VarCorr() and bayes_R2() have a row per response", {
 
 test_that("a mixture's weights are brms's theta1 and theta2 on draws", {
   skip_sampler()
-  # dev/brmsnames-rev2-mixture.R, data seed 64: a share near 0.88, whose
+  # data seed 64: a share near 0.88, whose
   # log ratio near 2 cannot pass for it
   set.seed(64)
   n <- 400
@@ -216,7 +216,7 @@ test_that("a mixture's weights are brms's theta1 and theta2 on draws", {
 
 test_that("r_ labels a level repeats are suffixed as brms suffixes them", {
   skip_sampler()
-  # dev/brmsnames-rev2-collide.R C4, data seed 52: `lvl 1` and `lvl.1`
+  # data seed 52: `lvl 1` and `lvl.1`
   # are both r_gd[lvl.1,Intercept] in brms, which suffixes the later one
   set.seed(52)
   n <- 240

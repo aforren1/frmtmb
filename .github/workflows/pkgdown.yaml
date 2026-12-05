@@ -2,12 +2,12 @@
 # GitHub Pages as one site: the core site at the root and each extension
 # in a subdirectory the core navbar links to.
 #
-# WHY THIS WORKFLOW EXISTS. The site used to be built by
-# dev/release/run-docs.ps1 on one Windows box and committed to docs/,
+# WHY THIS WORKFLOW EXISTS. The site used to be built by a
+# PowerShell driver on one Windows box and committed to docs/,
 # which Pages served in `legacy` mode. That made the published
 # documentation a function of one machine's installed library, and it
 # made every rebuild a commit touching hundreds of files. The build
-# script here, dev/release/build-docs.R, is the same script a person
+# script this job runs is the same script a person
 # runs locally, so a local build and the published build differ only in
 # the machine.
 #
@@ -34,9 +34,9 @@
 # the previous run's leftovers in an uncleaned docs/: the committed root
 # index holds 2,088 entries of which 125 paths are subsite pages, and a
 # plain core-first build into a clean destination drops them all.
-# dev/release/build-docs.R rebuilds the root index at the end instead,
+# The build script rebuilds the root index at the end instead,
 # and asserts that it holds a path under every extension. Building core
-# last does NOT work and was tried; see dev/docsci-findings.md.
+# last does NOT work and was tried.
 #
 # WHAT WOULD DEGRADE THE SITE, and what stops it. Every article gates
 # its fitted output on `requireNamespace()`, so a build machine missing
@@ -52,7 +52,7 @@
 # committed docs/ directory, a deploy-pages step would fail. The build
 # job therefore asks the API and the deploy job skips itself with a
 # warning until the owner flips the setting. Nothing in this file
-# changes that setting: see the runbook in dev/docsci-findings.md.
+# changes that setting.
 on:
   push:
     branches: [main, master]

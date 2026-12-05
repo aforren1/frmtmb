@@ -6,8 +6,8 @@
 #' `prepare_conditions()` holds every variable of its `allvars`: a
 #' `trunc(lb = lo)` bound at `mean(lo)`, an `se(s)` at `mean(s)`, and an
 #' expression bound such as `min(y) - 1` at its value on the grid, where
-#' `y` is the response's mean, so `mean(y) - 1`
-#' (dev/fixes-ce-brms.R). `trials()` variables are held at 1 before
+#' `y` is the response's mean, so `mean(y) - 1`.
+#' `trials()` variables are held at 1 before
 #' this, as in brms. Literal bounds apply as written. A registered term
 #' and `thres(gr = )` are coded as `aterms_for_newdata()` codes them
 #' (`aterm_coerce()`). A term that cannot be evaluated on the grid is
@@ -23,7 +23,7 @@ ce_aterms <- function(rspec, nd, n) {
   # registered term is data a custom family reads; through 0.81.0 it
   # was dropped here without a word, and ce_sim_one(), the seam
   # frmtmb.sample's method = "predict" draws through, drew 100 NA
-  # responses on a 100-row grid (dev/silent-findings.md, item 720).
+  # responses on a 100-row grid.
   # rate() scales the mean, as aterms_for_newdata() says.
   strict <- c("trials", "se", "trunc_lb", "trunc_ub", "thres_gr", "rate")
   av <- list()
@@ -36,7 +36,7 @@ ce_aterms <- function(rspec, nd, n) {
     v <- aterm_scalar(ex, v, nd)
     if (!is.null(v) && !length(v) %in% c(1L, n)) v <- NULL
     # the fitted rows' values, whose length matches the grid's only by
-    # coincidence (resolution = 120 on a 120-row fit; backlog 5235)
+    # coincidence (resolution = 120 on a 120-row fit)
     rowless <- !is.null(v) && aterm_rowless(ex, v, nd)
     if (rowless) v <- NULL
     if (is.null(v) && (nm %in% strict || is_custom_data_aterm(nm))) {
@@ -366,7 +366,7 @@ ce_mo_range <- function(x, resp, v) {
 #' the search looked at rather than the model the user fitted. Only
 #' reached when the selected predictor is empty, so a model whose
 #' `dpar` does have terms keeps enumerating that dpar's terms alone
-#' (which is the deliberate difference from brms recorded as finding 6).
+#' (which is a deliberate difference from brms).
 #'
 #' @noRd
 ce_plot_vars_any <- function(x, rspec, resp, rsv = TRUE) {
@@ -713,7 +713,7 @@ ce_dots <- function(dots) {
   dots[["sample_new_levels"]] <- NULL
   if (length(dots)) {
     # a warning let a misspelled argument change nothing and say so
-    # only in passing; plan item 2.5e made every such dot an error
+    # only in passing; since 0.58.0 every such dot is an error
     frm_stop("conditional_effects() has no argument `",
              names(dots)[1L], "`",
              if (length(dots) > 1L) {
@@ -751,7 +751,7 @@ ce_snl <- function(dots, default = "uncertainty") {
 #' lends a level's conditional MODE, whose spread is the group variance
 #' times the shrinkage, where brms lends a posterior draw of the level's
 #' effect: on 30 groups of 2 rows the "uncertainty" band was 29 percent
-#' narrower than brms's (dev/reviews/2026-11-13-parity2.md, F1). So
+#' narrower than brms's. So
 #' `"uncertainty"` and `"old_levels"` are refused by name on
 #' `band = "boot"`, and on a band that draws nothing (Wald, profile) any
 #' rule but the gaussian law it already reads is refused, rather than
@@ -1205,7 +1205,6 @@ ce_boot_draws <- function(x, grids, categorical, resp, dpar, boot,
   # the mode's sampling spread and none of the level's conditional
   # variance, and the band was 55 to 61 percent of the Wald band on 30
   # groups of 2 rows, where brms 2.23.0's is 93 to 97 percent
-  # (dev/smallsilent-findings.md, item 6254)
   kept <- if (is.null(plan)) integer(0) else ce_plan_kept(plan)
   key <- ce_boot_key(grids, categorical, resp, dpar, lens, plan, kept,
                      re_form)
@@ -2253,7 +2252,7 @@ ce_base_frame <- function(x) {
 #' holds both variables at one reference value, so every grid row names
 #' the same row of `x`, and the match is not a lookup of anything. brms
 #' 2.23.0 stops on the same grid with "Index of response 'x' contains
-#' duplicated values." (`dev/ceplot-brms-mi.R`); this says why. A
+#' duplicated values."; this says why. A
 #' response that does not read the term, such as `x` itself, is not
 #' refused.
 #'
@@ -3137,7 +3136,7 @@ conditional_effects.frmtmb_fit <- function(x, effects = NULL, resp = NULL,
         # is the median of its predictive draws (posterior_summary(robust
         # = TRUE)): on the response scale the band lives on, a whole
         # count for a discrete family (with an odd ndraws), inside the
-        # bounds of a truncated one (dev/fixes-ce-pred.R)
+        # bounds of a truncated one
         df$estimate__ <- apply(sims, 1, stats::quantile, 0.5)
         df$lower__ <- apply(sims, 1, stats::quantile, (1 - prob) / 2)
         df$upper__ <- apply(sims, 1, stats::quantile, 1 - (1 - prob) / 2)
@@ -4254,9 +4253,8 @@ pp_check.frmtmb_fit <- function(object, type = "dens_overlay",
   # lands it, and on a model with one response it is IGNORED for the
   # same reason brms ignores it: brms's validate_resp() returns NULL
   # there, so brms plots whatever `resp` says, including a name the
-  # model does not have (measured, dev/correct-log/brms-ppcheck.txt). On
-  # a multivariate fit it selects the response, in brms's words
-  # (dev/postfix-brms.R)
+  # model does not have. On a multivariate fit it selects the response,
+  # in brms's words.
   rspec <- pp_check_resp(object, resp)
   mv <- length(object$spec$responses) > 1L
   if (!is.null(newdata) && !is.data.frame(newdata)) {
@@ -4276,7 +4274,7 @@ pp_check.frmtmb_fit <- function(object, type = "dens_overlay",
              call. = FALSE)
   }
   if (fam_is_simplex(rspec$family)) {
-    # brms 2.23.0's sentence, for every type (dev/famsimplex-findings.md)
+    # brms 2.23.0's sentence, for every type
     frm_stop("'pp_check' is not implemented for this family. The '",
              rspec$family[["family"]], "' response is a row of proportions, ",
              "and bayesplot's checks compare one number per observation, ",
@@ -4326,8 +4324,7 @@ pp_check.frmtmb_fit <- function(object, type = "dens_overlay",
   # `ppc_args$x <- as.numeric(data[[x]])`, so a name the data does not
   # carry gives NULL for `group`, which drops out of the argument list
   # and warns nothing, and `numeric(0)` for `x`, which STAYS and makes
-  # bayesplot warn. Measured, not read off the source:
-  # dev/correct-log/punch3-brms-xarg.txt.
+  # bayesplot warn. Measured, not read off the source.
   use <- c(group = !is.null(group) && group %in% names(mf),
            x = !is.null(x))
   y <- if (identical(prefix, "ppc")) {
@@ -4398,7 +4395,7 @@ pp_check.frmtmb_fit <- function(object, type = "dens_overlay",
 #' The response `pp_check()` checks. A model with one response ignores
 #' `resp`, as brms's `validate_resp()` does. A multivariate one needs
 #' exactly one response named, and the three refusals are brms 2.23.0's
-#' own words for the same calls (dev/postfix-brms.R).
+#' own words for the same calls.
 #'
 #' @noRd
 pp_check_resp <- function(object, resp) {

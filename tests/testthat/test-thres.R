@@ -1,8 +1,7 @@
 # brms's thres() addition term on the ordinal families: thres(x = K)
 # sets the number of thresholds, thres(gr = g) gives every level of g a
-# threshold vector of its own. dev/thres-validate.R has the full
-# comparison against brms's own R densities, MASS::polr and
-# ordinal::clm; dev/thres-findings.md has the numbers.
+# threshold vector of its own. They were also compared against brms's
+# own R densities, MASS::polr and ordinal::clm.
 
 thres_data <- function(seed = 11, n = 240) {
   set.seed(seed)

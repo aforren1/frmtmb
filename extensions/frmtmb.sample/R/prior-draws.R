@@ -2,8 +2,8 @@
 # draws ("yes"), and a run with the likelihood left out ("only").
 #
 # HOW BRMS DOES IT, read from brms 2.23.0's `stan_rngprior()` and
-# `rename_pars()` and checked against fitted models
-# (dev/priordraws-findings.md, section 1). Each prior STATEMENT of the
+# `rename_pars()` and checked against fitted models.
+# Each prior STATEMENT of the
 # Stan program gets one draw per iteration in generated quantities,
 # independent of the likelihood: a class-wide prior on a vector of
 # coefficients is one statement and one column (`prior_b`), a vector
@@ -19,7 +19,7 @@
 # here in R, from the same densities, which gives independent draws at
 # no cost. Running the sampler on the prior instead would give
 # autocorrelated draws of the same thing for the price of a second run
-# (dev/priordraws-findings.md, section 3, has the measurement).
+# (measured).
 #
 # "only" is different: brms samples every parameter of the model from
 # its prior with the likelihood left out, the group-level coefficients
@@ -252,8 +252,7 @@ prior_plan <- function(fit, tab, cn, mix_theta = FALSE) {
         } else {
           # an ordinal model with a threshold prior of its own: brms
           # writes one statement per threshold, its own row's density or
-          # the class's, drawn as prior_Intercept__k (measured,
-          # dev/priordraws-brms-me.R)
+          # the class's, drawn as prior_Intercept__k (measured)
           K <- sum(startsWith(cn, paste0("b", p, "_Intercept[")))
           for (k in seq_len(K)) {
             krow <- prior_tab_row(tab, own & tab$class == "Intercept" &
@@ -387,15 +386,15 @@ prior_plan <- function(fit, tab, cn, mix_theta = FALSE) {
 }
 
 #' The prior statements of a model's `me()` terms, which brms's Stan
-#' program writes after every other one (`stan_Xme()`,
-#' dev/meme-out/brms-order.txt). Per group of terms that share a `gr =`,
+#' program writes after every other one (`stan_Xme()`).
+#' Per group of terms that share a `gr =`,
 #' numbered `i` in order of first appearance: `meanme_<i>` and
 #' `sdme_<i>`, each a vector over the group's terms, then `Lme_<i>` where
 #' the group is correlated. A vector with a coefficient's own prior is
 #' one statement per term, which brms draws as `prior_meanme_<i>__<k>`
 #' and renames to `prior_meanme_<i>_meanme_<coef>`: its `rename_prior()`
-#' replaces the trailing `_<k>` with the term's whole name
-#' (dev/meme-out/brms-names.txt). A class-wide one keeps `meanme_<i>`,
+#' replaces the trailing `_<k>` with the term's whole name.
+#' A class-wide one keeps `meanme_<i>`,
 #' and the correlation keeps brms's Stan name `Lme_<i>`, which brms's
 #' renaming does not reach either.
 #'
@@ -535,7 +534,7 @@ rprior_real <- function(dist, n, lb = NA, ub = NA, what = "") {
 #' `_Intercept` first and keeps the rest in the order of the Stan
 #' program. It reads the names before brms renames them, so only the
 #' location's own `prior_Intercept` moves: `prior_sd_g__Intercept` was
-#' `prior_sd_1__1` there (dev/priordraws-findings.md, section 1).
+#' `prior_sd_1__1` there.
 #'
 #' @noRd
 prior_draws_make <- function(plan, n, eff) {

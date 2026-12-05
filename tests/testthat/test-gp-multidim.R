@@ -167,7 +167,7 @@ test_that("rows at one unseen position krige alike wherever they sit", {
   # residual a difference cancels is left behind as rounding. With
   # every row solved separately, OpenBLAS 0.3.26 rounded a right-hand
   # side by its column in the solve, and the Ubuntu check of 0.68.0
-  # failed on it (dev/cifix-findings.md). The reference BLAS on Windows
+  # failed on it. The reference BLAS on Windows
   # passes either way, so this pins the property where it can fail.
   set.seed(17)
   xg <- round(runif(120, 0, 10), 1)
@@ -191,7 +191,7 @@ test_that("rows at one unseen position krige alike wherever they sit", {
 test_that("unseen rows make one position as brms's new-data rule does", {
   # brms groups new gp() rows with match_rows(), equal to 15 significant
   # digits: u and u * (1 + 2^-52) are one unseen position, and so are
-  # 1/3 and 1/3 * (1 + 2^-52) (dev/ciharden-rev-brmsgpnew.R). One
+  # 1/3 and 1/3 * (1 + 2^-52). One
   # position is one draw of the field, so frmtmb gives its rows
   # identical rows of the kriging covariance; two positions do not.
   set.seed(17)
@@ -231,7 +231,7 @@ test_that("rows of the data one bit apart find their fitted position", {
 
 test_that("the kriging draw's factor is the conditional covariance", {
   # a sampler's draw at unseen positions comes from a pivoted Cholesky
-  # that stops at gp_krig_tol (dev/gpby-findings.md, Punch round 1, m4);
+  # that stops at gp_krig_tol;
   # what it drops is at most gp_krig_tol of the prior variance per entry
   dg <- gp2_data()
   for (iso in c(FALSE, TRUE)) {
@@ -264,7 +264,7 @@ test_that("the kriging draw's factor is the conditional covariance", {
 test_that("a high-rank grid takes the dense factor, with the same law", {
   # past a quarter of the positions the column loop is slower than the
   # whole kernel and LAPACK's factor (0.0709 s against 0.0195 s at rank
-  # 400 of 400; dev/rel068-krig-rank.R measures both regimes), so the
+  # 400 of 400, both regimes measured), so the
   # factor switches route there; the law must not move
   set.seed(5)
   d <- data.frame(x = round(stats::runif(60, 0, 6), 1))

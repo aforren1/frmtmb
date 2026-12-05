@@ -1,6 +1,6 @@
 # pp_check() on a fit, for every type bayesplot exposes, against what
-# brms 2.23.0 does on the same designs (dev/correct-log/brms-ppcheck.txt
-# and brms-ppcheck2.txt, script dev/correct-brms-probe.R). Through 0.61.0
+# brms 2.23.0 does on the same designs.
+# Through 0.61.0
 # the fit method passed `group = "g"` to bayesplot as one string, so
 # every *_grouped type died on "length(group) must be equal to the
 # number of observations", `x` the same way on "is.numeric(x) is not
@@ -147,8 +147,8 @@ test_that("an x variable arrives as the model's values, in row order", {
   expect_equal(pi$data$x, d$x)
 })
 
-# One refusal per block. They were one block until the recheck of punch
-# round 1, and on 0.61.0 the first of them ERRORS rather than failing
+# One refusal per block. They were one block once, and on 0.61.0 the first of
+# them ERRORS rather than failing
 # ("object 'ppc_violin' not found" is not a frmtmb_error), so testthat
 # ended the block there and the other eight never ran on the base arm.
 # A count from such a block says nothing about the assertions behind the
@@ -178,7 +178,7 @@ ppt_refusals <- list(
        pats = "single string"),
   list(what = "a newdata that lacks the response, for a ppc type",
        # brms refuses it too: "Response variables must be specified in
-       # 'newdata'" (dev/simnewdata-log/brms.txt)
+       # 'newdata'"
        call = quote(pp_check(fit, type = "dens_overlay",
                              newdata = ppt_data()[1:10, c("x", "g")])),
        pats = "does not supply 'y'"),
@@ -204,7 +204,7 @@ for (ppt_i in seq_along(ppt_refusals)) {
 # they never ran against 0.61.0: its `type = "violin"` assertion ERRORS
 # there, testthat ends the block, and every assertion after it is
 # skipped, so a count from that block says nothing about these. Each one
-# fails on 0.61.0 when it is reached (dev/correct-log/punch1-base.txt).
+# fails on 0.61.0 when it is reached.
 test_that("pp_check() passes `resp` and an unused `group` as brms does", {
   d <- ppt_data()
   fit <- frm(bf(y ~ x + (1 | g)) + gaussian(), data = d)
@@ -232,7 +232,7 @@ test_that("pp_check() passes `resp` and an unused `group` as brms does", {
   # where it writes a bare `data[[group]]`, so an x name the data does
   # not carry becomes numeric(0) rather than NULL, stays in the argument
   # list and WARNS, where the same group name is silent. Measured on
-  # brms in dev/correct-log/punch3-brms-xarg.txt; both halves are
+  # brms; both halves are
   # asserted because copying one of them was the defect.
   expect_warning(pp_check(fit, type = "dens_overlay", x = "x",
                           ndraws = 5),
@@ -283,10 +283,10 @@ test_that("error_binned is refused on a category response, as in brms", {
   expect_setequal(p$data$x, 1:3)
 })
 
-# pp_check(newdata = ) answers as brms answers, rather than refusing
-# (lane wt-simnewdata). brms 2.23.0 on its own example fit: a ggplot
+# pp_check(newdata = ) answers as brms answers, rather than refusing.
+# brms 2.23.0 on its own example fit: a ggplot
 # whose observed series is the newdata's 10 responses, and a grouped
-# type whose groups are the newdata's (dev/simnewdata-log/brms.txt).
+# type whose groups are the newdata's.
 test_that("pp_check(newdata = ) plots the newdata's rows", {
   fit <- ppt_gauss_fit()
   nd <- ppt_data()[1:10, ]
@@ -359,8 +359,8 @@ test_that("pp_check reproduces an fs fit's spread at the default re_formula", {
   # compared the data against draws far more spread out than the model
   # says: the per-row sd of the draws over the fitted sigma was 2.9348
   # against 1.0023 now, and the pooled sd over the data's was 1.3359
-  # against 0.9845 (dev/resmooth-ppcheck-before.txt,
-  # dev/resmooth-ppcheck-after.txt). SEEN TO FAIL on that build.
+  # against 0.9845.
+  # SEEN TO FAIL on that build.
   set.seed(5)
   n <- 300L
   d <- data.frame(x = stats::runif(n),
@@ -425,12 +425,11 @@ test_that("pp_check still redraws (1 | g) at the default re_formula", {
   expect_gt(want - 1, tol)
 })
 
-# Lane postfix (2026-10-13): pp_check(resp = ) on a multivariate fit,
+# pp_check(resp = ) on a multivariate fit,
 # in brms's words where brms refuses. 0.70.0 refused every multivariate
-# fit, "pp_check() is not supported yet for multivariate fits"
-# (dev/postfix-log/probe-before.txt); brms 2.23.0 plots the one
-# response `resp` names and refuses the call without it
-# (dev/postfix-brms.R).
+# fit, "pp_check() is not supported yet for multivariate fits";
+# brms 2.23.0 plots the one
+# response `resp` names and refuses the call without it.
 ppt_mv_data <- function() {
   set.seed(3)
   d <- data.frame(x = stats::rnorm(60), g = factor(rep(1:6, 10)))

@@ -178,7 +178,7 @@ test_that("the compatibility table says importance works, with the numbers", {
   x <- frmtmb::frm_compat("bandit2arm_delta", "importance")
   expect_identical(x$status, "works")
   expect_match(x$note, "loglik_group")
-  expect_match(x$note, "learn2-findings")
+  expect_match(x$note, "vignette\\('learning'\\)")
   # and the deviance refusal now names the sign rather than the slot
   d <- ln_small(ns = 4L, nt = 12L, seed = 65L)
   fit <- frmtmb::frm(

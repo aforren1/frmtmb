@@ -1,7 +1,7 @@
-# cox()'s baseline simplex in the chart of a mo() simplex
-# (dev/moparity-findings.md, item 4). On 0.69.0 (rellib-r7) the
-# baseline was a softmax: of the 200 data sets of
-# dev/moparity-cox-study.R, 5 stopped at "singular convergence (7)"
+# cox()'s baseline simplex in the chart of a mo() simplex.
+# On 0.69.0 the
+# baseline was a softmax: of 200 data sets,
+# 5 stopped at "singular convergence (7)"
 # with weights near 1e-50 and a warning, and seed 162 stopped 1.86e-4
 # below the maximum with a standard error lost.
 #

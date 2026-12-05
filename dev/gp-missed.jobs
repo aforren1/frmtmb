@@ -1,7 +1,0 @@
-frmtmb tests/testthat/test-gp-draw-inner.R
-frmtmb tests/testthat/test-gp-names.R
-frmtmb tests/testthat/test-quad-anchor.R
-frmtmb tests/testthat/test-ranef-brms-shape.R
-frmtmb tests/testthat/test-ranef-centered.R
-frmtmb tests/testthat/test-slope-center.R
-frmtmb tests/testthat/test-smooth-sd-refit.R

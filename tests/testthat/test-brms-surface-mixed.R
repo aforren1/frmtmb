@@ -3,7 +3,7 @@
 # a later lf() on a parameter bf() sets, the REML df, unused grouping
 # levels, the place of a non-centered intercept, default_prior() of
 # rr(), frm_multiple() displays and insight::get_predicted() on a
-# multinomial fit. brms's values are recorded in dev/parity2-findings.md.
+# multinomial fit. The expected values are brms's own.
 
 test_that("s() of an expression fits, as s() of the column it computes", {
   set.seed(4)

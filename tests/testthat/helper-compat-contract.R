@@ -1,7 +1,7 @@
 # What every contributed compatibility row promises, checked in a
 # session that holds every extension. test-compat-extensions.R runs it
 # in a child process; it is a helper so that the same function runs
-# there, here and under a mutation check (dev/testiso-contract-mutants.R).
+# there, here and under a mutation check.
 #
 # test-compat.R checks core's own rows in whatever session it runs in.
 # Three promises of the contributed rows can only be checked with every

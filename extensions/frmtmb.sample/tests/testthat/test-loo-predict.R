@@ -3,11 +3,10 @@
 # log_lik() matrix and one prediction matrix, so each is tested against
 # loo::psis() and loo::E_loo() called by hand on those matrices.
 #
-# Seen to fail on frmtmb.sample 0.20.0 (rellib-r10): every function was
+# Seen to fail on frmtmb.sample 0.20.0: every function was
 # missing ("could not find function"), add_criterion(x, "loo_R2")
 # refused by name, and with brms attached loo_predict() on draws reached
-# brms's generic with no method for frmtmb_draws. Log:
-# dev/loodraws-log/tests-base-loo-predict.txt.
+# brms's generic with no method for frmtmb_draws.
 
 skip_on_cran()
 skip_if_not_installed("loo")
@@ -353,7 +352,7 @@ test_that("newdata and the refits are refused, as loo() refuses them", {
   cs <- lp_case()
   d <- cs$ri
   # rows the model was not fitted on: a subset of the fitted rows is
-  # taken since the round of 2026-11-13 (test-draws-brms-surface.R)
+  # taken (test-draws-brms-surface.R)
   moved <- cs$dd[1:3, ]
   moved$x[2] <- moved$x[2] + 1
   for (f in list(loo_epred, loo_linpred, loo_predict)) {
@@ -527,8 +526,7 @@ test_that("on brms's own draws, every loo_*() is brms's to rounding", {
   # every term by S, so the dl and dx parts carry a headroom of S (1000
   # here). The old r_eff = 1 rule on a subset moved
   # loo_epred(draw_ids =) by 1e-4 of the largest value, far outside
-  # this bound (dev/loodraws-oldreff-check.R puts it back and shows
-  # the subset assertion failing).
+  # this bound (putting it back makes the subset assertion fail).
   eps <- .Machine$double.eps
   N <- nrow(dd)
   near <- function(a, b, tol) {

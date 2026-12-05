@@ -63,8 +63,8 @@ ddm_cont_lg <- function(y, crange) {
 #' density is at least the contaminant's (`d <= 0`) comes back as `lf`
 #' BIT FOR BIT, because `M` is exactly zero and the log is of exactly
 #' one. A row with `d > 0` comes back as `lf + M + log(exp(-M))`, which
-#' is `lf` to within the rounding of `M`. That is the identity item 3.5
-#' asks for, stated at the precision it holds.
+#' is `lf` to within the rounding of `M`. That is the identity the
+#' mixture must keep, stated at the precision it holds.
 #'
 #' `(d - m)` is parenthesized on purpose. For a row below the
 #' non-decision time under a stated `max_ndt`, `lf` is about -1.8e9, so
@@ -277,13 +277,13 @@ ddm_stop_cens_trunc <- function() {
 #' Without a deadline the slowest diffusion trial sets the top, the
 #' window grows with the sample, and lambda is estimated too low: on
 #' one subject of 4000 trials with a true share of 0.049, the observed
-#' range gave 0.0050 and covered on 5 of 25 seeds (review of
-#' 2026-09-24). That is refused rather than fitted.
+#' range gave 0.0050 and covered on 5 of 25 seeds. That is refused
+#' rather than fitted.
 #'
 #' Under a deadline the window runs from the fastest response to the
 #' deadline itself, not to the slowest response. Both were measured on
 #' one subject of 4000 trials, 25 seeds, contaminants uniform on `[0, 5]`
-#' and a 5 s deadline (dev/phase3b-cont-window.R): lambda 0.0508 with
+#' and a 5 s deadline: lambda 0.0508 with
 #' the deadline as the top against 0.0518 with the slowest response,
 #' for a true recorded share of 0.0496, both covering on 25 of 25. The
 #' deadline is also the one of the two that does not move with the
@@ -315,7 +315,7 @@ ddm_cont_default_range <- function(y, aterms) {
 
 #' Refuse a response outside the contaminant's window, by name.
 #'
-#' The review of punch round 1 found a response past the window's end
+#' A response past the window's end was once
 #' fitted without a word: the contaminant gave that row density zero and
 #' only the Wiener part was left to explain it. The interval-censored
 #' row's upper edge is a response time too and is checked with it.
@@ -337,7 +337,8 @@ ddm_cont_check_range <- function(y, aterms, crange) {
   invisible(NULL)
 }
 
-#' The refusals for what item 3.4 and 3.5 built for wiener() only.
+#' The refusals for the censoring and contaminant support that only
+#' wiener() has.
 #'
 #' Without these, lba(contaminant = TRUE) failed with R's "unused
 #' argument", and lba() or gddm() with cens() or trunc() failed with

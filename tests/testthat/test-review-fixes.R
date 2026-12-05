@@ -4,7 +4,7 @@
 # to CRAN-condition check time.
 skip_on_cran()
 
-# v0.21 code-review fixes: cross-feature guards and the outer-parameter
+# v0.21 fixes: cross-feature guards and the outer-parameter
 # map (mi()/profile alignment across confint, bounds, and sampling).
 
 test_that("rescor refuses cens()/trunc()/se() addition terms", {
@@ -78,7 +78,7 @@ test_that("influence machinery works with a constant dpar", {
   infl <- suppressWarnings(influence(fit, groups = "g"))
   # influence columns now align with vcov (mapped constants excluded)
   # get_coef()'s vector, which is every estimated coefficient;
-  # vcov() is brms's population-level block since item 2.6f
+  # vcov() is brms's population-level block since 0.61.0
   expect_identical(colnames(infl$fixed), rownames(vcov_estimated(fit)))
   cd <- cooks.distance(infl)
   expect_length(cd, 6L)

@@ -2,8 +2,7 @@
 # hmm simulator handed the state-dependent family the whole term list,
 # so the j-th row of a state read the trials() of the j-th row of the
 # data: 26% of the draws of a binomial hmm exceeded N with frmtmb.latent
-# 0.6.1 (dev/ndaterm-findings.md in the frmtmb repository; the
-# reviewer's construction, dev/ndaterm-rev-probe3.R). The tolerance is
+# 0.6.1. The tolerance is
 # a multiple of a Monte Carlo standard error measured from the draws.
 
 skip_on_cran()

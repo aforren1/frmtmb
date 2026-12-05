@@ -1,6 +1,5 @@
-# Prior bounds at the ends of a density's support (backlog 5005, 5027)
-# and on a centered intercept (5646). dev/priors2-bounds.R has the cases
-# on 0.82.0 and on this build.
+# Prior bounds at the ends of a density's support
+# and on a centered intercept (5646).
 
 pbe_data <- function(seed = 1, n = 120) {
   set.seed(seed)
@@ -75,8 +74,8 @@ test_that("an infinite-density end is refused only if the fit runs to it", {
                                      coef = "z", lb = 0, ub = 1)),
                "z (beta(0.5, 2), lb = 0). Toward that end",
                fixed = TRUE, class = "frmtmb_error")
-  # the guard absent, where the likelihood holds the fit off the end
-  # (review of lane priors2, F1): a poisson("identity") slope, whose
+  # the guard absent, where the likelihood holds the fit off the end:
+  # a poisson("identity") slope, whose
   # likelihood is 0 at b = 0, has its maximum inside, where a bound
   # just off the end finds it; 0.82.0 failed with "NA/NaN gradient
   # evaluation"
@@ -97,8 +96,8 @@ test_that("an infinite-density end is refused only if the fit runs to it", {
     expect_lt(abs(fe$opt$par - fi$opt$par) / abs(fi$opt$par), 1e-6,
               label = cs$d)
   }
-  # a maximum inside the slack of the end is not a run to it (short
-  # review of lane priors2, case H): an exposure of 1e7 per row puts it
+  # a maximum inside the slack of the end is not a run to it: an exposure of 1e7
+  # per row puts it
   # at b* = (S - 1/2) / (sum(x) + 1) = 4.854e-10, and a first version
   # refused it on position alone
   set.seed(5)
@@ -126,7 +125,7 @@ test_that("an infinite-density end is refused only if the fit runs to it", {
     class = "frmtmb_prior_unbounded_local")
   expect_identical(fy$opt$convergence, 0L)
   expect_gt(pbe_slope(fy), 0.1)
-  # the short review's case: y ~ x + z, the box run never near 0 (P3)
+  # y ~ x + z, the box run never near 0
   set.seed(1)
   d3 <- data.frame(x = stats::rnorm(150), z = stats::rnorm(150))
   d3$y <- 1 + 0.4 * d3$x - 0.3 * d3$z + stats::rnorm(150, sd = 0.7)
@@ -189,8 +188,8 @@ test_that("a bound through a link lands inside the density's support", {
   hi2 <- vapply(ends2, bi, 0, pm = sdp, which = "ub")
   expect_true(all(exp(lo2) >= ends2) && all(exp(hi2) <= ends2))
   # near 1 the logit is flat in ulps of its argument, and a first
-  # version that stepped one ulp at a time left 61 of 602 ends outside
-  # (review of lane priors2, F3); each lands inside now
+  # version that stepped one ulp at a time left 61 of 602 ends outside;
+  # each lands inside now
   ends3 <- c(1 - 10^-seq(2, 5, by = 0.01), 0.99981802991413904)
   lo3 <- vapply(ends3, bi, 0, pm = lg, which = "lb")
   hi3 <- vapply(ends3, bi, 0, pm = lg, which = "ub")
@@ -216,7 +215,7 @@ test_that("a bound through a link lands inside the density's support", {
   expect_lt((0.3 - zi) / 0.3, 1e-8)
   # a lower bound above the support maps to NaN, as one below it does;
   # 0.82.0 and a first version read both as "constrains nothing" and
-  # fitted zi lb = 2 with no bound (short review of lane priors2)
+  # fitted zi lb = 2 with no bound
   expect_error(frm(cnt ~ z, data = dz, family = zero_inflated_poisson(),
                    prior = set_prior("", class = "zi", lb = 2)),
                "lb = 2 is outside the support", fixed = TRUE,
@@ -248,8 +247,8 @@ test_that("a bound through a link lands inside the density's support", {
 test_that("a bound on a centered intercept is refused, as brms reads it", {
   d <- pbe_data()
   d$xs <- d$z + 10
-  # brms 2.23.0 bounds its temporary intercept for centered predictors
-  # (dev/priors2-brms.R, I1); 0.82.0 bounded the intercept at zero, and
+  # brms 2.23.0 bounds its temporary intercept for centered predictors;
+  # 0.82.0 bounded the intercept at zero, and
   # the slope fell from 0.405 to 0.208
   for (pr in list(set_prior("", class = "Intercept", lb = 3),
                   set_prior("normal(0, 5)", class = "Intercept", ub = 9))) {

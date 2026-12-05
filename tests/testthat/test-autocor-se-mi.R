@@ -71,7 +71,7 @@ test_that("se() beside a residual correlation term needs sigma = TRUE", {
 test_that("se() beside a latent cov = FALSE residual is refused, as brms", {
   # brms refuses it for every family; on skew_normal() frmtmb's Laplace
   # fit of it was 5.4 nats off the exact marginal, its slope 2.6 standard
-  # errors from the exact maximum (dev/parity3-findings.md, item 7075)
+  # errors from the exact maximum
   d <- acse_data()
   for (se in c("se(s, sigma = TRUE)", "se(s)")) {
     expect_error(

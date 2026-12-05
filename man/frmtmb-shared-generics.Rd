@@ -6,7 +6,7 @@
 \description{
 nlme is Recommended and ships with R; generics declares only base
 packages, \code{library(generics)} costing 0.000 s at the minimum of 12
-replicates against 0.860 s for lme4 (\code{dev/generics-loadcost.R}).
+replicates against 0.860 s for lme4.
 So these four are free. Three of them need nothing further;
 \code{refit} also joins the run-time table, because lme4 defines a
 rival \code{refit} that this import cannot reach.

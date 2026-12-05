@@ -199,8 +199,8 @@ test_that("a long ar1 series now tapes and fits", {
 
 test_that("sdv_multi's grammar mapping is exact (the acceptance proof)", {
   # The multivariate stochastic volatility model of Skaug and Yu (2014),
-  # in miniature. The full n = 945 run lives in dev/tmb-examples-check.R;
-  # this is its regression form, at a length that keeps the file quick.
+  # in miniature: the regression form of the full n = 945 run, at a
+  # length that keeps the file quick.
   #
   # The claim is about the two LIKELIHOODS, not about two optimizers, so
   # the reference objective is evaluated at frmtmb's estimates rather

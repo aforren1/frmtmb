@@ -1,5 +1,5 @@
-# car() blocks moved from frmtmb's tests/testthat/test-review-v28.R (the
-# v28 review's car items A5 and A7 and its boundary check), unchanged.
+# car() blocks moved from frmtmb's tests/testthat/test-review-v28.R (its
+# car items and its boundary check), unchanged.
 
 # Test files see the package namespace but not each other, so the two
 # references this file shares with test-car-spde.R are repeated here:

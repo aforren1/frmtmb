@@ -1,7 +1,7 @@
 # Two gp() terms on the same covariates share brms's label (R/gp-by.R
 # gp_brms_terms()). brms 2.23.0 repairs the names with make.unique(sep =
 # "__"): `y ~ gp(x1, k = 10) + gp(x1, k = 5)` has sdgp_gpx1, sdgp_gpx1__1,
-# lscale_gpx1 and lscale_gpx1__1 (dev/gp-findings.md, 5006).
+# lscale_gpx1 and lscale_gpx1__1.
 
 gpn_data <- function() {
   set.seed(5006)

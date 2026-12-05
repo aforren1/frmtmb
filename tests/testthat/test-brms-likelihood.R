@@ -42,7 +42,7 @@
 #   Sys.setenv(FRMTMB_BRMS_FIT_TESTS = "true", NOT_CRAN = "true")
 # Compiled programs are cached under FRMTMB_STAN_CACHE, keyed by the
 # hash of the Stan code and the rstan version, so only the first run of
-# a shape pays for it. See dev/brms-likelihood-tests.md.
+# a shape pays for it.
 
 # ---------------------------------------------------------------------
 # The translator, tested on its own before any density is compared.
@@ -399,7 +399,7 @@ test_that("row 16c: zero-one-inflated beta with zoi ~ x", {
 # Rows 16d to 16g fit to a gradient of 1e-6 rather than frm()'s default
 # 1e-3, so that check B reads brms's gradient at an optimum and not at
 # wherever nlminb stopped: row 16e's seed stopped at 8.9e-4, inside
-# check B's 1e-3 by a margin a platform could eat (dev/fams2-findings.md).
+# check B's 1e-3 by a margin a platform could eat.
 lp_tight <- frmtmb_control(grad_tol = 1e-6, restarts = 3)
 
 test_that("row 16d: extended-support beta with kappa ~ x", {
@@ -481,7 +481,7 @@ test_that("row 16h: logit hurdle cumulative with disc or cs()", {
   # With disc modeled or cs() terms brms reads the logit through its
   # generic hurdle_cumulative_logit_lpmf, whose top category brms 2.23.0
   # tested as y == nthres + 2: it read thres[nthres + 1], and Stan stopped
-  # with "index out of range" (dev/upstream-bugs.md, brms-1). brms 2.24.0
+  # with "index out of range". brms 2.24.0
   # tests nthres + 1 (#1952), so the default link is checked here.
   dc <- hurdle_cum_data(18)
   fit <- frm(bf(y ~ x, disc ~ 0 + x), family = hurdle_cumulative(),
@@ -537,7 +537,7 @@ test_that("row 16o: ordered beta, probit, with (1 | g) and kappa ~ x", {
 })
 
 # Rows 12e to 12g: brms's discrimination `disc` and its threshold
-# structures on the ordinal families (dev/ordinal-findings.md). The data
+# structures on the ordinal families. The data
 # put a covariate z on the latent scale's spread, so disc ~ 0 + z has
 # something to find; disc is modeled without an intercept because the
 # likelihood cannot tell one apart from the scale of the thresholds.
@@ -551,7 +551,7 @@ test_that("row 16o: ordered beta, probit, with (1 | g) and kappa ~ x", {
 # a NaN gradient on these data (seed 20260930 has a row with
 # disc * (mu - thres_k) = 8.75, where exp(-exp(th)) underflowed), and
 # its row ran on seed 20260931; brms 2.24.0 reads it on the log scale
-# (#1962), and its gradient there is finite (dev/ordinal-r87-brms15.R).
+# (#1962), and its gradient there is finite.
 ord_disc_data <- function(seed, n = 300) {
   set.seed(seed)
   d <- data.frame(x = rnorm(n), z = rnorm(n),
@@ -734,7 +734,7 @@ test_that("row 17b: theta2 ~ x makes component 1 the reference, as brms", {
 
   # brms holds the theta WITHOUT a formula at 0: here theta1, where
   # frmtmb held the last component at 0 and refused theta2 ~ x until
-  # 0.61.0 (dev/correct-findings.md, item 6). brms's density at frmtmb's
+  # 0.61.0. brms's density at frmtmb's
   # estimate, and its zero gradient there, are what say the two
   # parameterize the mixing weight the same way.
   set.seed(37)
@@ -844,7 +844,7 @@ test_that("check C: row 3's (1 | g) variant, monotonic interaction", {
   dm$y <- 1 + c(0, 1, 1.6, 2)[dm$inc + 1] + 0.3 * dm$z + rnorm(300)
   # the interaction's simplex has a weight at 0, so its coordinate has
   # no standard error, on every platform since the check asks tier 3
-  # first (lane setier)
+  # first
   fit <- allow_warnings(
     frm(bf(y ~ mo(inc):z + (1 | g)) + gaussian(), data = dm),
     "Standard errors are not available")
@@ -1026,7 +1026,7 @@ test_that("check C: row 23, me() noise-free terms", {
   # that linear map's. Three shapes: two correlated terms and their
   # interaction (zme is a matrix and Lme a Cholesky factor), a me() in
   # a dpar formula, and two uncorrelated groups, one of them one latent
-  # value per level of g (Jme_2). dev/me-brms-lp.R prints the numbers.
+  # value per level of g (Jme_2).
   set.seed(23)
   n <- 80
   tx <- rnorm(n, 1, 0.8)
@@ -1061,7 +1061,7 @@ test_that("check C: row 23b, me() with priors on meanme, sdme and corme", {
   # constant (helper-me-lp.R). Four points each, the mode and three
   # around it, value and gradient: one me(), two me(gr = g) with a
   # group's corme prior and coefficient-specific meanme and sdme
-  # priors, and me() beside (1 | h). dev/meme-l1.R prints the numbers
+  # priors, and me() beside (1 | h)
   for (cs in me_lp_cases()) {
     r <- me_lp_points(cs, npts = 4, seed = 23)
     expect_lt(r$spread, 1e-8, label = cs$label)
@@ -1153,7 +1153,7 @@ test_that("check C: row 11, s(x) is a random effect with one basis", {
   expect_par_roundtrip(sf, pars)
 
   # The two s() bases are the same columns: both call
-  # mgcv::smoothCon() with diagonal.penalty = TRUE since the round of
+  # mgcv::smoothCon() with diagonal.penalty = TRUE since
   # 2026-10-05 (before, frmtmb's was a permutation of brms's). The map
   # brms_basis_map() builds is then the identity; it would refuse a
   # non-orthogonal one, which would change the i.i.d. prior.
@@ -1234,7 +1234,7 @@ test_that("check C: row 10, gp(x, k = 10) Hilbert-space approximation", {
   bform <- brms::bf(y ~ gp(x, k = 10))
   # the likelihood's maximum is the basis's white limit, rising all the way
   # to it (-29.874 at 0.4 of the spacing, -29.503 there), and the fit says
-  # sdgp and lscale are not determined apart (dev/gpfield-dbg7.R), with a
+  # sdgp and lscale are not determined apart, with a
   # boundary message where the ridge is proved level, else the warning
   fit <- allow_gp_basis(allow_warnings(
     frm(bf(y ~ gp(x, k = 10)) + gaussian(), data = d10),
@@ -1273,8 +1273,8 @@ test_that("check C: row 10, gp(x, k = 10) Hilbert-space approximation", {
 # nothing, so the constant and the gradient hold to this file's own tolerances.
 # With brms's own line both carry the nuggets' difference, 1e-12 against
 # 1e-12 * sdgp^2, which at sdgp 0.91 on this file's row 10a design is 0.015 in
-# the joint and 0.63 in the inner gradient, and 1e-3 would decide on rounding
-# (dev/ncgp-findings.md). Row 10a reads the own line too, with its measured
+# the joint and 0.63 in the inner gradient, and 1e-3 would decide on rounding.
+# Row 10a reads the own line too, with its measured
 # size.
 gpn_rel_line <- function(code) {
   new <- gsub("cov[n, n] += 1e-12;", "cov[n, n] += 1e-12 * square(sdgp);", code,
@@ -1394,7 +1394,7 @@ test_that("check C: row 10c, the approximate gp() on unsorted positions", {
   # it has no kernel factor and no nugget, and its tape did not move
   skip_unless_brms_fit()
   dd <- gpn_data()
-  # at the basis's white limit, as row 10 (dev/gpfield-dbg7.R)
+  # at the basis's white limit, as row 10
   fit <- allow_gp_basis(allow_warnings(
     frm(bf(y ~ gp(x, k = 10)), family = gaussian(), data = dd),
     "spacing its basis resolves"))
@@ -1657,8 +1657,8 @@ test_that("row 22c: the softit link is brms 2.24.0's model", {
 
   # brms 2.23.0 emitted both softit helpers with a vector / vector
   # division, which stanc rejects, so no brms model with this link
-  # compiled and frmtmb's softit was checked against brms's R side only
-  # (dev/upstream-bugs.md, brms-2). brms 2.24.0 writes `./` (#1962), so
+  # compiled and frmtmb's softit was checked against brms's R side only.
+  # brms 2.24.0 writes `./` (#1962), so
   # its program is the reference: on the bernoulli, and on cumulative()
   # and hurdle_cumulative(), whose densities brms 2.24.0 reads through
   # its new log_inv_softit() and log1m_inv_softit(). acat("softit") is
@@ -1715,7 +1715,7 @@ test_that("row 24b: rate() with cens() and with trunc()", {
   # mu * denom, in the CDF as in the density; until this row the pair was
   # "untested" in frm_compat(). Right (1) and left (-1) censoring at the
   # observed count, and a window that holds every count. Check A to
-  # 5.1e-13 on every shape (dev/hygiene-ratecens.R, seed 1519).
+  # 5.1e-13 on every shape.
   set.seed(1519)
   n <- 300
   dr <- data.frame(x = rnorm(n), time = runif(n, 0.5, 4))

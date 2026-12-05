@@ -238,7 +238,7 @@ test_that("sum-to-zero with one threshold in every thres(gr = ) level", {
 # The density at a CHOSEN parameter vector, disc away from 1, against
 # brms's R-side density there. At an optimum a density that ignored disc
 # would still agree with brms, because the disc coefficient would stay at
-# its start of 0 (disc = 1): the review's mutants that dropped disc from
+# its start of 0 (disc = 1): mutants that dropped disc from
 # acat's logit path, from cratio and from the grouped sequential density
 # passed every test that compared at the fit's own optimum.
 ordt_fixed_point <- function(fit, disc_coef) {

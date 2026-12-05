@@ -266,7 +266,7 @@ frm_periodogram <- function(x, fs = NULL,
 #' statistic, so what is bought at small counts is bought by asking for
 #' more evidence rather than by refusing to look.
 #'
-#' Measured in dev/freq-findings.md and dev/spectral2-findings.md. At
+#' Measured: at
 #' 127 ordinates the untapered exponent-3 power law is caught about 92%
 #' of the time (it was 0%), a k-averaged periodogram declared raw is
 #' caught 98 to 100% at k = 4 and 8 down to 31 ordinates, and no
@@ -294,7 +294,7 @@ whittle_smooth_frac <- function(nf) {
   # 120000 samples a cell, the 1e-4 quantile of the statistic agrees
   # across the lags to within the spread of the estimate, and the two
   # smallest knots were settled by 500000 direct samples at the
-  # threshold itself (dev/spectral2-findings.md).
+  # threshold itself.
   knots_nf <- c(24, 32, 48, 64, 96, 128, 192, 256, 384, 512)
   knots_fr <- c(0.123, 0.171, 0.236, 0.279, 0.359,
                 0.400, 0.455, 0.494, 0.500, 0.500)
@@ -328,9 +328,7 @@ whittle_smooth_frac <- function(nf) {
 # correlation refused the HONEST declaration of those estimates as well
 # (a three-bin Daniell declared as three was refused 68% of the time at
 # 127 ordinates, and a single Slepian taper 27%), which is a refusal
-# charged to a user who did everything right. Every number here is
-# measured in dev/spectral2-findings.md and
-# dev/reviews/2026-09-08-spectral2.md.
+# charged to a user who did everything right.
 whittle_diff_lag <- 3L
 
 whittle_valid_y <- function(tapers) {

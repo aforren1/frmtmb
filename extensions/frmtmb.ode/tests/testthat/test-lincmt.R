@@ -297,7 +297,7 @@ test_that("a genuine eigenvalue collision keeps its value, and its
   # lincmt_disp() reaches that through acos(), whose derivative is
   # infinite where a double root puts its argument at one, so the
   # gradient is NaN while the two roots are unresolved and finite once
-  # they are. dev/lincmt/lincmt-f6.R measures the line: NaN while the
+  # they are. Measured on the line: NaN while the
   # split has underflowed to 2.8e-16, finite and agreeing with a
   # central difference to 2.4e-09 from a split of 5.2e-09 upward. The
   # value is right on both sides. ?frm_lincmt's "Boundary" says so.

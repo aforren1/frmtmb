@@ -67,8 +67,8 @@ get_varcov.frmtmb_fit <- function(x, ...) {
   # ggeffects, modelbased and parameters form products such as a' V a
   # from it, which on a design ill-conditioned beyond se_product_kappa
   # lose every digit: from the whole matrix a fitted value's SE at
-  # degree 8 was 0.779 of lm()'s, where 0.70.0 gave NaN (review of lane
-  # illse, item 2). Below that bound the products keep at least four
+  # degree 8 was 0.779 of lm()'s, where 0.70.0 gave NaN.
+  # Below that bound the products keep at least four
   # digits, and a reader's own products are analytic (marginaleffects'
   # numerical Jacobian is gated in get_vcov()).
   if (cov_products_lossy(x)) {
@@ -167,7 +167,7 @@ get_residuals.frmtmb_fit <- function(x, ...) {
 
 # insight::get_predicted() has no method for this class, so it fell
 # through to its default, which calls predict(x, type = ) and then
-# fitted(x, type = ). Neither takes `type` any more (item 2.6d), and
+# fitted(x, type = ). Neither takes `type` any more (since 0.61.0), and
 # insight's default WARNS and returns NULL rather than erroring, which
 # is a silent loss of every prediction. A method of its own says which
 # quantity each of insight's `predict` values is here, and it can carry
@@ -267,7 +267,7 @@ get_predicted.frmtmb_fit <- function(x, data = NULL,
 #' @exportS3Method insight::find_statistic
 find_statistic.frmtmb_fit <- function(x, ...) {
   # No measured call site in insight or marginaleffects passes a
-  # name this method lacks (dev/argspell-exempt2.R), so the
+  # name this method lacks, so the
   # exemption was a hole rather than a contract.
   frm_check_dots(...)
   "z-statistic"
@@ -276,7 +276,7 @@ find_statistic.frmtmb_fit <- function(x, ...) {
 #' @exportS3Method insight::link_inverse
 link_inverse.frmtmb_fit <- function(x, ...) {
   # No measured call site in insight or marginaleffects passes a
-  # name this method lacks (dev/argspell-exempt2.R), so the
+  # name this method lacks, so the
   # exemption was a hole rather than a contract.
   frm_check_dots(...)
   rspec <- x$spec$responses[[1L]]
@@ -287,7 +287,7 @@ link_inverse.frmtmb_fit <- function(x, ...) {
 #' @exportS3Method insight::link_function
 link_function.frmtmb_fit <- function(x, ...) {
   # No measured call site in insight or marginaleffects passes a
-  # name this method lacks (dev/argspell-exempt2.R), so the
+  # name this method lacks, so the
   # exemption was a hole rather than a contract.
   frm_check_dots(...)
   rspec <- x$spec$responses[[1L]]

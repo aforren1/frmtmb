@@ -7,7 +7,7 @@
 # density of the posterior draws at the point over the kernel density of
 # the prior draws there. A remembered number would only say that this
 # machine's chain has not moved. The agreement with brms's own numbers
-# on one model is measured in dev/priordraws-evidence.R.
+# on one model was measured separately.
 
 skip_on_cran()
 withr::local_options(mc.cores = 1, .local_envir = teardown_env())

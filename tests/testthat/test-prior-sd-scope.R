@@ -1,6 +1,6 @@
 # Which standard deviations a class "sd" prior reaches, against brms
-# 2.23.0's stancode on the same models (dev/correct-log/brms-priors.txt
-# and brms-priors2.txt, script dev/correct-brms-probe.R). brms keys its
+# 2.23.0's stancode on the same models.
+# brms keys its
 # sd rows by response, distributional parameter and nonlinear
 # parameter, and an empty field there means the empty one, not "every":
 #

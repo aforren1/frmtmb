@@ -22,9 +22,9 @@ prior_conflict_z <- 4
 #' penalized log-likelihood. The default start is the least-squares
 #' solution, so the fit took the lower mode in silence, where the body
 #' spelling `a + b * x`, whose start is the prior's location, took the
-#' higher one (dev/nlstop-prior.R, seeds 6201 to 6203). The same holds for
+#' higher one. The same holds for
 #' a prior on the centered intercept: `normal(0, 1e4)` on it stopped
-#' 3613.6 below the mode near 0 (review of lane nlstop, MAJOR 2). A
+#' 3613.6 below the mode near 0. A
 #' coefficient is in conflict when its estimate, or the centered
 #' intercept a prior reads (`offset`), lies more than `prior_conflict_z`
 #' scales of a normal, Student t or logistic prior from its location. The
@@ -34,8 +34,8 @@ prior_conflict_z <- 4
 #' It runs only where the second mode can be: the likelihood has a free
 #' dispersion or scale in the outer vector (free_dispersion()). A
 #' logistic GLMM of 20000 rows with five slopes in conflict paid 2.1 times
-#' its fit for a restart that never won, and refit() 2.5 times (review,
-#' MAJOR 1). The caller runs it on a cold start only (frm()'s own call,
+#' its fit for a restart that never won, and refit() 2.5 times.
+#' The caller runs it on a cold start only (frm()'s own call,
 #' no warm template), so refits, influence(), frm_allfit(), anova()'s ML
 #' refit and the autoscale pre-fit keep the mode they are handed.
 #' Nonlinear coefficients already start at their prior's location
@@ -120,8 +120,8 @@ prior_conflict_escape <- function(obj, opt, frame, entries, control,
 #' coefficient in the outer vector? A probability (zi, hu, zoi, coi, a
 #' mixture weight theta<k>) is not one: it does not widen the likelihood
 #' around a coefficient the prior pulls away from the data, and
-#' zero_inflated_poisson() took the restart on its zi alone (short check
-#' of the review of lane nlstop, S2). A parameter fixed by `dpar = value`
+#' zero_inflated_poisson() took the restart on its zi alone.
+#' A parameter fixed by `dpar = value`
 #' has none.
 #'
 #' @noRd
@@ -162,8 +162,8 @@ prior_conflict_message <- function(opt) {
 #' the log-likelihood's flattest direction in their log magnitudes.
 #'
 #' A ridge that runs to a limit of a body is nearly flat over any factor:
-#' on the bernoulli Michaelis-Menten row of the review's fresh set (seed
-#' 55, dev/nlstop-mm55.R) Vm and K scaled together by 0.5 to 1e4 moved the
+#' on the bernoulli Michaelis-Menten row of a fresh set (seed
+#' 55) Vm and K scaled together by 0.5 to 1e4 moved the
 #' log-likelihood by at most 1.7e-5. A coefficient that is merely small,
 #' b2 near 0 in b1 * exp(b2 * x), is moved by this factor to a value the
 #' data do read.
@@ -177,7 +177,7 @@ nl_limit_factor <- 1000
 #' A body such as `Vm * xp / (K + xp)` approaches `(Vm / K) * xp` as Vm and
 #' K grow together, so the likelihood has no maximum there, only a limit,
 #' and the optimizer stops anywhere along the ridge with a small gradient
-#' and finite standard errors. On the review's fresh rows (bernoulli, seed
+#' and finite standard errors. On fresh rows (bernoulli, seed
 #' 55) the fit returned Vm = 1.3e4 and K = 1.8e5 at code 0 with no warning,
 #' 1.7e-5 below the linear model's log-likelihood. Such ridges are
 #' straight in the log magnitudes of the coefficients, (1, 1) there and (1,
@@ -192,7 +192,7 @@ nl_limit_factor <- 1000
 #' log-likelihood by no more than `grad_tol`, the data do not determine the
 #' coefficients, and it says so. On mm 55 Vm and K times 1000 raised it by
 #' 1.7e-5, and divided by 1000, where the body bends within the data,
-#' lowered it by 1.8e-2 (dev/nlstop-limit.R).
+#' lowered it by 1.8e-2.
 #'
 #' Returns the warning's text, or NULL.
 #'
@@ -253,7 +253,7 @@ nl_limit_message <- function(fit) {
   # after one Newton step across w from there, whichever is lower: the
   # flattest direction of a ridge that bends leaves it after a 1000-fold
   # move (on a * (exp(b * x) - 1) the move lost 0.0200 where the ridge
-  # itself, (1000, 1/1000), gains 0.0033; review of lane nlstop, MINOR 1),
+  # itself, (1000, 1/1000), gains 0.0033),
   # and a step on the curvature at the fit comes back to it
   f <- function(w, t) {
     q <- p0
@@ -313,7 +313,7 @@ nl_limit_message <- function(fit) {
 #'
 #' `a / (x + b)^2` and `a * (x + b)^-2` are one model; the first was not
 #' read, since `(x + b)^2` is not affine in b, and stopped 710 to 862 below
-#' the maximum the second reached (review of lane nlband, finding 10).
+#' the maximum the second reached.
 #'
 #' @noRd
 nl_denoms <- function(e) {
@@ -391,7 +391,7 @@ nl_pole_walls <- function(frame, lp, tpl, par, at, dens, y = NULL) {
     # the second difference of an affine denominator is its rounding,
     # about |value| eps on each row: on a two-fold dilution to x 5.4e5 that
     # was above 1e-8 of the step, and whether the walls were read was
-    # rounding's choice (review of lane nlband, finding 11)
+    # rounding's choice
     tol <- 1e-8 * sc + 16 * .Machine$double.eps * pmax(abs(a), abs(b), abs(m))
     if (!(sc > 0) || any(abs(b - 2 * a + m) > tol)) next
     reads <- abs(s) > 1e-12 * max(abs(s))
@@ -426,14 +426,14 @@ nl_pole_walls <- function(frame, lp, tpl, par, at, dens, y = NULL) {
 #' side, the odds against a hole on rows of a smooth density, and the
 #' most holes one band starts in.
 #'
-#' Measured by dev/nlband-holes2.R on 400 draws of each design of 20 to
+#' Measured on 400 draws of each design of 20 to
 #' 1000 rows (100 and 20 draws at 1e4 and 1e5): with no hole in the data,
 #' a start ran on at most 3.2 percent of uniform, normal, lognormal,
 #' exponential and t3 draws up to 1000 rows (lognormal at 1000), and on at
 #' most 10 percent at 1e4 and 1e5 rows (exponential at 1e5, 2 of 20);
 #' never more than 2 starts on one draw. A hole of half width 0.3 in 400
-#' uniform rows on (0, 4), the band data of the review of lane nlstop2
-#' (F4), was found on 400 of 400 draws, one of half width 0.1 on 398. A
+#' uniform rows on (0, 4) was found on 400 of 400 draws, one of half
+#' width 0.1 on 398. A
 #' window of 21 gaps with 5 walls a side started on up to 75 percent of
 #' the draws without a hole: the median of few gaps is noisy, and the gaps
 #' of a tail grow.
@@ -451,13 +451,13 @@ nl_hole_max <- 2L
 #' A pole the optimizer cannot reach can sit in a gap of the data: `a /
 #' (x + b)` on y = 1 / (x - 2) + noise, with no rows within 0.3 of 2,
 #' stopped at b 0.39 with every denominator positive, 592 below the
-#' maximum at b -2.00 (review of lane nlstop2, F4). Each of the n - 1 gaps
+#' maximum at b -2.00. Each of the n - 1 gaps
 #' between rows' walls is a piece of the line with a maximum of its own,
 #' so a start in each is out of reach on dense data. The maximum can be in
 #' a narrow gap: y = 1 / (x - 2) + noise on 400 rows of U(0, 4), with no
 #' hole, has its pole between two adjacent rows, and the fit stops 1575 to
-#' 2100 short in silence on 0.83.0 and 0.84.0 (review of lane nlband, item
-#' 3). This rule does not reach that, nl_pole_jumps() does; this one
+#' 2100 short in silence on 0.83.0 and 0.84.0.
+#' This rule does not reach that, nl_pole_jumps() does; this one
 #' starts only where a gap is wide enough to be a hole in the data. A gap
 #' is a hole when it is wider than log2(nl_hole_odds * m) times the running
 #' median of the 2 * nl_hole_window + 1 gaps around it, m gaps in all:
@@ -497,10 +497,10 @@ nl_pole_holes <- function(w) {
 #' extremes on both sides, and no gap of the walls is wide there: `a / (x +
 #' b)` on y = 1 / (x - 2) + N(0, 0.2), 400 rows of U(0, 4), stopped at b
 #' 0.06, 5.20 and 0.88, code 0 and no condition, 2005, 2100 and 1575 below
-#' the maximum at b -2.0000 (review of lane nlband, item 3). Every gap of
+#' the maximum at b -2.0000. Every gap of
 #' the walls holds a maximum of its own, and the one with the pole stands
 #' alone: on those rows the profile log-likelihood of the gaps beside it is
-#' that of the fit clear of the poles (dev/nlpole-envelope.R), so neither
+#' that of the fit clear of the poles, so neither
 #' a coarse scan of the gaps nor a search along them finds it, and a start
 #' in each of n - 1 gaps costs n - 1 runs. The response of the rows beside
 #' the pole does show it. `wr` are the rows' walls and `yr` their
@@ -509,11 +509,11 @@ nl_pole_holes <- function(w) {
 #' against the running median of the 2 * nl_hole_window + 1 jumps around
 #' it, and a gap is returned where it is more than log2(nl_hole_odds * m)
 #' times that, m jumps in all, as nl_pole_holes() reads a gap of the
-#' walls: on the review's dense rows the pole's jump is about 400 of
+#' walls: on dense rows the pole's jump is about 400 of
 #' them. Returns a matrix with columns `lo` and `hi`, the `nl_hole_max`
 #' largest by that ratio first, or `NULL`.
 #'
-#' Measured by dev/nlpole-jump.R, 200 draws of each design with a pole
+#' Measured on 200 draws of each design with a pole
 #' and 400 without (50 at 1e4 rows): the pole's gap was among those
 #' returned on 200 of 200 dense draws of 100 to 4000 rows, and on 184 of
 #' 200 at 50 rows with noise sd 1; with no pole, a gap was returned on no
@@ -584,20 +584,19 @@ nl_wall_steps <- c(0.5, 0.9, 0.99, 0.999, 0.9999, 1 - 1e-6)
 #' wall at any point, and rises toward the other, sits on it to within
 #' rounding: on bernoulli data with the pole on a row a run ended 5.5e-14
 #' from the row's wall, with that row's probability 1 at every point
-#' between (dev/nlpole-wallsup.R, seed 3). An end level toward both walls
+#' between. An end level toward both walls
 #' is not on either: on data the gap separates the run goes on toward a
-#' at infinity, every row's probability at its outcome (review of lane
-#' nlpole, fix round 1). A maximum near a wall is kept: a pole 0.003
+#' at infinity, every row's probability at its outcome.
+#' A maximum near a wall is kept: a pole 0.003
 #' below the first row above a hole, nearer that row's wall than the
 #' walls' median gap (0.0060 to 0.0069), is the maximum, 1510 to 1611
 #' above the fit, and the rule
-#' before this one refused it (review of lane nlband, item 4); a pole
+#' before this one refused it; a pole
 #' between two adjacent rows is always nearer a wall than that.
 #'
 #' A lower point proves only that `par` is not the gap's maximum, not that
 #' the gap has none; a run that stopped short of an interior maximum would
-#' be refused with it. No run of the lane's designs or the review's has
-#' ended that way (filed in the round of 2026-11-22).
+#' be refused with it. No measured run has ended that way.
 #'
 #' @noRd
 nl_wall_rises <- function(obj, par, j, walls) {
@@ -614,7 +613,7 @@ nl_wall_rises <- function(obj, par, j, walls) {
   tol <- nl_probe_gain(f0)
   # a rise must clear the objective's rounding: 5e-14 from the wall, the
   # first point read 2.8e-14 above the end on 3 of 24 roundings of that
-  # design (dev/nlpole-wallk.R)
+  # design
   up_tol <- 1e-10 * max(1, abs(f0))
   ws <- walls[is.finite(walls)]
   up <- logical(length(ws))
@@ -641,10 +640,10 @@ nl_wall_rises <- function(obj, par, j, walls) {
 #'
 #' On the fresh rows the fits held by a band (binomial seeds 11, 33 and 44)
 #' sit 0.32 to 0.53 median gaps from a wall, and the fits clear of it 68 to
-#' 669 (gaussian, poisson, gamma, cumulative; dev/nlstop2-polegeo.R). A fit
+#' 669 (gaussian, poisson, gamma, cumulative). A fit
 #' between rows' poles can sit further from a wall than one gap: the
 #' pieces between the walls of K + xp on those rows are up to 10.4 median
-#' gaps wide (dev/nlstop2-gaps.R). Whether `c` is between the first and
+#' gaps wide. Whether `c` is between the first and
 #' last wall does not decide it: the walls of `1 + b * x` with x of both
 #' signs lie on both sides of every b, the fit sits in the wide piece
 #' between the two groups, 7.5 to 20 gaps from a wall, and its denominator
@@ -657,12 +656,12 @@ nl_pole_pressed <- function(wl) {
 
 #' Optimize a nonlinear fit again from beyond the poles of its bodies.
 #'
-#' On the review's fresh rows (binomial `Vm * xp / (K + xp)`, xp in 0.1
+#' On fresh rows (binomial `Vm * xp / (K + xp)`, xp in 0.1
 #' to 5) the default fit of seed 11 stopped at code 0 with no warning at K
 #' -0.1825, between the walls at -0.18 and -0.183 of rows inside the data,
 #' 4.32 below the maximum at K -6.0152; seed 44 stopped at K -0.1103, 0.004
 #' beside the wall of the smallest xp, 0.92 below the maximum at K
-#' -6.4531 (dev/reviews/nlstop-review-pole.R). No restart the fit makes
+#' -6.4531. No restart the fit makes
 #' crosses a wall: the sign probe starts K at -1, inside the band of walls
 #' from -5 to -0.1. Where a band of walls of some coefficient holds the fit
 #' (nl_pole_walls(), nl_pole_pressed()), the optimizer runs
@@ -753,9 +752,9 @@ nl_pole_escape <- function(run, frame, fit) {
           # from a fit on a ridge to a limit of the body (Vm 3e8 in Vm * x
           # / (K + x)) the run from the hole ended at log-likelihood
           # -5.5e9, where a start at Vm 0 to 100 reached the hole's
-          # maximum (dev/nlband-dbg2.R), and from a student fit with log
+          # maximum, and from a student fit with log
           # nu at its limit, 19.7, the kept fit was 16 to 44 below the
-          # hole's maximum (review of lane nlband, item 2)
+          # hole's maximum
           if (NROW(hs) && is.null(cold)) cold <- nl_cold_par(frame, pn)
           from <- list(NULL)
           q <- cold
@@ -837,7 +836,7 @@ nl_pole_escape <- function(run, frame, fit) {
          lo = ck$lo, hi = ck$hi)
   }
   # every run that beats the fit, best first: a refit that is refused
-  # passes the turn to the next (short check of lane nlband, item 2)
+  # passes the turn to the next
   runs <- list()
   for (i in seq_along(starts)) {
     p <- starts[[i]]$from %||% fit$opt$par
@@ -939,16 +938,16 @@ nl_cold_par <- function(frame, pn) {
 #' A run from a hole can rise without end. On bernoulli data that the
 #' hole separates (y = 1 for x > 2 on the band data), the run and its
 #' refit ended at log-likelihood -5e-268 with a = 1221, code 0 and no
-#' warning, and the escape returned it (review of lane nlband, item 1).
+#' warning, and the escape returned it.
 #' Neither the limit check nor the standard-error check marks that fit:
 #' nl_limit_message() returns NULL with and without its gate, and the
-#' analysis keeps every standard error, 8.6e133 for a and 1.4e131 for b
-#' (dev/nlband-dbg3.R). That is a supremum, not a maximum. The bound is
+#' analysis keeps every standard error, 8.6e133 for a and 1.4e131 for b.
+#' That is a supremum, not a maximum. The bound is
 #' the span of the walls, about 4 on the band data, not half the hole's
 #' width: at half the width the rule refused 5 of 101 maxima in a sweep
 #' of noisy data, each 0.056 to 1.462 above the fit returned, with
-#' standard errors up to 1.4 half widths (short check of lane nlband,
-#' item 2); the separated fits sit 1e130 spans above it.
+#' standard errors up to 1.4 half widths;
+#' the separated fits sit 1e130 spans above it.
 #'
 #' @noRd
 nl_hole_se <- function(fit, ck) {
@@ -1030,8 +1029,7 @@ nl_par_est <- function(fit, par) {
 #' the highest log-likelihood of the rows `keep` the optimizer reaches,
 #' with the point it reaches it at as attribute `par`. The optimizer runs
 #' once more from its own end: on 4 of 12 fits with outlying rows one run
-#' stopped 12 to 84 below the best of a run with restarts (second short
-#' check of lane nlpole, finding 3).
+#' stopped 12 to 84 below the best of a run with restarts.
 #'
 #' @noRd
 nl_rows_refit <- function(fit, resp, keep, j = NULL, piece = NULL) {
@@ -1089,21 +1087,19 @@ nl_kept_piece <- function(wl, c0, keep) {
 #' gain of the refit of `fit1` without the first over that of `fit0`: with
 #' two outlying rows side by side, the pole fits one, and without it the
 #' refit moves the pole beside the other, which the second-largest gain at
-#' the kept fit did not name (second short check of lane nlpole, finding
-#' 1). Where, with the rows left out, the piece of `fit0` holds the kept
+#' the kept fit did not name.
+#' Where, with the rows left out, the piece of `fit0` holds the kept
 #' coefficient, or the two refits end at one point, the two fits are one
 #' and the comparison says nothing, so the gain is not read as carried:
 #' on 15 rows the fit beaten was a pole fit in the next gap, both refits
-#' met, and a lead of -6e-14 had called a true pole carried (same check,
-#' finding 2).
+#' met, and a lead of -6e-14 had called a true pole carried.
 #'
 #' A share of the gain is not that test: on a true pole under a poisson
 #' log link the rows beside the pole carry 0.41 to 0.84 of it, since no
 #' smooth fit reaches their counts, and with a gain at the level of the
 #' noise some rows lose, so the share ran from 0.19 to 26.8; a rule that
 #' read the share warned on 11 of 12 and 19 of 21 such true poles, and
-#' named rows 6.6 to 16.7 median gaps from the pole (short check of lane
-#' nlpole, finding 1).
+#' named rows 6.6 to 16.7 median gaps from the pole.
 #'
 #' Returns `NULL`, or `list(rows, gain, lead, n, beside)`: the rows, the
 #' gain, the lead without them, the number of rows, and those of the rows
@@ -1166,15 +1162,15 @@ nl_pole_carried <- function(fit0, fit1, resp, ck, frame) {
 #' measured; that the pole fits the row is not, and it is false where the
 #' row is far from the pole. On the loose-hole design (60 rows, a weak
 #' pole in a hole) 6 of 12 warnings named a row that borders the gap,
-#' the pole beside it; the other 6 named rows 2 to 5 rows' walls away
-#' (fix round 3 of lane nlpole, `dev/nlpole-probe10.R`). The other named
+#' the pole beside it; the other 6 named rows 2 to 5 rows' walls away.
+#' The other named
 #' row does not block: on two outlying rows side by side, the inner one
 #' would hide the outer one, which the pole moves to once the inner one
-#' is left out (third short check of lane nlpole, L1). A border alone is
+#' is left out. A border alone is
 #' not enough: where the kept pole fits only the first of two rows, the
 #' second is named because the refit without the first moves the pole
 #' onto it, but at the kept fit it ranks 399 or 400 of 400 by gain, at
-#' -6 to -49 (fourth short check of lane nlpole, finding 1).
+#' -6 to -49.
 #'
 #' @noRd
 nl_rows_beside <- function(wl, at, rows, d) {
@@ -1258,7 +1254,7 @@ nl_refit_held <- function(run, st) {
   held$w <- list()
   # a boundary message describes the refit itself, which may be the fit
   # returned: student() on the band data, seed 2, kept nu at its limit
-  # with no word of it (short check of lane nlband, item 1)
+  # with no word of it
   r <- tryCatch(
     withCallingHandlers(run(st, FALSE),
                         warning = function(w) {
@@ -1268,8 +1264,7 @@ nl_refit_held <- function(run, st) {
                         message = function(m) {
                           # and the verdict that a "false convergence (8)"
                           # stop is the maximum: a kept pole fit at code 1
-                          # gave its code with no word why (review of lane
-                          # nlpole, finding 6)
+                          # gave its code with no word why
                           if (inherits(m, c("frmtmb_boundary_fit",
                                             "frmtmb_converged_at_max"))) {
                             held$w[[length(held$w) + 1L]] <- m
@@ -1308,8 +1303,8 @@ nl_pole_refused_message <- function(pe) {
 #'
 #' Under `c + a / (x + b)` with one row moved by 40 noise sd, the start
 #' from that row's jump reached the maximum that puts the pole beside it,
-#' 176 above the smooth fit, with `a` 2.5e-5 and its standard error 4.9e-5
-#' (review of lane nlpole, finding 2). The user chose on 2026-11-24 to
+#' 176 above the smooth fit, with `a` 2.5e-5 and its standard error 4.9e-5.
+#' The user chose on 2026-11-24 to
 #' keep such a maximum and to warn, and on 2026-11-30 to keep the warning
 #' on a weak pole whose gain is at the level of the noise, where the
 #' choice is as fragile as it says, but to say only what is measured: the
@@ -1317,8 +1312,8 @@ nl_pole_refused_message <- function(pe) {
 #' row that borders the pole's gap and that the kept fit gains on
 #' (nl_rows_beside()). The lead is that of
 #' the refits, which can stop short: on loose60 seed 517 they said -0.0475
-#' where the exact profile gives +0.0007 (third short check of lane
-#' nlpole, L2), so the text says "as far as the refits reached".
+#' where the exact profile gives +0.0007,
+#' so the text says "as far as the refits reached".
 #'
 #' @noRd
 nl_pole_carried_warning <- function(pe) {
@@ -1370,8 +1365,8 @@ nl_pole_carried_warning <- function(pe) {
 #'
 #' A bounded density reaches its limit at a row's pole when that row's
 #' outcome is at the end the pole sends it to: binomial data with the
-#' pole on a row of 20 successes in 20 (review of lane nlpole, finding 3,
-#' seed 5) rise to -519.4 at that row's wall, and the fit returned was
+#' pole on a row of 20 successes in 20 (seed 5) rise to -519.4 at that
+#' row's wall, and the fit returned was
 #' -1319.4, said only in a message. As under separation, the maximum
 #' likelihood estimate does not exist, so it is a warning.
 #'

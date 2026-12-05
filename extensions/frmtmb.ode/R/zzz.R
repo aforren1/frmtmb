@@ -28,8 +28,8 @@
 #' The pair belongs here rather than in frmtmb.sample, by the rule that
 #' a pair rule lives with whichever package makes the pair possible.
 #'
-#' The evidence is in `dev/upstream/rtmbode-issues.md`, section 1, and
-#' reproduces without frmtmb: `RTMBode::ode()` calls `deSolve::ode()`
+#' The defect is upstream and reproduces without frmtmb:
+#' `RTMBode::ode()` calls `deSolve::ode()`
 #' with no guard, and deSolve answers an extreme parameter either with
 #' an R error or with fewer rows than were asked for, which the adjoint
 #' node reports as `Wrong output length`. Stan reaches such parameters
@@ -52,8 +52,8 @@ ode_compat_rules <- function() {
              "a step on and a sampler rejects a proposal on; Stan's ",
              "first unconstrained step of size 1 reaches such a ",
              "parameter every time. Fit by maximum likelihood and read ",
-             "the Wald intervals, or apply the patch series in this ",
-             "package's dev/upstream/ to RTMBode. See ?frm_ode, ",
+             "the Wald intervals, or apply the upstream patch series in ",
+             "the source repository to RTMBode. See ?frm_ode, ",
              "section 'Sampling an ODE fit'."))
   b$rules()
 }

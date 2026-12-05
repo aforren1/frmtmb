@@ -1,8 +1,7 @@
 # integrated_design_zero(): which rows of new data have every design
 # entry that multiplies an integrated value exactly 0. frmtmb.sample's
 # laplace draws compute a prediction at such a row only; an entry that
-# is not 0 refuses even where the entries cancel (review 2026-11-11 of
-# lane sampfront, finding 1).
+# is not 0 refuses even where the entries cancel.
 
 idz_data <- function(seed = 1530L) {
   set.seed(seed)

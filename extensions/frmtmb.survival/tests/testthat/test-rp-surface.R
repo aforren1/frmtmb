@@ -136,7 +136,7 @@ test_that("the compatibility rows this package registered resolve", {
   expect_identical(frmtmb::frm_compat("royston_parmar", "cens()")$status,
                    "works")
   expect_identical(frmtmb::frm_compat("frm_curve", "nl")$status, "works")
-  # the frailty rows item 2.5 measured. "us" is the covariance
+  # The frailty rows. "us" is the covariance
   # structure a plain (1 | centre) block resolves to, and "|ID|" is the
   # (1 | c | centre) spelling that pairs mu with gamma1.
   expect_identical(frmtmb::frm_compat("royston_parmar", "us")$status,

@@ -4,7 +4,7 @@
 # joint covariance `V = Q^-1` of get_joint_cov() is `(n + p)^2` numbers: 32 MB
 # kept on the fit at 2000 rows, 0.5 GB at 8000, 8.2 GB at 32000. Its product
 # with the dense design of the fitted rows cost 4.7 s at 2000 rows and 332 s
-# at 8000 (dev/latperf-findings.md). The joint precision `Q` is sparse, banded
+# at 8000. The joint precision `Q` is sparse, banded
 # along an AR chain, and no reader needs `V` whole: a new row reads a block of
 # `V` at a few positions (`beta`, `theta` and the levels of another block), and
 # the fitted rows read `diag(A V A')`, with `A` sparse.
@@ -521,8 +521,8 @@ jcs_psd_factor <- function(V) {
   R <- tryCatch(chol(C), error = function(e) NULL)
   # chol() succeeds on rounding where the correlation is singular, with a
   # pivot near sqrt(eps), and a solve against that factor (jcs_fd_root())
-  # gave a conditional variance off by up to 4e12 or below 0 (review of
-  # lane cumse, F3): such a factor takes the eigen route, whose cutoff it
+  # gave a conditional variance off by up to 4e12 or below 0:
+  # such a factor takes the eigen route, whose cutoff it
   # is below
   if (!is.null(R) && kappa(R, exact = TRUE)^2 < 1e12) {
     L[on, ] <- s * t(R)
@@ -541,7 +541,7 @@ jcs_psd_factor <- function(V) {
 #' L L'` over the whitened positions `ci` the rows load. The natural block
 #' has the design's condition number squared, and `a' V a` formed from it
 #' lost 9.7e-4 of a fitted value's variance where the factor keeps every
-#' digit (frm_lp_basis(), frm_curve(); review of lane sparsese, F1).
+#' digit (frm_lp_basis(), frm_curve()).
 #'
 #' @noRd
 jcs_root_at <- function(S, pos) {
@@ -583,7 +583,7 @@ jcs_root_rows <- function(jc) {
 #' `K`, two evaluations each, and keeps its chain and batch routes for the
 #' group effects; a factor with a column per group effect would cost two
 #' evaluations per level, as the dense route's does (62 s on a cumulative
-#' fit at 4508 joint parameters, review of lane sparsese). NULL where a
+#' fit at 4508 joint parameters). NULL where a
 #' drawn row loads a group effect's position.
 #'
 #' @noRd
@@ -600,8 +600,8 @@ jcs_fd_root <- function(S, pos, nd) {
   # `Ld` has full column rank by construction (jcs_psd_factor(), which
   # drops a direction a singular correlation does not carry); qr()'s
   # default rank tolerance of 1e-7 called it singular where the drawn
-  # parameters' sds differ by 1e8 and correlate, and fitted() stopped
-  # (short check of lane sparsese, section 3b). The rows are solved in
+  # parameters' sds differ by 1e8 and correlate, and fitted() stopped.
+  # The rows are solved in
   # the scale of their own sds, where the system is the correlation's: in
   # natural scale the rows of the largest sds decide a least-squares
   # solve, and the group effect's conditional variance was up to 4.2e-4

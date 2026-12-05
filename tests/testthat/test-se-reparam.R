@@ -1,7 +1,7 @@
 # Standard errors on an ill-conditioned fixed design: the outer Hessian
 # in the coordinates of the design's QR factor, the covariance mapped
 # back, and every consumer reading it through its factor
-# (R/se-reparam.R). Lane illse, dev/illse-findings.md.
+# (R/se-reparam.R).
 
 reparam_conds <- function(expr) {
   w <- character()
@@ -36,7 +36,7 @@ test_that("a degree-8 raw polynomial gets lm()'s covariance and SEs", {
   # 0.70.0 lost all nine coefficients as "illcond" and every prediction
   # that read them; lm() reports them through its QR. In the design's
   # coordinates the covariance of every entry is within 3e-6 of the
-  # exact one at the fit's own point (256-bit, dev/illse-check.R), and
+  # exact one at the fit's own point (256-bit), and
   # the Newton steps there reach lm()'s maximum
   d <- reparam_poly_data(1)
   r <- reparam_conds(frm(reparam_fo, data = d))
@@ -89,8 +89,8 @@ test_that("emmeans and marginaleffects on an ill-conditioned design", {
   nd <- reparam_nd(d)
   se <- unname(fitted(fit, newdata = nd, re_formula = NA)[, "Est.Error"])
   # emmeans takes the grid route, G V G' formed through the factor; the
-  # design route handed emmeans X and V and it lost every digit (B6 of
-  # the seflags review: 0.57 to 1.30 of the true SE)
+  # design route handed emmeans X and V and it lost every digit (0.57
+  # to 1.30 of the true SE)
   em <- reparam_conds(summary(emmeans::emmeans(
     fit, ~ x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8,
     at = as.list(nd[3, paste0("x", 1:8)]))))
@@ -154,14 +154,13 @@ test_that("with (1 | g) the factor reaches the group effects", {
             1e-3)
   # and so does the Est.Error of ranef(), whose condVar route read
   # sdreport()'s own inverse of the natural Hessian and gave NaN
-  # (dev/illse-routes.R)
   cs <- ranef(fit)$g[, "Est.Error", ]
   csr <- ranef(ref2)$g[, "Est.Error", ]
   expect_lt(max(abs(cs / csr - 1)), 1e-3)
 })
 
 test_that("an ordinal fit's category SEs on an ill-conditioned design", {
-  # B7 of the seflags review: P(y = 1) SEs 15925 to 255929 times the
+  # P(y = 1) SEs 15925 to 255929 times the
   # poly() fit's through the category route. The same likelihood with
   # poly(x, 8) is well conditioned and is the reference
   set.seed(1)
@@ -198,7 +197,7 @@ test_that("a nonlinear body takes the coordinates of its Jacobian", {
   # each coefficient is its own nonlinear parameter, so there is no
   # design; the body's Jacobian is one, and on a body linear in its
   # parameters it is the design itself. 0.71.0 stopped 0.41 below lm()'s
-  # maximum and lost all nine as "illcond" (dev/illse2-p3nl.R poly)
+  # maximum and lost all nine as "illcond"
   set.seed(1)
   d <- data.frame(x = stats::runif(200, 1, 2))
   d$y <- sin(3 * d$x) + stats::rnorm(200, 0, 0.3)
@@ -224,7 +223,6 @@ test_that("a covariate far from zero reaches lm()'s maximum and SEs", {
   # 157 below lm()'s log-likelihood, at its start slope, with no SE.
   # Newton steps in the design's coordinates now run from such a stop
   # too (newton_polish()), damped while the Hessian there is indefinite
-  # (dev/illse-offdbg.R)
   set.seed(2)
   d <- data.frame(x = 1e5 + stats::runif(200))
   d$y <- 1 + 2 * (d$x - 1e5) + stats::rnorm(200, 0, 0.3)
@@ -243,8 +241,8 @@ test_that("a covariate far from zero reaches lm()'s maximum and SEs", {
 test_that("vcov_cluster() forms the sandwich through the factor", {
   # 0.70.0 gave NaN; formed as B S'S B from the whole bread the
   # sandwich was off by 2.3 to 12 on the correlation scale and a fitted
-  # value's SE through it was 0 to 1511 times the exact one (review of
-  # lane illse, item 1). The reference is lm()'s QR: at the maximum the
+  # value's SE through it was 0 to 1511 times the exact one. The
+  # reference is lm()'s QR: at the maximum the
   # bread is block diagonal between the coefficients and log sigma, so
   # the coefficients' block is the sum over clusters of u u' with
   # u = R^-1 Q_g' r_g, sigma cancelling
@@ -290,7 +288,7 @@ test_that("vcov_cluster() forms the sandwich through the factor", {
 test_that("insight::get_varcov() is NaN where products lose their digits", {
   # ggeffects, modelbased and parameters form a' V a from it; from the
   # whole matrix at degree 8 it was 0.779 of lm()'s SE with no warning,
-  # where 0.70.0 gave NaN (review of lane illse, item 2)
+  # where 0.70.0 gave NaN
   skip_if_not_installed("insight")
   d <- reparam_poly_data(1)
   fit <- frm(reparam_fo, data = d)
@@ -305,7 +303,7 @@ test_that("marginaleffects gets NaN on every fit held as a factor", {
   # 1e12 at which a product formed from the whole matrix loses its
   # digits, but marginaleffects' numerical Jacobian, multiplied by the
   # cancellation in J V J', gave predictions() SEs 4.8 to 15.1 times the
-  # exact ones with no warning (review of lane illse, item 3, seed 201)
+  # exact ones with no warning (seed 201)
   skip_if_not_installed("marginaleffects")
   set.seed(201)
   n <- 300
@@ -333,7 +331,7 @@ test_that("marginaleffects gets NaN on every fit held as a factor", {
 })
 
 # raw polynomials with (1 | g) on data with no group effect: the sd
-# runs to zero (the review of lane illse, dev/illse-rev-edge4.R)
+# runs to zero
 reparam_edge_fit <- function(deg, seed) {
   set.seed(seed)
   d <- data.frame(x = stats::runif(300, 1, 2),
@@ -361,10 +359,10 @@ reparam_lm_se <- function(r) {
 
 test_that("an sd near zero is judged by the check, not the route", {
   # the route took it, since its unit-diagonal eigenvalue is near 1, and
-  # gave SE(log sd) 4.75e5 with no warning; 0.70.0 named it (item 4).
+  # gave SE(log sd) 4.75e5 with no warning; 0.70.0 named it.
   # That stop, at a log sd of -17.4, was 1.07e-4 short of lme4's maximum
   # at an sd of 0.0053, which the optimizer reaches in the design's
-  # coordinates (opt_basis(); dev/bigx-edge.R). The natural coordinates
+  # coordinates (opt_basis()). The natural coordinates
   # are asked for here, so that the check still meets the stop
   r <- withr::with_options(list(frmtmb.opt_basis = FALSE),
                            reparam_edge_fit(5, 4))
@@ -382,7 +380,7 @@ test_that("with the sd at its boundary the coefficients keep lm()'s SEs", {
   # tier 3 removes the sd, and the rest of a degree-8 design goes to its
   # own coordinates: in natural ones tier 3 called x3 to x6 flat and
   # kept the other coefficients' SEs at 5 to 10 percent of lm()'s
-  # (item 4); 0.70.0 lost all nine as "illcond"
+  # and 0.70.0 lost all nine as "illcond"
   r <- reparam_edge_fit(8, 1)
   lost <- sdr_of(r$value)$se_lost
   expect_identical(names(lost), "theta_1")
@@ -394,7 +392,7 @@ test_that("with the sd at its boundary the coefficients keep lm()'s SEs", {
 test_that("a fit at the maximum with an sd at zero is not unconverged", {
   # the Newton steps reach lm()'s maximum to 6.4e-9, but the sd's empty
   # row left the Hessian without a Cholesky factor, so the gradient check
-  # warned "may not have converged" and every SE was NaN (item 5)
+  # warned "may not have converged" and every SE was NaN
   r <- reparam_edge_fit(6, 4)
   expect_length(grep("Large maximum absolute gradient", r$warnings,
                      fixed = TRUE), 0L)
@@ -412,7 +410,7 @@ test_that("an sd stopped near zero below a small interior maximum moves", {
   # (sd_up_escape()). The reference is the profile of the
   # log-likelihood in tau = sd / sigma: per group, I - a J whitens the
   # rows, and the residual of the QR of the whitened design is the GLS
-  # residual (dev/illse2-p2.R, 256-bit, gives the same maximum)
+  # residual (a 256-bit computation gives the same maximum)
   r <- reparam_edge_fit(7, 4)
   expect_length(r$warnings, 0L)
   d <- r$data
@@ -449,7 +447,7 @@ test_that("an active bound on an ill-conditioned design is reached", {
   # and coefficient SEs 5.8 to 36 times the right ones. The steps now
   # hold a coordinate they would push out at its bound
   # (newton_polish()), and the others' covariance is taken in the
-  # coordinates of the design without x6 (dev/illse2-p4bound.R seed 1).
+  # coordinates of the design without x6.
   # The constrained maximum is lm() with x6 as an offset at the bound
   set.seed(1)
   d <- data.frame(x = stats::runif(200, 1, 2))
@@ -478,14 +476,14 @@ test_that("an active bound on an ill-conditioned design is reached", {
 test_that("raising the optimizer's caps keeps the sd escape", {
   # a caller who asks for more iterations asks for more work: with
   # iter.max = eval.max = 5000 the escape was off, and degree 7 seed 4
-  # stayed 1.2e-3 short with every coefficient SE NaN (review of lane
-  # illse2, finding 2). A cap below the default keeps its stop
+  # stayed 1.2e-3 short with every coefficient SE NaN. A cap below the default
+  # keeps its stop
   # (test-se-conv.R)
   r <- reparam_edge_fit(7, 4)
   fo <- y ~ x1 + x2 + x3 + x4 + x5 + x6 + x7 + (1 | g)
   w <- character()
   # in the design's coordinates the optimizer reaches the interior
-  # maximum without the escape (opt_basis(); dev/bigx-edge.R); the
+  # maximum without the escape (opt_basis()); the
   # natural coordinates still stop at the small sd the escape is for
   withr::local_options(frmtmb.opt_basis = FALSE)
   f2 <- withCallingHandlers(
@@ -523,8 +521,8 @@ reparam_aexp_fit <- function(seed, A0) {
 test_that("an identified nonlinear body passes the asymmetry guard", {
   # a degree-6 raw polynomial beside A exp(-k z), A = 1 (t(k) near
   # 460): the route takes it, and with every column extrapolated its
-  # covariance is within 3.2e-7 of the exact one (review of lane
-  # illse2, findings 3 and 4). Reference: the Hessian at the maximum,
+  # covariance is within 3.2e-7 of the exact one. Reference: the Hessian at the
+  # maximum,
   # (J'J - S) / s2 with S the residuals times the body's second
   # derivatives in (A, k), inverted through the QR of the Jacobian J
   r <- reparam_aexp_fit(1, 1)
@@ -558,7 +556,6 @@ test_that("a nearly unidentified nonlinear body is refused by the guard", {
   # (at most 1.7e-5 on fits the route should take). Taken anyway, its
   # covariance was 9.1e-2 from the exact one on the scale of the
   # correlation, silently; refused, the fit keeps 0.71.0's, 5.9e-4 off
-  # (dev/illse2-rev-asym.R with I2_ASYM=off)
   fit <- reparam_aexp_fit(2, 0.05)$fit
   expect_null(sdr_of(fit)$cov_fixed_root)
   p <- fit$opt$par

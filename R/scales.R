@@ -41,14 +41,13 @@
 #'
 #' @section Where this differs from brms:
 #'
-#' `predict()` used to be the first, and is no longer: since item 2.6d
+#' `predict()` used to be the first, and is no longer: since 0.61.0
 #' it is brms's, a summary of the predictive distribution on the
 #' response scale. The LINEAR PREDICTOR, which is what it returned
 #' before and what the glmmTMB `type` vocabulary reaches, moved to
 #' [frm_linpred()] unchanged. On a lognormal fit the two differ by
 #' about 8 against about 6,700, which is why they could not share a
-#' name. Measured with `dev/generics-scale.R` and
-#' `dev/generics-scale-brms.R`.
+#' name.
 #'
 #' `sigma` is the one that remains. `summary()`'s
 #' `Regression Coefficients` block and `fixef()` report every
@@ -85,11 +84,11 @@
 #'   a)` in each row. That is an identity, not an estimate, and there
 #'   is no single number for it: it depends on where the bound sits in
 #'   each row's distribution, near zero for a row far above the bound
-#'   and approaching one for a row whose mean is below it
-#'   (`dev/generics-trunc.R` sweeps three bounds on one design).
+#'   and approaching one for a row whose mean is below it (measured
+#'   on three bounds of one design).
 #'
 #' Measured on one 400-row lognormal fit against a two-chain brms fit
-#' of the same model (`dev/generics-scale-brms.R`, seed 2026): the
+#' of the same model: the
 #' largest relative disagreement in `fitted()` over the 400 rows is
 #' 0.0106, which is 0.113 of brms's own posterior standard deviation
 #' for that row and 0.058 of it at the median. `predict()` disagrees

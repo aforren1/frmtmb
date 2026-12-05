@@ -21,17 +21,15 @@
 # carries both sources of spread brms's carries: the observation noise
 # and the uncertainty in the estimates. `propagate_error = FALSE`
 # drops the second and simulates at the estimates alone, which is the
-# plug-in predictive distribution; `dev/shapes-findings.md` reports what
-# each one covers.
+# plug-in predictive distribution.
 #
 # The group effects at the levels the fit saw are DRAWN too, jointly,
 # from their conditional law given the data and the replicate's
 # parameters (predict_b_drawer()). brms's draws carry the posterior of
 # each seen level's effect, and holding them at their modes made the
 # interval at a known level narrow: 0.9445 and 0.9336 out of sample on
-# two designs (dev/shapes-findings.md section 3). The user decided on
-# 2026-09-22 to match brms; dev/reunc-findings.md has the construction
-# and the coverage it claims.
+# two designs. The user decided on
+# 2026-09-22 to match brms.
 
 #' Arguments `predict()` carried before it became brms's, and the brms
 #' arguments it cannot answer.
@@ -114,7 +112,6 @@ predict_type_retired <- c(
 #' statement for one group's realized effect. The predictor shrinks a
 #' group toward the population, so for a group far from the population
 #' the interval covers less than nominal and for a group near it more.
-#' `dev/reunc-findings.md` reports the measured coverage.
 #'
 #' A new row of a `me()` term also has no latent value, so each replicate
 #' draws one from `normal(x, sdx)`, per row, or per level under `me(gr = )`, as
@@ -654,8 +651,8 @@ predict_mv_refuse <- function(object, rspecs) {
 
 #' A one-response draws matrix with brms's dimnames, `list(NULL, NULL)`
 #' rather than none, as brms's `posterior_predict()`, `predict(summary =
-#' FALSE)`, `predictive_error()` and `log_lik()` return it (brms 2.23.0,
-#' dev/names-findings.md). Any other shape is left alone.
+#' FALSE)`, `predictive_error()` and `log_lik()` return it (brms 2.23.0).
+#' Any other shape is left alone.
 #'
 #' @noRd
 pp_dimnames <- function(m) {
@@ -843,7 +840,7 @@ predict_simulate <- function(object, rspecs, newdata, re_formula,
           is.null(fam_sim_ctx(ctx0[["family"]]))) {
       # the cov = TRUE terms: newdata's own groups and times, the route
       # simulate(newdata = ) takes, which agrees with brms's
-      # posterior_predict() (dev/review-predread-explain.R)
+      # posterior_predict()
       object$frame[["autocor"]][[rspec$resp_name]] <-
         autocor_for_newdata(object, ctx0[["autocor"]], rspec, newdata)
       ctx0[["autocor"]] <- NULL
@@ -874,7 +871,7 @@ predict_simulate <- function(object, rspecs, newdata, re_formula,
   # posterior_predict() cannot yet predict a level the fit did not see
   new_lv <- any(vapply(nls, function(x) length(x) > 0L, TRUE))
   # an unseen level the call does not allow is refused before the draw
-  # law is read, whose warnings would otherwise come first (backlog 5514)
+  # law is read, whose warnings would otherwise come first
   if (propagate_error && !is.null(newdata) && !allow_new_levels) {
     predict_route_check(object, rspecs, newdata, re_formula)
   }
@@ -893,7 +890,7 @@ predict_simulate <- function(object, rspecs, newdata, re_formula,
   # predict() leaves .Random.seed exactly where the parameter draws and
   # the simulation seeds left it, which is where 0.61.0 left it. Taking
   # them after the capture was worth 18 differing quantities in a
-  # reviewer's rebuild, on rows whose PREDICTIONS were identical.
+  # rebuild, on rows whose PREDICTIONS were identical.
   saved <- get(".Random.seed", envir = globalenv())
   on.exit(assign(".Random.seed", saved, envir = globalenv()), add = TRUE)
   bdraw <- predict_b_drawer(object, re_formula, attr(draw, "delta"),
@@ -921,8 +918,8 @@ predict_simulate <- function(object, rspecs, newdata, re_formula,
     # `(1 | patient)` log standard deviation has variance 7.97e6 in
     # vcov(full = TRUE), so a draw of 1365 makes an unseen level's
     # variance exp(2730) and mu1 is Inf. Such a CELL is NA and the rest
-    # of the replicate stands. Dropping the whole replicate, as round 1
-    # did, conditioned every other row on a selected subset of parameter
+    # of the replicate stands. Dropping the whole replicate, as the first
+    # fix did, conditioned every other row on a selected subset of parameter
     # draws: a poisson row at x = 4 predicted 15.264 alone and 12.947
     # beside one overflowing row.
     oks <- lapply(dps, dpv_row_finite)
@@ -1236,8 +1233,8 @@ predict_rescor_draw <- function(fs, rspecs, dps, ok) {
 #' identified: against `mvt_std_loglik()`, the objective's own form, the
 #' as-written version drifts by 5.6e-6 at `nu = 1e10`, by 227 log units
 #' at `nu = 1e20`, and returns `NaN` from `Inf - Inf` at `nu = 1e306`,
-#' where the density is still the gaussian limit and still wanted
-#' (`dev/arcovsample-log/tnu.txt`). See `lgamma_shift_diff()` for why
+#' where the density is still the gaussian limit and still wanted.
+#' See `lgamma_shift_diff()` for why
 #' the blend and the branch are both unavailable here.
 #'
 #' `resp` names a subset of the responses: brms's `log_lik(resp =)` of a
@@ -1323,8 +1320,7 @@ predict_report_masked <- function(out, masked, ndraws) {
 #' block's own estimated covariance. Holding it at zero made
 #' `predict()`'s `Est.Error` at an unseen level bit-identical to a
 #' known level's (0.84358 against 0.84842), and
-#' its out-of-sample coverage 0.8618 against a nominal 0.95
-#' (`dev/reviews/20260918-shapes.md`, BLOCKER 2).
+#' its out-of-sample coverage 0.8618 against a nominal 0.95.
 #'
 #' `frm_linpred(se.fit = TRUE)` already held the term, through
 #' `lp_extra_var()` and `extra_var_blocks()`. This reads the SAME two
@@ -1675,11 +1671,11 @@ predict_par_drawer <- function(object, propagate_error, ndraws,
 #' little it curves at the estimate. A zero-inflation intercept at -22.2
 #' with no excess zeros in the data has a standard error of 4927: half
 #' its normal draws put the zero inflation near 1, and predict() averaged
-#' 3.04 where fitted() gave 5.74 (backlog 3269). One just inside its
+#' 3.04 where fitted() gave 5.74. One just inside its
 #' range (-7.0, standard error 18.5) did the same (2.03 against 3.08).
 #' A threshold gap of an ordinal mixture at exp(-13.1), standard error
-#' 3840, made the thresholds after it infinite in half the draws (backlog
-#' 3277). A group log sd at -3.0 with standard error 6.8 gave a new
+#' 3840, made the thresholds after it infinite in half the draws.
+#' A group log sd at -3.0 with standard error 6.8 gave a new
 #' level's prediction a standard deviation of 2.2e7.
 #'
 #' So each side of each parameter the objective reads is asked of the
@@ -1889,7 +1885,7 @@ draw_edge_reach <- function(at, target, cap) {
 #' follow an exponential wall too closely inside it: on 3269's zero
 #' inflation they gave half brms's share of zeros (0.0055 against
 #' 0.0097), and on `zi ~ x` a mean 8 Monte Carlo standard errors from
-#' fitted() against 3.4 (dev/ppdraw-findings.md, "Fix round").
+#' fitted() against 3.4.
 #'
 #' A side only just steep enough is blended back toward the normal law
 #' (draw_edge_blend()), so that the map does not jump at `draw_edge_c`.
@@ -1912,10 +1908,10 @@ draw_edge_map <- function(x, s, v) {
 #' log-likelihood falls by 2, over the normal law's), is at most
 #' `draw_edge_r0`, falling linearly to 0 at `draw_edge_c`, where a side
 #' stops being steep. Without it the 98% width of a new level's
-#' prediction stepped from 5.36 to 5.76 between neighboring data sets
-#' (backlog 4932); with it the steep sides with r in (0.4, 0.5] covered
+#' prediction stepped from 5.36 to 5.76 between neighboring data sets;
+#' with it the steep sides with r in (0.4, 0.5] covered
 #' 0.902 and 0.981 at 90% and 98%, where the full narrowing covered 0.886
-#' and 0.974 (dev/predraw2-findings.md).
+#' and 0.974.
 #'
 #' @noRd
 draw_edge_blend <- function(v) {
@@ -2007,7 +2003,7 @@ draw_edge_apply <- function(law, L, Z) {
 
 #' The side law's map applied to normal deviations `delta` already
 #' formed, `crossprod(law$Lc %||% L, Z)`: the per-direction reading
-#' needs that product itself too, and forms it once (backlog 5471).
+#' needs that product itself too, and forms it once.
 #'
 #' @noRd
 draw_edge_mapx <- function(law, delta) {
@@ -2032,7 +2028,7 @@ draw_edge_mapx <- function(law, delta) {
 #' one-component data a two-component gaussian mixture's draws fell by a
 #' median of 5.7 where the law says 3.2, and predict()'s mean left
 #' fitted()'s by 13 Monte Carlo standard errors while the simulator was
-#' right (backlog 4882).
+#' right.
 #'
 #' The check (draw_check()) is paired, draw by draw: at each test draw
 #' the objective's drop from its minimum is compared with the drop the
@@ -2065,8 +2061,8 @@ draw_edge_mapx <- function(law, delta) {
 #' against the truth on 10, and narrowed a new level's 90% interval to
 #' 0.89 of a sampled posterior's, while the normal law's 90% interval
 #' matched it; the likelihood's flat side toward a variance of 0 leaves
-#' the reweighting a target with no proper mass (dev/drawdir-findings.md,
-#' section 12). The steep side of the largest firing direction is
+#' the reweighting a target with no proper mass.
+#' The steep side of the largest firing direction is
 #' narrowed instead (draw_dir_law()), and where that side is not steep
 #' enough to narrow, the draws are returned as they came and a warning
 #' says so (draw_tail_say()).
@@ -2095,7 +2091,7 @@ draw_reweight <- function(object, dw) {
   # proposals alone, weighted over them, so its draws are a function of
   # the fit, n and the seed, whatever calls came before it: weights over
   # a pool a larger earlier call had grown moved a 400-draw call's
-  # Estimates by up to 7.7% (the short review of 2026-11-30)
+  # Estimates by up to 7.7%
   M <- max(draw_pool_n, ncol(dw$Z))
   pool <- draw_pool(object, dw, M)
   if (is.null(pool) || ncol(pool$D) < M) return(dw$D)
@@ -2135,16 +2131,16 @@ draw_reweight <- function(object, dw) {
 #' log importance ratios `lw`, their strata, and the Pareto k `k`. Every
 #' proposal is an objective evaluation, an inner solve on a fit with
 #' random effects (33.9 s per 1000 on a poisson GLMM with 2000 levels,
-#' 99.8 s on a zinb GLMM with 300; backlog 6486), so each is taken once
+#' 99.8 s on a zinb GLMM with 300), so each is taken once
 #' per fit and not on every call. A call asking for more draws than the
 #' pool holds adds proposals; the stream's first columns are the same,
 #' so the pool only grows, and a call of n draws reads its first
 #' max(draw_pool_n, n) (draw_reweight()), so it reads as many
 #' proposals as 0.85.0 drew for it: a fixed pool held a mixture's 20000
-#' draws to 393 distinct parameter vectors at an effective size of 14.8
-#' (the review of 2026-11-30). `k`, which decides between the message
+#' draws to 393 distinct parameter vectors at an effective size of 14.8.
+#' `k`, which decides between the message
 #' and the warning, is read once, on the first `draw_pool_n` proposals,
-#' so it is the fit's and not the call's (backlog 5464: 4 of 8 fires
+#' so it is the fit's and not the call's (4 of 8 fires
 #' warned at 200 draws and 8 at 20000). `NULL` where the objective
 #' cannot be read.
 #'
@@ -2234,8 +2230,7 @@ draw_systematic <- function(w, n) {
 #' A median within a factor of 2 of the threshold is read again over
 #' `draw_check_n` more test draws, deciding on all of them: on a random
 #' slope fit whose excess over 1000 draws has median 0.11 and a long
-#' right tail, 12% of random 20-draw medians were above 1
-#' (dev/predraw2-findings.md).
+#' right tail, 12% of random 20-draw medians were above 1.
 #'
 #' @noRd
 draw_check <- function(object, dw) {
@@ -2294,7 +2289,7 @@ draw_check <- function(object, dw) {
 #' once, so a block of K well-identified coordinates adds about K to the
 #' law's drop and nothing to the excess, and one weak direction stops
 #' showing: on 18 weakly identified mixtures the check stopped firing at
-#' K = 8 to 128 added coordinates (backlog 5584). Here each parameter j
+#' K = 8 to 128 added coordinates. Here each parameter j
 #' of the objective is read along its own direction of the law: j moved
 #' `draw_edge_k` of its standard deviations, the others by their
 #' regression on it (column j of the law's factor), through the side
@@ -2313,8 +2308,7 @@ draw_check <- function(object, dw) {
 #' shows": for a skew in j alone that grows as the cube of the distance,
 #' `stat = eB (sratio^3 - 1)`, 0 where j is uncorrelated and most of the
 #' error where it is strongly correlated. It is a heuristic that keeps
-#' the GLMMs' group sds, which the side law judges, out of the reading
-#' (dev/drawdir-findings.md, and the review of 2026-11-17).
+#' the GLMMs' group sds, which the side law judges, out of the reading.
 #'
 #' A direction whose excess eA is not above `draw_dir_tol` needs no
 #' slice (stat is at most eA), so `stat` is eA there, an upper bound. A
@@ -2349,10 +2343,10 @@ draw_check_dirs <- function(object, dw, block = draw_dir_block) {
   dws$sv <- sv
   # the excess at the ends ii (1..k the + sides of R's directions, k + 1
   # to 2k the - sides) read at t of the distance, a block of directions
-  # at a time: all 2k at once held 400 MB of deviates at p = 5000
-  # (backlog 5457), and each direction is read on its own, so a block
+  # at a time: all 2k at once held 400 MB of deviates at p = 5000,
+  # and each direction is read on its own, so a block
   # changes no value. A direction's product with the factor is formed
-  # once for both its sides (backlog 5471), and its Mahalanobis distance
+  # once for both its sides, and its Mahalanobis distance
   # is (t * draw_edge_k)^2 by construction: it lies in the span of the
   # factor's columns R
   blk <- max(1L, floor(block / (2 * NROW(Lf))))
@@ -2437,7 +2431,6 @@ draw_check_dirs <- function(object, dw, block = draw_dir_block) {
   # on a mixed fire the draws are reweighted because of a direction that
   # is no variance component's, so that one is named: naming the largest,
   # a variance component's, read as contradicting ?predict.frmtmb_fit
-  # (backlog 5497)
   say <- if (length(ends) && !vc) {
     nv <- ends[!isvc]
     nv[which.max(stat[nv])]
@@ -2516,8 +2509,7 @@ draw_check_said_what <- function(chk) {
 #' the threshold to narrow while the next was not (98% 1.41 times the
 #' posterior's). So the directions are taken in order of their excess,
 #' each read under the law the ones before it narrowed: a direction the
-#' earlier ones already mended reads as the normal law and adds nothing
-#' (dev/drawlaw-findings.md).
+#' earlier ones already mended reads as the normal law and adds nothing.
 #'
 #' Cost: up to about 60 objective evaluations per firing direction, once
 #' per fit.
@@ -2925,7 +2917,7 @@ draw_edge_k <- 2
 #' a side has to reach the normal law's fall before it is narrowed. A
 #' side the normal law describes reaches it at 1, a skewed one somewhat
 #' sooner; 0.5 narrows only a side that falls at least four times
-#' faster than the law says (dev/ppdraw-findings.md, "Fix round").
+#' faster than the law says.
 #'
 #' @noRd
 draw_edge_c <- 0.5
@@ -2937,7 +2929,7 @@ draw_edge_r0 <- 0.4
 
 #' The largest change in log-likelihood draw_edge_side() calls flat.
 #' Fourteen estimates at the end of their range change by 1.3e-8 to
-#' 1.1e-7 on their flat side (dev/ppdraw-probe6.R); interior estimates
+#' 1.1e-7 on their flat side; interior estimates
 #' near an end, from about 0.003 (a group log sd lme4 does not call
 #' singular). Between the two, the gain over the limit is what decides,
 #' and below 1e-4 holding that side is the honest reading of it.
@@ -2945,8 +2937,8 @@ draw_edge_r0 <- 0.4
 #' @noRd
 draw_edge_flat <- 1e-4
 
-#' How many test draws draw_check() reads, and from which seed.
-#' (dev/predraw2-findings.md has the measurement behind 20.)
+#' How many test draws draw_check() reads, and from which seed. The
+#' 20 is measured.
 #'
 #' @noRd
 draw_check_n <- 20L
@@ -2957,11 +2949,11 @@ draw_check_seed <- 20261113L
 #' The fewest proposals the reweighting's pool holds (draw_pool()), the
 #' ones its Pareto k is read on, and the seed of their private stream.
 #' The k of 1000 proposals moved with that seed by a standard deviation
-#' of 0.15 to 0.22 on five mixture and random-slope fits, and on slpw:12
-#' of the review (mean 0.84) fell below 0.7 for 2 of 8 seeds, so the
+#' of 0.15 to 0.22 on five mixture and random-slope fits, and on another
+#' random-slope fit (mean 0.84) fell below 0.7 for 2 of 8 seeds, so the
 #' message or the warning was one seed's; at 4000 the deviation was 0.08
-#' to 0.14, and `draw_pool_k_margin` covers the rest
-#' (dev/drawlaw-findings.md). 4000 is
+#' to 0.14, and `draw_pool_k_margin` covers the rest.
+#' 4000 is
 #' also brms's default number of draws. It costs 4000 objective
 #' evaluations on the first call that reweights, once per fit.
 #'
@@ -2976,9 +2968,9 @@ draw_pool_seed <- 20261130L
 #' `draw_check_rel`; draw_check_verdict()). On 430 fits (310 GLMs and
 #' GLMMs, and zero-inflated, hurdle and mixture fits at and away from an
 #' end) the median over 20 test draws was at most 0.29; on the three
-#' weakly identified mixtures of backlog 4882, 1.07 to 9.0. Across the
-#' fix round's 718 verdicts the largest ratio of an unfired fit outside
-#' the mixtures was 0.116 (dev/predraw2-findings.md, section 11).
+#' weakly identified mixtures, 1.07 to 9.0. Across
+#' 718 verdicts the largest ratio of an unfired fit outside
+#' the mixtures was 0.116.
 #'
 #' @noRd
 draw_check_tol <- 1
@@ -2989,7 +2981,7 @@ draw_check_tol <- 1
 #' (poisson, bernoulli, gamma, gaussian; 10 to 500 levels), the excess
 #' reached 7.4 at 500 levels while this ratio stayed at most 0.12 (0.066
 #' where the excess passed 1); on the fired weakly identified mixtures
-#' it was 0.39 or more (dev/predraw2-findings.md, fix round).
+#' it was 0.39 or more.
 #'
 #' @noRd
 draw_check_rel <- 0.15
@@ -3008,7 +3000,7 @@ draw_check_rel <- 0.15
 #' mixtures the summed check fires on (13.3). On 160 fits of other
 #' designs without a random slope it fired on one (an identity-link
 #' sigma that the normal law drew below 0), on 126 random-slope fits on
-#' 8 (dev/drawdir-findings.md).
+#' 8.
 #'
 #' @noRd
 draw_dir_tol <- draw_edge_k^2 / 2 * (1 / draw_edge_c^2 - 1)
@@ -3020,7 +3012,7 @@ draw_dir_tol <- draw_edge_k^2 / 2 * (1 / draw_edge_c^2 - 1)
 draw_dir_back <- c(0.75, 0.5)
 
 #' How many doubles one block of draw_check_dirs()'s deviates may hold:
-#' 2^22, 32 MB (backlog 5457).
+#' 2^22, 32 MB.
 #'
 #' @noRd
 draw_dir_block <- 2^22
@@ -3040,7 +3032,7 @@ draw_dir_block <- 2^22
 #' the same covariance. `beta`,
 #' `betad` (the coefficients of every linear predictor, a sigma's and a
 #' mixture weight's among them) and `meanme` are not: they are
-#' regression coefficients, and on slpw:12 of the review the
+#' regression coefficients, and on a random-slope fit the
 #' reweighting along a sigma direction mended a new level's interval
 #' the normal law had put at 162 times the posterior's width.
 #'
@@ -3060,11 +3052,10 @@ draw_pareto_tol <- 0.7
 #' within 0.2 of 0.7 (0.775 and 0.864), so at 0.7 their verdict was
 #' one seed's on one (5 of 8 above). 0.2 is about two such deviations:
 #' every seed of every one of those fits lies above 0.5, so each gets
-#' the same verdict on every seed (dev/drawlaw-findings.md). It is a
+#' the same verdict on every seed. It is a
 #' heuristic, not a proof: against a k of 16000 proposals from another
 #' seed, the pool's k differed by more than 0.2 on 17 of 56 reweighted
-#' fits, and one read 0.467 against 0.887 and gets the message (the
-#' short review of 2026-11-30).
+#' fits, and one read 0.467 against 0.887 and gets the message.
 #'
 #' @noRd
 draw_pool_k_margin <- 0.2
@@ -3211,7 +3202,7 @@ gp_drawn_b <- function(fit) {
 #' rows of the joint precision (`dev`, z given beta) in place of the joint
 #' draw over beta and z. The first-order draw spread the field at a fitted
 #' position 1.36 (profile) and 1.72 (REML) where the ML route reads 0.246
-#' and brms 0.242 (dev/gp-findings.md, 6403). Where gp_field_newton() does
+#' and brms 0.242. Where gp_field_newton() does
 #' not apply, the plan is `NULL`.
 #'
 #' @noRd
@@ -3310,8 +3301,8 @@ gp_field_newton_plan <- function(fit) {
 #' step is under 1e-2 of the field. One step is the mode where the log
 #' density is quadratic in the field (a gaussian mean with the identity
 #' link). A factor of the kernel per step, where the tape's inner solve took
-#' 3 to 21 times the replicate's whole cost
-#' (dev/reviews/2026-11-13-gpfield.md, F2). `NULL` where a curvature is not
+#' 3 to 21 times the replicate's whole cost.
+#' `NULL` where a curvature is not
 #' positive or the steps do not settle: the tape's solve decides then.
 #'
 #' @noRd
@@ -3375,7 +3366,7 @@ gp_field_newton <- function(fs, nt) {
 # How many Newton steps gp_field_newton() takes toward a replicate's mode
 # before the tape's own solve decides. From the fit's field a poisson
 # field at 300 positions settles in a few; one step alone left the field
-# up to 1.7 posterior sds off (dev/gpfield-findings.md, fix round F2).
+# up to 1.7 posterior sds off.
 gp_field_newton_steps <- 8L
 
 #' One replicate's exact gp() field: z at the inner mode of the replicate's
@@ -3386,7 +3377,7 @@ gp_field_newton_steps <- 8L
 #' replicate's sd and length scale, the first-order z spread the field at
 #' a fitted position 1.38 where its noise is 0.2, and the field it gave was
 #' not one that kernel draws: kriged 5 length scales past the positions it
-#' spread 52 where brms reads 3.4 (dev/gpfield-findings.md, 1919).
+#' spread 52 where brms reads 3.4.
 #'
 #' @noRd
 gp_field_draw <- function(fs, plan, xn) {
@@ -3500,8 +3491,8 @@ re_used_b <- function(fit, newdata, resp, allow_new_levels) {
 #' column unsupported: `fitted(newdata = )` on a cumulative fit with
 #' `s(x, g, bs = "fs")` AND an ordinary group term put `Est.Error` 68
 #' percent wrong, silently, because the ordinary term gave the batch
-#' something to attribute while the smooth gave it nothing
-#' (`dev/reunc-log/fdsmooth-prefix.txt`). The error is not one-signed:
+#' something to attribute while the smooth gave it nothing.
+#' The error is not one-signed:
 #' the variance carries `2 Jd' Vdb Jb`, so zeroing a `Jb` column can
 #' move a cell either way. The smooth parts join it here.
 #'
@@ -3605,8 +3596,7 @@ re_b_batches <- function(fit, newdata, resp, allow_new_levels, b_idx) {
     # nothing. An exact `gp()` in sample loads one column per row, its
     # design being an indicator, so the whole block is one exact batch:
     # 329 model evaluations become 11 and `fitted()` goes from 0.63 s to
-    # 0.02 s on a 160-coefficient cumulative fit
-    # (dev/resmooth-batchcost-before.txt against -after.txt).
+    # 0.02 s on a 160-coefficient cumulative fit.
     # A `(1 | g)` block has one position, so it reaches the same single
     # batch by a shorter route; a `(1 + x | g)` block FAILS this test,
     # because a row loads its level's intercept and its slope, and falls
@@ -3735,7 +3725,7 @@ fd_eta_chain <- function(fit, newdata, resp, allow_new_levels, use_re,
 #' cumulative fit with `s(x, g, bs = "fs")`, `Est.Error` at
 #' `re_formula = NA` was short of a reference that differences the
 #' smooth's 30 coefficients by 0.52 of itself at the median row and 0.68
-#' at the worst (`dev/resmooth-fdse.txt`).
+#' at the worst.
 #'
 #' @noRd
 smooth_b_idx <- function(fit) {
@@ -3757,13 +3747,13 @@ smooth_b_idx <- function(fit) {
 #' because `re_formula` drops it: it does not, any more than it drops
 #' `s(x)` (`lp_eta_design()`). It stays because leaving its columns out
 #' of the differenced set put `Est.Error` 68 percent wrong on a
-#' cumulative fit (`dev/reunc-log/fdsmooth-prefix.txt`).
+#' cumulative fit.
 #'
 #' A population smooth, `gp()` and `hsgp()` are deliberately NOT here,
 #' and their absence is no longer a gap: `smooth_b_idx()` carries every
 #' smooth block at every `re_formula`, and each caller unions the two.
 #' What this function adds on top is the `(x | g)` group-level part,
-#' which is the part `re_formula` governs. See dev/resmooth-findings.md.
+#' which is the part `re_formula` governs.
 #'
 #' @noRd
 re_governed_b <- function(fit) {

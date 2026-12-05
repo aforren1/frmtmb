@@ -68,8 +68,7 @@ expect_span_equal <- function(x, y, tol = 1e-8) {
 #
 # The claim is that frmtmb's objective is the same function of the
 # parameters as the Stan program brms generates with flat priors, so the
-# two are compared at a point rather than through their optimizers. See
-# dev/brms-likelihood-tests.md.
+# two are compared at a point rather than through their optimizers.
 # ---------------------------------------------------------------------
 
 # Compiling one brms program costs about a minute and the program is a
@@ -360,7 +359,7 @@ brms_ord_shift <- function(fit, sdat) {
 # "y.sigma:(Intercept)", because the same coefficient name then appears
 # once per linear predictor.
 brms_frm_coef <- function(cols, coef, dpar, resp = "", nlpar = "") {
-  # ranef() names its columns as brms does since the shapes lane:
+  # ranef() names its columns as brms does:
   # <resp>_<dpar or nlpar>_<coef>, the mu dpar and an empty response
   # left out, which is brms's own column name for this coefficient
   if (is.na(nlpar)) nlpar <- ""
@@ -741,8 +740,8 @@ stan_pars_from_fit <- function(fit, sdat, code, rtab = NULL) {
       # kernel, so z inverts it. For the HSGP the "kernel" is the
       # diagonal of spectral densities and this reduces to f / sd.
       #
-      # For the EXACT form the two kernels are not the same matrix: see
-      # the nugget divergence in dev/brms-likelihood-tests.md. A z read
+      # For the EXACT form the two kernels are not the same matrix; they
+      # differ at the nugget. A z read
       # through frmtmb's factor rebuilds, in brms's program, a field a
       # nugget's width from frmtmb's.
       # zgp_<i>_<j> is sub-GP j of a gp(by = ) term
@@ -813,8 +812,7 @@ stan_pars_from_fit <- function(fit, sdat, code, rtab = NULL) {
       ty <- bk[["aux"]][["type"]]
       if (!ty %in% c("escar", "esicar", "icar")) {
         stop("brms parameterizes a ", ty, " field on a different set of ",
-             "latent variables than frmtmb; see ",
-             "dev/brms-likelihood-tests.md")
+             "latent variables than frmtmb")
       }
       if (identical(nm, "sdcar")) {
         out[[nm]] <- exp(th[[1]])

@@ -9,9 +9,9 @@
 # site changes its name and nothing else, and the message text and the
 # recorded call are what the base function would have produced.
 #
-# dev/conditions-findings.md records why the conditions are built with
-# base R rather than rlang, and tests/testthat/test-conditions.R keeps a
-# bare stop(), warning() or message() from coming back.
+# The conditions are built with base R rather than rlang, and
+# tests/testthat/test-conditions.R keeps a bare stop(), warning() or
+# message() from coming back.
 
 #' Classed conditions
 #'

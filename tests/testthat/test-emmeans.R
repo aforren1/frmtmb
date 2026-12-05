@@ -1,7 +1,6 @@
 # emmeans on nonlinear, multivariate and distributional predictors, with
 # brms's arguments (dpar, nlpar, resp, epred, re_formula). The numbers
-# behind these checks, with a parametric bootstrap, are in
-# dev/emm-validate.R and dev/emm-findings.md.
+# behind these checks were validated with a parametric bootstrap.
 
 skip_if_not_installed("emmeans")
 
@@ -260,8 +259,8 @@ test_that("a group-indexed smooth puts its factor in the reference grid", {
   # factor included, so the grid has to carry that factor. ce_plot_vars()
   # leaves it out on purpose (it is not a curve to draw), which left
   # emmeans() refusing the fit for want of the column: an ERROR where
-  # 0.64.0 answered, because there the term was dropped
-  # (dev/resmooth-emm-before.txt, dev/resmooth-emm-after.txt). SEEN TO
+  # 0.64.0 answered, because there the term was dropped.
+  # SEEN TO
   # FAIL on 0.64.0 on the grid assertion, which is the cause rather than
   # the symptom.
   set.seed(5)
@@ -300,12 +299,12 @@ test_that("a group-indexed smooth puts its factor in the reference grid", {
 
 # A transformed predictor. The model frame holds the transformed
 # columns (`poly(z, 2)`) and not `z`, so emmeans's reference grid found
-# no `z` and stopped with "undefined columns selected" on 0.67.0
-# (dev/rel067-emmoffset.R). brms's grid and lm()'s hold the variable
+# no `z` and stopped with "undefined columns selected" on 0.67.0.
+# brms's grid and lm()'s hold the variable
 # at its mean and evaluate the transform at the grid with the fit's
 # frozen basis: scale() takes the training center and scale, poly()
-# its training coefficients (dev/fixes-emm-brms.R, at fixed
-# parameters, agrees with brms to 9 digits).
+# its training coefficients (at fixed parameters this agrees with brms
+# to 9 digits).
 emm_tr_data <- function() {
   set.seed(20260930)
   n <- 120
@@ -380,8 +379,8 @@ test_that("emmeans() on transformed predictors equals brms's", {
 test_that("a transformed predictor read from the formula environment", {
   # zz is not a column of the data: a predictor keeps R's lookup in the
   # formula environment (user decision of 2026-09-30), and the grid has
-  # to find it there too. On 0.67.0 and on the first lane build this
-  # stopped with "undefined columns selected" (review m4)
+  # to find it there too. On 0.67.0 and on the first build of the fix
+  # this stopped with "undefined columns selected"
   set.seed(7101)
   n <- 150
   dd <- data.frame(f = factor(sample(c("a", "b", "c"), n, TRUE)))

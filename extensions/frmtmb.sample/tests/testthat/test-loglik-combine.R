@@ -1,8 +1,8 @@
 # log_lik(combine = FALSE) on a multivariate model without rescor: brms
 # 2.23.0 returns a draws x observations x responses array, the layers
 # named by response and summing to the combined matrix
-# (dev/sampfront-brms-probe.R: dim 200 48 2, dimnames NULL NULL "y" "z").
-# Through frmtmb.sample 0.28.0 it was refused (backlog 4584). The draws
+# (dim 200 48 2, dimnames NULL NULL "y" "z").
+# Through frmtmb.sample 0.28.0 it was refused. The draws
 # are built by hand around the ML estimates, so no sampler is needed.
 
 cb_draws <- function(fit, n = 6L, seed = 1L) {

@@ -1,5 +1,5 @@
-# asym_laplace() fits without random effects (backlog items 4982 and
-# 5490): the Hessian standard error is refused by name, the fit stops at
+# asym_laplace() fits without random effects: the Hessian standard error is
+# refused by name, the fit stops at
 # the exact quantile regression solution and says nothing about its
 # convergence there, a stop the proof does not cover still warns, and a
 # response whose every row is censored on one side has no estimate.
@@ -127,8 +127,8 @@ test_that("the proof holds on every rounding of the data", {
 
 test_that("an estimated quantile is searched for the highest maximum", {
   skip_if_not_installed("quantreg")
-  # the review's design B, seed 109 (dev/reviews/2026-11-17-alapse.md,
-  # finding 1): the first proved maximum is at quantile 0.4197, logLik
+  # design B, seed 109:
+  # the first proved maximum is at quantile 0.4197, logLik
   # -137.159; the highest, from the quantile process, is at 0.7247,
   # -134.506, and the fit used to stop at the first with code 0
   set.seed(2109)
@@ -199,7 +199,7 @@ ald_alt_best <- function(d, starts, p = NULL) {
 test_that("a scale model sigma ~ z is searched for the highest maximum", {
   skip_on_cran()
   skip_if_not_installed("quantreg")
-  # dev/aldglobal-multistart.R designs H2 (seed 12, quantile 0.2, sd
+  # the multi-start designs H2 (seed 12, quantile 0.2, sd
   # exp(1.2 z)) and D (seed 7, the quantile estimated): on 0.84.0 the
   # fits stopped 0.153 and 0.394 below a multi-start maximum, as local
   # maxima with code 1 and frmtmb_ald_local
@@ -248,7 +248,7 @@ test_that("the scale model's search holds on every rounding", {
 })
 
 test_that("a quantile model is a local maximum, and says so", {
-  # the review's design E (quantile ~ z, seed 18): a multi-start maximum
+  # design E (quantile ~ z, seed 18): a multi-start maximum
   # was 1.885 higher than the first proved one, which then had code 0
   # and no warning
   set.seed(5018)
@@ -366,7 +366,7 @@ test_that("a censored row, another link or a random effect is not proved", {
 })
 
 test_that("every row censored on one side has no estimate", {
-  # backlog item 5490 (dev/wcheck2-allcens.R): 80 rows right censored at
+  # 80 rows right censored at
   # their minimum, with and without a group term
   set.seed(20261021)
   n <- 80
@@ -395,7 +395,7 @@ test_that("every row censored on one side has no estimate", {
 })
 
 test_that("a bound keeps the fit inside it, and the proof reads it", {
-  # the short review of the fix round (finding 1): on design B seed 109,
+  # on design B seed 109,
   # whose highest maximum is at quantile 0.7247 (logit 0.968, log sigma
   # -1.267), a bound on the quantile's or sigma's intercept was crossed,
   # and the fit called "the highest maximum" outside it
@@ -440,9 +440,8 @@ test_that("a bound keeps the fit inside it, and the proof reads it", {
   expect_identical(r$wclass, "frmtmb_ald_no_se")
 })
 
-test_that("a binding bound is read at the bound (backlog item 5695)", {
-  # the release review's data (dev/reviews/rel084-review-alapse2.R, seed
-  # 8411): the box holds the quantile at its bound, where 0.84.0 warned
+test_that("a binding bound is read at the bound", {
+  # the box holds the quantile at its bound, where 0.84.0 warned
   # "Large maximum absolute gradient ... may not have converged"
   set.seed(8411)
   n <- 120
@@ -521,7 +520,7 @@ test_that("a constant sigma on another link keeps the proof", {
 })
 
 test_that("responses that share no parameter are proved one by one", {
-  # backlog item 5178: each response alone is proved the highest
+  # each response alone is proved the highest
   # maximum, and the joint log-likelihood is their sum, but 0.84.0 read
   # one response only and warned frmtmb_ald_local with code 1
   d <- ald_data(5)
@@ -548,7 +547,7 @@ test_that("responses that share no parameter are proved one by one", {
 })
 
 test_that("one exact row above every censoring point has no maximum", {
-  # backlog item 5173 (dev/reviews/alapse-review-cens.R): 79 rows right
+  # 79 rows right
   # censored at their minimum and one exact row above it; the location
   # passes through the exact row above every censoring point, and sigma
   # runs to 0 (log sigma -238 on 0.84.0, with the kink's refusal)
@@ -578,9 +577,9 @@ test_that("one exact row above every censoring point has no maximum", {
 })
 
 test_that("with a random effect outside mu the location's words are the kink's", {
-  # backlog items 5167 and 5159 (dev/reviews/alapse-review-readers.R's
-  # data): the location was lost as "flat ... the data do not determine
-  # them", and its profile interval let TMB's warnings escape
+  # the location was
+  # lost as "flat ... the data do not determine them", and its profile
+  # interval let TMB's warnings escape
   set.seed(5)
   d <- data.frame(x = stats::rnorm(100), z = stats::rnorm(100),
                   g3 = factor(sample(letters[1:3], 100, TRUE)))
@@ -623,7 +622,7 @@ test_that("with a random effect outside mu the location's words are the kink's",
 })
 
 test_that("a held parameter is read with the free ones it moves with", {
-  # the review's zi ~ x1 + x2 case (dev/reviews/aldglobal-review-held.R):
+  # a zi ~ x1 + x2 case:
   # zi_x1 held 0.02 below its optimum, the rest re-optimized. With the
   # free parameters held too, the step back gains 1.5e-6; with them
   # moving it gains 1.5e-4, above the proof's tolerance 2e-5
@@ -658,8 +657,8 @@ test_that("a held parameter is read with the free ones it moves with", {
 })
 
 test_that("a bound on the location keeps the censored fit's maximum", {
-  # the review's case (dev/reviews/aldglobal-review-cens2.R): the 5173
-  # data with the intercept's upper bound below the exact row, where the
+  # censored data with the intercept's upper bound below the exact row, where
+  # the
   # likelihood has a maximum (logLik -3.340262 at log sigma -2.76644)
   set.seed(20261021)
   n <- 80
@@ -679,7 +678,7 @@ test_that("a bound on the location keeps the censored fit's maximum", {
 })
 
 test_that("the scale search does not depend on the units of z", {
-  # the review's design "scaled" (dev/reviews/aldglobal-review-scale.R):
+  # design "scaled":
   # z in units of 1000; every first far end underflowed and every fit
   # stayed local
   set.seed(7001)
@@ -702,8 +701,8 @@ test_that("the scale search does not depend on the units of z", {
 })
 
 test_that("a scale model with no maximum says so", {
-  # the review's design "tiny5" (dev/reviews/aldglobal-review-scale.R, 6
-  # rows): on one side of z no more rows than the location has columns,
+  # design "tiny5":
+  # on one side of z no more rows than the location has columns,
   # which it fits exactly, so sigma goes to 0 there and the likelihood
   # grows without end; the fit said the search "did not settle"
   mk <- function(s) {
@@ -727,11 +726,10 @@ test_that("a scale model with no maximum says so", {
 })
 
 test_that("a quantile that runs out to 0 or 1 has no maximum", {
-  # the short review's design (dev/reviews/aldglobal-short-pend.R, the
-  # review's tinyE, 9 rows): the quantile ran out to 1e-8 or 1 - 2e-8
-  # with the profile still rising toward that end, and the fit was
-  # called the highest maximum with code 0; with a constant sigma the
-  # same on 0.84.0
+  # design tinyE (9 rows): the quantile
+  # ran out to 1e-8 or 1 - 2e-8 with the profile still rising toward that
+  # end, and the fit was called the highest maximum with code 0; with a
+  # constant sigma the same on 0.84.0
   mk <- function(s) {
     set.seed(7000 + s)
     x <- stats::rnorm(9)
@@ -740,7 +738,7 @@ test_that("a quantile that runs out to 0 or 1 has no maximum", {
     data.frame(x = x, z = z, y = 1 + 0.5 * x + sdv * stats::rnorm(9))
   }
   # seed 23 with sigma ~ z stops at quantile 0.0128 on most roundings,
-  # where the local proof fails (dev/aldglobal-fr2-ulps.R: "no maximum"
+  # where the local proof fails ("no maximum"
   # on 3 of 21): what must not happen is the highest maximum, code 0
   cases <- list(list(fo = bf(y ~ x, sigma ~ z), s = 23, words = FALSE),
                 list(fo = bf(y ~ x, sigma ~ z), s = 24, words = TRUE),

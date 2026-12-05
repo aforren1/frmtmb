@@ -1,8 +1,7 @@
 # Equating one distributional parameter to another, brms's
 # bf(y ~ x, sigma1 = "sigma2"). The rules and their messages are
-# brms 2.23.0's (brms:::brmsformula(), read in dev/formula2-brms-src/);
-# the names are those of a brms fit of the same model
-# (dev/formula2-brms-equate-fit.R and its log).
+# brms 2.23.0's (brms:::brmsformula()); the names are those of a brms
+# fit of the same model.
 
 equate_data <- function() {
   set.seed(11)
@@ -110,7 +109,6 @@ test_that("an equated dpar is named as brms names it", {
   fit <- frm(bf(y ~ x, sigma1 = "sigma2"), family = fam, data = d)
   # brms 2.23.0's variables() of this model, less Intercept_mu1,
   # Intercept_mu2, lprior and lp__, which an ML fit does not have
-  # (dev/formula2-brms-equate-fit.log)
   brms_vars <- c("b_mu1_Intercept", "b_mu2_Intercept", "b_mu1_x",
                  "b_mu2_x", "sigma1", "sigma2", "theta1", "theta2")
   expect_setequal(variables(fit), brms_vars)
@@ -157,8 +155,7 @@ test_that("an equation onto a link-scale dpar lists no natural value", {
   # an hmm() transition cell (frmtmb.latent) is a link-scale dpar: brms
   # has no such parameter, so it stays a coefficient, and the cell
   # equated to it is no parameter at all. The family's declaration is
-  # set by hand here, which is the one field that rule reads
-  # (dev/formula2-rev-hmm.R has the hmm() case itself).
+  # set by hand here, which is the one field that rule reads.
   d <- equate_data()
   fit <- frm(bf(y ~ x, sigma1 = "sigma2"),
              family = mixture(gaussian(), gaussian()), data = d)

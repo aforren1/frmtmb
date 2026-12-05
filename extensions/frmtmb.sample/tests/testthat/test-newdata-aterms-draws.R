@@ -2,7 +2,7 @@
 # read only trunc(), rate() and thres(gr = ) from newdata and handed the
 # simulator an empty list otherwise, so a binomial with newdata N = 1000
 # drew 0/1 counts, while posterior_epred() on the same newdata gave
-# about 560 (dev/ndaterm-findings.md in the frmtmb repository).
+# about 560.
 # posterior_epred() reads every term through frmtmb, so it is the
 # reference. Every tolerance is a multiple of a Monte Carlo standard
 # error that the run measures from its own draws.
@@ -90,8 +90,8 @@ test_that("draws of a model without a term need nothing from newdata", {
 
 test_that("posterior_predict() of a mixture reads theta and trials right", {
   skip_sampler()
-  # a binomial mixture with N of 2 and 50 (the reviewer's construction,
-  # dev/ndaterm-rev-probe2.R): each class must be drawn at its own
+  # a binomial mixture with N of 2 and 50:
+  # each class must be drawn at its own
   # rows' trials(), and on newdata at the mixing weights the fit has
   set.seed(7)
   n <- 200
@@ -121,7 +121,7 @@ test_that("posterior_predict(newdata) of a mixture reads theta unreported", {
   skip_sampler()
   # theta reports as the softmax probability; drawn from that as if it
   # were the predictor, the second component's weight was 0.31 where
-  # the fit has 0.19 (0.19.0; dev/ndaterm-r1-theta-draws.R)
+  # the fit has 0.19 (0.19.0)
   set.seed(7)
   n <- 300
   d <- data.frame(x = stats::rnorm(n))

@@ -398,8 +398,8 @@
 #'   in memory that `fit$frame[["data_frame"]]` holds, but R's
 #'   serializer does not deduplicate a shared value, so a SAVED fit
 #'   carries the frame twice: 5.3% more raw bytes and 14.0% more gzipped
-#'   on a 20,000-row fit, 0.16% and 1.49% on a 240-row one
-#'   (`dev/adefects-log/p1-dollar.txt`). Everything else the fit carries
+#'   on a 20,000-row fit, 0.16% and 1.49% on a 240-row one.
+#'   Everything else the fit carries
 #'   has an accessor, and the accessor is the supported route.
 #'
 #' @section What a nonlinear body sees:
@@ -1553,7 +1553,7 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     # produces, so a scalar Student-t latent is in scope. There the
     # result is EXACT rather than approximate, which makes
     # quadrature = TRUE the recommended check on a t-block Laplace fit
-    # (see ?frmtmb-student-re and dev/tre-feasibility.md section 4).
+    # (see ?frmtmb-student-re).
     scalar_iid <- vapply(frame[["re_blocks"]], function(bk) {
       bk[["dim"]] == 1L &&
         bk[["covstruct"]] %in% c("us", "diag", "homdiag", "us_t", "diag_t")
@@ -1753,7 +1753,7 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
   # and a coefficient in the response's units is in them, for the
   # optimizer's steps and for the Hessian the standard errors come from,
   # so the fit of y * c is the fit of y scaled (predictor_units()). A
-  # build of lane optrap that stepped in them but kept the Hessian in
+  # build that stepped in them but kept the Hessian in
   # raw units called (Intercept) and x flat, with the response 1e6
   # times larger, on fits that had reached lme4's maximum: their rows
   # fell under the standard-error check's floor
@@ -1797,7 +1797,6 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     # the user's own fit from its cold start only: the autoscale pre-fit,
     # refit() and influence() only supply or reuse a start, and the
     # second reading there doubled its cost for nothing
-    # (dev/reviews/2026-11-11-gpstop.md, MINOR 6)
     relin = gp_body && announce_start && cold_start)
     opt <- fit_error_context(
       spec, start, REML, control, quadrature, prior,
@@ -1828,7 +1827,7 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     # descent in the body's Jacobian basis ran on along a ridge to the
     # linear limit, to a point whose standard errors read finite, and the
     # fit lost the warning that it is not a maximum (binomial
-    # Michaelis-Menten, 4.6 short; release review of 0.80.0, item 1)
+    # Michaelis-Menten, 4.6 short)
     if (is.null(bw) && !isTRUE(attr(start, "frmtmb_nl_probe"))) {
       opt <- nl_basis_descent(obj, opt, frame, ctl_opt, bounds, par_units,
                               tally, vb)
@@ -1870,7 +1869,6 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     # its record must not erase the first one's. The rule's optimum can
     # walk back onto the point after the Laplace escape left it: skipping
     # the rule's escape then left skew normals 1.45 to 6.67 below 0.82.0
-    # (dev/quadseam2-findings.md, item 5408, fix round)
     esc_lap <- if (!is.null(integrate)) opt$stationary_escape
     opt <- escape_stationary(obj, opt, frame, ctl_opt, bounds, par_units,
                              verbose = vb, tally = tally,
@@ -1879,8 +1877,8 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                              hold = if (!is.null(integrate) &&
                                           is.null(qnest)) qf$hold)
     # kept also when the rule's escape did not run: a rule fit that did
-    # not stop on the point (ALPHAX k = 0, from fix round 3 of lane
-    # quadanchor on) carried no Laplace record beside its own
+    # not stop on the point (ALPHAX k = 0) carried no Laplace record
+    # beside its own
     if (!is.null(esc_lap)) opt <- stationary_escape_keep(opt, esc_lap)
     # a control list built before the option existed has no entry
     if (!isFALSE(ctl_opt$mo_search)) {
@@ -1919,7 +1917,7 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
   # and profile integrate or profile beta, which the route leaves to the
   # inner solve: without it a REML fit at a slope ratio of 7e4 stopped
   # where the centered gradient was 1e-2, and its fitted() SEs were
-  # 3.4e-4 off the twin's with no warning (dev/slopecenter-g2reml.R)
+  # 3.4e-4 off the twin's with no warning
   if (!is.null(pre_kept) && is.null(imp) && is.null(integrate) &&
         is.null(qnest) && !length(prior_entries) &&
         !any(is.finite(c(bounds$lower, bounds$upper))) &&
@@ -2079,7 +2077,6 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     # template, a refit's) jitters about the start the plain fit would
     # use, not about the warm start: from there no start left its basin,
     # and 11 of 11 step-start warnings of the plain fits went missing
-    # (dev/reviews/2026-11-11-ordstart.md, finding 2)
     ms <- mixture_starts(fit, ctl_opt, bounds, par_units, tally, est_at,
                          cold = cold_start, verbose = vb,
                          center = if (!is.null(template)) function() {
@@ -2143,8 +2140,8 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     fit$cache$sdr <- autoscale_sdreport(fit)
     if (vb) vb_stage("sdreport", t0)
   }
-  # a quantile_elf() fit on a tooth of its Laplace sawtooth (backlog item
-  # 5381), read on the user's own call only: a refit or a bootstrap
+  # a quantile_elf() fit on a tooth of its Laplace sawtooth, read on the
+  # user's own call only: a refit or a bootstrap
   # replicate would pay for the scan, and its warning would not be shown
   if (announce_start && is.null(imp) && is.null(integrate)) {
     fit$opt <- elf_sawtooth_mark(fit, control, bounds)
@@ -2359,10 +2356,9 @@ quad_check_blocks <- function(frame) {
 #' happened to tape and optimize without breaking. A candidate whose end
 #' a rule can be taped at (`anchored`) wins over one whose end none can:
 #' the latter's objective is read on a rule anchored elsewhere, which
-#' read ALPHAX's run-off ends 0.27 high (item 5259), and keeping such an
+#' read ALPHAX's run-off ends 0.27 high, and keeping such an
 #' end over alpha's stall left 9 of 21 roundings unanchored, where the
-#' stall's escape reaches a point a rule reads (dev/quadanchor-findings.md,
-#' fix round 3).
+#' stall's escape reaches a point a rule reads.
 #'
 #' @noRd
 quad_keep_best <- function(best, a) {
@@ -2429,7 +2425,7 @@ quad_fit <- function(nll, template, random, map, integrate, lap_obj,
   # the rule is anchored at this optimum, so a stall on a family's
   # declared stationary point is escaped here, on the Laplace objective:
   # an escape on the frozen rule afterwards landed 1.0e-2 short (skew
-  # normal with (1 | g), dev/quadseam-findings.md, item 828)
+  # normal with (1 | g))
   if (!is.null(frame)) {
     lap_opt <- escape_stationary(lap_obj, lap_opt, frame, control, bounds,
                                  par_units, verbose = vb)
@@ -2538,8 +2534,7 @@ quad_fit <- function(nll, template, random, map, integrate, lap_obj,
   # what the rule's escape ranks its endings by (escape_stationary())
   # memoized by point, as quad_reanchored_fn() is: each call costs a
   # tape (1.26 s on ALPHAX), and 2 or 3 of the 11 in a run-off SYMSMALL
-  # fit repeated a point already scored (review of lane quadanchor,
-  # finding 5)
+  # fit repeated a point already scored
   scored <- new.env(parent = emptyenv())
   out$score <- function(par) {
     key <- paste(sprintf("%a", par), collapse = ",")
@@ -2557,8 +2552,7 @@ quad_fit <- function(nll, template, random, map, integrate, lap_obj,
   # escape_pullback() keeps can lie on a segment between two points of
   # the run, every parameter interpolated, and quad_settle() then
   # rejected every step from it: SYMSMALL k = 6 stayed 0.291 below the
-  # half-normal limit, its rule gradient 8.1 (short check of lane
-  # quadanchor, fix round 1, finding 1)
+  # half-normal limit, its rule gradient 8.1
   # `off_only`: only where the rule taped at `par` is not stationary in
   # the other parameters (an ending the optimizer reached on its own)
   out$hold <- function(par, hold, toward = par, off_only = FALSE) {
@@ -2591,11 +2585,11 @@ quad_fit <- function(nll, template, random, map, integrate, lap_obj,
     # is finite only within about 1e-4 of it in the other coordinates
     # (SYMSMALL k = 6, alpha 32003), so no step leaves it, and holding
     # them there gained at most 5e-4 on SYMSMALL k = 0..6, while a little
-    # way back the rule is robust and the likelihood is level
-    # (dev/quadanchor-findings.md, fix round 2). Trying both each time
-    # doubled the hold's cost (short check 2 of lane quadanchor, finding
-    # 2); a sixteenth first left WEAK's layout with true alpha 3 (seed 4)
-    # 8.9e-3 below its limit, against 7.9e-4 (dev/quadanchor-finite.R)
+    # way back the rule is robust and the likelihood is level.
+    # Trying both each time
+    # doubled the hold's cost;
+    # a sixteenth first left WEAK's layout with true alpha 3 (seed 4)
+    # 8.9e-3 below its limit, against 7.9e-4
     for (shrink in c(1 / 4, 1 / 16)) {
       if (!is.null(best)) break
       p <- par
@@ -2655,14 +2649,12 @@ quad_fit <- function(nll, template, random, map, integrate, lap_obj,
 #'
 #' - A spike narrower than the frozen nodes' spacing. On a runaway (a
 #'   likelihood that rises without bound as a scale falls) the frozen
-#'   rule stops at a false maximum with code 0 (dev/quadseam-findings.md,
-#'   item 3466).
+#'   rule stops at a false maximum with code 0.
 #' - Calibration points that disagree. quad_fit() keeps the candidate
 #'   with the lowest objective among rules calibrated at different
 #'   points, which selects a rule that underestimates the negative
 #'   log-likelihood: 0.81.0 overstated the log-likelihood by up to
-#'   4.5e-2 at the default `grad_tol` and 3.78 at 1e-5, with no warning
-#'   (review of lane quadseam).
+#'   4.5e-2 at the default `grad_tol` and 3.78 at 1e-5, with no warning.
 #'
 #' So the rule is taped again at the estimate, as the nested route does
 #' (quad_nest_fit()); while its gradient there exceeds `grad_tol` it is
@@ -2709,7 +2701,7 @@ quad_settle <- function(obj, opt, tape_at, control, bounds, par_units,
   if (!is.finite(f_at)) {
     # the estimate keeps the value of the rule it was optimized on, which
     # is anchored elsewhere; said, since that value is not the integral
-    # at the estimate (item 5259)
+    # at the estimate
     away <- max(abs((par - obj$par) * units))
     msg <- quad_unanchored_message(away)
     opt$quad_unanchored <- c(distance = away)
@@ -2855,8 +2847,7 @@ quad_unsettled_warn <- function(msg) {
 #' differences with a step of 1 (upstream TMB-7), which at a wall in the
 #' integrand, as a skew normal's alpha near 1e6 puts at each row, reads
 #' a curvature near alpha^2 and makes the rule NaN (alpha 1e4 read the
-#' exact value to 2e-6, 1e5 to 3.5e-3, 1e6 NaN;
-#' dev/quadanchor-findings.md).
+#' exact value to 2e-6, 1e5 to 3.5e-3, 1e6 NaN).
 #'
 #' @noRd
 quad_unanchored_message <- function(away) {
@@ -2882,11 +2873,10 @@ quad_unanchored_warn <- function(msg) {
 #' rule tapes and was ranked at a point of its run (escape_pullback()).
 #' The estimate is then where a rule could still be read, not where the
 #' run stopped, and the log-likelihood can rise beyond it: SYMSMALL and
-#' WEAK (dev/quadesc-probe.R) have no finite maximum in alpha, the
+#' WEAK have no finite maximum in alpha, the
 #' supremum is the half-normal limit, and 4 to 7 of 21 fits per BLAS
 #' build ended 1e-3 to 0.012 below it with code 0 and no warning,
-#' two of them not stationary in the other parameters either (review of
-#' lane quadanchor, finding 1).
+#' two of them not stationary in the other parameters either.
 #'
 #' @noRd
 quad_runoff_warn <- function() {
@@ -2912,7 +2902,7 @@ quad_settle_rounds <- 10L
 #' How far apart the rules taped at the two ends of a round may be and
 #' still be read as equal: the order of the rule's own error at its
 #' anchor. Rounds that "gained" 2.6e-7 and 2.8e-7 moved to points whose
-#' exact log-likelihood was lower (review of lane quadseam, MINOR 3), and
+#' exact log-likelihood was lower, and
 #' the boundary check reads the likelihood to `se_edge_tol`, 1e-6, too.
 #'
 #' @noRd
@@ -2933,8 +2923,8 @@ quad_gk_integrate <- function() {
 #' probes away from the estimate. The fit's own tape is frozen at the
 #' estimate and reads garbage there: on a bernoulli `(1 | g)` fit with
 #' the sd at 4.8e-5 it moved by +2.5, -6.8 and +41 at sds of 0.01, 0.03
-#' and 1, where a rule taped at each point moved by 4e-4, 3.7e-3 and 4.2
-#' (dev/quadseam-probe1.R). Each call costs a tape, 0.01 to 0.04 s
+#' and 1, where a rule taped at each point moved by 4e-4, 3.7e-3 and 4.2.
+#' Each call costs a tape, 0.01 to 0.04 s
 #' there. The template holds the fit's conditional modes, from which
 #' the rule's own calibration finds the mode at `q`.
 #'
@@ -3069,8 +3059,8 @@ quad_breakdown_message <- function(frame, theta) {
 #' the Laplace warm start read the exact marginal to 2e-4 with TMB's
 #' widths of 0.22 to 0.66, and its value or gradient was not finite
 #' once mu's coefficients moved 0.01 to 0.03 (0.1 along one of them),
-#' so 9 of the 10 broke down
-#' (dev/quadanchor-findings.md, item 5128). The breakdown names this
+#' so 9 of the 10 broke down.
+#' The breakdown names this
 #' cause and does not point to the Laplace approximation, which
 #' check_ald_laplace() refuses there.
 #'
@@ -3163,7 +3153,7 @@ sdr_of <- function(fit) {
 #'   grows with the sample size, because the optimizer stops on a
 #'   RELATIVE change in an objective that grows with it, while the
 #'   remaining log likelihood does not. Measured over 720 correct fits on
-#'   nine designs at four sample sizes (`dev/gradcheck-findings.md`), the
+#'   nine designs at four sample sizes, the
 #'   gradient alone warned on 289 of them and the two readings together
 #'   on none.
 #'
@@ -3869,8 +3859,7 @@ re_check_term <- function(spec, bk, lp) {
 #' either, but R's nlminb warns "NA/NaN function evaluation" for each
 #' NaN, so a correct `inverse.gaussian()` fit on its default link warned
 #' every time. Measured on the same tape, the two values give the same
-#' iterates to the last bit and differ only in the warning
-#' (dev/famlink-1b-nlminb-inf-log.txt).
+#' iterates to the last bit and differ only in the warning.
 #'
 #' The START is passed through unchanged: an objective that is NaN
 #' where the optimizer begins is a broken model, not an overshoot, and
@@ -3926,12 +3915,12 @@ nlminb_trial_fn <- function(fn, tally = NULL) {
 #' frm()'s restart starts from it: on a cs() ordinal mixture whose
 #' thresholds crossed at the last trial the restart's first gradient
 #' was NaN and the fit died with "NA/NaN gradient evaluation" (7 of 20
-#' seeds, dev/optima-csmix.R).
+#' seeds).
 #'
 #' PORT also stops on a FINITE trial it rejected: on that mixture, 10
 #' of 100 runs (seeds 1 to 20, starts a few ulps apart) returned a
-#' `par` whose objective was 1 to 9 ulps above the reported one
-#' (dev/ci691-port-probe.R). The ubuntu runners met it on seed 12, where
+#' `par` whose objective was 1 to 9 ulps above the reported one.
+#' The ubuntu runners met it on seed 12, where
 #' `fn(par)` was 374.16747089090501 against an `objective` of
 #' 374.16747089090489. So the best finite point replaces `par` whenever
 #' `par` is the last trial and that trial's value is not the reported
@@ -3957,10 +3946,10 @@ nlminb_best_par <- function(res, fnw) {
 #' The control list `optimizer = "optim"` hands to L-BFGS-B: every name
 #' L-BFGS-B reads, `iter.max` (the default `optCtrl`'s nlminb name) as
 #' `maxit` when `maxit` is not given, and `eval.max` read by nobody.
-#' Any other name is refused by name. Through the round of 2026-12-03
+#' Any other name is refused by name. Through 0.86.0
 #' every name but five was dropped in silence, so `method = "BFGS"` and
 #' `reltol = 1e-14` gave the default L-BFGS-B fit bit for bit, with no
-#' word (review of that round, finding 2).
+#' word.
 #'
 #' @noRd
 optim_lbfgsb_ctrl <- function(control) {
@@ -4117,7 +4106,7 @@ fit_recovery_starts <- function(obj, nll, template, random, map, frame,
   # parameter, its slopes too, and a slope at a class-wide location can
   # put the predictor outside the family's domain: fit2's normal(2, 2)
   # on `a ~ Age` made mu = 2 + 2 Age, negative on Gamma("identity")
-  # (ledger row brmsfit-methods:955, dev/fixes-u955.R). The intercepts
+  # (brms's test brmsfit-methods:955). The intercepts
   # keep their placed values and the slopes start at zero. Only ever
   # tried after a failure, so no fit that converged moves.
   placed <- prior_nl_starts(frame, prior_entries)
@@ -4174,7 +4163,7 @@ fit_recovery_starts <- function(obj, nll, template, random, map, frame,
 #' no bound runs toward minus infinity, and the lowest value seen can be
 #' where its gradient is not finite, or where the objective itself is
 #' NaN once the inner problem is solved from another start (fuzz seed
-#' 20379118 under OpenBLAS's LAPACK, dev/optrap-findings.md). A start
+#' 20379118 under OpenBLAS's LAPACK). A start
 #' whose objective or gradient is not finite only raises again, so the
 #' original error stands and the caller keeps what it had.
 #'
@@ -4224,7 +4213,7 @@ optimizer_from_best <- function(obj, par, e, optimizer, bounds, control,
 #' and the objective's state is put back at that run's optimum
 #' (`obj_settle()`). A restart that raised used to take the whole fit
 #' with it although the first run had a finite optimum (fuzz seed
-#' 20379118, dev/optrap-findings.md).
+#' 20379118).
 #'
 #' Where the objective carries a basis (opt_basis()), the optimizer
 #' steps in its coordinates, and the result is mapped back: `par` is in
@@ -4276,7 +4265,7 @@ optimize_obj <- function(obj, control,
   # nlminb's path moves with the objective's scale: from one start,
   # cum_sratio at weights 1/1000 ended 0.226 per unit of weight below its
   # end at weights 1, and the objective divided by 1/1000 retraced the
-  # weights-1 run, 68 iterations to 3.4e-7 (dev/ordmix-r86-wprobe.R).
+  # weights-1 run, 68 iterations to 3.4e-7.
   # Only below weights 1 (opt_fn_scale())
   fs <- opt_fn_scale(obj, optimizer)
   fn_s <- if (fs == 1) fn_q else function(q) fn_q(q) / fs
@@ -4369,11 +4358,11 @@ optimize_obj <- function(obj, control,
 #' objective, but their path depends on its scale as well: from one
 #' start the same cum_sratio mixture took 46 iterations at weights 1,
 #' 74 at weights 1/1000 and 72 at weights 10, and from another start the
-#' run at 1/1000 ended at another maximum (dev/ordmix-r86-wprobe.R).
+#' run at 1/1000 ended at another maximum.
 #' Above 1 the objective is left as it is, because the convergence check
 #' reads it as it is: a run per unit of weight is only as accurate as the
 #' fit at weights 1, and at a mean weight of 1.6e4 such runs stopped 0.02
-#' to 0.7 short of 0.84.0 and warned (review of 2026-11-30, item 1).
+#' to 0.7 short of 0.84.0 and warned.
 #' Below 1 that run is the more accurate one.
 #'
 #' @noRd
@@ -4418,8 +4407,8 @@ frame_weight_scale <- function(frame) {
 #' with the slope near 0, 20 to 47 log-likelihood units below the same
 #' model on `x`, on 5 of 5 data seeds, 4 of them with no warning; Gamma
 #' did the same, bernoulli stopped 0.4 to 3.7 short from an offset of
-#' 1e5, and gaussian without a group term 50 short on 1 of 5
-#' (dev/bigx-findings.md). In these coordinates a unit step moves the
+#' 1e5, and gaussian without a group term 50 short on 1 of 5.
+#' In these coordinates a unit step moves the
 #' predictor by about one unit per row whatever the offset, as on `x`.
 #' They are the ones the standard errors and newton_polish() take for
 #' such a design, by the same rule (design_whitener()), so a design that
@@ -4488,8 +4477,7 @@ opt_basis <- function(frame, obj, optimizer = "nlminb", est = NULL,
 #' take theirs from 1e4 (se_reparam_kappa); the optimizer engages
 #' earlier, since just below 1e4 a shifted column still left a fit short
 #' with no warning: bernoulli `y ~ (x + 5250) + (1 | g)` 0.10 standard
-#' errors off, Gamma at `x + 4500` 0.042 (dev/reviews/2026-11-06-bigx.md,
-#' major 4). See dev/bigx-findings.md for what moving it cost.
+#' errors off, Gamma at `x + 4500` 0.042.
 #'
 #' @noRd
 opt_basis_kappa <- 1e3
@@ -4553,8 +4541,8 @@ opt_center_far <- 100
 #' back to natural coordinates in silence: `normal(0, 10)` with `lb = -5`
 #' on poisson `y ~ (x + 1e6) + (1 | g)` stopped 6.3 to 9.4 standard
 #' errors off, 4 of 5 data seeds with no warning, and `lb = 0.45`
-#' stopped with "NA/NaN gradient evaluation" (review of lane bigx,
-#' blocker 1). A block that keeps its natural coordinates (a bound on its
+#' stopped with "NA/NaN gradient evaluation".
+#' A block that keeps its natural coordinates (a bound on its
 #' intercept, no intercept, or a centered design still ill-conditioned)
 #' is noted on the objective (`.frmtmb_basis_note`), and the fit warns
 #' (opt_coords_warn()). An nl body's block is not noted: its Jacobian
@@ -4658,7 +4646,7 @@ opt_coords_warn <- function(obj) {
 #' stands, with the objective's state put back at it. Only that stop:
 #' after an iteration limit the natural run converged where the limit
 #' had left the fit 0.14 short, and the limit's warning was gone on 8 of
-#' 200 fits with `iter.max` of 1 to 4 (review of lane bigx, minor 1).
+#' 200 fits with `iter.max` of 1 to 4.
 #'
 #' In the design's coordinates the objective carries the rounding of
 #' the natural intercept, and nlminb's relative tests, which compare a
@@ -4704,8 +4692,8 @@ natural_finish <- function(obj, opt, optimizer, fn, gr, bounds, control,
 #' covers only the plain designs. On a body linear in a column far from
 #' zero the Jacobian is that design: `b0 + b1 * w` with `w = x + 1e6`
 #' and `b0 ~ 1 + (1 | g)` stopped 7.6 and 9.9 standard errors off, 24
-#' and 37 log-likelihood units short, the first with no warning (review
-#' of lane bigx, major 1). A Jacobian that is not ill-conditioned at the
+#' and 37 log-likelihood units short, the first with no warning.
+#' A Jacobian that is not ill-conditioned at the
 #' stop gets no block, and the fit is left bit for bit.
 #'
 #' @noRd
@@ -4775,14 +4763,14 @@ nl_basis_descent <- function(obj, opt, frame, control, bounds, par_units,
 #' or gained more keeps its own code: it is a different stop, and the
 #' run's code says nothing about it.
 #'
-#' On a group sd 1000 times the residual sd (20 groups of 5,
-#' dev/optrap-rev2-b1.R re1000) the first run stopped at lme4's maximum
+#' On a group sd 1000 times the residual sd (20 groups of 5)
+#' the first run stopped at lme4's maximum
 #' at relative convergence, its gradient in natural units (0.0021) was
 #' above `grad_tol`, and the restart stopped in one iteration at "false
 #' convergence (8)" at the same objective and the same point, and warned:
 #' 2 of 20 fits on 0.70.0, and a different 1 of 20 with the
-#' least-squares start (dev/optstart-findings.md). Every relabel on the
-#' suites and the review's batteries moved by exactly 0. Keeping the
+#' least-squares start. Every relabel on the
+#' suites and the measured batteries moved by exactly 0. Keeping the
 #' run's point instead of the restart's (the first version of this rule)
 #' left test-bcm-simple.R's SIMPLE_1 with a gradient of 0.0025 under
 #' OpenBLAS 0.3.26, above that test's bound.
@@ -4793,9 +4781,9 @@ nl_basis_descent <- function(obj, opt, frame, control, bounds, par_units,
 #' slope: about 1e-9 on a poisson fit of 150 rows, against a curvature
 #' near 300 per unit of the coordinates, so the restart's steps wander
 #' over about 3e-6 where the objective is flat to rounding. On `y ~ (x +
-#' 1e6)` (data seed 1 of dev/bigx-grid.R) the run stopped at code 0 at
+#' 1e6)` (one data seed) the run stopped at code 0 at
 #' the maximum, and its restart moved 5e-6, gained nothing and stopped at
-#' "false convergence (8)" (dev/bigx-trace2.R). The gain alone says
+#' "false convergence (8)". The gain alone says
 #' whether a restart found anything.
 #'
 #' @noRd
@@ -5099,7 +5087,7 @@ escape_stationary <- function(obj, opt, frame, control, bounds,
   # On a one-block quadrature rule the objective is a rule anchored at the
   # stall, which misreads a far ending: 0.27 to 0.55 high where alpha ran
   # off, and it ranked two restarts of ALPHAX k = 9 the wrong way round
-  # (exact -85.106 kept over -85.025; item 5259). `score(par)`, the value
+  # (exact -85.106 kept over -85.025). `score(par)`, the value
   # of a rule anchored at `par` (NA where none tapes), ranks the endings
   # instead; the gain is read on the same scale
   scored <- FALSE
@@ -5117,7 +5105,7 @@ escape_stationary <- function(obj, opt, frame, control, bounds,
   # Each start moves one predictor off its point with the others held,
   # so with two on their points one pass moves one of them: both states
   # of hmm(2, skew_normal()) started at alpha = 0 kept one there, 20 to 25
-  # below the default start's fit (dev/quadseam2-findings.md, item 5222).
+  # below the default start's fit.
   # The escape is asked again from the kept optimum while it gains, at
   # most once per predictor that sat on its point.
   n_starts <- 0L
@@ -5138,11 +5126,10 @@ escape_stationary <- function(obj, opt, frame, control, bounds,
     # objective is read where the run left the region the objective
     # resolves: on a quadrature rule anchored at alpha = 0 it read 0.48
     # above such an ending, whose exact marginal log-likelihood was 0.06 to
-    # 0.12 the higher (dev/quadesc-findings.md, section 4). A restart that
+    # 0.12 the higher. A restart that
     # came back to the point does not count however its objective rounds:
     # SYMSMALL's from -2 ended 6.9e-10 above the stall on every rounding,
-    # and 1e-12 below it dropped a point 2.29 higher (review of lane
-    # quadesc, finding 3)
+    # and 1e-12 below it dropped a point 2.29 higher
     n_here <- attr(starts, "n_on") %||% 0L
     left <- FALSE
     abandoned <- NULL
@@ -5180,7 +5167,7 @@ escape_stationary <- function(obj, opt, frame, control, bounds,
       # with true alpha 10 (seed 4) ran both restarts to alpha 6.6e6 and
       # 9.9e6, read 80 to 116 below the likelihood there, and the fit
       # stayed on the stall 4.0 below base's ending; the run's middle read
-      # about 55 (short check 2 of lane quadanchor, finding 1). So an end
+      # about 55. So an end
       # off the point that reads no higher than the stall, though the run
       # climbed to it on the stall's rule, is kept only when it reads best
       # among its run's points scanned back from it (escape_pullback()'s
@@ -5202,7 +5189,7 @@ escape_stationary <- function(obj, opt, frame, control, bounds,
       }
       if (!is.finite(v)) {
         # the run went on past where any rule tapes; a point of it where
-        # one does is an ending the score can rank (item 5259). Such
+        # one does is an ending the score can rank. Such
         # restarts are ranked after the others, below. A run with no such
         # point is kept, if at all, on the frozen rule, and warned about
         pb <- escape_pullback(tr$path(), score)
@@ -5246,7 +5233,7 @@ escape_stationary <- function(obj, opt, frame, control, bounds,
     # the stall to it (quad_fit()'s hold), ranked after the hold. Holding
     # only the best one before the hold left WEAK k = 7 at alpha 167,
     # 0.012 below its limit, against 0.0035 at most over 63 roundings when
-    # each is held (dev/quadanchor-findings.md, fix round 3); the hold's
+    # each is held; the hold's
     # cost is cut by trying one held position, not two. A point that does
     # not gain is not taken for the run: the runs' ends are then kept, if
     # at all, on the frozen rule
@@ -5256,7 +5243,7 @@ escape_stationary <- function(obj, opt, frame, control, bounds,
         # middle of its run, and holding alpha there kept WEAK's layout
         # with true alpha 30 (seed 4) at alpha 208, 8.6e-3 below its
         # limit, where quad_settle() from the point itself reached 832,
-        # 2.3e-3 below (dev/quadanchor-finite.R)
+        # 2.3e-3 below
         if (!is.function(hold) || pulled[[j]]$misread) next
         pb <- pulled[[j]]$pb
         hp <- hold(pb$par, stationary_coef_idx(obj, frame), opt$par)
@@ -5297,7 +5284,7 @@ escape_stationary <- function(obj, opt, frame, control, bounds,
     # profile in the other parameters, where quad_settle() then rejects
     # every step: SYMSMALL k = 0 kept alpha 1.4e5, its rule's gradient
     # above grad_tol, 0.064 below its limit, where a pulled ending was
-    # 4.7e-4 below (dev/quadanchor-findings.md, fix round 3). The hold
+    # 4.7e-4 below. The hold
     # runs on such an ending too, when its rule is not stationary in the
     # other parameters
     if (scored && gained && is.function(hold) && !isTRUE(best$pulled)) {
@@ -5341,7 +5328,6 @@ escape_stationary <- function(obj, opt, frame, control, bounds,
   # the random effects' modes are read from the objective's last point:
   # skew_normal() with (1 | g) reported modes up to 0.143 away from its
   # optimum's on 5 of the 14 escapes of seeds 1 to 40
-  # (dev/optima-rev-escape.R)
   obj_settle(obj, opt, best, saved)
   # recorded whenever the escape RAN, gain or no gain: a fit that paid
   # for two restarts and kept its own optimum is the measurement that
@@ -5378,12 +5364,12 @@ escape_stationary <- function(obj, opt, frame, control, bounds,
 #' family's limit (the skew normal's alpha toward the half-normal), where
 #' the objective is nearly level. There the gradient can stop being
 #' finite: RTMB's `pnorm(log.p = TRUE)` has a non-finite derivative below
-#' about -3e9 (dev/upstream-bugs.md, RTMB-3), and a quadrature rule's far
+#' about -3e9, and a quadrature rule's far
 #' nodes reach it at a weight of 0, which makes NaN. The optimizer then
 #' raises even after its restart from the best point. Dropping such a
 #' restart dropped its gain: on a quadrature fit every start of the
-#' rule's escape raised, and the fit stopped on alpha = 0 with no gain
-#' (dev/quadesc-findings.md, item 5015). The tape's own best point does
+#' rule's escape raised, and the fit stopped on alpha = 0 with no gain.
+#' The tape's own best point does
 #' not do: it is where the gradient first failed, so no later step can
 #' start from it.
 #'
@@ -5459,8 +5445,8 @@ escape_track <- function(obj) {
 #'
 #' A skew normal's restart runs alpha toward the half-normal limit, where
 #' the likelihood rises to the limit and is nearly level from about
-#' alpha = 1e3, and no rule tapes from about 1e6
-#' (dev/quadanchor-findings.md, section 2). So a point a little before
+#' alpha = 1e3, and no rule tapes from about 1e6.
+#' So a point a little before
 #' the run left the region rules tape in has nearly the value of the
 #' run's end, read by a rule anchored at it, where the end itself had
 #' only the stall's rule. Stage 1 alone is not enough: a run can jump
@@ -5468,8 +5454,8 @@ escape_track <- function(obj) {
 #' points there, and SYMSMALL k = 5 then kept alpha 2.4, 1.8 below the
 #' limit. Nor is the farthest point that tapes: next to where taping
 #' stops a rule can tape and read far too low (9.7 at alpha 1.28e5,
-#' SYMSMALL k = 6, which then kept alpha 8; review of lane quadanchor,
-#' fix round 1), and SYMSMALL stayed on its stall, 2.0 below, on 2 of 4
+#' SYMSMALL k = 6, which then kept alpha 8),
+#' and SYMSMALL stayed on its stall, 2.0 below, on 2 of 4
 #' roundings with a bisection for it and 1 of 17 with a scan that
 #' stopped at the first finite score.
 #'
@@ -5560,9 +5546,9 @@ stationary_escape_keep <- function(opt, esc_lap) {
 #' Toward zero the log-likelihood is flat in a log sd, so nlminb can stop
 #' at an sd near zero short of a small interior maximum, with a gradient
 #' it calls converged. On a degree-7 raw polynomial with `(1 | g)` and no
-#' group effect (seed 4 of dev/illse-rev-edge4.R) the stop was at an sd
-#' of 1.9e-6 and the exact maximum at 0.033 times sigma, 1.2e-3 higher
-#' (dev/illse2-p2.R). The headroom then called the fit short, and every
+#' group effect (one seed) the stop was at an sd
+#' of 1.9e-6 and the exact maximum at 0.033 times sigma, 1.2e-3 higher.
+#' The headroom then called the fit short, and every
 #' coefficient lost its standard error. Only an sd below
 #' `se_sd_escape_frac` of its term's scale is probed, so a fit whose sds
 #' are away from zero pays nothing. A caller who asks for an earlier
@@ -5598,8 +5584,7 @@ sd_up_escape <- function(fit, control, bounds, par_units = NULL,
 #' quad_fit()), since the fit's own rule is frozen at the stop. A skew
 #' normal with `(1 | g)` started at alpha's stall stopped with its sd at
 #' exp(-20.4), 5.5e-2 below the maximum at exp(-2.55), where the Laplace
-#' fit restarts and reaches it (dev/quadseam2-findings.md, items 4836 and
-#' 4861).
+#' fit restarts and reaches it.
 #'
 #' Returns `list(obj, opt, info)` of the kept restart, or NULL.
 #'
@@ -5677,7 +5662,7 @@ sd_up_start <- function(fit, control, bounds) {
 #' (1e-10, 1.5e-8, 0, 2.2e-14)? A caller who raises a cap or tightens a
 #' tolerance asks for more work, not less: `iter.max = eval.max = 5000`
 #' turned the sd escape off and left degree 7 seed 4 1.2e-3 short with
-#' every coefficient SE NaN (review of lane illse2, finding 2).
+#' every coefficient SE NaN.
 #'
 #' @noRd
 optctrl_stops_earlier <- function(oc) {
@@ -5753,12 +5738,12 @@ obj_state_at <- function(obj, par) {
 #' 6 with x on [1, 2] (condition number near 3e14), 19 of 20 fits
 #' stopped at code 0 and in silence up to 2 log-likelihood units below
 #' lm()'s maximum, 0.5 to 1 standard errors away in every coefficient,
-#' where one Newton step predicted the shortfall to 1 percent
-#' (dev/optrap-p1-polish2.R). How often depends on the response's
-#' scale: rellib-r7 stopped short on 3, 19 and 19 of 20 with y times 1,
-#' 4 and 16 (dev/optrap-p1-polystudy.R). Without random effects TMB
+#' where one Newton step predicted the shortfall to 1 percent.
+#' How often depends on the response's
+#' scale: 0.69.1 stopped short on 3, 19 and 19 of 20 with y times 1,
+#' 4 and 16. Without random effects TMB
 #' gives the exact Hessian of the objective, and these steps then leave
-#' none short (dev/optrap-p1-polish.R).
+#' none short.
 #'
 #' A step is taken only while it predicts a gain above 1e-6, so a fit
 #' at its maximum to the optimizer's tolerance is left as it is, bit for
@@ -5778,18 +5763,18 @@ obj_state_at <- function(obj, par) {
 #' A step needs a Cholesky factor of the Hessian in natural units, so it
 #' only goes where the quadratic model has a minimum. Without the check a
 #' saddle (`x^2 - y^2 + 0.1 y` from (1, 0.1)) was stepped to its
-#' stationary point, because the objective fell on the way (the review
-#' of lane optrap, r3). And a step is kept only when it gains at least a
+#' stationary point, because the objective fell on the way.
+#' And a step is kept only when it gains at least a
 #' tenth of what it predicted: on negative binomial data at the Poisson
 #' limit, where the shape's maximum is at infinity, a step predicted
 #' above 1e-6 gained 3e-8 and took the log shape from 20 to 67, where
-#' the Hessian is indefinite and every standard error was lost (the
-#' 0.70.0 consolidation, dev/rel070-polishgate.R in its tree; 3 of 200
+#' the Hessian is indefinite and every standard error was lost (on
+#' 0.70.0, 3 of 200
 #' seeds lost the coefficients' SEs). A quarter, the integration's
 #' candidate, refused the first step on a degree-7 raw polynomial, which
 #' gains 0.2 of its prediction because the log sigma direction is not
 #' quadratic, and left that fit 1.16 short in silence; the steps after it
-#' gain 1.00 to 1.06 of theirs (dev/optrap-c3-trace17.R).
+#' gain 1.00 to 1.06 of theirs.
 #'
 #' With random effects TMB has no Hessian of the Laplace objective; it
 #' is taken by central differences of the exact gradient
@@ -5798,17 +5783,16 @@ obj_state_at <- function(obj, par) {
 #' where nlminb is known to stop short in silence: a near-collinear
 #' fixed design. Raw polynomials with (1 | g), x on [1, 2]: at degree 6,
 #' 13 of 20 stopped up to 1.1 short at code 0 with no warning, at degree
-#' 7 20 of 20 up to 3.1; with these steps 0 of 40
-#' (dev/optrap-c3-repolish.R, dev/optrap-findings.md).
+#' 7 20 of 20 up to 3.1; with these steps 0 of 40.
 #'
 #' Steps are undone when they end where the Hessian has no Cholesky
 #' factor: there the convergence check calls the curvature unusable or
-#' the standard-error check calls a direction flat. On lane seflags' B5
+#' the standard-error check calls a direction flat. On a
 #' design without random effects (degree 8, seeds 4 and 5) the steps
-#' gained what they predicted, ended there, and every SE was lost
-#' (dev/optrap-c3-b5.R); on the negative binomial data two fits gained
-#' 2e-6 and gained an SE warning on the shape, which 0.69.1 did not give
-#' (dev/optrap-c3-gate.R). The end point's gradient is no test: at the
+#' gained what they predicted, ended there, and every SE was lost;
+#' on the negative binomial data two fits gained
+#' 2e-6 and gained an SE warning on the shape, which 0.69.1 did not give.
+#' The end point's gradient is no test: at the
 #' maximum of a degree-6 raw polynomial it is 1.6e-3 to 2.9e-3 in
 #' natural units, above `grad_tol`, with no headroom left.
 #'
@@ -5822,7 +5806,7 @@ newton_polish <- function(obj, opt, bounds, par_units = NULL,
   # a stop nlminb did not call converged is stepped from only in the
   # design's coordinates (below): y ~ x with x on [1e5, 1e5 + 1] stopped
   # at "false convergence" 157 below lm()'s maximum, at its start
-  # slope (dev/illse-offdbg.R), and five steps there reach it
+  # slope, and five steps there reach it
   coded <- !isTRUE(opt$convergence == 0)
   if (!np || np > se_reparam_np || (re && !isTRUE(ill)) ||
         (coded && is.null(frame)) || !is.finite(opt$objective) ||
@@ -5835,13 +5819,13 @@ newton_polish <- function(obj, opt, bounds, par_units = NULL,
   u <- rep_len(par_units %||% 1, np)
   # gains count per unit of mean case weight below weights 1, as
   # optimize_obj() steps: at weights 1/500 a sound cum_cum fit took no
-  # step where weights 1 gained 6.5e-5 per unit (dev/ordmix-r86-wcc2.R)
+  # step where weights 1 gained 6.5e-5 per unit
   fs <- opt_fn_scale(obj, control$optimizer)
   # On a fixed design ill-conditioned enough that the natural Hessian
   # has no digits along its weakest direction, the steps are taken in
   # the design's coordinates (reparam_basis()), the ones the standard
   # errors use: at degree 8 the natural Hessian has no Cholesky factor
-  # and every fit stopped 0.09 to 1.2 short (dev/illse-check.R). The
+  # and every fit stopped 0.09 to 1.2 short. The
   # natural Hessian at the stop decides, by the rule the standard
   # errors use (hess_needs_reparam())
   rp <- new.env(parent = emptyenv())
@@ -5873,8 +5857,8 @@ newton_polish <- function(obj, opt, bounds, par_units = NULL,
       # as a group sd at zero, is left where it is, and the steps are
       # taken over the others: its row alone kept a degree-8 fit with
       # (1 | g) 2.7 below lm()'s maximum under OpenBLAS, where under the
-      # reference BLAS the row was not empty and the steps reached it
-      # (review of lane illse, item 5). So is a row that is not finite
+      # reference BLAS the row was not empty and the steps reached it.
+      # So is a row that is not finite
       # where the gradient along it is that small: an sd at exp(-355)
       # left 4 of 20 degree-8 fits 1.5 short with no steps at all
       Hs <- (H + t(H)) / 2
@@ -5938,7 +5922,6 @@ newton_polish <- function(obj, opt, bounds, par_units = NULL,
     # raw polynomial of degree 6 to 8 left the fit 0.12 to 2700 below
     # the constrained maximum, at code 0 and in silence on degree 6,
     # because every full step crossed the bound and was refused
-    # (dev/illse2-p4bound.R)
     held <- integer(0)
     tgt <- numeric(0)
     for (it in seq_len(np)) {
@@ -5999,8 +5982,8 @@ newton_polish <- function(obj, opt, bounds, par_units = NULL,
   # In the design's coordinates a full step's Hessian is used again for
   # the next step, and taken afresh only when a step from it fails: one
   # there costs 4 p gradients (two passes when refined), and on n = 1e5
-  # with 100 parameters each took 100 to 200 s (review of lane illse,
-  # item 7). The gate below judges a step from a reused Hessian as any
+  # with 100 parameters each took 100 to 200 s.
+  # The gate below judges a step from a reused Hessian as any
   # other, and the steps end on a fresh one, which the convergence and
   # standard-error checks then read (reparam_hessian_refined()). At
   # most five Hessians are taken, and ten steps; in natural units every
@@ -6087,7 +6070,7 @@ mo_search_terms <- function(obj, frame) {
 #'
 #' `mo_simplex()` has no plateau at the faces, but two things remain for
 #' a `mo()` term, both measured on brms_monotonic's `ls ~ mo(income) *
-#' age` against its exact maximum (dev/optima-findings.md), and a third
+#' age` against its exact maximum, and a third
 #' for a simplex a family declares, such as a `cox()` baseline:
 #'
 #' 1. The chart's one point at infinity. When the scale coefficient is
@@ -6187,9 +6170,8 @@ mo_search <- function(obj, opt, frame, control, bounds, par_units = NULL,
     unit_b <- if (is.null(par_units)) 0 else par_units[tm$b]
     # A coefficient within 1e-3 of its natural unit of 0 leaves the
     # simplex almost no say, so the fit can stop at any interior simplex
-    # and neither cone has been searched: seed 80 of dev/optima-mo-study.R
+    # and neither cone has been searched: seed 80 of a study of 200 fits
     # stopped so at b = 6e-5, 0.0188 short of its maximum at a vertex
-    # (dev/optrap-findings.md)
     near0 <- abs(b) < 1e-3 * unit_b
     if (b == 0 || (min(w) >= mo_face_tol && !near0)) next
     s <- sign(b)
@@ -6204,10 +6186,9 @@ mo_search <- function(obj, opt, frame, control, bounds, par_units = NULL,
       # The coefficient starts at least one of its natural units from 0.
       # A fit in the wrong cone has a b near 0, and from -b the bounded
       # refit could run b onto its bound, where the simplex no longer
-      # matters, and stop there: seed 37 of dev/optima-mo-study.R, on a
-      # build of lane optrap that started at -b, stopped from b = 0.014
-      # and reached the maximum from 0.043 and 0.14
-      # (dev/optrap-findings.md).
+      # matters, and stop there: seed 37 of that study, on a
+      # build that started at -b, stopped from b = 0.014
+      # and reached the maximum from 0.043 and 0.14.
       b0 <- to * max(abs(b), unit_b)
       if (b0 < lo[tm$b] || b0 > up[tm$b]) next
       p0 <- best$par
@@ -6280,9 +6261,9 @@ mo_search <- function(obj, opt, frame, control, bounds, par_units = NULL,
 #' as a `cox()` baseline's is, a face is either the maximum or a
 #' direction it rises in. On the chart a face is the fold `u_j = 0`,
 #' where the gradient in `u_j` is zero either way: a face to leave is a
-#' saddle, and nlminb can stop on one. Seed 22 of
-#' dev/moparity-cox-study.R did, 0.0215 below the maximum with three
-#' standard errors lost (dev/moparity-findings.md, item 4). A small step
+#' saddle, and nlminb can stop on one. Seed 22 of a cox study
+#' did, 0.0215 below the maximum with three
+#' standard errors lost. A small step
 #' along each face's own direction, `(1 - d) w + d e_j`, tells the two
 #' apart in one objective value each; a face to leave sends the refit
 #' from the simplex mixed a tenth of the way to the barycenter. Where
@@ -6310,7 +6291,7 @@ simplex_face_leave <- function(obj, best, tm) {
 #' A simplex weight below this is on the simplex's boundary for
 #' `mo_search()`. On the sphere chart a face that is the maximum is a
 #' minimum of the objective in `u_j`, and nlminb resolves it well: on
-#' the 200 fits of dev/optima-mo-study.R the smallest weight was at
+#' 200 measured fits the smallest weight was at
 #' most 2.1e-7 on the 192 with a weight at a face, median 1.8e-11, and
 #' at least 0.013 on the 8 without.
 #'
@@ -6327,10 +6308,10 @@ mo_face_tol <- 1e-6
 #' scaled to the data by construction, which a check before the fit is
 #' not: two such checks refused identified models, one through
 #' `stats::D()` and one at fixed points where natural-unit bodies
-#' underflowed (lane fixes, punch rounds 1 and 2). This one only warns,
+#' underflowed. This one only warns,
 #' and only on the user's own call.
 #'
-#' The tolerance is measured (dev/fixes-p2-flat.R): exact linear ridges
+#' The tolerance is measured: exact linear ridges
 #' (`a + b`, `a - b`, `a + 2 * b` with shared terms) give 8.7e-17 to
 #' 2.1e-16, `a * b` with two intercepts 3.9e-11; every identified model
 #' tried, natural units and near-collinear designs included, 3.4e-6 or
@@ -6398,8 +6379,8 @@ nl_flat_message <- function(obj, opt, frame, fit = NULL) {
     H
   }, error = keep_missing(NULL))
   if (is.null(H) || !all(is.finite(H))) return(NULL)
-  # the asymmetry of the differenced matrix is its own noise (lane
-  # nanse's RB3): it sets how small a loading names a coefficient, and
+  # the asymmetry of the differenced matrix is its own noise:
+  # it sets how small a loading names a coefficient, and
   # never whether a direction is flat
   Hr <- H
   H <- (Hr + t(Hr)) / 2
@@ -6422,7 +6403,7 @@ nl_flat_message <- function(obj, opt, frame, fit = NULL) {
   # Hessian with a curvature probe this check does not have, and the two
   # must not disagree: at cor(x1, x2) = 1 - 1e-9 this check named a_x1
   # and b_x2 while lm() and the exact Hessian give them 1268, which
-  # vcov() printed (setier review, item 7). So it names only what the
+  # vcov() printed. So it names only what the
   # check lost as flat.
   if (length(load) && !is.null(fit) &&
         !identical(fit$control$check_se, "ignore")) {
@@ -6487,7 +6468,6 @@ nl_start_message <- function(spec, emsg) {
   # converges at a local maximum as cleanly as at the global one: on a
   # sinusoid, 22 of 30 such fits had code 0, finite standard errors and
   # no warning, 93 to 118 log-likelihood units low
-  # (dev/reviews/2026-10-13-postfix.md, round 2)
   paste0("The nonlinear fit failed from its default starting values (",
          emsg, "). A nonlinear coefficient starts at 0 unless `start` ",
          "or a located prior places it, and the body is often not defined ",
@@ -6621,7 +6601,7 @@ nl_start_collision_msg <- function(nm, tpl, arg = "start") {
 #' distribution gives the raw response the opposite skew, alpha then
 #' starts on the wrong side of zero, and zero is a stationary point
 #' with singular information, so the optimizer stops there with a
-#' clean convergence code (dev/skewinit-findings.md).
+#' clean convergence code.
 #'
 #' Least squares, not the model: this runs before any parameter has a
 #' value, the answer only has to get a sign right, and a fit is not
@@ -6745,8 +6725,7 @@ make_start <- function(frame, start, prior_entries = NULL,
     # `ypois ~ 0 + xt` with xt at 1e-6 it starts the coefficient at
     # 1.6e6, nlminb reports X-convergence before moving, and the fit
     # lands 1967 log-likelihood units below glm() without a warning.
-    # dev/test-backlog.md has the measurement and what a safe general
-    # version would need.
+    # A safe general version is still on the backlog.
     st_all <- resp$family[["post"]][["stationary"]]
     declares <- is.list(st_all) && is.list(st_all[[lp[["dpar"]]]])
     if (is.na(icpt) && !declares) next
@@ -6765,7 +6744,7 @@ make_start <- function(frame, start, prior_entries = NULL,
     if (!is.null(b)) {
       tpl[[lp[["par"]]]][lp[["idx"]]] <- b
     } else if (is.finite(val)) {
-      # the intercept path, byte for byte what it was before this lane
+      # the intercept path, byte for byte what it was before this change
       if (!is.na(icpt)) tpl[[lp[["par"]]]][lp[["idx"]][icpt]] <- val
     } else if (announce) {
       # A bounded link sends an init at or past its bound to Inf, and
@@ -6885,14 +6864,13 @@ fit_outer_box <- function(fit) {
 #' At a constrained optimum the KKT conditions ask only that the gradient
 #' point OUT of the feasible set along a parameter sitting on its bound.
 #' Counting such a component as non-convergence warned on correct fits.
-#' Constructed (`dev/gradcheck-01-construct.R`, seed 101): on a gaussian
+#' Constructed (seed 101): on a gaussian
 #' fit whose unconstrained slope is 2, under
 #' `set_prior("", class = "b", ub = 0.1)`, the constrained optimum IS the
 #' bound, the objective rises monotonically away from it at every step
 #' tried, and the maximum absolute gradient reads 121. Over 80
 #' replicates of that design the old check warned 80 times while the
-#' projected gradient never reached `grad_tol`
-#' (`dev/gradcheck-03-design.R`, design `bounded`).
+#' projected gradient never reached `grad_tol`.
 #'
 #' Whether a parameter is ON its bound is judged relative to the bound's
 #' own magnitude, so no absolute step size is assumed.
@@ -6923,8 +6901,8 @@ grad_bound_active <- function(par, g, bounds) {
 #' below the unconstrained estimate of a degree-7 raw polynomial's top
 #' coefficient, the fit at the constrained maximum (7.5e-8 short) had a
 #' gradient of +6.6e-4 along it, rounding, and the headroom then counted
-#' the step past the bound, 0.524, and warned that the fit was short
-#' (dev/illse2-p4bound.R, seed 3). `H` is the natural Hessian at `p`;
+#' the step past the bound, 0.524, and warned that the fit was short.
+#' `H` is the natural Hessian at `p`;
 #' `act0` marks parameters a caller already holds.
 #'
 #' @noRd
@@ -6977,8 +6955,8 @@ bound_held_by_step <- function(fit, p, g, H, box = fit_outer_box(fit),
 #' any reparameterization, including the diagonal rescaling `autoscale`
 #' applies, so it does not have to be told which units the gradient is
 #' in. Measured against the real shortfall on fits stopped short of
-#' their optimum (`dev/gradcheck-02-truepos.R`,
-#' `dev/gradcheck-06-truepos2.R`): predicted 7.652e-7 against an actual
+#' their optimum:
+#' predicted 7.652e-7 against an actual
 #' 7.6516e-7, 1.586e-2 against 1.578e-2, 2.940e-2 against 2.9339e-2,
 #' 3.972e-3 against 3.9428e-3 and 1.043 against 1.0422, on GLM, ordinal
 #' and Laplace GLMM fits.
@@ -6989,8 +6967,8 @@ bound_held_by_step <- function(fit, p, g, H, box = fit_outer_box(fit),
 #' diagnostic.
 #'
 #' Only a fit whose projected gradient already tripped `grad_tol` pays
-#' for this, so a healthy fit pays nothing. Measured on this box
-#' (`dev/gradcheck-04-cost.R`): `he()` where RTMB offers it, otherwise
+#' for this, so a healthy fit pays nothing. Measured on this box:
+#' `he()` where RTMB offers it, otherwise
 #' one gradient evaluation per parameter, which is 4 percent of a whole
 #' fit at 4 parameters and 73 percent at 63.
 #'
@@ -7028,7 +7006,6 @@ grad_headroom <- function(fit, g, active) {
     # 1e-3 on the slope of `x + 1e5` moved the predictor by 100, the
     # Hessian was not finite, and an autoscaled fit at the maximum warned
     # that its curvature was unusable, with every standard error NaN
-    # (dev/bigx-auto.R)
     H <- tryCatch(
       fd_hessian(p, function(q) drop(fit$obj$gr(q)),
                  eps = outer_fd_steps(fit$frame, names(p)))$H,
@@ -7056,8 +7033,8 @@ grad_headroom <- function(fit, g, active) {
   # On an ill-conditioned fixed design the natural Hessian has no digits
   # along its weakest direction: at the maximum of a degree-7 raw
   # polynomial with (1 | g) under bernoulli its Cholesky factor gave a
-  # headroom above grad_tol and the fit warned of a large gradient
-  # (dev/illse-glm.R). In the design's coordinates (reparam_basis()) the
+  # headroom above grad_tol and the fit warned of a large gradient.
+  # In the design's coordinates (reparam_basis()) the
   # Newton step is measured exactly as the standard errors are.
   if (length(free) >= 2L) {
     h <- headroom_reparam_hessian(fit, H, free)
@@ -7093,14 +7070,13 @@ grad_headroom <- function(fit, g, active) {
 #' curvature was unusable, because the ridge is curved, so the gradient
 #' across it reads as a gain along it. Those fits then kept sdreport()'s
 #' standard errors of the stop, a_(Intercept)'s among them, while the
-#' other 32 lost it (dev/code8-findings.md, Part C).
+#' other 32 lost it.
 #'
 #' Nothing but a measured flat direction lets the objective overrule the
 #' prediction. A first version took the best of a few straight probes in
 #' place of any prediction above `tol`, and on a curved valley (y = A
 #' exp(B x), x on [30, 31] or [100, 101]) it called stops 0.003 to 10.5
-#' short the maximum, three of them with the code-8 message (review of
-#' lane code8, finding 1, dev/review-code8-valley*.R).
+#' short the maximum, three of them with the code-8 message.
 #'
 #' @noRd
 headroom_checked <- function(fit, p, g, Hq, M, pred, tol) {
@@ -7139,8 +7115,8 @@ headroom_ritz_flat <- function(fit) {
   # curves the objective along it, and straight probes of at most 10
   # unit-diagonal lengths fall short of a weak one's quadratic. On y ~ x
   # + s(x) (s(x).fx1 is x's alias) under normal(0, 1e4) on both, stops
-  # 0.00117 to 11.7 short along the null were called the maximum (review
-  # of lane code8, fix-round check, dev/review-code8-fix-dnull.R). So it
+  # 0.00117 to 11.7 short along the null were called the maximum.
+  # So it
   # is taken only where the objective has no such prior; elsewhere the
   # quadratic model, which has the prior's curvature exactly, decides
   if (!isTRUE(tryCatch(fit_prior_density(fit), error = function(e) TRUE))) {
@@ -7272,7 +7248,7 @@ conv_headroom <- function(fit, g) {
   # Its row is noise, and nothing is gained along it. On brms's fixture 1
   # a correlation at -1 (its parameter at -723) left the curvature
   # unusable, so the fit was called short and every standard error was
-  # NaN, sigma's included (dev/code8-findings.md, Part B)
+  # NaN, sigma's included
   act <- act | headroom_edge(fit, H, ec)
   free <- which(!act)
   if (!length(free)) return(0)
@@ -7343,7 +7319,7 @@ headroom_pulled_hessian <- function(fit, ec) {
 #' worst first, as tier 3 does), and the gradient along it is small
 #' (`(g u)^2 / (2 se_empty_row) <= tol`). That bound is not a bound on
 #' what a step along the row gains: an empty row can curve by far less
-#' than `se_empty_row` (review of lane illse, round 2, R2-1). So a
+#' than `se_empty_row`. So a
 #' verdict about the maximum reads headroom_drop_rows(), which asks the
 #' likelihood itself.
 #'
@@ -7377,12 +7353,12 @@ headroom_flat_rows <- function(H, g, u, tol) {
 #' polynomial with `(1 | g)` and no group effect the Newton steps
 #' reached lm()'s maximum to 6.4e-9, but the sd's row left the Hessian
 #' without a Cholesky factor, so the fit warned that it "may not have
-#' converged" and every standard error was NaN (review of lane illse,
-#' item 5). A log sd held near zero short of an interior maximum is not:
+#' converged" and every standard error was NaN.
+#' A log sd held near zero short of an interior maximum is not:
 #' `y ~ x + (1 | g)` with a true sd of 0.5, started at log sd -15 with
 #' three iterations, stopped 92 and 139 below the maximum with the sd's
 #' row empty and its gradient 5.6e-10, and the warning called the stop
-#' the maximum (round 2, R2-1).
+#' the maximum.
 #'
 #' @noRd
 headroom_drop_rows <- function(fit, H, g, u, tol) {
@@ -7453,8 +7429,7 @@ headroom_reparam_hessian <- function(fit, H, free) {
 #' What those flatter directions could gain at most is attribute
 #' `flat_bound`: the code-8 message reads it (check_convergence()), since
 #' a weak prior's curvature along an alias, 1e-8 of the largest, is below
-#' that bound, and a stop 0.0187 short along it read a gain of 0 (review
-#' of lane code8, fix-round check, dev/review-code8-fix-dnull2.R).
+#' that bound, and a stop 0.0187 short along it read a gain of 0.
 #'
 #' @noRd
 newton_room <- function(H, g, tol) {
@@ -7479,14 +7454,14 @@ newton_room <- function(H, g, tol) {
 #' `xf.tol` made coarse) it matched the distance below the default fit to
 #' three digits from 3.6e-6 to 1e-4, and within a factor of 0.86 to 1.64
 #' on the 80 stops short by more than 2e-5, every one of which keeps its
-#' warning (dev/code8-short.R, dev/code8-short-bound.R). So the bound is
+#' warning. So the bound is
 #' the shortfall a code-8 stop may have and not warn, and it must clear
 #' what rounding alone reads at the maximum: on the 109 code-8 stops of
 #' the shifted-column battery, all at the maximum (6.1e-6 below to 2.3e-5
-#' above the centered fit), the gain was 2.4e-11 to 9.92e-6
-#' (dev/code8-battery.R). Twice that largest reading leaves a margin for
-#' another platform's rounding; the review of lane bigx proposed 1e-5,
-#' which the largest reading meets within 1 percent.
+#' above the centered fit), the gain was 2.4e-11 to 9.92e-6.
+#' Twice that largest reading leaves a margin for
+#' another platform's rounding; a proposed 1e-5 sits within 1 percent of
+#' the largest reading.
 #'
 #' @noRd
 conv_at_max_tol <- 2e-5
@@ -7547,7 +7522,7 @@ conv_headroom_clause <- function(room, tol) {
 #' different amounts. The projected gradient is free, and it is a
 #' trip-wire only: it can never warn on its own. The headroom costs a
 #' Hessian and is what decides. Measured over 720 correct fits on nine
-#' designs at four sample sizes (`dev/gradcheck-03-design.R`): the
+#' designs at four sample sizes: the
 #' gradient alone warned on 289 of them, the projected gradient on 251,
 #' and the headroom on none.
 #'
@@ -7587,7 +7562,7 @@ grad_verdict <- function(fit, g = NULL, control = fit$control) {
   # the parameter the verdict is ABOUT. `gmax_par` is the argmax of the
   # raw gradient, which on a bounded fit is the one parameter the
   # projection removed, so a report that named only that named the wrong
-  # one (dev/gradcheck-rev-16-msg.R)
+  # one
   out$proj_par <- if (all(act)) NA_character_ else nm[which.max(abs(gp))]
   out$bound_held <- nm[act]
   if (out$proj > tol) {
@@ -7613,8 +7588,8 @@ grad_verdict <- function(fit, g = NULL, control = fit$control) {
 #' The NUMBER after it is now the maximum absolute gradient, which is
 #' what the phrase says. It used to be the projected gradient, so on a
 #' fit with a bound holding a component the sentence named one quantity
-#' and printed another: 52.5 where the maximum was 5971.25
-#' (`dev/gradcheck-rev-16-msg.R`, seed 9301). The projected gradient, the
+#' and printed another: 52.5 where the maximum was 5971.25.
+#' The projected gradient, the
 #' parameter it belongs to and the headroom follow in their own clauses,
 #' so every number the verdict used is on the page. The old sentence
 #' deferred to `diagnose()` for "the offending parameter" and
@@ -7708,8 +7683,8 @@ check_convergence <- function(fit, control) {
   # nlminb stops with "singular convergence (7)" where a variance
   # component runs to its boundary: on y ~ x + (1 + x | g) with no slope
   # variance, 69 of 100 seeds, every one singular for lme4, at its
-  # log-likelihood to 2.6e-6, the largest gradient at most 4.8e-4
-  # (dev/setier-rev-rs20.R). lme4's checkConv() skips its derivative
+  # log-likelihood to 2.6e-6, the largest gradient at most 4.8e-4.
+  # lme4's checkConv() skips its derivative
   # checks on a singular fit and gives its boundary message instead;
   # so does this, when the gradient is within grad_tol and every
   # standard error the check loses is a boundary one (se_check() then
@@ -7736,16 +7711,16 @@ check_convergence <- function(fit, control) {
         !identical(fit$opt$elf_scan$code, 0L)) {
     # Whether the stop is the maximum is measured, not read off the code:
     # nlminb's "false convergence (8)" also fires at the maximum (a group
-    # sd 1000 times sigma stopped there at lmer's maximum,
-    # dev/test-backlog.md), and on a ridge the code is rounding's choice,
+    # sd 1000 times sigma stopped there at lmer's maximum),
+    # and on a ridge the code is rounding's choice,
     # so the same model got its standard errors judged on one platform
-    # and not on the other (lane ci691). The standard-error check runs on
+    # and not on the other. The standard-error check runs on
     # every fit (se_check()); this says which kind of point it judged
     room <- if (is.null(fit$importance)) conv_headroom(fit, gvec)
     at_max <- isTRUE(is.finite(room) && room <= control$grad_tol)
     # the warm start of an exact gp() knows the marginal's maximum, which is another
     # route to one number. A Newton step alone does not see a ridge: of 73 fits at
-    # that clause, 18 were short, up to 1 nat (dev/ncgp-findings.md, round 2)
+    # that clause, 18 were short, up to 1 nat
     # (one value per start the marginal gave, gp_start_scan())
     gp_ok <- at_max && isTRUE(any(abs(fit$opt$objective -
       fit$obj$env$.frmtmb_gp_marginal) <= control$grad_tol))
@@ -7822,7 +7797,7 @@ check_convergence <- function(fit, control) {
     # in silence: the test above needs a finite number to compare. The
     # optimizer can still report convergence there (nlminb's
     # X-convergence on a three-component ordinal mixture whose probit
-    # component saturated, gradient Inf; dev/ordmix-rev-probit-sat.R).
+    # component saturated, gradient Inf).
     bad <- names(fit$opt$par)[!is.finite(gvec)]
     msgs <- c(msgs, frmtmb_conv_gradient_nonfinite = paste0(
       "The gradient at the reported optimum is not finite (",
@@ -7851,7 +7826,7 @@ check_convergence <- function(fit, control) {
   # its own class, as lme4 says a singular fit. Otherwise the warning
   # stays: a curvature that is unusable, a standard error lost (a
   # boundary, a flat direction) or another verdict means the stop is not
-  # known to be an interior maximum (dev/code8-findings.md, Part A)
+  # known to be an interior maximum
   if (max_8) {
     if (!length(msgs) && conv_se_all_finite(fit, control)) {
       frm_message("The optimizer stopped with \"", fit$opt$message,
@@ -7868,7 +7843,7 @@ check_convergence <- function(fit, control) {
     }
   }
   # a quantile_elf() fit on a local maximum of its Laplace sawtooth, which
-  # code 0 and a small gradient do not see (backlog item 5381); found by
+  # code 0 and a small gradient do not see; found by
   # elf_sawtooth_mark() on the user's own call only
   if (is.null(sep) && !is.null(fit$opt$elf_scan)) {
     msgs <- c(msgs, frmtmb_laplace_sawtooth = fit$opt$elf_scan$message)

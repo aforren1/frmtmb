@@ -15,7 +15,7 @@
 # (2) what looked like worse chain luck in pkgcheck's container was a
 # REAL DEFECT the gates partly masked: a tmbstan built under
 # StanHeaders >= 2.39 silently samples a standard normal instead of
-# the model (dev/prior-dropping-investigation.md), which frm_sample()
+# the model, which frm_sample()
 # now refuses statically. The ungated correctness assertions are what
 # caught it, which is why structural and exactness tests never take
 # this switch. FRMTMB_SAMPLER_GATES=false remains in the pkgcheck
@@ -41,8 +41,7 @@ skip_sampler <- function() {
   if (frmtmb.sample:::tmbstan_build_broken()) {
     testthat::skip(paste(
       "this tmbstan was built against StanHeaders >= 2.39 and samples",
-      "a standard normal instead of the model; see",
-      "dev/prior-dropping-investigation.md"))
+      "a standard normal instead of the model"))
   }
 }
 
@@ -93,7 +92,7 @@ with_tmbstan_hpp <- function(broken, code) {
 # Copied from frmtmb's helper-reference.R rather than reached for: a
 # three-line expectation is cheaper to duplicate than to make into API,
 # which is the same call the package code made for `%||%` and the
-# argument checks (see the (c) column of dev/draws-extraction.md).
+# argument checks.
 expect_vector_equal <- function(x, y, tol) {
   expect_equal(length(x), length(y))
   expect_lt(max(abs(unname(x) - unname(y))), tol)

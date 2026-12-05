@@ -2,7 +2,7 @@
 # closed box first, as it always has, so every fit whose maximum is
 # inside the box is the same fit. Only a run that stops on such an end
 # is refitted in an open chart, where the end is at an infinite
-# coordinate (backlog 5005).
+# coordinate.
 
 #' Mark the box ends, by position in the outer vector, where a prior's
 #' density is 0 or infinite (box_end_density()): `bounds$open_lower`
@@ -16,7 +16,7 @@
 #' stays closed: the trust-region rounds of `quad_settle()`, the rounds
 #' of a nested quadrature fit (`quad_nest_fit()`) and `mo_search()`.
 #' Each starts from a converged point, so none is a stop on such an end
-#' that 0.82.0 did not have (backlog, filed by lane priors2).
+#' that 0.82.0 did not have (filed in the backlog).
 #'
 #' @noRd
 open_end_flags <- function(bounds, open, shim) {
@@ -156,8 +156,8 @@ open_end_coords <- function(cs, bounds, optimizer) {
 #' box end is open (open_end_flags()). The box run steps onto such an
 #' end on its way, and when open_end_rescue() keeps its refit at the
 #' mode, with code 0, the warning is about a point the fit left: A, B,
-#' the pushed fits and case H all raised it (short review of lane
-#' priors2). `$catch` is the handler, and `$release(opt)` raises the
+#' the pushed fits and case H all raised it.
+#' `$catch` is the handler, and `$release(opt)` raises the
 #' held warnings again where the box run's own result is returned.
 #'
 #' @noRd
@@ -188,8 +188,7 @@ open_end_hold <- function(bounds, np, optimizer) {
 #' open chart, carrying the error it raises if that refit fails too;
 #' without one, the error itself. On 0.82.0 a `gamma(0.5, 1)` with
 #' `lb = 0` on a poisson("identity") slope failed with "NA/NaN gradient
-#' evaluation" where its maximum is at 1.3833 (review of lane priors2,
-#' F1).
+#' evaluation" where its maximum is at 1.3833.
 #'
 #' @noRd
 open_end_failed <- function(par, e, bounds, optimizer) {
@@ -206,8 +205,8 @@ open_end_failed <- function(par, e, bounds, optimizer) {
 #' (open_end_coords()) and then once more in the box `cs` from there.
 #'
 #' The box run comes first, so every fit whose maximum is inside the box
-#' is the fit 0.82.0 made, to the bit (dev/priors2-survey.R, the review's
-#' 15 fits). Only a stop on the end is moved: under `beta(2, 2)` with
+#' is the fit 0.82.0 made, to the bit (15 fits). Only a
+#' stop on the end is moved: under `beta(2, 2)` with
 #' `lb = 0` a slope the data put below 0 stopped at 0 with the objective
 #' Inf, and the open chart reaches the mode. The refit is kept where it
 #' is finite and no higher, or where the box stop was not finite
@@ -273,7 +272,7 @@ open_end_rescue <- function(obj, opt, optimizer, fn, gr, cs, bounds,
 #' Position alone proves nothing: poisson("identity") with `gamma(0.5,
 #' 1)`, `lb = 0` and an exposure of 1e7 per row has its maximum at b =
 #' 4.854e-10, inside the slack of the end, and a first version refused
-#' it (short review of lane priors2, case H). So the objective is
+#' it. So the objective is
 #' evaluated along that coordinate at points that approach the end, two
 #' decades at a time, from the slack down to the nearest double. The
 #' fit is refused (`o$open_unbounded`, read by check_map_unbounded())
@@ -364,7 +363,7 @@ open_end_probe <- function(obj, fn, o, bounds, seen) {
   # nearest double past the end, the posterior is unbounded there and
   # the fit a local mode. y ~ x + z, gaussian, gamma(0.5, 1) with lb = 0
   # on x ended at code 0 with nothing said, where 0.82.0's box run went
-  # to the pole at -Inf (short review of lane priors2, P3)
+  # to the pole at -Inf
   local <- character(0)
   f_fit <- best$objective
   if (isTRUE(is.finite(f_fit))) {
@@ -454,8 +453,8 @@ open_end_finish <- function(obj, opt, optimizer, fn, gr, cs, control,
 #' bound toward a box end at which the prior's density is infinite
 #' (open_end_probe()): there is no maximum to report. The refusal
 #' follows the fit, because whether the likelihood stays finite at the
-#' end is a property of the data and the family (review of lane
-#' priors2, F1). frmtmb.sample's `frm_sample()` samples such a
+#' end is a property of the data and the family.
+#' frmtmb.sample's `frm_sample()` samples such a
 #' posterior with the bound written class-wide, as brms takes it. A fit
 #' the probe moved to the end without that proof is kept, with a
 #' warning.

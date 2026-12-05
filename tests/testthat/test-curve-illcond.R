@@ -1,5 +1,5 @@
-## A curve on an ill-conditioned fixed design: frmtmb (>= the lane
-## illse core) holds that fit's covariance as a factor, and the grid
+## A curve on an ill-conditioned fixed design: frmtmb
+## holds that fit's covariance as a factor, and the grid
 ## covariance is formed through it, since C V C' from the whole matrix
 ## loses every digit there.
 
@@ -36,7 +36,7 @@ test_that("a curve on a degree-8 raw polynomial has lm()'s bands", {
   dref <- sqrt(rowSums(((X1 - X2) %*% Ri)^2)) * s
   expect_lt(max(abs(dif$.se / dref - 1)), 1e-4)
   # the first derivative by its central difference of design rows, to
-  # the stencil's own accuracy (dev/illse-splderiv.R: within 4e-4)
+  # the stencil's own accuracy (within 4e-4)
   gd <- data.frame(x = seq(1.1, 1.9, length.out = 9))
   d1 <- frm_curve_deriv(o$fit, var = "x", order = 1, newdata = gd,
                         simultaneous = FALSE)

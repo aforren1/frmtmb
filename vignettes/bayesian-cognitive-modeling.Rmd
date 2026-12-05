@@ -513,7 +513,6 @@ joint with tmbstan and compares.
 | the processing trees | `inst/bcm/process-trees.R` |
 | the similarity models | `inst/bcm/similarity.R` |
 | the finite-sum families | `inst/bcm/marginal.R` |
-| the port's own notes | `dev/bcm-findings.md` |
 
 The Stan tier is opt-in, exactly like the brms one:
 

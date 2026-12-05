@@ -251,8 +251,8 @@ homogeneous_sd <- function(sds, what) {
 # mixing variable `u_j` per LEVEL, shared across that level's
 # coefficients whether or not the block is correlated. That is exactly
 # the standard multivariate t with `nu` degrees of freedom and scale
-# matrix `Sigma` (verified against the mixture integral in
-# dev/tre/probeF1-mvt-and-limits.R), so the marginal density is closed
+# matrix `Sigma` (verified against the mixture integral), so the
+# marginal density is closed
 # form and TMB can integrate it the same way it integrates a gaussian
 # one.
 #
@@ -313,7 +313,7 @@ homogeneous_sd <- function(sds, what) {
 #' help: profiling a simulated fit with 20 groups leaves the whole grid
 #' from 2.1 to 500 inside the 95% profile interval, and joint ML sends
 #' `nu` to a boundary in 24% to 41% of replicates at 20 groups and still
-#' 5% to 14% at 100 (`dev/tre-feasibility.md`). So `nu` is a constant
+#' 5% to 14% at 100. So `nu` is a constant
 #' here, set by `dist_nu` and defaulting to 5. That is the frequentist
 #' analogue of brms's own `prior(constant(3), class = "df")`. To ask
 #' what the data say about it, fit two or three values and compare
@@ -326,7 +326,7 @@ homogeneous_sd <- function(sds, what) {
 #'
 #' The t density is not log-concave, so the Laplace approximation is not
 #' exact over it as it is over a gaussian latent. Measured against
-#' adaptive quadrature (`dev/tre-feasibility.md`), the approximation
+#' adaptive quadrature, the approximation
 #' pushes the estimated latent SCALE UPWARD, and how much depends on how
 #' much the data say about each level:
 #'
@@ -427,8 +427,8 @@ NULL
 #' reports a variance needs one to exist: at `nu <= 2` the latent has no
 #' finite variance, so `VarCorr()`'s documented conversion, the
 #' new-level prediction variance and the simulation of a marginal
-#' response all lose their meaning. The default is settled in
-#' dev/tre-feasibility.md section 5 on the probe D2 sweep.
+#' response all lose their meaning. The default was set from a sweep of
+#' `nu` over a contaminated design.
 #'
 #' @noRd
 student_nu_default <- 5
@@ -451,8 +451,8 @@ is_student_block <- function(bk) !is.null(bk[["dist_nu"]])
 #' "student")) + (0 + x | gr(g, dist = "student"))` writes `dfm_1` into
 #' both terms. So does a term in `mu` beside one in `sigma`, and a
 #' `gr(g, by = f)` term beside a plain one, where `dfm_1` runs over
-#' every level of `g` (dev/prilabel-log/brms-ref.txt,
-#' dev/prilabel-rev-log/misc.txt). A term on another factor gets its
+#' every level of `g`.
+#' A term on another factor gets its
 #' own `dfm_2`. At each level of the factor the coefficients of every
 #' block that holds the level are then ONE multivariate t, with a
 #' block-diagonal scale matrix.
@@ -881,7 +881,7 @@ covstruct_core <- list(
 #' not exactly zero has a log density near `-|b|^2 * 1e300`, or `-Inf`
 #' where that overflows, which a sampler rejects.
 #'
-#' The floor is outside every cancelling sum (rtmb-pitfalls item 11),
+#' The floor is outside every cancelling sum,
 #' and it is below half an ulp of any variance above 9e-285, so the sum
 #' is the variance itself, bit for bit, wherever a fit can be: the
 #' objective of every fit is unchanged.
@@ -900,8 +900,7 @@ sd2_floored <- function(log_sd) exp(2 * log_sd) + 1e-300
 #' `ar1` through its standardized values. Where one log sd fell below
 #' about -745, the covariance had a zero row: `dmvnorm()` gave `+Inf`
 #' (`us`, `cs`, `toep`, `gr(cov =)`), the AR(1) density `NaN`
-#' (`Inf - Inf`), and the solves of `us_t` and `gr(prec =)` stopped
-#' (dev/moparity-findings.md, item 5).
+#' (`Inf - Inf`), and the solves of `us_t` and `gr(prec =)` stopped.
 #'
 #' `1e-150` is the square root of `sd2_floored()`'s floor, so a floored
 #' variance is the same `1e-300`. It is below half an ulp of any sd of
@@ -1244,13 +1243,13 @@ kron_prec_parts <- function(Q, d) {
 # K^-1 in its density and in the inner Hessian, so it cannot run at a nugget
 # small enough to leave the data alone: at a nugget of 1e-6 the white noise
 # took `1e-6 sd^2` off sigma^2, and at 1e-12 the same objective stops at false
-# convergence on nearly every fit (dev/gpgap-findings.md, dev/ncgp-findings.md).
+# convergence on nearly every fit.
 #' The exact gp()'s nugget, on the CORRELATION: white noise of
 #' `gp_nugget * sd^2` at each position, part of the fitted model. It
 #' keeps a near-singular kernel factorable. It is relative because the fit
 #' must not depend on y's units: brms's absolute 1e-12 has the same size at
-#' sdgp 1, and does not factor at y times 1000 (Rhat 3.77 on brms's own run,
-#' dev/reviews/2026-11-02-gpgap.md, M7). One constant, read by the factor,
+#' sdgp 1, and does not factor at y times 1000 (Rhat 3.77 on brms's own run).
+#' One constant, read by the factor,
 #' the kriging and the sampler's draw of the field, so a change to it
 #' changes all of them together.
 #'
@@ -1288,8 +1287,7 @@ gp_position_info <- function(fit, bk) {
 #' against a standard error of about `1 / sqrt(2 m)` over `m` positions. So the
 #' rule is `r` against `sqrt(2 / m)`, one standard error, at its 90th
 #' percentile: a quarter of the positions at low noise moves the fit, where the
-#' median does not see them, and one low-noise row does not
-#' (dev/ncgp-findings.md, rates).
+#' median does not see them, and one low-noise row does not.
 #'
 #' A diagnostic of a finished fit, so nothing here may lose that fit: any
 #' failure to read the tape skips the check.
@@ -1460,8 +1458,8 @@ gp_chol_num <- function(K) {
 #' at each step the position farthest from those taken. Over sorted positions
 #' the factor's pivots shrink from the second on, and rounding moves the field
 #' by 1.7e-5 at n 15, against 6.1e-11 in this order, which at noise 1e-3 is
-#' gradient noise a sampler cannot mix through (dev/ncgp-permsamp.R). frm()
-#' reads the same either way (dev/ncgp-perm3.R).
+#' gradient noise a sampler cannot mix through. frm()
+#' reads the same either way.
 #' The order is data, fixed at the frame, so z keeps one meaning across theta.
 #' Ties, rows at one position under `gr = FALSE`, take their turn at the end.
 #'
@@ -1539,7 +1537,7 @@ gp_field <- function(z, theta, blk) {
 #' `tmbad.sparse_hessian_compress` replays the repeated sweep instead of
 #' storing it: 464 MB there. The atomic product also holds for the
 #' adjoint of the factor, which `sdreport()` tapes as well: 3.6 GB and 18 s at
-#' 200 positions against 0.4 GB and 1.4 s (dev/ncgp-findings.md, tape).
+#' 200 positions against 0.4 GB and 1.4 s.
 #'
 #' Both settings are process-global and they change no value, so only a tape
 #' with such a block takes them, and a fit without one is the same tape as
@@ -1603,8 +1601,8 @@ gp_retape_in_scope <- function(obj, hessian) {
 #' ahead of the field: with the intercept first (REML), on a sorted gp(x), the
 #' outer gradient in the length scale read 0.23 where a central difference and
 #' the plain tape read 0.072, the value right, and the optimizer stopped at
-#' false convergence. With `b` first the two tapes agree (dev/ncgp-remlarm2.R,
-#' no frmtmb in it; dev/ncgp-grcheck.R, test-gp-noncentered.R). The outer
+#' false convergence. With `b` first the two tapes agree (also on a
+#' tape with no frmtmb in it). The outer
 #' parameters keep their order, and everything reads the inner ones by name.
 #'
 #' @noRd
@@ -1955,7 +1953,7 @@ block_expands <- function(bk) {
 #' positionwise", which catches `rr` below full rank and misses both
 #' `rr` AT full rank and esicar, where the lengths are equal and the
 #' map is not the identity. That was a silent wrong `Est.Error` on an
-#' esicar fit (`dev/reunc-findings.md`, punch round 2).
+#' esicar fit.
 #'
 #' @noRd
 block_b_positionwise <- function(bk) {
@@ -2126,7 +2124,7 @@ block_n_cor <- function(bk) length(block_cor_spec(bk)[["idx"]] %||% integer(0))
 # The three readers below exist so that the registry and
 # `lkj_refusals` can stay internal while an extension package still asks
 # the questions the non-centering plan and the sampling default priors
-# ask (dev/draws-extraction.md). Exporting the registry would have made
+# ask. Exporting the registry would have made
 # every field of every structure's entry into stable API; these are the
 # three questions actually asked, and nothing else.
 
@@ -2350,7 +2348,7 @@ covstruct_core[["gr_cov"]]$chol_A <- function(blk) {
 # `(1 - rho^2)^-3/2` on the correlation: improper, with all its mass at
 # |rho| = 1. On sleepstudy `(Days | Subject)` the PROFILE log-likelihood
 # is flat in that theta beyond |theta| ~ 100 and only 4.4 nats below the
-# peak (dev/benchmarks.md), so the posterior really did have infinite
+# peak, so the posterior really did have infinite
 # mass out there; a non-centered chain walked straight down it to
 # theta = 2e6 with a bulk-ESS of 1. The LKJ prior (R/priors.R) closes
 # that tail, the formula route now applies `lkj(1)` by default, and the

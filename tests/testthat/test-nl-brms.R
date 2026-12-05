@@ -60,8 +60,8 @@ test_that("an nl body under the cauchit link is brms's model", {
   skip_unless_brms_fit()
   # brms 2.23.0's nonlinear cumulative, hurdle_cumulative and acat
   # programs call inv_cauchit() on a real, which its function library
-  # defines for a vector only, and stanc refused them
-  # (dev/ordinal-r87-stanc.R); brms 2.24.0 reads them through its new
+  # defines for a vector only, and stanc refused them;
+  # brms 2.24.0 reads them through its new
   # log_inv_cauchit() and log1m_inv_cauchit() (#1962)
   for (nm in c("cumulative", "acat")) {
     d <- nlb_ord(4960 + match(nm, c("cumulative", "acat")))

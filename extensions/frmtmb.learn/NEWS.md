@@ -41,8 +41,7 @@ No change to the package's code. Needs frmtmb 0.68.0 for its tests.
 * `test-engine.R`, `test-reference.R` and `test-stan-identity.R` allow
   frmtmb 0.68.0's warning that standard errors are not available,
   and `test-engine.R` requires it on its fit with a constant
-  likelihood, where no parameter has a standard error (lane nanse,
-  `dev/nanse-findings.md`).
+  likelihood, where no parameter has a standard error.
 
 # frmtmb.learn 0.7.1
 
@@ -65,10 +64,9 @@ No change to the package's code.
 * `frm_compat()` records `autoscale` as working for the learning
   families, which frmtmb's default now engages below a column spread
   of 1e-3: measured on `bandit2arm_delta()` at 1e-6, it reaches the
-  scale-1 log-likelihood on 3 of 3 seeds (`dev/predfix-p1-ext.R` in the
-  frmtmb repository).
+  scale-1 log-likelihood on 3 of 3 seeds.
 
-* **Every family takes `session =`** (item 3.3 of the extension plan).
+* **Every family takes `session =`**.
   At the first trial of each session the value store goes back to its
   initial values, and trial numbers need be unique only within a
   session. The subject stays the unit that random effects and
@@ -135,11 +133,9 @@ No change to the package's code.
 
 * **A correlated block over every parameter is validated at the
   population scale, and one of its components turns out not to mean
-  what it looks like.** Item 2.2 of `dev/extension-gaps-plan.md`:
+  what it looks like.** The design:
   `(1 | p | id)` on every parameter of `bandit2arm_delta()` and
   `rlddm()`, 100 learners by 200 trials, 60 replicates per arm.
-  `dev/learnhier-findings.md` has the construction, the seeds and the
-  scripts.
 
   `bandit2arm_delta()` recovers everything. With a true correlation of
   0.5 the block returns 0.5322 with a Monte Carlo error of 0.0181 and
@@ -188,7 +184,7 @@ No change to the package's code.
   `rt | dec(choice) + reward(pay1, pay2) + ndt_group(id) ~ ...` and
   each row's `ndt` is bounded by its own learner's fastest response
   instead of by the fastest response of every learner in the data set.
-  That is what a random effect on `ndt` needs. On the scale tier's own
+  That is what a random effect on `ndt` needs. On a realistic-scale
   design, 100 learners by 200 trials, the same data and the same model:
 
   | | 0.3.0, one global bound | with `ndt_group(id)` |
@@ -256,9 +252,9 @@ No change to the package's code.
 * THIS PACKAGE'S FLOOR ON frmtmb.eam HAS TO RISE. `rlddm()` now calls
   `ndt_bound()`, `ndt_bound_attach()`, `ndt_bound_of()`,
   `ndt_bound_pending()` and `ndt_apply()`, which frmtmb.eam gains in
-  the same round. `DESCRIPTION` still says `frmtmb.eam (>= 0.6.0)` and
-  is not edited here, because the version those exports ship in is not
-  this lane's to choose. `library(frmtmb.learn)` against frmtmb.eam
+  the same release. `DESCRIPTION` still says `frmtmb.eam (>= 0.6.0)` and
+  is not edited here, because the version those exports ship in is
+  chosen with frmtmb.eam. `library(frmtmb.learn)` against frmtmb.eam
   0.6.0 fails at namespace load, so the floor must rise in the same
   commit that lands the exports.
 
@@ -652,7 +648,8 @@ and computational-psychiatry literature, written as frmtmb families.
   `?frmtmb.learn`.
 * No hBayesDM code or data is used anywhere. Its models are published
   equations and the families here are written from them. A cross-check
-  against it lives in `dev/`, is never run by the suite, and has not
+  against it lives in the source repository, is never run by the
+  suite, and has not
   been run at all: hBayesDM 2.0.0 fits through cmdstanr, and CmdStan's
   vendored TBB does not build under this machine's compiler. The
   script's header records the whole chain. So this release has no check

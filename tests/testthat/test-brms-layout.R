@@ -3,8 +3,7 @@
 # lines, and confint_varcorr()'s block of a || term.
 #
 # Every expected vector below is brms 2.23.0's own output on the same
-# model, recorded by dev/names-brms.R (logs dev/names-out/brms-*.txt;
-# dev/names-findings.md), with the names a fit has no counterpart of
+# model, with the names a fit has no counterpart of
 # (r_, the centered Intercept, lp__) left out.
 
 layout_data <- function(n = 120, seed = 20261111) {

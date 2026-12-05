@@ -2,7 +2,7 @@
 # fitted(dpar = "theta<k>"), against the delta method written out here
 # from vcov(): the weight is a softmax over every theta predictor, with
 # the last class held at 0. frmtmb's frm_linpred() took it through
-# theta<k>'s own predictor alone through the round of 2026-12-03, which
+# theta<k>'s own predictor alone through frmtmb 0.86.0, which
 # is wrong from three classes on.
 
 test_that("a K = 3 mixture_mvn weight's SE is the full delta method", {

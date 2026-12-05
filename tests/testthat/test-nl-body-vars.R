@@ -1,7 +1,7 @@
 # The variable collector for a nonlinear body. `all.vars()` drops the
 # ARGUMENTS of a call that sits in function position, so a variable
 # named only there was never asked of `data` and the body then failed on
-# it. See dev/spline-seam-proposal.md, Part 3.
+# it.
 
 test_that("nl_body_vars() sees through a call in function position", {
   bv <- frmtmb:::nl_body_vars

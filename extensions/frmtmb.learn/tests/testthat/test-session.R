@@ -237,7 +237,7 @@ test_that("rlddm() restarts at each session too", {
 })
 
 test_that("a session label reused in two separate runs is refused", {
-  # Punch round 1, minor 1. Numbered 1..90 continuously, so the trial
+  # Numbered 1..90 continuously, so the trial
   # column orders the sessions: a, b, a. Accepted silently, the two
   # runs of `a` joined into one sequence and the store carried across b.
   d <- frm_task_design("bandit2arm", n_subject = 3L, n_trial = 90L,

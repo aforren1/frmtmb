@@ -472,7 +472,7 @@ test_that("the bar-crossing refusal outranks the other grammar rules", {
 
 test_that("the multivariate post-fit surface is declared as it behaves", {
   for (st in c("mvbf", "rescor")) {
-    # fitted() answers in brms's n x 4 x nresp (lane wt-predfix)
+    # fitted() answers in brms's n x 4 x nresp
     expect_equal(frm_compat(st, "fitted")$status, "works", info = st)
     expect_equal(frm_compat(st, "predict")$status, "works", info = st)
     expect_equal(frm_compat(st, "simulate")$status, "refused", info = st)
@@ -565,10 +565,10 @@ test_that("the multivariate declarations match a multivariate fit", {
   fit <- frm(bf(y ~ x) + bf(y2 ~ x) + set_rescor(TRUE), data = d,
              family = gaussian())
 
-  # fitted() answers, in brms's shape (lane wt-predfix)
+  # fitted() answers, in brms's shape
   expect_identical(dim(fitted(fit)), c(as.integer(n), 4L, 2L))
   expect_error(simulate(fit), "multivariate")
-  # residuals() answers too, in the same shape (lane wt-defects); the
+  # residuals() answers too, in the same shape; the
   # one-step residual is the univariate-only one
   expect_identical(dim(residuals(fit)), c(as.integer(n), 4L, 2L))
   expect_error(residuals(fit, type = "osa"), "multivariate")
@@ -587,8 +587,8 @@ test_that("the multivariate declarations match a multivariate fit", {
 })
 
 test_that("disc and the threshold structures have rows, and they hold", {
-  # Up to 0.67.0 the table had no row for either (dev/ordinal-findings.md,
-  # "Not done"), so frm_compat("disc") stopped as an unknown feature
+  # Up to 0.67.0 the table had no row for either,
+  # so frm_compat("disc") stopped as an unknown feature
   for (st in c("disc", "equidistant", "sum_to_zero")) {
     expect_identical(frm_compat(st, "cumulative")$status, "works")
     expect_identical(frm_compat(st, "gaussian")$status, "refused")
@@ -612,8 +612,8 @@ test_that("an addition term no ordinal family takes refuses its features", {
   # the equivalence survey drew (cens() x disc and x equidistant, vint() x
   # sum_to_zero, trials() x cs()), and their neighbors read untested or,
   # for cs() and thres() against cens(), trunc(), se(), mi() and rate(),
-  # works, though frm() and brms 2.23.0 refuse every one
-  # (dev/compat-findings.md). One derived rule per term now covers the
+  # works, though frm() and brms 2.23.0 refuse every one.
+  # One derived rule per term now covers the
   # group, for every term registered in the session.
   ft <- frm_compat_features()
   aterms <- ft$name[ft$kind == "aterm"]
@@ -686,7 +686,7 @@ test_that("a term registered after load is refused with the same features", {
   # Through the first spelling of the rule, a hand-written list, an
   # extension's terms (dec(), bhaz()) kept "works" with thres() and cs()
   # and "untested" with disc and the threshold structures, while frm()
-  # refused them by name (dev/reviews/2026-11-10-compat.md, m1)
+  # refused them by name
   local_frmtmb_registries()
   frmtmb_register_aterm("tterm", arity = 1L)
   only <- c("thres()", "disc", "equidistant", "sum_to_zero", "cs_pred()")
@@ -713,10 +713,9 @@ test_that("a term registered after load is refused with the same features", {
 })
 
 test_that("the structures' mixture cells hold for ordinal mixtures", {
-  # Lane fixes wrote these cells "refused" while an ordinal family could
-  # not be a mixture component; lane ordmix made it one, so at the
-  # 0.68.0 merge they say what the merged build does
-  # (dev/round-20261005.md)
+  # These cells said "refused" while an ordinal family could not be a
+  # mixture component; since 0.68.0 it can be one, and they say what
+  # the build does
   expect_identical(frm_compat("disc", "mixture")$status, "works")
   expect_identical(frm_compat("sum_to_zero", "mixture")$status, "works")
   expect_identical(frm_compat("equidistant", "mixture")$status,
@@ -735,11 +734,10 @@ test_that("the structures' mixture cells hold for ordinal mixtures", {
   # each cell's "works" is a fit
   fits(bf(o ~ x, disc1 ~ 0 + z), mixture(cumulative(), sratio()))
   # a cell's "works" is that the structure fits. Without the 10 jittered
-  # starts the default ran before backlog 6136, this one ends at a
+  # starts the default used to run, this one ends at a
   # threshold with a standard error of 21900, and the degenerate warning
   # says so; 0.83.0's starts found a clean point 1.77 higher, which
-  # frmtmb_control(starts = 10) reaches (review of 2026-11-18, item 1;
-  # test-mixture-starts.R)
+  # frmtmb_control(starts = 10) reaches (test-mixture-starts.R)
   fits(bf(o ~ x), mixture(cumulative(threshold = "sum_to_zero"), sratio()),
        "ended at a degenerate boundary")
   fits(bf(o ~ x), mixture(cratio(), cumulative(threshold = "sum_to_zero"),

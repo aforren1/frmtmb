@@ -1,6 +1,5 @@
 # The draws surface on core's simplex families, dirichlet() and
-# logistic_normal(), in brms 2.23.0's shapes (read off brms fits in
-# dev/famsimplex-brms-fits2.R, recorded in dev/famsimplex-findings.md).
+# logistic_normal(), in brms 2.23.0's shapes (read off brms fits).
 # log_lik() is checked against densities written here from lgamma(),
 # log() and a hand multivariate normal, not from the package code. Each
 # reference carries the sum of its absolute terms as attribute "scale",

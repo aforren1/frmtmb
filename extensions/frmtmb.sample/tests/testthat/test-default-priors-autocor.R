@@ -2,13 +2,13 @@
 # brms 2.23.0's (flat) on the NATURAL parameter: on (-1, 1) for a
 # cov = TRUE ar or ma coefficient, on [0, 1] for cosy, and nothing for
 # the cov = FALSE coefficients, which are the sampled parameters
-# themselves (brms's default_prior() and stancode(),
-# dev/acprior-brms-defaults.R). Through frmtmb.sample 0.22.0 the default
+# themselves (brms's default_prior() and stancode()).
+# Through frmtmb.sample 0.22.0 the default
 # was flat on frmtmb's internal parameter instead: (1 - rho^2)^(-3/2)
 # on a first-order rho, and a logit-flat cosy over its whole window.
-# On the data of dev/acprior-agree.R the ar posterior mean was 42.3
+# On one data set the ar posterior mean was 42.3
 # Monte Carlo standard errors from brms's own, and 48 percent of the
-# cosy draws were below brms's bound (dev/acprior-findings.md).
+# cosy draws were below brms's bound.
 
 dpa_data <- function(seed = 4, ng = 12, k = 5) {
   set.seed(seed)
@@ -192,7 +192,6 @@ test_that("a bounded parameter is sampled through one logistic", {
   # Stan's log bound on the internal cosy, stacked on the window's
   # logistic, gave 5 or 6 divergent transitions per 4 chains of 2000 at
   # cosy near 0, where brms and this chart have none
-  # (dev/acprior-cosydiv.R)
   d <- dpa_data()
   fit <- frm(y ~ x + cosy(t, g), data = d, dry_run = "objective")
   ri <- dpa_ri(fit)
@@ -327,9 +326,9 @@ test_that("a registered term's bounded parameter follows the same rule", {
 test_that("the sampling table passed back is the defaults' density", {
   # default_prior(route = "sample") passed back as prior = (and the
   # default's text typed as a user prior) is the density the defaults
-  # are: through fix round 1 of this change the sigma row read the
+  # are: through the first fix of this change the sigma row read the
   # marginal sd as a user prior and the innovation sd as a default, up
-  # to 0.72 nats apart (dev/review-acprior-r1-trip.R)
+  # to 0.72 nats apart
   d <- dpa_data()
   for (fo in list(y ~ x + ar(t, g, cov = TRUE), y ~ x + ma(t, g, cov = TRUE),
                   y ~ x + arma(t, g, cov = TRUE))) {

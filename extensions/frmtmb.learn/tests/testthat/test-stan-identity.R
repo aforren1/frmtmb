@@ -300,9 +300,9 @@ test_that("rlddm reproduces a Stan program of the same model", {
 
 ## ------------------------------------------------- correlated blocks
 ##
-## Item 2.2's check column: the family's own Stan program with a
-## correlated block over EVERY parameter added. The block is what the
-## item is a claim about, so it is checked the way the recursion is,
+## The correlated-block check column: the family's own Stan program with
+## a correlated block over EVERY parameter added. The block is what the
+## claim is about, so it is checked the way the recursion is,
 ## by an identity at one point rather than by two estimators agreeing.
 ##
 ## The fixtures are larger than the ones above because a correlated

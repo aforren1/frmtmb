@@ -328,8 +328,7 @@ program.
 Simulate 100 datasets at known parameter values through the family's
 own simulator, fit each one, and ask whether the estimates land on the
 truth and whether their intervals cover it. The design is 40 subjects
-with 100 trials each and a condition effect on the learning rate. The
-script is described in `dev/rl-findings.md`.
+with 100 trials each and a condition effect on the learning rate.
 
 | parameter | truth | bias | Monte Carlo se | sd of estimates | coverage |
 |---|---|---|---|---|---|

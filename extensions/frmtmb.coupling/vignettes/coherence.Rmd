@@ -145,9 +145,8 @@ time instead of 95.
 | coherence and phase only, powers free per person | +0.068 | 0.622 |
 | all four parameters | +0.008 | 0.912 |
 
-Measured over 150 replicates, 40 people; `dev/xspec-findings.md` in the
-repository has the full table. It is the failure that looks most like
-success.
+Measured over 150 replicates, 40 people. It is the failure that looks
+most like success.
 
 ### A contrast needs the grouping it varies within
 

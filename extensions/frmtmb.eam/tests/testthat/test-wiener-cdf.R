@@ -1,12 +1,12 @@
 ## wiener(): the distribution of the response time, and cens() and
-## trunc() on top of it (items 3.4, and punch round 1: the survival at
-## large |v| a, and the known boundary on left and interval censoring).
+## trunc() on top of it, with the survival at large |v| a and the known
+## boundary on left and interval censoring.
 ##
 ## Two references, both stored as fixtures so that no Rmpfr is needed
-## here: a 400-bit one on the grid test-density.R pins the density on
-## (dev/phase3b-cdf-reference-v2.R), and a 700-bit one over v in
-## -20..20, a in 0.3..6, w in 0.001..0.999 and u from 1e-3 to 10
-## (dev/phase3b-cdf-reference-v3.R), which carries the survival and
+## here: a 400-bit one on the grid test-density.R pins the density on,
+## and a 700-bit one over v in
+## -20..20, a in 0.3..6, w in 0.001..0.999 and u from 1e-3 to 10,
+## which carries the survival and
 ## both defective distribution functions as logs. RWiener and WienR are
 ## the established implementations; each is checked at the accuracy it
 ## has.
@@ -61,7 +61,7 @@ test_that("F and S match the 400-bit reference on the density's grid", {
 })
 
 test_that("S, F and both defective functions hold out to |v| a = 120", {
-  # Punch round 1, M1. The first version formed the small-time survival
+  # The first version formed the small-time survival
   # as 1 - F, floored at 1e-300, and returned log S = -382.4 for a true
   # -73.97 at large |v| a. Errors are on the LOG, which is the relative
   # error of the quantity; the worst measured on the shipped build are
@@ -122,12 +122,12 @@ test_that("WienR agrees per boundary, at the accuracy WienR has", {
 })
 
 test_that("an interval's mass matches 1200-bit Rmpfr to 1e-10 in the log", {
-  # Punch round 1: late in the distribution F(y2) and F(y) are both
+  # Late in the distribution F(y2) and F(y) are both
   # within 1e-13 of the boundary probability and a difference of the two
-  # came out negative. Punch round 2: the review's 511 Rmpfr intervals
+  # came out negative. 511 Rmpfr reference intervals
   # found the first repair 25 units out in the log where the interval
   # held 1e-40 of the mass before it. The fixture is those 511 and 240
-  # more to u1 = 1e-3 and |v| a = 80 (dev/phase3b-interval-fixture.R);
+  # more to u1 = 1e-3 and |v| a = 80;
   # the worst error measured on the build is 4.9e-11.
   ref <- utils::read.csv(test_path("fixtures", "wiener-interval-ref.csv"))
   f <- ns_fun("ddm_rt_linterval_b")
@@ -138,7 +138,7 @@ test_that("an interval's mass matches 1200-bit Rmpfr to 1e-10 in the log", {
 })
 
 test_that("the second derivatives are right at zero drift and far out", {
-  # Punch round 1: the Laplace approximation differentiates twice. The
+  # The Laplace approximation differentiates twice. The
   # inner Hessian was -1e15 at a drift of exactly zero, every fit's
   # start, and NaN wherever a blend's tanh saturated past 700
   f <- ns_fun("ddm_rt_lcdf_b")
@@ -189,7 +189,7 @@ test_that("a hierarchical fit with left and interval censoring converges", {
 })
 
 test_that("the slots compute the censored rows only, and the same numbers", {
-  # Punch round 1: computed on every row, the tape did not fit in memory
+  # Computed on every row, the tape did not fit in memory
   # at 12,000 rows. Each slot now works on the rows frmtmb reads; on
   # those rows the values are the full computation's.
   set.seed(29)
@@ -244,7 +244,7 @@ test_that("at or below the non-decision time F is 0 and S is 1", {
 })
 
 test_that("the gradients are finite where a fit can step", {
-  # Punch round 1: a left-censored row at the fastest response puts its
+  # A left-censored row at the fastest response puts its
   # decision time at zero when ndt reaches its bound, and the first
   # version returned NaN gradients there
   f <- ns_fun("ddm_rt_lcdf_b")
@@ -479,7 +479,7 @@ test_that("lba() and gddm() refuse cens() and trunc() by name", {
   expect_match(m5, "^lba\\(\\): contaminant = TRUE is not built")
   m6 <- refusal(rdm(2, contaminant = TRUE))
   expect_match(m6, "^rdm\\(\\): contaminant = TRUE is not built")
-  # punch round 2: NA is not TRUE, and was reported as if it were
+  # NA is not TRUE, and was reported as if it were
   m7 <- refusal(lba(2, contaminant = NA))
   expect_match(m7, "^lba\\(\\): `contaminant` must be FALSE")
 })

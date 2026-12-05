@@ -1,8 +1,8 @@
 # Every `||` term as brms 2.23.0 reads it: (x | gr(g, cor = FALSE)), one
 # term coded with the formula's own contrasts, an sd per column and no
-# correlation (brms:::split_re_terms()). Lane dblbar's probe compared 35
-# spellings with brms's standata() column for column
-# (dev/dblbar-compare.R, dev/dblbar-findings.md). Seen to fail on the
+# correlation (brms:::split_re_terms()). A probe compared 35
+# spellings with brms's standata() column for column.
+# Seen to fail on the
 # 0.70.0 build: a factor had lme4's column per level, (1 + x || g) was
 # two blocks, a diag block named zero correlations, gr(cor = ) and
 # mm(cor = ) were refused, and (x || p | g) read p as a variable.
@@ -28,8 +28,7 @@ dbar_data <- function(n = 240, seed = 7) {
   d
 }
 
-# The cases, with the sd names brms 2.23.0 gives them, from
-# dev/dblbar-log/brms-probe.txt
+# The cases, with the sd names brms 2.23.0 gives them
 dbar_cases <- list(
   list(f = bf(y ~ f + (1 + f || g)),
        sd = c("g__Intercept", "g__fb", "g__fc")),
@@ -162,7 +161,7 @@ test_that("|| over gr(cov = ) is one block per column, a factor's too", {
                    c("gr_cov", "gr_cov"))
   expect_silent(f(y ~ x + (1 + x | gr(g, cov = A))))
   # a factor is coded with the formula's contrasts, as brms 2.23.0 codes
-  # (1 + f || gr(g, cov = A)): Intercept, fb, fc (dev/refits-brms3.R).
+  # (1 + f || gr(g, cov = A)): Intercept, fb, fc.
   # Through 0.82.0 it was refused
   ff <- f(y ~ f + (1 + f || gr(g, cov = A)))
   expect_identical(lapply(ff$re_blocks, `[[`, "cnms"),
@@ -177,7 +176,7 @@ test_that("|| over gr(cov = ) is one block per column, a factor's too", {
   expect_error(f(y ~ x + homdiag(0 + x + z | gr(g, cov = A))),
                "do not combine with another structure")
   # one column needs no structure within the level, so any wrapper is
-  # the plain known-covariance term (review of lane dblbar, item 3)
+  # the plain known-covariance term
   one <- f(y ~ x + homdiag(0 + x | gr(g, cov = A)))
   ref <- f(y ~ x + (0 + x | gr(g, cov = A)))
   expect_identical(vapply(one$re_blocks, `[[`, "", "covstruct"), "gr_cov")
@@ -187,7 +186,7 @@ test_that("|| over gr(cov = ) is one block per column, a factor's too", {
 
 test_that("a Student-t || term has one latent scale per level", {
   # brms 2.23.0 multiplies every column of a cor = FALSE Student-t term
-  # by one dfm_1 per level (dev/dblbar-log/brms-id.txt); the base split
+  # by one dfm_1 per level; the base split
   # (1 + x || gr(g, dist = "student")) into two diag_t blocks of one
   dd <- dbar_data()
   for (form in list(y ~ x + (1 + x || gr(g, dist = "student")),
@@ -214,7 +213,7 @@ test_that("messages name a || term as it is written", {
   expect_error(f(y ~ f + (1 + f | gr(g, cor = FALSE)) + (1 | g)),
                "(1 + f | gr(g, cor = FALSE))", fixed = TRUE)
   # two spellings that rewrite to one bar keep their own names, in the
-  # order written (review round 2: the last one named both sides)
+  # order written (earlier, the last one named both sides)
   expect_error(f(y ~ f + (1 + f || g) + (1 + f | gr(g, cor = FALSE))),
                paste("appears in both (1 + f || g) and",
                      "(1 + f | gr(g, cor = FALSE))"), fixed = TRUE)
@@ -340,7 +339,7 @@ test_that("every || case has brms 2.24.0's Z columns and sd prior rows", {
       sort(paste(p$class, p$group, p$dpar, sep = "|"))
     }
     # a nested or multi-membership group is spelled apart in the prior
-    # table on every term, | as well as || (dev/dblbar-findings.md)
+    # table on every term, | as well as ||
     if (!grepl("/|mm[(]", txt)) {
       expect_identical(key(pf), key(pb), info = txt)
     }

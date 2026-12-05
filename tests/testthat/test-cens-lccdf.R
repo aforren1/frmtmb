@@ -1,5 +1,5 @@
 # The lccdf slot: a right-censored row scored from log S directly rather
-# than from log(1 - F). dev/spline-seam-proposal.md, Part 1c.
+# than from log(1 - F).
 #
 # The property under test is not "closer": it is that the old form has a
 # region where the value is CONSTANT and the gradient is exactly zero,

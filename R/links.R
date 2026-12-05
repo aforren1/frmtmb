@@ -251,11 +251,11 @@ frmtmb_links <- list(
     # form's derivative is 1 / t times t on the tape, and 1 / t
     # overflows once t = exp(eta) is subnormal: the derivative was NaN
     # below eta = -708 and the value -Inf below -745, where a degenerate
-    # ordinal mixture component went (dev/optima-mix3.R,
-    # dev/optima-cloglog.R). The clamp is exact above -40, where this
+    # ordinal mixture component went.
+    # The clamp is exact above -40, where this
     # is the plain form in value; its derivative is not, by an ulp: the
     # tape's adjoint adds f'(e) + 1 - 1, so a fit's estimates move by
-    # up to 3.6e-12 relative (the review's dev/optima-rev-links.R).
+    # up to 3.6e-12 relative.
     logit_eta = function(eta) {
       lo <- -40
       e <- eta + 0.5 * ((lo - eta) + abs(lo - eta))
@@ -266,17 +266,17 @@ frmtmb_links <- list(
     # continued with slope one. Past 709.78 exp(eta) overflows, and an
     # infinite log odds gave the derivative of log F, which is 0 there,
     # as 0 * Inf = NaN: a certain category, cumulative("cloglog") at
-    # y = 1 and eta = -1000, had a NaN gradient (dev/ordinal-r87-probe.R).
+    # y = 1 and eta = -1000, had a NaN gradient.
     # Below 709.78 too, because the reverse sweep forms products of
-    # exp(eta) with its own adjoints, which overflowed from 709.4 (the
-    # review's dev/reviews/ordinal-rv-cll.R). And at 500 because the
+    # exp(eta) with its own adjoints, which overflowed from 709.4. And
+    # at 500 because the
     # clamp lands on the multiple of eta's ulp nearest its bound: from
     # 500 that is below 709.78 for every eta, where from 700 it is 768
     # at eta near 2^60. So log(1 - F) = -exp(eta) is exact down to
     # -1.4e217, and a finite stand-in below, where the derivative of a
     # certain category is 0 as it should be. Kept off logit_eta because
     # the binomial-type densities gain nothing from it and would pay for
-    # it on every row (dev/ordinal-r87-fx-prof2.R).
+    # it on every row.
     ord_logit_eta = function(eta) {
       lo <- -40
       hi <- 500
@@ -304,7 +304,7 @@ frmtmb_links <- list(
     # 2001 points of [-38, 38]. Against Rmpfr at 256 bits this form is
     # within 7e-16 relative in value on [-200, 200] and 3.6e-12 in
     # derivative, where log(pnorm()) erred by up to 4.3e-12 in value
-    # inside its range (dev/optima-probit.R).
+    # inside its range.
     #
     # Past |eta| = 1000 the pnorm() logs are read at +-1000 and the rest
     # continues as the leading term of the tail, +-(eta^2 - 1000^2) / 2,
@@ -312,8 +312,8 @@ frmtmb_links <- list(
     # from about 1e3: 4.8e-11 relative there, 1.3e-9 at 1e4, 2e-5 at
     # 1e6, 1.5e-3 at 9.4e6, exactly 0 from 1e9 on, and NaN on 137 of
     # 2001 points near 4.46e9, which a degenerate mixture component
-    # reached and died on (the review's dev/optima-rev-links.R;
-    # dev/optima-pnorm-scan.R). The clamps are exact inside
+    # reached and died on.
+    # The clamps are exact inside
     # [-1000, 1000], where this is the plain difference of logs in
     # value. A probit fit's estimates move by up to 9e-10 relative from
     # the log(pnorm()) form, through its error of up to 4.3e-12.
@@ -329,12 +329,12 @@ frmtmb_links <- list(
     # - log(2 pi) / 2 + log1p(s(a)), written as its change from 1000:
     # the quadratic and the log term. The quadratic alone, logit_eta's,
     # is 2.3 off at eta = 1e4 (4.6e-8 relative), and its derivative 1e-6
-    # off at 1000 (dev/ordinal-r87-probe.R); brms 2.24.0's log_Phi()
+    # off at 1000; brms 2.24.0's log_Phi()
     # reads the same series. The rest, s(a) - s(1000) with
     # s(a) = -1 / a^2 + 3 / a^4 - ..., is under 1e-6 in value (2e-12
     # relative) and is left out. It is kept off logit_eta because the
-    # binomial-type densities would pay for it on every row
-    # (dev/ordinal-r87-fx-prof2.R). sign() rather than e / cap: the
+    # binomial-type densities would pay for it on every row.
+    # sign() rather than e / cap: the
     # tape's derivative of the clamped e is 0 only to rounding, 2e-17,
     # and times the quadratic that put 1e-4 into the derivative at
     # eta = 1e16.
@@ -378,7 +378,7 @@ frmtmb_links <- list(
   # late, but it does: 0.5 + atan(eta) / pi keeps only the absolute
   # precision of 0.5, so a category probability of an ordinal model
   # (a difference of two such values) was -Inf from |eta| = 1e8, where
-  # its log is -37.6 (dev/ordinal-r87-probe.R).
+  # its log is -37.6.
   cauchit = list(
     name    = "cauchit",
     linkfun = function(mu) tan(pi * (mu - 0.5)),
@@ -399,8 +399,8 @@ frmtmb_links <- list(
     # angle, an undefined category, as the other links' crossing does.
     # A category then costs one atan2, one log and eight cheap
     # operations, against two atan and one log for the plain difference
-    # of CDF values, which loses a category from |eta| = 1e8
-    # (dev/ordinal-r87-fx2-cauchy.R). These
+    # of CDF values, which loses a category from |eta| = 1e8.
+    # These
     # are ord_* fields, not logit_eta: one probability keeps 8 digits to
     # 3.2e9 through the plain form, so the binomial-type densities keep
     # it.
@@ -441,8 +441,8 @@ frmtmb_links <- list(
     # y / (1 + y) rounds to one. Below eta = -40 the log-odds is eta to
     # double precision and is used as such, read at -40 with slope one,
     # as for the cloglog: the log of the softplus lost its derivative
-    # below -708 and its value below -745, where the softplus underflows
-    # (dev/optima-cloglog.R). Exact above -40 in value; the derivative
+    # below -708 and its value below -745, where the softplus underflows.
+    # Exact above -40 in value; the derivative
     # moves by an ulp, as the cloglog's does.
     logit_eta = function(eta) {
       lo <- -40
@@ -685,8 +685,8 @@ link_set_text <- function(choices) {
 #' Before this, `mu` was the one parameter nothing checked, so
 #' `bernoulli("sqrt")` FITTED: a probability on `eta^2` is unbounded above
 #' one, and `nlminb` returned coefficients after an "NA/NaN function
-#' evaluation" warning (dev/famlink-findings.md, item 3). `choices` comes
-#' from `brms_mu_links`, which dev/famlink-gen-links.R reads out of brms
+#' evaluation" warning. `choices` comes
+#' from `brms_mu_links`, which the family/link generator reads out of brms
 #' rather than anyone typing it.
 #'
 #' A custom link object still passes, checked for its fields only. brms
@@ -698,8 +698,8 @@ mu_link <- function(value, family, choices = brms_mu_links[[family]]) {
   if (is.list(value)) return(get_link(value, dpar = "mu", family = family))
   if (is.null(choices)) {
     frm_stop("mu_link(): no brms link set is recorded for family '", family,
-             "'. Add it to dev/famlink-gen-links.R and regenerate ",
-             "R/links-brms.R", call. = FALSE)
+             "'. Add it to the family/link generator in the source ",
+             "repository and regenerate R/links-brms.R", call. = FALSE)
   }
   allowed <- link_set_text(choices)
   if (!is.character(value) || length(value) != 1L || is.na(value)) {

@@ -6,7 +6,6 @@
 # the data the call names from the workspace instead gives a different
 # model, or none, once that object is changed or removed, and always
 # after saveRDS() and readRDS() in a new session.
-# dev/drop1raw-findings.md has the measurements behind the choice.
 
 #' The data a refit of `fit` reads: the model frame's columns and the
 #' raw variables the formula reads through a transform

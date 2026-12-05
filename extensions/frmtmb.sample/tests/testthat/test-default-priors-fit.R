@@ -6,8 +6,7 @@
 # posteriors differed by 19 to 30 Monte Carlo standard errors (beta,
 # dirichlet), or had no proper upper tail at all (negbinomial: q95 of
 # log(shape) 33.4 against brms's 2.77; student: every draw of nu at its
-# bound). Data and numbers: dev/sampleprior-agree-common.R,
-# dev/sampleprior-agree.R and dev/sampleprior-findings.md, section 1.
+# bound).
 # The negbinomial is compared with a quadrature of brms's model rather
 # than with brms's chains (dpf_nb_reference()).
 #
@@ -72,7 +71,7 @@ dpf_expect_agree <- function(form, fam, data, par) {
 # brms::default_prior()), a flat slope, shape ~ inv_gamma(0.4, 0.3) and
 # the Jacobian of log(shape). brms's own chains are no reference here:
 # on these data they stick in the Poisson limit on seeds 101 and 202
-# (R-hat 2.24 and Inf, bulk ESS 3 and 2; dev/sampleprior-nbref.R)
+# (R-hat 2.24 and Inf, bulk ESS 3 and 2)
 dpf_nb_reference <- function(d) {
   pri <- with(as.data.frame(suppressMessages(brms::default_prior(
     y ~ x, data = d, family = brms::negbinomial()))),
@@ -125,7 +124,7 @@ test_that("negbinomial shape: brms's posterior under inv_gamma(0.4, 0.3)", {
     chains = 2, iter = 2000, seed = 3, refresh = 0)))
   lf <- log(as.matrix(ds)[, "shape"])
   # the reference has no Monte Carlo error, so the yardstick is the
-  # draws' own; on rellib-r9, flat on log(shape), z was 3.8 and the
+  # draws' own; on 0.71.0, flat on log(shape), z was 3.8 and the
   # width ratio 8.9 on this seed (8.3 and 8.2 on seed 101)
   z <- (mean(lf) - ref$mean) / posterior::mcse_mean(matrix(lf, ncol = 2))
   expect_lt(abs(z), 4)
@@ -173,8 +172,8 @@ test_that("dirichlet phi: brms's posterior under gamma(0.01, 0.01)", {
 # decides much of the posterior: brms's (flat) on the coefficient itself.
 # Through frmtmb.sample 0.22.0 the default was flat on frmtmb's internal
 # parameter, and sigma's on frmtmb's marginal sd where brms's sigma is
-# the innovation sd; on these data (dev/acprior-innov.R and
-# dev/acprior-agree.R, 4 chains of 4000) the ar mean was then 42.3
+# the innovation sd; on these data (4 chains of 4000) the ar mean was
+# then 42.3
 # pooled Monte Carlo standard errors from brms's own, sigma's 19.6, and
 # the cosy mean 51.4, with 48 percent of the cosy draws below brms's
 # bound at 0. Now the default is brms's on both, so the comparison is

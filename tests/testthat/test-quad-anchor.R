@@ -1,5 +1,4 @@
-# The one-block rule's anchor (items 5259, 5285 and 5774 of
-# dev/test-backlog.md; dev/quadanchor-findings.md). A quadrature fit
+# The one-block rule's anchor. A quadrature fit
 # whose skew-normal alpha ran off reported the log-likelihood of a rule
 # anchored at alpha's stall, 0.27 to 0.55 above the exact value, with no
 # warning on 23 of 42 such fits, and the same rule ranked the stationary
@@ -68,12 +67,12 @@ test_that("the skew normal's density inside the clamp is RTMBdist's exactly", {
 })
 
 test_that("a quadrature fit reads its value at its estimate, or says not", {
-  # SYMSMALL of dev/quadesc-probe.R: symmetric data, alpha started at its
+  # design SYMSMALL: symmetric data, alpha started at its
   # stall. The rule's escape runs alpha off past 1e5, where no rule tapes;
-  # rellib-r23 ended there on all 63 roundings measured (k = 0..20 under
+  # 0.84.0 ended there on all 63 roundings measured (k = 0..20 under
   # three BLAS builds) and reported the stall-anchored rule's value, 0.27
   # above the exact one, with no warning on 10 of 21 under the reference
-  # BLAS (dev/quadanchor-findings.md). Either the estimate is a point a
+  # BLAS. Either the estimate is a point a
   # rule tapes at and the fit reports that rule's value, or the fit warns
   # that it is not
   skip_on_cran()
@@ -81,8 +80,8 @@ test_that("a quadrature fit reads its value at its estimate, or says not", {
   d0 <- data.frame(x = stats::rnorm(60), g = factor(rep(1:15, each = 4)))
   d0$y <- 0.5 * d0$x + stats::rnorm(15, 0, 0.8)[d0$g] + stats::rnorm(60)
   fo <- bf(y ~ x + (1 | g), sigma ~ 1, alpha ~ 1)
-  # one rounding here, for its cost (30 s a fit); dev/quadanchor-testulp.R
-  # runs this assertion on k = 0..20 under three BLAS builds (63 of 63)
+  # one rounding here, for its cost (30 s a fit); this assertion held on
+  # k = 0..20 under three BLAS builds (63 of 63)
   for (k in 0) {
     d <- d0
     d$y <- d$y * (1 + 2e-15 * k)
@@ -105,7 +104,7 @@ test_that("a quadrature fit reads its value at its estimate, or says not", {
     if (is.finite(v)) {
       # the value reported is the rule's at the estimate, to a small share
       # of what the escape gained on that scale (about 2): up to 8.0e-6
-      # over 63 roundings (dev/quadanchor-testulp.R), where the stall's
+      # over 63 roundings, where the stall's
       # rule read 0.27 high
       expect_lte(abs(fit$opt$objective - v), 1e-4 * esc[["gain"]],
                  label = paste("k =", k))
@@ -115,8 +114,7 @@ test_that("a quadrature fit reads its value at its estimate, or says not", {
     }
     # a kept restart that ran past where rules tape says so, and only
     # then: SYMSMALL has no finite maximum in alpha, and such fits ended
-    # up to 0.012 below its supremum with code 0 and no warning (review
-    # of lane quadanchor, finding 1)
+    # up to 0.012 below its supremum with code 0 and no warning
     expect_identical(runoff, isTRUE(esc[["kept_pulled"]] > 0),
                      info = paste("k =", k))
   }
@@ -124,7 +122,7 @@ test_that("a quadrature fit reads its value at its estimate, or says not", {
 
 test_that("a rule that cannot be taped at the estimate warns by name", {
   # quad_settle() kept the value of the rule the estimate was optimized
-  # on, anchored elsewhere, and said nothing (item 5259)
+  # on, anchored elsewhere, and said nothing
   opt <- list(par = c(a = 3, b = 1), objective = 10, convergence = 0L)
   obj <- list(par = c(a = 0, b = 1))
   ctl <- frmtmb_control()
@@ -211,7 +209,7 @@ test_that("the rule's escape ranks its endings by rules anchored at them", {
 test_that("se_limit_ranges() reads rules taped at its probes", {
   # a poisson level whose every count is zero (test-quadrature-defects.R):
   # fc's limit is predicted from, so its level range is measured. The
-  # fit's own tape is the rule frozen at the estimate (item 5774)
+  # fit's own tape is the rule frozen at the estimate
   set.seed(5)
   d <- data.frame(g = factor(rep(1:20, each = 9)),
                   f = factor(rep(c("a", "b", "c"), 60)), x = rnorm(180))
@@ -278,11 +276,11 @@ test_that("a run past where rules tape is ranked at a point before its end", {
 })
 
 test_that("asym_laplace's breakdown under quadrature names the kinks", {
-  # item 5128: 9 of 10 fits of this design (seeds 1 to 10) broke down,
+  # 9 of 10 fits of this design (seeds 1 to 10) broke down,
   # and the error advised quadrature = FALSE, whose Laplace
   # approximation check_ald_laplace() refuses here. The rule at the warm
   # start reads the exact marginal to 2e-4; it is not finite once mu's
-  # coefficients move a few hundredths (dev/quadanchor-findings.md)
+  # coefficients move a few hundredths
   skip_on_cran()
   set.seed(1)
   d <- data.frame(x = stats::rnorm(80), g = factor(rep(1:20, each = 4)))
@@ -310,7 +308,7 @@ test_that("asym_laplace's breakdown under quadrature names the kinks", {
 })
 
 test_that("the skew normal's log Phi is right outside the clamp too", {
-  # pnorm_log_tape() past +-1000 (review of lane quadanchor, finding 3):
+  # pnorm_log_tape() past +-1000:
   # the upper side read pnorm at w minus its excess, which cancelled from
   # about 1e19 and gave log(0.5) at 1e200; the lower side dropped the
   # 1 / w^2 term, 1e-6 per row
@@ -344,8 +342,8 @@ test_that("a restart whose end a rule misreads is ranked along its run", {
   # escape ran both restarts to alpha 6.6e6 and 9.9e6, where rules tape
   # but read 80 to 116 below the likelihood, so both lost to the stall and
   # the fit stopped on alpha = 0 with code 0, its exact log-likelihood
-  # -58.684 against -54.649 where 0.84.0 ended (short check 2 of lane
-  # quadanchor, finding 1; 0.84.0 reported that ending 31.6 too high)
+  # -58.684 against -54.649 where 0.84.0 ended (0.84.0 reported that
+  # ending 31.6 too high)
   skip_on_cran()
   sn <- function(n, alpha) {
     dl <- alpha / sqrt(1 + alpha^2)

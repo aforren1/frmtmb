@@ -1,9 +1,6 @@
-# The Phase 0 measurement tier of dev/extension-gaps-plan.md.
-#
-# One fit per package at the design that plan's "Realistic scale, per
-# field" table names, timed and written to a file, so that the cost of a
-# realistic model is a number in the repository and not a guess. The
-# result of a run is `dev/scale-findings.md`.
+# The realistic-scale measurement tier: one fit per package at a
+# realistic design for its field, timed and written to a file, so that
+# the cost of a realistic model is a number and not a guess.
 #
 # To run it:
 #
@@ -164,8 +161,8 @@ scale_z <- function(est, se, truth) abs(est - truth) / se
 # converge still says why.
 #
 # `unbounded` is core 0.55.0's check for a dpar standing at the edge of
-# its link. It is here because the plan's item 2.1 predicts exactly that
-# shape of failure for a random effect on a bounded non-decision time,
+# its link. It is here because a random effect on a bounded
+# non-decision time is expected to fail in exactly that shape,
 # and a row that reproduces it should say so rather than leave a reader
 # to infer it from a large gradient.
 scale_diag <- function(fit) {

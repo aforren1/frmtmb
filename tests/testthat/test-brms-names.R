@@ -1,8 +1,6 @@
-# brms's names and brms's shapes on a maximum-likelihood fit: items 8 to
-# 10 of dev/brms-suite-audit.md section 8, the hypothesis() object of
-# finding 7 in dev/brms-methods-tests.md, and brms's positional slots on
-# fixef(), ranef(), coef() and VarCorr(). dev/brmsnames-findings.md has
-# the before-and-after record.
+# brms's names and brms's shapes on a maximum-likelihood fit: the
+# hypothesis() object, and brms's positional slots on fixef(), ranef(),
+# coef() and VarCorr().
 
 # Tolerances are relative to the reference value, element by element, so
 # a small element is not compared at the scale of a large neighbour.
@@ -209,7 +207,7 @@ test_that("VarCorr() Est.Error is the delta method, checked independently", {
   # Independent of hypothesis() and of VarCorr()'s own finite difference:
   # numDeriv's Richardson Jacobian of varcorr_matrices(), the covariance
   # from vcov(full = TRUE) selected by row name, and residual__ from the
-  # log link by hand (the construction of dev/brmsnames-rev-varcorr-se.R).
+  # log link by hand.
   # Seed 33 converges cleanly; at 31 the slope sd is at its boundary and
   # the joint covariance has a negative variance
   dd <- bn_data(33)
@@ -275,7 +273,6 @@ test_that("names pass through brms's renaming", {
   expect_true(all(c("b_IxE2", "b_fcMd", "b_fe", "sd_gs__Intercept",
                     "sd_g:h__Intercept") %in% v))
   # brms sorts a predictor's groups by name, g:h before gs
-  # (dev/prilabel-brms-order.R, dev/prilabel-log/brms-order.txt)
   expect_named(VarCorr(fit), c("g:h", "gs", "residual__"))
   lab <- brms_par_labels(fit)
   # rename_re_levels(): whitespace in a level is a dot; combine_groups():
@@ -354,7 +351,7 @@ test_that("frm_simulate(newparams =) takes brms's names only", {
 })
 
 bn_mixture_data <- function() {
-  # dev/brmsnames-rev2-mixture.R, data seed 64: 87.75% of rows from
+  # data seed 64: 87.75% of rows from
   # component 1, so the share (about 0.88) and its log ratio (about 2)
   # cannot be mistaken for each other. At a share near 0.66 the log
   # ratio is near 0.68 and the defect hides
@@ -432,7 +429,7 @@ test_that("brms's names: r_ repeats are suffixed, merged levels refused", {
                   f2 = factor(sample(c("u", "v"), n, TRUE)),
                   xo = factor(sample(1:4, n, TRUE), ordered = TRUE))
   d$y <- 1 + 0.4 * d$x + stats::rnorm(12)[as.integer(d$g)] + stats::rnorm(n)
-  # dev/brmsnames-rev2-collide.R C4: `lvl 1` and `lvl.1` are both
+  # `lvl 1` and `lvl.1` are both
   # r_gd[lvl.1,Intercept] in brms, which suffixes the later level
   gd <- as.character(d$g)
   i1 <- which(gd == "lvl 1")

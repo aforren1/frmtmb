@@ -1,8 +1,7 @@
 # conditional_smooths(): brms's display of each smooth term on its own.
 # The values are checked against quantities the fit reports through
 # its public surface (a contrast of frm_linpred(), the delta method over
-# frm_lp_basis()), not against the engine's own internals; the layout
-# against brms is in dev/postfit2-brms-compare.R.
+# frm_lp_basis()), not against the engine's own internals.
 
 cs_data <- function(n = 150, seed = 1) {
   set.seed(seed)

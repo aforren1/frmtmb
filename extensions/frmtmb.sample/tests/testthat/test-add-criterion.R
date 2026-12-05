@@ -1,7 +1,7 @@
 # add_criterion() on draws, the pp_mixture() names, and the generics
-# that moved to frmtmb (lane surface, 2026-10-06).
+# that moved to frmtmb.
 #
-# Seen to fail on frmtmb.sample 0.16.0 (rellib-r6): add_criterion()
+# Seen to fail on frmtmb.sample 0.16.0: add_criterion()
 # did not exist ("could not find function"), and pp_mixture()'s summary
 # named its components "class1", "class2" where brms's say
 # "P(K = 1 | Y)".
@@ -49,8 +49,8 @@ test_that("add_criterion() stores loo and waic, and loo() reads them", {
   expect_identical(attr(ds4$criteria$loo, "model_name"), "m2")
   # overwrite = TRUE RECOMPUTES, as brms's clears the stored criterion
   # before it computes: a loo stored from 100 draws is replaced by one
-  # from all of them (the review of 2026-10-07, B1: the stored object
-  # came back, because loo() returned it)
+  # from all of them (the stored object came back, because loo()
+  # returned it)
   dsa <- add_criterion(ds, "loo", ndraws = 100)
   expect_equal(attr(dsa$criteria$loo, "dims")[1L], 100L)
   dsb <- add_criterion(dsa, "loo", overwrite = TRUE)
@@ -130,9 +130,9 @@ test_that("plot() of draws is brms's display, with brms's arguments", {
 })
 
 test_that("frm_sample() gives a frame-build warning once, as frm() does", {
-  # The 0.68.0 consolidation filed this as "6 times"; the count of 6 was
-  # every warning of the call, the sampler's five beside this one
-  # (dev/surface-findings.md, item 5). Kept as a guard.
+  # 0.68.0 recorded this as "6 times"; the count of 6 was
+  # every warning of the call, the sampler's five beside this one.
+  # Kept as a guard.
   skip_sampler()
   set.seed(20261006)
   n <- 400

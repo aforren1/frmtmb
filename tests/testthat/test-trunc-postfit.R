@@ -50,7 +50,7 @@ test_that("truncated poisson fitted() is the truncated mean", {
   # an intercept-only correctly specified fit reproduces the sample mean,
   # to the optimizer's stop: nlminb's X-convergence leaves the intercept
   # about 7e-9 from the exact argmin, where the score, and so the mean
-  # residual, is 1e-8 of the residuals' sd (dev/cdfs-fix1-tpois.R)
+  # residual, is 1e-8 of the residuals' sd
   r <- residuals(fit)[, "Estimate"]
   expect_lt(abs(mean(r)) / stats::sd(r), 1e-7)
 })

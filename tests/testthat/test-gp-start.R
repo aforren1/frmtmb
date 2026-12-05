@@ -1,8 +1,7 @@
 # Where the descent of a fit with an exact gp() begins (R/gp-start.R), and what
 # follows from it: the maximum on a trend plus a wiggle, y's and x's units, the
 # warning at the nugget, and standard errors in units. References are written
-# from the formula with no frmtmb code in them. Designs: dev/ncgp-findings.md,
-# fix round 1.
+# from the formula with no frmtmb code in them.
 
 # the profile of the marginal over length scale and noise ratio
 gs_prof <- function(y, x, q) {
@@ -191,7 +190,7 @@ gs_edge <- local({
 
 test_that("what the marginal's gate refuses reaches the maximum all the same", {
   # conv 0 and silent, on a curve 0.78.0 reached: 50, 52, 94, 102 and 52 nats
-  # short (dev/ncgp-findings.md, round 2)
+  # short
   specs <- list(
     list(y ~ 0 + gp(x)),
     list(y ~ gp(x), start = list(beta = 5)),
@@ -199,7 +198,6 @@ test_that("what the marginal's gate refuses reaches the maximum all the same", {
     list(y ~ me(zo, s) + gp(x)),
     list(y ~ mo(o) + gp(x)),
     # a field in a parameter of a nonlinear body: 100.4 nats short on 0.79.1
-    # (dev/fitedge-findings.md, item 1)
     list(bf(y ~ a + b * z, a ~ gp(x), b ~ 1, nl = TRUE))
   )
   for (sp in specs) {
@@ -250,7 +248,7 @@ test_that("the working response takes each family's edge", {
   expect_null(frmtmb:::gp_start_working(f))
 })
 
-test_that("fresh curves reach the maximum, on a bound and on the review's worst", {
+test_that("fresh curves reach the maximum, on a bound and on the worst row", {
   # the best 3 cells overall share a basin: 14 of 192 short, 13 of them silent,
   # worst 40.5 at sigma 0.14 against 0.0011
   fns <- list(
@@ -271,7 +269,7 @@ test_that("fresh curves reach the maximum, on a bound and on the review's worst"
     gaps <- c(gaps, as.numeric(logLik(fit)) + gs_max(y, x, fit))
   }
   expect_lte(mean(gaps < -1e-3), 1 / 16)
-  # the review's worst row by name
+  # the worst row by name
   set.seed(55011 + 150L)
   x <- sort(round(stats::runif(150L, 0, 10), 4))
   y <- fns$sq(x) + 1e-3 * stats::rnorm(150L)
@@ -557,7 +555,7 @@ test_that("retaping a fit outside any scope keeps the tape's settings", {
 
 test_that("the outer Hessian of an exact gp() reads the marginal's gradient", {
   # each gradient of the z tape is an inner solve over a dense Hessian: 11.3 s
-  # of a 25 s fit at 500 positions (dev/fitedge-findings.md, item 3)
+  # of a 25 s fit at 500 positions
   hess <- function(fit) {
     g0 <- fit$obj$gr
     n_gr <- 0L
@@ -610,8 +608,8 @@ test_that("the outer Hessian of an exact gp() reads the marginal's gradient", {
   expect_gt(hess(f1)$n, 0L)
 })
 
-# rows of the body sweeps: dev/fitedge-gpbody-sweep.R (`fe`) and
-# dev/review-fitedge-designs.R (`rv`), same seeds and draws
+# rows of the two body sweeps (`fe` and `rv`),
+# same seeds and draws
 gs_fe_row <- function(seed, n, curve, body) {
   set.seed(18000 + 100 * seed + n + match(curve, c("sin", "wig", "exp")))
   x <- sort(stats::runif(n, 0, 10))
@@ -656,7 +654,6 @@ gs_ll_off <- function(...) {
 test_that("a field in a body never ends below the start it replaced", {
   # Gamma(log) `a + b * z` read 3.30 nats below 0.79.1 with the body start
   # alone; the scan's start now descends too and the better fit is kept
-  # (dev/reviews/2026-11-06-fitedge.md, B1)
   dK <- gs_rv_row("K", 1L, 60L, 3L)
   fK <- bf(y ~ a + b * z, a ~ gp(x), b ~ 1, nl = TRUE)
   l0 <- gs_ll_off(fK, data = dK, family = Gamma(link = "log"))
@@ -677,7 +674,6 @@ test_that("the body start reads every coefficient, in one step", {
   # from y alone, `a + b * z` stopped 0.44 nats below `y ~ z + gp(x)`, which
   # is the same model, and `exp(a) + b * z` 17 nats below the best of 12
   # starts; a second step left `a * exp(b * z)` 44 nats below it
-  # (dev/fitedge-findings.md, item 1 and fix round)
   dA <- gs_fe_row(2L, 60L, "sin", "A")
   lin <- gs_ll(y ~ z + gp(x), data = dA)
   body <- gs_ll(bf(y ~ a + b * z, a ~ gp(x), b ~ 1, nl = TRUE), data = dA)
@@ -708,7 +704,7 @@ test_that("a multiplicative body is linearized again at the fit's optimum", {
   skip_on_cran()
   # at the template's zeros `a * exp(b * z)` scales a's field by 1, and
   # `b ~ gp(x)` by 0: on 0.81.0 these read 36.50 and 5.24 nats below one
-  # theta start, conv 0 and no warning (dev/gpstop-findings.md, item 1)
+  # theta start, conv 0 and no warning
   dE <- gs_rv_row("E", 2L, 120L, 2L)
   fE <- bf(y ~ a * exp(b * z), a ~ gp(x), b ~ 1, nl = TRUE)
   ref <- gs_ll(fE, data = dE, start = list(theta = c(log(1.5), log(0.3))))
@@ -719,7 +715,7 @@ test_that("a multiplicative body is linearized again at the fit's optimum", {
   expect_gt(gs_ll(fL, data = dL), ref - 1e-5 * abs(ref))
 })
 
-# rows of the review's sweep (dev/reviews/gpstop-review-sweep2.R): a
+# rows of a sweep: a
 # logistic body with the field in its asymptote
 gs_logis_row <- function(fam, n, seed) {
   set.seed(81100 + 1000 * match(fam, c("gaussian", "poisson", "bernoulli",
@@ -749,7 +745,7 @@ test_that("a second reading of the body keeps only a regular maximum", {
   # the descent from it rose to a student() spike (code 1, gradient 1.2e13,
   # inner eigenvalue 1.97e-7) and to a bernoulli field of length scale
   # e^-323 at code 0 with no warning; importance sampling read both below
-  # 0.81.0's point (dev/reviews/2026-11-11-gpstop.md, MAJOR 1 and 2)
+  # 0.81.0's point
   fl <- bf(y ~ a / (1 + exp(-b * z)), a ~ gp(x), b ~ 1, nl = TRUE)
   ok <- c("Optimizer did not report", "gradient", "Standard errors are not")
   for (fam in c("student", "bernoulli")) {
@@ -780,7 +776,7 @@ test_that("a white-noise field is refused at any length scale below the gaps", {
   # the bernoulli artifact polished from a length scale near the smallest
   # gap is a stationary point at code 0 with a healthy inner Hessian, at
   # 0.67 of the smallest gap, and at 52 times it beside one near tie; a
-  # rule on the smallest gap kept both (review, short check S1)
+  # rule on the smallest gap kept both
   fl <- bf(y ~ a / (1 + exp(-b * z)), a ~ gp(x), b ~ 1, nl = TRUE)
   ok <- c("Optimizer did not report", "gradient", "Standard errors are not")
   regular <- frmtmb:::gp_relin_regular
@@ -839,7 +835,6 @@ test_that("the body is linearized again only for its field, with no start", {
 test_that("a caller's start turns the body start off on every refit path", {
   # frm_allfit(), the autoscale pre-fit and refit(newresp =) forwarded a
   # caller's `start` with the body start still on
-  # (dev/reviews/2026-11-06-fitedge.md, short check, m1)
   dF <- gs_rv_row("F", 1L, 60L, 2L)
   fF <- bf(y ~ a / (1 + exp(-b * (z - c))), a ~ gp(x), b ~ 1, c ~ 1,
            nl = TRUE)

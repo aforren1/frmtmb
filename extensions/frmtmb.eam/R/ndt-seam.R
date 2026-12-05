@@ -7,7 +7,7 @@
 # because the density is zero at and below `ndt` and a fit walks over
 # that edge unless the constraint is structural. frmtmb.learn's
 # `rlddm()` wrote its own scaled logit for exactly that reason and,
-# writing its own, inherited the defect item 1.0a removed here: one
+# writing its own, inherited the defect removed here: one
 # bound taken over the WHOLE data set, so a subject whose true
 # non-decision time is above the global fastest response cannot be
 # expressed at all.
@@ -68,7 +68,7 @@
 #' between-subject spread of 26 ms on a mean of 250 ms, 20 of the 30
 #' subjects have a true non-decision time above the GLOBAL minimum while
 #' none is above its own, so a single bound runs the fit to the wall.
-#' [wiener()] and `dev/ndt-findings.md` carry the measurements.
+#' [wiener()] carries the measurements.
 #'
 #' @param y The response, a numeric vector of times.
 #' @param aterms The addition-term values for this response, as a

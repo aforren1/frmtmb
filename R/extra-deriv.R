@@ -5,8 +5,7 @@
 # step (1e-4 of the range at order 2) that left the second derivative's
 # extra variance at the size of its own rounding, a standard error of 0
 # past an exact gp()'s data and up to 1.5 at an unseen level of a term
-# linear in the variable, whose true value is 0
-# (dev/reviews/2026-10-05-gpby.md, B1).
+# linear in the variable, whose true value is 0.
 
 #' The covariance of a curve's derivative that is not coefficient
 #' uncertainty

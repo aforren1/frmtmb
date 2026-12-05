@@ -4,7 +4,7 @@
 # Stan program's log density at a point. That says nothing about what
 # the two packages RETURN from fitted(), frm_linpred(), ranef() and the
 # rest, and nothing in the repository compared those against brms until
-# this file. See dev/brms-methods-tests.md.
+# this file.
 #
 # The mechanism is a brms fit whose draws ARE frmtmb's estimates, so
 # that every brms method is evaluated at exactly the parameter vector
@@ -23,8 +23,8 @@
 # The mechanism
 # ---------------------------------------------------------------------
 
-# Route (b) of two. See dev/brms-methods-tests.md for the measurement
-# that chose it over route (a), brm(algorithm = "fixed_param"): route
+# Route (b) of two. A measurement chose it over route (a),
+# brm(algorithm = "fixed_param"): route
 # (a) compiles through brms's own machinery, which cannot see the
 # tier's content-addressed cache, so it pays a fresh compile for a
 # program the cache already holds.
@@ -118,8 +118,8 @@ brms_fixed_cached <- function(bform, family, data, fit, ...) {
 #
 # The data and the seeds are the tier's, deliberately: the same numbers
 # under both tiers mean a divergence found here can be replayed there
-# and the other way round. Row 3 is absent because a sibling lane is
-# changing frmtmb's monotonic semantics this round.
+# and the other way round. Row 3 is absent because frmtmb's monotonic
+# semantics were changing when this tier was written.
 
 # The shared data builders, so that four ordinal rows and three
 # gaussian rows do not each repeat a seed.
@@ -429,8 +429,8 @@ brms_fixed_cached_n <- function(shape, ndraws) {
 # frmtmb.sample's draws_row_loglik(), and core exports only the pieces
 # it is built from. This composes them the same way, so the comparison
 # against brms::log_lik() is available without adding an accessor under
-# R/, which sibling lanes own this round. Recorded as a missing
-# accessor in dev/brms-methods-tests.md.
+# R/. Recorded as a missing
+# accessor.
 frm_row_loglik <- function(fit, resp = NULL) {
   frame <- fit$frame
   rspecs <- fit$spec$responses
@@ -536,7 +536,7 @@ brms_dpar_is_scalar <- function(shape, dpar) {
 # covering what it was built for.
 #
 # So the lists are DERIVED from one table, every row names the finding
-# in dev/brms-methods-tests.md that put it there and that finding's
+# that put it there and that finding's
 # class, and every row whose class is "D" carries a live-defect probe.
 # The guard block in test-brms-methods.R runs those probes and fails the
 # moment one starts agreeing, naming the list to edit.
@@ -552,7 +552,7 @@ brms_exclusions <- function() {
   rows <- rbind(
     # conditional_effects, one-way panels
     c("brms_ce_shapes", "r5", "18", "P"),
-    # r12e is finding 13's tail, not finding 6b's: a cs() term stores
+    # r12e: a cs() term stores
     # its evaluated column and a label ("csz"), not the variable, so
     # conditional_effects() cannot enumerate a cs() predictor and brms's
     # effect list carries a "z:cats__" panel frmtmb's does not.

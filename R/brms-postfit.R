@@ -297,7 +297,7 @@ logitnormal_sd <- function(p, q, lse, log = FALSE) {
   }
   # Gauss-Hermite converges slowly once the normal is wide against the
   # logistic's curvature: 100 nodes hold 4e-6 relative up to a logit SD
-  # of 4 and lose 0.6% at 10 (dev/surface-p1-gh.R), so a wider law is
+  # of 4 and lose 0.6% at 10, so a wider law is
   # integrated adaptively, row by row
   wide <- s > 4
   if (any(!wide)) {

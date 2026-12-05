@@ -33,7 +33,7 @@ test_that("the base-function test reads packages without loading them", {
   skip_if(!length(unl), "every package of the probe is loaded")
   expect_true(brf(fns[[unl[1]]]))
   # and finding it did not load that package either: reading the value
-  # would have (the review's m1, dev/ciharden-rev-lazyload.R)
+  # would have
   expect_false(isNamespaceLoaded(unl[1]))
   # and a name that is an object but not a function is not one
   expect_false(brf(".Machine"))
@@ -145,8 +145,7 @@ test_that("a refused row the pre-flight cannot match warns rather than
 # What decides whether a model uses a feature is WHERE a call sits in
 # the formula. One position is available without reading anything from
 # core, the addition-term slot, and these blocks pin what it settles and
-# what is left over. See dev/stanctl-findings.md for the seam that would
-# settle the rest.
+# what is left over; a seam in core would settle the rest.
 
 test_that("an addition term is decided by position, so the same call
            in a nonlinear body does not refuse", {
@@ -156,7 +155,7 @@ test_that("an addition term is decided by position, so the same call
   expect_error(pf(bf(y | se(v) ~ x), rows = rows), "se[(][)]")
   # the user's own helper of the same name in a nonlinear body. frmtmb
   # FITS this model, so refusing it would be a check firing on a
-  # correct model, which the lane rules rank below no check at all.
+  # correct model, which is worse than no check at all.
   expect_silent(pf(bf(y ~ a * se(x), a ~ 1, nl = TRUE), rows = rows))
   # position, not the name, is doing the work: neither a uniqueness nor
   # a base R test would separate these two, and `trunc()` is an aterm
@@ -375,7 +374,7 @@ test_that("the pre-flight leaves the conditional rows conditional", {
 })
 
 test_that("the eam and latent rows stay conditional", {
-  # This is the plan's second check for item 1.2, and it needs the
+  # This is the second check of the conditional rows, and it needs the
   # packages that OWN those features: wiener is frmtmb.eam's and hmm
   # and lca are frmtmb.latent's, and the suite runs one file per
   # process with neither attached. Written as a `next` over names the

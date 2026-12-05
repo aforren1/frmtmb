@@ -4,7 +4,7 @@
 # disc * (thres_k - mu) for cumulative and sratio and disc * (mu -
 # thres_k) for cratio and acat, with dimnames list(draw numbers, NULL,
 # threshold numbers), NA past the thresholds of a thres(gr = ) level
-# that has fewer (dev/fixes-thres-brms.R, at frmtmb's estimates). Up to
+# that has fewer (at frmtmb's estimates). Up to
 # frmtmb.sample 0.15.0 the argument was refused. Each draw is checked
 # against brms's own R-side densities at identity link, evaluated at
 # that draw's stored brms-named columns.

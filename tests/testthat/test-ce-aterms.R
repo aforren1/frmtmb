@@ -5,8 +5,8 @@
 # se(s) is mean(s), and trunc(lb = min(y) - 1) is mean(y) - 1, the
 # expression on a grid whose y is mean(y). Up to 0.67.0 frmtmb refused
 # each of these by name (ce_aterms()). brms 2.23.0 at frmtmb's
-# estimates holds the same values and computes the same truncated mean
-# (dev/fixes-ce-brms.R, dev/fixes-log/ce-brms-fix.txt); the block at
+# estimates holds the same values and computes the same truncated mean;
+# the block at
 # the end of this file reruns that comparison.
 
 cea_data <- local({

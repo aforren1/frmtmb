@@ -34,7 +34,7 @@
 # Before that seam existed frmtmb.spline drew the band from `A V A'` and
 # divided by a standard error that carried the residual, which made a
 # band over an exact `gp()` past the observed positions at least 17
-# percent too narrow (dev/diffcurve-findings.md).
+# percent too narrow.
 #
 # A DIFFERENCE CURVE is the same object twice, read in ONE call on the
 # stacked grid `rbind(newdata, contrast)`: the off-diagonal block of
@@ -271,7 +271,7 @@ curve_lost_rows <- function(lb) {
 #' standard error of exactly 0 wherever `q` came out below `-e`, while
 #' core reported `sqrt(e)` on the same row: the check then read a
 #' relative disagreement of exactly 1 and refused, which is what the
-#' Ubuntu run of 0.68.0 showed (dev/cifix-findings.md). Rows in `lost`
+#' Ubuntu run of 0.68.0 showed. Rows in `lost`
 #' are NaN and rows in `na` NA, as core reports them.
 #'
 #' @noRd
@@ -439,8 +439,7 @@ curve_parts <- function(fit, newdata, dpar, resp, re_formula,
   # A row the two grids share exactly is evaluated once and read twice,
   # so its difference is exactly zero in the estimate, the design and
   # the extra covariance. Evaluated twice it is zero only where the BLAS
-  # rounds a row the same wherever it sits, which OpenBLAS does not
-  # (dev/cifix-findings.md).
+  # rounds a row the same wherever it sits, which OpenBLAS does not.
   key <- curve_row_key(stk)
   uq <- which(!duplicated(key))
   ix <- match(key, key[uq])

@@ -3,7 +3,7 @@
 # `$` on a list partial-matches, so a `$` read of an absent slot on a
 # container whose slot names collide returns a neighbor rather than
 # NULL. frmtmb owns the rule, the container list and the scanner; see
-# `frmtmb::frm_hazard_reads()` and dev/bracket-sweep.md.
+# `frmtmb::frm_hazard_reads()`.
 #
 # This file is deliberately short and carries no list of its own. It is
 # here because the guard used to run only in frmtmb's suite, and

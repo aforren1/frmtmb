@@ -262,7 +262,7 @@ test_that("a random effect on every dpar keeps the variance component alive", {
   expect_lt(collapsed, R / 2)
 })
 
-## Item 2.6's design, small enough for the ordinary suite: one
+## The within-condition design, small enough for the ordinary suite: one
 ## subject-by-condition cell per (id, cond) with `n_rep` replicate rows
 ## drawn from the same spectral matrix, no frequency axis, and only the
 ## coherence carrying structure.
@@ -317,7 +317,7 @@ cp_width <- function(rhs, d) {
 }
 
 test_that("a within-condition contrast needs the within-subject term", {
-  # Item 2.6 of dev/extension-gaps-plan.md. `cond` varies INSIDE a
+  # `cond` varies INSIDE a
   # subject, so `(1 | id)` shifts both of that subject's conditions
   # together and cancels out of the contrast: `(1 | id:cond)` is the
   # term that carries the contrast's between-subject spread. Drop it
@@ -325,7 +325,7 @@ test_that("a within-condition contrast needs the within-subject term", {
   # is the failure one fit cannot see.
   #
   # At the realistic design, 40 subjects x 2 conditions x 60
-  # frequencies, dev/coh-findings.md measures the interval of
+  # frequencies, a replicate study measured the interval of
   # `cond + s(freq, by = cond) + (1 | id)` at 0.37 times the correct
   # model's over 148 replicates, covering a truth of 0.5 on 78 of them
   # against the correct model's 141.
@@ -338,21 +338,20 @@ test_that("a within-condition contrast needs the within-subject term", {
   # The statistic is PAIRED, seed by seed, and that is not a
   # refinement. The unpaired version, the mean treatment ratio against
   # the largest null ratio, PASSED on data whose truth had no
-  # subject-by-condition effect at all, 1.0889 against 1.0772
-  # (dev/coh-absent.R): two blocks of four from one distribution land
+  # subject-by-condition effect at all, 1.0889 against 1.0772:
+  # two blocks of four from one distribution land
   # either way often enough. Paired at one seed the two arms differ
   # only by the scaling of the deviations, so with the effect absent
   # they are the SAME data and the quotient is exactly 1, which fails
   # this assertion rather than flipping a coin. Over 40 seeds of this
-  # generator the quotient runs 1.422 to 2.596 with a median of 1.893
-  # (dev/coh-paired.R).
+  # generator the quotient runs 1.422 to 2.596 with a median of 1.893.
   #
   # How often it would fire on correct data, observation first: 0 of
   # those 40 fired, which bounds the rate below 0.072 a seed and below
   # 0.26 for the minimum of four, at 95 percent confidence and assuming
   # no shape. A lognormal fit to the same 40 reads far rarer, about 1
   # in 2,200, and a normal fit to them reads 1 in 90, so treat the
-  # small number as the fit's and not the run's (dev/coh-falsealarm2.R).
+  # small number as the fit's and not the run's.
   #
   # Where it stops discriminating, so that a failure there is read as
   # the limit it is rather than as a defect: with the effect PRESENT
@@ -384,8 +383,8 @@ test_that("a within-condition contrast needs the within-subject term", {
   null <- ratio(0, seeds)
   expect_gt(min(treat / null), 1)
   # A sign check, and only that: adding the term must never NARROW the
-  # interval. It does not discriminate, and dev/coh-absent.R shows it
-  # passing with the effect absent, so it is here for the direction and
+  # interval. It does not discriminate: it passes with the effect
+  # absent, so it is here for the direction and
   # the line above is the one that carries the claim.
   expect_gt(min(treat), 1)
 })

@@ -60,7 +60,7 @@ par_est_se <- function(fit, vcov = NULL) {
 #' of the whitened coordinates in it. On a degree-5 raw polynomial with
 #' `(1 + x1 | g)` whose correlation ran to its boundary, summary() gave
 #' x1 a standard error of 0.029 and a z value of 4752, where vcov() and
-#' GLS at the estimates give 372 (dev/cumse-corfixed.R). `se` is
+#' GLS at the estimates give 372. `se` is
 #' returned unchanged elsewhere.
 #'
 #' @noRd
@@ -724,7 +724,7 @@ summary_random_list <- function(object, prob) {
   bks <- object$frame[["re_blocks"]]
   # brms gives NULL, not an empty list, when there is nothing here; a
   # ported script writes `if (is.null(s$random))` and `list()` is not
-  # NULL (measured, dev/shapes-rev-brmsref.rds)
+  # NULL
   if (!length(bks)) return(NULL)
   tr <- tryCatch(suppressWarnings(varcorr_trans_rows(object)),
                  error = keep_missing(NULL))
@@ -773,11 +773,11 @@ summary_random_list <- function(object, prob) {
 #' attribute names it. The fit's chart folds there (`w_j = u_j^2` at
 #' `u_j = 0`), so the delta method gives exactly 0 and printed the
 #' interval `[0, 0]`, where brms reports a posterior interval such as
-#' (0.01, 0.81) (the review's re-check, n1). A weight within
+#' (0.01, 0.81). A weight within
 #' `mo_face_tol` of 1 is treated the same way: the simplex is then at a
 #' vertex, the weight is 1 minus weights at 0, and its delta-method
 #' error is as degenerate (about 2e-4 and an interval of about `[1, 1]`
-#' on the review's `ls ~ mo(income) * age`, final check c1).
+#' on `ls ~ mo(income) * age`).
 #'
 #' @noRd
 summary_mo_frame <- function(object, prob, terms = mo_frame_terms(object)) {
@@ -889,8 +889,8 @@ summary_gp_frame <- function(object, prob) {
 
 #' The empty version of a brms summary block: brms gives a frame with
 #' its own columns and no rows, not NULL, when a model has no
-#' `spec_pars` or no `cor_pars` (measured, `dev/shapes-rev-brmsref.rds`
-#' shows `$cor_pars` as a 0-row frame on a plain gaussian fit). A
+#' `spec_pars` or no `cor_pars` (measured: `$cor_pars` is a 0-row frame
+#' on a plain gaussian fit). A
 #' ported script reads `nrow()` on it.
 #'
 #' @noRd
@@ -1683,7 +1683,7 @@ vcov.frmtmb_fit <- function(object, correlation = FALSE, pars = NULL, ...,
 #' The covariance of EVERY estimated coefficient, under the internal
 #' names of `estimated_coef_names()`.
 #'
-#' This is what `vcov()` returned before item 2.6f moved it to brms's
+#' This is what `vcov()` returned before 0.61.0 moved it to brms's
 #' population-level block. It stayed, because the interop seams need a
 #' covariance that lines up with `get_coef()` and
 #' `insight::get_parameters()`, both of which report every estimated
@@ -2751,8 +2751,8 @@ re_joint_rowvar <- function(jc, G) {
 #'
 #' The dense joint covariance costs `8 P^2` bytes for `P` joint
 #' parameters, and a group of 10000 levels made ranef() take 1.7 GB and
-#' coef() 2.4 GB where the modes alone took 0.2 GB (review of lane
-#' parity3, R1). So a fit whose covariance is the plain inverse of its
+#' coef() 2.4 GB where the modes alone took 0.2 GB.
+#' So a fit whose covariance is the plain inverse of its
 #' joint precision `Q` reads `Q` itself (route "sparse",
 #' re_sparse_rowvar()): the variance of a mode is sdreport()'s
 #' `diag.cov.random`, and its covariance with a population-level
@@ -2764,8 +2764,8 @@ re_joint_rowvar <- function(jc, G) {
 #' (`cov_fixed_root`), and one on a whitened design (`beta_whiten`,
 #' `joint_root`). On the last, solving the natural `Q` lost digits with
 #' no warning: coef()'s Est.Error was 1.2e-4 off the factor's on a
-#' degree-9 raw polynomial under REML (short check of lane parity3,
-#' S1). get_joint_cov() holds a latent residual's covariance, and a
+#' degree-9 raw polynomial under REML.
+#' get_joint_cov() holds a latent residual's covariance, and a
 #' whitened design's above joint_root_limit(), sparse; any other is
 #' dense, up to re_dense_max() parameters. A `Q` that does not factor
 #' goes to route "jc" too. Route "nob" is an objective with no random
@@ -2793,8 +2793,7 @@ re_cov_ctx <- function(object) {
   # a centered fit's outer factor (prefit_cov()) and dense joint factor
   # are the centered covariance's, not a repair, and its exact joint is
   # K Qc^-1 K': read through route "sparse", 0.00 s against 32.6 s for
-  # the dense route at 3000 groups, equal to 1.8e-9 (release review of
-  # 0.85.0, F1)
+  # the dense route at 3000 groups, equal to 1.8e-9
   centered <- re_centered_exact(object, sdr)
   # the same test get_joint_cov() repairs by, plus a whitened design,
   # whose covariance the factor carries
@@ -2806,7 +2805,7 @@ re_cov_ctx <- function(object) {
     # a centered fit's route reads Qc, not the mapped Q, so the check
     # joint_precision() makes of a reader that inverts the mapped Q
     # (joint_reader_check(), a dense inverse: 31.6 of 35.7 s of ranef()
-    # at 3000 groups, dev/rel085-ranef-prof.R) is not this reader's; the
+    # at 3000 groups) is not this reader's; the
     # lost centering was said above (joint_lossy_warn())
     Q <- if (centered) sdr$jointPrecision else {
       tryCatch(joint_precision(object), error = keep_missing(NULL))
@@ -2824,7 +2823,7 @@ re_cov_ctx <- function(object) {
     K <- if (centered) cen[["K"]]
     # CHOLMOD warns before it fails on a Q that is not positive definite;
     # such a fit falls to route "jc" below, and the warning is not the
-    # user's (release review of 0.86.0, L4)
+    # user's
     L <- tryCatch(if (is.null(K)) {
       Matrix::Cholesky(Q, LDL = FALSE)
     } else {
@@ -2844,7 +2843,7 @@ re_cov_ctx <- function(object) {
   # a whitened design with nothing repaired: get_joint_cov() would form
   # V = root root' (joint_cov_whole()), and this route reads only the
   # factor. Formed and dropped on every call, it took 7.9 of 22 s of
-  # coef() at 3990 levels (second short check of lane parity3, T1)
+  # coef() at 3990 levels
   root <- sdr$joint_root
   if (!held && !is.null(root) && !length(attr(root, "rows")) &&
         !length(sdr$se_lost) && is.null(sdr$cov_fixed_root) &&
@@ -2887,8 +2886,8 @@ re_cov_ctx <- function(object) {
 #' The route needs `K` in the dimensions of the joint precision and a
 #' `Qc` that factors. Without either it would factor the mapped `Q` in
 #' the user's coordinates with no reader check, or fall to route "jc",
-#' while joint_lossy_warn() said ranef() kept its digits (short checks of
-#' the 0.85.0 release, L3 and N1). So both are part of the answer, and
+#' while joint_lossy_warn() said ranef() kept its digits.
+#' So both are part of the answer, and
 #' such a fit takes the routes of a fit that is not centered. Before, a
 #' missing `K` was not seen at all: `cen$K` matched `cen$Ki` partly, and
 #' the route solved with `Ki`.

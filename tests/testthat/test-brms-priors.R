@@ -18,7 +18,7 @@
 #      vanishes names the density frmtmb actually maximized, and that
 #      is the answer this file exists to pin.
 #
-# What it now pins, after the PRIORS lane (see dev/priors-findings.md):
+# What it now pins:
 #
 #   * a brms get_prior() table applies what its rows SAY. Rows used to
 #     be dropped by the `source` column, which cost a user their own
@@ -255,7 +255,7 @@ test_that("both routes are one code path, class by class", {
     same_density(brms::bf(o ~ x), brms::cumulative(), dd,
                  bf(o ~ x) + cumulative()))
 
-  # the classes the table in dev/priors-findings.md lists as translated
+  # the classes the priors findings list as translated
   # are the ones that were actually exercised above, named rather than
   # counted so that a shape which stops covering one fails here
   expect_setequal(unique(seen),

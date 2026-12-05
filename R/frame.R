@@ -36,8 +36,7 @@
 #' and `ar1(...) + diag(...)` on one factor and coefficient are refused.
 #' brms has no verdict on them, and on the base commit they were not
 #' identified at 150 groups either, apart from the known-matrix design
-#' brms's own rule already covers (dev/reviews/20260916-priorform.md,
-#' F3).
+#' brms's own rule already covers.
 #'
 #' @noRd
 refuse_duplicated_re <- function(cps) {
@@ -293,7 +292,7 @@ mo_interaction_order <- function(mult) {
 #' brms 2.23.0 itself is wrong here (brms#1828, acknowledged): its Stan
 #' code multiplies EVERY column by the first covariate `Csp_1`, and with
 #' a factor of three or more levels it stops on "replacement has 2 rows,
-#' data has 3" (dev/moparity-brms-code.R). This is the model brms
+#' data has 3". This is the model brms
 #' 2.22.0 fits and the one its Stan data describe.
 #'
 #' Returns one element per entry: `labels`, `mult` (the column values,
@@ -343,7 +342,7 @@ mo_sp_design <- function(ents, mf, env) {
     # model.matrix() names a column's factors in the order the formula
     # first reads its variables, which is how brms's names arise: the
     # special terms alone, in terms() order, so `z * mo(x)` is mox:z and
-    # `z + mo(x):z` is z:mox (dev/moparity-brms-names.R)
+    # `z + mo(x):z` is z:mox
     labs <- vapply(raw, function(cn) {
       pieces <- strsplit(cn, ":", fixed = TRUE)[[1L]]
       pieces[pieces == dum[i]] <- mo_nm[i]
@@ -443,7 +442,7 @@ mo_re_index <- function(lp, name) {
 #' coefficient as a deviation of that column's `bsp` on that column's
 #' simplex (`mo_re_index()`). A `(mo(x) | g)` with no population-level
 #' `mo(x)` is refused: brms 2.23.0 writes Stan code that reads no
-#' simplex and drops the term without a word (dev/moparity-brms-code.R).
+#' simplex and drops the term without a word.
 #'
 #' @noRd
 mo_re_link <- function(lp, components, re_blocks, comp_block, comp_offset) {
@@ -613,8 +612,8 @@ extract_y <- function(resp, mf) {
     if (!is.null(lv)) y <- as.numeric(factor(y, levels = lv))
   } else if (is.factor(y) && identical(resp$family[["type"]], "ordinal")) {
     # An unordered factor's level order is alphabetical unless someone
-    # set it, and that order IS the model here. brms 2.23.0 refuses it
-    # (dev/famlink-brms-behavior-log.txt); this used to warn and fit.
+    # set it, and that order IS the model here. brms 2.23.0 refuses it;
+    # this used to warn and fit.
     code0 <- ord_code0(resp$family)
     if (!is.ordered(y)) {
       frm_stop("Family '", resp$family[["family"]], "' requires either ",
@@ -634,8 +633,8 @@ extract_y <- function(resp, mf) {
     y <- as.numeric(y) - 1 + code0
   } else if (is.character(y) &&
                identical(resp$family[["type"]], "ordinal")) {
-    # brms 2.23.0 refuses text, digits too, with this sentence
-    # (dev/refits-brms.R). Labels have no category order, and the
+    # brms 2.23.0 refuses text, digits too, with this sentence.
+    # Labels have no category order, and the
     # coercion below turned them into NA, which stopped later in an
     # anonymous internal error
     code0 <- ord_code0(resp$family)
@@ -784,7 +783,7 @@ check_trials_given <- function(resp, av) {
 #'
 #' brms MESSAGES this, with this sentence, for a binomial-type family
 #' whose trials are all one and for an ordinal or categorical response
-#' with two categories (dev/famlink-brms-behavior-log.txt). It is a
+#' with two categories. It is a
 #' message and not a warning because the model is still correct; it is
 #' only doing more work than it has to, and on an ordinal family it
 #' estimates one threshold where bernoulli estimates an intercept.
@@ -851,7 +850,7 @@ patch_predvars <- function(tt, map) {
 #' treatment-contrast dummies with one coefficient per dummy per
 #' threshold: `cs(fc)` is the pair `fcb`, `fcc`, `cs(fch)` on a
 #' character column is `fchb`, `fchc`, and a factor with numeric-looking
-#' levels is `fnum2`, `fnum3` (`dev/csfactor-log/brms.txt`). frmtmb
+#' levels is `fnum2`, `fnum3`. frmtmb
 #' called `as.numeric()` on the value instead, so a factor model was
 #' fitted on the INTEGER CODES and a character column died in the
 #' optimizer.
@@ -930,8 +929,8 @@ cs_alias_phrase <- function(alias, cap = 6L) {
 #' Advising "write `x + cs(x)` as `cs(x)`" on `poly(x, 2) + cs(x)` sends
 #' the reader to delete a term that is not there and loses the quadratic;
 #' the edit that works is `I(x^2) + cs(x)`, which reaches the identical
-#' maximum with one parameter fewer (-317.979080807 either way,
-#' `dev/csfactor-rev-log/rev-poly.log`). A SMOOTH has no such spelling,
+#' maximum with one parameter fewer (-317.979080807 either way).
+#' A SMOOTH has no such spelling,
 #' because it is the smooth's own unpenalized linear column
 #' (`s(x).fx1`) that is aliased, so there one of the two terms has to go.
 #' Each worked example stays in ITS OWN branch: the polynomial rewrite
@@ -992,10 +991,10 @@ mo_indicator_basis <- function(mi) {
 #' nothing: in `y ~ x + cs(x)` the substitution `b -> b + t`,
 #' `bcs[k] -> bcs[k] - t` leaves every row's density unchanged, and the
 #' same holds for a factor written on both sides. brms 2.23.0 builds
-#' both blocks and samples the ridge (`dev/csfactor-log/brms.txt`, cases
-#' B1 and B2); frmtmb refuses, because maximum likelihood has no prior
+#' both blocks and samples the ridge;
+#' frmtmb refuses, because maximum likelihood has no prior
 #' to hold the ridge and what it reported was an estimate with a
-#' standard error of 2.7e5 (`dev/csfactor-log/before.txt`).
+#' standard error of 2.7e5.
 #'
 #' The test is on RANKS, not column counts, because the stored `X`
 #' carries zero placeholder columns for `mo()`, `mi()` and `me()` terms
@@ -1008,8 +1007,7 @@ mo_indicator_basis <- function(mi) {
 #' The rank is `qr()`'s, at its default `tol = 1e-7` on columns scaled to
 #' unit norm, so the boundary is a condition number near 1e7: measured, a
 #' `cs()` column correlated with a population-level one at `eps = 1e-6`
-#' (condition number 2.2e6) fits and `eps = 1e-7` (2.3e7) is refused
-#' (`dev/csfactor-rev-log/rev-rank-lane.log`).
+#' (condition number 2.2e6) fits and `eps = 1e-7` (2.3e7) is refused.
 #'
 #' @noRd
 check_cs_identified <- function(X, cs_info, lp_key, mo_info = list()) {
@@ -1067,13 +1065,13 @@ check_cs_identified <- function(X, cs_info, lp_key, mo_info = list()) {
   # simplex escapes: shifting the mo() coefficient is absorbed exactly.
   # Measured on `yo ~ mo(m) + cs(m)`, m an ordered factor with 4 levels:
   # 3 extra parameters bought 6.4e-09 of log likelihood and every one of
-  # 9 standard errors came back NaN (dev/csfactor-rev-log/rev-gap-lane.log,
-  # seed 1907). The second condition keeps the refusal ABOUT cs(): a mo()
+  # 9 standard errors came back NaN.
+  # The second condition keeps the refusal ABOUT cs(): a mo()
   # term that the population-level design alone already absorbs is a
   # different and PRE-EXISTING problem, which nothing reports today -
   # `yo ~ mo(m) + m` fits with a negative covariance eigenvalue (-6441)
   # and 6 of 6 non-finite standard errors, in silence. Filed in
-  # dev/test-backlog.md; refusing it here would be a change about mo()
+  # the backlog; refusing it here would be a change about mo()
   # rather than about cs().
   bz <- rnk(cbind(M, Z))
   for (mi in mo_info) {
@@ -1156,7 +1154,7 @@ sparse_maybe_deficient <- function(X) {
 #' identified one, and fitted `y ~ 1` with a message: on 72 of 80 data
 #' sets at offsets of 1e7 and 1e8 (poisson, bernoulli, gaussian and
 #' Gamma, with and without `(1 | g)`), 0.43 to 50 log-likelihood units
-#' below the model asked for (dev/bigx-findings.md). brms drops no
+#' below the model asked for. brms drops no
 #' column. An exact alias leaves rounding, near 1e-16 of the norm, and
 #' is dropped at either tolerance.
 #'
@@ -1172,7 +1170,7 @@ design_alias_tol <- 1e-11
 #' the scaled one found 5 (condition numbers 3e14 to 3.5e16), so the
 #' frame kept a column that design_whitener() then refused, no basis
 #' engaged, and every standard error but one was NaN on 12 of 12 fits of
-#' degree 5 to 8 (dev/reviews/2026-11-06-bigx.md, major 2). Scaling
+#' degree 5 to 8. Scaling
 #' changes nothing for an exact alias, and keeps `x + 1e8` with sd 1,
 #' whose scaled column leaves 1e-8 of its norm.
 #'
@@ -1193,7 +1191,7 @@ design_rank_qr <- function(X) {
 #' kept designs with condition numbers of 4.7e13 to 2.8e16 and stopped at
 #' "false convergence (8)" with every standard error NaN; the designs
 #' kept at 4.6e8 to 3.7e11 reached glm()'s maximum on the same columns
-#' to 1.6e-5 with finite standard errors (dev/bigx-poltol.R). A shifted
+#' to 1.6e-5 with finite standard errors. A shifted
 #' column `x + m` with sd 1 has a condition number near 2 m, and fitted
 #' the centered model at 1e8 and 1e9 (the same script). At 1e10, eps
 #' times the bound is 2e-6, and the bound leaves a factor of 10 to
@@ -1220,8 +1218,7 @@ design_center <- function(X) {
     # no intercept column, but columns that span the constant (`0 + f`):
     # a multiple of the constant taken from a column outside that span
     # leaves the column space as it was, and a column far from zero is as
-    # collinear with the constant there as beside an intercept (release
-    # review of 0.80.0, item 2)
+    # collinear with the constant there as beside an intercept
     one <- rep(1, nrow(X))
     q <- qr(X, tol = design_alias_tol)
     if (!(sqrt(sum(qr.resid(q, one)^2)) <= 1e-8 * sqrt(nrow(X)))) return(X)
@@ -1257,8 +1254,8 @@ design_center <- function(X) {
 #' and `I(w1^2)` of `y ~ w1 + I(w1^2)` at an offset of 1e6 (and at 1e5
 #' under the first spelling of the bound), 32 to 47 log-likelihood units
 #' below the model asked for, with a message that called the design rank
-#' deficient where the data identify both columns (review of lane bigx,
-#' short checks). A raw polynomial on [1000, 1010] is ill-conditioned
+#' deficient where the data identify both columns.
+#' A raw polynomial on [1000, 1010] is ill-conditioned
 #' centered too, and is still capped.
 #'
 #' @noRd
@@ -1513,7 +1510,7 @@ re_term_contrasts <- function(lhs, data, env) {
   # each variable as the frame holds it, else evaluated on the frame:
   # `data` can be a model frame that holds `factor(cyl)` and no `cyl`,
   # where model.frame() of the left side failed and the term kept no
-  # contrasts (dev/reviews/2026-11-13-silent2.md, F1)
+  # contrasts
   cols <- list()
   for (v in as.list(attr(tt, "variables"))[-1L]) {
     nm <- deparse1(v)
@@ -1801,8 +1798,8 @@ gr_cov_check_within <- function(re, cnms, split = FALSE) {
 
 #' One component per column of an uncorrelated term over a known matrix,
 #' `(0 + f || gr(g, cov = A))`: brms 2.23.0 fits each column with its own
-#' sd over the matrix, `r_1_k = sd_1[k] * (Lcov_1 * z_1[k])`
-#' (`dev/refits-brms.R`), which is a one-column known-covariance block
+#' sd over the matrix, `r_1_k = sd_1[k] * (Lcov_1 * z_1[k])`,
+#' which is a one-column known-covariance block
 #' per column, as lme4's `||` split writes a numeric column. Each keeps
 #' the term's bar, and `col_pick` says which column of the bar's design
 #' it is, for a prediction that builds the design again.
@@ -2110,7 +2107,7 @@ mi_retape <- function(fit) {
 #' takes a scale of 1 on an infinite range and a well-pinned value is far
 #' narrower than that. The tolerance is loose because the estimate behind it is
 #' conservative: at 0.1 the total matches a core and two tails at 1e-6 to 0.04 on
-#' eight shapes (`dev/refuse-f2-rule.R`), at about 100 sweeps per value, not 250.
+#' eight shapes, at about 100 sweeps per value, not 250.
 #'
 #' @noRd
 mi_laplace_row_errors <- function(fit, at) {
@@ -2143,7 +2140,7 @@ mi_laplace_row_errors <- function(fit, at) {
 #' The most read values `mi_laplace_note()` integrates per parameter: each is
 #' about 100 sweeps of the whole objective, so beyond this the rest are scaled
 #' from an even sample. With 10 rows the second stage is about 37 percent of a
-#' fit (dev/reviews/2026-11-02-refuse.md, RF1).
+#' fit.
 #'
 #' @noRd
 mi_laplace_max_rows <- 10L
@@ -2180,7 +2177,7 @@ mi_laplace_tk <- function(fit) {
 #' `NA`. There the value has two modes, which the gate's Hessians barely see: a
 #' move of y's parameters hardly moves a two-mode total, and the second stage
 #' alone misses a shift of 7.34 standard errors. It reads 0.97 to 1.00 on 36 fits
-#' near the end, 0 on 12 at mean 0 (dev/reviews/2026-11-02-refuse.md, RF2).
+#' near the end, 0 on 12 at mean 0.
 #'
 #' @noRd
 mi_laplace_window_share <- function(fit, r, rows) {
@@ -2299,8 +2296,8 @@ loglik_rows_key <- function(fit) {
     sel <- ro$sel
     # a factor, character or logical response by its labels, read off the
     # data: the frame holds its codes, and two factors of other outcomes
-    # whose codes agree (a..d against w..z) are other data (short check of
-    # the review, F2). A logical reads as "0"/"1", an integer's text.
+    # whose codes agree (a..d against w..z) are other data.
+    # A logical reads as "0"/"1", an integer's text.
     raw <- loglik_rows_raw(fit, r)
     out[[r]] <- if (!is.null(raw)) {
       raw <- raw[sel]
@@ -2513,7 +2510,7 @@ mi_laplace_note <- function(fit) {
 
 #' A move of 1 standard error changes the objective's slope by 1, so a total
 #' that moves by d predicts a shift of d standard errors: 75 of 76 shifts of 1
-#' or more, and 3 of 39 below 0.5 (dev/reviews/2026-11-02-refuse.md, RF1).
+#' or more, and 3 of 39 below 0.5.
 #'
 #' @noRd
 mi_laplace_limit <- 0.5
@@ -4073,7 +4070,7 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
         # a count out of n trials has nothing above n, so a row censored
         # right (or the bottom of an interval) at its trials is an event
         # of probability zero. brms 2.23.0 accepts it, its log density is
-        # -Inf, and no draw is made (dev/cdfs-fix2-brms-top.R); here it is
+        # -Inf, and no draw is made; here it is
         # refused by name instead of fitted at -Inf
         tr <- av[["trials"]]
         if (!is.null(av[["cens"]]) && !is.null(tr)) {
@@ -5211,7 +5208,7 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
       # brms enumerates mi() terms in terms() order too, so `mi(x) * z`
       # gives the main effect a column before its interaction and
       # `variables()` reads bsp_<resp>_mi<x> before bsp_<resp>_mi<x>:z,
-      # which is brms's order (punch round 1, minor 4)
+      # which is brms's order
       for (ent in mo_terms_in_brms_order(dp[["miterms"]] %||% list())) {
         vn <- deparse1(ent$expr)
         tgt <- spec$responses[[vn]]
@@ -5270,7 +5267,6 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
           # gaussian too). The base build put these offsets in the one
           # slot the densities read, so cs() in disc's formula moved
           # the thresholds as if written in mu's
-          # (dev/ordmix-base-behavior.R)
           frm_stop("Category specific effects are only supported for the ",
                    "main parameter 'mu'. cs() moves the thresholds of an ",
                    "ordinal family's latent predictor",
@@ -5318,7 +5314,7 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
         check_cs_identified(X, cs_info, lp_key, mo_info)
         # brms 2.23.0 fits cs() on the two families with ordered
         # thresholds and warns in these words (brms:::check_cs(), once
-        # per predictor; dev/rel068-cs-brms.R). The reason is that a
+        # per predictor). The reason is that a
         # row's thresholds can cross, which the second sentence says. It
         # comes after the refusals, so that a model refused for another
         # reason does not also warn

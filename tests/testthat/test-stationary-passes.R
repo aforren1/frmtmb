@@ -2,8 +2,8 @@
 # per start, with the others held. With two on their points at once one
 # pass moved only one, and the fit kept the other there in silence: both
 # alphas of mixture(skew_normal(), skew_normal()) started at 0 ended 7 to
-# 9 below the fit from the default start (dev/quadseam2-findings.md,
-# item 5222). The escape is now asked again from the kept optimum.
+# 9 below the fit from the default start.
+# The escape is now asked again from the kept optimum.
 
 sn_draw <- function(n, mu, sigma, alpha) {
   dl <- alpha / sqrt(1 + alpha^2)

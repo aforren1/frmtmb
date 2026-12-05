@@ -1,7 +1,6 @@
 # The warm start of an exact gp() beside brms's cov = FALSE ar(): the model's
 # marginal with the AR term read exactly (R/gp-start.R, gp_marginal_ar()).
 # The reference density is written from the formula with no frmtmb code in it.
-# Design: dev/arstep-findings.md.
 
 # y - beta = f + e: f the field, sdgp^2 times the kernel plus the relative
 # nugget; e the AR(p) residual of brms's cov = FALSE form, started at zero in
@@ -27,7 +26,7 @@ ga_ref_nll <- function(y, x, g, beta, sigma, sdgp, lscale, ar) {
   sum(log(diag(R))) + 0.5 * sum(e^2) + 0.5 * n * log(2 * pi)
 }
 
-# the review's step-shaped field beside ar(): seed 74000 + 31 seed + n
+# a step-shaped field beside ar(): seed 74000 + 31 seed + n
 ga_step <- function(n, seed, p = 1L, groups = 1L) {
   set.seed(74000 + seed * 31 + n)
   x <- sort(round(runif(n, 0, 10), 4))
@@ -147,7 +146,7 @@ test_that("an AR marginal the objective does not agree with is not used", {
 
 test_that("off the gaussian, the second maximum of the marginal is a start", {
   skip_on_cran()
-  # the review's bernoulli row (dev/review-ncgp-r3-ng.R, seed 1, n 40): 0.79.1
+  # a bernoulli row (seed 1, n 40): 0.79.1
   # stopped 1.07 short at a length scale of 0.012, conv 0 and no warning
   n <- 40L
   set.seed(74000 + 31 + n)
@@ -177,7 +176,7 @@ test_that("off the gaussian, the second maximum of the marginal is a start", {
 
 test_that("a second descent that loses leaves the modes at the kept optimum", {
   skip_on_cran()
-  # the ncgp review's Gamma row (seed 1, n 40, curve sin(x) + 0.4 sin(10x)):
+  # a Gamma row (seed 1, n 40, curve sin(x) + 0.4 sin(10x)):
   # the second maximum of the working marginal is 18.8 below its best, and
   # the descent from it ends about 20 below the first. Without obj_settle()
   # the modes and fitted values read that descent's end

@@ -2,8 +2,8 @@
 # 2.24.0's outputs (brms#1857, #1923). Each comparison hands brms's own
 # posterior_predict.brmsprep() a prep built from frmtmb's per-draw
 # distributional parameters, so a difference is one of the output and
-# never of the estimates. dev/ppout-parity.R runs the same comparison
-# over every core family; these are the cases that pin each mechanism.
+# never of the estimates. The same comparison was run over every core
+# family; these are the cases that pin each mechanism.
 
 ppo_fit_draws <- function(form, family, data) {
   skip_sampler()

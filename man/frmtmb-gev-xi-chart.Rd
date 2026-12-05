@@ -32,9 +32,8 @@ A \code{gen_extreme_value()} \code{xi} without a formula is sampled as brms
 samples it, as \code{tmp_xi} on the whole line, mapped into the support the
 current \code{mu} and \code{sigma} leave by brms's \code{scale_xi()}. Sampled on its
 \code{log1p} scale, the support's edge is a wall in the sampled space: on
-the review's data (n = 40, \code{y ~ 1}, 4 chains x 2000) 3388 of 4000
-transitions diverged at xi = -0.85, and none did through \code{tmp_xi}
-(dev/famuni-out/tmpxi.txt).
+data of n = 40 (\code{y ~ 1}, 4 chains x 2000) 3388 of 4000
+transitions diverged at xi = -0.85, and none did through \code{tmp_xi}.
 }
 \details{
 \code{gev_xi_chart_terms()} lists each such \code{xi}: its response, linear

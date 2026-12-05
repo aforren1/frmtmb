@@ -60,8 +60,8 @@ Transition probabilities are a row-wise multinomial logit with
 \strong{state 1 as the reference cell in every row}, named \verb{tr\{i\}\{j\}} for
 the move from state \code{i} to state \code{j} (\code{j >= 2}): a two-state chain has
 \code{tr12} and \code{tr22}. This is \code{depmixS4}'s parameterization, and the
-coefficients agree with it to four decimals (\code{dev/hmm-feasibility.md},
-probe B1). \code{hmmTMB} and \code{moveHMM} instead reference the diagonal;
+coefficients agree with it to four decimals.
+\code{hmmTMB} and \code{moveHMM} instead reference the diagonal;
 the two span the same model and only the reported coefficients differ.
 \code{trans} gives every transition cell the same default formula; a single
 cell is overridden the ordinary way, \code{bf(y ~ 1, tr12 ~ x)}. The
@@ -97,7 +97,7 @@ the first that belongs to the sentence above.)
 Pin the initial distribution on both sides before comparing.
 \code{init = "uniform"} here against \verb{fixpar = list(delta0 = <all NA>)}
 there makes the two likelihoods the same function, and they then
-agree to 1e-11 relative (\verb{dev/latent-2p3-hmmtmb-probe4.R}).
+agree to 1e-11 relative.
 }
 
 \section{Decoding and the fitted values}{
@@ -133,8 +133,7 @@ gradient landed just the other side of that would get a warning
 instead. What is 8.099 units wrong here is the answer, not the
 gradient, and no threshold on a gradient can see that. The optimum is confirmed
 independently by a hand-rolled \code{MakeADFun(random =)} and by hmmTMB
-to the last digit (\code{dev/hmm-feasibility.md}, probe D4;
-\verb{dev/latent-2p3-repro81.R} reproduces it against this family).
+to the last digit, and a reproduction against this family agrees.
 
 \code{\link[=hmm_starts]{hmm_starts()}} is the remedy: it refits from jittered starting
 values, returns the best, and reports the spread of the OPTIMA the
@@ -147,18 +146,16 @@ reassuring one: it re-runs every optimizer from the SAME start, so it
 tests the optimizer rather than the surface. All four (nlminb, optim,
 bobyqa, NLopt L-BFGS) reach -1096.096 with \code{convergence == 0} and a
 log-likelihood spread of 7.8e-07, which is agreement on the wrong
-answer (\verb{dev/latent-2p3-allfit.R}).
+answer.
 }
 
 \section{Recovery at a realistic scale}{
 
-Measured at the design named in the realistic-scale table of
-\code{dev/extension-gaps-plan.md}: 50 sequences of 500 steps, 25 000 rows,
+Measured at a realistic-scale design: 50 sequences of 500 steps, 25 000 rows,
 \code{K = 3} gaussian with state means -2, 0 and 3 and a common standard
 deviation of 0.7, and a transition matrix whose free logits are
 \code{tr12} -1.5, \code{tr13} -2.5, \code{tr22} 2.0, \code{tr23} -1.0, \code{tr32} -1.0 and
-\code{tr33} 2.0. Scripts and tables: \verb{dev/latent-2p3-hmm.R} and
-\code{dev/latent-findings.md}.
+\code{tr33} 2.0.
 
 \strong{Fixed transitions, against depmixS4.} Recovery over 40 replicates
 (seeds 20260910 to 20260949): the largest bias on any of the twelve
@@ -242,7 +239,7 @@ is genuinely approximate here even for a gaussian response. Measured
 against adaptive Gauss-Hermite quadrature on a 40-sequence,
 25-observation model with one scalar random intercept, the bias was
 \strong{-0.126 in the log-likelihood} (8.9e-5 relative) and 4.4e-4 absolute
-in the parameters (\code{dev/hmm-feasibility.md}, probe D1). \code{quadrature = TRUE} is refused: its rule integrates a random effect against a
+in the parameters. \code{quadrature = TRUE} is refused: its rule integrates a random effect against a
 PRODUCT of per-row densities, and the forward algorithm is not one.
 }
 

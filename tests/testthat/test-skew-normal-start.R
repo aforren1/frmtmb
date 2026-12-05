@@ -304,7 +304,7 @@ test_that("a dpar declaring nothing is skipped without an intercept", {
     # before the placement existed: the assertion is that the start
     # cannot make the fit worse. Pinning glm() at every scale would
     # assert away a pre-existing weakness at 1e-6, where frmtmb sits
-    # below glm on the unchanged build too (dev/test-backlog.md).
+    # below glm on the unchanged build too.
     zero <- as.numeric(logLik(frm(bf(y ~ 0 + xs), family = poisson(),
                                   data = dd, start = list(beta = 0))))
     expect_gt(ll, zero - abs(zero) * 1e-8, label = paste("scale", s))

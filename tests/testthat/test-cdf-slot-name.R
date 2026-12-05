@@ -4,7 +4,7 @@
 # with an error that names `cdf`. No alias: a family that filled the old
 # name would otherwise lose its CDF without a word.
 #
-# dev/cdfname-rename.R skips this file: it must spell the old name.
+# A rename of the slot must skip this file: it must spell the old name.
 
 pois_family <- function(...) {
   frmtmb_family(

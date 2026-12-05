@@ -1,7 +1,7 @@
 ## A centre-level frailty on a Royston-Parmar fit, measured rather than
 ## smoke tested.
 ##
-## Item 2.5 of dev/extension-gaps-plan.md. The package used to assert
+## The package used to assert
 ## that a `(1 | centre)` fit returned a finite log likelihood, which is
 ## not evidence of agreement with anything. What is asserted here is:
 ##
@@ -23,8 +23,8 @@
 ##
 ## The sizes here are test sizes. The realistic design of the plan's
 ## "Realistic scale" table, 2000 subjects at 40 percent censoring, is
-## measured in dev/frailty-findings.md over 200 replicates; every
-## number below was read off a run whose script is named there.
+## measured outside this suite over 200 replicates; every
+## number below was read off one of those runs.
 
 # ------------------------------------------------------------ fixtures
 
@@ -325,7 +325,7 @@ test_that("a random effect on gamma1 is a per-centre shape, and it recovers", {
   ## and that zero has to be a MEASURED zero. rp_floored() reads the
   ## fitted parameters, so a check that only ever saw the population
   ## gamma1 would report the same 0 on every fit. The floor was never
-  ## reached by a fit in 75 tries (dev/frailty-findings.md), because at
+  ## reached by a fit in 75 tries, because at
   ## df = 1 the log density carries log(gamma1 + u) and that is a
   ## barrier for any centre with an event, so the case is constructed
   ## instead: push ONE centre's deviation past the population slope and
@@ -351,7 +351,8 @@ test_that("a random effect on gamma1 is a per-centre shape, and it recovers", {
   ## frmtmb.spline 0.7.0 rp_floored() tested `cens == 0` rows only, so
   ## moving centre 3's event rows out of reach made the same broken
   ## deviation report nothing at all. These assertions pinned that gap
-  ## and were written to FAIL when item 3.6 landed; they are flipped,
+  ## and were written to FAIL when the fix for event-free groups landed;
+  ## they are flipped,
   ## not deleted. A censored row is not floored, so the likelihood
   ## count stays 0, and the count of censored rows where the fitted
   ## survival function rises carries every row of centre 3.
@@ -378,9 +379,9 @@ test_that("a random effect on gamma1 is a per-centre shape, and it recovers", {
   }), error = identity)
   expect_false(inherits(e2, "error"))
   expect_true(any(grepl("fitted survival rises", w2)))
-  # dev/frailty-findings.md and dev/phase3a-findings.md carry the fitted
-  # construction, where the optimizer puts an all-censored centre below
-  # zero on its own; test-rp-floored.R asserts it.
+  # There is also a fitted construction, where the optimizer puts an
+  # all-censored centre below zero on its own; test-rp-floored.R
+  # asserts it.
 })
 
 test_that("a slope-only block on gamma1 is anchored at t = 1", {

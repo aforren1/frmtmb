@@ -68,8 +68,7 @@ expect_span_equal <- function(x, y, tol = 1e-8) {
 #
 # The claim is that frmtmb's objective is the same function of the
 # parameters as the Stan program brms generates with flat priors, so the
-# two are compared at a point rather than through their optimizers. See
-# dev/brms-likelihood-tests.md.
+# two are compared at a point rather than through their optimizers.
 # ---------------------------------------------------------------------
 
 # Compiling one brms program costs about a minute and the program is a
@@ -372,7 +371,7 @@ brms_ord_shift <- function(fit, sdat) {
 # "y.sigma:(Intercept)", because the same coefficient name then appears
 # once per linear predictor.
 brms_frm_coef <- function(cols, coef, dpar, resp = "", nlpar = "") {
-  # ranef() names its columns as brms does since the shapes lane:
+  # ranef() names its columns as brms does:
   # <resp>_<dpar or nlpar>_<coef>, the mu dpar and an empty response
   # left out, which is brms's own column name for this coefficient
   if (is.na(nlpar)) nlpar <- ""
@@ -452,8 +451,8 @@ brms_group_pars <- function(fit, sdat, rtab, i) {
 # separate VarCorr blocks, "muy2: 1 | g" and "muy3: 1 | g", whose columns
 # are each a bare "(Intercept)". Pooled, the name matched the first
 # block for every category, so every category's z was read with the
-# first one's sd, and check C missed by 8.04 log units (backlog,
-# nb2dm). A column name that the pooled blocks repeat takes its block's
+# first one's sd, and check C missed by 8.04 log units. A column name that the
+# pooled blocks repeat takes its block's
 # dpar, as brms_frm_coef() reads "<dpar>:<coef>"; a unique one is left
 # as it is.
 brms_block_qualify <- function(blocks) {
@@ -810,8 +809,8 @@ stan_pars_from_fit <- function(fit, sdat, code, rtab = NULL) {
       # kernel, so z inverts it. For the HSGP the "kernel" is the
       # diagonal of spectral densities and this reduces to f / sd.
       #
-      # For the EXACT form the two kernels are not the same matrix: see
-      # the nugget divergence in dev/brms-likelihood-tests.md. A z read
+      # For the EXACT form the two kernels are not the same matrix: their
+      # nuggets differ. A z read
       # through frmtmb's factor rebuilds, in brms's program, a field a
       # nugget's width from frmtmb's.
       # zgp_<i>_<j> is sub-GP j of a gp(by = ) term

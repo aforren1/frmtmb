@@ -8,8 +8,8 @@
 # runs inside the suite's own process sees one order and cannot see the
 # other, so each order gets its own process here.
 #
-# Measured against the 0.55.2 code this replaces (dev/generics-out2,
-# dev/generics-summary.R): `library(brms); library(frmtmb)` cost brms
+# Measured against the 0.55.2 code this replaces:
+# `library(brms); library(frmtmb)` cost brms
 # ALL 27 of the generics the two share, two of them SILENTLY by
 # falling into frmtmb's own `.default`, and all 27 of
 # `getS3method()`; `library(lme4); library(frmtmb)` cost lme4 all 5 of
@@ -222,7 +222,7 @@ test_that("frmtmb loads and works with every optional owner unloadable", {
 })
 
 test_that("an owner unloaded and reloaded does not leave a stale generic", {
-  # The construction that broke the round-1 mechanism. A binding
+  # The construction that broke the first mechanism. A binding
   # SWAPPED once is a hard reference to one namespace instance, so
   # unloading loo and letting something else pull a fresh one left
   # frmtmb dispatching into a dead method table with nothing said.
@@ -305,8 +305,7 @@ test_that("an owner that exports a NON-generic does not take the name", {
   # same way does not test this at all: R resolves
   # `S3method(posterior::as_draws, ...)` against the shadow while
   # LOADING frmtmb, so frmtmb fails to load before any of this runs.
-  # That failure is pre-existing and identical on the base build
-  # (dev/generics-shadowload.R).
+  # That failure is pre-existing and identical on the base build.
   skip_on_cran()
   lib <- file.path(tempdir(), "frmtmb-nongeneric-owner")
   unlink(lib, recursive = TRUE)
@@ -420,9 +419,9 @@ test_that("every borrowed method frmtmb registers has its owner's twin", {
   # OWNER's table too, which is what `S3method(loo::loo, frmtmb_fit)`
   # puts it. A method added with the first directive and not the second
   # passes every test that runs without the owner loaded and goes
-  # unreachable the moment it is loaded. Review found the invariant
+  # unreachable the moment it is loaded. An audit found the invariant
   # held, 28 rows with 2 deliberate exceptions, and that nothing
-  # asserted it (dev/genrev-r2-pairs.R).
+  # asserted it.
   #
   # The two exceptions are frmtmb's own `.default` methods. Registering
   # those on the owner's generic would REPLACE brms's and loo's own
@@ -475,7 +474,7 @@ test_that("frm_install_generics() takes a table and refuses a bad one", {
 })
 
 test_that("parnames() on a fit warns once with brms loaded", {
-  # review m6: brms's generic warns before it dispatches, and the method
+  # brms's generic warns before it dispatches, and the method
   # warned again, so a call gave two deprecation warnings where brms
   # gives one
   skip_on_cran()
@@ -502,8 +501,8 @@ test_that("parnames() on a fit warns once with brms loaded", {
 
 test_that("parnames() on a fit warns once whichever generic dispatched", {
   # The method decided from what the `parnames` binding resolves to, not
-  # from the generic that dispatched (dev/moparity-findings.md, item 6).
-  # Seen on 0.69.0 (rellib-r7, dev/moparity-parnames.R): frmtmb's own
+  # from the generic that dispatched.
+  # Seen on 0.69.0: frmtmb's own
   # generic, captured before brms loaded and called after, gave no
   # warning at all, because the binding then named brms's generic.
   skip_on_cran()
@@ -544,7 +543,7 @@ test_that("parnames() on a fit warns once whichever generic dispatched", {
 test_that("the loo_*() names refuse on a fit in every attach order", {
   # A user with frmtmb alone, or with rstantools, loo or brms beside it,
   # who calls brms's loo_R2() on a fit is told to sample. Seen to fail
-  # on frmtmb 0.72.0 (rellib-r10): "could not find function" with
+  # on frmtmb 0.72.0: "could not find function" with
   # frmtmb alone, "no applicable method ... frmtmb_fit" with rstantools
   # or brms, because the generics were frmtmb.sample's.
   skip_on_cran()

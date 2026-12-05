@@ -14,8 +14,8 @@
 # two optima carries both optimizers' stopping error, so it gets 1e-9;
 # the gap at one shared point off the optimum carries neither, so it
 # gets 1e-11, which is what lets it see the correlation cap.
-# dev/drmtmb-test-margins.R measures all five margins over the 24
-# comparisons below: 19.1x for the gap between the optima, 26.4x at
+# All five margins, measured over the 24 comparisons below: 19.1x for
+# the gap between the optima, 26.4x at
 # drmTMB's optimum, 72.1x off the optimum, 67.2x for estimates and
 # 54.8x for standard errors.
 #
@@ -419,13 +419,13 @@ test_that("skew_normal: same likelihood, from frmtmb's default start", {
     frm(bf(y ~ xs, sigma ~ 1, alpha ~ 1), family = skew_normal(), data = d,
         start = list(betad = c(0, 2))),
     drm_ids(4))
-  # This was pinned as a KNOWN DEFECT by lane wt-drmtmb: the alpha start
+  # This was pinned as a KNOWN DEFECT: the alpha start
   # took its sign from the RAW response's skewness, opposite here to the
   # residual skewness, so the default fit stopped at the stationary point
   # alpha = 0, 24.7 units low on a logLik of -284, with convergence 0.
-  # Lane wt-skewinit fixed the start (0.62.0), and this expectation is
+  # 0.62.0 fixed the start, and this expectation is
   # the flip the pin asked for: the default fit now reaches drmTMB's
-  # optimum. Both lanes merged in one release without the flip, and the
+  # optimum. Both changes merged in one release without the flip, and the
   # release's gated run skipped this file because drmTMB was not yet in
   # the release library, so the failure surfaced only afterwards.
   ff <- frm(bf(y ~ xs, sigma ~ 1, alpha ~ 1), family = skew_normal(),

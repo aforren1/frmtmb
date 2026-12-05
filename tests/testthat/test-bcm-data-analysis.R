@@ -384,8 +384,7 @@ test_that("Planes matches its Stan program", {
 # the 949 repeats.
 #
 # The band used to be written into the family's own density, because
-# cens() refused every discrete family whatever CDF it supplied. See
-# dev/custom-findings.md for what replaced that gate.
+# cens() refused every discrete family whatever CDF it supplied.
 # ---------------------------------------------------------------------
 
 bcm_chasasoon_data <- function() {

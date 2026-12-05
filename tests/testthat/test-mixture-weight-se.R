@@ -1,7 +1,7 @@
 # The standard error of a predicted mixing weight, fitted(dpar =
 # "theta<k>"). The weight is a softmax over every theta predictor, so
 # the delta method runs through all of them with their joint covariance.
-# Through the round of 2026-12-03 it ran through theta<k>'s own
+# Through 0.86.0 it ran through theta<k>'s own
 # predictor alone: exact for two components with a reference, 4 to 10
 # percent off for three, and 24 to 30 times too large under
 # mixture(refcat = NA) with a prior, where the predictors are almost

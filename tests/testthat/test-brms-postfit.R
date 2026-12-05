@@ -1,15 +1,15 @@
 # brms post-processing calls on a maximum-likelihood fit that a ported
-# script meets (lane surface, 2026-10-06): stancode(), standata(),
+# script meets: stancode(), standata(),
 # pp_mixture(), add_criterion(), summary(waic =), plot()'s brms
 # arguments, and the categorical refusal of conditional_effects().
 #
-# Seen to fail on 0.68.1 (rellib-r6): stancode() and standata() had no
+# Seen to fail on 0.68.1: stancode() and standata() had no
 # method for a fit ("no applicable method", and with brms loaded
 # brms's default, "Data must be specified using the 'data' argument");
 # pp_mixture() had none either; add_criterion() did not exist; plot()
 # said "Did you mean `x`?" for `N` and named neither `variable` nor
 # `regex`'s reason; summary(waic =) got the generic refusal; and the
-# categorical refusal said "ordinal family" (dev/surface-repros.R).
+# categorical refusal said "ordinal family".
 
 fit_gauss <- function() {
   set.seed(1)
@@ -68,12 +68,12 @@ test_that("pp_mixture() on a fit is mixture_probs() in brms's array", {
   expect_error(pp_mixture(fit, ndraws = 10), "`ndraws`")
   expect_error(pp_mixture(fit, newdata = dd), "does not take newdata")
   expect_error(pp_mixture(fit, re_formula = NA), "does not take re_formula")
-  # brms ignores `resp` on a univariate model (dev/predread-resp-brms-probe.R)
+  # brms ignores `resp` on a univariate model
   expect_identical(pp_mixture(fit, resp = "z"), pp_mixture(fit))
 })
 
 test_that("pp_mixture()'s Est.Error is the SD of its interval's law", {
-  # The review of 2026-10-07, B2: the delta-method error of the
+  # The delta-method error of the
   # probability was a median 0.36 of brms's posterior SD, 0.008 within
   # 1e-4 of an edge. Est.Error is now the SD of plogis(Z), Z normal
   # around the logit with the interval's standard error; checked here
@@ -163,8 +163,8 @@ test_that("summary(waic =) is refused by name with the reason", {
   # the control: summary() itself still runs
   expect_s3_class(summary(f), "summary.frmtmb_fit")
   # waic = FALSE asks for nothing, and brms 2.23.0 prints it as it
-  # prints summary() (dev/postfix-brms.R). 0.70.0 refused it too
-  # (dev/postfix-log/probe-before.txt): the refusal fired where its
+  # prints summary(). 0.70.0 refused it too:
+  # the refusal fired where its
   # condition was absent
   expect_identical(capture.output(print(summary(f, waic = FALSE))),
                    capture.output(print(summary(f))))
@@ -208,7 +208,7 @@ test_that("the categorical refusal of method = 'predict' names its family", {
 test_that("a very wide logit law integrates without stopping", {
   # The re-check of 2026-10-07, n1: integrate() said "the integral is
   # probably divergent" at these three points, which stopped
-  # pp_mixture() for the whole fit (dev/surface-rev2-lnsd3.R).
+  # pp_mixture() for the whole fit.
   lnsd <- frmtmb:::logitnormal_sd
   pts <- list(c(1e-3, 3000), c(1e-5, 3000), c(1e-30, 1e4))
   for (pt in pts) {

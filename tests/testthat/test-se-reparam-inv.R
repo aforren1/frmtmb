@@ -1,8 +1,7 @@
 # Routes that invert the covariance of an ill-conditioned fixed design:
 # cooks.distance() and the Wald rules of anova() on frm_multiple() fits
 # read the factor of the covariance (root_inv_quad()), where solve() of
-# the whole matrix stops as computationally singular. Lane illse2,
-# dev/illse2-findings.md, item 1.
+# the whole matrix stops as computationally singular.
 
 inv_conds <- function(expr) {
   w <- character()
@@ -28,9 +27,9 @@ inv_xn <- paste0("x", 1:8)
 test_that("cooks.distance() reads the factor on a degree-8 design", {
   # The reference is the exact gaussian Hessian H in (beta, log sigma)
   # at the fit's own point: V^-1 = H, and d' H d formed through X d
-  # keeps about kappa(X) epsilon (within 3e-9 of a 256-bit reference,
-  # dev/illse2-p1ref.R). frmtmb 0.71.0 stopped with "system is
-  # computationally singular" (dev/illse2-p1.R)
+  # keeps about kappa(X) epsilon (within 3e-9 of a 256-bit reference).
+  # frmtmb 0.71.0 stopped with "system is
+  # computationally singular"
   d <- inv_poly_data(1)
   fit <- frm(inv_fo, data = d)
   expect_false(is.null(sdr_of(fit)$cov_fixed_root))
@@ -52,7 +51,7 @@ test_that("cooks.distance() reads the factor on a degree-8 design", {
 test_that("the Wald rules of anova() read the factors over every power", {
   # Three imputations that differ in y only, so every fit has the same
   # design. With the cross term of beta and log sigma at the maximum
-  # neglected (1e-10 here, dev/illse2-p1ref.R), U_j over x1..x8 is
+  # neglected (1e-10 here), U_j over x1..x8 is
   # s2_j (Xc' Xc)^-1 with Xc the centered columns, and every quadratic
   # form of D1 and D2 is a sum of squares of Xc times a vector
   d <- inv_poly_data(2)

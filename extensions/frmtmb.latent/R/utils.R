@@ -8,7 +8,6 @@
 # uniqueness is a per-package property, so a template repeated from
 # frmtmb resolves unambiguously to this tree.
 #
-# See dev/out-of-tree-inventory.md for the whole resolution table.
 
 #' @noRd
 `%||%` <- function(x, y) if (is.null(x)) y else x

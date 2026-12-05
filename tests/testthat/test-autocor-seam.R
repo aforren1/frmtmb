@@ -393,7 +393,7 @@ test_that("a saved fit with a registered term names the package when the
 })
 
 test_that("frmtmb_covstruct_info() says a residual term is not a structure", {
-  # the 0.75.0 release review, finding 2: "sar" was sent to the
+  # through 0.75.0, "sar" was sent to the
   # structures' registry and refused as a missing package
   local_frmtmb_registries()
   register_myfix()

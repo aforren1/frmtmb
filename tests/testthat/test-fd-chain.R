@@ -2,9 +2,8 @@
 # the chain rule through the linear predictor for a smooth or gp()
 # block, which costs one pair of evaluations for the block where one
 # pair per coefficient was the whole cost, and the kriging variance at an
-# unseen gp() position, which the route left out. The cost cells and
-# their counts are dev/gpby-fdcost.R's; the counts on 0.67.0 were 330
-# for the 160-coefficient gp() at three new rows.
+# unseen gp() position, which the route left out. The counts on 0.67.0
+# were 330 for the 160-coefficient gp() at three new rows.
 
 fdc_fit <- local({
   memo <- NULL
@@ -94,7 +93,7 @@ test_that("the chain rule gives the per-coefficient derivative", {
   expect_identical(k, 2L + 2L * length(outer_par_names(fh)) + 2L)
   ref <- fdc_rich(fh, NULL, NA)
   expect_lt(max(abs(fh_fv[, "Est.Error", ] / ref - 1)), fdc_tol)
-  # and the reviewer's fixture, a gp() beside a group term at a seen
+  # and a constructed fixture, a gp() beside a group term at a seen
   # level, where the step-1e-5 reference was 1.2e-5 away
   set.seed(11)
   n <- 120

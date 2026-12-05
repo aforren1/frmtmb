@@ -1,11 +1,10 @@
-# `(cs(1) | g)` with brms attached after frmtmb (lane surface,
-# 2026-10-06; the release review of 0.68.0, m10).
+# `(cs(1) | g)` with brms attached after frmtmb.
 #
-# Seen to fail on 0.68.1 (rellib-r6): with brms's cs() on the search
+# Seen to fail on 0.68.1: with brms's cs() on the search
 # path, parse_linpred() protected the call as .frm_cs(1), the refusal
 # did not recognize it, and model.frame() stopped with the internal
 # "variable lengths differ (found for '.frm_cs(1)')"; without brms the
-# refusal was reached (dev/surface-repros.R item 6, dev/relrev-cs1g.R).
+# refusal was reached.
 #
 # A child process, because the defect is a property of the search path,
 # which test-generic-collision.R explains.

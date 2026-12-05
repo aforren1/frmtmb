@@ -1,9 +1,0 @@
-frmtmb tests/testthat/test-ordinal-mixture-brms.R
-frmtmb tests/testthat/test-brms-agreement.R
-frmtmb tests/testthat/test-brms-likelihood.R
-frmtmb tests/testthat/test-emmeans.R
-frmtmb tests/testthat/test-fcor.R
-frmtmb tests/testthat/test-bcm-data-analysis.R
-frmtmb tests/testthat/test-rl-example.R
-frmtmb tests/testthat/test-brms-suite-brmsformula.R
-frmtmb tests/testthat/test-brms-suite-standata.R

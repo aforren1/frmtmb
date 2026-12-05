@@ -78,8 +78,8 @@ test_that("fitted() honors cs() and pads under na.exclude", {
 
 test_that("brms's residual types are refused on every ordinal family", {
   # brms 2.23.0 refuses residuals(type = "ordinary") and "pearson" on
-  # every polytomous family, before it looks at the type
-  # (dev/correct-log/brms-resid.txt). Through 0.61.0 this package answered
+  # every polytomous family, before it looks at the type.
+  # Through 0.61.0 this package answered
   # with a residual on the category codes, y - sum_k k P(Y = k).
   dd <- ordfit_data(103)
   for (fam in list(cumulative(), sratio(), cratio(), acat())) {
@@ -258,7 +258,7 @@ test_that("conditional_effects() keeps the latent route and refuses draws", {
   dd <- ordfit_data(108, n = 150)
   fit <- frm(bf(y ~ x) + acat(), data = dd)
   # naming the dpar opts back into one curve, on brms's response scale: the
-  # family's link inverse of the predictor (dev/predread-cs-layout-brms.R)
+  # family's link inverse of the predictor
   ce <- conditional_effects(fit, dpar = "mu", resolution = 10L)
   expect_false("cats__" %in% names(ce[["x"]]))
   expect_equal(ce[["x"]]$estimate__,

@@ -6931,25 +6931,20 @@ The main changes:
 
 # frmtmb 0.71.0
 
-Seven lanes, each with an adversarial review and fix rounds:
+This release covers:
 
-- `dblbar`: every `||` term read as brms reads it.
-- `famsimplex`: brms's simplex families, `dirichlet()` and
-  `logistic_normal()`.
-- `famuni`: `frechet()`, `gen_extreme_value()` and `discrete_weibull()`,
-  and frmtmb.eam's `wiener()` links.
-- `postfix`: the post-processing gaps of the brms port. These are
+- every `||` term, read as brms reads it.
+- brms's simplex families, `dirichlet()` and `logistic_normal()`.
+- `frechet()`, `gen_extreme_value()` and `discrete_weibull()`, and
+  frmtmb.eam's `wiener()` links.
+- the post-processing gaps of the brms port. These are
   `frm_multiple()` methods, `pp_check(resp = )`, and the default-start
   error of a nonlinear fit.
-- `optstart`: least-squares starting values for location-scale fits,
-  and a restart that neither gains nor moves.
-- `illse`: accurate standard errors on ill-conditioned designs.
-- `remeasure`: the vignette port and bin 2 of brms's suite, measured,
-  with no package code.
-
-Each lane's `dev/<lane>-findings.md` has the validation, the numbers
-and the scripts, and `dev/reviews/2026-10-13-<lane>.md` has the review.
-`dev/round-20261014.md` is the round's record.
+- least-squares starting values for location-scale fits, and a
+  restart that neither gains nor moves.
+- accurate standard errors on ill-conditioned designs.
+- the vignette port and bin 2 of brms's suite, measured, with no
+  package code.
 
 ## Breaking changes
 
@@ -7019,8 +7014,7 @@ and the scripts, and `dev/reviews/2026-10-13-<lane>.md` has the review.
   Monte Carlo error. So `ndraws` changes nothing, and a message says
   so; it was refused. `draw_ids`, `sort`, `summary = FALSE` and
   `robust = TRUE` ask for particular draws and stay refused. The setup
-  lines of brms's ported rows `brmsfit-methods:314` and `:317` now run
-  (`dev/postfix-findings.md`, item f).
+  lines of brms's ported rows `brmsfit-methods:314` and `:317` now run.
 
 * **A location-scale fit starts `mu` at least squares and its scale at
   the spread that `mu` leaves**. Before, `mu` started at an intercept
@@ -7060,8 +7054,8 @@ and the scripts, and `dev/reviews/2026-10-13-<lane>.md` has the review.
   the others keep these defaults. The function par_template() shows the
   start.
 
-  The change was measured on 550 fits of 11 families
-  (`dev/optstart-findings.md`). Fits short of the maximum went from 108
+  The change was measured on 550 fits of 11 families.
+  Fits short of the maximum went from 108
   to 69. Warned fits went from 129 to 91. On high-R^2 and offset
   designs, student(), skew_normal() and exgaussian() stopped short on 8
   to 10 of 10 fits each. They stopped up to 1370 log-likelihood units
@@ -7212,7 +7206,7 @@ and the scripts, and `dev/reviews/2026-10-13-<lane>.md` has the review.
   nlminb's code.** It skipped every fit with a convergence warning. It
   showed the standard errors of `sdreport()` unchecked. So on a ridge,
   rounding decided whether a fit's standard errors were judged. Take
-  the xbeta fit of lane ci691 from 25 starts a few ulps apart. The 8
+  an xbeta fit from 25 starts a few ulps apart. The 8
   fits with code 0 lost all three standard errors as flat. The 17 fits
   at "false convergence" showed finite ones.
   - The "did not report convergence" warning now says what a Newton
@@ -7260,8 +7254,7 @@ and the scripts, and `dev/reviews/2026-10-13-<lane>.md` has the review.
 * The log densities agree with brms 2.23.0's Stan functions to a
   relative 1.5e-11 on 7200 grid points. brms's Stan program at
   frmtmb's estimates gives the same log density to 6e-13 on six
-  models. 500 simulated fits recover their parameters with no warning
-  (`dev/famsimplex-findings.md`).
+  models. 500 simulated fits recover their parameters with no warning.
 
 * **`brmsfamily("dirichlet2")`** reaches brms's unexported Dirichlet
   family, as in brms. It has one log-link predictor per category for
@@ -7296,7 +7289,7 @@ and the scripts, and `dev/reviews/2026-10-13-<lane>.md` has the review.
   brms's Stan functions where those are accurate. brms's are not
   everywhere. Its Frechet log survivor is off by up to 3.8e-3 and is
   `-Inf` in the far right tail. Its GEV density loses digits near
-  `xi = 0`, 6.8e-8 at `xi = 1e-7` (`dev/famuni-findings.md`).
+  `xi = 0`, 6.8e-8 at `xi = 1e-7`.
 
   - `frechet()`: `mu` is the mean, as in brms, and the scale is
     `mu / gamma(1 - 1 / nu)`. Under `link_nu = "identity"` a `nu` at or
@@ -7343,7 +7336,7 @@ and the scripts, and `dev/reviews/2026-10-13-<lane>.md` has the review.
   poisson model on 5 mice imputations, against `glm()` pooled by
   `mice::pool()`. The largest relative differences are 1.4e-5 in
   `fixef()`, 8.5e-6 in `vcov()` and 3.1e-5 in the pooled degrees of
-  freedom (`dev/postfix-validate.R`).
+  freedom.
 
 * **`fitted()` of a `frm_multiple()` result pools on the link scale**,
   as its `conditional_effects()` does, and transforms back. Its
@@ -7435,8 +7428,7 @@ and the scripts, and `dev/reviews/2026-10-13-<lane>.md` has the review.
   argument in `brm()`, and brms 2.23.0 refuses it too. It was R's
   "unused argument".
 
-* **The standard errors of an `mi()` fit are right again**. This is
-  lane remeasure's R1. On brms_missings'
+* **The standard errors of an `mi()` fit are right again**. On brms_missings'
   `bf(bmi | mi() ~ age * mi(chl)) + bf(chl | mi() ~ age)`, 0.70.0
   reported "false convergence (8)" at 0.67.0's optimum, with every
   standard error NaN. With `mi(se)` it withheld both residual-SD
@@ -7461,7 +7453,7 @@ and the scripts, and `dev/reviews/2026-10-13-<lane>.md` has the review.
   around such a category enter only as their sum. That is an exact flat
   direction, curved in the simplex's chart. The SE check read it off
   the Hessian. It missed it where the fit stopped a tolerance away from
-  the floor of that ridge. The 0.70.0 consolidation had four designs
+  the floor of that ridge. A check at 0.70.0 had four designs
   and 160 fits. 8 of them kept zeta standard errors up to 949, with no
   warning. The split is now taken from the data, as a design alias is.
   None of the 160 fits is silent. 156 name the split. The other 4 stop
@@ -7473,13 +7465,12 @@ and the scripts, and `dev/reviews/2026-10-13-<lane>.md` has the review.
   counts") say that the `mu` of `compois()`, which
   `brmsfamily("com_poisson")` gives, is the mean of the count. brms
   2.23.0 fits `mu` as the rate of the density, so the coefficients of
-  the two fits are on different scales unless `nu = 1`
-  (`dev/remeasure-findings.md`, R6).
+  the two fits are on different scales unless `nu = 1`.
 
 # frmtmb 0.70.1
 
 The macOS check of 0.70.0 failed where the Ubuntu and Windows ones
-passed. `dev/ci701-findings.md` has the causes and the numbers.
+passed.
 
 ## Bug fixes
 
@@ -7520,17 +7511,14 @@ passed. `dev/ci701-findings.md` has the causes and the numbers.
 
 # frmtmb 0.70.0
 
-Three lanes, each with an adversarial review and punch rounds:
-`moparity` (brms features that were refused or diverged: `mo()`
-crossed with a factor and in group-level terms, Dirichlet priors on a
-simplex, `update(prior =)` merging as brms merges, the `cox()`
-baseline), `optrap` (fits that stopped short of the maximum because of
+This release covers brms features that were refused or diverged
+(`mo()` crossed with a factor and in group-level terms, Dirichlet
+priors on a simplex, `update(prior =)` merging as brms merges, the
+`cox()` baseline), fits that stopped short of the maximum (because of
 the response's units, a restart that raised, or a badly conditioned
-design) and `seflags` (which standard errors a fit reports: an exact
-design alias, curved ridges, an sd the likelihood does not read, raw
-polynomials). Each lane's `dev/<lane>-findings.md` has the validation,
-the numbers and the scripts, and `dev/reviews/2026-10-08-<lane>.md`
-has the review; `dev/round-20261013.md` is the round's record.
+design), and which standard errors a fit reports (an exact design
+alias, curved ridges, an sd the likelihood does not read, raw
+polynomials).
 In brms's own ported suite, bin 1 passes 389 of 494 assertions (390 at
 0.69.0): `brmsfit-methods:326` asks a fixture that does not converge
 for finite standard errors, and it held at 0.69.0 by the luck of where
@@ -7784,7 +7772,7 @@ the optimizer stopped.
 # frmtmb 0.69.1
 
 The Ubuntu and macOS checks of 0.69.0 failed where the Windows ones
-passed. `dev/ci691-findings.md` has the causes and the numbers.
+passed.
 
 ## Bug fixes
 
@@ -7805,18 +7793,14 @@ passed. `dev/ci691-findings.md` has the causes and the numbers.
 
 # frmtmb 0.69.0
 
-Four lanes, each with an adversarial review and punch rounds:
-`ciharden` (tests and CI made independent of platform rounding, CI
-pinned to `ubuntu-24.04` with a Stan job on Ubuntu 26.04 beside it,
-less memory in the `gp()` kriging covariance), `surface` (the brms
+This release covers tests and CI made independent of platform
+rounding (CI pinned to `ubuntu-24.04` with a Stan job on Ubuntu 26.04
+beside it, and less memory in the `gp()` kriging covariance); the brms
 post-processing calls a ported script meets on a maximum-likelihood
-fit now answer or refuse by name), `setier` (which standard errors a
-fit can report, a boundary fit said as lme4 says it, separation named)
-and `optima` (fits that stopped short of the maximum likelihood:
-`mo()`, the probit tails, `cs()` ordinal mixtures, nlminb's rejected
-trial point). Each lane's `dev/<lane>-findings.md` has the validation,
-the numbers and the scripts, and `dev/reviews/2026-10-07-<lane>.md`
-has the review; `dev/round-20261007.md` is the round's record.
+fit, which now answer or refuse by name; which standard errors a fit
+can report (a boundary fit said as lme4 says it, separation named);
+and fits that stopped short of the maximum likelihood (`mo()`, the
+probit tails, `cs()` ordinal mixtures, nlminb's rejected trial point).
 In brms's own ported suite, bin 1 now passes 390 of 494 assertions,
 up from 389 at 0.68.1.
 
@@ -7980,7 +7964,6 @@ up from 389 at 0.68.1.
   delta-method standard errors; a weight at 0 or 1 has none there (the
   chart folds at the face, and the delta method would give an interval
   of [0, 0] or about [1, 1]), and a line under the table says so.
-  `dev/optima-findings.md` has the measurements.
 
 * **The probit, cloglog and softit links keep their log-odds in the
   far tails.** The probit's was `log(pnorm(eta)) - log(pnorm(-eta))`,
@@ -8118,8 +8101,7 @@ up from 389 at 0.68.1.
 # frmtmb 0.68.1
 
 The Ubuntu checks of 0.68.0 failed where the Windows and macOS ones
-passed. `dev/cifix-findings.md` has the causes, the numbers and an
-OpenBLAS build of R for Windows that reproduces them.
+passed. An OpenBLAS build of R for Windows reproduces the failures.
 
 ## Breaking changes
 
@@ -8167,22 +8149,17 @@ OpenBLAS build of R for Windows that reproduces them.
 
 # frmtmb 0.68.0
 
-Five lanes, each with an adversarial review and punch rounds: `fixes`
-(`emmeans()` on transformed predictors, `trunc()` and `se()` in
-`conditional_effects()`, the ordinal leftovers of 0.67.0, brms's `s()`
-null-space basis, the nonlinear flat-direction warning), `gpby`
-(`gp(x, by = )` with brms's arguments and prior classes, and the exact
-`gp()` kriging covariance at new positions), `ordmix` (ordinal
-mixtures, `hurdle_cumulative()` with `thres(gr = )` and `cs()`),
-`nanse` (a fit says which parameters have no standard error, and why,
-and `frm_allfit()` starts where `lme4::allFit()` does) and `vigport`
-(the brms vignette port measured again, records only). The
-consolidation lifted the refusal of `cs()` on `cumulative()` and made
+This release covers fixes (`emmeans()` on transformed predictors,
+`trunc()` and `se()` in `conditional_effects()`, the ordinal leftovers
+of 0.67.0, brms's `s()` null-space basis, the nonlinear flat-direction
+warning), `gp(x, by = )` with brms's arguments and prior classes and
+the exact `gp()` kriging covariance at new positions, ordinal mixtures
+(`hurdle_cumulative()` with `thres(gr = )` and `cs()`), and a fit that
+says which parameters have no standard error, and why, with
+`frm_allfit()` starting where `lme4::allFit()` does. It also lifts the
+refusal of `cs()` on `cumulative()` and makes
 `conditional_effects(method = "predict")` report the median, both the
-user's decisions of 2026-10-06. Each lane's `dev/<lane>-findings.md`
-has the validation, the numbers and the scripts, and
-`dev/reviews/2026-10-05-<lane>.md` (`2026-10-06-nanse.md` for lane
-nanse) has the review; `dev/round-20261005.md` is the round's record.
+user's decisions of 2026-10-06.
 In brms's own ported suite, bin 1 now passes 389 of 494
 assertions, up from 387 at 0.67.0.
 
@@ -8220,12 +8197,12 @@ assertions, up from 387 at 0.67.0.
   first use of a standard error and warns there, also when that use is
   `fixef()`. The rule counts work and does not read the clock, so the
   same call warns in the same place on an idle machine and a loaded one
-  (`dev/nanse-rev2-determinism.R`: 40 of 40 at fit time in both). Mixed
+  (40 of 40 at fit time in both). Mixed
   models with 14 to 23 outer parameters were checked at fit time for 19
   to 23 percent; with 42 to 403 the check waited, and the fit cost 3
   percent or less. `summary()` reuses the finite-difference Hessian.
   `frmtmb_control(check_se = "ignore")` skips the check and `"stop"`
-  makes it an error (`dev/nanse-findings.md`).
+  makes it an error.
 
 * **A parameter without a standard error no longer takes the others
   with it.** Where sdreport()'s inverse fails, the covariance is
@@ -8237,8 +8214,8 @@ assertions, up from 387 at 0.67.0.
   one to three parameters. An `a * exp(b * x)` fit with `x` spanning 0
   to 1e5 gets its standard errors back too; the finite-difference step
   of 1e-3 in `b = -2e-5` had given a diagonal of 1.3e96. Where both
-  repairs fail, a parameter held by a bound (test-backlog "The
-  covariance machinery is not bound-aware") and a simplex weight whose
+  repairs fail, a parameter held by a bound (the covariance machinery
+  is not bound-aware) and a simplex weight whose
   Hessian row is exactly zero lose their standard errors, and so does
   every parameter with a measurable part along a direction the
   likelihood does not determine, however many share it: `y ~ a + b`
@@ -8285,8 +8262,8 @@ assertions, up from 387 at 0.67.0.
   unchanged. The model is a reparameterization of the old one, but the
   optimizer's path changes, so a different few fits stop at a worse
   optimum. On 1020 gamSim fits per build (gamSim seeds 1 to 60, 18
-  smooth shapes; the review's `dev/fixes-rev2-smooth.R` and
-  `-smooth-cross.R`): convergence codes other than 0 in 11 against 16
+  smooth shapes): convergence codes other than
+  0 in 11 against 16
   on the old basis, non-finite fixed-effect standard errors in 37
   against 31, and 9 fits on each build more than 1e-3 below the best
   `logLik` either build or mgcv found, 6 of them the same fits; each
@@ -8333,7 +8310,7 @@ assertions, up from 387 at 0.67.0.
   dimension, which was the old default. The code comment that called
   the old default brms's was wrong: brms's `gp()` signature has
   `iso = TRUE`, and its Stan program for `gp(x, z)` declares one
-  lengthscale (`dev/gpby-brms-explore.R`).
+  lengthscale.
 
 * **Prior class `"sd"` no longer reaches a `gp()` term.** brms priors a
   GP's marginal standard deviation as class `"sdgp"` and its
@@ -8350,8 +8327,8 @@ assertions, up from 387 at 0.67.0.
 
 * **`summary()$gp` labels a lengthscale row with brms's
   name**, `lscale(gpxzx)` and `lscale(gpxzz)` where it wrote
-  `lscale(gpxz[1])` and `lscale(gpxz[2])` for `gp(x, z, iso = FALSE)`
-  (`dev/gpby-p1-sumgp.R`). Code that indexed the table by the old row
+  `lscale(gpxz[1])` and `lscale(gpxz[2])` for `gp(x, z, iso = FALSE)`.
+  Code that indexed the table by the old row
   names must use the new ones.
 
 * **`cs()` in the formula of a parameter other than the latent
@@ -8360,7 +8337,7 @@ assertions, up from 387 at 0.67.0.
   every predictor went into the one slot the ordinal densities read,
   so `bf(y ~ x, disc ~ cs(z))` fitted `y ~ x + cs(z)` under disc's
   name, its log-likelihood that model's to 1.1e-9, with the
-  coefficients reported as `disc_z[k]` (`dev/ordmix-base-behavior.R`).
+  coefficients reported as `disc_z[k]`.
 
 * **`conditional_effects(method = "predict")` reports the median of
   its simulated responses as `estimate__`**, as brms reports the median
@@ -8370,7 +8347,7 @@ assertions, up from 387 at 0.67.0.
   discrete family when `ndraws` is odd, inside the bounds of a
   truncated one. At a Poisson fit's x = -1, 0, 1 it is 1, 2, 4, where
   it was 1.46, 2.52, 4.35, and brms's median at the same parameters is
-  1, 2, 4 (`dev/fixes-ce-pred.R`, `test-ce-predict-median.R`).
+  1, 2, 4.
   frmtmb.sample's draws route reported the median already. The user's
   decision of 2026-10-06.
 
@@ -8397,7 +8374,7 @@ assertions, up from 387 at 0.67.0.
   (factor and numeric `by`, `cmc = FALSE`, `gr = FALSE`, isotropic and
   anisotropic two-dimensional) brms's Stan log density at frmtmb's
   estimates equals frmtmb's joint density to 2.8e-14 and its gradient
-  in the latent values vanishes to 2.6e-14 (`dev/gpby-lpcheck.R`); the
+  in the latent values vanishes to 2.6e-14; the
   exact form's marginal likelihood is the closed form to 1e-8 relative
   (`tests/testthat/test-gp-by.R`). A by-level the fit never saw is
   refused with brms's own message, `allow_new_levels = TRUE` included,
@@ -8426,7 +8403,7 @@ assertions, up from 387 at 0.67.0.
   `extra_var` exactly. It is a sparse `Matrix` where its sources cover
   few entries, an empty one (nothing allocated) on a fit with no such
   source, and dense otherwise: a 2000-row grid past an exact `gp()`'s
-  data peaks at 106 MB in the call (`dev/gpby-p1-mem3.R`). One call on
+  data peaks at 106 MB in the call. One call on
   a stacked grid gives the covariance between two grids.
 
 * **`frm_extra_cov_deriv()`**, the covariance of the `order`-th
@@ -8436,8 +8413,7 @@ assertions, up from 387 at 0.67.0.
   design rows. Differencing `extra_cov` itself divides its rounding by
   the step to the fourth power at order 2, which gave a standard error
   of 0 past an exact `gp()`'s data and up to 1.5 for the curvature of a
-  term linear in the variable, whose true value is 0
-  (`dev/reviews/2026-10-05-gpby.md`, B1).
+  term linear in the variable, whose true value is 0.
 
 * **`emmeans()` on an exact `gp()` at a position the fit did not see.**
   Refused until now; the kriging covariance across the grid enters `V`,
@@ -8460,10 +8436,10 @@ assertions, up from 387 at 0.67.0.
   frmtmb.sample's `posterior_epred()` and `log_lik()` report are the
   theta-weighted sums of the components'. The log density equals brms
   2.23.0's compiled program at the optimum and at three perturbed
-  parameter vectors to at most 2.5 ulp on the 20 mixture shapes of
-  `dev/ordmix-lpcheck.R`; a probit component whose latent distance
+  parameter vectors to at most 2.5 ulp on 20 mixture shapes; a probit
+  component whose latent distance
   from a threshold passes about 38 has a `NaN` density where brms's
-  is finite (one point of the review's three-component probit, sratio
+  is finite (one point of a three-component probit, sratio
   and acat mixture). `fixef()` has brms's rows in brms's
   order. `default_prior()` lists brms's threshold rows, and
   `set_prior(class = "Intercept", dpar = "mu1")` (with no `dpar` under
@@ -8496,7 +8472,7 @@ assertions, up from 387 at 0.67.0.
   thresholds, with brms's warning that the effects are experimental.
   The log density equals brms 2.23.0's compiled program to at most
   1.6 ulp under the logit and the probit, with `hu ~`,
-  `disc ~` and every threshold structure (`dev/ordmix-lpcheck.R`). A
+  `disc ~` and every threshold structure. A
   row whose `cs()` offsets cross two thresholds has a negative
   category probability: its density and `fitted()` are `NaN` there
   (brms returns the negative difference), and `simulate()` gives `NA`.
@@ -8510,7 +8486,7 @@ assertions, up from 387 at 0.67.0.
   optimum and at three perturbed points on six shapes: the logit and
   the probit, a predictor beside `cs()`, two `cs()` terms, a factor in
   `cs()`, `disc ~ 0 + z`, equidistant thresholds and a mixture with
-  `sratio()` (`dev/rel068-cs-lpcheck.R`). The offsets can make a row's
+  `sratio()`. The offsets can make a row's
   thresholds cross: such a row's density and `fitted()` probabilities
   are `NaN`, as brms's density is (brms's `posterior_epred()` returns
   the negative difference), and `simulate()` gives `NA` there.
@@ -8544,8 +8520,8 @@ assertions, up from 387 at 0.67.0.
   of the unseen positions, `gp_krig_factor()` takes the whole
   conditional covariance and LAPACK's pivoted Cholesky instead of its
   column loop: 0.020 s against 0.071 s at rank 400 of 400 positions and
-  0.161 s against 0.293 s at rank 499 of 1000, with the law unchanged
-  (`dev/rel068-krig-rank.R`). The low-rank regime the loop was built
+  0.161 s against 0.293 s at rank 499 of 1000, with the law unchanged.
+  The low-rank regime the loop was built
   for is untouched.
 
 ## Bug fixes
@@ -8555,7 +8531,7 @@ assertions, up from 387 at 0.67.0.
   every coefficient of a nonlinear parameter, so fit2's `normal(2, 2)`
   on `a ~ Age` put `mu = 2 + 2 Age` below 0 on `Gamma("identity")`.
   After such a failure the fit restarts from the placed intercepts with
-  the slopes at zero; with fit2's priors the update of ledger row
+  the slopes at zero; with fit2's priors the update of brms's test
   `brmsfit-methods:955` then converges near brms's posterior means.
   A fit that converged from its start is never restarted.
 
@@ -8597,8 +8573,8 @@ assertions, up from 387 at 0.67.0.
   evaluations per smooth or `gp()` block** where it cost one per
   coefficient. Such a block reaches a category probability only through
   its predictor's `eta`, linearly, so the derivative is the chain rule
-  `(d p / d eta) Z`. Counted calls of the fitted value on
-  `dev/gpby-fdcost.R`'s cells: a 160-coefficient `gp(x)` at three new
+  `(d p / d eta) Z`. Counted calls of the fitted value: a
+  160-coefficient `gp(x)` at three new
   rows 330 to 12, `s(x, k = 8) + (1 | g)` 26 to 16 and 24 to 14, a
   12-column `gp(x, k = 12)` 34 to 12, a control unchanged at 12.
 
@@ -8617,8 +8593,7 @@ assertions, up from 387 at 0.67.0.
   ordinal `y ~ 1` with a modeled `disc`, or `y ~ cs(x)`) were named one
   column off: `brms_par_labels()` dropped the labels of every
   distributional coefficient, so frmtmb.sample stored disc's slope as
-  `b_Intercept[1]` and the last threshold as `tau_raw[3]`
-  (`dev/ordmix-emptybeta.R`).
+  `b_Intercept[1]` and the last threshold as `tau_raw[3]`.
 
 * `?refit` says that `refit()` does not repeat the warning `frm()`
   gives when a nonlinear model's likelihood is flat at the optimum: the
@@ -8638,16 +8613,14 @@ assertions, up from 387 at 0.67.0.
   "'incl_thres' is not supported for mixture models."
 # frmtmb 0.67.0
 
-Three lanes of brms parity, each with an adversarial review and punch
-rounds: `ordinal` (brms's `disc`, threshold structures and `acat()`
-links on every ordinal family), `ceplot` (`plot()` of conditional
-effects and hypotheses, new levels in `conditional_effects()` and
-`fitted()`, small post-fit methods) and `formrobust` (addition-term
-expressions, `update()` that keeps the parameter formulas, bernoulli
-coding, the autocorrelation functions, offsets in the grids). Each
-lane's `dev/<lane>-findings.md` has the validation, the numbers and the
-scripts, and `dev/reviews/2026-09-30-<lane>.md` has the review;
-`dev/round-20260930.md` is the round's record. In brms's own ported
+This release brings brms parity for ordinal models (brms's `disc`,
+threshold structures
+and `acat()` links on every ordinal family), for conditional effects
+(`plot()` of conditional effects and hypotheses, new levels in
+`conditional_effects()` and `fitted()`, small post-fit methods) and for
+formulas (addition-term expressions, `update()` that keeps the
+parameter formulas, bernoulli coding, the autocorrelation functions,
+offsets in the grids). In brms's own ported
 suite, bin 1 now passes 387 of 494 assertions, up from 368 at
 0.66.0.
 
@@ -8663,8 +8636,8 @@ suite, bin 1 now passes 387 of 494 assertions, up from 368 at
   `Fixed dpar:`, not in `fixef(flatten = TRUE)` or `coef()`. Every
   other output of a flexible fit is unchanged: on 26 models of every
   kind, 570 of 581 outputs are `identical()` to frmtmb 0.66.0, and the
-  11 that are not are the changes listed here
-  (`dev/ordinal-p1-bitwise.R`). The likelihood cannot tell an
+  11 that are not are the changes listed here.
+  The likelihood cannot tell an
   intercept in `disc` apart from the scale of the thresholds, so the
   fit warns unless a prior holds it, also when cell-means columns
   (`disc ~ 0 + h`) add up to one; brms holds it with its default
@@ -8728,7 +8701,7 @@ suite, bin 1 now passes 387 of 494 assertions, up from 368 at
   brms's message "Argument 'formula.' will completely replace the
   original formula in non-linear models", so
   `update(fit, bf(count ~ a + b, nl = TRUE))` now refits where it was
-  refused (ledger row `brmsfit-methods:955`). The updated fit's call
+  refused (brms's test `brmsfit-methods:955`). The updated fit's call
   holds the pooled formula as a `frmtmb::bf()` call; the family goes in
   as its constructor call only when that call says everything the
   family holds, and as the family object otherwise, so an option such
@@ -8747,8 +8720,8 @@ suite, bin 1 now passes 387 of 494 assertions, up from 368 at
   so do `1`, `2`, `0.1`, `0.9`, `"no"`, `"yes"` and `FALSE`, `TRUE`).
   The coding is kept with the fit and applied to the response of
   newdata in `residuals()`, `pp_check()` and frmtmb.sample's
-  `predictive_error()`. Before, anything but 0/1 was refused (ledger
-  row `standata:75`). Two values that both lie strictly between 0 and 1
+  `predictive_error()`. Before, anything but 0/1 was refused (brms's
+  test `standata:75`). Two values that both lie strictly between 0 and 1
   are coded too, with a warning that they look like a proportion, which
   `binomial()` with `trials()` or `Beta()` fits (lme4#682); effect
   coding such as -0.5 and 0.5 does not warn. `refit()` takes the 0/1
@@ -8799,8 +8772,7 @@ suite, bin 1 now passes 387 of 494 assertions, up from 368 at
   off the logit is brms's: against brms 2.23.0's compiled Stan program
   at 29 shapes, the value agrees to at most 2.6e-16 relative and brms's
   gradient at frmtmb's optimum is at most 2.3e-4 (rows 12e to 12h of
-  `test-brms-likelihood.R`; `dev/ordinal-findings.md` lists the shapes
-  brms's own program fails on).
+  `test-brms-likelihood.R`).
 
 * `plot()` of a conditional-effects object takes every argument of
   brms's `plot.brms_conditional_effects()`: `rug`, `mean`, `stype`,
@@ -8831,8 +8803,7 @@ suite, bin 1 now passes 387 of 494 assertions, up from 368 at
   serves every response of a multivariate call. At seeds 1 to 12
   brms 2.23.0 and frmtmb choose the same level on `(1 | g)` with one or
   two unseen levels, on `(1 | g) + (1 | h)`, on `(1 | g)` in `mu` and
-  `sigma`, and within the row's by-level of `gr(g, by = f)`
-  (`dev/ceplot-oldlevels.R`, `dev/ceplot-rev-oldlevels.R`).
+  `sigma`, and within the row's by-level of `gr(g, by = f)`.
 
 * `parnames()`, brms's deprecated spelling of `variables()`, answers
   on a fit with brms's deprecation warning, once, whether or not brms
@@ -8843,9 +8814,9 @@ suite, bin 1 now passes 387 of 494 assertions, up from 368 at
   crossed `(1 | g) + (1 | h) + (1 | g:h)` with `g` and `h` at observed
   levels the data never has together, under `band = "boot"` and on
   draws. The bootstrap band has the Wald band's width (0.89 to 1.08 at
-  200 refits, seeds 5 to 7, `dev/ceplot-rev-bootratio.R`). With one
+  200 refits, seeds 5 to 7). With one
   new level in the call, the band on draws equals brms's at the same
-  draws and seed to 4.4e-16 (`dev/ceplot-crossed-brms.R`); with two,
+  draws and seed to 4.4e-16; with two,
   brms draws level by level and frmtmb draw by draw, so the bands agree
   in law and not number. A new member of an `mm()` term with a `by`
   variable is drawn in its own by-level's block: the bootstrap band is
@@ -8898,12 +8869,12 @@ suite, bin 1 now passes 387 of 494 assertions, up from 368 at
 * **brms's deprecated `0 + intercept`** is accepted with brms's warning
   ("Reserved variable name 'intercept' is deprecated") and read as brms
   reads it, a data column of ones whose coefficient is `intercept`.
-  Newdata needs no such column (ledger rows `standata:970`, `:974`).
+  Newdata needs no such column (brms's tests `standata:970`, `:974`).
 
 * **`ar()`, `ma()`, `arma()`, `cosy()` and `unstr()` exist as functions**
   that return the term, as in brms. Added to a formula,
   `bf(y ~ 1) + arma(x)`, the object is refused with brms's message
-  (ledger row `brm:112`). brms's two ways to write the terms apart from
+  (brms's test `brm:112`). brms's two ways to write the terms apart from
   the formula work: `bf(y ~ x, autocor = ~ ar(t, g))` and
   `bf(y ~ x) + acformula(~ ar(t, g))`.
 
@@ -8911,19 +8882,19 @@ suite, bin 1 now passes 387 of 494 assertions, up from 368 at
 
 * **`frm(drop_unused_levels = )`**, brms's argument. With `FALSE` an
   unused level of a factor predictor gives a column of zeros, which
-  frmtmb drops with its rank-deficiency message (ledger row
+  frmtmb drops with its rank-deficiency message (brms's test
   `standata:1133`: brms keeps the column).
 
 * **`autocor()` on a fit**, brms's deprecated accessor, returns `NULL`
   with brms's deprecation warning, as brms does for every fit since
-  2.11 (ledger rows `brmsfit-methods:112`, `:113`).
+  2.11 (brms's tests `brmsfit-methods:112`, `:113`).
 
 * **`predict(newdata = )` under `ar()`/`arma()` with `cov = FALSE`
   answers when the response is `NA`** in some rows, or absent. As in
   brms's `.predictor_arma()`, the recursion runs in each group's time
   order and a missing response is filled with a draw from the family
   at its shifted mean, so the rows after it read that draw's residual.
-  Before, the call was refused by name (ledger row
+  Before, the call was refused by name (brms's test
   `brmsfit-methods:747`). **`fitted()` diverges from brms here, on
   purpose:** brms fills with a draw per posterior draw, so its
   `fitted()` carries the fill's spread, and a maximum likelihood fit has
@@ -8989,14 +8960,10 @@ suite, bin 1 now passes 387 of 494 assertions, up from 368 at
 
 # frmtmb 0.66.0
 
-Six lanes of brms parity, each with an adversarial review and one to
-three punch rounds: `sampfix`, `fams2`, `aterms2`, `formula2`, `defects`
-and `postfit2`. Each lane's `dev/<lane>-findings.md` has the
-validation, the numbers and the scripts, and
-`dev/reviews/2026-09-29-<lane>.md` has the review; `dev/round-20260929b.md`
-is the round's record. Silent wrong answers fixed: the display of an
-observed group under `re_formula = NULL`, the bootstrap of a model with
-a smooth, the linear predictor of an ordinal `cs()` fit, and the
+This release brings brms parity for sampling, families, addition
+terms, formulas and post-fit methods. Silent wrong answers fixed: the
+display of an observed group under `re_formula = NULL`, the bootstrap
+of a model with a smooth, the linear predictor of an ordinal `cs()` fit, and the
 residuals of a missing `mi()` response. In brms's own ported suite,
 bin 1 now passes 368 of 494 assertions, up from 275 at 0.65.0.
 
@@ -9014,10 +8981,10 @@ bin 1 now passes 368 of 494 assertions, up from 275 at 0.65.0.
   names. The old `NA` default redrew each smooth from its prior, which
   treated a smooth as a group effect, contrary to the package's own
   `re_formula` rule, and turned the spread of the fitted curve into the
-  spread of random curves. On `dev/simnewdata-boot.R`'s `y ~ s(x)` (200
+  spread of random curves. On a fit of `y ~ s(x)` (200
   rows, 40 refits) the bootstrap SD of the smooth's SD parameter was
   1.4376 at `NA` and 0.3693 at `NULL`; it is 0.3693 at both now, and
-  the replicates are identical (`dev/postfit2-p1-simboot.R`).
+  the replicates are identical.
   `confint(method = "boot")` calls `frm_bootstrap()` and changes with it
   on a model with a smooth.
 
@@ -9026,7 +8993,7 @@ bin 1 now passes 368 of 494 assertions, up from 275 at 0.65.0.
   times now, the same under `re_formula = NA` and `NULL`, and 0.75 to
   1.03 times on `y ~ s(x) + (1 | g)` at the population, at a new group
   and at an observed one, where the old band missed its own estimate
-  (`dev/postfit2-p1-smooth.R`, 60 refits).
+  (60 refits).
 * **`nobs()` is brms's `nobs()`: the rows of the data**, after the rule
   for missing values and before any `subset()` cut, and
   `nobs(fit, resp = )` one response's rows. It refused `resp` before.
@@ -9181,13 +9148,13 @@ bin 1 now passes 368 of 494 assertions, up from 275 at 0.65.0.
   is the `re_formula = NA` rule of 0.65.0. At brms's parameter values
   (a `fixed_param` brms fit at the frmtmb estimate) the curve equals
   brms's to 3.8e-15 on `s(x)`, `s(z, by = f)` and `t2(x, z)`, with
-  identical rows, columns and attributes
-  (`dev/postfit2-brms-compare.R`). The help page of
+  identical rows, columns and attributes.
+  The help page of
   `conditional_effects()` said that function "also covers what brms
   calls `conditional_smooths()`". It did not: it draws the expected
   response, which on `y ~ f + s(x) + s(z, by = f)` sits 0.0213 above
-  the `s(x)` term with a standard error up to 1.214 times the term's
-  (`dev/postfit2-before.R`). The sentence is gone.
+  the `s(x)` term with a standard error up to 1.214 times the term's.
+  The sentence is gone.
 * **`make_conditions()`** and **`update_adterms()`**, brms's helpers.
   Their output is `identical()` to brms's on 5 and 9 inputs.
   `update_adterms()` also takes a `bf()` formula and keeps its other
@@ -9211,7 +9178,7 @@ bin 1 now passes 368 of 494 assertions, up from 275 at 0.65.0.
   2.1e-11 relative. Its standard error matched the standard deviation
   of 20000 curves drawn from the fit's covariance: median ratio 1.0014
   and 1.0008 over 100 grid points for two seeds, against a Monte Carlo
-  error of 0.005 (`dev/postfit2-nlmc.R`). A display that runs through
+  error of 0.005. A display that runs through
   several predictors (the mean of a zero-inflated family, say), or a
   new level of a group-level term the displayed predictor itself reads,
   still needs `band = "boot"`, and says so; a group only another
@@ -9277,7 +9244,7 @@ bin 1 now passes 368 of 494 assertions, up from 275 at 0.65.0.
   by a placeholder. Under `band = "boot"` every replicate then drew
   fresh effects into the first level, so levels 1 and 2 got the same
   band, bit for bit, and the band did not contain its own estimate.
-  Found by lane sampfix on the draws method, which shares the
+  Found on the draws method, which shares the
   construction. Now:
 
   - a row reads its groups' fitted effects where it sets them to
@@ -9297,7 +9264,7 @@ bin 1 now passes 368 of 494 assertions, up from 275 at 0.65.0.
   On `y ~ x + (1 | g)` with a group SD of 2 the refits' mean at an
   observed level sat 0.857 modes from its estimate before and 0.089
   after, and the boot band went from 3.117 to 0.998 times the Wald
-  band (`dev/postfit2-celevel.R`). Only group-level terms enter this
+  band. Only group-level terms enter this
   rule: a model with none reads nothing new under `re_formula = NULL`,
   so its band there is its band under `NA`. Reusing a
   bootstrap (`boot = attr(ce, "boot")`) for a call whose refits are
@@ -9315,7 +9282,7 @@ bin 1 now passes 368 of 494 assertions, up from 275 at 0.65.0.
     level with the SD of its own `f` level. On draws at brms's
     parameter values, at `g = "99"` with `f = "a"` or `"b"`, the curve
     and band equal brms's (`sample_new_levels = "gaussian"`, same seed)
-    to 8.9e-16 (`dev/postfit2-p2-brms.R`). With `g` unset, brms 2.23.0
+    to 8.9e-16. With `g` unset, brms 2.23.0
     stops ("missing sd_g__Intercept:f"); frmtmb answers as for `"99"`.
   - `mm(g1, g2)`: the grid held unset members at their first level, an
     observed group, without a word. They are now `NA` and read a new
@@ -9326,13 +9293,12 @@ bin 1 now passes 368 of 494 assertions, up from 275 at 0.65.0.
     (3.52 to 3.63). At an observed `g1 = g2 = "2"`, the boot band was
     5.1 to 6.0 times the Wald band, near the population curve, because
     the term was redrawn; the term is held now, and the ratio is 1.03
-    to 1.23 (`dev/postfit2-p2-checks.R`). A row with one member
+    to 1.23. A row with one member
     observed and one new is refused by name on `band = "boot"`.
     Beside a plain `(1 | g1)`, with `g1` unset or unseen, both terms
     now draw a new level on `band = "boot"` and on draws; they were
     refused. The new-level offsets have the model's variance in both
-    packages: 1.0085 against brms's 0.9994, SE 0.013, over 12000 draws
-    (`dev/postfit2-p3-brms.R`).
+    packages: 1.0085 against brms's 0.9994, SE 0.013, over 12000 draws.
   - A factor-smooth, or a smooth with a `by` factor, set to a level
     that the fit never saw returned an `NA` estimate under
     `re_formula = NULL`, and under `re_formula = NA` a message that
@@ -9403,12 +9369,9 @@ bin 1 now passes 368 of 494 assertions, up from 275 at 0.65.0.
 
 # frmtmb 0.65.0
 
-Seven lanes, each with an adversarial review. Each lane's
-`dev/<lane>-findings.md` has the validation, the numbers and the scripts,
-and `dev/reviews/2026-09-29-<lane>.md` has the review. Three silent wrong
-answers are fixed: `cs()` on a factor, `re_formula = NA` on a fit with a
-factor-indexed smooth, and the standard error of a category probability
-on any fit with a smooth.
+Three silent wrong answers are fixed: `cs()` on a factor,
+`re_formula = NA` on a fit with a factor-indexed smooth, and the
+standard error of a category probability on any fit with a smooth.
 
 ## Breaking changes
 
@@ -9664,9 +9627,8 @@ on any fit with a smooth.
   `Inf - Inf` above `nu = 5.1e305`, so the density left the gaussian
   limit it should approach and then stopped being a number. How far it
   drifted depends on the design, so no single figure is quoted here:
-  `dev/arcovsample-log/tnu.txt` has one construction and
-  `dev/arcovsample-rev-log/13-rrl-ref.txt` another, with the loss
-  reaching hundreds to tens of thousands of log units before the `NaN`.
+  on two measured constructions the loss reached hundreds to tens of
+  thousands of log units before the `NaN`.
   A sampler reaches those values whenever `nu` is weakly identified, so
   `frmtmb.sample`'s `log_lik()` of a `set_rescor(TRUE)` Student-t model
   gave `NaN` for most draws. It now equals the objective's own
@@ -9705,8 +9667,8 @@ on any fit with a smooth.
   at position `k` carries the lags up to `k - 1`, and from
   `max(p, q) + 1` on a row carries all of them. Measured over `ar(1)`,
   `ar(2)`, `ar(3)`, `ma(2)`, `arma(2, 2)` and `arma(3, 1)` on groups of
-  unequal length, one of them a single row
-  (`dev/arcovsample-log/firstrows.txt`). The likelihood was always this;
+  unequal length, one of them a single row.
+  The likelihood was always this;
   only the sentences were wrong.
 
 * `?frmtmb-me` documents what `me()` returns, and a roxygen block in
@@ -9715,9 +9677,8 @@ on any fit with a smooth.
 
 # frmtmb 0.64.0
 
-brms parity: every gap in the model menu that the last round listed is
-closed. Each lane's `dev/<lane>-findings.md` has the validation, the
-numbers and the scripts that produced them.
+brms parity: every gap in the model menu that 0.63.0 listed is
+closed.
 
 ## New brms grammar
 
@@ -9936,8 +9897,7 @@ numbers and the scripts that produced them.
 * The `pp_check(type = "error_binned")` refusal on a multinomial fit
   calls the response a set of counts over categories, not a category.
 
-Five defects filed in the 0.62.0 round (lane `wt-predfix`;
-`dev/predfix-findings.md` has each reproduction and measurement).
+Five defects filed at 0.62.0.
 
 * **BREAKING: a fit with a badly scaled predictor is now standardized
   by default.** `frmtmb_control(autoscale = )` defaults to `NULL`,
@@ -10129,8 +10089,7 @@ Five defects filed in the 0.62.0 round (lane `wt-predfix`;
   `?frmtmb_family`.
 
 Seven places where frmtmb answered differently from brms 2.23.0 on the
-same model (lane `wt-correct`; `dev/correct-findings.md` has each
-construction and its brms measurement).
+same model, each measured against brms.
 
 * **BREAKING: `residuals()` refuses `type = "response"` (brms's
   `"ordinary"`, also the default) and `type = "pearson"` on an ordinal
@@ -10214,8 +10173,7 @@ construction and its brms measurement).
 
 `predict()` and `fitted()` carry the uncertainty in the group effects at
 a grouping level the fit saw, as brms does (user decision, 2026-09-22),
-and `re_formula` keeps the terms it names (lane `wt-reunc`).
-`dev/reunc-findings.md` has the construction and every measurement.
+and `re_formula` keeps the terms it names.
 
 * **`predict()` draws the group effects at a known level.** Each
   replicate draws the whole vector of group effects from its
@@ -10287,7 +10245,7 @@ and `re_formula` keeps the terms it names (lane `wt-reunc`).
   differ, which matters for `dharma_residuals()` and for `pp_check()`
   on a fit, because both go through `simulate()`. What a partial
   formula should MEAN there is a decision rather than a fix, since
-  brms has no `simulate()`; it is filed in `dev/test-backlog.md`.
+  brms has no `simulate()`; it is filed in the test backlog.
 
 * **BREAKING: a `re_formula` term that matches no term of the fit is an
   error** that names the term and lists the fit's terms. It used to be
@@ -10304,11 +10262,10 @@ and `re_formula` keeps the terms it names (lane `wt-reunc`).
 
 # frmtmb 0.61.0
 
-The silent wrong answers brms's own ported test suite found
-(item 2.6f, lane `wt-adefects`). Each one is a case where frmtmb
+The silent wrong answers brms's own ported test suite found. Each one
+is a case where frmtmb
 returned a number where brms refuses, or returned the wrong number with
-nothing said. `dev/adefects-findings.md` has the construction and the
-before-and-after figure for every item.
+nothing said.
 
 * **BREAKING: `ar()`, `ma()`, `arma()`, `cosy()` and `unstr()` take ONE
   VARIABLE NAME as the time index.** An expression was evaluated against
@@ -10366,7 +10323,7 @@ before-and-after figure for every item.
   `frmtmb.sample` re-exports it rather than defining a second one. It
   used to be "could not find function".
 
-* **BREAKING: `predict()` is brms's `predict()`** (item 2.6d). It
+* **BREAKING: `predict()` is brms's `predict()`**. It
   returns a summary of the PREDICTIVE distribution of the response,
   with observation noise in it, in the columns `Estimate`,
   `Est.Error`, `Q2.5` and `Q97.5`. It used to return the LINEAR
@@ -10394,8 +10351,7 @@ before-and-after figure for every item.
   at the estimates alone. The random effects of a level the fit SAW
   stay at their conditional modes, as everywhere else in this package,
   so their own conditional variance is NOT in the interval;
-  `?predict.frmtmb_fit` says so and `dev/shapes-findings.md` reports
-  the measured coverage of each arm. `ndraws` sets the number of
+  `?predict.frmtmb_fit` says so. `ndraws` sets the number of
   replicates (default 1000), `summary = FALSE` returns them, and
   `robust`, `probs` and `transform` are brms's and are answered.
   `draw_ids`, `cores` and `sort = TRUE` are refused by name.
@@ -10447,7 +10403,7 @@ before-and-after figure for every item.
   Every cell of a response non-finite is an error.
 
 * **BREAKING: `fitted()`, `residuals()`, `fixef()`, `vcov()`,
-  `ngrps()` and `summary()` return brms's shapes** (item 2.6f).
+  `ngrps()` and `summary()` return brms's shapes**.
 
   - `fitted()` and `residuals()` return an `n` by 4 matrix with the
     columns `Estimate`, `Est.Error`, `Q2.5` and `Q97.5`, where they
@@ -10477,8 +10433,8 @@ before-and-after figure for every item.
     THRESHOLDS and its `cs()` coefficients, which they left out
     entirely. On `bf(ord ~ x) + cumulative()` they are the rows
     `Intercept[1]`, `Intercept[2]`, `x` and a 3 by 3 covariance,
-    which is what brms gives on the same model; the lane gave `x` and
-    1 by 1, and `print(fit)` showed a one-row coefficient block. The
+    which is what brms gives on the same model; before, they gave `x`
+    and 1 by 1, and `print(fit)` showed a one-row coefficient block. The
     threshold `Est.Error` is the delta method over the joint
     covariance, because the family may estimate increments rather
     than the thresholds themselves. A `cs(z)` term adds `z[1]`,
@@ -10531,7 +10487,7 @@ before-and-after figure for every item.
   group's mode, and for `cratio()` and `acat()` it is the mode minus
   the threshold, brms's two sign conventions. brms's own `coef()` on a
   cumulative and an acat fit reproduces exactly those formulas, draw
-  by draw (`dev/shapes-p2-brmsref.R`). It used to repeat the
+  by draw. It used to repeat the
   thresholds unchanged in every group beside a stray `(Intercept)`
   column holding the mode alone.
 
@@ -10609,14 +10565,13 @@ before-and-after figure for every item.
   and none of the methods added here needs a newer one:
   `insight::get_residuals` and `insight::get_predicted` are generics
   insight has had since 0.9, and `marginaleffects`'s four extension
-  generics are unchanged. `lmtest` is used by `dev/shapes-interop.R`
-  and by nothing in the package.
+  generics are unchanged. Nothing in the package uses `lmtest`.
 
 # frmtmb 0.60.0
 
 * `tmbstan (>= 1.2.1)` in Suggests. tmbstan 1.2.1 is the first build that
   samples the model rather than a standard normal when built against
-  StanHeaders 2.39 (dev/tmbstan121-findings.md).
+  StanHeaders 2.39.
 
 * **BREAKING: every condition frmtmb raises is classed**, the contract
   brms keeps with `brms_error`. An error has the class
@@ -10739,7 +10694,7 @@ before-and-after figure for every item.
   poisson("inverse"))`), and any link but `"logit"` on `categorical()`
   reached by name. Every pair brms accepts still constructs and fits:
   207 fits give the same log-likelihood as before to ten decimals. The
-  sets are read out of brms by `dev/famlink-gen-links.R`, not typed.
+  sets are read out of brms by a generator, not typed.
   `nbinom1()`, `tweedie()` and `huber()` have no brms family and take
   the set of `negbinomial`, `Gamma` and `gaussian`. A custom link object
   is not held to a set.
@@ -10863,7 +10818,7 @@ before-and-after figure for every item.
   intercept blocks on `g`, and only the sum of their variances is
   identified: on a 240-row construction the two intercept standard
   deviations came out 0.56151 and 0.56093, the log likelihood equal to
-  that of `(x | g)` alone (`dev/priorform-base-behaviour.R`). What stops
+  that of `(x | g)` alone. What stops
   working: every such repeat, including `(1 | g) + (x || g)`,
   `(1 | g:h) + (1 | g/h)` and `(1 | mm(g, h)) + (x | mm(g, h))`. Write
   the coefficient in one term. This includes the animal model's
@@ -10889,8 +10844,7 @@ before-and-after figure for every item.
   such as `bf(y ~ (1 | g), sigma ~ (1 | g))`, are still accepted. On
   489 generated designs and 158 formulas harvested from brms's own
   tests, vignettes and examples, the refusal fired on none that brms
-  accepts and missed none that brms refuses
-  (`dev/priorform-falsealarm.R`).
+  accepts and missed none that brms refuses.
 
 * **BREAKING, and the defect it fixes.** `cs()`, a smooth (`s()`,
   `t2()`, `te()`, `ti()`), `gp()`, an autocorrelation term and `mmc()`
@@ -10942,8 +10896,7 @@ before-and-after figure for every item.
   brms: a `coef` over its class, and a `group` over a class-wide `sd`
   or `cor`. The later one used to win, so a coefficient prior written
   BEFORE its class prior was silently replaced by it. Fits change only
-  for that order: on the construction in
-  `dev/priorform-punch-order.R` (seed 20260916),
+  for that order: on one measured construction (seed 20260916),
   `coef = "x"` then class `b` moved from a log likelihood of -261.34 to
   -409.94, the value the other order always gave, and a group `sd`
   prior then a class `sd` prior on a beta model from 211.86 to 215.28.
@@ -11025,8 +10978,7 @@ before-and-after figure for every item.
   a multivariate model's residual correlations `rescor__ya__yb`. Checked
   against the names brms derives for thirteen models, including those
   hostile names and the unmodeled shape, nu, phi, zi and hu: 210 of 210
-  present and none extra, 12 of 210 before
-  (`dev/brmsnames-findings.md`).
+  present and none extra, 12 of 210 before.
 
   What stops working: a bare coefficient name in `variables()`'s output
   (`"x" %in% variables(fit)`), a `hypothesis()` string that names a
@@ -11078,8 +11030,7 @@ before-and-after figure for every item.
   `hyp_shadow_disarm()` are no longer exported.
 
 * **BREAKING: names that brms's renaming would give twice are handled as
-  brms handles each case.** Measured on brms 2.23.0
-  (`dev/brmsnames-rev-collide-brms.R`):
+  brms handles each case.** Measured on brms 2.23.0:
   - two design columns of one predictor that rename alike,
     `y ~ Intercept + x`, are refused when the model is built, with
     brms's "Internal renaming led to duplicated names";
@@ -11496,8 +11447,7 @@ tolerance derived from the run. It was never two optima.
   depends on no parameter at all: six terms reach 1e-16 at `x = 12`
   where four need `x = 28`, so the shift is 12 and not 25. That halved
   the vector-path cost, and the sweep behind it found no accuracy
-  ordering between the two. `dev/reviews/2026-09-08-remlopt.md` has
-  the numbers.
+  ordering between the two.
 
   The permuted and unpermuted fits now agree: the log likelihood is
   BITWISE identical where it was 0.004862 apart, and the parameter
@@ -11774,7 +11724,7 @@ Modeling port, which had to work around them; the workarounds are gone.
   built on. Every other residual type works, and `dharma_residuals()`
   covers the same ground.
 The link registry became reachable and findable. It has held seventeen
-links since the last round; almost none of them could be named from
+links since 0.53.0; almost none of them could be named from
 the grammar or found in the help.
 
 * New `frmtmb-links` help topic documents every link: what it maps, its
@@ -12154,7 +12104,7 @@ sixth extension, brings reinforcement-learning families.
   zero. `logLik()`, the estimates, `ranef()`'s values and `VarCorr()`
   are bit-identical, and so is every reported number for `escar`,
   `icar` and `bym2`. This closes the residual the 0.52.0 entry below
-  documented and the `esicar` review recorded as R2. Prediction
+  documented for `esicar`. Prediction
   standard errors for a reduced-rank (`rr`) block are unaffected: they
   already went through this Jacobian.
 
@@ -12366,7 +12316,7 @@ accumulator families.
   one protocol seam it wanted and did not find: `loglik` returns one
   scalar, so `frm(importance =)` and a pointwise log-likelihood are
   out of reach even for a sequential family whose likelihood does
-  factorize. See `dev/rl-findings.md`.
+  factorize.
 
 * The drift-diffusion extension is renamed frmtmb.eam (evidence
   accumulation models); see its NEWS.
@@ -12399,8 +12349,7 @@ accumulator families.
   their link string through `stats::make.link()` before `frm()` sees it,
   so the four names `stats` does not know (`probit_approx`, `softit`,
   `softplus`, `squareplus`) have to come in through one of frmtmb's own
-  family constructors. See `vignette("brms-migration")` and
-  `dev/links-findings.md`.
+  family constructors. See `vignette("brms-migration")`.
 
 * BUG FIX. `conditional_effects()` returned an INVERTED band on every
   decreasing link. `inverse` and `1/mu^2` send the lower linear
@@ -12424,8 +12373,8 @@ accumulator families.
   the inversion was not new: it reproduces on `Gamma(link = "inverse")`
   with the link registry untouched.
 
-The ten defects the brms post-fit method tier recorded in
-`dev/brms-methods-tests.md`, repaired. Nine of them are in
+The ten defects the brms post-fit method tier recorded, repaired.
+Nine of them are in
 `conditional_effects()`, which now returns brms's frame, brms's grid
 and brms's numbers wherever the two packages mean the same thing.
 
@@ -12983,7 +12932,7 @@ addition terms.
   `car()` in its escar and icar forms (row 19). Four divergences over
   three rows are recorded and asserted rather than skipped: the exact
   `gp()` nugget, brms's `ar(cov = FALSE)` likelihood, and the esicar and
-  bym2 CAR parameterizations. See `dev/brms-likelihood-tests.md`.
+  bym2 CAR parameterizations.
 
 * `tests/testthat/test-brms-methods.R` is a new opt-in tier that
   compares what the post-fit methods RETURN against brms, rather than
@@ -12995,8 +12944,8 @@ addition terms.
   per row, `fixef()`, `ranef()`, `VarCorr()`, `hypothesis()` point
   estimates and the one-way `conditional_effects()` grid and estimate
   all agree to the last bit across the shapes the translator handles.
-  Where they do not, the difference is recorded and asserted in
-  `dev/brms-methods-tests.md` rather than tolerated, each with a
+  Where they do not, the difference is recorded and asserted
+  rather than tolerated, each with a
   verdict: 10 are frmtmb defects, 8 are paradigm differences that are
   right for a maximum-likelihood fit, and 8 are open design choices.
   The sharpest is `conditional_effects()` on a zero-inflated fit, which
@@ -13228,9 +13177,9 @@ changes.
   that is what once made `pars$b` read `beta`, `ctx$mix` read
   `mix_g`, and `par_template$theta` read `thetaac`. Comparing the
   two trees with every `$` normalized to `[[` shows no collateral
-  edit in any of the swept files. `dev/bracket-sweep.md` holds the
-  inventory, separating the containers whose collision was already
-  reachable from those that were only prone.
+  edit in any of the swept files. The inventory separates the
+  containers whose collision was already reachable from those that
+  were only prone.
 * `VarCorr()` no longer reads the residual-autocorrelation
   parameters where the random-effect covariance parameters belong,
   on a model with an autocorrelation structure and no random
@@ -13243,7 +13192,7 @@ changes.
 * The reference sites for frmtmb and its four extensions are now one
   site: each extension builds into a subdirectory of `docs/`, and a
   reference to a function or a vignette in another of the five
-  packages becomes a link. Build them with `dev/build-docs.R`.
+  packages becomes a link.
 * Three published reference pages have been broken since the
   sampling surface moved out at 0.47.0. Redirect stubs left by that
   split shadowed real topics, and `loo.html` redirected to its own
@@ -13350,8 +13299,8 @@ AD-safe scope, and the extension API passes its first outsider test.
   better than 1e-12 through a tape-safe two-series blend. It was
   built against the exported extension API alone, with no core
   change and no reach into internals, which makes it the API's first
-  acceptance test from an outsider's position; its findings ledger
-  drives the next round of interface hardening.
+  acceptance test from an outsider's position; what it found drives
+  the next round of interface hardening.
 
 * `hmm()` and `lca()` moved to the companion package
   `frmtmb.latent`, with `hmm_probs()`, `hmm_viterbi()`,
@@ -13468,7 +13417,7 @@ extensions split.
   variance, a structured simulator, and twelve capability flags, each
   with the message its refusal shows. `frmtmb_family()` gains
   `structure =`. A structured family can now be written outside the
-  package; `dev/structured-family-protocol.md` is the contract.
+  package; `?frmtmb_structure` is the contract.
 * `mixture(groups = )` and `hmm()` reach the core through that one
   slot. The objective's response loop has one branch for both instead
   of one each, the model frame carries one `blocks` slot, and
@@ -13498,7 +13447,7 @@ real facets, and parameter names become discoverable.
   formula route applies. Both routes sample a posterior, and a
   prior-free `brm()` call translated onto a fitted model no longer
   pins the chain at whatever boundary mode maximum likelihood found.
-  On the kidney model of `dev/brms-vignette-audit.md`, `sd(patient)`
+  On the kidney model of the brms vignette audit, `sd(patient)`
   goes from 3.1e-4 with a 3e-6-wide interval to 0.49 with a
   [0.04, 1.14] interval, and the largest R-hat from 1.57 to 1.10.
   This is a behavior change for existing scripts that sampled a fit:
@@ -13623,8 +13572,7 @@ Windows.
   gradient, gated by a test that keeps the old dense code inline.
   The speedup is orders of magnitude once blocks are large
   (milliseconds where the dense form took seconds at d = 800, and
-  tens of seconds at d = 2000); `dev/sparsear1-bench.R` measures it
-  on the host at hand.
+  tens of seconds at d = 2000).
 * A long time series is now an ordinary `ar1()` block. The
   multivariate stochastic-volatility model of Skaug and Yu (2014)
   fits at its published 945 time points in seconds, agreeing with the
@@ -13633,12 +13581,11 @@ Windows.
 
 ## The brms vignettes, measured
 
-* `dev/brms-vignettes/` translates the brms vignettes call by call,
+* An audit translates the brms vignettes call by call,
   each model down both paths: the maximum-likelihood fit with its
   post-processing surface, and `frm_sample()` with the posterior
   workflow. Every one of 567 calls carries a label (clean, spelling,
-  behavior, missing, or refusal), and
-  `dev/brms-vignette-audit.md` holds the measured scoreboard: about
+  behavior, missing, or refusal), and the measured scoreboard is: about
   7 of 10 model calls port unchanged, about 4 of 10 of all calls.
   README's port claim now states both figures.
 * The audit's cheapest finding is applied: the draws and fit surfaces
@@ -13686,8 +13633,7 @@ and validated beyond the gaussian case.
   ordinal GLMM, lr_test's `map =` restrictions written as plain
   formulas, and a million-row regression; 3 are expressible but
   pinned or cost-capped; 19 name the capability that blocks them.
-  `dev/tmb-examples-audit.md` carries the table, and every
-  replicating example is a self-contained regression in
+  Every replicating example is a self-contained regression in
   `test-tmb-examples.R` with its reference likelihood written inline.
 * The Kalman-filter node the roadmap held open is closed by
   measurement rather than opinion: the filter and the Laplace route
@@ -13740,8 +13686,7 @@ draws surface, and the pkgcheck container as a local pre-push gate.
   prebuilt tmbstan binary, or a rebuild against StanHeaders 2.32.10).
   Affected in the wild: Linux CRAN installs of tmbstan built against
   StanHeaders 2.39, and source installs elsewhere; prebuilt binaries
-  are safe. `dev/prior-dropping-investigation.md` carries the proof
-  and the upstream issue text.
+  are safe.
 * Three CI cycles of chain-agreement failures in pkgcheck's container
   were this bug, not chain luck: the container reproduces them
   deterministically, and a one-line patch to tmbstan's generator
@@ -13771,12 +13716,12 @@ draws surface, and the pkgcheck container as a local pre-push gate.
 * `pp_check()` on draws previously accepted neither spelling and
   leaked `re.form` into bayesplot as an unknown argument.
 * `set_rescor()` takes brms's `rescor`; `rescor_value` stays as an
-  alias. New `dev/brms-api-diff.md`: the formals of all 92 exports
-  shared with brms 2.23.0, diffed and triaged.
+  alias. The formals of all 92 exports shared with brms 2.23.0 are
+  diffed and triaged.
 
 ## The pkgcheck container, locally
 
-* `dev/run-pkgcheck-docker.sh` and `dev/pkgcheck-docker.md` run
+* A local script runs
   rOpenSci's pkgcheck-action container against the source tree on
   Windows docker, mirroring CI line for line, with a gates on/off
   switch for the sampler-agreement tests and a token-scrubbed
@@ -13863,8 +13808,8 @@ hand-maintained counts in favor of an enforced uniqueness property.
   package's documented inferential surface, with every citation
   verified against source.
 * README gains the required statement of need and an installation
-  section; `codemeta.json` is regenerated; `dev/submission-draft.md`
-  fills the submission template, with the r-universe dependency
+  section; `codemeta.json` is regenerated; a draft fills the
+  submission template, with the r-universe dependency
   precedent verified from brms, bayesplot and bridgesampling's own
   DESCRIPTION files.
 * `?frm` documents what `data` accepts: a tibble, a data.table and a
@@ -13939,8 +13884,8 @@ written down.
   divergence storm on one seed becomes 120 (centered) and 116
   (non-centered) with no divergences, against ~122 for the matched brms
   model. The prior is what closed the gap; non-centering the block is a
-  wash on this model. `dev/benchmarks.md` has the table and the
-  distribution-level validation of the density.
+  wash on this model. The density is also validated at the level of
+  the distribution.
 * A MAP fit takes the same prior:
   `frm(..., priors = set_prior("lkj(2)", class = "cor"))` penalizes the
   correlation toward zero. Maximum likelihood is unaffected, because
@@ -13951,9 +13896,9 @@ written down.
 * A mechanical lint pass: the three `on.exit()` calls gain
   `add = TRUE` (none was clobbering another handler), one
   `any(duplicated())` becomes `anyDuplicated()`, one literal pattern
-  gains `fixed = TRUE`. `dev/lint-policy.md` records what was swept
-  and what is deliberately not chased, with reasons, ahead of the
-  rOpenSci submission.
+  gains `fixed = TRUE`. A lint policy records what was swept and what
+  is deliberately not chased, with reasons, ahead of the rOpenSci
+  submission.
 
 # frmtmb 0.38.0
 
@@ -13990,7 +13935,7 @@ and circular.
   CENTERED parameterization, beating the matched brms throughput.
   brms is ahead there because `lkj(1)` is proper, not because it
   non-centers. An LKJ default on correlations is the queued
-  follow-up; `dev/benchmarks.md` carries the measurements.
+  follow-up.
 * `check_laplace()` reports each parameter's bulk effective sample
   size and says so when the chain mixed too poorly to judge the
   approximation, instead of letting a sick chain read as a Laplace
@@ -14175,8 +14120,8 @@ patches for upstream.
   frmtmb's to fix: RTMBode's solver wrapper lets deSolve failures
   escape as R errors into Stan's C++ (a hard error when a rate
   reaches infinity, and an early return with fewer rows than
-  requested). `dev/upstream/` carries the analysis, a three-patch
-  series against the RTMB repository (verified: the Lotka-Volterra
+  requested). The source repository carries the analysis, a
+  three-patch series against the RTMB repository (verified: the Lotka-Volterra
   model samples end to end with 0 divergences on the patched
   build), reproduction scripts, and issue text ready to file. The
   same investigation found the more-than-8-states ceiling to be an
@@ -14280,7 +14225,6 @@ sampling, and t2() newdata prediction.
   biases the estimated scale UPWARD, by under 2% of a standard error at
   8 observations per group but by a factor of three where a near-null
   variance component meets two-observation groups.
-  `dev/tre-feasibility.md` has the measurements.
 * `simulate()` and `frm_simulate()` draw a multivariate t;
   `predict(allow_new_levels = TRUE)` inflates the unseen level's
   variance by `nu/(nu-2)`; `REML = TRUE`, `ranef()`, `confint()` and
@@ -14400,8 +14344,8 @@ batch measured against the brms vignettes themselves.
 ## Portability (measured against the brms vignettes)
 
 * A scorecard audit ports every model call of the brms vignettes
-  through the mechanical `brm` to `frm` transform
-  (dev/brms-vignette-port.md): with this release's fixes the
+  through the mechanical `brm` to `frm` transform:
+  with this release's fixes the
   measured tally is 30 of 42 model calls running mechanically, the
   remaining spelling changes documented in the porting guide.
 * `hypothesis()` accepts brms's directional form (`"a > b"`) with
@@ -14673,7 +14617,7 @@ regression completions, and plot conveniences.
   drawn under the bands; displays where raw observations are not
   meaningful (per-category ordinal, non-mean dpars, matrix
   responses) say so instead of failing silently.
-* Hidden Markov models: a feasibility study (dev/hmm-feasibility.md)
+* Hidden Markov models: a feasibility study
   establishes that the forward algorithm tapes in RTMB, composes
   with the Laplace approximation over random effects, and is
   expressible today through `custom_family()` with `vint()`
@@ -14916,7 +14860,7 @@ data2, ODE feasibility, and the remaining rOpenSci runway.
   agrees with nlmixr2's FOCEi to three decimals with no compiler.
   The feasibility study, the sharp edges (never stack subjects
   into one system; adaptive integrators only), and the planned
-  `frm_ode()` helper are recorded in dev/ode-feasibility.md.
+  `frm_ode()` helper are recorded.
 
 ## rOpenSci runway
 
@@ -14950,7 +14894,7 @@ data2, ODE feasibility, and the remaining rOpenSci runway.
 
 # frmtmb 0.29.0
 
-Review fixes for the spatial wave and rOpenSci review preparation.
+Fixes for the spatial features and rOpenSci review preparation.
 
 ## Breaking
 
@@ -15048,10 +14992,10 @@ close-out of the fuzz tier.
 
 ## Notes
 
-* dev/benchmarks.md records the RTMBp (parallel RTMB) measurement:
+* The RTMBp (parallel RTMB) measurement:
   no gain on Cholesky-dominated mixed models, 1.7-2x on
   accumulation-dominated GLMMs at 4-16 threads; not adopted.
-* dev/feature-gaps.md records the ODE roadmap (RTMBode) and the
+* The feature-gap list records the ODE roadmap (RTMBode) and the
   Suggests + Additional_repositories packaging plan for non-CRAN
   extensions.
 
@@ -15106,8 +15050,8 @@ Fixes from a full review of the v0.22-v0.25 waves.
 
 # frmtmb 0.26.0
 
-Pooled model comparison across imputations and the diagnostics/UX
-backlog.
+Pooled model comparison across imputations, and diagnostics and UX
+fixes.
 
 ## New
 
@@ -15207,7 +15151,7 @@ items, and CRAN readiness.
 * nlme added to Suggests (a test uses `nlme::Soybean` as reference
   data; CI's `--as-cran` unstated-dependency check halts without the
   declaration).
-* Benchmark verdict recorded in dev/benchmarks.md: optimParallel is
+* Benchmark verdict: optimParallel is
   not adopted - with exact AD gradients its concurrency caps at two
   evaluations (measured 1.03-1.22x end to end, slower with cold
   clusters), RTMB tapes cannot ship to PSOCK workers, and 100% of
@@ -15320,7 +15264,7 @@ a feature-compatibility registry.
   itself surfaced trunc x quadrature and cens x OSA as broken
   (queued for the next fix wave).
 * An audit of 559 currently open brms/lme4/glmmTMB issues is
-  recorded in dev/test-backlog.md, including the pathologies frmtmb
+  recorded in the test backlog, including the pathologies frmtmb
   is structurally immune to.
 * A pairwise grammar fuzzer (env-gated: `FRMTMB_FUZZ=true`): a
   310-spec covering array over the grammar with metamorphic
@@ -15635,7 +15579,7 @@ The two deferred architecture features.
 
 # frmtmb 0.15.0
 
-Tier-2 sweep of dev/feature-gaps.md plus a method surface for sampled
+Tier-2 sweep of the feature-gap list plus a method surface for sampled
 fits.
 
 * `mo()` monotonic effects (brms syntax): scale coefficient times an
@@ -15675,7 +15619,7 @@ fits.
 # frmtmb 0.14.0
 
 Gap-closing milestone from a sweep of the lme4 / glmmTMB / brms
-vignettes (dev/feature-gaps.md).
+vignettes.
 
 * `se()` addition term: known per-observation sampling SDs
   (meta-analysis), gaussian and student. `se(x)` fixes the residual SD
@@ -15812,4 +15756,4 @@ as a plain R log-density with `check_custom_family()` AD verification.
 Roughly 500 tests compare fits against glmmTMB, lme4, mgcv, MASS,
 survival, nnet, GLMMadaptive, and hand-written RTMB references, plus
 an edge-case suite mined from the lme4 / glmmTMB / brms issue
-trackers (dev/test-backlog.md).
+trackers.

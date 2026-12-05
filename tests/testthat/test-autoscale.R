@@ -206,7 +206,7 @@ test_that("autoscale covers dpar formulas and combines with profile", {
   # within 1e-3 of each slope's own standard error: both fits step mu in
   # the response's unit (0.5 here, predictor_units()), and nlminb's
   # stopping tests leave the two 1.5e-6 and 2.1e-6 apart relative,
-  # far inside an SE (dev/optrap-p1-autoscale.R)
+  # far inside an SE
   co <- summary(fr)$coefficients
   expect_lt(abs(fixef_by_dpar(fa)$mu[["xbig"]] * sb -
                   fixef_by_dpar(fr)$mu[["xz"]]) /
@@ -294,8 +294,7 @@ test_that("autoscale names every structure whose slope it leaves", {
                         fixed = TRUE)))
   # but not under the default for the column's size alone, as through
   # 0.82.0: one sd shared with the intercept does not stall there, and
-  # autoscale = FALSE reached the maximum on each such design the review
-  # of lane slopescale built (F2)
+  # autoscale = FALSE reached the maximum on each such constructed design
   msgs <- messages_of(frm(y ~ 1 + homdiag(1 + x | g), data = d))
   expect_false(any(grepl("random slopes of", msgs)))
   # the absent cases: a structure whose density scales with the column
@@ -311,8 +310,8 @@ test_that("autoscale names every structure whose slope it leaves", {
   expect_false(any(grepl("random slopes of", msgs)))
 })
 
-# Item 1018 of the backlog. Seen to fail on 0.82.0 (rellib-r21,
-# dev/slopescale-findings.md): the slope's column was rescaled only when
+# Seen to fail on 0.82.0:
+# the slope's column was rescaled only when
 # a fixed effect read it too, so these fits stayed at their start (sd
 # 1.000) at code 0, 9.2 to 12.7 log-likelihood units short on gaussian
 # and up to 111 on poisson, most with no warning.
@@ -387,7 +386,6 @@ test_that("a random slope with no fixed effect on its column is rescaled", {
 
 test_that("a random slope is rescaled in every covariance structure", {
   skip_on_cran()
-  # dev/slopescale-structs.R's design, seed 1
   set.seed(1)
   ng <- 20
   np <- 12
@@ -513,8 +511,7 @@ test_that("an uncentered slope column of small sd engages the default", {
   # x = c0 + s z: the root mean square is near c0, the sd is s. The
   # default engages on the sd, as 0.82.0 did through the fixed twin;
   # engaging on the root mean square left these three fits 9.84, 6.05
-  # and 6.09 units short (review of lane slopescale, F1,
-  # dev/reviews/slopescale-review-uncentered.R)
+  # and 6.09 units short
   mk <- function(seed, s, c0) {
     set.seed(seed)
     g <- factor(rep(1:20, each = 15))
@@ -538,9 +535,9 @@ test_that("an uncentered slope column of small sd engages the default", {
 })
 
 test_that("a slope stopped at its start is not called at zero", {
-  # autoscale = FALSE keeps the stall of item 1018: the slope's sd stays
+  # autoscale = FALSE keeps the stall above: the slope's sd stays
   # at 1, where its maximum is near 5e4. 0.82.0 called it "at zero" in a
-  # boundary message and gave no warning (rellib-r21); the upward probe
+  # boundary message and gave no warning; the upward probe
   # now counts the gain it finds out there, so the stop is called short
   d <- slope_data(2, 1e-5)
   conds <- character(0)
@@ -564,8 +561,8 @@ test_that("a slope stopped at its start is not called at zero", {
 test_that("a slope column far from 0 against its spread engages the default", {
   # x = c0 + s z: a calendar year (2000 + 3 z) and 5 + 0.1 z. Their sd
   # is above autoscale_slope_sd, so 0.83.0 did not engage, and the plain
-  # fit stopped 41.1, 9.81, 15.3 and 11.1 units short with no warning
-  # (dev/slopetrig-repro.R). The ratio of root mean square to sd engages
+  # fit stopped 41.1, 9.81, 15.3 and 11.1 units short with no warning.
+  # The ratio of root mean square to sd engages
   # it. The fit is the model's maximum, and every accessor reads the
   # model as written: x = m + sx * xz maps the centered fit's slope by
   # 1 / sx and moves its intercept by the slope times m / sx
@@ -581,7 +578,7 @@ test_that("a slope column far from 0 against its spread engages the default", {
   # In the year's own units the correlation is near -1. Its parameter's
   # curvature was below what the Hessian measured, and on 0.84.0 the
   # first case lost its standard error, or warned of false convergence
-  # at the maximum (items 5045 and 5074); the Hessian is now taken in the
+  # at the maximum; the Hessian is now taken in the
   # centered coordinates (outer_re_basis()), and no warning is allowed.
   # nlminb may still stop there with code 8, which is then a message
   allow_at_max({
@@ -685,8 +682,8 @@ test_that("a gr(by =) block reads its ratio over the rows it covers", {
   # (1 + x | gr(g, by = h)) builds one block per level of h, each 0 on
   # the other level's rows. Over every row a calendar year there read
   # 1.41, the default did not engage, and the fit was 5.8 to 41.4 units
-  # short on 10 of 10 seeds, 9 silent (review of lane slopetrig, finding
-  # 3). Over the rows each block covers it reads about 690
+  # short on 10 of 10 seeds, 9 silent. Over the rows each block covers
+  # it reads about 690
   set.seed(1)
   g <- factor(rep(1:20, each = 15))
   z <- stats::rnorm(300)
@@ -713,10 +710,10 @@ test_that("a correlation run out at a short stop is not called a boundary", {
   # or 1e-5: the slope's sd moves, but its correlation parameter runs to
   # 266 to 657 while the fit stops 3.9 to 35.1 units short. 0.83.0
   # called it "at the limit of its range" in a boundary message and gave
-  # no warning (dev/slopetrig-cor.R). Moving it back toward 0 gains, so
+  # no warning. Moving it back toward 0 gains, so
   # it is not at its edge, and the fit warns. Which warning depends on
   # the rounding: "stopped short" where the row is flat (21 of 21 ulp
-  # draws per case with the reference BLAS, dev/slopetrig-ulp.R), and
+  # draws per case with the reference BLAS), and
   # on the poisson case under OpenBLAS 0.3.26 a Hessian row with no
   # usable curvature; either is right, the boundary verdict is not
   for (cs in list(list(4, 1e-4, "gaussian"), list(5, 1e-4, "gaussian"),

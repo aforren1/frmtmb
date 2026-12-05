@@ -1,8 +1,7 @@
 # The draws surface on core's xbeta(), zero_inflated_beta_binomial() and
 # hurdle_cumulative(). log_lik() is checked against densities written
 # here from stats::pbeta(), stats::dbeta(), lbeta() and plogis(), not
-# from the package code; dev/fams2-sample-smoke.R prints the same
-# comparisons.
+# from the package code.
 
 f2_ref_xbeta <- function(y, mu, phi, kappa) {
   a <- mu * phi

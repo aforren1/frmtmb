@@ -3,8 +3,7 @@
 # get_predict(). Through 0.76.0 both methods dropped them, so a user's
 # covariance, "HC3" or a cluster formula gave the model-based standard
 # errors, and predictions(re_formula = NA) gave the conditional
-# predictions, without a message. Measured on 0.76.0:
-# dev/mointerop-me-probe.R (seed 5).
+# predictions, without a message. Measured on 0.76.0 (seed 5).
 
 me_args_data <- function() {
   set.seed(5)
@@ -134,8 +133,7 @@ test_that("predictions() keeps newdata's rows with unused factor levels", {
 # The sandwiches are formed on the directions the data determine
 # (cluster_sandwich_full()). Formed from the covariance vcov() shows, a
 # fit with an empty mo() category, a one-value mo() term or a variance
-# at its boundary gave NaN for every standard error, silently. Measured:
-# dev/mointerop-fix1.R.
+# at its boundary gave NaN for every standard error, silently.
 me_gap_data <- function() {
   set.seed(7)
   d <- data.frame(x = sample(c(1L, 2L, 5L), 200, replace = TRUE))

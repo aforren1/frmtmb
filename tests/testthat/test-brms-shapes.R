@@ -1,8 +1,8 @@
-# brms's return shapes on a maximum-likelihood fit (item 2.6f), and the
-# predictive summary predict() became (item 2.6d).
+# brms's return shapes on a maximum-likelihood fit, and the predictive
+# summary predict() became, both since 0.61.0.
 #
 # Every assertion here was run against frmtmb 0.60.0 first and recorded
-# failing in dev/shapes-log/seen-failing-core.txt; the shapes were
+# failing; the shapes were
 # lme4's and glmmTMB's before this.
 
 shapes_fit <- local({
@@ -127,12 +127,12 @@ test_that("fitted() refuses the arguments that need draws", {
   expect_error(fitted(fit, draw_ids = 1:3), "draw_ids")
 })
 
-# Lane postfix (2026-10-13): brms's `ndraws` sets how many posterior
+# Since 2026-10-13: brms's `ndraws` sets how many posterior
 # draws brms summarizes, which is the Monte Carlo error of its answer
 # and not the quantity answered. A maximum-likelihood fit answers that
 # quantity with none, so `ndraws` is accepted and changes nothing, with
 # a message. 0.70.0 refused it, which stopped the setup of ported brms
-# rows brmsfit-methods:314 and :317 (dev/postfix-log/probe-before.txt).
+# rows brmsfit-methods:314 and :317.
 test_that("fitted() and residuals() take brms's ndraws and say it is moot", {
   fit <- shapes_fit("gauss")
   for (k in c(1, 10)) {
@@ -272,7 +272,7 @@ test_that("frm_linpred() is the old predict(), unchanged", {
 test_that("predict() covers at close to the nominal rate", {
   # the whole point of simulating from the joint precision rather than
   # from the plug-in estimates alone; the number of replicates here is
-  # a smoke test, and dev/shapes-coverage.R is the measurement
+  # a smoke test, not a measurement of coverage
   set.seed(20260917)
   hit <- 0L
   tot <- 0L

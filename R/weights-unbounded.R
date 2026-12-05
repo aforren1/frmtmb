@@ -4,10 +4,10 @@
 # The dpars that concentrate each family's density on one point when
 # they go to their limit together. Each family was measured to run away
 # with an observation-level intercept and weights of 1.2 and to fit with
-# weights of 0.9 (dev/fuzzfix-spike-families.R, dev/fuzzfix-fr1-families.R).
+# weights of 0.9.
 # exgaussian needs both its scales: with beta held, its density stays
 # below 1 / beta. zero_inflated_asym_laplace is asym_laplace on its
-# nonzero rows (dev/rel073-zial-probe.R: Laplace logLik 278.05 and
+# nonzero rows (Laplace logLik 278.05 and
 # 201.90 unweighted, quadrature bounded at unit weights and unbounded
 # at 1.2, a group of 4 rows bounded).
 unbounded_spike_dpar <- list(
@@ -19,18 +19,18 @@ unbounded_spike_dpar <- list(
   exgaussian = c("sigma", "beta"), asym_laplace = "sigma",
   zero_inflated_asym_laplace = "sigma",
   # its kernel width is smoothing x sigma, so sigma -> 0 is a spike too
-  # (dev/squant-weights.R: the Laplace objective rises without end in
+  # (the Laplace objective rises without end in
   # -log sigma at weights 1.2 and falls at 0.9, three seeds)
   quantile_elf = "sigma",
   # lognormal, Gamma and Beta on the rows off the point mass
-  # (unbounded_point_mass); dev/wcheck2-4968.R profiles each
+  # (unbounded_point_mass), each profiled
   hurdle_lognormal = "sigma",
   hurdle_gamma = "shape",
   zero_inflated_beta = "phi",
   zero_one_inflated_beta = "phi",
   # Beta on its interior rows: at weights 1.2 the Laplace objective
   # rises by 4.40 per unit of log phi, the 44 interior rows' excess of
-  # 8.8 times the rate 1/2 (dev/ordbeta-spike.R)
+  # 8.8 times the rate 1/2
   ordbeta = "phi")
 
 # The responses at which a family puts a point mass that its density
@@ -116,7 +116,7 @@ unbounded_spike_rate <- list(
 #' only the other side's rows and the interval rows cost 1/2 each; the
 #' check takes the cheaper side. Otherwise every censored row costs 1/2,
 #' which fails open where that is too much. On 80 gaussian rows with 16
-#' right censored (dev/wcheck-cens-path.R) the Laplace objective along
+#' right censored the Laplace objective along
 #' such a mean grew with a slope of exactly the uncensored excess, 0.5
 #' to 7.5, where the 0.81.0 allowance of 1/2 per row let all of them
 #' through.

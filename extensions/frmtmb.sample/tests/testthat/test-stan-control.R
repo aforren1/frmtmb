@@ -257,7 +257,7 @@ test_that("an assembly argument on the FIT route is refused rather
 
 test_that("the formula route takes frm()'s drop_unused_levels", {
   # it reached the sampler, which stopped with "passing unknown
-  # arguments: drop_unused_levels." (backlog 1655)
+  # arguments: drop_unused_levels."
   skip_sampler()
   set.seed(1655)
   dd <- data.frame(g = factor(rep(1:6, each = 6L), levels = 1:7),
@@ -297,7 +297,7 @@ test_that("raising adapt_delta shortens the step and removes
   # construction was chosen by measurement, not by eye: four candidates
   # were run over eight chain seeds each and every one moved the counts
   # the same way; this one has the widest margin (75 divergences at
-  # 0.80 against 0 at 0.99). dev/stanctl-findings.md has the table.
+  # 0.80 against 0 at 0.99).
   set.seed(2026)
   ng <- 6L
   dd <- data.frame(g = factor(rep(seq_len(ng), each = 3L)))

@@ -192,16 +192,14 @@
 #' `family(fit)$ndt_bound$sizes`.
 #'
 #' @section Recovery at 30 subjects by 400 trials:
-#' Measured on 60 replicate data sets at the design named in the
-#' realistic-scale table of `dev/extension-gaps-plan.md`: 30 subjects,
+#' Measured on 60 replicate data sets at a realistic-scale design:
+#' 30 subjects,
 #' 400 trials each, two conditions, `mu ~ cond + (1 | s)`,
 #' `bs ~ 1 + (1 | s)` and `ndt ~ 1 + (1 | s)` with `ndt_group(s)`. The
 #' truths are a drift of 0.4 and 1.3, a boundary separation of 1.4, a
 #' non-decision time of 250 ms, and between-subject standard deviations
 #' of 0.35 on the drift, 0.20 on the log boundary and 0.12 on the log
 #' non-decision time. Seeds 20260910 to 20260969.
-#' `dev/eamhier-findings.md` holds the tables and
-#' `dev/eamhier-scripts/` the harness.
 #'
 #' All 60 fits converged with a positive definite Hessian, no `NaN`
 #' standard error and nothing from `diagnose()`, and every subject's
@@ -266,7 +264,7 @@
 #' fastest response, which every row can reach.
 #'
 #' Measured on 100 data sets of 30 trials and 100 of 400 (seeds
-#' 20261101 to 20261200, `dev/famuni-wiener-ndtrep.R`): every fit
+#' 20261101 to 20261200): every fit
 #' converged under both links, and on this scalar `ndt`, where the two
 #' links are the same model, the two maxima agreed to 6e-10 in the
 #' log-likelihood and to 1.6e-05 standard errors in `ndt`. Against brms
@@ -279,8 +277,8 @@
 #' bound, which is the constraint `ndt_group()` gives the default link.
 #' Measured on 20 data sets of 20 subjects by 50 trials, with a
 #' between-subject standard deviation of 0.12 on the log non-decision
-#' time around 250 ms (seeds 20261101 to 20261120,
-#' `dev/famuni-wiener-ndtrep.R`): the log link converged on 20 of 20
+#' time around 250 ms (seeds 20261101 to 20261120):
+#' the log link converged on 20 of 20
 #' with no warning, `ndt_group()` on 20 of 20, and the one global bound
 #' on 12 of 20. The median per-subject root mean squared error of the
 #' non-decision time was 13.8 ms under the log link, 16.4 ms under
@@ -298,8 +296,7 @@
 #' bound every row can be held there at the same time, where the
 #' density of one point has no upper limit as `bs` goes to zero. A
 #' mixture with a lognormal reached a log-likelihood of +7713.9 on 400
-#' rows that way, with `ndt` at 1.8e+308 and `bs` at 7.05e-05
-#' (`dev/famuni-wiener-mix2.R`).
+#' rows that way, with `ndt` at 1.8e+308 and `bs` at 7.05e-05.
 #'
 #' Under an identity link nothing keeps `bs` above zero, `bias` inside
 #' (0, 1) or `ndt` above zero. The density is `NaN` outside those
@@ -339,7 +336,7 @@
 #' at `bs = 2.5` it is wrong by up to 64 percent, and at a drift of
 #' exactly zero it is `NaN`. The formula with `bias * bs` agrees with
 #' this package's conditional means, weighted by the boundary
-#' probabilities, to 1.04e-15 relative (`dev/famuni-wiener-fit2.R`).
+#' probabilities, to 1.04e-15 relative.
 #'
 #' @section Across-trial variability:
 #' Ratcliff's full diffusion model draws three of the four parameters
@@ -491,7 +488,8 @@
 #' the distribution function over both boundaries, 1.2e-12 on either
 #' defective one, and on the survival 1.7e-12 where |v| a is at most 1,
 #' 7.4e-12 up to 24, 4.6e-11 up to 72 and 8.0e-11 up to 120. These
-#' hold on that grid only. The review of 2026-09-24 measured 798 more
+#' hold on that grid only. An independent check of 2026-09-24 measured
+#' 798 more
 #' points at 1200 bits, to |v| a = 250 and a relative start of 0.9999,
 #' and there the survival's relative error is 1.7e-11 where |v| a is
 #' at most 1, 1.5e-9 at 120 and 1.6e-9 at 250, the worst at relative
@@ -506,7 +504,8 @@
 #' still to come after each edge, whichever keeps more digits, or a
 #' quadrature of the density where the interval holds a tiny share of
 #' the mass on both sides. Against 751 intervals at 1200 bits, 511 of
-#' them the review's, with the lower edge at normalized time 1e-3 to 3,
+#' them from that independent check, with the lower edge at normalized
+#' time 1e-3 to 3,
 #' |v| a up to 80 and masses down to 1e-99 of F(t1), the worst error
 #' of the log mass is 4.9e-11. The probability of a
 #' left-censored row, or of an interval, is held at 1e-300 or above,
@@ -566,7 +565,7 @@
 #' deadline gave 0.0508 against a recorded share of 0.0496, and the one
 #' to the slowest response 0.0518, both covering on 25 of 25; the
 #' deadline is the top used, being the one that does not move with the
-#' sample (`dev/phase3b-cont-window.R`). The review of 2026-09-24
+#' sample. The independent check of 2026-09-24
 #' measured the same pattern on its own design: 0.0050 and 5 of 25
 #' without a deadline, 0.0545 and 22 of 25 with one.
 #'
@@ -574,8 +573,8 @@
 #' the contaminant as uniform over the range of the observed response
 #' times, and the DMAT toolbox follows them; HDDM uses a uniform of
 #' fixed density instead. None of the three was checked against its
-#' source or text for this page; the attributions are the review's of
-#' 2026-09-24, recorded as such.
+#' source or text for this page; the attributions are those of the
+#' independent check of 2026-09-24, recorded as such.
 #'
 #' **What it recovers, at 30 subjects by 400 trials.** Drift 0.4 and
 #' 0.9 by condition with a subject deviation of 0.35, boundary
@@ -594,7 +593,7 @@
 #' is bounded by the fastest response, so a contaminant faster than the
 #' true non-decision time pulls the bound under it and the fit cannot
 #' reach the truth. On the design above at the default bound, 20
-#' replicates on the first round's build, the non-decision time came
+#' replicates on an earlier build, the non-decision time came
 #' back at 0.111 s against 0.25 and the drift effect covered on 0 of
 #' 20. Under the contaminant such a row
 #' has a likelihood, so `max_ndt` above the fastest response is allowed
@@ -718,7 +717,7 @@ wiener <- function(link = "identity", link_bs = "log", link_ndt = NULL,
     # one every row can be pinned at that margin at once, and the
     # density of one point is unbounded as `bs` goes to zero. Measured:
     # a mixture with a lognormal ran to ndt = 1.8e308, bs = 7.05e-05 and
-    # a log-likelihood of +7713.9 on 400 rows (dev/famuni-wiener-mix2.R).
+    # a log-likelihood of +7713.9 on 400 rows.
     # brms's model has none of the three, so link_ndt is for that model.
     if (length(variability) || isTRUE(contaminant) ||
         isTRUE(allow_unreachable)) {
@@ -830,7 +829,7 @@ ddm_check_nodes <- function(nodes) {
 
 # The links brms 2.23.0 allows for wiener's mu, bs and ndt, read from
 # brms:::.family_wiener()$links and brms's dpar link table; bias takes
-# "logit" and "identity". dev/famuni-wiener-findings.md has the run.
+# "logit" and "identity".
 ddm_links_brms <- c("identity", "log", "softplus", "squareplus")
 
 #' The mean link as brms reads it: an UNQUOTED link name is its name.
@@ -889,8 +888,7 @@ ddm_check_link <- function(value, dpar, choices, objects = TRUE) {
 #' and `0 / x` to the constant 0 when it records the tape, so the first
 #' spelling, `0 / (x + |x|)`, was NaN on doubles and 0 in every fit: at a
 #' bias of -0.5 the objective was finite, with a log-likelihood above the
-#' maximum (dev/reviews/2026-10-13-famuni.md, fix 1;
-#' dev/famuni-out/fold-probe.txt).
+#' maximum.
 #' NULL when no link needs it, so a model on the default links runs the
 #' density it always has.
 #'
@@ -1273,7 +1271,7 @@ ddm_finalize <- function(fam, cfg, y, aterms) {
   # rebuilt from `cfg` here, so the install's own guard cannot see the
   # carried bound and has to be handed it: without this a leave-one-out
   # refit that dropped the fastest trial would be a refit of a
-  # DIFFERENT model, which is what the review measured at 0.334522
+  # DIFFERENT model, which was measured at 0.334522
   # against 0.345458.
   keep <- ddm_ndt_keep(fam)
   # The contaminant's range is a property of the fitted data for the

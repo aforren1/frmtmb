@@ -6,7 +6,7 @@
 # and cannot see another. Each order gets its own process here, the
 # same construction as frmtmb's tests/testthat/test-generic-collision.R.
 #
-# Measured against the tree this replaces (dev/samplegen-check.R, one
+# Measured against the tree this replaces (one
 # process per order): `library(brms); library(frmtmb.sample)` lost brms
 # 28 of the 28 generics this package defines, and so did brms merely
 # LOADED, and a package importing frmtmb.sample. The reverse order left
@@ -17,7 +17,7 @@
 # Every probe below reproduces UseMethod()'s own lookup, the method
 # table of the namespace where the reached generic was defined, and
 # asks whether the method found there is IDENTICAL to the one that
-# should run. It never reads an error string: frmtmb's lane found a
+# should run. It never reads an error string: frmtmb's audit found a
 # string-matching counter scoring a silent `.default` as healthy.
 
 # Kept here rather than read from the package, so that dropping a name
@@ -44,7 +44,7 @@ own_generics <- c(
 
 # The owner table, restated for the same reason; a block below asserts
 # it is the package's. The first owner of a name is brms's choice where
-# two owners disagree (dev/samplegen-audit.R).
+# two owners disagree.
 owner_table <- list(
   as.mcmc = "coda", bayes_factor = "bridgesampling",
   bridge_sampler = "bridgesampling", post_prob = "bridgesampling",
@@ -189,7 +189,7 @@ test_that("the loo_*() names on draws reach their methods in every order", {
   # The generics are frmtmb's, with rstantools, loo and brms as owners
   # (loo_epred has two: brms 2.23.0 and rstantools 2.7.1 each define
   # one). The draws methods are this package's, and must be in every
-  # owner's table. Seen to fail on frmtmb.sample 0.20.0 (rellib-r10):
+  # owner's table. Seen to fail on frmtmb.sample 0.20.0:
   # rstantools::loo_epred(ds) gave "no applicable method for
   # 'loo_epred' applied to an object of class "frmtmb_draws"".
   skip_on_cran()
@@ -576,7 +576,7 @@ test_that("every method on an owned name is in each owner's table", {
 
 test_that("parnames() on draws warns once with brms loaded", {
   # brms's generic warns before it dispatches, and the method warned
-  # again (review m6, the draws half)
+  # again
   skip_on_cran()
   skip_if_not_installed("brms")
   code <- c(
@@ -604,7 +604,7 @@ test_that("parnames() on draws warns once with brms loaded", {
 })
 
 test_that("parnames() on draws warns once whichever generic dispatched", {
-  # The draws half of dev/moparity-findings.md, item 6: frmtmb's own
+  # The draws half of a 0.69.0 defect: frmtmb's own
   # generic captured before brms loaded gave no warning on 0.69.0.
   skip_on_cran()
   skip_if_not_installed("brms")

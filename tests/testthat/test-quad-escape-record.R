@@ -2,7 +2,7 @@
 # objective (quad_fit()) and again on the rule (fit_assembled()); the
 # second escape's record replaced the first's, so a fit the Laplace escape
 # moved and the rule's left alone reported a gain of 0
-# (stationary_escape_keep(), release review of 0.82.0, minor 6).
+# (stationary_escape_keep()).
 
 test_that("the escape that moved a quadrature fit keeps its record", {
   lap <- c(starts = 2, gain = 24.27)
@@ -46,9 +46,9 @@ test_that("a restart back on the point does not veto an abandoned one", {
   # does where the gradient stops being finite; the one from -2 comes back
   # to alpha = 0 with an objective 1e-12 lower, the sign of rounding
   # noise. A build that counted any lower objective as a gain dropped the
-  # abandoned point and kept the stall (review of lane quadesc, finding 3,
-  # dev/reviews/quadesc-review-gainhole.R). The abandoned result also
-  # carries its evaluation and trial counts (finding 5)
+  # abandoned point and kept the stall.
+  # The abandoned result also
+  # carries its evaluation and trial counts
   set.seed(4041)
   dl <- 4 / sqrt(17)
   dd <- data.frame(y = 1 + dl * abs(stats::rnorm(200)) +
@@ -97,14 +97,13 @@ test_that("the rule's escape takes alpha off its point on every rounding", {
   # x, both coefficients started at 0) on alpha = 0 with the Laplace
   # escape's record on 4 of 21 roundings under the reference BLAS, 7 of
   # 21 under OpenBLAS 0.3.26 and 0.3.32, and on the ubuntu-26.04 runner
-  # unscaled (item 5015, dev/quadesc-findings.md). The fit runs on the
+  # unscaled. The fit runs on the
   # runner's own data (k = 0): 0.83.0 escaped there under every local
   # BLAS, so only the runner can catch a regression on it. The other
   # roundings, k = 9 among them (0.83.0 stopped there under all three
-  # local builds), run in dev/quadanchor-testalphax.R, for the cost: the
-  # rules the escape tapes at its endings (short check 2 of lane
-  # quadanchor, finding 3). The data of the two designs before it in
-  # dev/reviews/quadseam2-review-esc2.R (ALPHAX seed 11) are drawn first,
+  # local builds), are left out for the cost: the
+  # rules the escape tapes at its endings. The data of the two designs
+  # before it in the original script (ALPHAX seed 11) are drawn first,
   # as there
   skip_on_cran()
   sn <- function(n, alpha) {
@@ -149,9 +148,9 @@ test_that("the rule's escape takes alpha off its point on every rounding", {
     # each ending says it is not a maximum: the optimizer's code, a
     # gradient above grad_tol, a rule that re-anchoring cannot settle, or
     # standard errors that are not available (63 roundings over three
-    # BLAS builds, dev/quadesc-findings.md, section 5), or, since the
+    # BLAS builds), or, since the
     # restarts are ranked by rules taped at their ends, a run past where
-    # rules tape (dev/quadanchor-findings.md). Any other warning
+    # rules tape. Any other warning
     # reaches the test
     fit <- allow_warnings(
       frm(fo, family = skew_normal(), data = d, quadrature = TRUE,

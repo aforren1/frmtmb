@@ -162,7 +162,6 @@ frm_curve_deriv <- function(object, var, order = 1L, newdata = NULL,
   # a kriging residual's and a new level's, from its sources: the
   # stencil applied to their covariance divided its rounding by e^4 at
   # order 2 and returned a standard error of 0 past an exact gp()'s data
-  # (dev/reviews/2026-10-05-gpby.md, B1)
   Ed <- curve_extra_deriv(sp, nd, ct, var, order, e)
   # a stencil row along a lost direction, or one a rank-deficient fit
   # cannot estimate, takes the derivative's row
@@ -212,8 +211,7 @@ frm_curve_deriv <- function(object, var, order = 1L, newdata = NULL,
 #' function). A value the caller supplies wins, `FALSE` included, so a
 #' caller can still ask for the refusal on a curve stored with `TRUE`.
 #' An OR of the two could not express that, and answered an explicit
-#' `FALSE` on an unseen grid (dev/reviews/2026-09-29-splinecurve.md,
-#' claim 2).
+#' `FALSE` on an unseen grid.
 #'
 #' @noRd
 curve_spec <- function(object, newdata, contrast, dpar, resp, re_formula,
@@ -320,7 +318,7 @@ curve_has_exact_gp <- function(fit) {
 #' kriging row, about 1e-10 at a kernel condition of 1e12, so its step is
 #' longer: at 1e-4 of the range the standard error read 20 percent off on one
 #' design of three, at 5e-4 a few parts in 1000, with the value 1e-4 of itself
-#' against the kernel's own derivative (dev/ncgp-eps.R).
+#' against the kernel's own derivative.
 #'
 #' @noRd
 curve_eps <- function(eps, x, order, exact_gp = FALSE) {

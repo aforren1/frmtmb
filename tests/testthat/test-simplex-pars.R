@@ -198,7 +198,6 @@ test_that("a Dirichlet on no simplex has one refusal point, however written", {
   # the prior meets the model: validate_prior() and frm(), before any
   # fitting. brms 2.23.0 accepts both in set_prior(), validate_prior()
   # and stancode(), and stops at the Stan compile
-  # (dev/smallfix-dirichlet-probe.R)
   dd <- data.frame(x = stats::rnorm(40))
   dd$y <- 1 + dd$x + stats::rnorm(40)
   spell <- list(
@@ -238,8 +237,8 @@ test_that("a Dirichlet on no simplex has one refusal point, however written", {
                "names the intercept of a linear predictor, and \"tw\" is a",
                fixed = TRUE)
   # brms's class "theta" of a mixture is the Dirichlet on its mixing
-  # proportions (brms 2.23.0's default_prior() puts dirichlet(1) there,
-  # dev/priors2-brms.R), and so is frmtmb's; one proportion's dpar is
+  # proportions (brms 2.23.0's default_prior() puts dirichlet(1) there),
+  # and so is frmtmb's; one proportion's dpar is
   # no simplex, and the refusal points at the class
   dm <- data.frame(y = c(stats::rnorm(30), stats::rnorm(30, 4)))
   vp <- validate_prior(set_prior("dirichlet(2)", class = "theta"),
@@ -257,7 +256,7 @@ test_that("a Dirichlet on no simplex has one refusal point, however written", {
 })
 
 test_that("a simplex_pars value that names no extra parameter is refused", {
-  # review finding 4: the declaration is checked against what
+  # the declaration is checked against what
   # extra_pars() returns, which exists only once the data are in hand
   dd <- tsimplex_data()
   typo <- tsimplex_family()

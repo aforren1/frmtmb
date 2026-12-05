@@ -173,7 +173,7 @@ autocor_seam_jacobian <- function(ac, e, sg, th, thm, mu) {
 
 # Rows above which a registered term without a jacobian slot warns that
 # its pointwise log-density takes the dense route: measured on this
-# machine (dev/loglik-fallback-cost.R) at 0.5 s and 48 Mb per draw at
+# machine at 0.5 s and 48 Mb per draw at
 # 1000 rows, 0.56 h for 4000 draws, and 1.9 h at 2000 rows. A warning,
 # not a refusal: the values are exact, and 345 Mb per draw at 3000 rows
 # is not a memory hazard on a machine that fits such a model. An option,

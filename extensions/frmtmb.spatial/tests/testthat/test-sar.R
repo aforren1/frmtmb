@@ -242,7 +242,6 @@ test_that("after rows are dropped, newdata covers every row of W, as in
            brms", {
   # brms reads newdata against W from data2, so it takes nrow(W) rows,
   # the two the fit dropped among them, and refuses the kept rows alone
-  # (dev/sarfcor-fr2-rows.R)
   s <- sar_data(k = 5)
   d <- s$d
   W <- s$W
@@ -771,7 +770,6 @@ test_that("brms row: fitted() on the fitted rows with new x is brms's
   # brms's draws held at frmtmb's estimates (Stan's Fixed_param), so a
   # difference is a difference in the method. The lag SAR only: brms
   # 2.23.0's posterior_epred() fails on every error SAR fit
-  # (dev/upstream-bugs.md)
   s <- sar_data()
   dg <- 1 / sqrt(rowSums(s$A))
   Ws <- s$A * outer(dg, dg)
@@ -844,7 +842,7 @@ test_that("brms row: fitted() on the fitted rows with new x is brms's
 })
 
 test_that("one sar() parameter has one prior slot, under its brms class", {
-  # the 0.75.0 release review, finding 3: default_prior() listed lagsar
+  # default_prior() listed lagsar
   # and its internal parameter, and a prior on each was applied
   s <- sar_data(k = 5)
   dd <- s$d
@@ -884,7 +882,6 @@ test_that("one sar() parameter has one prior slot, under its brms class", {
 })
 
 test_that("class = 'lagsar' on an error SAR names the model's errorsar", {
-  # the 0.75.0 release review, finding 6
   s <- sar_data(k = 5)
   e <- tryCatch(validate_prior(set_prior("normal(0, 0.5)", class = "lagsar"),
                                yerr ~ x + sar(W, type = "error"),
@@ -903,7 +900,7 @@ test_that("class = 'lagsar' on an error SAR names the model's errorsar", {
 })
 
 test_that("frmtmb_covstruct_info() says sar() is a residual term", {
-  # the 0.75.0 release review, finding 2, with frmtmb.spatial loaded
+  # with frmtmb.spatial loaded
   e <- tryCatch(frmtmb_covstruct_info("sar"), error = identity)
   expect_s3_class(e, "frmtmb_error")
   expect_false(inherits(e, "frmtmb_extension_missing"))
@@ -1060,7 +1057,7 @@ test_that("sar() reads its precision off its sparse jacobian slot, not the
 })
 
 test_that("a bound typed at a computed end of the interval is that end", {
-  # the 0.76.0 release review, finding 3: a ring of 20 with chords,
+  # a ring of 20 with chords,
   # row-standardized, has its largest eigenvalue at 1, and 1 / it
   # computes to 0.999999999999998 or to 1 by how LAPACK rounds; ub = 1
   # was refused on the first, as "outside ... (-1.72756, 1)"

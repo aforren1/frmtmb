@@ -1,5 +1,4 @@
-# A written theta formula's reference component, as brms 2.23.0 sets it
-# (dev/correct-log/brms-theta.txt, script dev/correct-brms-probe.R):
+# A written theta formula's reference component, as brms 2.23.0 sets it:
 # brms predicts the mixing weights only when all but one theta has a
 # formula, and the unwritten one is the reference, held at 0:
 #   K = 2, theta2 ~ x:        vector[N] theta1 = rep_vector(0.0, N)

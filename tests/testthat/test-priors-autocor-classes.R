@@ -193,7 +193,7 @@ test_that("class thetacov refuses the covariance parameters a class reaches", {
 test_that("one residual-correlation parameter has one prior slot", {
   # through 0.75.0 default_prior() listed class ar and class thetacov coef
   # thetaac_1 for the same coefficient, and frm() applied whichever of
-  # the two came last (dev/acprior-double.R)
+  # the two came last
   dd <- sim_ar(ng = 20)
   cases <- list(
     ar = list(y ~ x + ar(t, g), "ar"),
@@ -244,7 +244,7 @@ test_that("one residual-correlation parameter has one prior slot", {
 })
 
 test_that("the prior table bounds the classes as brms does", {
-  # brms 2.23.0's default_prior() (dev/acprior-brms-defaults.R): lb -1
+  # brms 2.23.0's default_prior(): lb -1
   # and ub 1 on a cov = TRUE ar and ma, none under cov = FALSE; cosy is
   # brms's [0, 1] on the sampling route only (frmtmb.sample's tests),
   # and frm()'s own window here
@@ -355,7 +355,7 @@ test_that("a sigma prior under a cov = TRUE term is brms's, on sigma itself", {
 
 test_that("a bound on sigma under a cov = TRUE term is brms's bound", {
   # brms takes lb/ub on its sigma, the innovation sd (stancode():
-  # real<lower=0.2> sigma, dev/acprior-brms-sigmabound.R), which is the
+  # real<lower=0.2> sigma), which is the
   # parameter frmtmb holds, so the bound boxes it. frmtmb 0.76.0 refused
   # a lb above 0 or a ub there, because its sigma was the marginal sd.
   dd <- sim_ar(ng = 20)

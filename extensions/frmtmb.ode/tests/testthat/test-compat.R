@@ -40,7 +40,7 @@ test_that("sampling an frm_ode() model is registered as refused", {
   # the note is what frm_sample() repeats back, so it has to say what
   # to do instead rather than only what is wrong
   expect_match(row$note, "maximum likelihood")
-  expect_match(row$note, "dev/upstream")
+  expect_match(row$note, "upstream patch series")
 })
 
 test_that("the registration survives being run again, which is what

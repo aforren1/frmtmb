@@ -215,8 +215,8 @@ test_that("the MPT covariance block has no finite standard error", {
   # standard error. Which others join it is the difference step's
   # choice: the objective at the stop falls by 0.015 within 1e-9 of it
   # along one coordinate and rises like the logarithm of the distance
-  # beyond, along the group means as along the covariance parameters
-  # (dev/code8-mpt.R), so no curvature there is a measurement. Steps of
+  # beyond, along the group means as along the covariance parameters,
+  # so no curvature there is a measurement. Steps of
   # 1e-3 gave the group means finite SEs up to 0.80.0; steps sized to the
   # rise give none
   expect_gt(length(dg$bad_se), 0)

@@ -2,8 +2,7 @@
 # standard normal, and the field is sd L(lscale) z. On a gaussian response the
 # field integrates in closed form, so every number here has a reference written
 # from the formula, with no frmtmb code in it. The designs are the ones that
-# failed on the centered field at a nugget of 1e-6
-# (dev/ncgp-findings.md has each failure as measured on 0.78.0).
+# failed on the centered field at a nugget of 1e-6 (measured on 0.78.0).
 
 gpnc_marginal <- function(p, y, x, se = NULL, nug = 1e-12) {
   u <- sort(unique(x))
@@ -253,7 +252,7 @@ test_that("the factor runs farthest-first, and its field is the kernel's", {
 
 test_that("a kriging row's standard error holds at low noise", {
   # the delta method's columns go through the factor, whose rounding is largest
-  # here: 0.992 to 1.001 of the closed form on this design (dev/ncgp-perm3.R)
+  # here: 0.992 to 1.001 of the closed form on this design
   set.seed(6601)
   n <- 40L
   x <- round(stats::runif(n, 0, 6), 3)
@@ -339,8 +338,8 @@ test_that("the delta method reads the same variance as the closed form", {
 })
 
 test_that("a factor that fails is NaN on the tape, never a number", {
-  # At 1e-12 no length scale failed on 18 designs up to 500 positions
-  # (dev/ncgp-cholscan.R), so the failure is forced by a smaller nugget
+  # At 1e-12 no length scale failed on 18 designs up to 500 positions,
+  # so the failure is forced by a smaller nugget
   d <- gpnc_low(1e-1, n = 60L)
   fit <- gpnc_fit(d)
   local_mocked_bindings(gp_nugget = 1e-17, .package = "frmtmb")
@@ -472,8 +471,8 @@ test_that("a central difference over theta reads the delta method", {
 
 test_that("d L / d theta reproduces d K / d theta", {
   # A central difference at fixed z reads the factor's rounding: replaced by
-  # one, fitted standard errors moved by 2e-2 at noise 1e-4, n 200
-  # (dev/ncgp-findings.md). dL L' + L dL' = dK needs no reference but the kernel
+  # one, fitted standard errors moved by 2e-2 at noise 1e-4, n 200.
+  # dL L' + L dL' = dK needs no reference but the kernel
   set.seed(3)
   n <- 200L
   x <- stats::runif(n, 0, 6)
@@ -495,8 +494,8 @@ test_that("d L / d theta reproduces d K / d theta", {
 
 test_that("b first gives the plain tape's gradient on a sorted hand tape", {
   # TMB's compressed Hessian reverses wrong with another inner parameter ahead of
-  # the field: 0.232 against 0.0717 here, and 0.182 in a plain TMB C++ template
-  # (dev/review-ncgp-tmbcpp.R, dev/upstream-bugs.md). Farthest-first takes that
+  # the field: 0.232 against 0.0717 here, and 0.182 in a plain TMB C++ template.
+  # Farthest-first takes that
   # to 8e-8 and does not remove it, so this tape is over sorted positions
   set.seed(20261102)
   n <- 40L
@@ -545,8 +544,8 @@ test_that("a lost sdgp leaves a field prediction its standard error", {
 
 test_that("the compressed Hessian gives the plain tape's gradient", {
   # TMB's compressed reverse sweep is wrong with the intercept ahead of the
-  # field in the parameter list, value right and gradient not
-  # (dev/ncgp-remlarm2.R), so the tape puts b first. This pins it on every kind
+  # field in the parameter list, value right and gradient not,
+  # so the tape puts b first. This pins it on every kind
   # of inner vector.
   set.seed(20261106)
   n <- 30L
@@ -624,8 +623,8 @@ test_that("a kriging row keeps its digits at a condition of 1e13", {
 
 test_that("a jitter does not reach the tape", {
   # is.numeric() is TRUE on an advector, and a jitter on the tape is another
-  # model, silently: a tape at 1e-16 read exactly as the tape at 1e-12
-  # (dev/reviews/2026-11-02-gpgap.md, RF1). A failing start is an error here
+  # model, silently: a tape at 1e-16 read exactly as the tape at 1e-12.
+  # A failing start is an error here
   d <- gpnc_low(1e-1, n = 30L)
   fit <- gpnc_fit(d)
   bk <- fit$frame$re_blocks[[1L]]

@@ -30,9 +30,8 @@
 #' effect. With the two channel powers left as free per-subject
 #' parameters instead, coverage falls to 0.622 and 0.820, because two
 #' free numbers per subject that gain no information as subjects are
-#' added starve the variance component. `dev/xspec-findings.md` in the
-#' repository has the table. **Put `(1 | id)` on every dpar, not only on
-#' `coh`.**
+#' added starve the variance component. **Put `(1 | id)` on every dpar,
+#' not only on `coh`.**
 #'
 #' @section Phase is an angle:
 #' `frm_phase()` returns radians and does no wrapping: the linear
@@ -64,7 +63,7 @@ frm_coherence <- function(fit, newdata = NULL, re_formula = NULL,
   # coherence run off to 1 has a small positive curvature where the old
   # differences gave a negative one, so its standard error is finite and
   # huge rather than NaN (47.7 on the logit scale in test-coherence.R at
-  # eta = 16; dev/adhess-coh.R in frmtmb). The bound is on the logit
+  # eta = 16). The bound is on the logit
   # scale and the same at both ends: plogis() rounds an upper end to 1
   # above about 36.7 but a lower end to 0 only below about -745, so a
   # test of the rounded ends refused only the end near 1.

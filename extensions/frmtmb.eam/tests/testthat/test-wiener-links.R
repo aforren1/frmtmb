@@ -112,7 +112,7 @@ test_that("link_ndt is refused with whatever needs the bound", {
                    family = wiener(link_ndt = "log"), data = d),
                "ndt_group\\(\\) sets the bound", class = "frmtmb_eam_error")
   # every row pinned at the floored decision time at once is a spike
-  # the likelihood has no upper bound on (dev/famuni-wiener-findings.md)
+  # the likelihood has no upper bound on
   for (a in list(list(variability = "sv"), list(contaminant = TRUE),
                  list(allow_unreachable = TRUE))) {
     expect_error(do.call(wiener, c(list(link_ndt = "log"), a)),
@@ -156,8 +156,8 @@ test_that("the fitted objective has no value outside the support", {
   # RTMB tape, which folds `0 * x` and `0 / x` to a constant 0 when it
   # records them: the first guard, 0 / (x + |x|), was NaN on doubles and
   # 0 on the tape, so at a bias of -0.5 the objective was finite and its
-  # log-likelihood (+10.57) above the maximum (dev/reviews/
-  # 2026-10-13-famuni.md, fix 1). This reads the objective itself.
+  # log-likelihood (+10.57) above the maximum.
+  # This reads the objective itself.
   set.seed(20261016)
   d <- ddm_simulate(60, mu = 0.8, bs = 1.3, ndt = 0.3)
   fid <- frm(bf(rt | dec(upper) ~ 1),

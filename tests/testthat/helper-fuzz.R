@@ -1082,7 +1082,7 @@ fuzz_inv_vcov_summary <- function(recs, sp, fit) {
   # length(fixef()): fixef() reports dpars held at a constant (se()
   # maps sigma out that way). It is compared with vcov_estimated(), the
   # matrix over every estimated coefficient, because vcov() is brms's
-  # population-level block since item 2.6f and drops an intercept-only
+  # population-level block since 0.61.0 and drops an intercept-only
   # distributional parameter by design. Under REML and profile the
   # coefficients are inner parameters and absent from opt$par, so there
   # is nothing to compare.
@@ -1398,8 +1398,8 @@ fuzz_inv_brms <- function(recs, sp, d, frame, fit_ok) {
   # own there), where frmtmb keeps a `||` term in one diag block. What
   # cannot differ is how many random coefficients the model has in
   # total, and over how many levels - so that is what is compared. A
-  # `||` factor once had one coefficient per level more than brms
-  # (dev/dblbar-findings.md). s()/gp() add
+  # `||` factor once had one coefficient per level more than brms.
+  # s()/gp() add
   # blocks brms represents outside its grouping machinery, so this runs
   # only when the special contributes no block.
   if (sp$re != "none" && fuzz_special[[sp$special]]$blk == 0) {
@@ -1707,8 +1707,7 @@ FUZZ_KNOWN_PENDING <- list(
   # runs past about 1e7 is noise, and the optimizer stopped at whichever
   # sign change of a noise-dominated gradient the row order sent it to.
   # 0.55.0 forms that difference without the cancellation and the two
-  # row orders land bitwise together. dev/remlopt-findings.md has the
-  # numbers.
+  # row orders land bitwise together.
 )
 
 # Combinations the package refuses on purpose, with a message that

@@ -237,7 +237,7 @@ refuse_partial_control <- function(dots, what) {
 # mode, another post-fit method. Warning rather than passing in silence
 # keeps a registered refusal from looking like a passed check; warning
 # rather than refusing keeps the check from firing on a correct model.
-# `frm_features_used(spec)` is filed in dev/extension-gaps-plan.md and
+# `frm_features_used(spec)` is planned and
 # would close the `special`, `autocor` and `grammar` kinds; case 2
 # above is the `aterm` kind closed without it.
 
@@ -392,7 +392,7 @@ model_family_names <- function(x, family = NULL) {
 #' namespace, and R resolves that reference by loading the package
 #' (`tclVar` loads tcltk, `mle` loads stats4). The cost is that a
 #' non-function object of such a package counts as a function; none of
-#' the registry's call-shaped names is one (`dev/ciharden-regexists.R`).
+#' the registry's call-shaped names is one.
 #'
 #' @noRd
 base_r_function <- local({
@@ -699,7 +699,7 @@ prior_augmented_obj <- function(fit, entries, chart = NULL, hessian = TRUE) {
 #' added to the density. Stan's log bound on the internal parameter,
 #' stacked on the term's own map, gave 5 or 6 divergent transitions per
 #' 4 chains of 2000 on a cosy near 0, where brms and this chart have
-#' none (dev/acprior-cosydiv.R).
+#' none.
 #'
 #' @noRd
 chart_fn <- function(fn, chart) {
@@ -801,14 +801,14 @@ sample_extra_nlp <- function(fit, entries) {
 # likelihood, wrong for a sampler. With no density on the coordinates
 # the chart itself is the prior, prod(w)^(-1/2) summed over 2^D sign
 # sheets, which is not integrable at the barycenter: a weakly
-# identified simplex sat there with sd 0 and coordinates near 1e18
-# (dev/optima-rev-sample2-arm.R). brms's dirichlet(1) carried to that
+# identified simplex sat there with sd 0 and coordinates near 1e18.
+# brms's dirichlet(1) carried to that
 # chart vanishes on every fold, so its 2^D sheets are walled off from
 # each other: 50 divergences, chains stuck on different sheets (R-hat
 # 8.47). The softmax is one sheet with no fold, and the same prior
 # there samples cleanly. So the sampler runs in softmax coordinates
 # and the draws are carried back to the fit's chart before anything
-# reads them (dev/optima-findings.md, punch round 1).
+# reads them.
 
 #' Refuse to sample a model with a `mo()` term on one category.
 #'
@@ -857,7 +857,6 @@ mo_sample_pars <- function(fit, pars) {
   # the chart's start reads mu and sigma at the fit's estimates, which on
   # the formula route are the starting values; frm_linpred() refuses the
   # unfitted object by its class, which said nothing about that start
-  # (backlog 3215)
   at <- fit
   class(at) <- setdiff(class(at), "frmtmb_unfitted")
   gev_xi_chart_start(at, gev_xi_chart_terms(fit), pars)
@@ -914,7 +913,7 @@ mo_sample_entries <- function(entries, fit = NULL) {
 #' It is not a prior frm_sample(prior = "flat") turns off: a flat
 #' density on the simplex IS dirichlet(1), and a flat density on the
 #' coordinates instead is `1 / prod(w)` on the simplex, infinite mass at
-#' every face (the softmax arm of dev/optima-rev-sample2-arm.R: every
+#' every face (measured on the softmax arm: every
 #' draw at a vertex, 44 divergences).
 #'
 #' A simplex with a `simo` prior of its own (a resolved Dirichlet entry,
@@ -954,8 +953,8 @@ gev_xi_blocked_text <- function(tm, of = "") {
          "on its ", tm$link$name, " scale, not through brms's tmp_xi, ",
          "because of ", paste(tm$blocked, collapse = " and "), ", and ",
          "a prior on it is a density on xi itself. The support's edge is ",
-         "then a wall the sampler meets: on the data of ",
-         "dev/famuni-out/tmpxi.txt, 957 to 3388 of 4000 transitions ",
+         "then a wall the sampler meets: on one measured data set, ",
+         "957 to 3388 of 4000 transitions ",
          "diverged that way and none through tmp_xi. Check the divergences")
 }
 
@@ -1072,7 +1071,7 @@ ncp_reason <- function(bk) {
     return("no Cholesky factor is registered for this structure")
   }
   # a factor exists, but some parameter of the block is neither a
-  # standard deviation nor a correlation the prior lane can name, so
+  # standard deviation nor a correlation a prior can name, so
   # nothing would bound the direction the transform opens
   paste("it has a parameter that is neither a standard deviation nor a",
         "correlation with a density on it, so a non-centered chain",
@@ -1374,7 +1373,7 @@ sample_assemble <- function(formula, data, family, data2, start,
 # WHERE THEY APPLY. Both of frm_sample()'s routes, because both sample a
 # POSTERIOR and the posterior is the whole answer on either. Until
 # 0.43.0 the fit route was flat, on the argument that it exists to serve
-# check_laplace(); the audit in dev/brms-vignette-audit.md measured what
+# check_laplace(); an audit of the brms vignettes measured what
 # that costs a reader who ports a prior-free brm() call onto a fitted
 # model, and it is not a diagnostic they get - it is the chain pinned at
 # whatever boundary mode maximum likelihood found (kidney's sd(patient)
@@ -1709,8 +1708,7 @@ default_lp_dpar <- function(rspec, dp) {
 #' with `normal(0, 4)` on the intercept, which `brms_def_dpar_prior()`
 #' gives it. The two spellings have the same design, one intercept
 #' column, so the tell is the formula, which `dpar_has_predictor()`
-#' reads; a design test gave `xi ~ 1` the scalar's note and no default
-#' (review fix 6).
+#' reads; a design test gave `xi ~ 1` the scalar's note and no default.
 #'
 #' @noRd
 gev_xi_scalar <- function(spec, rspec, lp) {
@@ -1825,8 +1823,8 @@ brms_def_dpar_prior <- function(fit, rspec, cls, link, lk = NULL) {
 #' a log-linked `ndt` below the smallest response. brms declares the
 #' bound on the parameter (`real<lower=1> nu`,
 #' `real<lower=0, upper=min_Y> ndt`), so Stan's transform keeps a draw
-#' inside it; without it the density is a wall the sampler meets
-#' (dev/reviews/2026-10-14-sampleprior.md, findings 3 and 4). A link
+#' inside it; without it the density is a wall the sampler meets.
+#' A link
 #' whose image is inside the bound, logit or logm1 or frmtmb.eam's
 #' bounded `ndt`, needs none and gets none.
 #'
@@ -1863,7 +1861,7 @@ ndt_min_y <- function(fit, rspec) {
 #' the image is `(0, min_Y)`, brms's interval; with `ndt_group()` the
 #' parameter is a FRACTION of each group's fastest response, the image
 #' is `(0, 1)`, and `min_Y` would cap the fraction where it does not
-#' belong (dev/reviews/2026-10-14-sampleprior.md, finding 9: the
+#' belong (the
 #' posterior pinned at 0.33 against an ML fraction of 0.818). A log,
 #' softplus or identity link, the shifted lognormal's, is unbounded and
 #' takes `min_Y`.
@@ -2302,8 +2300,8 @@ default_prior_notes <- function(fit, user_pl = NULL) {
 #' and a default written per coefficient is more specific than a
 #' class-wide user row, so it wins on its parameter, as brms's does:
 #' `set_prior("inv_gamma(2, 1)", class = "lscale")` on a `gp(x)` model
-#' keeps brms's tuned `inv_gamma()` on `lscale_gpx`
-#' (dev/prilabel-rev-lscale.R). A user's own coef row shadows a
+#' keeps brms's tuned `inv_gamma()` on `lscale_gpx`.
+#' A user's own coef row shadows a
 #' class-wide row of theirs the same way. Such a specification applies
 #' nowhere, which would pass in silence; the announcement names it and
 #' the coef that reaches the parameter.
@@ -2358,11 +2356,11 @@ drop_superseded <- function(base, over) {
 
 #' brms 2.23.0's refusal of a bound on one coefficient, in its words:
 #' `brm()` stops with "Prior argument 'coef' may not be specified when
-#' using boundaries." for every class (b, sd, meanme and sdme measured,
-#' dev/meme-out/fix-brms-grp.txt), and takes `lb` and `ub` per class.
+#' using boundaries." for every class (b, sd, meanme and sdme measured),
+#' and takes `lb` and `ub` per class.
 #' The per-term prior statements read their class's bounds, so a
-#' coefficient's bound sampled one prior and drew another
-#' (dev/reviews/2026-10-28-meme.md, finding 2). frm() keeps the bound,
+#' coefficient's bound sampled one prior and drew another.
+#' frm() keeps the bound,
 #' as a box on its maximum-likelihood fit, which brms has no
 #' counterpart of. Not refused: class `"thetacov"`, frmtmb's own with no
 #' brms row, and a row that restates the declared `lb = 0` of a standard
@@ -2375,8 +2373,8 @@ drop_superseded <- function(base, over) {
 #' intercept is its whole coefficient vector, so the spelling is
 #' brms's class row `class = "b", nlpar =` and is returned as that row:
 #' its bound then reaches the prior draws too, which as a coefficient
-#' row it did not (the prior of `a` drawn down to -1.67 under `lb = 0`,
-#' dev/reviews/2026-10-28-meme.md, S1). Where the parameter has more
+#' row it did not (the prior of `a` drawn down to -1.67 under `lb = 0`).
+#' Where the parameter has more
 #' than an intercept, a bound on it is a bound on one coefficient, and
 #' it is refused as brms's spelling of it is.
 #'
@@ -2432,8 +2430,8 @@ refuse_coef_bounds <- function(fit, pl) {
   }
   # a class row written both ways names one slot. The later one stood,
   # so the order of two specifications decided the prior, where frm()
-  # and brms let the intercept spelling win in either order
-  # (dev/reviews/2026-10-28-meme.md, S3); merged here by specificity
+  # and brms let the intercept spelling win in either order;
+  # merged here by specificity
   key <- vapply(specs, spec_target, "")
   for (k in unique(key[duplicated(key)])) {
     at <- which(key == k)
@@ -2477,8 +2475,8 @@ prior_spec_as_written <- function(specs) {
 #' A prior list with each merged slot listed as the rows it came from,
 #' for `prior_summary()` of draws: the rows the user wrote, both
 #' spellings of a nonlinear intercept included, as brms's
-#' `prior_summary()` keeps them (dev/reviews/2026-10-29-release.md,
-#' finding 2). Passed back as `prior =`, they merge again to the slot the
+#' `prior_summary()` keeps them.
+#' Passed back as `prior =`, they merge again to the slot the
 #' sampler read.
 #'
 #' @noRd
@@ -2511,7 +2509,7 @@ prior_rows_as_written <- function(pl) {
 #' are the user's on purpose and are read as written. Through the 0.81.0
 #' release the whole frame was refused when any (flat) row replaced a
 #' default, so a coerced sampling table edited to `""` on `sd` was
-#' refused; for one round after, the whole frame was accepted when any
+#' refused; for one release after, the whole frame was accepted when any
 #' row kept a default, so a coerced fit table with one row set to brms's
 #' default had its other (flat) rows read as brms's (flat).
 #'
@@ -2584,8 +2582,8 @@ flat_slope_count <- function(fit, ri, user_pl) {
 #' `real<lower=0,upper=min_Y> ndt` and `real<lower=0,upper=1> cosy`,
 #' and a user prior changes the density, not the declaration. Through
 #' frmtmb.sample 0.22.0 a user prior dropped the bound: `normal(2, 2)`
-#' on nu put 3.6 percent of the draws below 1
-#' (dev/review-acprior-nu.R). A flat residual-correlation default
+#' on nu put 3.6 percent of the draws below 1.
+#' A flat residual-correlation default
 #' (`flat_interval`) also lends a bounds-only specification its flat
 #' density: brms's `set_prior("", class = "ar", lb = 0)` is flat on
 #' `[0, 1]`, where without it the slot would be flat on frmtmb's
@@ -2772,8 +2770,8 @@ prior_stack <- function(...) {
 #' one, a group's or a coefficient's, applies over it on its own
 #' parameters and leaves the default on the rest. That is brms's rule:
 #' `set_prior(class = "sd", group = "g", coef = "x")` keeps brms's
-#' `student_t()` default on `sd_g__Intercept` and on every other group
-#' (dev/prilabel-log/brms-ref.txt), where this once dropped the default
+#' `student_t()` default on `sd_g__Intercept` and on every other group,
+#' where this once dropped the default
 #' of the whole class.
 #'
 #' `defaults = FALSE` is the DIAGNOSTIC mode [check_laplace()] runs in:
@@ -3044,8 +3042,8 @@ sample_resolve_priors <- function(fit, prior, base = NULL,
 #' - `toep()`: not positive definite everywhere in its parameterization,
 #'   so `b = L z` is not a bijection there.
 #'
-#' *What it is worth.* One chain of 2000 iterations, three seeds
-#' (dev/benchmarks.md). Where each group's own data say little (the
+#' *What it is worth.* One chain of 2000 iterations, three seeds.
+#' Where each group's own data say little (the
 #' regime the funnel lives in) it is decisive: 80 groups of 2 binary
 #' observations run at a min-ESS of 236 against 5 centered, 55 times the
 #' effective draws per second. Where the groups are informative it is a
@@ -3821,8 +3819,8 @@ frm_sample <- function(fit, data = NULL, family = NULL, ...,
   init_asked <- !is.null(init)
   init <- init %||% if (from_formula) "random" else "last.par.best"
   # at the nugget a fit's sigma has collapsed against it, and chains started
-  # there stay pinned: at true sigma 1e-6, n 15, q50 1.83e-8 and Rhat 2.25
-  # (dev/ncgp-findings.md). At ordinary noise the mode is the better start
+  # there stay pinned: at true sigma 1e-6, n 15, q50 1.83e-8 and Rhat 2.25.
+  # At ordinary noise the mode is the better start
   if (!from_formula && !init_asked && !is.null(gp_nugget_message(fit))) {
     init <- "random"
     frm_message("frm_sample(): chains start at random, not at the mode of the ",
@@ -3992,7 +3990,7 @@ frm_sample <- function(fit, data = NULL, family = NULL, ...,
   }
   if (laplace && isTRUE(fit$REML)) {
     # the rebuilt objective has no REML integral over beta, and nothing
-    # said so (backlog 1533)
+    # said so
     frm_message("frm_sample(laplace = TRUE) on a REML model samples the ",
                 "population-level coefficients: the density is the ",
                 "likelihood with the random effects integrated out, and the ",
@@ -4443,8 +4441,8 @@ check_laplace <- function(fit, chains = 2, iter = 1000, ...) {
   # A mo() simplex is compared on the weight scale. Its coordinates are
   # not comparable: the fit's chart has 2^D sheets, and on 106 of 200
   # simplexes of ls ~ mo(income) * age (seeds 1 to 100) the fit sits on
-  # another sheet than the one draws are carried back to (the review's
-  # dev/optima-rev2-laplace.R). The ML weights and their delta-method
+  # another sheet than the one draws are carried back to. The ML
+  # weights and their delta-method
   # errors are summary()'s (summary_mo_frame()); the draws are the
   # simo_ columns. The coordinates leave both sides.
   mo_terms <- simplex_frame_terms(fit)
@@ -4682,7 +4680,7 @@ check_stan_draws <- function(sf, what) {
 #' reverse-mode overload, so every chain samples a standard normal
 #' instead of the model, with the objective, priors and data all
 #' silently absent. Proven by a one-line autogen patch flipping the
-#' behavior; dev/prior-dropping-investigation.md has the full record.
+#' behavior.
 #'
 #' The check is static (one read of the installed model.hpp, cached
 #' per session) and names the exact defect, so a user on an affected
@@ -4692,7 +4690,7 @@ check_stan_draws <- function(sf, what) {
 #' WHERE IT FAILS OPEN, which is deliberate and has to stay written
 #' down. `nzchar(hpp) &&` makes an unreadable installation count as
 #' healthy. Three shapes were measured through that door and all three
-#' return FALSE, so the sampler runs (dev/tmbstan-findings.md):
+#' return FALSE, so the sampler runs:
 #'
 #' - no model.hpp at all;
 #' - a model.hpp that is present but EMPTY;

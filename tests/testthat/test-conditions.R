@@ -129,8 +129,8 @@ test_that("frm_message() prints what message() prints", {
   expect_silent(suppressMessages(mb()))
 })
 
-# Punch round 1 of item 2.6e: the cases no call site reached, where the
-# helpers had parted from the base functions.
+# The cases no call site reached, where the helpers had parted from
+# the base functions.
 
 test_that("a condition object is signalled as the base functions do", {
   e0 <- simpleError("boom", call = quote(f(1)))
@@ -239,7 +239,7 @@ test_that("frm_match_arg() refuses by name, with the value and choices", {
 })
 
 test_that("user-reachable refusals once left to base R are frmtmb_error", {
-  # review of item 2.6e: every one of these was a simpleError from
+  # Every one of these was a simpleError from
   # match.arg(), stopifnot() or stats::model.frame(). Each regex is the
   # part of the new message that names what was wrong.
   set.seed(20260917)
@@ -355,7 +355,7 @@ test_that("user-reachable refusals once left to base R are frmtmb_error", {
 })
 
 test_that("the frame check searches an environment data as model.frame()", {
-  # review recheck R1: model.frame() evaluates in an environment `data`
+  # model.frame() evaluates in an environment `data`
   # and its parents, never in the formula environment
   set.seed(20260917)
   d <- data.frame(y = rnorm(60), x = rnorm(60), xq = rnorm(60))
@@ -370,7 +370,7 @@ test_that("the frame check searches an environment data as model.frame()", {
 })
 
 test_that("an unsupported term and `.` are refused as what they are", {
-  # review recheck R2: the frame check reported both as an unknown
+  # The frame check used to report both as an unknown
   # variable
   set.seed(20260917)
   d <- data.frame(y = rnorm(60), x = rnorm(60))

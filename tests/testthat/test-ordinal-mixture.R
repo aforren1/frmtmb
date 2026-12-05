@@ -6,8 +6,7 @@
 # brms:::log_lik_mixture() and brms:::posterior_epred_mixture() combine
 # them: the theta-weighted sum. The thresholds are rebuilt by hand from
 # the internal vector, so the threshold maps are checked as well. The
-# Stan-side identity is test-ordinal-mixture-brms.R (gated) and
-# dev/ordmix-lpcheck.R.
+# Stan-side identity is test-ordinal-mixture-brms.R (gated).
 
 omx_data <- function(seed, n = 400) {
   set.seed(seed)
@@ -263,8 +262,7 @@ test_that("brms's names: per component, shared, equidistant, multivariate", {
   tk <- fixef(f3)[paste0("mu2_Intercept[", 1:3, "]"), "Estimate"]
   # each threshold is tau_1 + (k - 1) delta, rounded on the way, so the
   # second difference is a few roundings of the largest threshold
-  # (measured: 0, and 0.33 of that unit on component 1;
-  # dev/ordmix-p1-m2.R)
+  # (measured: 0, and 0.33 of that unit on component 1)
   expect_lte(abs(diff(diff(tk))), 4 * .Machine$double.eps * max(abs(tk)))
   # the Links line names each component's distribution function and
   # hides a disc held at 1, as brms does. It lists theta1, which brms
@@ -361,14 +359,13 @@ test_that("simulate() draws from the fitted category distribution", {
   # nlminb also reports "singular convergence (7)" there is rounding: 7
   # of 20 ulp-moved fits here, and the macOS runner, at the same
   # log-likelihood to 1e-4 as those that report convergence
-  # (dev/ci701-findings.md)
   # A degenerate boundary is named in the fit-end warning or, where a
   # jittered start passed over one, in the step-start message, a message
   # since the user's decision of 2026-11-13. Whether the standard-error
   # check also names a collapsed threshold is rounding too: under
   # OpenBLAS 0.3.26, 7 and 3 of 20 ulp-moved fits on two builds that
   # differ only in the rounding of the ordinal density, all at logLik
-  # -380.1897 to 1e-6 relative (dev/ordinal-r87-omx.R)
+  # -380.1897 to 1e-6 relative
   said <- character(0)
   fit <- allow_warnings(
     withCallingHandlers(
@@ -383,8 +380,8 @@ test_that("simulate() draws from the fitted category distribution", {
       "Standard errors are not available"))
   expect_true(any(grepl("degenerate boundary", said, fixed = TRUE)))
   # the collapsed thresholds have no standard error, so the rows whose
-  # probabilities move with them get none either, said once (lane
-  # setier: fitted() reads the covariance that holds them)
+  # probabilities move with them get none either, said once (fitted()
+  # reads the covariance that holds them)
   P <- allow_warnings(fitted(fit), "move along a direction")[, "Estimate", ]
   sims <- simulate(fit, nsim = 400, seed = 7)
   codes <- vapply(sims, as.integer, integer(nrow(d)))
@@ -427,7 +424,7 @@ test_that("the refusals hold, and each absent case fits", {
 test_that("cs() outside mu is refused: it used to move the thresholds", {
   # On 0.67.0 the offsets of every predictor went into the one slot the
   # densities read, so disc ~ cs(z) fitted y ~ x + cs(z) under disc's
-  # name (dev/ordmix-base-behavior.R: the two logLiks agree to 1.1e-9,
+  # name (the two logLiks agree to 1.1e-9,
   # and the fit reports the cs coefficients as disc_z[k]). brms refuses
   # it in these words.
   d <- omx_data(20261013)
@@ -471,7 +468,7 @@ test_that("shared thresholds start the components apart", {
                           c("NaN", "Hessian", "gradient", "converge",
                             "Standard errors are not available"))
   # the two components are the same function of the same numbers at
-  # every step, so the slopes stay the same double (dev/ordmix-p1-m2.R)
+  # every step, so the slopes stay the same double
   bs <- stuck$estimates$beta
   expect_identical(bs[[1]], bs[[2]])
   expect_lt(as.numeric(logLik(stuck)), as.numeric(logLik(fit)))
@@ -518,7 +515,7 @@ test_that("the flat directions of a hurdle mixture and of shared thresholds
                                                     cumulative()), data = d))
 })
 
-# The review's data (dev/ordmix-rev-falsealarm.R): theta1 moves with z,
+# These data: theta1 moves with z,
 # and at one threshold vector (-1, 0, 1) a cumulative and an sratio
 # component give different category distributions; the hurdle
 # components differ in hu.
@@ -554,8 +551,8 @@ omx_warnings <- function(expr) {
 }
 
 test_that("the flat-direction warnings stay off identified mixtures", {
-  # Punch round 1, B1. On the first lane build each of these warned on
-  # 20 of 20 seeds, though each is identified (dev/ordmix-rev-fa-log/).
+  # On an earlier build each of these warned on
+  # 20 of 20 seeds, though each is identified.
   d <- omx_fa_data(3)
   # shared thresholds, no mu predictor, but the components are of
   # different families, or of one family with different links: two
@@ -592,10 +589,9 @@ test_that("the flat-direction warnings stay off identified mixtures", {
 omx_one_start <- frmtmb_control(starts = 0)
 
 test_that("a component run off to a degenerate boundary warns", {
-  # Punch round 1, B2: the review's data-generating process (seeds 1..40,
-  # dev/ordmix-rev-degen.R); seed 19 at n = 300 is one of its degenerate
+  # a degenerate data-generating process (seeds 1..40);
+  # seed 19 at n = 300 is one of its degenerate
   # fits, a component a step function of x, latent distance 7817
-  # (dev/ordmix-p1-degen-log/rev_cum_cum_300.txt)
   gen <- function(seed) {
     set.seed(seed)
     x <- rnorm(300)
@@ -614,7 +610,7 @@ test_that("a component run off to a degenerate boundary warns", {
   expect_false(any(grepl("degenerate boundary", w, fixed = TRUE)))
 })
 
-# the review's strong-predictor process (dev/ordmix-rev2-margin.R): two
+# a strong-predictor process: two
 # classes, slopes 1.5 c and -0.8 c, latent noise from the link's own
 # distribution
 omx_margin_data <- function(seed, link, cc, n) {
@@ -629,11 +625,10 @@ omx_margin_data <- function(seed, link, cc, n) {
 }
 
 test_that("strong predictors are not a degenerate boundary", {
-  # Punch round 2, B3. The round-1 cut, a latent distance of 50, fired
+  # An earlier cut, a latent distance of 50, fired
   # on 13 of 16 sound fits at slopes of 15 and -8 (n = 500) and on 20 of
   # 20 at n = 2000. Seed 1 is sound: every standard error finite, the
-  # slopes 12% from the truth, latent distance 58
-  # (dev/ordmix-p2-crit-log/margin_logit_10_500.txt).
+  # slopes 12% from the truth, latent distance 58.
   w <- omx_warnings(frm(bf(y ~ x), family = mixture(cumulative(),
                                                     cumulative()),
                         data = omx_margin_data(1, "logit", 10, 500),
@@ -648,15 +643,14 @@ test_that("strong predictors are not a degenerate boundary", {
   expect_true(any(grepl("a step function of its predictors", w,
                         fixed = TRUE)))
   # the other component keeps every standard error, so the warning
-  # explains the lost ones and no list follows it (backlog 5611's
-  # absent case, dev/ordmix-r86-absent5611.R)
+  # explains the lost ones and no list follows it
   expect_false(any(grepl("Standard errors are not available", w,
                          fixed = TRUE)))
 })
 
 test_that("a threshold prior does not place the hu and theta direction", {
-  # Punch round 2, B4: round 1 silenced the flat-direction warnings on
-  # any prior at all (dev/ordmix-rev2-b1.R, seeds 1..10: 0 of 10 warned,
+  # an earlier build silenced the flat-direction warnings on
+  # any prior at all (0 of 10 warned,
   # with standard errors of 59.5 to 296 or NaN in all 10)
   d <- omx_fa_data(1)
   hm <- mixture(hurdle_cumulative(), hurdle_cumulative())
@@ -674,8 +668,9 @@ test_that("a threshold prior does not place the hu and theta direction", {
 })
 
 test_that("with no predictor, priors are counted against the proportions", {
-  # Punch round 2, B4: a prior on one component's thresholds holds 3 of
-  # 7 parameters, and the data identify 3 proportions; round 1 went
+  # a prior on one component's thresholds holds 3 of
+  # 7 parameters, and the data identify 3 proportions; an earlier build
+  # went
   # silent, with fixef() standard errors NaN in 7 of 10 fits
   d <- omx_fa_data(1)
   fam <- mixture(cumulative(), cumulative())
@@ -694,11 +689,12 @@ test_that("with no predictor, priors are counted against the proportions", {
                                     dpar = "mu2")))
   expect_false(any(grepl("no distributional parameter has a predictor", w,
                          fixed = TRUE)))
-  # c1: a hurdle mixture with thres(gr = ) identifies one zero
+  # a hurdle mixture with thres(gr = ) identifies one zero
   # proportion for all groups, as hu and theta are shared: 5
-  # thresholds (3 + 2) and one zero, Hessian rank 6 of 13
-  # (dev/ordmix-rev3-rank.R). Priors on mu1's 5 thresholds and on hu1
-  # leave 7 free, one more than that; round 2 counted 7 identified and
+  # thresholds (3 + 2) and one zero, Hessian rank 6 of 13.
+  # Priors on mu1's 5 thresholds and on hu1
+  # leave 7 free, one more than that; a later build counted 7 identified
+  # and
   # went silent.
   set.seed(20261007)
   n <- 1500
@@ -719,7 +715,7 @@ test_that("with no predictor, priors are counted against the proportions", {
                         fixed = TRUE)))
 })
 
-# the review's degenerate-fit process (dev/ordmix-rev-degen.R), with
+# the degenerate-fit process, with
 # case weights
 omx_wdata <- function(seed, n, w) {
   set.seed(seed)
@@ -731,10 +727,10 @@ omx_wdata <- function(seed, n, w) {
 }
 
 test_that("constant weights do not change the degenerate verdict", {
-  # Punch round 2b, B5: the sharpening cut is an absolute change in
+  # the sharpening cut is an absolute change in
   # log-likelihood, and the check summed weights as given, so weights
   # 1/n warned on 20 of 20 fits, 11 of them sound
-  # (dev/ordmix-rev3-b3.R, w_sum1). Seed 3 is sound: slopes 20% from
+  # (w_sum1). Seed 3 is sound: slopes 20% from
   # the truth, largest standard error 11.8.
   f <- function(seed, n, w) {
     frm(bf(y | weights(w) ~ x), family = mixture(cumulative(),
@@ -772,7 +768,7 @@ test_that("constant weights do not change the degenerate verdict", {
 })
 
 test_that("constant weights do not keep the jittered starts off", {
-  # review of 2026-11-18, item 2: on the sound fit above (seed 3,
+  # on the sound fit above (seed 3,
   # n = 500) weights 1/500 made the standard-error check lose a
   # threshold, the starts' ranking called the point flat, and
   # starts = 10 ran nothing, where weights 1 ran 10
@@ -791,11 +787,11 @@ test_that("constant weights do not keep the jittered starts off", {
 })
 
 test_that("constant weights do not move the optimizer's stop", {
-  # backlog 5653: nlminb's path moves with the objective's scale. At
+  # nlminb's path moves with the objective's scale. At
   # weights 1/1000 the default cum_sratio fit stopped 0.226 per unit of
   # weight below the fit at weights 1, from the same swapped start, and
   # at weights 1/500 the cum_cum fit above stopped 0.0019 per unit lower
-  # with a lost threshold (dev/ordmix-r86-wprobe.R, -wcc.R). Every
+  # with a lost threshold. Every
   # optimizer run now steps on the objective per unit of mean weight
   skip_on_cran()
   per_unit <- function(fit, w) as.numeric(logLik(fit)) / w
@@ -827,17 +823,17 @@ test_that("constant weights do not move the optimizer's stop", {
 })
 
 test_that("the degenerate check says only what it found", {
-  # three components on two-class data (dev/ordmix-cum3two.R): one
+  # three components on two-class data: one
   # component gives NaN for a category on every row, and the check's
   # max() over no number warned "no non-missing arguments to max"
   # beside its own warning. Any warning but the check's fails here, with
   # one exception: three components on two classes have a ridge, and
   # whether nlminb stops on it with "singular convergence (7)" is
-  # rounding (it does with OpenBLAS 0.3.26, dev/ciharden-findings.md).
+  # rounding (it does with OpenBLAS 0.3.26).
   # That is the optimizer's verdict, not the check's, so it may come.
   # So may the standard-error check's list of lost parameters: where the
   # check names a threshold by its standard error, that list stands
-  # beside it (review of 2026-11-13, F3), and here it names six.
+  # beside it, and here it names six.
   set.seed(20261005 + 11)
   n <- 400
   x <- rnorm(n)
@@ -863,7 +859,7 @@ test_that("thres(x = ) above the data warns once per threshold block", {
   # component (it runs off whatever the component does, and the check
   # leaves it out; its latent distance was 2.2e7 before). The sratio
   # component's third threshold, which the data do place, ends at -16.7
-  # with a standard error of 4846 on this point (dev/silent2-probe-thres4.R),
+  # with a standard error of 4846 on this point,
   # which the degenerate check reports; whether a start ends there is
   # rounding
   allow_warnings(
@@ -897,8 +893,8 @@ test_that("conditional_effects() shows the mixture's category probabilities", {
   expect_true(all(is.finite(ce$se__)))
 })
 
-# the two-class process of dev/ordstart-starts.R, whose 40 default fits
-# and the review's 145 are the controls of dev/silent2-findings.md
+# the two-class process whose 40 default fits and 145 more
+# served as controls
 omx_flat_data <- function(seed, n = 300) {
   set.seed(seed)
   d <- data.frame(x = rnorm(n), z = rnorm(n))
@@ -915,7 +911,7 @@ omx_thres_se <- function(fit) {
 }
 
 test_that("a threshold the data do not place warns", {
-  # backlog 5207: cum_sratio seed 16 put component 2's first threshold at
+  # cum_sratio seed 16 put component 2's first threshold at
   # -39.8, near 33 (short of the near > 50 cut), standard error 1.75e7,
   # and passed with no warning through 0.82.0. Any ending is valid that
   # warns where a threshold's standard error is that of a flat direction
@@ -940,7 +936,7 @@ test_that("a threshold the data do not place warns", {
 })
 
 # omx_flat_data() with a group effect on the latent scale, drawn after the
-# rest (dev/ordstarts-run.R, design "int")
+# rest
 omx_re_data <- function(seed, n = 300, G = 20) {
   set.seed(seed)
   d <- data.frame(x = rnorm(n), z = rnorm(n))
@@ -970,11 +966,10 @@ omx_waiting <- function(fit) {
 }
 
 test_that("a fit whose standard-error check waits still tests its thresholds", {
-  # backlog 5582: with random effects the check can wait for the first
+  # with random effects the check can wait for the first
   # standard-error use, and the threshold test had no covariance at the
   # fit. cum_sratio seed 38 waited and passed in silence at a threshold
   # standard error of 4490, and summary() said nothing either
-  # (dev/ordmix-r86-defer.R)
   skip_on_cran()
   fam <- mixture(cumulative(), sratio())
   w_fit <- omx_warnings(fit <- frm(bf(y ~ x + z + (1 | g)), family = fam,
@@ -999,7 +994,6 @@ test_that("a fit whose standard-error check waits still tests its thresholds", {
   # a waiting fit whose standard-error check returns early, as it does
   # on a stop short of the maximum (se_explained "convergence"): the
   # deferred threshold test still runs at the first standard-error use
-  # (review of 2026-11-30, item 5)
   g <- fit
   g$cache <- new.env(parent = emptyenv())
   g$opt$evals <- 0L
@@ -1022,7 +1016,7 @@ test_that("a fit whose standard-error check waits still tests its thresholds", {
 })
 
 test_that("two thresholds the same up to rounding are collapsed", {
-  # backlog 5167: the test was exact equality, so cum_cum seed 5's tied
+  # the test was exact equality, so cum_cum seed 5's tied
   # default warned and a point 1e-15 apart, of the same likelihood, did
   # not
   fit <- frm(bf(y ~ x + z), family = mixture(cumulative(), cumulative()),
@@ -1042,7 +1036,7 @@ test_that("two thresholds the same up to rounding are collapsed", {
 })
 
 test_that("an exact reader reads a closed category as -Inf", {
-  # backlog 5524: the gap floor of an ordinal mixture held a category
+  # the gap floor of an ordinal mixture held a category
   # between tied thresholds at about log(1e-300) for log_lik() of draws
   # too, where its probability is 0
   fit <- frm(bf(y ~ x + z), family = mixture(cumulative(), cumulative()),
@@ -1076,11 +1070,11 @@ test_that("an exact reader reads a closed category as -Inf", {
 })
 
 test_that("the gap floor leaves the curvature finite at tied thresholds", {
-  # backlog 5597: at the floor of 1e-300 the log's second derivative is
+  # at the floor of 1e-300 the log's second derivative is
   # infinite, so the exact Hessian, and the Laplace gradient, which takes
   # third derivatives, were NaN wherever two thresholds of a component
   # were the same double; 7 of 320 fits with (1 | g) or (1 + x | g)
-  # stopped with "NA/NaN gradient evaluation" (dev/ordmix-r86-nan3.R)
+  # stopped with "NA/NaN gradient evaluation"
   tie <- function(fit) {
     p <- fit$opt$par
     p[which(names(p) == "tau_raw1")[2L]] <- -800
@@ -1109,7 +1103,7 @@ test_that("the gap floor leaves the curvature finite at tied thresholds", {
 })
 
 test_that("a threshold with no standard error is said so, beside the SE list", {
-  # review of 2026-11-13, F3: on the review sweep's cs_sr_acat seed 1 the
+  # on a sweep's cs_sr_acat seed 1 the
   # degenerate warning quoted a standard error of 334, "flat along it",
   # read from covariance entries the standard-error check had lost, and
   # it silenced that check's warning, which also names two cs()
@@ -1135,10 +1129,10 @@ test_that("a threshold with no standard error is said so, beside the SE list", {
                           fixed = TRUE)))
   }
   # The other ending, a step function of component 1 at -399.3975 (code
-  # 1), which the default reaches since it runs no jittered starts
-  # (backlog 6136): the warning names component 1 only, and through
+  # 1), which the default reaches since it runs no jittered starts:
+  # the warning names component 1 only, and through
   # 0.84.0 it explained every lost standard error, so no warning named
-  # component 2's two lost thresholds (backlog 5611). The standard-error
+  # component 2's two lost thresholds. The standard-error
   # check's list now stands beside it and names them
   if (lost && !any(grepl("component 2 (", degen, fixed = TRUE))) {
     se_w <- grep("Standard errors are not available", w, value = TRUE,
@@ -1150,7 +1144,7 @@ test_that("a threshold with no standard error is said so, beside the SE list", {
   # keeps every standard error: test "strong predictors are not a
   # degenerate boundary"
   # the point 0.83.0's starts chose (logLik -404.9916), reached from its
-  # own estimates (dev/ordstarts-f3point.R): both are said there
+  # own estimates: both are said there
   skip_on_cran()
   st <- list(
     beta = c(0.0812720462683053, -0.504952875365805),
@@ -1192,7 +1186,7 @@ test_that("a degenerate fit names the starts to run, unless they ran", {
   expect_true(all(grepl("frmtmb_control(starts = 10)", degen, fixed = TRUE)))
   # the guard's condition absent: the call it names runs the starts (the
   # default there is flat by a threshold's standard error, which no
-  # longer keeps them off, review of 2026-11-18, item 1), and the text
+  # longer keeps them off), and the text
   # does not ask for them again. Valid endings: a better point, or the
   # warning saying no start escaped
   w <- omx_warnings(suppressMessages(f10 <- frm(

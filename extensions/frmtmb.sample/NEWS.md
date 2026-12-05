@@ -1312,7 +1312,7 @@ Needs frmtmb 0.71.0: it reads the sampling-API exports `ce_method()`,
 * **`loo()` and `waic()` of draws refuse by name the arguments they
   dropped.** These are `newdata`, `re_formula` and the other arguments
   `log_lik()` refuses, which brms reads. `loo(newdata = )` returned the
-  in-sample elpd in silence (lane remeasure, R2). `moment_match = TRUE`
+  in-sample elpd in silence. `moment_match = TRUE`
   and `reloo = TRUE` refit, so they are refused too. `pointwise` and
   `k_threshold` change nothing and are accepted.
 
@@ -1335,18 +1335,18 @@ Needs frmtmb 0.71.0: it reads the sampling-API exports `ce_method()`,
   as brms samples it, through `tmp_xi`. It maps `tmp_xi` into the
   support that each draw's `mu` and `sigma` leave, and gives it brms's
   default `normal(0, 2.5)`. On its `log1p` scale the support's edge was a wall in the
-  sampled space. The review fitted n = 40 data sets at `xi` -0.45,
+  sampled space. A check fitted n = 40 data sets at `xi` -0.45,
   0.20 and -0.85 (4 chains x 2000). There 1187, 263 and 3856 of 4000
   transitions diverged, with Rhat 2.30 on the last, against 0, 1 and 0
   in brms.
   Through `tmp_xi` none diverge, and the posterior mean of `xi` is
   within 0.005 of brms's at the first two. One difference
   from brms remains: frmtmb holds `xi` above -1 on every route, where
-  brms's range goes on (`dev/famuni-out/tmpxi.txt`, `tmpxi-sample.txt`).
+  brms's range goes on.
   The hold is material where the data put mass there. On the xi -0.85
   data brms puts 29 percent of its posterior below -1. There
   `frm_sample()`'s posterior is brms's conditioned on `xi > -1` (median
-  of `xi` -0.876 against -0.877; the review's round 2). A prior on
+  of `xi` -0.876 against -0.877). A prior on
   class `xi` is then a prior on `tmp_xi`, as in brms. A `cens()` or
   `trunc()` response, a second GEV response, or GEV components of a
   `mixture()` keep the `log1p` scale, and `frm_sample()` warns that they
@@ -1428,11 +1428,11 @@ baseline through `mo_chart_frame()`.
   of them ran to -3e11 and -9e12 on a right-censored model, with 239
   divergences and R-hat 3.07; now the weights' means and sds agree
   with brms 2.23.0's within 2.1 Monte Carlo standard errors on two data
-  sets, with 0 divergences (`dev/moparity-cox-sample.R`).
+  sets, with 0 divergences.
 
 * **An exact `gp()` field is sampled non-centered**, as brms's
   `sdgp * L zgp`, when its sd and length scales have priors (the
-  defaults do). The centered field is a funnel: on lane surface's
+  defaults do). The centered field is a funnel: on one measured
   `y ~ gp(x)` the formula route ran 1286 of 2000 transitions into the
   maximum tree depth with R-hat 1.52 and a bulk ESS of 7; non-centered,
   none, R-hat at most 1.016, bulk ESS 312 or more, in a third of the
@@ -1446,13 +1446,13 @@ baseline through `mo_chart_frame()`.
   simplex**, with the softmax's Jacobian. With `dirichlet(c(5, 1, 1))`
   the draws of `simo_` agree with brms 2.23.0's on a weakly and a
   strongly identified simplex: the means within 1.71 Monte Carlo
-  standard errors and the sds within 2.51 (`dev/moparity-dir-sample.R`).
+  standard errors and the sds within 2.51.
 
 * **`mo()` crossed with a factor and group-level `mo()` terms sample**,
   with brms's names (`simo_mox:fb1[k]`, `bsp_mox:fb`, `r_g[, mox]`). On
   `mo(x) * f2`, with a two-level `f2`, and on `mo(x) + (mo(x) | g)` the
   means and sds agree with brms 2.23.0's within 2.12 Monte Carlo
-  standard errors (`dev/moparity-dir-sample.R`).
+  standard errors.
 
 * **`as_tmbstan()` names only the simplexes with no density on the
   fit's tape**: a MAP fit with a `simo` row has its Dirichlet there.
@@ -1578,7 +1578,7 @@ no location column.
   gamma per sub-GP, tuned to that sub-GP's own distances as brms's
   `def_lscale_prior()` tunes it. `get_prior(route = "sample")` lists
   them; on nine `gp()` designs every density row equals brms
-  `default_prior()`'s (63 rows, `dev/gpby-priors.R`). A Hilbert-space
+  `default_prior()`'s (63 rows). A Hilbert-space
   `gp(k = )` block, whose lengthscales the defaults left flat, is now
   non-centered.
 
@@ -1595,7 +1595,7 @@ no location column.
   that is not ordinal. `hurdle_cumulative()` is refused, a divergence
   the user decided on 2026-10-06: brms returns the hurdle probability
   beside the threshold predictors times `1 - hu` there, which is the
-  predictor of nothing (`dev/upstream-bugs.md`, brms-21). An ordinal
+  predictor of nothing. An ordinal
   mixture is refused in brms's words, "'incl_thres' is not supported
   for mixture models."
 
@@ -1613,7 +1613,7 @@ no location column.
 * Through frmtmb 0.68.0, draws of a `cs()` model on `cumulative()`, as
   brms samples it: the per-threshold coefficients are
   `bcs_x[k]`, and a draw's `posterior_epred()` equals brms's own
-  R-side density at that draw to 1.9e-16 (`dev/rel068-cs-probe.R`).
+  R-side density at that draw to 1.9e-16.
   A row whose offsets cross two thresholds has `NaN` probabilities and
   an `NA` draw, as in core.
 
@@ -1626,8 +1626,7 @@ no location column.
   the data had no spread from the field itself. At the same 1500
   parameter draws of a brms fit, the spread of the predicted field at
   six new positions is 0.978 to 1.001 of brms's, where the mean alone
-  reached 0.861 to 1.000 (`dev/gpby-brms-epred2.R`, final build in
-  `dev/gpby-p1-nugget-brms-1e-6.txt`). The law carries frmtmb's
+  reached 0.861 to 1.000. The law carries frmtmb's
   nugget, `1e-6` of the variance, as white noise per distinct
   position, as the fit's latent values do; two rows at one position
   take one value exactly.
@@ -1636,11 +1635,10 @@ no location column.
   positions: a pivoted Cholesky factor that builds only the kernel
   columns it pivots on (rank 7 to 15 there) and stops where what is
   left is below `1e-12` of the prior variance, which joins the white
-  part (`dev/gpby-p1-krigfactor.R`). On `posterior_epred()` at 300
+  part. On `posterior_epred()` at 300
   new positions over 300 draws, CPU time is 0.78 s, against 5.76 s for
   a dense Cholesky of the same law and 0.63 s for the previous
-  release's conditional mean, on one machine in one session
-  (`dev/gpby-p1-krigdraw.R`).
+  release's conditional mean, on one machine in one session.
 # frmtmb.sample 0.15.0
 
 Needs frmtmb 0.67.0: for `ord_delta_info()`, the ordinal families'
@@ -1758,7 +1756,7 @@ parameters.
   "Laplace draws" section of `?frm_sample` lists both, and says why the
   missing values are not filled in (user decision, 2026-09-29).
 * **`conditional_effects()` on draws under `re_formula = NULL` reads
-  each grid row's groups by brms's rule** (found by lane sampfix). With
+  each grid row's groups by brms's rule**. With
   `conditions = data.frame(g = <a level>)`, every draw's effects for a
   NEW group were drawn into the first level and predicted there: moving
   `r_g[1,]` or `r_g[2,]` by 10 left the curve where it was, and levels
@@ -1770,8 +1768,7 @@ parameters.
   a row of a mixed `conditions` column, or a nested `(1 | g / h)` with
   `g` set and `h` unset. At levels 1, 2 and 3 every column and the
   spaghetti frame equal brms's at the same five draws, with a
-  difference of 0 (`dev/postfit2-celevel-brms.R` in the frmtmb
-  repository), and `"x:g"` equals brms's to 1.6e-8.
+  difference of 0, and `"x:g"` equals brms's to 1.6e-8.
 
   On a `gr(g, by = f)` term a row reads only the term of its own `f`
   level; every `re_formula = NULL` display of such a model was refused
@@ -1779,7 +1776,7 @@ parameters.
   are new levels instead of the first observed one. At the same draws
   and seed, the `gr()` band at an unseen `g` and the `mm()` band with
   members unset equal brms's `sample_new_levels = "gaussian"` bands to
-  8.9e-16 (`dev/postfit2-p2-brms.R` in the frmtmb repository). Two
+  8.9e-16. Two
   different unseen members are two new levels here; brms 2.23.0 draws
   them once, an artifact of how it numbers unseen values. `mm(g1, g2)`
   beside `(1 | g1)` with `g1` unset or unseen now draws both new
@@ -1823,8 +1820,7 @@ parameters.
   as numbers or computed by `"stacking"` (the default), `"pseudobma"`,
   `"loo"` or `"waic"`. `"kfold"` and `"bma"` are refused, as `kfold()`
   and `post_prob()` are. On the same draws, weights and seed its output
-  equals brms's to 1.4e-17, with the same rows, names and attributes
-  (`dev/postfit2-brms-compare.R` in the frmtmb repository).
+  equals brms's to 1.4e-17, with the same rows, names and attributes.
 * **`conditional_smooths()` on draws**: brms's median, MAD and
   quantiles of each smooth term's curves, and brms's `spaghetti`. On
   ten draws that a `fixed_param` brms fit shares, every column and the
@@ -2175,7 +2171,7 @@ Needs frmtmb 0.64.0, for `rescor_row_loglik()` and `fit_extras(resp =)`.
   `posterior_interval()` cover every variable by default, as brms's do.
   Compared against brms's own installed methods on the same draws: 88 of
   90 calls `identical()`, the other 2 `rvars` objects that differ only by
-  a cache environment (`dev/brmsnames-findings.md`).
+  a cache environment.
 
 * **BREAKING: `fixef()`, `ranef()`, `coef()` and `VarCorr()` are brms's.**
   `summary = FALSE` returns the raw draws, as in brms, where it used to
@@ -2211,7 +2207,7 @@ Needs frmtmb 0.64.0, for `rescor_row_loglik()` and `fit_extras(resp =)`.
   `posterior_summary()`'s second slot is `pars`, `hypothesis()`'s third
   is `class`, `pairs()`'s second is `pars`, `conditional_effects()`'s
   third is `conditions` and `pp_check()`'s fourth is `prefix`. The
-  formals audit of `dev/brmsmatch-beyond.R` now finds 0 of 68 methods
+  formals audit now finds 0 of 68 methods
   diverging, from 6.
 
 * **BREAKING: `summary()` has brms's columns and slots**: `Estimate`,
@@ -2240,7 +2236,7 @@ Needs frmtmb 0.64.0, for `rescor_row_loglik()` and `fit_extras(resp =)`.
   `min(ess_bulk, ess_tail) / ndraws`. Both now do the same, computed on
   the draws array rather than on the `stanfit`.
 
-  Measured on 4 chains of 500 (`dev/brmsmatch-findings.md`): the old
+  Measured on 4 chains of 500: the old
   `rhat()` differed from brms's by 0.00563108 at most, against a whole
   signal of `max|rhat - 1| = 0.0100318`, so by 1.15 times the entire
   excess over 1 that the diagnostic reports. `neff_ratio()` differed by
@@ -2260,8 +2256,8 @@ Needs frmtmb 0.64.0, for `rescor_row_loglik()` and `fit_extras(resp =)`.
   **The `n_eff` column is gone.** `summary(ds)[, "Rhat"]` is now
   exactly `rhat(ds)` on those rows and `neff_ratio(ds)` is exactly
   `pmin(Bulk_ESS, Tail_ESS) / ndraws(ds)`, so the package no longer
-  disagrees with itself. It did: on the fit measured in
-  `dev/reviews/20260915-brmsmatch.md`, `sigma_Intercept` read
+  disagrees with itself. It did: on one measured fit,
+  `sigma_Intercept` read
   0.99990396 in the `Rhat` column against 1.0037623 from `rhat(ds)`,
   BELOW 1 in one place and above it in the other, and `x` read 1600.37
   effective draws against 1028.60, a 55.6 percent overstatement of the
@@ -2352,13 +2348,12 @@ Needs frmtmb 0.64.0, for `rescor_row_loglik()` and `fit_extras(resp =)`.
   Note that this is the one place the package is knowingly narrower
   than brms: `pp_check.brmsfit()` forwards its dots to
   `posterior_predict()` through `do_call()`, so brms accepts the alias
-  there too. `dev/argspell-brms-accepts.R` in the monorepo has the
-  measurement, and the decision is open rather than settled.
+  there too (measured). The decision is open rather than settled.
 
 * **BREAKING.** An argument that lands in a method's `...` is an error
   naming it, rather than being swallowed. Every method of this package
-  that took a `...` it never read now refuses one; `dev/argspell-report.R`
-  in the monorepo reports 0 still swallowing. See the frmtmb NEWS entry
+  that took a `...` it never read now refuses one, and a
+  scan reports 0 still swallowing. See the frmtmb NEWS entry
   for why the refusal is the part that prevents the class.
 
 # frmtmb.sample 0.5.0
@@ -2630,7 +2625,7 @@ frmtmb 0.53.0 for the seam exports.
   high, a mixture showed one component's mean instead of the mixture's,
   and a response truncated below at zero reported a NEGATIVE mean and
   drew it. The column names, the grid and the keys were all correct
-  throughout, which is why the first round's identity checks passed.
+  throughout, which is why the earlier identity checks passed.
   The display quantity now comes from core's own `ce_pred_dpar()`, so
   the two surfaces cannot make different choices again. Measured after
   the fix, largest deviation from the fit curve over a five-point grid:
@@ -2671,7 +2666,7 @@ frmtmb 0.53.0 for the seam exports.
   own covariance parameters, which is brms's construction; the fit
   method draws them per bootstrap replicate instead. The band is wider
   than the population band by the amount the new group's variance adds
-  (1.92 to 3.93 in mean width on the model in `dev/sample-ce-findings.md`).
+  (1.92 to 3.93 in mean width on the measured model).
   `seed =` makes the draw reproducible.
 
 * `conditional_effects()` on draws reports an argument it cannot use
@@ -2687,8 +2682,7 @@ frmtmb 0.53.0 for the seam exports.
   from the specification the model was sampled under rather than
   estimated from prior draws. brms estimates both halves by kernel
   density from `sample_prior = "yes"` draws; the two agree to the
-  accuracy of that estimate, and the numbers are in
-  `dev/sample-ce-findings.md`. The between-chain Monte Carlo error of
+  accuracy of that estimate. The between-chain Monte Carlo error of
   each ratio rides on the returned object as the `"evid_ratio_mcse"`
   attribute, because a density ratio read without one is easy to
   over-believe.

@@ -6,8 +6,7 @@
 # compatibility vocabulary that the rules then name.
 #
 # Every note below is core's note for the same pair before the move,
-# copied from frmtmb's R/compat.R (dev/spatial-gen-zzz.R in the frmtmb
-# repository writes this file), so frm_compat() reports the same rows
+# copied from frmtmb's R/compat.R, so frm_compat() reports the same rows
 # with this package loaded as core reported with the structures in
 # core. The rows for importance = and quadrature are not here:
 # frmtmb_register_covstruct() writes them for every structure it

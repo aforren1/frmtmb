@@ -1,9 +1,8 @@
 # check_convergence() at a reported optimum whose gradient is not
 # finite. The gradient test compares a finite number with grad_tol, so
-# such a fit used to pass in silence: lane ordmix's review found a
+# such a fit used to pass in silence, as on a
 # three-component ordinal mixture that nlminb reported converged
-# (X-convergence) with an infinite gradient and no warning
-# (dev/ordmix-rev-probit-sat.R).
+# (X-convergence) with an infinite gradient and no warning.
 
 test_that("a non-finite gradient at the optimum warns, naming it", {
   set.seed(20261070)
@@ -32,9 +31,9 @@ test_that("a non-finite gradient at the optimum warns, naming it", {
                  "is not finite", fixed = TRUE)
 })
 
-test_that("the three-component mixture the review found ends finite", {
-  # the data of dev/ordmix-rev-probit-sat.R: the unused draws keep the
-  # random stream where the review had it
+test_that("a three-component mixture at an infinite gradient ends finite", {
+  # the unused draws keep the random stream where the original data
+  # had it
   set.seed(20261005 + 31)
   n <- 400
   x <- rnorm(n)
@@ -52,13 +51,13 @@ test_that("the three-component mixture the review found ends finite", {
   # its gradient infinite, which the warning above was added for. With
   # the probit's logs read from pnorm(log.p = TRUE) the run went on to
   # sratio("cloglog")'s far tail, where the cloglog log-odds lost its
-  # derivative below eta = -708, and died there (lane optima). Both
+  # derivative below eta = -708, and died there. Both
   # tails hold now: the degenerate first component is reported as
   # such, at a point with a finite gradient. A degenerate component
   # leaves the Hessian singular, so nlminb may also say "singular
   # convergence (7)": the ubuntu runners did, and so did 3 and 2 of 16
   # copies of these data with x moved by a few ulps, one count per BLAS,
-  # each with a finite gradient (dev/ci691-mix3-probe.R).
+  # each with a finite gradient.
   # The degenerate component is named in a warning or, where a jittered
   # start passed over it, in the step-start message, which is a message
   # since the user's decision of 2026-11-13. Where the run ends on the
@@ -66,7 +65,6 @@ test_that("the three-component mixture the review found ends finite", {
   # and then the standard-error check names them. Rounding in the
   # gradient decides which end: measured at -539.24592 with no such
   # threshold, and at -539.24588 and -539.24636 with two, all valid
-  # (dev/ordinal-r87-mix3.R)
   said <- character(0)
   fit <- allow_warnings(
     withCallingHandlers(

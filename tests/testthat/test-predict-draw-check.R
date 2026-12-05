@@ -6,11 +6,10 @@
 # check compares, at 20 test draws, the objective's drop with the drop
 # the law implies there; where the median excess is above 1 the draws
 # are reweighted by likelihood over proposal density (Pareto smoothed)
-# and resampled. dev/predraw2-findings.md has the measurements and the
-# output of these tests on 0.82.0.
+# and resampled.
 
 # One-component poisson data fitted with a two-component mixture (the
-# generator of lane ppdraw's sweep, seed 101): the check's median excess
+# generator of a sweep, seed 101): the check's median excess
 # is 9.0, far above its threshold of 1.
 pdc_mix_fit <- function() {
   set.seed(101)
@@ -89,7 +88,7 @@ test_that("the weights' Pareto k is the fit's, whatever ndraws is", {
   # its first draw_pool_n proposals, so it no longer follows the call's
   # own draws: 0.84.0 said "10 draws are too few to judge the weights"
   # at ndraws = 10, and on random-slope fires warned on 4 of 8 at 200
-  # draws and 8 of 8 at 20000 (backlog 5464)
+  # draws and 8 of 8 at 20000
   fit <- pdc_mix_fit()
   k_after <- function(nd) {
     said <- character(0)
@@ -133,7 +132,7 @@ test_that("the reweighting evaluates the objective once per proposal", {
   skip_on_cran()
   skip_if_not_installed("loo")
   # 0.84.0 evaluated it at every draw of every call: 33.9 s per 1000
-  # draws on a poisson GLMM with 2000 levels (backlog 6486)
+  # draws on a poisson GLMM with 2000 levels
   cf <- pdc_count_fn(pdc_mix_fit())
   set.seed(1)
   allow_warnings(suppressMessages(
@@ -176,8 +175,7 @@ test_that("a call's draws do not depend on the calls before it", {
   # a call of n draws resamples from the pool's first
   # max(draw_pool_n, n) proposals alone: weighted over a pool that an
   # earlier, larger call had grown, a 400-draw call's parameter draws
-  # moved by up to 25.4 and its Estimates by 7.7% (short review of
-  # 2026-11-30)
+  # moved by up to 25.4 and its Estimates by 7.7%
   par_draws <- function(fit, n, seed) {
     set.seed(seed)
     dr <- allow_warnings(suppressMessages(
@@ -345,10 +343,10 @@ test_that("the Jacobian the check reads is the side law map's slope", {
 
 # The per-direction reading (draw_check_dirs()). The summed check's
 # median moves every parameter at once, so one weak direction among
-# many well-identified parameters does not show in it (backlog 5584).
+# many well-identified parameters does not show in it.
 # Each parameter's direction of the law is read on its own, at 2 of its
 # standard deviations, and what its own slice already shows is not
-# counted. dev/drawdir-findings.md has the measurements.
+# counted.
 
 test_that("a joint wall fires the direction check, a slice's own does not", {
   # a correlated quadratic plus a wall along a + b: no coordinate's own
@@ -388,7 +386,7 @@ test_that("the conditional standard deviations need no inverse", {
 })
 
 # One-component poisson data fitted with a two-component mixture and 20
-# noise covariates in both components (the short check's part R, seed
+# noise covariates in both components (seed
 # 25, K = 20): the summed excess is 1.15 at a ratio of 0.05 to the law's
 # drop, so the summed check does not fire; along the mixing weight's
 # direction the log-likelihood falls 77 further than the law says
@@ -440,7 +438,7 @@ test_that("a weak direction among many coefficients fires the check", {
 
 test_that("a random-slope law's steep side is narrowed along its direction", {
   skip_on_cran()
-  # 15 groups of 8, slope sd 0.1 (backlog 5644, design S0.1 seed 14):
+  # 15 groups of 8, slope sd 0.1 (design S0.1 seed 14):
   # 37% of the draws have an excess above 1 and 25% one below -0.5, so
   # the summed median is near 0. Along the slope sd and correlation's
   # direction the log-likelihood falls 46 further than the law says, and
@@ -451,7 +449,7 @@ test_that("a random-slope law's steep side is narrowed along its direction", {
   # of 12 such fits. So the draws are not reweighted: the largest firing
   # direction's steep side is narrowed through a side law along it, and
   # 0.84.0's warning that the far tail is too wide is a message that it
-  # was narrowed (backlog 5478)
+  # was narrowed
   set.seed(2014)
   d <- data.frame(g = factor(rep(1:15, each = 8)), x = stats::rnorm(120))
   ug <- stats::rnorm(15, 0, 0.8)
@@ -460,7 +458,7 @@ test_that("a random-slope law's steep side is narrowed along its direction", {
   fit <- frm(bf(y ~ x + (1 + x | g)), data = d)
   nd <- data.frame(x = 2, g = factor("new"))
   # an unseen level the call does not allow is refused before the draw
-  # law is read, so nothing about the law is said first (backlog 5514)
+  # law is read, so nothing about the law is said first
   said <- character(0)
   expect_error(withCallingHandlers(
     predict(fit, newdata = nd, ndraws = 20),
@@ -572,7 +570,7 @@ test_that("a mixed fire names the direction that makes the draws reweight", {
   # neither slice does. a is a variance component's, b a coefficient's,
   # so the draws are reweighted because of b, and the message names b.
   # 0.84.0 named the largest, a, which read as contradicting
-  # ?predict.frmtmb_fit (backlog 5497)
+  # ?predict.frmtmb_fit
   V <- matrix(c(1, 0.9, 0.9, 1), 2)
   Vi <- solve(V)
   object <- list(obj = list(fn = function(p) {
@@ -599,8 +597,8 @@ test_that("a mixed fire names the direction that makes the draws reweight", {
 
 test_that("reading the directions in blocks changes no value", {
   skip_on_cran()
-  # the deviates of all 2p directions at once were 400 MB at p = 5000
-  # (backlog 5457); each direction is read on its own, so a block of one
+  # the deviates of all 2p directions at once were 400 MB at p = 5000;
+  # each direction is read on its own, so a block of one
   # direction gives the reading of all at once
   fit <- pdc_mixk_fit()
   ds <- fit_draw_space(fit)

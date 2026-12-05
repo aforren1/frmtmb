@@ -1,7 +1,7 @@
-# Lane wt-predfix: on draws, an unseen level WITHOUT allow_new_levels
+# On draws, an unseen level WITHOUT allow_new_levels
 # reached core's refusal, whose remedy "Use allow_new_levels = TRUE" is
 # the argument the draws methods then refuse. Seen to fail on the
-# released 0.10.0 (dev/predfix-log/). Records: dev/predfix-findings.md.
+# released 0.10.0.
 
 pf_draws <- local({
   cache <- NULL
@@ -76,7 +76,7 @@ test_that("re_formula = NA answers an unseen level, flag or not", {
   skip_on_cran()
   ds <- pf_draws()
   unseen <- data.frame(x = 0, g = factor("new"), y = 1)
-  # brms 2.23.0 answers both (dev/predfix-log/brms.txt); 0.10.0 refused
+  # brms 2.23.0 answers both; 0.10.0 refused
   # the flagged one because it asked about the level without re_formula
   for (fn in pf_fns) {
     expect_identical(pf_msg(fn, ds, newdata = unseen, re_formula = NA),

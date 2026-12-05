@@ -71,8 +71,7 @@ autoscale_plan <- function(frame, base = TRUE) {
 #' near the span of the intercept and `trt`, and centered on its mean it
 #' still did: the pre-fit's coefficients were ill-conditioned, it was
 #' called unconverged on 20 of 20 fits, and the default then kept the
-#' plain fit, up to 10.2 log-likelihood units short
-#' (dev/slopecenter-oos.R, fac_year and fac_dose).
+#' plain fit, up to 10.2 log-likelihood units short.
 #'
 #' Any coefficients make the map exact, so a design with more than
 #' `cells` entries in those columns is fitted on evenly spaced rows up to
@@ -155,8 +154,8 @@ autoscale_skip_cs <- c("smooth", "gp", "hsgp", "rr", "latres", "equalto")
 #' same rows, is what engages the default (autoscale_decide()), as the
 #' sd of a fixed twin did through 0.82.0: on x = 5 + 0.03 z the root
 #' mean square is near 5, and engaging on it left `y ~ x + (1 + x | g)`
-#' up to 9.84 units short where 0.82.0 reached the maximum (review of
-#' lane slopescale, F1). `ratio`, the root mean square over the sd of
+#' up to 9.84 units short where 0.82.0 reached the maximum. `ratio`, the root
+#' mean square over the sd of
 #' what the component's columns that do not qualify (its intercept,
 #' factor dummies) leave of the column, on the rows the block covers
 #' (autoscale_center_on()), is one over the sine of the column's angle
@@ -171,7 +170,7 @@ autoscale_skip_cs <- c("smooth", "gp", "hsgp", "rr", "latres", "equalto")
 #' over its nonzero rows its ratio is 5. A `gr(g, by = h)` block is
 #' covered only on the rows of its own groups: over every row a calendar
 #' year there read 1.41, and the default did not engage on a fit 5.8 to
-#' 41.4 units short (review of lane slopetrig, finding 3); over its rows
+#' 41.4 units short; over its rows
 #' it reads 692. A `mo()` component's Z columns are rewritten from its
 #' simplex, so they are never planned.
 #'
@@ -244,8 +243,8 @@ autoscale_block_cols <- function(frame, bk) {
 #' A column is collinear with the intercept when its mean is far out
 #' against its sd, and with an indicator's span when it is a year on the
 #' treated rows and 0 on the others (`trt * year`, whose ratio over the
-#' intercept alone is 1.41 and whose fits were short on 8 of 10 seeds;
-#' review of lane slopetrig, finding 2). The residual measures both.
+#' intercept alone is 1.41 and whose fits were short on 8 of 10 seeds).
+#' The residual measures both.
 #'
 #' @noRd
 autoscale_center_on <- function(zr, base) {
@@ -273,7 +272,7 @@ autoscale_center_on <- function(zr, base) {
 #'
 #' One point is not a proof. A structure equivariant near its start and
 #' not further out passes: sd = exp(theta) (1 + exp(5 (theta - 7))) did
-#' (review of lane slopescale, item 3). A false pass costs a worse start
+#' A false pass costs a worse start
 #' only, because the reported fit re-optimizes the model as written from
 #' the pre-fit's template; on that structure it was within 1.3e-9 of the
 #' maximum on 6 of 6 seeds.
@@ -316,9 +315,8 @@ autoscale_block_exact <- function(bk, cpos) {
 #' deviation starts at 0, which on a column spread 1e-4 is an effect of
 #' sd 1e-4 in the predictor's units, effectively zero, where the
 #' gradient of a log standard deviation vanishes, and the fit stays
-#' there at code 0 (lane wt-predfix, punch round 1,
-#' `dev/predfix-p1-slope.R`; lane slopescale for a column without a
-#' fixed effect, `dev/slopescale-findings.md`). Dividing the Z column by
+#' there at code 0, also for a column without a fixed effect. Dividing
+#' the Z column by
 #' its spread `s` is an exact reparameterization, `b * s` and
 #' `log sd + log s`, as long as that log sd belongs to the column alone
 #' and the correlation parameters do not depend on the scales: a
@@ -409,8 +407,8 @@ autoscale_center_cs <- c(us = "us", us_t = "us", gr_cov = "us",
 #' near -1, and the pre-fit itself stopped short: on two slopes, a nested
 #' term, `cs()`, `gr(by =)` and `trt * year` by up to 64.6
 #' log-likelihood units, while the same model on the centered,
-#' standardized column reached the maximum on 168 of 170 fits (review of
-#' lane slopetrig, findings 2 and 7). Centering the column on the
+#' standardized column reached the maximum on 168 of 170 fits.
+#' Centering the column on the
 #' block's columns that do not qualify, `x' = (x - sum c_j z_j) / s`, is
 #' the linear change `Z' = Z T` of each level's columns, so `b = T b'`
 #' and `Sigma = T Sigma' T'`. A structure that holds every positive
@@ -509,7 +507,7 @@ autoscale_root_theta <- function(M, kind, D) {
 #' size alone: on `homdiag(1 + t | g)` with t in years or a proportion
 #' (column spread 0.01 to 0.05) the note fired on 4 of 21 designs that
 #' `autoscale = FALSE` fits to the maximum, because the one sd is shared
-#' with the intercept (review of lane slopescale, F2).
+#' with the intercept.
 #'
 #' @noRd
 autoscale_note_unscaled <- function(frame, plan, control) {
@@ -547,7 +545,7 @@ autoscale_note_unscaled <- function(frame, plan, control) {
 #' The column spread below which the default engages autoscale. It is
 #' the boundary `diagnose()` and lme4's `check.scaleX` already call
 #' badly scaled (three orders of magnitude from one). Measured on
-#' 0.62.0 (`dev/predfix-scalescan.R`, `dev/predfix-scalecal.R`): below
+#' 0.62.0: below
 #' it the plain fit can stall with the coefficient near zero, because
 #' the coefficient's absolute gradient is under `grad_tol`, the
 #' convergence check's trip-wire, before the optimizer has moved, and it
@@ -569,7 +567,7 @@ autoscale_small_sd <- 1e-3
 #' so the slope variance starts at `sd(x)^2` in the response's units,
 #' near zero once the column is small. Measured with
 #' `autoscale = FALSE` on `y ~ x + (1 + x | g)`, gaussian and poisson,
-#' two slope sds, 736 fits (`dev/predfix-p1-slopecal*.R`): short by more
+#' two slope sds, 736 fits: short by more
 #' than 1e-3 units at 0.03 and below, by up to 14.4 units; at most
 #' 2.2e-4 at 0.06 and 1.8e-6 from 0.1 up. `autoscale = TRUE` was within
 #' 1.3e-6 everywhere.
@@ -586,14 +584,14 @@ autoscale_slope_sd <- 5e-2
 #' `autoscale = FALSE` on `y ~ 1 + (1 + x | g)` and `y ~ x + (1 + x | g)`,
 #' x = c0 + s z with c0 from 0.1 to 1000, a calendar year and a 0/1
 #' column on a level, gaussian and poisson, 1600 fits the spread rule
-#' leaves alone
-#' (`dev/slopetrig-calib.R`, `dev/slopetrig-calib2.R`): 0 of 100 short at
+#' leaves alone:
+#' 0 of 100 short at
 #' a ratio below 1.8, 1 of 200 at 1.8 to 2.5 (2.09, 5.3 units), and up
 #' to 82 percent at 40 and above, by up to 213 units, most of them with
 #' no warning. On that one `us()` slope, `autoscale = TRUE` was within
 #' 1e-3 on 1599 of them. While it only rescaled, it was short itself on
 #' two random slopes, nested terms, `cs()`, `gr(by =)` and a
-#' factor-by-numeric column (review of lane slopetrig, finding 2); it now
+#' factor-by-numeric column; it now
 #' centers the slope (autoscale_center_block()). The ratio is over what
 #' the term's columns that do not qualify leave of the column
 #' (autoscale_center_on()), so a year on the treated rows engages too.
@@ -784,7 +782,7 @@ autoscale_map_block <- function(pars, cb, to) {
 #' standard-error check called it flat, its standard error was NaN, the
 #' sds' were 19 percent low, and the fixed intercept's 0.6 percent, on a
 #' fit at the maximum of the same model whose centered twin gives them
-#' all (dev/slopecenter-se.R). Along the columns of `M` the curvature is
+#' all. Along the columns of `M` the curvature is
 #' the centered fit's. A block qualifies where a centered column's ratio
 #' is above autoscale_slope_ratio, the rule that engages the pre-fit,
 #' whether or not the fit ran one: the coordinates change only what
@@ -913,8 +911,7 @@ outer_re_coords <- function(U, at) {
 #' no design block: on `y ~ x + I(x^2) + (1 + x | g)` with x a year the
 #' route then refused the Hessian, and the tiers read the natural one, a
 #' fixed-effect SE 2.75 times the twin's with no warning (seed 7) or NaN
-#' with a false gradient warning (seed 8) (review of lane slopecenter,
-#' F1).
+#' with a false gradient warning (seed 8).
 #'
 #' @noRd
 outer_re_hessian <- function(fit, p, free, M, step = 1e-3) {
@@ -1089,8 +1086,7 @@ autoscale_prefit <- function(spec, frame, bform, cl, REML, start,
 #' it seeds. On a completely separated bernoulli fit the pre-fit ran its
 #' coefficients to 1e4 to 4.5e5 with code 1 and a gradient of 1e-250;
 #' the reported fit then started there, stopped at once with code 0 and
-#' said nothing, where autoscale = FALSE warned (the wt-predfix
-#' reviewer, punch round 2).
+#' said nothing, where autoscale = FALSE warned.
 #'
 #' A pre-fit whose only trouble is a variance component on its boundary
 #' is different: a random slope with no slope variance stops with code 1
@@ -1099,7 +1095,7 @@ autoscale_prefit <- function(spec, frame, bform, cl, REML, start,
 #' at a spread of 1e-6. So the test is on the coefficient block of the
 #' outer Hessian (`beta`, `betad`): it must be finite and positive
 #' definite with a reciprocal condition number above 1e-4. Measured on
-#' standardized pre-fits (`dev/predfix-p2-prefit.R`): that ratio is at
+#' standardized pre-fits: that ratio is at
 #' most 3.4e-7, or an eigenvalue is not positive, on all 19 separated
 #' fits that returned, and at least 0.041 on all 21 healthy and
 #' boundary-variance fits. The block is the whole Hessian when the
@@ -1195,17 +1191,17 @@ autoscale_prefit_verdict <- function(pre, control, vb = 0L) {
 #' tell which. A completely separated fit and a skew-normal `alpha` on a
 #' 1e-6 column both leave a flat coefficient direction; seeding the
 #' first hid the separation, and refusing the second lost up to 14.46
-#' log-likelihood units that seeding recovers
-#' (`dev/predfix-p2-skewcmp.R`). So the fit is run both ways and the
+#' log-likelihood units that seeding recovers.
+#' So the fit is run both ways and the
 #' seeded one is reported only if its objective is lower AND either it
 #' warns at least as often as the plain one, not counting the plain
 #' fit's warnings that it did not converge, or it is a verified optimum
 #' (autoscale_fit_sound()). Those were counted for the plain fit up to
-#' the round of 2026-11-22: on `y ~ x + I(x^2) + (1 + x | g)` with x a
+#' 0.85.0: on `y ~ x + I(x^2) + (1 + x | g)` with x a
 #' year the plain fit's correct gradient warning kept it, 14.3
 #' log-likelihood units short, over the seeded fit at the maximum, which
 #' a raw quadratic in a year never lets autoscale_fit_sound() call sound
-#' (review of lane slopecenter, F2). The second clause is for the skew-normal
+#' The second clause is for the skew-normal
 #' case: there the plain fit's only warning is about its own stall,
 #' 9.6 to 14.5 units short, and the seeded fit is a clean optimum. A
 #' separated fit is never sound, so it keeps the plain fit and its
@@ -1347,7 +1343,7 @@ autoscale_sdreport <- function(fit, jp = needs_jp(fit)) {
   # a fit whose readers never ask for them does not pay for them
   # with the centered Hessian itself where Hn was mapped from it: J' Hn J
   # takes back the cancellation of the map, 2.5e-6 of the intercept's
-  # variance at a year's sd of 0.01 (dev/slopecenter-g1dbg.R)
+  # variance at a year's sd of 0.01
   if (!is.null(U)) {
     sdr$joint_pending <- list(H = Hn, Hq = if (isTRUE(hc$centered) &&
                                                 identical(hc$H, Hn)) hc$Hq)
@@ -1423,7 +1419,7 @@ autoscale_units <- function(frame, plan, par_names) {
 #' geometry it ran a smoothing SD that belongs at zero far down its log
 #' scale, -90 where the old basis stopped at -8.5, until the outer
 #' Hessian was singular and every fixed-effect standard error NaN: 17
-#' of 140 gamSim fits against 3 (dev/fixes-sx-conv3.R, -conv6.R). The
+#' of 140 gamSim fits against 3. The
 #' reported coefficient stays brms's; only the steps the optimizer
 #' takes, and the gradient its convergence check reads, are in unit-SD
 #' coordinates, as autoscale's are.
@@ -1478,17 +1474,17 @@ smooth_fx_units <- function(frame, par_names) {
 #' at a higher one, among them a `mixture(gaussian, gaussian)` that ran
 #' a component's sigma to 0 (111 log-likelihood units lower) and
 #' frmtmb.latent's hidden Markov models, which reached the optimum
-#' `hmm_starts()` is tested to escape from (dev/optrap-findings.md).
+#' `hmm_starts()` is tested to escape from.
 #'
 #' Without it a fit was not invariant to the units of the response. On
 #' `y ~ x + (1 | g)` (20 groups of 5) with `y` in units 1e3 times
 #' larger, 20 of 40 fits stopped short of lme4's maximum, by up to 0.67
 #' log-likelihood units at optimizer code 0, and 4 of 40 (up to 0.82)
-#' with `y` 1e3 times smaller (dev/optrap-findings.md). The group sd
+#' with `y` 1e3 times smaller. The group sd
 #' started at 1 in the response's units, 1e-3 or 1e3 times the residual
 #' sd, and nlminb stepped the mu coefficients in absolute units. Either
-#' cure alone left 22 or 24 of the 40 short at 1e3 (dev/optrap-scale.R
-#' with `OPTRAP_ABLATE`); both together left none: the sds start at the
+#' cure alone left 22 or 24 of the 40 short at 1e3; both together left
+#' none: the sds start at the
 #' unit (`unit_theta_start()`) and the mu coefficients are stepped in it
 #' (`predictor_par_units()`).
 #'
@@ -1498,7 +1494,7 @@ smooth_fx_units <- function(frame, par_names) {
 #' does not make the fit of `y * 2^k` bitwise the scaled fit of `y`:
 #' the log-scale parameters shift by `k log 2` and the objective by
 #' `n k log 2`, neither exactly (13 of 30 fits followed the same path
-#' to 1 ulp, 17 another; dev/optrap-rev-pow2.R).
+#' to 1 ulp, 17 another).
 #'
 #' @noRd
 predictor_units <- function(frame, fits = NULL) {
@@ -1519,7 +1515,7 @@ predictor_units <- function(frame, fits = NULL) {
 #' `k` (the inner Hessian is a step function), so a fit can stop on
 #' either side of a jump. Without the unit, at y x 1e3 and 1e6 the fits
 #' are 17 and 20 of 20 short, by up to 12.4; with it 11 and 10, by up to
-#' 0.36 (dev/optrap-findings.md, punch round 1).
+#' 0.36.
 #'
 #' @noRd
 predictor_unit_families <- c("gaussian", "student", "lognormal",
@@ -1560,13 +1556,12 @@ predictor_unit_input <- function(frame, lp) {
   if (!is.null(lp[["constant"]]) || !is.null(lp[["equate"]]) ||
         !is.null(lp[["nl_body"]])) return(NULL)
   if (!identical(lp[["link"]]$name %||% "", "identity")) return(NULL)
-  # Not a mixture component's mu<k>: a unit there fixed the review's
+  # Not a mixture component's mu<k>: a unit there fixed a measured
   # mixture scale case (0 short at every scale) but broke four files of
   # the mixture suite. A random intercept started at the residual
   # spread, which holds the components' separation, put test-v18's
   # group-level mixture in a multimodal inner problem (false
   # convergence, 111 lower); the rest were the precision of the stop
-  # (dev/optrap-findings.md, punch round 1)
   if (!identical(lp[["dpar"]], "mu")) return(NULL)
   fam <- frame[["spec"]]$responses[[lp[["resp"]]]]$family
   fname <- fam[["family"]]
@@ -1576,7 +1571,7 @@ predictor_unit_input <- function(frame, lp) {
   # constant (se(), or `sigma = 2` in the formula) gives the residual
   # scale itself, and the student fuzz specs with se() that stopped
   # without converging stopped elsewhere with a unit, 64.7 higher on one
-  # (test-fuzz.R, dev/optrap-findings.md)
+  # (test-fuzz.R)
   sig <- Filter(function(l) {
     identical(l[["resp"]], lp[["resp"]]) && identical(l[["dpar"]], "sigma")
   }, frame[["linpreds"]])
@@ -1622,30 +1617,30 @@ predictor_scale_response <- function(fname, y) {
 #' The unit is the spread of what the model leaves to sigma and the
 #' random effects, not of the response: `y = 1 + k x + b_g + e` has
 #' `sd(y)` near `k`, and a unit that large left fits at lme4's maximum
-#' at "false convergence (8)" with a warning (k = 1e4: 33 of 40;
-#' dev/optrap-rev-r2b.R, the review of lane optrap, B1). Grouping
+#' at "false convergence (8)" with a warning (k = 1e4: 33 of 40).
+#' Grouping
 #' structure is not taken out; its variance stays in the residual,
 #' which is the scale the group sds start at.
 #'
 #' The spread is the MAD of the residuals (`stats::mad()`, the sd for
 #' normal residuals), so a few outliers do not set it: on student fits
 #' of t(1) data the residuals' sd gave a unit of 64 against a scale
-#' near 1, and one seed stopped 29.8 and 39.6 short (the review's
-#' dev/optrap-rev2-mad.R). Where half the residuals or more are equal,
+#' near 1, and one seed stopped 29.8 and 39.6 short. Where half the residuals or
+#' more are equal,
 #' the MAD is 0 and the sd is taken.
 #'
 #' A design with more than `cells` entries (`n * p`) is fitted on
 #' evenly spaced rows up to that size: a spread from a few 1e5 rows is
 #' within a percent, far inside the power of two it is rounded to.
-#' Skipping the least squares there gave the raw spread of `y`, the rule
-#' of B1, and a fit 101000 by 50 then ran to its evaluation limit about
-#' 8.5e3 log-likelihood units short (dev/optrap-rev2-b1.R wide).
+#' Skipping the least squares there gave the raw spread of `y`, the
+#' rule above, and a fit 101000 by 50 then ran to its evaluation limit about
+#' 8.5e3 log-likelihood units short.
 #'
 #' A residual below 1e-10 of the response's magnitude is the rounding
 #' of an exact fit, not a scale, and gives `NA` (no unit): test-
 #' edgecases.R's constant response left residuals near 1e-16, a unit of
 #' 2^-53, and a fit that stopped at code 0 where 0.69.0's ran on, both
-#' toward a sigma of 0 (dev/optrap-findings.md, punch round 1). So does
+#' toward a sigma of 0. So does
 #' a design whose rows do not match the response's.
 #'
 #' With weights the least squares is weighted (predictor_ls()), the
@@ -1748,8 +1743,7 @@ predictor_design_kappa <- function(frame,
 #' least-squares start (start_ls_one()) reads the same number for `mu`,
 #' so the start and newton_polish() take the same side of their bound:
 #' an estimate of its own, from the start's QR, differed from this one
-#' by 2.8e-7 at 1e5 and put one design on both sides (the review of lane
-#' optstart, dev/optstart-rev-kappa.R).
+#' by 2.8e-7 at 1e5 and put one design on both sides.
 #'
 #' @noRd
 lp_design_kappa <- function(lp,
@@ -1825,8 +1819,8 @@ unit_theta_start <- function(frame, tpl, units = predictor_units(frame)) {
 #' in them. The response's unit alone was too coarse for a large
 #' column: on `ls ~ mo(income) * age` (age near 40, unit 16) the
 #' interaction's coefficient, whose maximum is near 0.03, was stepped in
-#' units of 16, and 6 of the 200 fits of dev/optima-mo-study.R ended in
-#' the wrong sign's cone, up to 0.95 short (dev/optrap-findings.md).
+#' units of 16, and 6 of 200 fits ended in
+#' the wrong sign's cone, up to 0.95 short.
 #'
 #' @noRd
 predictor_par_units <- function(frame, par_names,
@@ -1898,7 +1892,7 @@ predictor_par_units_resp <- function(frame, par_names, units) {
 #' units, and steps that large across the latent missing values gave a
 #' Hessian that was not positive definite: every standard error NaN at
 #' the optimum of 0.67.0, or the sigmas "flat" and the rest up to 35%
-#' too large (lane remeasure, R1; dev/optstart-findings.md).
+#' too large.
 #'
 #' @noRd
 predictor_col_spread <- function(lp, frame = NULL) {
@@ -2018,8 +2012,7 @@ placeholder_values <- function(v, info, n) {
 #' belongs, an error of the order of 1e-5 in the Laplace objective.
 #' Without this, with the response in units 1e6 times larger, 6 of 40
 #' ri20 fits and 3 of 40 sleepstudy-like fits ended at a nonzero code,
-#' up to 2.6e-6 short of lme4 (dev/optrap-scale.R with
-#' `OPTRAP_ABLATE=inner`; dev/optrap-findings.md). The tolerance is
+#' up to 2.6e-6 short of lme4. The tolerance is
 #' divided by the largest unit, which leaves it at TMB's default when no
 #' unit is above 1.
 #' `maxit` is TMB's default, which an `inner.control` list replaces.
@@ -2034,16 +2027,16 @@ predictor_inner_control <- function(units) {
 #' The reported point of a fit whose random slope lies far out in its
 #' column's units: the pre-fit's optimum mapped back exactly, unless the
 #' fit on the user's objective from there gains more than that
-#' objective's own noise (the user's decision of 2026-11-24, review of
-#' lane slopecenter, F3). Returns the `opt` to report, with
+#' objective's own noise (the user's decision of 2026-11-24). Returns the `opt`
+#' to report, with
 #' `prefit_point` set when it is the mapped optimum, or NULL to keep
 #' `opt` as it is.
 #'
 #' In the column's own units the `us()` density forms Sigma and
 #' factorizes it, and near a singular Sigma that loses digits: along the
 #' centered coordinates the user's objective was noisy at 5e-5 to 1.1e-4
-#' where the centered twin's was at 3e-10
-#' (dev/reviews/slopecenter-review-noise.R). The optimizer then stopped
+#' where the centered twin's was at 3e-10.
+#' The optimizer then stopped
 #' in that noise, at "false convergence (8)", and the gradient and the
 #' Hessian it left were noise too, so fits at the maximum warned. The
 #' pre-fit's objective is the same model in other coordinates, exact in
@@ -2051,16 +2044,16 @@ predictor_inner_control <- function(units) {
 #' and so are its objective, its curvature and its gradient, taken
 #' through the exact map (centered_tape(), prefit_outer_hessian(),
 #' fit_outer_gr()). The user's objective at the point agreed with the
-#' pre-fit's to 8e-9 where its noise was measured (re-review of lane
-#' slopecenter, R3), and is kept as `user_objective`.
+#' pre-fit's to 8e-9 where its noise was measured, and is kept as
+#' `user_objective`.
 #'
 #' The noise is measured at the mapped point (autoscale_tape_noise()).
 #' Where the polish on the user's objective gains more than
 #' `se_noise_mult` times it, the factor by which the SE check asks a
 #' curvature to exceed its noise, its point is reported, as before. On
-#' `grby3` seed 1 of dev/slopecenter-designs.R the noise was 2.3e-8 and
+#' design `grby3`, seed 1, the noise was 2.3e-8 and
 #' the polish gained 5.4e-8 with "false convergence (8)" and four
-#' standard errors lost (dev/slopecenter-rbdbg.R).
+#' standard errors lost.
 #'
 #' Only where the two objectives are the same model up to a constant:
 #' the caller asks this only without a prior, without a bound, with
@@ -2078,8 +2071,7 @@ autoscale_route_b <- function(pre, obj, opt, frame) {
   # an interior maximum of the pre-fit only: one with a variance at its
   # boundary stops at code 7 or with a singular curvature, and its
   # gradient taken to the user's coordinates read as a large gradient
-  # (fac_year seed 1, grby_year seed 3, nested_year seed 1 of
-  # dev/slopecenter-designs.R; dev/slopecenter-rbdbg.R)
+  # (fac_year seed 1, grby_year seed 3, nested_year seed 1)
   sound <- tryCatch(autoscale_fit_sound(sf), error = keep_missing(FALSE))
   if (!isTRUE(sound)) return(NULL)
   ps <- tryCatch(outer_from_template(pre$template, obj, frame),
@@ -2115,8 +2107,7 @@ autoscale_route_b <- function(pre, obj, opt, frame) {
   out$message <- sf$opt$message
   # what the readers need: the point and estimates in the pre-fit's
   # coordinates; its tape is rebuilt from them on demand (centered_tape()),
-  # since a kept tape and frame doubled the fit's size at n = 300 (re-review
-  # of lane slopecenter, R5)
+  # since a kept tape and frame doubled the fit's size at n = 300
   out$prefit_point <- list(pc = sf$opt$par, est = sf$estimates,
                            user_objective = fs, noise = noise, gain = gain)
   out
@@ -2125,7 +2116,7 @@ autoscale_route_b <- function(pre, obj, opt, frame) {
 #' The noise of an objective at `p` along the centered coordinates of
 #' the blocks `rb` (autoscale_re_basis()): the largest residual of a
 #' quadratic fitted to it at 13 points `h` apart along each coordinate,
-#' as the review measured it (dev/reviews/slopecenter-review-noise.R).
+#' as it was measured.
 #'
 #' @noRd
 autoscale_tape_noise <- function(obj, p, rb, h = 1e-5) {
@@ -2185,8 +2176,8 @@ outer_into_template <- function(tpl, p, frame) {
 #' A fit reported at the pre-fit's optimum (autoscale_route_b()) is at
 #' its `pc`; any other such fit is at its estimates mapped into the
 #' centered coordinates (`at`, the user's point it was taken for). The
-#' tape is not kept with the fit: the re-review of lane slopecenter (R5)
-#' measured a fit carrying the pre-fit's tape and frame at 2.3 MB against
+#' tape is not kept with the fit: a fit carrying the pre-fit's tape and frame at
+#' 2.3 MB against
 #' 1.3 MB. During the fit the pre-fit's own tape serves
 #' (`fit$cache$prefit_obj`), both are dropped at its end, and a reader
 #' afterwards tapes it again.
@@ -2214,7 +2205,7 @@ centered_tape0 <- function(fit) {
   # to the constant log |det A| of beta's linear map. A box bounds the
   # optimizer and not the objective. Without the tape, REML fits warned
   # frmtmb_joint_lossy at fitted() SE errors of 1.8e-10 at a slope ratio
-  # of 7 (third re-review of lane slopecenter, G2)
+  # of 7
   if (is.null(outer_re_basis(fit)) || isTRUE(fit$quadrature) ||
         !is.null(fit$importance)) {
     return(NULL)
@@ -2234,7 +2225,7 @@ centered_tape0 <- function(fit) {
   est <- pp$est %||% autoscale_map(fit$estimates, plan, "scaled")
   # at fit time the pre-fit's own tape is the same model (no prior):
   # taping it again cost 8 percent of the default's fit time on the
-  # engaged designs of dev/slopecenter-prof.R
+  # engaged designs
   po <- if (is.environment(fit$cache) && !length(pri)) fit$cache$prefit_obj
   obj <- if (identical(po$plan, plan)) po$obj
   if (is.null(obj) || !identical(names(obj$par), names(fit$opt$par))) {
@@ -2267,7 +2258,6 @@ centered_tape0 <- function(fit) {
   # precision's coupling block through K and its inverse. On the
   # quadratic in a year (repaired covariance) the fitted() SEs were
   # 2.0e-5 to 3.8e-5 off the twin's there and are 2.9e-6 to 6.1e-6 here
-  # (second re-review of lane slopecenter, F6; -rr2-more.R part (d))
   dif <- function(j, h) {
     e <- replace(numeric(k), j, h)
     (raw(pc + e) - raw(pc - e)) / (2 * h)
@@ -2309,7 +2299,7 @@ centered_tape0 <- function(fit) {
 #' Under a prior there was no centered tape and the readers of the joint
 #' covariance warned on every such fit, accurate or not: at slope ratios
 #' of 7 and 70 the fitted() SEs were within 4.4e-6 of the twin's and the
-#' warning was false (second re-review of lane slopecenter, F5).
+#' warning was false.
 #'
 #' @noRd
 centered_prior_hessian <- function(ct, h = 1e-4) {
@@ -2353,8 +2343,7 @@ prefit_jacobian <- function(fit) {
 #'
 #' Differenced on the user's tape instead, a fit that did not take route
 #' (b) had fixed-effect SEs 0.7 to 2.1 percent off at a year's sd of 1 and
-#' conditional SDs 1.2 to 2.5 percent, with no warning (second re-review
-#' of lane slopecenter, F3).
+#' conditional SDs 1.2 to 2.5 percent, with no warning.
 #'
 #' @noRd
 prefit_outer_hessian <- function(fit, U) {
@@ -2376,7 +2365,7 @@ prefit_outer_hessian <- function(fit, U) {
   # fixed design is not centered away (normalized condition 7e-7 to 1e-6,
   # seeds 7 and 8; indefinite at seed 9), and a fit short of the maximum
   # is indefinite; those keep the user tape's route along U, which holds
-  # the design's own coordinates (dev/slopecenter-r3quad.R)
+  # the design's own coordinates
   if (is.null(fit$opt$prefit_point)) {
     D <- sqrt(pmax(diag(Hq), 0))
     ev <- if (all(is.finite(D)) && all(D > 0)) {
@@ -2427,8 +2416,7 @@ fit_outer_gr <- function(fit, p = fit$opt$par) {
 #' tape, which near a singular Sigma carries the same lost digits as its
 #' gradient: in-sample fitted() standard errors with the group effects
 #' were 2e-3 to 1e-2 off at a year's sd of 0.3, up to 116 percent at 0.1
-#' and up to 1280 times at 0.03, with no warning (re-review of lane
-#' slopecenter, R1, dev/reviews/slopecenter-rr-lin.R).
+#' and up to 1280 times at 0.03, with no warning.
 #'
 #' @noRd
 centered_joint <- function(fit, H, Hq = NULL) {
@@ -2525,7 +2513,7 @@ joint_block_matrix <- function(blocks, np, which) {
 #'
 #' At fit time the centered joint ran inside every sdreport, and the
 #' default's time over `autoscale = FALSE` on the grids rose from 1.33 to
-#' 1.50 at the median (second re-review of lane slopecenter, F8).
+#' 1.50 at the median.
 #'
 #' @noRd
 sdr_joint_of <- function(fit) {
@@ -2624,10 +2612,9 @@ sdr_centered_joint <- function(sdr, cj, fit) {
 #' along such a load is accurate (7.8e-7); the dense inverse loses
 #' 1.7e-5 on the diagonal, and `a' V a` multiplies that by the
 #' cancellation of loads near the year (7e-4), so probes of solves
-#' alone missed it (dev/slopecenter-r1probe3.R). Only the reader's own
+#' alone missed it. Only the reader's own
 #' inverse carries the reader's loss. The synthetic loads then read 1.8
-#' to 8.6 times less than fitted() lost (second re-review of lane
-#' slopecenter, F4); the rows themselves are what it reads.
+#' to 8.6 times less than fitted() lost; the rows themselves are what it reads.
 #'
 #' @noRd
 joint_probe <- function(jc, idx, W, L = NULL) {
@@ -2759,9 +2746,9 @@ joint_probe_tol <- 1e-5
 #'
 #' The natural `H` carries the condition number of the user's
 #' coordinates, and tier 3 read it as flat: on `trt * year` (fac_year,
-#' seed 3 of dev/slopecenter-designs.R) four covariance parameters lost
+#' seed 3) four covariance parameters lost
 #' their standard errors at a point whose pre-fit curvature is well
-#' conditioned (dev/slopecenter-rbdbg.R).
+#' conditioned.
 #'
 #' @noRd
 prefit_cov <- function(fit, H) {
@@ -2803,7 +2790,7 @@ prefit_cov <- function(fit, H) {
 #' its predictions() SEs were off by about 3e-9 sqrt(kappa) against the
 #' twin, with V itself exact: 6e-6 at kappa 5e6 (s = 3), 6.6e-5 at 5e8,
 #' 1.8e-4 at 4e9, 7.5e-4 at 5e10; with vcov = ~ g up to 7.5e-4 at 4.5e9
-#' and 2.1 at 3.8e11, all with no warning (dev/slopecenter-r3mfx.R).
+#' and 2.1 at 3.8e11, all with no warning.
 #'
 #' @noRd
 centered_cancellation <- function(fit) {
@@ -2855,7 +2842,7 @@ centered_cancellation_max <- 1e9
 #' Every centered fit's covariance was refused there before: with a
 #' factor present, marginaleffects' predictions() were NaN on every row
 #' down to an age slope of ratio 4, where 0.84.0 gave them within 5e-6
-#' of the twin's (second re-review of lane slopecenter, F1).
+#' of the twin's.
 #'
 #' @noRd
 centered_root_lossy <- function(fit, root, outer = FALSE) {
@@ -2881,8 +2868,7 @@ centered_root_lossy <- function(fit, root, outer = FALSE) {
 #'
 #' Measured for every such factor when it was made, the products cost
 #' each fit with a centered block, and the first fitted() at 6000 rows
-#' took 7.5 to 8.8 s against 2.8 to 3.3 on 0.84.0 (third re-review of
-#' lane slopecenter, G3).
+#' took 7.5 to 8.8 s against 2.8 to 3.3 on 0.84.0.
 #'
 #' @noRd
 root_lossy <- function(fit, root) {
@@ -2922,15 +2908,14 @@ joint_probe_rows_of <- function(fit, names) {
 #' its fits is centered). There the inner
 #' Hessian near a singular Sigma loses digits, and in-sample fitted()
 #' standard errors with the group effects came out up to 1280 times off
-#' with no warning (re-review of lane slopecenter, R1). Said by its
+#' with no warning. Said by its
 #' readers (joint_precision(), ranef() and coef()) and not by
 #' sdreport, so that summary() and vcov(), which do not read it, stay
 #' quiet. Once per fit, class `frmtmb_joint_lossy`. ranef() and coef() of
 #' a centered fit with nothing repaired read the centered joint and keep
 #' their digits (re_centered_exact()), so the message names them only
 #' where they read the lossy joint: at x = 2000 + 0.1 z the check's loss
-#' was 1.7e-4 for fitted() where ranef() was exact to 1e-12 (short check
-#' of the 0.85.0 release review).
+#' was 1.7e-4 for fitted() where ranef() was exact to 1e-12.
 #'
 #' @noRd
 joint_lossy_warn <- function(fit) {

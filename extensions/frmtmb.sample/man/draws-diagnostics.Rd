@@ -57,9 +57,7 @@ nothing else}: \code{inc_warmup = TRUE} computes the diagnostic over
 the saved warmup too, as brms's \code{...} to \code{as_draws_array()} does,
 and an argument they do not have, such as \code{variable = "x"}, is
 accepted and IGNORED rather than refused, and the whole set of
-variables comes back. brms errors on that call. A refusal is
-coming from \code{frm_check_dots()} (plan item 2.5e); until it lands,
-this is the accurate statement of what happens.}
+variables comes back. brms errors on that call.}
 
 \item{pars}{Which variables to report, in brms's spelling. The rule
 differs by method; see \emph{Two different \code{pars} rules, both brms's}.}

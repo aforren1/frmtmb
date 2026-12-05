@@ -377,7 +377,7 @@ test_that("frm()'s table carries its route into a priorlist", {
 })
 
 test_that("a list of specifications points to + and c()", {
-  # the 0.77.0 consolidation: list(sp, sp2) got the generic "not a list
+  # 0.77.0: list(sp, sp2) got the generic "not a list
   # of length 2"; brms combines specifications with + or c()
   d <- ros_data()
   sp <- set_prior("normal(0, 1)", class = "b")
@@ -392,10 +392,9 @@ test_that("a list of specifications points to + and c()", {
 })
 
 test_that("c() reads a prior table as brms's c() does, keeping its route", {
-  # the 0.77.0 release review, finding 3: c(set_prior(), default_prior())
+  # c(set_prior(), default_prior())
   # was refused as "a plain data frame"; 0.76.0 combined them, and brms
   # 2.23.0's c() combines a brmsprior and a prior table in either order
-  # (dev/rel077-fix2-brms-c.R)
   d <- ros_data()
   f <- y ~ x + (1 + x | g)
   pf <- default_prior(f, data = d)

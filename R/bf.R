@@ -1214,7 +1214,7 @@ expand_dot_bform <- function(bform, data) {
 #' `y ~ . - w` becomes `y ~ (x + z)`, where [stats::terms()] writes
 #' `y ~ (x + z + w) - w`. Both are the same model, but the second names
 #' `w`, so a refit on data without `w` was refused, where brms 2.23.0
-#' reads only the terms that stay and fits it (dev/refits-brms.R). `NULL`
+#' reads only the terms that stay and fits it. `NULL`
 #' when no such removal is written, and the caller keeps terms()'s
 #' expansion. A removed column that the formula reads elsewhere, as in
 #' `. - w + w:x`, stays.

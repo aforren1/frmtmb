@@ -205,7 +205,7 @@ different amount at each smoothing width, and frmtmb's own
 \code{whittle()} measured the same thing from the other side, where an
 honestly declared equivalent degrees of freedom does not rescue a
 smoothed spectrum from its raw-periodogram check at kernel widths of
-7 and above (\code{dev/reviews/2026-09-08-spectral2.md}). The correlation
+7 and above. The correlation
 is a property of the estimate, not of the number attached to it.
 
 \strong{A window and tapers together.} Both are a taper on the same

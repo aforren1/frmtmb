@@ -31,7 +31,7 @@ test_that("com_poisson has brms's dpars and the mode parameterization", {
                  tolerance = 1e-10, info = paste(mu, s))
   }
   # inside it the constant is RTMB's Laplace approximation, too large by
-  # up to 2e-6 on the log scale (dev/compois-findings.md)
+  # up to 2e-6 on the log scale
   r <- cmp_ref(150, 3)
   d <- fam$lpdf(150, cmp_dp(150, 3), list()) - r$lp[151]
   expect_lt(abs(d), 1e-5 * abs(r$logZ))

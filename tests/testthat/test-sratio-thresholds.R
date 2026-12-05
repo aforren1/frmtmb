@@ -3,8 +3,6 @@
 # used to hold them as (first threshold, log increments), like
 # cumulative(), so where the optimum has crossing thresholds the fit sat
 # on the ordering boundary instead of at brms's mode.
-# dev/sratio-findings.md has the numbers; dev/sratio-brms-stan.R checks
-# frmtmb's estimate against brms's compiled log density.
 
 # Without predictors the stopping-ratio likelihood factorizes over the
 # thresholds: threshold j sees n_j rows stop and m_j rows go on, so its
@@ -186,11 +184,11 @@ test_that("a multivariate model reaches each sratio response's own maximum", {
   expect_lt(fe["o_Intercept[2]", "Estimate"], fe["o_Intercept[1]", "Estimate"])
 })
 
-# Lane postfix (2026-10-13). The JSS overview vignette's fit3 passes
+# The JSS overview vignette's fit3 passes
 # threshold = "equidistant" to brm(), which brms 1.x read and brms
-# 2.23.0 refuses ("passing unknown arguments: threshold.",
-# dev/postfix-brms.R). On 0.70.0 frm() said "unused argument (threshold
-# = ...)" (dev/postfix-log/probe-before.txt); it now names the family
+# 2.23.0 refuses ("passing unknown arguments: threshold.").
+# On 0.70.0 frm() said "unused argument (threshold
+# = ...)"; it now names the family
 # argument the threshold structure belongs to.
 test_that("frm(threshold = ) names the family argument it belongs to", {
   d <- sr_data()
@@ -220,7 +218,7 @@ test_that("frm(threshold = ) names the family argument it belongs to", {
 })
 
 test_that("frm(threshold = ) reads the family of bf() + family()", {
-  # fix round 1 (review): the family carried by the formula is named
+  # the family carried by the formula is named
   msg <- tryCatch(frm(bf(y ~ 1) + cratio(), data = sr_data(),
                       threshold = "equidistant"),
                   error = conditionMessage)

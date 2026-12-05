@@ -96,7 +96,7 @@ again. One call therefore costs \code{n} fits plus one \code{sdreport()}, which
 is paid once for the jitter scale and is the same one \code{summary()}
 would have paid.
 
-Measured at the 25 000-row design of \code{dev/scale-findings.md} (50
+Measured at a realistic-scale design of 25 000 rows (50
 sequences of 500, \code{K = 3} gaussian, \code{tr12 ~ (1 | id)}), alone on the
 machine, three blocks of the same work from the same seed: one refit
 is \strong{175.7 s and 26.5 gradient evaluations}, against 183.5 s and 16
@@ -105,7 +105,6 @@ gradient evaluations for the plain fit it started from, and the
 24.0 and \code{n = 16} is 47.5. The instrument's control (the largest
 block over the smallest) reported 1.023 and the gradient counts were
 identical across blocks, which is the check a clock cannot make.
-\verb{dev/latent-2p3-starts-cost.R} is the script.
 
 Twenty-four minutes is not something to do by accident on a model
 that took three to fit, so on anything that size set \code{n} from the
@@ -113,7 +112,7 @@ that took three to fit, so on anything that size set \code{n} from the
 
 \code{n} cannot have a default that is right at every size, and the one
 here is a starting point rather than a recommendation. What it is
-chosen from: on the probe in \code{dev/hmm-feasibility.md} a single
+chosen from: on the feasibility probe a single
 jittered refit at \code{jitter = 2} reaches the better optimum about 6
 times in 10, so \code{n = 8} misses it with probability about 4e-4 and
 \code{n = 4} with probability about 2e-2. That rate is a property of that

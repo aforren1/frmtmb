@@ -1,12 +1,11 @@
 # A data column or a nonlinear parameter NAMED like a special is a plain
-# variable (punch round 2, r3). The parser found the specials with
+# variable. The parser found the specials with
 # all.names(), which returns symbols as well as calls, so a column named
 # mo, mi, ar, ma, arma, cosy or unstr was read as the special: on 0.69.0
-# and on the lane before the fix, y ~ mo * z was refused as a crossed
+# and on a build before the fix, y ~ mo * z was refused as a crossed
 # mo() term, y ~ ar * z as a crossed autocorrelation term, and a
 # nonlinear parameter named ma as a residual correlation term in the
-# body (dev/moparity-rev2-moname.R, dev/moparity-r3-names.R). Seen to
-# fail on the lane build of punch round 1.
+# body.
 
 special_named_data <- function() {
   set.seed(2)

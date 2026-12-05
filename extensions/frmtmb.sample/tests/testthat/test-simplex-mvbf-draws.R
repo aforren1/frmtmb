@@ -38,7 +38,7 @@ test_that("a multivariate logistic_normal() samples under its own names", {
 })
 
 test_that("the draws name the correlation by brms's Stan name", {
-  # Y_a is brms's Ya (review finding 1); the first build wrote lncor_Y_a
+  # Y_a is brms's Ya; the first build wrote lncor_Y_a
   skip_sampler()
   set.seed(8)
   n <- 200

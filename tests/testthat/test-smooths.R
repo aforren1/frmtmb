@@ -164,8 +164,7 @@ test_that("REML on a location-scale smooth differs from mgcv's by design", {
   # mu coefficients and keeps sigma's outer (the double-GLM REML), while
   # mgcv's REML for gaulss() integrates the coefficients of both
   # predictors, so the two criteria put the sigma smooth in different
-  # places. ?frm says so under REML. Seeds 44 to 48 of
-  # dev/correct-reml-mgcv.R (dev/correct-log/reml-mgcv-lane.txt), as
+  # places. ?frm says so under REML. Seeds 44 to 48, as
   # log(frmtmb lambda) - log(mgcv sp), lambda = 1 / sd^2:
   #   mu smooth:    ML 0.129 to 0.262, REML -0.011 to -0.005
   #   sigma smooth: ML 0.138 to 0.165, REML 0.142 to 0.170
@@ -221,8 +220,7 @@ test_that("REML on a location-scale smooth differs from mgcv's by design", {
 # its `sx_1` was brms's coefficient times a data-dependent factor (5.0
 # to 7.7 on gamSim data, of either sign) and a prior or a hypothesis on
 # it meant another parameter. The wiggly part spanned the same space
-# either way, so the fit is a reparameterization of the old one
-# (dev/fixes-sx.R, dev/fixes-sx-conv3.R).
+# either way, so the fit is a reparameterization of the old one.
 # the numbers and the shape of two matrices, without brms's attributes
 sm_values <- function(m) {
   m <- as.matrix(m)
@@ -287,7 +285,6 @@ test_that("the reparameterized smooth keeps its fit and its predictions", {
 test_that("diagnose() advises autoscale on a smooth fit it did not run", {
   # a smooth's null-space units are optimizer units, not autoscale; read
   # as autoscale they dropped the advice to refit with autoscale = TRUE
-  # (review m12, dev/fixes-rev2-diag.R)
   set.seed(3)
   d <- suppressMessages(mgcv::gamSim(eg = 6, n = 200, verbose = FALSE))
   d$w <- stats::runif(200, 0, 1e4)

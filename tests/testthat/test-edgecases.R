@@ -1,5 +1,4 @@
-# Edge cases mined from lme4/glmmTMB/brms issue history (dev/test-backlog.md
-# holds the full list with sources).
+# Edge cases mined from lme4/glmmTMB/brms issue history.
 
 #' @srrstats {G5.8} Edge conditions are tested for the behavior they
 #'   should produce, which here is usually a clear error or a documented

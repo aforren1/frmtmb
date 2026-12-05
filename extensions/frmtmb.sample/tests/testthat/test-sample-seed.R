@@ -2,7 +2,7 @@
 # starts at the mode and later chains at the mode plus a jitter drawn in
 # R; through frmtmb.sample 0.19.0 the jitter came from the session's
 # stream, so two calls with seed = 3 and 2 chains differed unless
-# set.seed() came first (dev/dblbar-rev2-seed2.R, lane dblbar).
+# set.seed() came first.
 
 skip_on_cran()
 
@@ -36,8 +36,8 @@ test_that("two calls with the same seed give the same chains", {
 
 test_that("the seeded jitter leaves the session's random stream alone", {
   # The whole call still moves it: rstan::sampling() draws each chain's
-  # permutation of its kept draws with sample.int() whatever the seed
-  # (dev/sampleprior-rngprobe.R), and so does brm(seed = ) through the
+  # permutation of its kept draws with sample.int() whatever the seed,
+  # and so does brm(seed = ) through the
   # same function. The jitter is frm_sample()'s own draw, and it does not
   set.seed(7)
   before <- .Random.seed

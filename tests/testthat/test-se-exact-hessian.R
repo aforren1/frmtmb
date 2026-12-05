@@ -1,8 +1,8 @@
 # The outer Hessian the covariance is built from, at a covariate's own
 # scale: the AD Hessian on a fit without random effects, central
 # differences with steps scaled to the design columns with them
-# (fit_outer_hessian(), outer_fd_steps(); lane adhess,
-# dev/adhess-findings.md). 0.71.0 differenced the gradient with an
+# (fit_outer_hessian(), outer_fd_steps()). 0.71.0
+# differenced the gradient with an
 # absolute step of 1e-3, wrong wherever that step moves a predictor by
 # much and the gradient is not linear along it, and nothing warned.
 
@@ -59,7 +59,6 @@ test_that("a poisson GLM's covariance is the inverse of its information", {
 
 test_that("a bernoulli GLM on three covariate scales matches its information", {
   # covariates of sd 1, 1e3 and 1e-2: 0.71.0 was 6.9 percent off
-  # (dev/adhess-glm.R, design d07)
   set.seed(702)
   n <- 500
   d <- data.frame(x1 = stats::rnorm(n), x2 = stats::rnorm(n, 0, 1e3),
@@ -143,8 +142,8 @@ test_that("a GLMM's covariance does not depend on the covariate's units", {
   # predictor by 0.5 per row, the SEs were 0.37 percent off and the SE
   # check called the group sd flat. The same model on (x - 500) / 100 is
   # an exact reparameterization, so its covariance, mapped back, is the
-  # reference (dev/adhess-restep.R measured both within 3e-7 of a
-  # Richardson Jacobian of the AD gradient).
+  # reference (both measured within 3e-7 of a Richardson Jacobian of the
+  # AD gradient).
   d <- ah_pois_re(13)
   r <- ah_warns(frm(y ~ x + (1 | g), family = poisson(), data = d))
   expect_length(r$warnings, 0L)
@@ -204,7 +203,7 @@ test_that("a kinked log density shows no standard error of 0", {
   # Hessian is [[0, B], [B', C]]: solve() succeeds, and the block for
   # sigma and quantile is exactly 0. These fits stopped short by the
   # gradient check, which kept sdreport()'s inverse, so the SEs were 0 and
-  # the intervals of zero width (lane adhess review, finding 1). A
+  # the intervals of zero width. A
   # variance that is not positive is NaN, with its reason. Where the
   # likelihood itself gains nothing from the stop (headroom_probe()), the
   # fit is at the kink and the standard-error check names the parameters
@@ -243,7 +242,7 @@ test_that("an importance fit's covariance does not depend on x's units", {
   # importance = and quadrature = TRUE fits have no inner random effects
   # in TMB's sense, so they take the AD Hessian too. On this design
   # 0.71.0's importance-fit intercept SE was 0.498 against 0.270 on x /
-  # 100, 85 percent off (lane adhess review, finding 2). x / 100 is an
+  # 100, 85 percent off. x / 100 is an
   # exact reparameterization, so its covariance, mapped back, is the
   # reference.
   d <- ah_quad_data()

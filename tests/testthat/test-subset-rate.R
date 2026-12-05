@@ -266,7 +266,7 @@ test_that("BIC(), df.residual() and anova() count the rows a response keeps", {
 })
 
 test_that("anova() compares the rows each likelihood reads, not their count", {
-  # backlog 5246: rows 1 to 72 against rows 9 to 80 both count 72, and
+  # rows 1 to 72 against rows 9 to 80 both count 72, and
   # through 0.82.0 anova() tested one against the other
   set.seed(5)
   d <- data.frame(x = stats::rnorm(80))
@@ -525,7 +525,7 @@ test_that("mi() across responses with different rows is refused as brms", {
 })
 
 test_that("anova() compares one response by its values, whatever its form", {
-  # review of 2026-11-13, F2: the row key kept the response's name and
+  # the row key kept the response's name and
   # storage, so the same y under another name, or as an ordered factor
   # or a logical, was refused as "other response values"
   set.seed(11)
@@ -548,8 +548,8 @@ test_that("anova() compares one response by its values, whatever its form", {
   d$y3 <- rev(d$y)
   expect_error(anova(q(y ~ 1, data = d), q(y3 ~ x, data = d)),
                "anova() needs fits of the same data", fixed = TRUE)
-  # factors of other outcomes whose codes agree are other data (short
-  # check of the review, F2): keyed by codes, these two pairs compared
+  # factors of other outcomes whose codes agree are other data: keyed
+  # by codes, these two pairs compared
   d$fa <- factor(c("a", "b", "c", "d")[d$o])
   d$fb <- factor(c("w", "x", "y", "z")[d$o])
   expect_error(anova(q(fa ~ 1, family = categorical(), data = d),

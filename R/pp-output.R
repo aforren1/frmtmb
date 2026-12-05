@@ -69,7 +69,7 @@ pp_output_spec <- function(output, q = NULL, p = NULL, lower.tail = TRUE,
 #'
 #' brms passes the whole vector to every row and recycles it over the
 #' DRAWS, so its draw `s` of every row reads `q[s]`
-#' (brms-60 in dev/upstream-bugs.md). That is not a quantity of any
+#' (filed as upstream issue brms-60). That is not a quantity of any
 #' row, so
 #' a vector is read here as one value per row instead, and any other
 #' length is refused.
@@ -232,7 +232,7 @@ pp_pair <- function(fam, x, dp, av, extra, n, fast = NULL,
 #' and `quant(p, lower.tail, log.p)`. Their `cdf_log` slots are written
 #' for the AD tape, and on doubles a count's term loop dispatches
 #' `RTMB::logspace_add()` per term, row and draw (69 percent of a
-#' poisson PIT, dev/reviews/2026-12-03-ppout.md). The arguments are the
+#' poisson PIT). The arguments are the
 #' family simulator's own. `NULL` for any other family, which takes its
 #' slots.
 #'
@@ -496,7 +496,7 @@ pp_param_support <- function(fam, dp, n) {
 #' likelihood normalizes by (`trunc_edges()`), the lower bound inclusive
 #' on a count as brms 2.24.0 reads it (brms#1923). Below the window the
 #' CDF is 0 and above it 1, where brms's own difference of CDFs leaves
-#' the unit interval (brms-61 in dev/upstream-bugs.md).
+#' the unit interval (filed as upstream issue brms-61).
 #'
 #' @noRd
 pp_output_draw <- function(ctx, spec, q = NULL, p = NULL, v = NULL,

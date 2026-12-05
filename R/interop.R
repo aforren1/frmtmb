@@ -2,7 +2,7 @@
 # marginaleffects, lme4::getME.
 #
 # The sampling surface that used to sit between them left for the
-# frmtmb.sample package (dev/draws-extraction.md). The prior and bound
+# frmtmb.sample package. The prior and bound
 # machinery the FIT route reaches - frm(), par_template() and
 # frm_simulate() - was already in R/priors.R rather than here, which is
 # what let that cut miss this file's prior code entirely.
@@ -384,8 +384,7 @@ NULL
 #' error, and an ordinal prediction depends on the thresholds. Measured
 #' on `bf(ord ~ x) + cumulative()`, `avg_slopes()` reported 0.00029 for
 #' the middle category where `MASS::polr` reports 0.02016, a factor of
-#' 69, on a point estimate that agreed to five decimals
-#' (`dev/shapes-rev-ordse.R`).
+#' 69, on a point estimate that agreed to five decimals.
 #'
 #' A `mo()` simplex is a parameter of the same kind: a prediction at an
 #' interior category reads its coordinates. Through 0.75.0 they were
@@ -647,8 +646,8 @@ interop_vcov <- function(model, simplex = TRUE, Vfull = NULL,
   dimnames(V) <- list(nm, nm)
   V <- zero_const(V)
   # The conditional covariance can itself be NaN, on a fit that lost
-  # another direction as well (a (mo(x) | g) gap fit at cor = 1, seed 23
-  # of the review): then every entry was NaN, silently. Fall back to the
+  # another direction as well (a (mo(x) | g) gap fit at cor = 1, seed
+  # 23): then every entry was NaN, silently. Fall back to the
   # covariance shown, with the simplex rows NaN, and say why, as 0.76.0
   # did on every gap fit.
   if (!all(is.finite(V[!keep_nan, !keep_nan]))) {
@@ -745,8 +744,8 @@ coef_vcov_root <- function(model, extra = TRUE, simplex = TRUE) {
 #' marginaleffects forms `J V J'` over `get_coef()`, so a parameter left
 #' out of it is held at its estimate. Through 0.79.1 these were left out,
 #' and the standard error of `avg_predictions()` was off by more than 25
-#' percent on 77 percent of 168 mixed fits, `avg_slopes()` on 52 percent
-#' (dev/review-predread-r2-mfxrate.R). With them, the delta method reads
+#' percent on 77 percent of 168 mixed fits, `avg_slopes()` on 52 percent.
+#' With them, the delta method reads
 #' the joint covariance of the fixed effects, the variance parameters and
 #' the predicted effects, which is what `fitted()` and
 #' `frm_linpred(se.fit = TRUE)` read.
@@ -755,8 +754,8 @@ coef_vcov_root <- function(model, extra = TRUE, simplex = TRUE) {
 #' passes every row as new, and a new row reads them only under
 #' `cov = TRUE`, through the conditional mean it continues from; holding
 #' them in would cost one prediction per fitted row, and on a measured
-#' fit the SEs moved by 1 to 6 percent (dev/reviews/2026-11-06-mfxse.md,
-#' m4), so they stay out and `interop_warn_se_part()` names the latent
+#' fit the SEs moved by 1 to 6 percent, so they stay out and
+#' `interop_warn_se_part()` names the latent
 #' residual on such a fit; a group-level term under
 #' `re_formula = NA` (a smooth's coefficients stay, as `re_formula` does
 #' not drop a smooth); and every `b` of a fit whose objective integrates
@@ -879,8 +878,7 @@ interop_joint_map <- function(model, rn) {
 #' Only the outer part, `J Vf J'`, follows `Vf`; the conditional part
 #' `Qrr^-1` stays the model's. The inverse is dense, `n x n` over the inner
 #' rows, hence the guard; at 1000 rows of `(1 + x | g)` it took 0.02 s, and
-#' `predictions(vcov = ~ g)` spent 15.8 of its 19.5 s in `vcov_cluster()`
-#' (dev/mfxse-cost-outer.R).
+#' `predictions(vcov = ~ g)` spent 15.8 of its 19.5 s in `vcov_cluster()`.
 #'
 #' @noRd
 interop_joint_from_outer <- function(model, Vf) {
@@ -918,7 +916,7 @@ interop_joint_from_outer <- function(model, Vf) {
 #'
 #' The inverse of the inner block in the user's coordinates gave
 #' predictions(vcov = ~ g) SEs 160 to 220 percent off at a year's sd of
-#' 0.01, with no warning (second re-review of lane slopecenter, F2).
+#' 0.01, with no warning.
 #'
 #' @noRd
 interop_joint_centered <- function(model, Vf, names) {
@@ -1014,8 +1012,8 @@ interop_vcov_re <- function(model, V0, dots = list(), Vf = NULL) {
 #' argument at all (`joint_test()`), exactly as a prediction's Jacobian
 #' calls `get_coef()`, so with the group-level effects in `get_coef()` the
 #' default joint test was a Wald test that the 24 modes of a `(1 + x | g)`
-#' fit are 0 (F 328 on 27 df, against 15.4 on 3;
-#' dev/reviews/2026-11-06-mfxse.md, M1). The `internal_call` key reaches
+#' fit are 0 (F 328 on 27 df, against 15.4 on 3).
+#' The `internal_call` key reaches
 #' `get_coef()` from `avg_slopes()` only, not from `predictions()` or
 #' `avg_comparisons()`, so it cannot key the effects in. `hypotheses()` and
 #' its `model` argument are marginaleffects' exported interface, so the
@@ -1025,8 +1023,7 @@ interop_vcov_re <- function(model, V0, dots = list(), Vf = NULL) {
 #' A function given as `hypothesis` is not such a test: marginaleffects hands
 #' it the model and differentiates whatever it returns, `avg_predictions(x)`
 #' for one, so there the effects stay in. Held fixed, that standard error was
-#' 1.774 where the call alone reads 0.143 (dev/reviews/2026-11-06-mfxse.md,
-#' short check, S1).
+#' 1.774 where the call alone reads 0.143.
 #'
 #' @noRd
 interop_in_hypotheses <- function() {
@@ -1060,11 +1057,11 @@ interop_in_hypotheses <- function() {
 #' `J` with the whole matrix lost the digits the cancellation of a year's
 #' loads multiplies: predictions() SEs 1.7e-4 to 2.6e-4 off the twin's at
 #' a year's sd of 0.1, which a gate on one cancellation per fit refused
-#' with averages accurate to 1e-7 (third re-review of lane slopecenter,
-#' G1). The centered coordinates alone were no better: marginaleffects
+#' with averages accurate to 1e-7.
+#' The centered coordinates alone were no better: marginaleffects
 #' steps by `sqrt(eps)` of a value, and a prediction formed in the user's
 #' coordinates carries the year's rounding, so the step has to be a share
-#' of the standard error (dev/slopecenter-g1proto.R: in-sample SEs within
+#' of the standard error (in-sample SEs within
 #' 8.3e-6 down to a sd of 0.01, gaussian and poisson).
 #'
 #' `list(names, cnames, M, Mi, D, Vc, vhat)`, or NULL, and the user's
@@ -1191,8 +1188,8 @@ get_coef.frmtmb_fit <- function(model, ...) {
   # with `variables`, `numderiv` and `internal_call` in the dots, and
   # NEITHER static call-site count saw it, because the call is assembled
   # rather than written out. Guarding it broke avg_slopes(), slopes(),
-  # avg_comparisons() and hypotheses(); dev/argspell-interop-log.txt has
-  # the run. A count of zero written call sites is not evidence here.
+  # avg_comparisons() and hypotheses(). A count of zero written call
+  # sites is not evidence here.
   v <- interop_coef_vector(model)
   dots <- list(...)
   # hypotheses() on the model's own coefficients reads them alone, as
@@ -1223,8 +1220,8 @@ set_coef.frmtmb_fit <- function(model, coefs, ...) {
   # with `variables`, `numderiv` and `internal_call` in the dots, and
   # NEITHER static call-site count saw it, because the call is assembled
   # rather than written out. Guarding it broke avg_slopes(), slopes(),
-  # avg_comparisons() and hypotheses(); dev/argspell-interop-log.txt has
-  # the run. A count of zero written call sites is not evidence here.
+  # avg_comparisons() and hypotheses(). A count of zero written call
+  # sites is not evidence here.
   # coordinates of interop_centered(), back to the user's
   ic <- interop_centered_named(model, names(coefs))
   if (!is.null(ic)) {
@@ -1296,8 +1293,8 @@ set_coef.frmtmb_fit <- function(model, coefs, ...) {
 #' parameter: the draw of a new row's `me()` value or latent residual, which
 #' `get_vcov()` cannot tell by row, as every row reads as new. It cannot be a
 #' refusal: a slope, a contrast or a test of a coefficient is right on a `me()`
-#' term with an identity link (z -0.491, se 0.0485;
-#' dev/review-predread-r1-check3.R, seed 7402). And the group-level effects of a
+#' term with an identity link (z -0.491, se 0.0485).
+#' And the group-level effects of a
 #' fit whose objective integrates them out, which has no covariance for them,
 #' or whose joint covariance could not be formed (`held`, from
 #' `interop_vcov_re()`).
@@ -1380,7 +1377,7 @@ get_vcov.frmtmb_fit <- function(model, vcov = NULL, ...) {
       # in the user's coordinates the product of a whole covariance with
       # marginaleffects' numerical Jacobian loses its digits past
       # centered_cancellation_max: vcov = ~ g SEs were up to 2.1 times off
-      # with no warning (second re-review of lane slopecenter, F2)
+      # with no warning
       interop_nan_warning(model, "get_vcov()", "marginaleffects_user",
                           "marginaleffects forms")
       V[] <- NaN
@@ -1404,7 +1401,7 @@ get_vcov.frmtmb_fit <- function(model, vcov = NULL, ...) {
   # is the vector marginaleffects perturbs. A covariance one row short
   # of the coefficient vector is the wrong matrix, not a differently
   # named one; the standard errors of avg_slopes() moved measurably
-  # when the two disagreed (dev/shapes-log/interop-lane.txt).
+  # when the two disagreed.
   # A mo() simplex with an empty category is in the coordinates the data
   # determine (interop_mo_gaps()), so this matrix is finite there and a
   # prediction at the empty category gets NaN from set_coef().
@@ -1426,7 +1423,7 @@ get_vcov.frmtmb_fit <- function(model, vcov = NULL, ...) {
   # cancellation |J| |V| |J|' / J V J' was 3e10 to 1.7e11 on a binomial
   # with mixed scales (kappa 4e11), and it multiplied the error of the
   # numerical J, so predictions() SEs were 4.8 to 15.1 times the exact
-  # ones with no warning (review of lane illse, item 3)
+  # ones with no warning
   if (cov_held_as_factor(model, cancel = !interop_in_hypotheses())) {
     interop_nan_warning(model, "get_vcov()", "marginaleffects",
                         "marginaleffects forms")
@@ -1710,13 +1707,13 @@ interop_vcov_refusal <- function(vcov) {
 #' (root_lossy()), or where marginaleffects' numerical Jacobian cannot
 #' carry the product to four digits (centered_mfx_refused()). Refused on
 #' its presence alone, marginaleffects' predictions() were NaN on every
-#' row of an age slope of ratio 4 (second re-review of lane slopecenter,
-#' F1). get_vcov() asks only where it keeps the user's coordinates
+#' row of an age slope of ratio 4.
+#' get_vcov() asks only where it keeps the user's coordinates
 #' (interop_centered()). Without `cancel` (a test of the coefficients
 #' themselves, which loads one coefficient or the combination the user
 #' wrote, not the in-sample rows) a centered factor is not refused: a
 #' test of the slope was NaN at a year's sd of 0.1, and within 1e-8 of
-#' the twin's without the refusal (dev/slopecenter-g1meas.R).
+#' the twin's without the refusal.
 #'
 #' @noRd
 cov_held_as_factor <- function(fit, cancel = TRUE) {
@@ -1742,8 +1739,8 @@ cov_held_as_factor <- function(fit, cancel = TRUE) {
 #' matrix, which on this fit it cannot do in double precision, and the
 #' routes named are right. At every call of marginaleffects' get_vcov(),
 #' whose every NaN result is a call's NaN standard errors (said once per
-#' fit, a second predictions() was NaN in silence; third re-review of
-#' lane slopecenter, G1); once per fit for the other keys.
+#' fit, a second predictions() was NaN in silence); once per fit for
+#' the other keys.
 #'
 #' @noRd
 interop_nan_warning <- function(fit, what, key, who) {
@@ -1896,8 +1893,8 @@ get_predict.frmtmb_fit <- function(model, newdata, type = "response",
 #' marginaleffects' estimate pass, which `comparisons()` makes after
 #' `get_vcov()` and inside `get_predict_error()`, whose `myTryCatch()`
 #' muffles every warning; warning there, the check said nothing from
-#' `avg_slopes()` or `avg_comparisons()` (dev/reviews/2026-11-06-mfxse.md,
-#' M2). The Jacobian's calls are not muffled.
+#' `avg_slopes()` or `avg_comparisons()`.
+#' The Jacobian's calls are not muffled.
 #'
 #' @noRd
 interop_rows_arm <- function(model) {
@@ -1990,7 +1987,7 @@ interop_rows_check <- function(model, newdata, dots, asked) {
 #' warns "not known to be supported" for every argument of a
 #' `frmtmb_fit`, `re_formula` included, so an argument that was dropped
 #' looked the same as one that works: lme4's `re.form = NA` returned the
-#' conditional predictions (the review of this change, finding 5).
+#' conditional predictions.
 #'
 #' @noRd
 me_refuse_dots <- function(nms) {
@@ -2444,8 +2441,7 @@ emm_grid_vars <- function(object, t, tg) {
       # `use_re` says, and the mean is then averaged over that factor's
       # levels. `ce_plot_vars()` leaves it out on purpose (it is not a
       # curve to draw), which left emmeans() refusing the fit for want
-      # of a column once re_formula = NA stopped dropping the term
-      # (dev/resmooth-emm-before.txt against -after.txt).
+      # of a column once re_formula = NA stopped dropping the term.
       for (si in lpk[["smooths"]] %||% list()) {
         if (!is.null(si[["group_var"]])) v <- c(v, si[["group_var"]])
       }
@@ -2587,8 +2583,8 @@ recover_data.frmtmb_fit <- function(object, ..., data = NULL, resp = NULL,
   # way for recover_data() to refuse: ref_grid() stops with that text.
   # So a refusal is returned, not raised. The class of the condition is
   # lost on that route, and no value can carry it: tryCatch() turns a
-  # character condition into a simpleError (dev/refits-findings.md,
-  # 4018). With `data` given, ref_grid() calls this outside try(), so
+  # character condition into a simpleError.
+  # With `data` given, ref_grid() calls this outside try(), so
   # there the condition is raised as it is, class and all.
   run <- function() {
     tg <- emm_target(object, resp = resp, dpar = dpar, nlpar = nlpar,
@@ -2617,13 +2613,13 @@ emm_basis.frmtmb_fit <- function(object, trms, xlev, grid, ..., resp = NULL,
   if (!tg$epred) object <- emm_drop_offsets(object, tg)
   # The design route hands emmeans X and the coefficients' covariance
   # for it to form X V X', which on an ill-conditioned design loses
-  # every digit (dev/illse-floor.R); the grid route forms G V G' here,
+  # every digit; the grid route forms G V G' here,
   # through the covariance's factor (jc_quad()); a REML or profile fit
   # holds it as the joint factor (sdr_unwhiten()), where the design route
-  # was 1.6e-4 off frm_linpred() (review of lane sparsese, P3)
+  # was 1.6e-4 off frm_linpred()
   # a centered fit fills `joint_root` at its first joint reader, so the
   # route must not hang on the call order; but forming that joint cost
-  # 2.5 to 3.6 s at 3000 groups (release review of 0.85.0, F4), and a
+  # 2.5 to 3.6 s at 3000 groups, and a
   # centered fit's `cov_fixed_root` already decides the route, so the
   # joint is formed only where nothing else does
   sdr <- tryCatch(sdr_of(object), error = keep_missing(NULL))

@@ -104,8 +104,8 @@ test_that("the soft sum-to-zero constraint converges to the hard one", {
   # the sd's relative gap stops falling near 5e-7 from con_sd = 1e-4 on
   # (5.4e-7 and 6.7e-7 at 1e-4 and 1e-5 from the least-squares start,
   # 6.7e-7 and 3.9e-7 from 0.70.0's), a floor frm()'s own tolerance does
-  # not set (rel.tol = 1e-14 leaves it; dev/optstart-car.R,
-  # dev/optstart-car-tight.R), so the deeper decade is asked only for a
+  # not set (rel.tol = 1e-14 leaves it),
+  # so the deeper decade is asked only for a
   # tenth
   expect_lt(gap[2, 3], gap[2, 1] / 10)
   # the default IS the default
@@ -332,7 +332,7 @@ test_that("the car post-fit surface answers", {
   cv <- confint_varcorr(fit)
   # a component at the edge of its parameter space (bym2's mixing
   # parameter here) has no Wald interval; every other one brackets its
-  # estimate (lane setier)
+  # estimate
   ok <- !is.na(cv$lwr)
   expect_true(all(cv$lwr[ok] < cv$estimate[ok] &
                     cv$estimate[ok] < cv$upr[ok]))
@@ -346,7 +346,7 @@ test_that("the car post-fit surface answers", {
   expect_vector_equal(p_nd$fit, p_in$fit[rows], tol = 1e-10)
   expect_vector_equal(p_nd$se.fit, p_in$se.fit[rows], tol = 1e-8)
   # a car() block is not a brms grouping factor, so ngrps() has no
-  # entry for it since item 2.6f; the level count is the block's
+  # entry for it since 0.61.0; the level count is the block's
   expect_null(ngrps(fit))
   expect_equal(fit$frame[["re_blocks"]][[1L]][["n_levels"]], s$n)
   set.seed(1)

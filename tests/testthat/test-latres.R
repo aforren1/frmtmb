@@ -533,7 +533,7 @@ test_that("a prior on cortime and cosy reach their parameters", {
 test_that("a mean a latent pushes off the family's support has no density", {
   # brms's Stan program rejects it; on the tape a zero count folds log(mu) away,
   # so without the guard a row with y = 0 was a finite density at a negative
-  # rate, and the likelihood had no maximum (rtmb-pitfalls item 22)
+  # rate, and the likelihood had no maximum
   d <- lr_data(sd = 0.5)
   fit <- allow_warnings(
     lr_fit_unread("cnt", "ar(t, g, cov = TRUE)", poisson(link = "identity"), d),
@@ -986,7 +986,7 @@ test_that("mi() beside a latent residual: refused only where a row is read", {
   # (mi_ml_frame()), and its row's latent then has no observation: the model
   # of a weight of 0 on that row. 0.79.1 refused it with a reason that is
   # false there; a read value still shares the inner problem with the
-  # latents, which nobody has measured (dev/fitedge-findings.md, item 4)
+  # latents, which nobody has measured
   d <- lr_data(sd = 0.5)
   fit <- lr_fit("cnt", "ar(t, g, cov = TRUE)", poisson(), d)
   expect_null(latres_refuse_laplace(fit$spec, fit$frame))
@@ -1046,7 +1046,7 @@ test_that("a read mi() predictor beside a latent residual is exact", {
   # lognormal reading a gaussian predictor's missing values: log y and xm are
   # jointly gaussian, so the missing xm integrate out in closed form, and the
   # Laplace value of the shared inner problem is that marginal, here at a
-  # point of the test's choosing (dev/fitedge-findings.md, fix round, m3)
+  # point of the test's choosing
   set.seed(73001)
   G <- 6L
   K <- 4L
@@ -1500,7 +1500,7 @@ test_that("a joint covariance past the limit is refused, by name", {
 
 test_that("a coefficient that lost its value beside a chain is named", {
   # ma[1] reads NA with a finite and large standard error (190 to 730), and no
-  # sentence named it (dev/review-latres-m3d.R, seed 1)
+  # sentence named it
   set.seed(1L)
   d <- expand.grid(t = 1:6, g = factor(1:10))
   d$x <- stats::rnorm(nrow(d))

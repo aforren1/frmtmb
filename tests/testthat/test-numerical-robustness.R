@@ -153,7 +153,7 @@ test_that("zero-inflation and hurdle gates survive a separated gate", {
 test_that("negative-binomial log masses survive a large or small shape", {
   # PIN: RTMB::dnbinom_robust()'s derivative in the shape is noise from
   # a log shape of about 18: at exp(30) it read 1.4e-3 where the truth
-  # is about 1e-13 (dev/upstream-bugs.md, RTMB-4). nbinom1's shape is
+  # is about 1e-13. nbinom1's shape is
   # mu / phi and negbinomial2's is 1 / sigma, so their dpar runs the
   # other way
   ycnt <- c(0, 1, 3, 40)
@@ -174,8 +174,8 @@ test_that("negative-binomial log masses survive a large or small shape", {
 test_that("the negative-binomial shape gradient reads the poisson limit", {
   # PIN: on the data of a fit that stopped at a log shape of 24.48 with
   # a false "Large maximum absolute gradient" warning, the tape's
-  # derivative there was 5.0e-3 against 3.6e-11 (dev/ci082-findings.md,
-  # 3b). The reference is the exact derivative written without the
+  # derivative there was 5.0e-3 against 3.6e-11.
+  # The reference is the exact derivative written without the
   # cancellation: per row, -sum(j / (shape + j)) over j < y, plus
   # y x / (1 + x), less shape (log1p(x) - x / (1 + x)) as its series in
   # x = mu / shape, which is below 1e-7 here. What is left is the
@@ -526,7 +526,7 @@ test_that("probit's log-odds holds where the round trip has saturated", {
   expect_identical(log1p(-stats::pnorm(9)), -Inf)
   # the robust field is still exact there, and past |eta| = 38.2, where
   # pnorm() itself underflows and log(pnorm()) gave an infinite log-odds
-  # until lane optima read the logs from pnorm(log.p = TRUE)
+  # until the logs were read from pnorm(log.p = TRUE)
   for (e0 in c(7, 9, 20, 37, 40, 60, 500, 1000)) {
     expect_identical(probit$logit_eta(e0),
                      stats::pnorm(e0, log.p = TRUE) -
@@ -644,7 +644,7 @@ test_that("cauchit's ordinal log-odds reads each tail directly", {
 test_that("cauchit's ordinal category is one atan2() angle at any scale", {
   # 1 + a b overflowed past |a b| = 1.8e308 (the angle -Inf) and the
   # derivative read a near threshold as 0 when the other was 1e300 away
-  # (dev/ordinal-r87-fx2-cauchy.R has the 256-bit reference)
+  # (against a 256-bit reference)
   gf <- frmtmb:::frmtmb_links$cauchit$ord_log_gap
   a <- c(1e8 + 1.5, 1e16 + 2, 1e160, 0.5, -0.5)
   b <- c(1e8, 1e16, 5e159, -1e300, -1e300)
@@ -670,7 +670,6 @@ test_that("cauchit's ordinal category is one atan2() angle at any scale", {
 test_that("cloglog's ordinal log-odds stays finite, with its derivative", {
   # exp(eta) overflows at 709.78: the log-odds was Inf beyond, and the
   # derivative of log F, 0 there, came out 0 * Inf = NaN
-  # (dev/ordinal-r87-probe.R)
   cl <- frmtmb:::frmtmb_links$cloglog
   q <- cl$ord_logit_eta
   # the same number as logit_eta up to the clamp at 500, where
@@ -885,7 +884,7 @@ test_that("the links stats::make.link rejects still reach frmtmb", {
 # here rather than assumed: an inverse link that DECREASES sends the
 # lower linear predictor to the upper response bound, and a link whose
 # domain does not reach an end has no bound at all on that side.
-# `1/mu^2` is where this lane first met both, because
+# `1/mu^2` is where this file first met both, because
 # stats::inverse.gaussian()'s default link only became fittable when the
 # registry gained the name.
 

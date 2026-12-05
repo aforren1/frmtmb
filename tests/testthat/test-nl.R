@@ -79,7 +79,7 @@ test_that("nl prediction and post-processing", {
 
 test_that("nl validation errors are clear", {
   # refused when the model is assembled, as brms refuses it at brm():
-  # the formulas may still arrive with + lf() (lane formrobust)
+  # the formulas may still arrive with + lf()
   expect_error(frm(bf(y ~ a * exp(-b * x), nl = TRUE), data = NULL,
                    dry_run = "spec"),
                "nonlinear-parameter formula")
@@ -90,7 +90,7 @@ test_that("nl validation errors are clear", {
 })
 
 # --- reserved nonlinear parameter names -------------------------------
-# Four usability defects of hierarchical nl models, wt-api. A nonlinear
+# Four usability defects of hierarchical nl models. A nonlinear
 # parameter named after one of the family's own dpars used to die inside
 # model.frame() with "object 'mu' not found", naming nothing; one named
 # after a par-template component fits, but `start` then means the
@@ -257,14 +257,14 @@ test_that("the collision message keeps saying start$ for start", {
 
 # Coefficients of the nonlinear parameters with a direction that
 # changes no fitted value have a flat likelihood ridge: the update of
-# ledger row brmsfit-methods:955 (bf(count ~ a + b) with fit2's
+# brms's test brmsfit-methods:955 (bf(count ~ a + b) with fit2's
 # a ~ Age + ..., b ~ Age + ...) is exactly flat along a_Intercept + t,
-# b_Intercept - t (dev/fixes-u955.R). frm() fitted such a model to an
+# b_Intercept - t. frm() fitted such a model to an
 # arbitrary point on the ridge without a word. It now warns at the
 # fitted point, from the Hessian block of those coefficients there
 # (nl_flat_message()). Two checks before the fit refused identified
 # models (a symbolic one on pnorm() bodies, a Jacobian at fixed points
-# on natural-unit bodies; punch rounds 1 and 2), which is why the check
+# on natural-unit bodies), which is why the check
 # moved to the fitted point and warns rather than refuses.
 nl_sum_data <- local({
   set.seed(955)
@@ -339,9 +339,9 @@ test_that("a flat combination of nonlinear coefficients warns", {
 })
 
 test_that("the flat check names coefficients or stays silent", {
-  # an exact ridge a + b beside c0 ~ 1 (lane fixes' final review, item
-  # 7's control): with the noise of the differenced Hessian in the
-  # naming threshold (lane nanse's RB3) no coefficient cleared it, and
+  # an exact ridge a + b beside c0 ~ 1: with the noise of the
+  # differenced Hessian in the naming threshold no coefficient cleared
+  # it, and
   # the warning read "The coefficients  of the nonlinear parameter ''"
   # (the 0.68.0 merge). The check now stays silent there, and the
   # standard-error check names the parameters
@@ -360,7 +360,7 @@ test_that("the flat check names coefficients or stays silent", {
 })
 
 test_that("refit() does not repeat the flat-direction warning", {
-  # documented in ?refit at 0.68.0 (lane fixes' consolidation item 2):
+  # documented in ?refit at 0.68.0:
   # the design and its flat direction are the original fit's, which
   # warned, so a parametric bootstrap does not warn once per replicate
   r <- nl_run(f0 <- frm(bf(y ~ a + b, a ~ 1 + x, b ~ 1 + x, nl = TRUE),
@@ -406,11 +406,10 @@ test_that("an identified nonlinear model fits without that warning", {
           "a + b, a in sigma's body")
 })
 
-# The two identified models the fixed-point Jacobian check refused
-# (punch round 2, B2): in their natural units the body saturates at
+# The two identified models the fixed-point Jacobian check refused:
+# in their natural units the body saturates at
 # coefficients near 0, a column underflowed to 0 and read as flat. Both
-# fit on 0.67.0 with finite standard errors
-# (dev/fixes-rev2-log/nl2-rellib-r5.txt).
+# fit on 0.67.0 with finite standard errors.
 test_that("a logistic growth curve over calendar years fits", {
   set.seed(22)
   yr <- seq(1900, 2000, length.out = 120)
@@ -449,11 +448,10 @@ test_that("a psychometric function with a lapse rate fits, x 200 to 400", {
   expect_true(all(is.finite(fixef(fit)[, "Est.Error"])))
 })
 
-# The three identified models the symbolic check refused (punch round
-# 1, B1): stats::D() differentiates pnorm() and dnorm() in their first
+# The three identified models the symbolic check refused:
+# stats::D() differentiates pnorm() and dnorm() in their first
 # argument only, so a mean and an sd had "identical" derivatives, 0.
-# Each fits on 0.67.0 with finite standard errors
-# (dev/fixes-rev-log/nl-false-base.txt).
+# Each fits on 0.67.0 with finite standard errors.
 test_that("a response-preparation model in pnorm()'s mean and sd fits", {
   set.seed(7)
   n <- 3000
@@ -500,8 +498,8 @@ test_that("a Gaussian bump h * dnorm(x, c0, exp(ls)) fits", {
 test_that("a parameter carried by its random effects alone is not flat", {
   # zz ~ 0 + (1 | g) is zero without its random effects, so with them
   # held at zero exp(lsd) * zz looked flat in lsd; the check refused
-  # drmTMB's agreement model on the first Jacobian build of punch round
-  # 1. It evaluates the random effects at nonzero values now
+  # drmTMB's agreement model on the first Jacobian build. It evaluates the
+  # random effects at nonzero values now
   set.seed(505)
   ng <- 40
   g <- factor(rep(seq_len(ng), each = 10))
@@ -515,14 +513,14 @@ test_that("a parameter carried by its random effects alone is not flat", {
   expect_identical(fit$opt$convergence, 0L)
 })
 
-# Lane postfix (2026-10-13): the error of a nonlinear fit that fails
+# The error of a nonlinear fit that fails
 # from its default start says how to give starts, and offers no start
-# of its own. A start found by searching the objective (the lane's
-# first two rounds) converged at local maxima as cleanly as at the
-# global one: on this sinusoid (P 3, seed 1001 of the review's stress
-# block, dev/postfix-rev2-sinus.R) it gave code 0, finite standard
+# of its own. A start found by searching the objective (two earlier
+# builds) converged at local maxima as cleanly as at the
+# global one: on this sinusoid (P 3, seed 1001 of a stress block) it
+# gave code 0, finite standard
 # errors and no warning, 100.9 log-likelihood units low. Seen to fail
-# on 0.70.0 (rellib-r8), whose message named `ult` of another model and
+# on 0.70.0, whose message named `ult` of another model and
 # not the parameters of this one.
 test_that("a failed default start names this model's parameters only", {
   set.seed(1001)

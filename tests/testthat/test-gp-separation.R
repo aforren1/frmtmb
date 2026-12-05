@@ -1,7 +1,7 @@
 # A separated fit beside the gp() white-limit gate (R/fit.R
 # check_convergence(), R/gp-start.R gp_basis_message()): the estimates run
 # toward infinity, so no field there is a boundary fit at a maximum. Rows:
-# dev/reviews/rel084-review-sepgp2.R (QSEP); dev/gp-findings.md, 5679.
+# the QSEP design.
 
 gps_row <- function(s) {
   set.seed(9800 + s)

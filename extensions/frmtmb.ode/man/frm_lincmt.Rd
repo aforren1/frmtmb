@@ -189,8 +189,7 @@ error. Against a 240-bit reference that never forms an eigenvalue,
 the worst relative error through every coalescence down to exact
 equality is 7.2e-15, and over a seven-decade box of rate constants
 the worst error relative to the trajectory's maximum found by random
-search is 3.6e-10. The repository's \code{dev/lincmt-findings.md} has the
-tables.
+search is 3.6e-10.
 }
 
 \section{Sampling}{

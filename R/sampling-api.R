@@ -2,9 +2,9 @@
 #
 # The sampling surface (frm_sample(), check_laplace(), the frmtmb_draws
 # methods, log_lik() and the leave-one-out estimators) lives in the
-# frmtmb.sample package. dev/draws-extraction.md is the call graph it
-# was taken from and carries one resolution per dependency; this file is
-# the (b) column of that table, gathered in one place so the contract
+# frmtmb.sample package. The call graph it was taken from carries one
+# resolution per dependency; this file is the (b) column of that table,
+# gathered in one place so the contract
 # can be read as a whole rather than hunted through ten files.
 #
 # The exports are declared here with @rawNamespace rather than with an

@@ -111,7 +111,7 @@ test_that("compois has its compat rows", {
 })
 
 test_that("compois never gives brms's mode form, and com_poisson always does", {
-  # 0.86.0's compois() was this mean form; the round of 2026-12-03 first
+  # 0.86.0's compois() was this mean form; 0.87.0 first
   # made compois() the mode form and then gave the mode form to
   # brmsfamily("com_poisson") alone. A count whose mean differs from its
   # mode tells the two apart: at mu = 3, nu = 2 the mean form's mean is 3

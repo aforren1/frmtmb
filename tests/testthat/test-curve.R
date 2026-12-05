@@ -376,13 +376,13 @@ test_that("the covariance is core's, at the rows core says it is at", {
 
 test_that("a band past an exact gp()'s positions draws from its kriging", {
   skip_on_cran()
-  # The construction of dev/gpby-crit.R: y ~ fac + gp(x), 60 points on
+  # The construction: y ~ fac + gp(x), 60 points on
   # [0, 6], a grid on [7, 12] past them. The band used to draw from
   # A V A' and divide by a standard error that carried the kriging
   # variance, so it was too narrow exactly where it should widen: its
   # critical value was 2.02211 against 2.33046 for the same draw
-  # standardized by its own scale (dev/reviews/2026-09-08-diffcurve.md,
-  # R9, which put the shortfall at 17 percent on its data).
+  # standardized by its own scale (a shortfall of 17 percent on one
+  # measured data set).
   set.seed(1)
   n <- 60
   d <- data.frame(x = stats::runif(n, 0, 6),
@@ -444,7 +444,7 @@ test_that("a row a rank-deficient fit cannot estimate is NA, not a refusal", {
   # row off that line loads on it. frm_linpred() reports NA there; this
   # package read its lost rows from se_nonest alone, compared NA with a
   # number and refused the whole grid with "disagrees ... by NA
-  # relative" (dev/cifix-nonest.R)
+  # relative"
   set.seed(3)
   n <- 200
   d <- data.frame(x1 = stats::rnorm(n), z = stats::runif(n))

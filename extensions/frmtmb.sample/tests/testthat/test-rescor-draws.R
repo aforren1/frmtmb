@@ -2,17 +2,16 @@
 # model on draws, against brms 2.23.0's posterior_predict_gaussian_mv(),
 # posterior_predict_student_mv() and log_lik(resp =).
 #
-# SEEN TO FAIL on frmtmb.sample 0.24.0 (rellib-r15): posterior_predict()
+# SEEN TO FAIL on frmtmb.sample 0.24.0: posterior_predict()
 # without `resp` returned the FIRST response alone, so no joint draw
 # existed, and resp = c(...) was an error; log_lik(resp = "y1") of a
 # rescor model returned the joint density of every response, and
-# log_lik(combine = FALSE) was refused (dev/rescorpp-findings.md has
-# the failing output). The z bounds are on a Monte Carlo error the run
-# measures from the spread over rows.
+# log_lik(combine = FALSE) was refused. The z bounds are on a Monte
+# Carlo error the run measures from the spread over rows.
 #
-# Fix round 1 of the lane's review added blocks for defects of the
-# lane's own first build, each seen to fail on that build by a mutation
-# of the loaded namespace (dev/rescorpp-mutate.R): the Student-t tails
+# Later blocks cover defects of the first build of this change, each
+# seen to fail on that build by a mutation
+# of the loaded namespace: the Student-t tails
 # (a normal draw), the three-response permutations (a correlation left
 # in model order), predict()'s category refusal and the repeated name.
 
@@ -302,7 +301,7 @@ test_that("log_lik(resp =) of a rescor model is brms's: a margin or a joint", {
 test_that("a Student-t response alone is the t margin with the shared nu", {
   # brms 2.23.0 reads nu = 1 here (its one-response prep finds no nu of
   # its own), which is not the margin of its multivariate t; frmtmb
-  # uses the shared nu. dev/rescorpp-findings.md has brms's numbers
+  # uses the shared nu.
   cs <- rc_case("st")
   ds <- cs$ds
   dd <- cs$dd

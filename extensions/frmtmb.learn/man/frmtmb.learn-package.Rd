@@ -50,8 +50,8 @@ frmtmb integrates the subject effects out with a Laplace
 approximation, exact only when the conditional log-density is
 quadratic. For binary choices it is not, and the fewer trials a
 subject has the less quadratic it is. Measured by simulation on
-\code{\link[=bandit2arm_delta]{bandit2arm_delta()}} at 40 subjects (\code{dev/learn-findings.md}, and the
-Laplace section of \code{vignette("learning")}):\tabular{lllll}{
+\code{\link[=bandit2arm_delta]{bandit2arm_delta()}} at 40 subjects (see also the Laplace section of
+\code{vignette("learning")}):\tabular{lllll}{
    parameter \tab bias at 100 trials \tab coverage \tab bias at 20 trials \tab coverage \cr
    \code{alpha_(Intercept)} \tab +0.009 \tab 0.97 \tab -0.026 \tab 0.92 \cr
    \code{alpha_after} \tab -0.015 \tab 0.94 \tab +0.009 \tab 0.91 \cr
@@ -124,7 +124,7 @@ and 0.469 at 1600. Five of six Laplace fits have collapsed
 The correction used to freeze its proposal in place, which on
 these fits reported a shift of 0.11 to 0.18 log units at 100 trials,
 refused two of six, and on a collapsed component took the same step
-every round. \code{dev/learn2-findings.md} records those numbers.
+every round.
 
 So check \code{VarCorr(fit)} on the Laplace fit before believing a
 correction, and read the warning if there is one.
@@ -160,9 +160,9 @@ and the eighth has no exported route to the mean of a first-passage
 time.
 }
 
-\section{Recovery tables for the three families measured this round}{
+\section{Recovery tables for three of the families}{
 
-\code{dev/learn-recovery-round2.R}, 60 replicates each, 30 subjects by 100
+60 replicates each, 30 subjects by 100
 trials, one random intercept on the primary parameter. Everything on
 the NATURAL scale, with each Wald interval's endpoints pushed through
 the same monotone link, because \code{\link[=rlddm]{rlddm()}}'s non-decision time is
@@ -222,8 +222,7 @@ standard deviation and \code{sigmaD} sets how fast it grows.
 The tables above put ONE random intercept on the primary parameter.
 This one puts \code{(1 | p | id)} on every parameter at once, at the scale
 the field's designs sit at, and asks whether the CORRELATIONS come
-back as well as the variances. \code{dev/learnhier-findings.md} has the
-construction, the seeds and the scripts; the summary is here.
+back as well as the variances. The summary is here.
 
 The design draws a block with real off-diagonal structure, because a
 design that draws independent deviations cannot say whether an

@@ -1,11 +1,11 @@
-# Pooled post-processing of a frm_multiple() result (lane surface,
-# 2026-10-06): the brms_missings vignette's fixef(), summary() and
+# Pooled post-processing of a frm_multiple() result: the brms_missings
+# vignette's fixef(), summary() and
 # conditional_effects() on a brm_multiple() fit, by Rubin's rules.
 #
-# Seen to fail on 0.68.1 (rellib-r6): fixef() had no method ("no
+# Seen to fail on 0.68.1: fixef() had no method ("no
 # applicable method ... frmtmb_multiple"), the pooled table named the
 # intercept "(Intercept)", summary() fell to summary.default's list
-# layout, and conditional_effects() refused (dev/surface-repros.R).
+# layout, and conditional_effects() refused.
 
 imps_gauss <- function(m = 3) {
   set.seed(8)
@@ -128,10 +128,9 @@ test_that("an ordinal frm_multiple() pools its category probabilities", {
   expect_true(all(d$lower__ <= d$estimate__ & d$estimate__ <= d$upper__))
   # each pooled probability is the mean of the imputations'
   # probabilities at that grid point, so the categories sum to 1 as each
-  # imputation's do. Lane postfix (2026-10-13): on 0.70.0 (rellib-r8) it
+  # imputation's do. On 0.70.0 it
   # was the back-transformed mean logit, and the categories of a
   # cumulative fit over 3 imputations summed to 0.99669 to 0.99983
-  # (dev/postfix-rev2-rubin.R)
   per <- sapply(fo$fits, function(f) {
     dj <- conditional_effects(f, "x", int_conditions = list(x = unique(d$x)))
     dj <- dj[[1L]]
@@ -161,11 +160,11 @@ test_that("plot() of a frm_multiple() result names what to use instead", {
                "brms's display is the posterior draws", fixed = TRUE)
 })
 
-# Lane postfix (2026-10-13): vcov(), fitted(), coef(), ranef(),
+# vcov(), fitted(), coef(), ranef(),
 # VarCorr(), emmeans(), nobs(), formula() and family() pool or pass
 # through, and the methods with no Rubin's-rules meaning are refused by
-# name. Seen to fail on 0.70.0 (rellib-r8, dev/postfix-log/
-# multiple-methods-before.txt): coef() and fitted() returned NULL in
+# name. Seen to fail on 0.70.0:
+# coef() and fitted() returned NULL in
 # silence (stats' default methods read `$coefficients` and
 # `$fitted.values`), vcov(), ranef(), VarCorr(), predict() and logLik()
 # had no method, and emmeans() could not handle the class.
@@ -204,7 +203,7 @@ test_that("vcov(), fixef() and fitted() agree with glm() pooled by mice", {
   expect_equal(vcov(fm, correlation = TRUE), stats::cov2cor(V))
   # fitted() on new rows: Rubin's rules over each imputation's
   # predict.glm() on the link scale, carried back through exp(), and
-  # mice's own pooling of the same linear predictor (fix round 1: it
+  # mice's own pooling of the same linear predictor (an earlier build
   # pooled on the response scale)
   nd <- data.frame(x1 = c(-1, 0, 1.5),
                    x2 = factor(c("a", "b", "c"), levels = c("a", "b", "c")))
@@ -236,7 +235,7 @@ test_that("vcov(), fixef() and fitted() agree with glm() pooled by mice", {
   expect_identical(nobs(fm), 120)
 })
 
-# Fix round 1 (review item 4, dev/postfix-rev-rubin.R section 2): on a
+# On a
 # bernoulli model fitted() pooled on the response scale gave
 # Q2.5 -0.1668 at x = -1.906 where the pooled curve gave a lower bound
 # of 0.0040. Both now pool on the link scale.

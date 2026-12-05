@@ -2,8 +2,7 @@
 # the standard-error check's tiers ask tier 3 first (R/se-check.R,
 # cov_from_hessian()), a variance component at zero is a boundary fit,
 # separation is named whatever the optimizer's code, and ranef()'s
-# conditional SDs read the repaired joint covariance. Lane setier,
-# dev/setier-findings.md.
+# conditional SDs read the repaired joint covariance.
 
 tier_conds <- function(expr) {
   w <- character()
@@ -29,7 +28,7 @@ test_that("a variance at zero loses its SE whatever the sign of noise", {
   # Subject:a's sd sits at exp(-29): its row of the finite-difference
   # Hessian is +7.1e-12 with the reference BLAS and -7.1e-12 with
   # OpenBLAS, so solve() gave it a standard error of 375,150 on one
-  # platform and NaN, with a warning, on the other (dev/cifix-diagnest.R)
+  # platform and NaN, with a warning, on the other
   r <- tier_conds(frm(Reaction ~ Days + (1 | Subject/a),
                       data = tier_sleep_nested()))
   fit <- r$value
@@ -40,7 +39,7 @@ test_that("a variance at zero loses its SE whatever the sign of noise", {
                "Boundary (singular) fit: sd_Subject:a__Intercept is at zero",
                fixed = TRUE)
   # Subject:a's theta, which follows Subject's as brms orders the groups
-  # of Subject/a (dev/prilabel-findings.md, item 2)
+  # of Subject/a
   bk <- Filter(function(b) identical(b$group_name, "Subject:a"),
                fit$frame$re_blocks)[[1L]]
   th0 <- paste0("theta_", bk$theta_idx)
@@ -108,8 +107,7 @@ test_that("a healthy fit with random effects is untouched and silent", {
   # sdreport()'s own inverse of the Hessian it is handed, whose step for
   # Days is 1e-3 over Days' root mean square of 5.3 (outer_fd_steps()).
   # 0.71.0 pinned RTMB::sdreport(obj), optimHess()'s step of 1e-3; on
-  # this gaussian fit the two agree to 6.1e-14 in SE (lane adhess,
-  # dev/adhess-tier-pin.R)
+  # this gaussian fit the two agree to 6.1e-14 in SE
   h <- asNamespace("frmtmb")$fit_outer_hessian(r$value)
   ref <- RTMB::sdreport(r$value$obj, hessian.fixed = h$H)$cov.fixed
   expect_identical(unname(vcov(r$value, full = TRUE)), unname(ref))
@@ -143,7 +141,7 @@ test_that("an ill-conditioned but identified design keeps every SE", {
   skip_if_not_installed("lme4")
   # the absent case of the eigenvalue gate: a raw polynomial of degree
   # 5 on [1, 2] has a unit-diagonal eigenvalue at 1e-11 of the largest,
-  # and the likelihood does curve along it (dev/setier-collin.R)
+  # and the likelihood does curve along it
   set.seed(5)
   d <- data.frame(x = runif(200, 1, 2), g = factor(rep(1:20, 10)))
   d$y <- sin(3 * d$x) + rnorm(20, 0, 0.3)[d$g] + rnorm(200, 0, 0.2)
@@ -173,7 +171,7 @@ test_that("a nonlinear ridge with a random effect loses its SEs", {
   # y ~ a + b with a ~ 0 + f: only a_k + b is identified. Without
   # (1 | g) the exact Hessian shows the ridge; with it, tier 1 accepted
   # the finite-difference Hessian, and a prediction of `a` had a
-  # standard error of 822,571 (dev/cifixrev-refits.R, R2)
+  # standard error of 822,571
   set.seed(1)
   k <- 10
   d <- data.frame(f = factor(rep(seq_len(k), each = 6)),
@@ -203,7 +201,7 @@ test_that("separation is named at the default budget, whatever the code", {
   # test-predfix's design, seed 514: z separates yb exactly. nlminb ran
   # to code 0 after 1939 evaluations with the reference BLAS and to code
   # 9 after 1997 with OpenBLAS 0.3.26, where the only warning was "did
-  # not report convergence" (dev/reviews/2026-10-06-cifix.md, m5)
+  # not report convergence"
   set.seed(514)
   d <- data.frame(x = stats::rnorm(240) * 1e-4, z = stats::rnorm(240))
   d$yb <- as.integer(d$z > 0)
@@ -268,7 +266,7 @@ test_that("a large but finite effect is not separation", {
 })
 
 test_that("ranef()'s Est.Error reads the repaired joint covariance", {
-  # the gr(g, by = f) fixture of dev/cifixrev-refits.R, seed 11: the
+  # a gr(g, by = f) fixture, seed 11: the
   # slope sd and its correlation lose their standard errors, and
   # sdreport()'s own conditional variances ran from 0 to 99 times what
   # the repaired joint covariance, which predictions read, gives
@@ -281,7 +279,6 @@ test_that("ranef()'s Est.Error reads the repaired joint covariance", {
   # from frmtmb 0.70.0's start, whose stop loses the two; from the
   # least-squares start of mu the fit runs on to the boundary (1.4e-4
   # lower, "singular convergence (7)"), where the check does not run
-  # (dev/optstart-grby.R)
   fit <- suppressMessages(suppressWarnings(
     frm(bf(y ~ x + (1 + x | gr(g, by = f))), family = gaussian(),
         data = dd, start = list(beta = c(mean(dd$y), 0),
@@ -318,10 +315,10 @@ test_that("ranef()'s Est.Error reads the repaired joint covariance", {
                unname(sqrt(pmax(ref, 0))), tolerance = 1e-10)
 })
 
-# ---- punch round 1 (dev/reviews/2026-10-07-setier.md) -----------------
+# ---- curved ridges ----------------
 
 test_that("a straight step off a curved ridge is not taken as curvature", {
-  # B1: c0 + exp(a)^k with a ~ 1 + (1 | g) is invariant to
+  # c0 + exp(a)^k with a ~ 1 + (1 | g) is invariant to
   # (a0, k, b) -> (s a0, k / s, s b). A straight probe along the ridge's
   # tangent lost 5.6e-3 (above grad_tol) at a ratio of 15.5 per doubling,
   # the fourth power of a curved ridge, and the first probe kept
@@ -332,12 +329,12 @@ test_that("a straight step off a curved ridge is not taken as curvature", {
   # verdict up to 0.80.0: of 41 such draws, 9 kept a finite SE for a (a
   # gradient warning sent them to sdreport()'s inverse), 3 lost sigma's
   # and all 32 others lost c0's, which the fit with k held at its
-  # estimate gives as 69 (dev/code8-ridge.R, dev/code8-ridge-truth.R).
+  # estimate gives as 69.
   # The ridge moves exactly a, k and theta_1, and 41 of 41 draws now lose
-  # those three and nothing else (dev/code8-findings.md, Part C). The
+  # those three and nothing else. The
   # draws here are five on which the defect returns when the step test
   # loses its ratio (se_curvature_real() without it keeps a finite SE for
-  # a on 12 of 41 draws, these among them; dev/code8-ridge-mutant.R). A
+  # a on 12 of 41 draws, these among them). A
   # gradient warning is a true statement about the quadratic model on a
   # curved ridge, so it is allowed; the verdict is the lost set
   set.seed(77)
@@ -368,9 +365,9 @@ test_that("a straight step off a curved ridge is not taken as curvature", {
 })
 
 test_that("a boundary sd on a larger design is caught by its likelihood", {
-  # m1: on 100 groups of 10 the row of an lme4-singular sd rose above the
+  # on 100 groups of 10 the row of an lme4-singular sd rose above the
   # absolute empty-row floor (4.99e-6), and it kept an SE of 1515 with no
-  # report (dev/setier-rev-smallsd.R, s1 seed 10)
+  # report (s1 seed 10)
   skip_if_not_installed("lme4")
   set.seed(10)
   d <- data.frame(g = factor(rep(1:100, each = 10)), x = rnorm(1000))
@@ -384,9 +381,9 @@ test_that("a boundary sd on a larger design is caught by its likelihood", {
 })
 
 test_that("a code-7 stop at a boundary gets the boundary message", {
-  # item 8: y ~ x + (1 + x | g) with no slope variance; nlminb stopped
+  # y ~ x + (1 + x | g) with no slope variance; nlminb stopped
   # with "singular convergence (7)" at lme4's log-likelihood, every one
-  # lme4-singular (dev/setier-rev-rs20.R)
+  # lme4-singular
   skip_if_not_installed("lme4")
   set.seed(1)
   d <- data.frame(g = factor(rep(1:20, each = 6)), x = rnorm(120))
@@ -405,7 +402,7 @@ test_that("a code-7 stop at a boundary gets the boundary message", {
 })
 
 test_that("check_se = 'stop' stops at frm() when the check would wait", {
-  # m10: with 22 outer parameters the check waits, and the first
+  # with 22 outer parameters the check waits, and the first
   # summary() stopped instead of frm()
   set.seed(3)
   d <- data.frame(f = factor(rep(1:20, 12)), g = factor(rep(1:12, each = 20)))
@@ -416,8 +413,8 @@ test_that("check_se = 'stop' stops at frm() when the check would wait", {
 })
 
 test_that("a separated fit's named coefficients show no SE on any code", {
-  # m3: at nlminb's limit the warning said the coefficients have no
-  # standard error while vcov() kept sdreport()'s 6.2e132; m5: a probit
+  # at nlminb's limit the warning said the coefficients have no
+  # standard error while vcov() kept sdreport()'s 6.2e132; a probit
   # fit stopped by underflow at a slope of 19.1 was not named
   set.seed(514)
   d <- data.frame(x = stats::rnorm(240) * 1e-4, z = stats::rnorm(240))
@@ -444,13 +441,13 @@ test_that("a separated fit's named coefficients show no SE on any code", {
   expect_match(w, "The data separate the outcomes", fixed = TRUE)
 })
 
-# ---- punch round 2 (re-check, dev/reviews/2026-10-07-setier.md) -------
+# ---- weak directions --------------
 
 test_that("a weak but identified direction keeps its SE off stationarity", {
-  # RB1: a poisson pair at a correlation of about 1 - 5e-11. The fit sits
+  # a poisson pair at a correlation of about 1 - 5e-11. The fit sits
   # 0.07 log-likelihood short along the weak direction, so one probe step
   # gained; a rule on each side's own loss took both SEs, which glm()
-  # reports (dev/setier-rev2-window.R, seed 1)
+  # reports
   set.seed(1)
   n <- 400
   d <- data.frame(x1 = rnorm(n))
@@ -484,16 +481,16 @@ test_that("only a proved separation relabels a flat coefficient", {
 })
 
 test_that("an sd the fit left near zero short of the maximum is no boundary", {
-  # RB2: with the response in units of 1e-3, seed 36, nlminb stopped with
+  # with the response in units of 1e-3, seed 36, nlminb stopped with
   # "false convergence (8)" at an sd of 1.7e-12 times sigma, 0.825 below
   # lme4's log-likelihood at 0.33; the convergence warning was replaced
-  # by "is at zero" (dev/setier-rev2-trap.R). The default start reaches
-  # lme4's maximum at any units since lane optrap, so the fit was left
+  # by "is at zero". The default start reaches
+  # lme4's maximum at any units now, so the fit was left
   # short here by its start: from a group sd of exp(-20) nlminb stops at
-  # 2.1e-9, 0.825 short, at code 0 (dev/optrap-rb2.R). The optimizer
+  # 2.1e-9, 0.825 short, at code 0. The optimizer
   # now restarts from the larger sd the upward probe finds better
-  # (sd_up_escape()) and reaches lme4's maximum to 5e-10
-  # (dev/illse2-p2tier.R); test-se-conv.R pins a stop that a caller's
+  # (sd_up_escape()) and reaches lme4's maximum to 5e-10;
+  # test-se-conv.R pins a stop that a caller's
   # iteration cap keeps short
   skip_if_not_installed("lme4")
   for (seed in c(36, 19)) {
@@ -516,9 +513,9 @@ test_that("an sd the fit left near zero short of the maximum is no boundary", {
 test_that("under quadrature an sd stuck short of the maximum is no boundary", {
   # final check RQ1: the upward check could not run on a quadrature
   # objective, and seed 36 at x1e-3 refitted with quadrature = TRUE,
-  # 0.825 below lme4's log-likelihood, was told "is at zero". Since
-  # lane optrap that fit reaches the maximum; the start of a group sd at
-  # exp(-20) leaves it 0.825 short again (dev/optrap-rq1.R). The check
+  # 0.825 below lme4's log-likelihood, was told "is at zero". Now that
+  # fit reaches the maximum; the start of a group sd at
+  # exp(-20) leaves it 0.825 short again. The check
   # now asks a rule taped at each larger sd (se_probe_fn()), which finds
   # the gain
   set.seed(36)
@@ -531,7 +528,6 @@ test_that("under quadrature an sd stuck short of the maximum is no boundary", {
   expect_false(any(sdr_of(r$value)$se_lost %in% c("boundary", "short")))
   # and the sd escape now restarts it on a rule taped at a larger sd, so
   # it reaches the maximum, which on a gaussian is the Laplace fit's
-  # (dev/quadseam2-findings.md, item 4861)
   l <- frm(y ~ x + (1 | g), data = d)
   ll <- as.numeric(stats::logLik(l))
   expect_lt(abs(as.numeric(stats::logLik(r$value)) / ll - 1), 1e-8)

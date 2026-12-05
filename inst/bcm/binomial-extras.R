@@ -182,7 +182,7 @@ bcm_contaminant <- function(link = "logit", link_phi = "logit") {
 #
 # This family used to carry the band in its own density, because
 # `cens()` refused every discrete family whatever CDF it supplied. That
-# gate is gone; `dev/custom-findings.md` records what replaced it.
+# gate is gone.
 bcm_binomial_cdf <- function(link = "logit") {
   frmtmb_family(
     "bcm_binomial_cdf",

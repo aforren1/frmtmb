@@ -20,7 +20,7 @@
 # in it or is frmtmb's.
 #
 # The internals this package needs are frmtmb EXPORTS as of 0.46.0, not
-# `:::` reaches. dev/draws-extraction.md is the inventory that made them
+# `:::` reaches. An inventory of those internals made them
 # exports, one documented contract each, and `?frmtmb::"frmtmb-sampling-api"`
 # is the contract as shipped. Nothing here reaches into frmtmb's
 # namespace past its exports; that was the point of taking the inventory
@@ -32,7 +32,7 @@
 # rather than exported from there on purpose: each is a few lines that
 # know nothing about frmtmb, and making three argument-check messages
 # into stable cross-package API would cost more than the duplication
-# does. See the (c) column of dev/draws-extraction.md.
+# does.
 
 #' @noRd
 `%||%` <- function(a, b) if (is.null(a)) b else a

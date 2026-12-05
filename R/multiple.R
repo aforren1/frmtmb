@@ -480,7 +480,7 @@ pooled_wald_parts <- function(big, small, constraint) {
   # per-imputation Wald chi-squares, for D2(use = "wald"), through the
   # factors where the fits hold them: solve() of U stops as
   # computationally singular when `tested` are the powers of a degree-7
-  # raw polynomial (dev/illse2-findings.md, item 1)
+  # raw polynomial
   K <- pooled_wald_roots(big$fits, tested, U)
   d <- if (is.null(K)) {
     vapply(seq_len(m), function(j) {
@@ -1313,8 +1313,7 @@ multiple_answers <- function(object, what, f) {
 #' the probabilities against the inverse logit of the mean logit), so
 #' an end that would fall on the wrong side of the estimate is moved to
 #' it. Pooled on the logit alone, the categories of a cumulative fit
-#' over 3 imputations summed to 0.99669 to 0.99983
-#' (dev/postfix-rev2-rubin.R).
+#' over 3 imputations summed to 0.99669 to 0.99983.
 #'
 #' @noRd
 multiple_pool_summaries <- function(xs, probs, dfcom, links = NULL) {

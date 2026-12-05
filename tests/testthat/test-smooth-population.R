@@ -6,7 +6,7 @@
 # a grouping factor included (`s(g, bs = "re")`, `s(x, g, bs = "fs")`, a
 # `t2()` with an `re` margin). Through 0.64.0 those three were dropped
 # instead, which answered a different model and made `simulate(NA)` and
-# the default `pp_check()` redraw them (dev/resmooth-findings.md).
+# the default `pp_check()` redraw them.
 #
 # The reference is mgcv, whose `predict(exclude = )` names one term at a
 # time, so the prediction each rule describes can be written down: the
@@ -16,8 +16,7 @@
 # Gaps are reported RELATIVE to the size of the values being compared.
 # 1e-5 is the level two INDEPENDENT fits agree at, frmtmb's and mgcv's
 # (measured: 7.9e-7 on the first block below); 1e-12 is where one fit's
-# own two summation orders sit (4.4e-16 absolute on the probe design,
-# dev/resmooth-after.txt).
+# own two summation orders sit (4.4e-16 absolute on the probe design).
 
 rel_gap <- function(a, b) {
   a <- as.numeric(a)
@@ -103,7 +102,7 @@ test_that("an fs term needs its grouping column at every re_formula", {
   # SEEN TO FAIL through 0.64.0, where re_formula = NA dropped the term
   # and so needed no level. brms refuses the same newdata, and not
   # through its group-level machinery: the grouping factor of a smooth is
-  # an ordinary predictor there (dev/resmooth-brms.txt).
+  # an ordinary predictor there.
   expect_error(frm_linpred(fit, newdata = nd, re_formula = NA),
                "needs the grouping column `subject`")
   expect_error(frm_linpred(fit, newdata = nd),
@@ -197,7 +196,7 @@ test_that("a t2() with an re margin is kept by re_formula = NA", {
   # SEEN TO FAIL through 0.64.0, which dropped both blocks and left the
   # intercept alone.
   # 1e-5, the level the file header states for two independent fits;
-  # measured 2.277e-08 here (dev/resmooth-t2gap.R)
+  # measured 2.277e-08 here
   expect_lt(rel_gap(frm_linpred(fit, re_formula = NA), predict(gm)), 1e-5)
   expect_lt(rel_gap(frm_linpred(fit, re_formula = NA), frm_linpred(fit)),
             1e-12)
@@ -240,8 +239,7 @@ test_that("conditional_effects draws the reference level's fs curve", {
   # conditional_effects() passes re_formula = NA, which keeps every
   # smooth. SEEN TO FAIL through 0.64.0, where the term was dropped and
   # this fit's only other term was the intercept, so the drawn curve was
-  # FLAT (range 0.4901 to 0.4901 on the probe design,
-  # dev/resmooth-before.txt).
+  # FLAT (range 0.4901 to 0.4901 on the probe design).
   nd <- data.frame(t = df$t, x = mean(d$x),
                    subject = factor(levels(d$subject)[1],
                                     levels = levels(d$subject)))

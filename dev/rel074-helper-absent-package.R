@@ -1,8 +1,7 @@
 # Library stacks for a child process that reads a saved fit where an
 # extension package cannot be used. frmtmb, frmtmb.survival and
 # frmtmb.spatial keep identical copies of this file (tests/testthat/
-# helper-absent-package.R); the master is frmtmb's
-# dev/rel074-helper-absent-package.R.
+# helper-absent-package.R), and CI checks them against one master copy.
 #
 # Two stacks, because R CMD check can build only one of them. It gives
 # its tests one temporary library that holds the package under check

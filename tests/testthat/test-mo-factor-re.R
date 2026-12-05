@@ -1,13 +1,13 @@
-# mo() crossed with a factor, and mo() in group-level terms
-# (dev/moparity-findings.md, item 1). Both were refused on 0.69.0
-# (rellib-r7, dev/moparity-refusals.R): "mo() interactions support
+# mo() crossed with a factor, and mo() in group-level terms.
+# Both were refused on 0.69.0:
+# "mo() interactions support
 # numeric multipliers only: f is factor" and "mo() is only supported as
 # a standalone additive term or a two-way ':'/'*' interaction".
 #
 # brms 2.23.0 writes wrong Stan code for a factor crossed with mo()
 # (brms#1828, acknowledged): every column is multiplied by the first
 # covariate Csp_1, and a factor of three or more levels stops the model
-# build (dev/moparity-brms-code.R). The model fitted here is the one
+# build. The model fitted here is the one
 # its Stan data describe and brms 2.22.0 fits: one simplex and one
 # coefficient per coded column. The log densities below are checked
 # against brms's program for the same model written with numeric
@@ -198,12 +198,12 @@ test_that("a group-level mo() term is brms's (bsp + r) * mo(simo, x)", {
                 gaussian(), dd, fit2, joint = TRUE, const = 3 * lgamma(3))
 })
 
-# Punch round 1, m7: a `||` term with mo() crossed with a factor.
-# Seen to fail on the lane build before the fix: lme4's piecewise
+# A `||` term with mo() crossed with a factor.
+# Seen to fail on a build before the fix: lme4's piecewise
 # expansion coded `0 + mo(x):f | g` with every level of f, and the term
 # was refused for "mox:fa", a population-level term it did not need.
 # brms reads `||` as one block with no correlations, coded whole
-# (Intercept, fb, fc, mox, mox:fb, mox:fc; dev/moparity-rev-dblbar.R),
+# (Intercept, fb, fc, mox, mox:fb, mox:fc),
 # and so does frmtmb, for this and every other || term
 # (test-double-bar.R).
 test_that("(mo(x) * f || g) is one uncorrelated block, coded whole", {
@@ -229,7 +229,7 @@ test_that("(mo(x) * f || g) is one uncorrelated block, coded whole", {
   expect_lt(abs(ll - as.numeric(logLik(ind))), 1e-8 * abs(ll))
 })
 
-# Punch round 1, m8. Seen to fail on the lane build before the fix: the
+# Seen to fail on a build before the fix: the
 # refusal said every block must be a dim-1 us/diag term, which
 # (0 + mo(x) | g) is.
 test_that("quadrature names group-level mo() as the reason it refuses", {

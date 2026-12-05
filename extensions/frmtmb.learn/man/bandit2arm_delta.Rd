@@ -150,8 +150,7 @@ interval covers three times in four. The log standard deviation
 comes back 0.070 low with \verb{session =}, 4.9 Monte Carlo standard
 errors, and its interval still covers at 97.5 percent; this study
 does not separate the Laplace caveat below from ordinary maximum
-likelihood shrinkage as its cause. \code{dev/phase3b-findings.md} has the
-construction.
+likelihood shrinkage as its cause.
 }
 
 \section{The Laplace caveat}{
@@ -185,8 +184,7 @@ by 200 trials: over 60 replicates the two standard deviations come
 back at 0.4925 and 0.2980 against 0.5 and 0.3, and the correlation at
 0.5322 against 0.5, with coverage 0.92 to 0.97. The same design with
 a correlation of ZERO returns 0.0214, so the estimator does not
-invent one. \code{?frmtmb.learn} has the tables and
-\code{dev/learnhier-findings.md} the construction.
+invent one. \code{?frmtmb.learn} has the tables.
 
 Read a correlation's INTERVAL rather than its point estimate. The
 estimates spread by 0.140 across those replicates and range from

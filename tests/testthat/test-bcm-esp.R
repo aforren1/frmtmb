@@ -15,8 +15,7 @@
 # Extraversion is the chapter's own model and is here in full.
 #
 # What the chapter is FOR is a Bayes factor at r = 0 or delta = 0, and
-# that is not here. See test-bcm-model-selection.R for why, and
-# dev/bcm-findings.md for the handover to frmtmb.sample.
+# that is not here. See test-bcm-model-selection.R for why.
 
 # ---------------------------------------------------------------------
 # OptionalStopping: the correlation between an experiment's sample size
@@ -71,8 +70,7 @@ test_that("OptionalStopping matches Correlation_1's Stan program", {
 # The known measurement standard deviation rides on se(sd), which is the
 # term that means it: a family is given the term by declaring that it
 # reads it. It rode on vreal(sd) until the core stopped gating se() on
-# the family NAME. See inst/bcm/binomial-extras.R and
-# dev/custom-findings.md.
+# the family NAME. See inst/bcm/binomial-extras.R.
 # ---------------------------------------------------------------------
 
 bcm_extraversion_data <- function() {

@@ -1,6 +1,5 @@
 # brms's class "sds" on the sampling route: the default, the table, the
-# draws of the prior, and a smooth that class "sd" does not reach
-# (dev/refuse-brms-sds.R, dev/refuse-table-compare.R).
+# draws of the prior, and a smooth that class "sd" does not reach.
 
 skip_on_cran()
 withr::local_options(mc.cores = 1, .local_envir = teardown_env())

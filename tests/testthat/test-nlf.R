@@ -189,8 +189,8 @@ test_that("post-processing follows the nonlinear parameter a body names", {
 
   pr <- get_prior(bf(y ~ x) + nlf(sigma ~ a + b * z) + lf(a ~ 1, b ~ 1) +
                     gaussian(), data = d)
-  # brms 2.23.0 lists a and b by nlpar with an empty dpar
-  # (dev/mvprior-brms-nlf.R); through 0.62.0 frmtmb filled both columns,
+  # brms 2.23.0 lists a and b by nlpar with an empty dpar;
+  # through 0.62.0 frmtmb filled both columns,
   # a row set_prior() refuses to spell
   expect_true(all(c("a", "b") %in% pr$nlpar))
   expect_false(any(pr$dpar %in% c("a", "b")))
@@ -219,7 +219,7 @@ test_that("nlf() refuses what it cannot mean", {
   expect_error(nlf(a.b ~ x), "Invalid parameter name")
   expect_error(nlf(a ~ exp(x), a ~ 1), "both a nonlinear body")
   # a later definition replaces the earlier one, with brms 2.23.0's
-  # message on all three orderings (dev/parity2-brms-nlf.R)
+  # message on all three orderings
   rep_msg <- "Replacing initial definitions of parameters 'sigma'"
   f1 <- f2 <- f3 <- NULL
   expect_message(f1 <- bf(y ~ x, sigma ~ z) + nlf(sigma ~ a * z), rep_msg)

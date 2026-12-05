@@ -5,8 +5,8 @@
 #' choose a start and nothing more: `fit$obj` stays the z tape, every reader and
 #' the maximum stay the tape's. From `d / 4` or a start read at unit sd a
 #' descent can end at a long field that took the wiggle into sigma, 417 nats
-#' short with conv 0 on `2 sin(3x) + x`, n 80, noise 1e-3
-#' (dev/ncgp-findings.md). Everything the marginal does not cover gets
+#' short with conv 0 on `2 sin(3x) + x`, n 80, noise 1e-3.
+#' Everything the marginal does not cover gets
 #' gp_start_scan_units().
 #'
 #' @name gp-start
@@ -14,7 +14,7 @@
 NULL
 
 # Above this many distinct rows of the random design, the marginal's dense
-# solve costs more than the descent it would save (dev/ncgp-findings.md, cost).
+# solve costs more than the descent it would save.
 gp_marginal_max_rows <- 1000L
 
 gp_marginal_blocks <- c("gp", "us", "diag", "cs", "homdiag", "smooth", "hsgp")
@@ -73,7 +73,7 @@ gp_marginal_gate <- function(frame) {
   } else if (length(sg)) {
     # a constant sigma is a known noise. Read as none, the marginal at
     # sigma = 0.3 stood 1.6e12 from the objective, and its maximum was
-    # the start and the convergence proof (dev/arstep-findings.md)
+    # the start and the convergence proof
     sigc <- as.numeric(sg[[1L]][["constant"]])
     if (!is.null(aterms[["se"]]) && !isTRUE(aterms[["se_sigma"]])) {
       sigc <- NULL
@@ -95,7 +95,7 @@ gp_marginal_gate <- function(frame) {
 #' with `A` unit lower triangular in time order: `det(A) = 1`, and `A (y - X
 #' beta)` is normal with covariance `A V A' + sigma^2 I`. Left to the working
 #' response, the field took a step `ar()` reaches as a unit root and stopped
-#' 25.9 nats short at conv 0 (dev/arstep-findings.md).
+#' 25.9 nats short at conv 0.
 #'
 #' @noRd
 gp_marginal_ar <- function(frame) {
@@ -206,7 +206,7 @@ gp_marginal_data <- function(y, X, Z, re_blocks, se2, w, has_sigma, idx, frame,
 #' coefficients, so their pieces `(L_j P)' (L_k P)` and the like, over lags
 #' `j, k` with lag 0 the row itself, are summed once here and combined at each
 #' coefficient in `u x u`. Factoring the rows cost 180 s on 1000 rows of 40
-#' positions, where the working start took 0.4 s (dev/arstep-findings.md).
+#' positions, where the working start took 0.4 s.
 #'
 #' @noRd
 gp_ar_data <- function(ar, J, u, y, X) {
@@ -527,7 +527,7 @@ gp_marginal_theta <- function(frame, lsd, rho = NULL) {
 #' short, and four for the working start, where six lose on low-count Poisson and
 #' binomial) and from the best `keep` cells overall, the
 #' best kept. The best cells overall usually share a basin, and on fresh curves
-#' that alone stopped up to 40 nats short (dev/ncgp-findings.md, round 2). The grid
+#' that alone stopped up to 40 nats short. The grid
 #' sweeps one block's length scale at a time with the others at the best so far,
 #' and then every block's at once, whose best cell is descended from as well
 #' (gp_marginal_joint()). A list `value`, `beta`, `betad`, `theta`, or `NULL`
@@ -660,8 +660,7 @@ gp_marginal_opt <- function(s, keep = 3L, distinct = 4L,
 #' the fit, never the first: the maximum of the marginal is not the end of
 #' the descent that starts there. On `gp(x, x2, by = g, iso = FALSE)` the
 #' start at a lower maximum descended to -120.85, past the joint sweep's
-#' higher one, where a descent stopped at -145.45 with no warning (review
-#' of lane gpby, 2026-12-03, H1).
+#' higher one, where a descent stopped at -145.45 with no warning.
 #'
 #' @noRd
 gp_marginal_joint_max <- function(s, gpi, phis, prs, scales, lrs, descend,
@@ -694,7 +693,7 @@ gp_marginal_joint_max <- function(s, gpi, phis, prs, scales, lrs, descend,
 #' finds a long field for every block. On `y ~ g + gp(x, by = g)` with a
 #' rough curve (`sin(7 x)`, n 80, noise 0.02) the descent from there
 #' stopped 70.75 nats short at code 0 with no warning, and 14 of 40 rows of
-#' that grid stopped short (review of lane gp, 2026-11-30, finding 2).
+#' that grid stopped short.
 #'
 #' @noRd
 gp_marginal_joint <- function(s, gpi, phis, prs, scales, lrs) {
@@ -736,7 +735,7 @@ gp_marginal_joint <- function(s, gpi, phis, prs, scales, lrs) {
 # (gp_marginal_joint()). Over 660 fits with two or more exact blocks, 1, 3
 # and all 11 steps left 78, 62 and 38 fits silently short (worst 83.2,
 # 25.9 and 14.1 nats) at 1.27, 1.37 and 1.87 times the time of the fit,
-# and no fit ended lower with any (review of lane gpby, 2026-12-03, H2)
+# and no fit ended lower with any
 gp_joint_steps <- 3L
 
 #' The marginal's other local maxima, best first: those whose length scales
@@ -764,7 +763,7 @@ gp_marginal_alts <- function(found, out, gp_blocks) {
 #' A last descent with `beta` and the common scale read in closed form at each
 #' step. On a trend the field also explains, `exp(0.8 x)`, the intercept and the sd
 #' move along a long ridge, 38784 against 371, which a descent that carries them
-#' stops on: 0.67 nats short with no second point there (dev/ncgp-findings.md).
+#' stops on: 0.67 nats short with no second point there.
 #'
 #' @noRd
 gp_marginal_polish <- function(s, out) {
@@ -814,7 +813,7 @@ gp_marginal_polish <- function(s, out) {
 #' gp(), from the marginal's own tape, or `NULL`. The z tape's gradient runs an
 #' inner solve over a dense Hessian each time: at 500 positions the outer
 #' Hessian's differences took 11.3 s of a 25 s fit, and the marginal's tape
-#' 0.87 s (dev/reviews/2026-11-03-ncgp.md, cost). The fit's own maximum
+#' 0.87 s. The fit's own maximum
 #' likelihood only, with no prior: anything else is another objective. The two
 #' must read one value at `at`, or the z tape keeps the job.
 #'
@@ -877,11 +876,11 @@ gp_marginal_outer_gr <- function(fit, at) {
 gp_marginal_value_tol <- 1e-9
 
 # The largest bound on the condition of the marginal's covariance at which it
-# gives the outer Hessian. Against the z tape on 377 fits of the ncgp review's
+# gives the outer Hessian. Against the z tape on 377 fits of measured
 # sets, the standard errors moved at most 8.7e-8 below 1e6, 5.6e-4 below 1e9,
 # and beyond 1e9 by up to 1.0, with 5 sets of NaN standard errors changed; at
 # noise 1e-3 the marginal's were 35 percent off an exact 200-bit Hessian and
-# the z tape's 3e-5 (dev/fitedge-findings.md, item 3).
+# the z tape's 3e-5.
 gp_marginal_kappa_max <- 1e6
 
 #' The value and length scale a link-scale response reads for each exact gp() a
@@ -889,18 +888,16 @@ gp_marginal_kappa_max <- 1e6
 #' non-identity link, `sigma ~`, `ar()`, `mi()`, `me()`, `mo()`, several responses.
 #' Only the blocks' `theta` is taken. A start from where the objective reads unit
 #' sd stopped up to 203 nats short on those, conv 0 and silent; 0.78.0 stopped short
-#' on the same rows, and on `mi()`, `me()` and `mo()` it did not
-#' (dev/ncgp-findings.md, round 2).
+#' on the same rows, and on `mi()`, `me()` and `mo()` it did not.
 #'
 #' A block in a parameter that a nonlinear body of the mean reads gets the same
 #' start, from gp_body_start(): with no start for it, `a + b * z` with
-#' `a ~ gp(x)` stopped 100 to 114 nats short, conv 0 and silent
-#' (dev/fitedge-findings.md, item 1).
+#' `a ~ gp(x)` stopped 100 to 114 nats short, conv 0 and silent.
 #'
 #' `tpl` is the template the descent starts from, which places the body's other
 #' coefficients. `body = FALSE` leaves those blocks out, as a caller's `start`
 #' does: from a far start the body read a field of sd 1e-11 and stopped 26 and
-#' 125 nats below 0.79.1 (dev/reviews/2026-11-06-fitedge.md, B1).
+#' 125 nats below 0.79.1.
 #'
 #' `mu = FALSE` leaves out the blocks of the mean, whose start does not
 #' depend on `tpl`.
@@ -990,12 +987,12 @@ gp_start_working <- function(frame, tpl = frame[["par_template"]],
 #' field's rows scaled by `J_a`; the derivatives are central differences. On
 #' `a + b * z` that is the linear spelling's marginal, so the body starts where
 #' `y ~ z + gp(x)` does: a start from `y` alone read 0.44 nats short on one of
-#' 24 rows (dev/fitedge-findings.md, item 1). With the second descent from
+#' 24 rows. With the second descent from
 #' 0.79.1's start beside it (gp_second_descent()), a second step from the
 #' first step's coefficients never read higher on 48 rows of `exp(a)`,
 #' `a * exp(b * z)` and the logistic body, and read up to 44 nats lower on 4;
 #' one step alone, with no second descent, is worse than 0.79.1 on 6 of 96
-#' rows (dev/fitedge-findings.md, fix round). Rows where the body barely reads
+#' rows. Rows where the body barely reads
 #' `a` (`|J_a|` under 1e-3 of its largest) are left out, and a coefficient the
 #' design cannot tell from the others keeps its start.
 #'
@@ -1248,7 +1245,6 @@ gp_start_scan <- function(obj, template, frame, start, to_beta = identity,
     }
   }
   # the joint sweep's maximum beside, never in place of, the next one
-  # (review of lane gpby, 2026-12-03, M1)
   for (jt in w$joint) {
     tpl <- template
     tpl[["theta"]][w$idx] <- jt
@@ -1273,7 +1269,7 @@ gp_start_scan <- function(obj, template, frame, start, to_beta = identity,
 #' response is not the model, and its best maximum can start the descent in a
 #' basin of the model's that is not the best: on bernoulli, binomial and
 #' low-count Poisson rows the fit stopped 0.2 to 1.07 nats short at conv 0, and
-#' the next maximum reached the best of 15 starts (dev/arstep-findings.md).
+#' the next maximum reached the best of 15 starts.
 #'
 #' @noRd
 gp_second_descent <- function(obj, opt, control, bounds, par_units = NULL,
@@ -1374,7 +1370,7 @@ gp_body_relin_applies <- function(frame, template, to_beta = identity) {
 #' z)` with `a ~ gp(x)` reads `J_a = 1` at `b = 0`, and `b ~ gp(x)` reads
 #' `J_b = 0` at `a = 0`, so no start at all. The descent still finds the
 #' coefficients and stops at a long field, 36.5 and 5.24 nats short with
-#' conv 0 and no warning (dev/gpstop-findings.md, item 1).
+#' conv 0 and no warning.
 #'
 #' @noRd
 gp_body_relin <- function(obj, frame, par) {
@@ -1499,7 +1495,7 @@ gp_row_ll_shift <- function(pfit, key, ks, h) {
 #' The start the working response gives (gp_start_working()) reads `y` on
 #' the link's scale with unit noise. On low-count Poisson and with a
 #' modeled sigma it stopped 1.59 and 1.45 short of a regular maximum at
-#' code 0 (dev/gpstop-findings.md, the 150 rows).
+#' code 0 (on 150 rows).
 #'
 #' @noRd
 gp_mean_relin <- function(obj, frame, par) {
@@ -1642,8 +1638,7 @@ gp_profile_applies <- function(frame) {
 #' fit where capped at 5 it cost 1.0 and found the same 7 rows of the
 #' gsigma grid; capped at the first step too, it missed `sigma ~ s(z, k =
 #' 5)` on the row of `sigma ~ z` it reaches, where the first step up read
-#' 32.11 after 5 iterations and 35.35 after 14, above the fit's 34.41
-#' (dev/gp-findings.md, fix round 1).
+#' 32.11 after 5 iterations and 35.35 after 14, above the fit's 34.41.
 #'
 #' Under `sigma ~ z` the likelihood can have two maxima that differ in the
 #' length scale and in sigma's coefficients together: a start for the field
@@ -1653,7 +1648,7 @@ gp_profile_applies <- function(frame) {
 #' 1.5 times the length scale read 35.35 against the fit's 34.41, and the
 #' descent from there reached 35.861222. On the 150 rows of that grid the
 #' higher maxima sat from 1.5 times above the fit's length scale to 1/8
-#' below it (dev/gp-findings.md, 6390).
+#' below it.
 #'
 #' @noRd
 gp_profile_relin <- function(obj, frame, par) {
@@ -1736,7 +1731,7 @@ gp_profile_relin <- function(obj, frame, par) {
 #' `b ~ gp(x, k = 20)` stopped 1.18 below a theta start, and `pow_a` with
 #' `a ~ gp(x, k = 12)` at a length scale of 3e-5 where every basis
 #' function weighs the same, 0.94 below a regular maximum, each at code 0
-#' with no warning (dev/gpfield-findings.md, 5139).
+#' with no warning.
 #'
 #' @noRd
 gp_hsgp_relin <- function(obj, frame, par) {
@@ -1788,12 +1783,11 @@ gp_hsgp_relin <- function(obj, frame, par) {
 #' where it is not a maximum. On logistic `a ~ gp(x)` the descent ended at
 #' a student() spike (inner eigenvalue 1.97e-7, gradient 1.2e13, code 1),
 #' and on bernoulli at a white-noise field, code 0 and no warning; importance
-#' sampling read both below the first descent's point
-#' (dev/reviews/2026-11-11-gpstop.md, MAJOR 1 and 2). The white-noise field
+#' sampling read both below the first descent's point. The white-noise field
 #' is log-concave, so only its length scale tells it apart, and it is a
 #' stationary point at 0.67 of the smallest gap too, or 52 times it beside
 #' one near tie, so the bound is read from the median gap, which one close
-#' pair does not move (review, short check S1).
+#' pair does not move.
 #'
 #' @noRd
 gp_relin_regular <- function(obj, frame, o, tol) {
@@ -1829,8 +1823,7 @@ gp_relin_regular <- function(obj, frame, o, tol) {
 #' Whether every eigenvalue of the inner Hessian at outer point `par`
 #' exceeds `cut`, by a sparse Cholesky factor of `H - cut I`, which exists
 #' exactly then; `TRUE` for a fit with no random effects. A dense
-#' eigendecomposition took 12.75 s and 122 MB beside 4000 random effects
-#' (review, short check).
+#' eigendecomposition took 12.75 s and 122 MB beside 4000 random effects.
 #'
 #' @noRd
 gp_inner_pd <- function(obj, par, cut) {
@@ -1853,8 +1846,7 @@ gp_inner_pd <- function(obj, par, cut) {
 #' definite" and then stops ("leading principal minor ... is not
 #' positive"); only those two are a FALSE verdict. Any other warning or
 #' error reaches the caller, so a new warning from Matrix cannot switch
-#' the check off on every fit without a sign (release review of 0.82.0,
-#' minor 1).
+#' the check off on every fit without a sign.
 #'
 #' @noRd
 gp_chol_pd <- function(A) {
@@ -1876,19 +1868,18 @@ gp_chol_pd <- function(A) {
 }
 
 # The shortest length scale a relinearized descent may end at, as a share
-# of the median nearest-neighbour distance. The descents kept on fitedge's
-# 192 rows and the review's 122 read 1.84 and up; the white-noise
-# stationary points of the review's short check read 0.141 and, beside a
-# near tie, 0.079; a tenth of the median gap kept the first
-# (dev/gpstop-findings.md, fix round, short check).
+# of the median nearest-neighbour distance. The descents kept on sweeps
+# of 192 and 122 rows read 1.84 and up; the white-noise
+# stationary points of a later check read 0.141 and, beside a
+# near tie, 0.079; a tenth of the median gap kept the first.
 gp_relin_ls_min <- 0.5
 
 # The smallest eigenvalue of the inner Hessian a relinearized descent may
 # end at. A field's coefficients have a unit prior, so where the likelihood
 # is log-concave in them the eigenvalue is at least about 1. Over the
 # descents of a 122-row sweep that rose, the regular ones read 0.997 to 1,
-# the warned stops 1.9e-5 to 5.2e-4, and the spikes of the review 4e-8 to
-# 7e-4 (dev/gpstop-findings.md, fix round).
+# the warned stops 1.9e-5 to 5.2e-4, and the spikes 4e-8 to
+# 7e-4.
 gp_relin_inner_ev_min <- 1e-2
 
 # How many times the body is linearized again at a new optimum. Each round
@@ -1900,8 +1891,7 @@ gp_body_relin_rounds <- 3L
 # up, and the iterations of each step's optimization. On the gsigma grid
 # the profile first read above the fit 1.5 times above the fit's length
 # scale (2 rows) and 1/1.5 to 1/8 below it (5 rows); a ladder up to the
-# positions' range found nothing more and cost 4.5 times the fit
-# (dev/gp-findings.md, 6390).
+# positions' range found nothing more and cost 4.5 times the fit.
 gp_profile_step <- 1.5
 gp_profile_up <- 2L
 gp_profile_iter <- 5L
@@ -2005,7 +1995,7 @@ gp_basis_white <- function(bk, theta) {
 # At a tenth of the spacing the spectral density of the squared
 # exponential kernel falls by 5 percent from the basis's lowest frequency
 # to its highest. The regular maxima of the gate rows read 0.45 and 4.3 of
-# the spacing, their white stops 3e-5 (dev/gpfield-findings.md, 5139).
+# the spacing, their white stops 3e-5.
 gp_basis_white_frac <- 0.1
 
 #' Whether an approximate gp() block is at the white limit of its basis,
@@ -2028,10 +2018,10 @@ gp_basis_white_frac <- 0.1
 #' Deep in the white plateau every gradient is about 0, so a fit started
 #' there stops there whatever the likelihood does at larger length scales,
 #' and the probe toward 0 is level by construction: five resolved fits of
-#' the gpfield review's sweep started at 3e-5 of the spacing stopped 3.6 to
+#' a sweep started at 3e-5 of the spacing stopped 3.6 to
 #' 14.3 log-likelihood units short, and gained 1.5e-5 to 1.1e-4 at four
-#' units outward, where the 13 white fits lose 4.7e-6 to 5.2e-5
-#' (dev/reviews/2026-11-17-gpselimit.md, finding 2). Such a stop returns
+#' units outward, where the 13 white fits lose 4.7e-6 to 5.2e-5.
+#' Such a stop returns
 #' FALSE with attribute `short` TRUE.
 #'
 #' Kept per block in the fit's cache, since the standard-error check
@@ -2109,12 +2099,12 @@ gp_white_ridge <- function(fit, bk) {
 #' (raw units, gp_white_ridge_dirs()), for the standard-error check to
 #' remove as it removes a joint end (cov_from_hessian()). Load-bearing: on
 #' a single field the Hessian removed the ridge by itself (260 of 260 white
-#' fits of the gpfield review's sweep under 20 roundings), but on
+#' fits of a sweep under 20 roundings), but on
 #' `gp(by = f)` with white sub-GPs it did not, and 0.83.0 kept finite
 #' standard errors on every one of them on 21 of 21 roundings of sweep row
 #' 21 (sdgp 197.7 with a standard error of 4916 on the log scale; on row 3
-#' two of four), with no word (dev/reviews/2026-11-17-gpselimit.md,
-#' finding 3). NULL when there is none.
+#' two of four), with no word.
+#' NULL when there is none.
 #'
 #' @noRd
 gp_white_dirs <- function(fit, np) {
@@ -2161,12 +2151,12 @@ gp_white_dirs <- function(fit, np) {
 #' length scale.
 #'
 #' Without it the verdict followed the Hessian's rounding: on an iid effect
-#' per position, 40 positions of 3 rows (dev/gpselimit-exact.R, rep 3 seed
-#' 2) the length scale ended at 0.18 of the smallest gap, level toward 0,
+#' per position, 40 positions of 3 rows (one seed) the length scale
+#' ended at 0.18 of the smallest gap, level toward 0,
 #' and kept a standard error in a fresh process (tier 1 accepted a row of
 #' 5.2e-6) but lost it as "concave" in a process that had evaluated the
-#' objective at other points, each time with no condition
-#' (dev/gp-findings.md, 4991). Kept per block in the fit's cache; the
+#' objective at other points, each time with no condition.
+#' Kept per block in the fit's cache; the
 #' objective's state is put back.
 #'
 #' @noRd
@@ -2289,7 +2279,7 @@ gp_white_ridge_dirs <- function(bk) {
 #' (`fit$cache$conv_classes`, check_convergence()) keeps the warning too,
 #' and so does a separated fit, whose estimates run toward infinity: at
 #' code 1 it got the message beside the separation warning on 2 of 8
-#' seeds (dev/reviews/2026-11-18-rel084.md, F4 a).
+#' seeds.
 #'
 #' @noRd
 gp_basis_message <- function(fit) {
@@ -2322,7 +2312,7 @@ gp_basis_message <- function(fit) {
     wr <- tryCatch(gp_white_ridge(fit, bk), error = function(e) FALSE)
     # a stop the convergence check doubts is not a boundary fit, whatever
     # the ridge does with the rest held there (an nl body's coefficient at
-    # code 1 with a gradient of 0.0059, review finding 4)
+    # code 1 with a gradient of 0.0059)
     fl <- isTRUE(wr) && !conv
     flat <- c(flat, fl)
     short <- c(short, isTRUE(attr(wr, "short")))
@@ -2411,10 +2401,10 @@ gp_white_product <- function(fit, bk) {
 #' `u` at the inner mode, `A H^-1 A'`. The marginal is about the Laplace
 #' value plus this. `NULL` where the fit is outside that scope.
 #'
-#' Measured against importance sampling at the fit's own point
-#' (dev/gpfield-tkrun.R): `student()` on a step field 2.17 against 2.72 and
+#' Measured against importance sampling at the fit's own point:
+#' `student()` on a step field 2.17 against 2.72 and
 #' 1.72 against 2.67, a poisson field 0.004 against 0.016, bernoulli 0.240
-#' against 0.234 (dev/gpfield-findings.md, 5125).
+#' against 0.234.
 #'
 #' @noRd
 gp_laplace_tk <- function(fit) {
@@ -2495,7 +2485,7 @@ gp_laplace_exact <- function(fit, bks) {
 # field is not a number to report as the marginal: the gate of the
 # residual-term note (latres_laplace_reason()). Regular fits read up to
 # 0.24, the student step fields 1.72 and 2.17, the white bernoulli fields
-# -23 and 2660 (dev/gpfield-findings.md, 5112 and 5125).
+# -23 and 2660.
 gp_laplace_tk_max <- 1
 
 #' The warning for a fit with an exact gp() at a point where the Laplace
@@ -2550,7 +2540,7 @@ gp_laplace_message <- function(fit) {
 #' probe's or a saddle restart's), which runs unannounced, so frm() asks
 #' again of the fit it returns. A white field on bernoulli rows came back
 #' that way from the probe with no warning, its Laplace value 22 above
-#' importance sampling's (dev/reviews/2026-11-13-gpfield.md, F1).
+#' importance sampling's.
 #' Quadrature and importance sampling leave no Laplace field to check.
 #'
 #' @noRd

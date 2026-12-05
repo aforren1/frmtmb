@@ -1,7 +1,6 @@
 # A prior with no `resp` in a multivariate model, and one with no
 # `nlpar` on a nonlinear location, against brms 2.23.0's stancode() on
-# the same models (dev/mvprior-log/brms-probe.txt, script
-# dev/mvprior-brms-probe.R, data dev/mvprior-cases.R). brms keys these
+# the same models. brms keys these
 # rows by response and by nonlinear parameter, and refuses a
 # specification whose key is empty where the model has none empty:
 #

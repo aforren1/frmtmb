@@ -1,6 +1,5 @@
 # A saved cox() or royston_parmar() fit read back where this package is
-# not installed (review finding 2 of frmtmb's
-# dev/reviews/2026-10-23-splitsurv.md). readRDS() then puts the global
+# not installed. readRDS() then puts the global
 # environment in place of this package's namespace, and every internal
 # the family's closures call is "not found". frmtmb must stop first, by
 # this package's name. The child process reads the fits in two library

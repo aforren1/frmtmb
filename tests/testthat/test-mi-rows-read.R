@@ -36,7 +36,7 @@ test_that("a row whose only reader has left the objective leaves it too", {
   expect_identical(attr(logLik(a), "nobs"), attr(logLik(b), "nobs"))
 })
 
-test_that("the exgaussian the short check read as B1 again is the deletion", {
+test_that("an exgaussian value with no reader left is the deletion", {
   set.seed(9503)
   n <- 200
   x <- rnorm(n)

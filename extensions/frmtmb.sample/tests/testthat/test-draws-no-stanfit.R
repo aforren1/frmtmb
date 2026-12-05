@@ -3,7 +3,7 @@
 # read as `x$stanfit@sim$chains %||% 1L`, and `@` on NULL is an error
 # that never reaches `%||%`, so nchains(), summary(), VarCorr(), the
 # as_draws_*() converters and every other reader of the chain count died
-# on such an object (dev/sampfix-log/03-ref.txt). They count it as one
+# on such an object. They count it as one
 # chain now; the two readers of the sampler's own diagnostics refuse it
 # by name.
 

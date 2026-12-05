@@ -1,4 +1,4 @@
-# Second wave of mined edge cases (dev/test-backlog.md).
+# Second wave of mined edge cases.
 
 test_that("non-default contrasts survive prediction (glmmTMB#439)", {
   set.seed(161)
@@ -113,7 +113,7 @@ test_that("Inf responses error; dpar names with underscores rejected", {
 test_that("predict refuses unknown arguments", {
   dd <- data.frame(y = rnorm(30), x = rnorm(30))
   fit <- frm(bf(y ~ x) + gaussian(), data = dd)
-  # a WARNING here was the defect of plan item 2.5e in miniature: the
+  # a WARNING here was the ignored-argument defect in miniature: the
   # call returned a number, and under suppressWarnings() or in a loop
   # the record of the ignored argument was gone
   expect_error(frm_linpred(fit, bogus = 1), "bogus")

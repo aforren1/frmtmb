@@ -60,8 +60,7 @@
 #'
 #' The table gives the bias of `mu` as `n` goes to infinity. The units
 #' are the residual sd, and the standard error of the quantile estimate
-#' at `n = 1000`. It was computed by numerical integration
-#' (`dev/squant-pop.R` in the source repository), not from the
+#' at `n = 1000`. It was computed by numerical integration, not from the
 #' approximation.
 #'
 #' \tabular{lrrrr}{
@@ -126,8 +125,8 @@
 #' The table gives the ratio of the mean standard error to the Monte
 #' Carlo sd of the slope. It also gives the coverage of 95% Wald
 #' intervals for the true quantile slope. The settings are
-#' `smoothing = 0.25`, 400 rows, and 300 data sets per row
-#' (`dev/squant-se.R`). The bootstrap had 200 draws on 3 data sets of
+#' `smoothing = 0.25`, 400 rows, and 300 data sets per row.
+#' The bootstrap had 200 draws on 3 data sets of
 #' the second row.
 #'
 #' \tabular{lrrrrr}{
@@ -178,7 +177,7 @@
 #' differed by up to 0.87 at `smoothing = 0.1`, 0.59 at `0.25`, 0.31 at
 #' `0.5` and 0.18 at `1`. There were 40 such fits and 10 at the 0.9
 #' quantile. Of these, at least 7, 2, 1 and 0 stopped below a higher
-#' point of a 10-point profile (`dev/squant-re.R`). On one data set at
+#' point of a 10-point profile. On one data set at
 #' the 0.9 quantile, a finer profile was 3.42 higher than the fit at
 #' `smoothing = 0.1`, and 1.76 higher at `0.25`. At the 0.9 quantile
 #' with groups of 4, the log sd differed from quadrature by 0.28 even at
@@ -188,7 +187,7 @@
 #' `0.25`, `y ~ gp(x) + x2` warned that the Laplace approximation is
 #' not reliable, and took 129 s at 40 rows and 501 s at 80. At
 #' `smoothing = 1` it took 0.6 s and 3.1 s. The time is in the inner
-#' Newton search (`dev/reviews/squant-short-gp.R`).
+#' Newton search.
 #'
 #' Use these steps for a model with a group-level term:
 #'
@@ -364,7 +363,7 @@ elf_tail_t <- 690
 #' 0 in value but not in derivative: the complement's slope `S / F` is
 #' huge where `F` is small, and the tape's two copies of it did not
 #' cancel, so `d log F / d mu` was off by about `eps / F` and wrong once
-#' `F < 1e-16` (dev/reviews/2026-11-17-squant.md, item 1). The clamp and
+#' `F < 1e-16`. The clamp and
 #' the slopes use `elf_pos0()`, so at `|t| = 690` itself the derivatives
 #' are those of the pair read inside.
 #'
@@ -424,8 +423,8 @@ elf_draw <- function(n, mu, sigma, p, q1, lam) {
 #'
 #' `qbeta()` alone is not enough: at small shapes it is inaccurate and
 #' warns (at `p = 0.01`, `smoothing = 0.05`, `pr = 0.5` it gave `t =
-#' 24.6` where the root is 68.3; dev/reviews/2026-11-17-squant.md, item
-#' 5). Its answer is only the start. Newton steps then solve
+#' 24.6` where the root is 68.3).
+#' Its answer is only the start. Newton steps then solve
 #' `log F(t) = log(pr)` (or `log S(t) = log(1 - pr)` above one half) on
 #' `elf_cdf_log()`, in the kernel units `t`. Both logs are concave in
 #' `t`, because the density is log-concave, so the steps converge from
@@ -460,7 +459,7 @@ elf_quantile <- function(pr, mu, sigma, p, lam) {
 #' Laplace objective with the other parameters held (the teeth of the
 #' sawtooth are about 0.1 wide in log sd at smoothing 0.1 to 0.25), and
 #' those at which it re-optimizes the others: the higher points of a
-#' re-optimized profile were 0.5 to 1 away (dev/aldglobal-findings.md).
+#' re-optimized profile were 0.5 to 1 away.
 #'
 #' @noRd
 elf_scan_offsets <- seq(-1, 1, by = 0.05)
@@ -468,8 +467,7 @@ elf_scan_reopt <- c(-1, -0.5, 0.5, 1)
 
 #' A quantile_elf() fit with a group-level term, on the Laplace
 #' approximation, that stopped on a local maximum of that
-#' approximation: NULL, or `list(message, gain, at, par)` (backlog item
-#' 5381).
+#' approximation: NULL, or `list(message, gain, at, par)`.
 #'
 #' At a small smoothing the ELF log density's curvature in the location
 #' is a spike of height `1 / (4 lambda sigma^2)` and width about
@@ -477,8 +475,8 @@ elf_scan_reopt <- c(-1, -0.5, 0.5, 1)
 #' group's inner Hessian jumps as its mode crosses a data point, and
 #' the Laplace objective is a sawtooth in the group sd. The fit's own
 #' objective equals that approximation computed on doubles to 1.2e-6,
-#' while the integral over each group's effect has one maximum
-#' (dev/aldglobal-elfre.R): the cause is the approximation, not the
+#' while the integral over each group's effect has one maximum:
+#' the cause is the approximation, not the
 #' inner solve or the tape.
 #'
 #' The objective is read along each group sd at `elf_scan_offsets`, the
@@ -562,7 +560,7 @@ elf_laplace_scan <- function(fit, control, bounds = NULL) {
   if (is.null(acc$best$j) && np > 1L) {
     for (j in th) {
       # the near points always (the gate missed fits short by 0.1 to 0.4
-      # there, dev/reviews/aldglobal-short-elfcount.R), the far ones where
+      # there), the far ones where
       # the held line has a valley
       for (k in elf_scan_reopt[abs(elf_scan_reopt) < 1 | j %in% teeth]) {
         q <- par
@@ -640,8 +638,8 @@ elf_sawtooth_mark <- function(fit, control, bounds) {
 #' The sawtooth scan for a fit frm() returns that did not get it: a
 #' nonlinear model's sign probe or pole escape returns a refit, which ran
 #' unannounced (a quantile_elf() model with `a ~ 1 + (1 | g)` and a body
-#' `a + exp(lb) * x` came back from the sign probe unscanned,
-#' dev/aldglobal-nlscan.R). The warning is raised here, as the fit's own
+#' `a + exp(lb) * x` came back from the sign probe unscanned). The warning is
+#' raised here, as the fit's own
 #' was not.
 #'
 #' @noRd

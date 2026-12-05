@@ -42,7 +42,7 @@ upper end of exactly 1, so update the two packages together.
 * `frm_compat()` records `autoscale` as working for `cross_wishart()`,
   which frmtmb's default now engages below a column spread of 1e-3:
   measured at 1e-6, it reaches the scale-1 log-likelihood on 3 of 3
-  seeds (`dev/predfix-p1-ext.R` in the frmtmb repository).
+  seeds.
 
 # frmtmb.coupling 0.5.0
 
@@ -94,8 +94,7 @@ upper end of exactly 1, so update the two packages together.
   0.0036 from the correct model's, so what fails is the width: on 63 of
   the 148 replicates it missed where the correct model covered, and it
   never covered where the correct model missed. `?cross_wishart` and
-  `vignette("coherence")` carry the table, and `dev/coh-findings.md`
-  the construction, the seeds and a null arm in which the two models
+  `vignette("coherence")` carry the table. In a null arm the two models
   agree to a median width ratio of 1.000.
 
   Dropping `(1 | id)` instead, and keeping `(1 | id:cond)`, goes the
@@ -113,11 +112,12 @@ upper end of exactly 1, so update the two packages together.
   -0.0196 and -0.0135 from the simulator's constants with nothing
   fitted. `?cross_wishart` and the vignette now say which of the two
   failures a reader is looking at, since the remedies differ.
-  `dev/scale-findings.md` recorded the attenuation, at 0.016 across the
+  The realistic-scale test recorded the attenuation, at 0.016 across the
   ladder, before this study ran.
 
-* The gated scale tier records `coh_cond_se`, the standard error of the
-  condition contrast, beside the interval it produced. That is the
+* The gated realistic-scale test records `coh_cond_se`, the standard
+  error of the condition contrast, beside the interval it produced.
+  That is the
   column the five rungs of the ladder differ in.
 
 # frmtmb.coupling 0.3.0
@@ -346,7 +346,7 @@ signal pair, with coherence and phase as distributional parameters.
   a custom family reading `y[, 1]` and `y[, 2]` fits today. An earlier
   draft of this package said otherwise and was wrong.
 
-* The measurements behind all of this are in `dev/xspec-findings.md`:
-  the naive coherence bias table, the effective degrees of freedom of
+* The measurements behind all of this are the naive coherence bias
+  table, the effective degrees of freedom of
   each route to `n`, and the interval coverage that argues for putting
   a random effect on every dpar rather than only on the coherence.

@@ -2,9 +2,9 @@
 # on a predictor with several layers: a cs() term's thresholds and a family
 # with several location predictors. Pair p013 of the equivalence survey, seed
 # 13: these read the shared eta, with brms's posterior_linpred() and frmtmb's
-# own fitted(scale = "linear") at eta + cs_k. Seen to fail on 0.78.0
-# (rellib-r16): frm_linpred() had length n and frm_curve() n rows
-# (dev/predread-cscurve.R). The brms half is in
+# own fitted(scale = "linear") at eta + cs_k. Seen to fail on 0.78.0:
+# frm_linpred() had length n and frm_curve() n rows.
+# The brms half is in
 # test-linpred-layers-brms.R.
 
 ll_data <- function() {
@@ -88,7 +88,7 @@ test_that("dpar = 'mu' is the shared part on every reader, as in brms", {
   expect_equal(as.numeric(frm_lp_basis(fit, newdata = nd, dpar = "mu")$eta),
                shared)
   # brms 2.23.0, fitted(dpar = "mu", scale = "linear"): 3 x 4, no threshold
-  # layers (dev/predread-cs-layout-brms.R); on 0.78.0 frmtmb gave them
+  # layers; on 0.78.0 frmtmb gave them
   fi <- fitted(fit, newdata = nd, dpar = "mu", scale = "linear")
   expect_length(dim(fi), 2L)
   expect_equal(unname(fi[, "Estimate"]), shared)
@@ -323,7 +323,6 @@ test_that("several location predictors stack, and cs() adds its thresholds", {
   bcs <- unname(fit$estimates[[ct$par]])
   expect_equal(unname(m[, 1:3]), unname(mu1 + outer(nd$z, bcs)))
   # brms 2.23.0 gives this fit 3 + 1 layers named eta1 to eta4
-  # (dev/predread-cs-layout-brms.R)
   fi <- fitted(fit, newdata = nd, scale = "linear")
   expect_identical(dimnames(fi)[[3L]], paste0("eta", 1:4))
   expect_equal(unname(fi[, "Estimate", ]), unname(m))
