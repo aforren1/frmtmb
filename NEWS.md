@@ -1,3 +1,63 @@
+# frmtmb (development version)
+
+* The two COM-Poisson families, `compois()` and
+  `brmsfamily("com_poisson")`, no longer read RTMB's `dcompois()` and
+  `dcompois2()`. Their densities, CDFs and survivors, and the mean
+  form's rate, are frmtmb's own sums over the counts, exact to rounding.
+  Each sum runs out from its largest term until a geometric bound puts
+  the rest below `2^-60` of it, with no fixed number of terms, and its
+  derivatives are the cumulants of the same sums: exact to the fourth
+  order for `brmsfamily("com_poisson")` and to the third for
+  `compois()`. RTMB's normalizing constant is a Laplace approximation
+  where the mode is above 100, the mode times the dispersion above 200
+  and the dispersion below twice the mode: up to `1.05e-4` too large on
+  the log scale (at a mode of 101 and a dispersion just below 202),
+  with a step of `9.2e-7` where the mode crosses 100 at a dispersion of
+  3. Its series stopped at 10000 terms on each side of the mode,
+  `9.4e-2` short at a mode of 1000 and a dispersion of `1e-4`. On a grid
+  of 210 points over the plane, against a 128-bit sum,
+  `brmsfamily("com_poisson")`'s log normalizing constant is now within
+  `1.4e-14`, relative, and its log mass, log CDF and log survivor within
+  `2.5e-12`; `compois()`'s within `3.5e-11`, except where the dispersion
+  is large and the mean near a whole number (`?frmtmb-families`). A
+  `com_poisson` fit of 400 counts near 150 at a dispersion of 3 now has
+  brms 2.24.0's log-likelihood to `6e-11`, where it was `1.8e-4` off. A
+  `compois()` fit there now differs from glmmTMB's by that `1.8e-4`,
+  which is the error of glmmTMB's constant. In either region a row's
+  log-likelihood changes by RTMB's error, up to `1.05e-4` in the first
+  and `9.4e-2` past the term limit; elsewhere by rounding.
+* The survivor of both COM-Poisson families is summed to its own bound
+  on each row. It had a window of `40 * sqrt(q)` terms, at most 4000,
+  sized by the largest count of the call, and a geometric bound for the
+  rest: `log S` was `7.0e-2` off at a mode of `1e5`, a dispersion of
+  `0.002` and a count 5 standard deviations above the mode. A count
+  bound that is not a whole number is read as the whole count below it.
+* The exact sums cost time: R computes them on every evaluation, over
+  about 20 standard deviations of the distribution per row, with about
+  0.1 milliseconds of R work a row besides. Each row is its own node on
+  the tape, so a model with random effects keeps the Hessian sparsity it
+  had. Fit times on 400 counts at a dispersion of 0.5, against 0.87.1:
+  counts near 20, 1.7 to 8.2 times without random effects; with a
+  20-level random intercept, 2.8 times for `brmsfamily("com_poisson")`
+  and half for `compois()`; with a random intercept per observation
+  (500 or 1500 rows), 6.6 to 7.3 times and 1.1 to 1.2 times. Counts
+  near 150 at a dispersion of 3, 14 to 24 times; near 3000, 0.6 to 2.1
+  times without random effects and 34 to 170 times with a 20-level
+  random intercept (`brmsfamily("com_poisson")` 0.3 seconds to 53
+  seconds). The log-likelihoods agree with 0.87.1's to `2e-9`, except
+  near 150 and 3000, where RTMB's constant was a Laplace approximation;
+  there they differ by its error (up to `1.8e-4` over 400 rows), which
+  is the correction, not a new error.
+* BREAKING: a COM-Poisson row whose sum would need more than `2^24`
+  terms (at a mode of 1e4, a dispersion of `1e-7` is past it and `1e-6`
+  is not), or whose mode is above `1e9`, has a log-likelihood of `NaN`,
+  with a warning that names the limit. RTMB returned a value cut short
+  there. Counts of 1e9 or more are refused before a fit.
+* `compois()`'s rate solve keeps a bracket of the root, so it converges
+  where the dispersion is large and the mean is near a whole number.
+  RTMB's stopped with "Maximum number of iterations exceeded" at a mean
+  of `0.001` and a dispersion of 200, where its log mass was 199 off.
+
 # frmtmb 0.87.1
 
 * The interior density of `xbeta()` keeps its digits at a large `phi`.

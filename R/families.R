@@ -2732,8 +2732,7 @@ com_poisson_probs <- function(mu, shape) {
   com_poisson_support(shape * log(mu), shape, mu)
 }
 
-#' The variance of the probability vector `g` (`com_poisson_probs()`,
-#' `compois_probs()`).
+#' The variance of the probability vector `g` (`com_poisson_support()`).
 #'
 #' @noRd
 cmp_var <- function(g) {
@@ -2756,12 +2755,13 @@ fam_com_poisson <- function(link = "log", link_shape = "log") {
     dpars = c("mu", "shape"),
     links = list(mu = mu_link(link, "com_poisson"), shape = lk_shape),
     lpdf = function(y, dpars, aterms) {
-      RTMB::dcompois(y, dpars[["mu"]], dpars[["shape"]], log = TRUE)
+      s <- dpars[["shape"]]
+      cmp_lpmf(y, s * log(dpars[["mu"]]), s)
     },
     cdf_log = function(q, dpars, aterms) {
       com_poisson_cdf_log(q, dpars[["mu"]], dpars[["shape"]])
     },
-    valid_y = count_y("com_poisson"),
+    valid_y = cmp_valid_y("com_poisson"),
     init_dpars = list(
       mu = function(y, aterms) mean(y) + 0.1,
       shape = function(y, aterms) 1
@@ -2798,16 +2798,17 @@ fam_com_poisson <- function(link = "log", link_shape = "log") {
   )
 }
 
-#' compois()'s probability vector at `(mu, nu)`. The log rate that puts
-#' the mean at `mu` is the difference of `RTMB::dcompois2()`'s log masses
-#' at 1 and 0, TMB's own Newton solve. A bisection over the whole
-#' support took 17.9 s per 2000 distinct pairs at mean 1000.
+#' compois()'s log rate on each of `n` rows, the one that puts the mean
+#' at `mu` (`cmp_solve()`, the density's own), solved once per distinct
+#' pair `(mu, nu)` and for all pairs at once.
 #'
 #' @noRd
-compois_probs <- function(mu, nu) {
-  llam <- RTMB::dcompois2(1, mu, nu, log = TRUE) -
-    RTMB::dcompois2(0, mu, nu, log = TRUE)
-  com_poisson_support(llam, nu, exp(llam / nu))
+compois_rows_llam <- function(dpars, n) {
+  mu <- rep(dpars[["mu"]], length.out = n)
+  nu <- rep(dpars[["nu"]], length.out = n)
+  key <- paste(mu, nu)
+  u <- !duplicated(key)
+  cmp_solve(log(mu[u]), nu[u])[match(key, key[u])]
 }
 
 #' Fill `n` rows with `f(mu, nu, k)`, called once per distinct pair
@@ -2840,12 +2841,13 @@ fam_compois <- function(link = "log", link_nu = "log") {
     dpars = c("mu", "nu"),
     links = list(mu = mu_link(link, "compois"), nu = lk_nu),
     lpdf = function(y, dpars, aterms) {
-      RTMB::dcompois2(y, dpars[["mu"]], dpars[["nu"]], log = TRUE)
+      nu <- dpars[["nu"]]
+      cmp_lpmf(y, cmp_loglambda(log(dpars[["mu"]]), nu), nu)
     },
     cdf_log = function(q, dpars, aterms) {
       compois_cdf_log(q, dpars[["mu"]], dpars[["nu"]])
     },
-    valid_y = count_y("compois"),
+    valid_y = cmp_valid_y("compois"),
     init_dpars = list(
       mu = function(y, aterms) mean(y) + 0.1,
       nu = function(y, aterms) 1
@@ -2857,16 +2859,18 @@ fam_compois <- function(link = "log", link_nu = "log") {
       # support per distinct pair
       var_fn = function(dpars, aterms) {
         n <- max(length(dpars[["mu"]]), length(dpars[["nu"]]))
-        compois_by_pair(dpars[["mu"]], dpars[["nu"]], n,
-                        function(m, s, k) cmp_var(compois_probs(m, s)))
+        compois_by_pair(compois_rows_llam(dpars, n), dpars[["nu"]], n,
+                        function(l, s, k) {
+          cmp_var(com_poisson_support(l, s, exp(l / s)))
+        })
       }
     ),
-    # draws from the weights at TMB's rate, which share no normalizing
-    # constant with RTMB's density
+    # draws from the weights at the density's rate, which share no
+    # normalizing constant with the density
     sim = function(dpars, aterms, n) {
-      as.integer(compois_by_pair(dpars[["mu"]], dpars[["nu"]], n,
-                                  function(m, s, k) {
-        g <- compois_probs(m, s)
+      as.integer(compois_by_pair(compois_rows_llam(dpars, n), dpars[["nu"]],
+                                 n, function(l, s, k) {
+        g <- com_poisson_support(l, s, exp(l / s))
         sample(g[["y"]], k, replace = TRUE, prob = g[["p"]])
       }))
     }
@@ -10022,7 +10026,7 @@ as_frmtmb_family <- function(x) {
 #' | `mu` | the mean | a location near the mode |
 #' | dispersion | `nu` | `shape` |
 #' | mass of `y` proportional to | `lambda^y / (y!)^nu`, `lambda` set so the mean is `mu` | `(mu^y / y!)^shape` |
-#' | density | `RTMB::dcompois2()` | `RTMB::dcompois()` |
+#' | parameterization of | TMB's `dcompois2()` | TMB's `dcompois()` |
 #' | spelled | `compois()`, `family = "compois"` | `brmsfamily("com_poisson")`, `family = "com_poisson"`, a brms family object |
 #'
 #' - `compois()` is glmmTMB's `compois()`. glmmTMB reports the
@@ -10047,17 +10051,69 @@ as_frmtmb_family <- function(x) {
 #' only when `mu` and the dispersion each have an intercept and nothing
 #' else.
 #'
-#' Both densities read TMB's normalizing constant. Where the mode is
-#' above 100, the mode times the dispersion is above 200, and the
-#' dispersion is less than twice the mode, the constant is a Laplace
-#' approximation. There it is too large by up to `2e-6` on the log
-#' scale, and it jumps by that much where the mode passes 100. brms
-#' 2.24.0's constant is within `1.5e-10` of the exact sum, so a
-#' `com_poisson` log-likelihood in that region differs from brms's by up
-#' to `2e-6` per observation. Elsewhere the constant is a series that
-#' stops at 10000 terms on each side of the mode. That cuts a very
-#' broad distribution short: at a mode of 1 and a dispersion of `1e-4`
-#' the constant is `1.9e-4` too small.
+#' Both families compute the density, the CDF and the survivor as sums
+#' over the counts, to rounding error. Each sum starts at its largest
+#' term and stops where a geometric bound puts the rest below `2^-60` of
+#' that term, so it has no fixed number of terms. The CDF and the
+#' survivor are each summed over their own counts, so a small tail keeps
+#' its digits. In the mean form, the rate that puts the mean at `mu` is
+#' solved to the same precision. On a grid of 210 points over the plane
+#' of `mu` and the dispersion, against a 128-bit sum:
+#'
+#' - `brmsfamily("com_poisson")`: the log normalizing constant within
+#'   `1.4e-14`, relative, and the log mass, the log CDF and the log
+#'   survivor within `2.5e-12`;
+#' - `compois()`: the log mass, the log CDF and the log survivor within
+#'   `3.5e-11`, where the dispersion is large and the mean near a whole
+#'   number excepted (below).
+#'
+#' brms 2.24.0's normalizing constant is an asymptotic expansion where
+#' `mu * shape >= 200` and `mu / shape >= 50`. Its log mass is up to
+#' `1.1e-7` off, relative, at `mu` near `7.5e5` and a shape of 328,
+#' where frmtmb's is within `4.4e-12`, so a `com_poisson` log-likelihood
+#' agrees with brms's to brms's error.
+#'
+#' The price is time. R computes each sum on every evaluation, over about
+#' 20 standard deviations of the distribution per row, so the cost grows
+#' with the square root of the mean over the dispersion, and each row
+#' adds about 0.1 milliseconds of R work besides. Measured on 400 counts
+#' at a dispersion of 0.5 (fit times, against TMB's approximate constant
+#' that frmtmb used before):
+#'
+#' - counts near 20 without random effects: 1.7 to 8.2 times as long
+#'   (`brmsfamily("com_poisson")` 2.2 to 8.2, `compois()` 1.7 to 2.9);
+#' - counts near 20 with a random intercept of 20 levels:
+#'   `brmsfamily("com_poisson")` 2.8 times as long, `compois()` half as
+#'   long;
+#' - a random intercept per observation, 500 or 1500 rows:
+#'   `brmsfamily("com_poisson")` 6.6 to 7.3 times, `compois()` 1.1 to 1.2
+#'   times;
+#' - counts near 150 at a dispersion of 3, where TMB's constant was a
+#'   Laplace approximation: 14 times (`compois()`) to 24 times
+#'   (`brmsfamily("com_poisson")`);
+#' - counts near 3000 without random effects: 0.6 to 2.1 times;
+#' - counts near 3000 with a random intercept of 20 levels: 34 times
+#'   (`compois()`, 5 seconds to 3 minutes) to 170 times
+#'   (`brmsfamily("com_poisson")`, 0.3 seconds to 53 seconds), because
+#'   the inner optimization evaluates the sums at every step.
+#'
+#' The log-likelihoods of these fits equal the earlier ones to `2e-9`,
+#' except where TMB's constant was a Laplace approximation (near 150 and
+#' near 3000), where they differ by its error: up to `1.8e-4` over 400
+#' rows. That difference is the correction, not a new error. A model
+#' with random effects has the Hessian sparsity it had with TMB's
+#' constant.
+#'
+#' A row whose sum would need more than `2^24` terms (at a mode of 1e4, a
+#' dispersion of `1e-7` is past it and `1e-6` is not, at 10 seconds a
+#' row for the fourth derivatives), or whose mode is above `1e9`, has a
+#' log-likelihood of `NaN`, with a warning that names the limit; counts
+#' of 1e9 or more are refused before a fit.
+#' Where the dispersion is large and the mean of `compois()` is near a
+#' whole number, the mean hardly changes with the rate, so the rate, and
+#' the mass of the counts away from the mean, are fixed only to the
+#' precision of the mean, and the derivatives in the mean, which divide by
+#' the variance, can overflow (a mean of 1 at a dispersion of 1000).
 #'
 #' @section Links:
 #' Every constructor takes `link` for the mean and a `link_<dpar>` for

@@ -22,19 +22,87 @@ cmp_dp <- function(mu, shape) list(mu = mu, shape = shape)
 test_that("com_poisson has brms's dpars and the mode parameterization", {
   fam <- brmsfamily("com_poisson")
   expect_identical(fam$dpars, c("mu", "shape"))
-  # outside RTMB's Laplace region (mu > 100, mu * shape > 200), where
-  # its normalizing constant is a series
   for (mu in c(0.5, 2, 20, 90)) for (s in c(0.3, 1, 3)) {
     r <- cmp_ref(mu, s)
     y <- unique(round(c(0, 1, mu, 2 * mu + 5)))
     expect_equal(fam$lpdf(y, cmp_dp(mu, s), list()), r$lp[y + 1],
                  tolerance = 1e-10, info = paste(mu, s))
   }
-  # inside it the constant is RTMB's Laplace approximation, too large by
-  # up to 2e-6 on the log scale
-  r <- cmp_ref(150, 3)
-  d <- fam$lpdf(150, cmp_dp(150, 3), list()) - r$lp[151]
-  expect_lt(abs(d), 1e-5 * abs(r$logZ))
+})
+
+test_that("com_poisson's normalizing constant is the sum to rounding", {
+  fam <- brmsfamily("com_poisson")
+  eps <- .Machine$double.eps
+  # where mu > 100, mu * shape > 200 and shape < 2 mu, RTMB's constant is
+  # a Laplace approximation, too large by up to 1.05e-4 on the log scale
+  # (1.0e-4 at mu 101, shape 201; 3.9e-10 of log Z at mu 100.5, shape 50)
+  for (p in list(c(150, 3), c(100.5, 50), c(1000, 5), c(101, 201))) {
+    r <- cmp_ref(p[1], p[2])
+    y <- unique(round(p[1] + c(-3, 0, 3) * sqrt(p[1] / p[2])))
+    d <- fam$lpdf(y, cmp_dp(p[1], p[2]), list()) - r$lp[y + 1]
+    expect_lt(max(abs(d)), 64 * eps * abs(r$logZ),
+              label = paste(p, collapse = " "))
+  }
+  # and it stepped by 9.2e-7 where mu crosses 100 at shape 3. The log
+  # mass of y = 100 on either side, at 20 points a few ulps apart,
+  # against the reference's own change
+  for (s in c(3, 50)) {
+    for (k in 1:20) {
+      m <- 100 * (1 + c(-1, 1) * 1e-11) * (1 + 2e-15 * k)
+      got <- vapply(m, function(v) fam$lpdf(100, cmp_dp(v, s), list()), 0)
+      want <- vapply(m, function(v) cmp_ref(v, s)$lp[101], 0)
+      expect_lt(abs(diff(got) - diff(want)),
+                64 * eps * abs(cmp_ref(m[2], s)$logZ),
+                label = paste(s, k))
+    }
+  }
+  # RTMB's series stopped at 1e4 terms on each side of the mode, 1.9e-4
+  # short at mu 1, shape 1e-4 (brms 2.24.0's "broad distributions beyond
+  # the old work limit"), where the mass reaches past 4e4
+  r <- cmp_ref(1, 1e-4, K = 200000L)
+  expect_lt(abs(-fam$lpdf(0, cmp_dp(1, 1e-4), list()) - r$logZ),
+            64 * eps * abs(r$logZ))
+})
+
+test_that("com_poisson's derivatives are the cumulants of its sums", {
+  # In (log lambda, shape) the log mass is linear in the statistic
+  # (y, -lgamma(y + 1)), so its gradient is that statistic less its mean
+  # and its Hessian minus the covariance; the third derivatives against
+  # central differences of the Hessian. Inside RTMB's Laplace region, at
+  # brms's Gaunt boundary and for a broad distribution.
+  fam <- brmsfamily("com_poisson")
+  for (p in list(c(150, 3), c(1000, 0.2), c(3, 0.3), c(1, 0.01))) {
+    y <- c(0, round(p[1]), round(2 * p[1] + 3))
+    f <- function(v) {
+      sum(fam$lpdf(y, list(mu = exp(v[1] / v[2]), shape = v[2]), list()))
+    }
+    v0 <- c(p[2] * log(p[1]), p[2])
+    tp <- RTMB::MakeTape(f, v0)
+    J <- tp$jacfun()
+    H <- J$jacfun()
+    T3 <- H$jacfun()
+    r <- cmp_ref(p[1], p[2], K = if (p[2] < 0.1) 60000L else 8000L)
+    w <- exp(r$lp)
+    t2 <- -lgamma(r$y + 1)
+    e <- c(sum(w * r$y), sum(w * t2))
+    cv <- matrix(c(sum(w * (r$y - e[1])^2),
+                   rep(sum(w * (r$y - e[1]) * (t2 - e[2])), 2),
+                   sum(w * (t2 - e[2])^2)), 2)
+    lab <- paste(p, collapse = " ")
+    expect_equal(as.vector(J(v0)),
+                 c(sum(y) - 3 * e[1], sum(-lgamma(y + 1)) - 3 * e[2]),
+                 tolerance = 1e-10, info = lab)
+    expect_equal(H(v0), -3 * cv, tolerance = 1e-9, info = lab)
+    h <- 1e-5 * pmax(abs(v0), 1)
+    fd <- vapply(1:2, function(k) {
+      d <- c(0, 0)
+      d[k] <- h[k]
+      (as.vector(H(v0 + d)) - as.vector(H(v0 - d))) / (2 * h[k])
+    }, numeric(4))
+    t3 <- T3(v0)
+    expect_true(all(is.finite(t3)), info = lab)
+    expect_equal(t3, fd, tolerance = 1e-5, info = lab)
+  }
 })
 
 test_that("com_poisson's mean is the mean of its own mass function", {
@@ -84,11 +152,9 @@ test_that("com_poisson's CDF and survivor are the sums of its masses", {
     got <- frmtmb:::com_poisson_cdf_log(q, p[1], p[2])
     lF <- vapply(q, function(k) cmp_lse(r$lp[seq_len(k + 1)]), 0)
     lS <- vapply(q, function(k) cmp_lse(r$lp[-seq_len(k + 1)]), 0)
-    # at mu = 1000 the CDF is normalized by RTMB's Laplace constant
-    tol <- if (p[1] > 100) 1e-7 else 1e-10
-    expect_equal(got$lF, lF, tolerance = tol,
+    expect_equal(got$lF, lF, tolerance = 1e-10,
                  info = paste(p, collapse = " "))
-    expect_equal(got$lS, lS, tolerance = tol,
+    expect_equal(got$lS, lS, tolerance = 1e-10,
                  info = paste(p, collapse = " "))
   }
   # below the support, and recycled parameters against one row at a time
@@ -194,14 +260,32 @@ test_that("com_poisson's lower-tail windows keep their digits", {
 })
 
 test_that("com_poisson's survivor of a broad distribution is brms's", {
-  # mu 3000, shape 0.05 (sd 245), outside RTMB's Laplace region: log S
-  # was 9.9e-3 off with a 100-term window; brms 2.24.0 is within 1e-12
+  # mu 3000, shape 0.05 (sd 245): log S was 9.9e-3 off with a 100-term
+  # window; brms 2.24.0 is within 1e-12
   r <- cmp_ref(3000, 0.05, K = 25000L)
   lse <- function(v) max(v) + log(sum(exp(v - max(v))))
   q <- c(3500, 4000, 4225)
   got <- frmtmb:::com_poisson_cdf_log(q, 3000, 0.05)
   lS <- vapply(q, function(k) lse(r$lp[-seq_len(k + 1)]), 0)
   expect_equal(exp(got$lS), exp(lS), tolerance = 1e-10)
+})
+
+test_that("com_poisson's survivor has no window of a fixed length", {
+  # mu 1e5, shape 0.002 (sd 7071): the upper mass past q reaches tens of
+  # thousands of counts, where the survivor's window stopped at 4000
+  # terms and a geometric bound at a ratio near 1 took the rest. Each
+  # row is summed to its own bound, in one call with a narrow row
+  mu <- 1e5
+  s <- 0.002
+  r <- cmp_ref(mu, s, K = 250000L)
+  lse <- function(v) max(v) + log(sum(exp(v - max(v))))
+  q <- round(mu + c(1, 2, 3) * sqrt(mu / s))
+  got <- frmtmb:::com_poisson_cdf_log(c(q, 4), c(rep(mu, 3), 3),
+                                      c(rep(s, 3), 2))
+  lS <- vapply(q, function(k) lse(r$lp[-seq_len(k + 1)]), 0)
+  expect_equal(got$lS[1:3], lS, tolerance = 1e-10)
+  r3 <- cmp_ref(3, 2)
+  expect_equal(got$lS[4], lse(r3$lp[-(1:5)]), tolerance = 1e-10)
 })
 
 test_that("com_poisson has the variance of its mass function", {
@@ -220,4 +304,40 @@ test_that("com_poisson has the variance of its mass function", {
                                               cap = 1000L),
                  "The COM-Poisson support stops at 1000 counts",
                  require = "The COM-Poisson support stops at 1000 counts")
+})
+
+test_that("com_poisson is NaN past the sums' limit, and says so", {
+  fam <- brmsfamily("com_poisson")
+  # a mode above 1e9, and a dispersion so small that the sum would need
+  # more than 2^24 terms (sd 1e6 at mu 1e4, shape 1e-8; 1e-7 is past it
+  # too, 1e-6 is not)
+  for (p in list(c(2e9, 1), c(1e4, 1e-8))) {
+    got <- allow_warnings(fam$lpdf(3, cmp_dp(p[1], p[2]), list()),
+                          "past the limit of the sums",
+                          require = "past the limit of the sums")
+    expect_true(is.nan(got), label = paste(p, collapse = " "))
+  }
+  # just inside the term limit the sum is a number
+  expect_true(is.finite(fam$lpdf(3, cmp_dp(1e4, 1e-5), list())))
+  # counts past the limit stop the fit at once, by name
+  d <- data.frame(y = c(2e9, 2e9 + 5, 2e9 - 3))
+  expect_error(frm(y ~ 1, family = "com_poisson", data = d),
+               "counts must be below 1e9")
+})
+
+test_that("com_poisson's random effects keep a sparse Hessian", {
+  skip_on_cran()
+  # each row is its own node on the tape, so a random intercept couples
+  # only with itself; over all rows in one node the Hessian of q levels
+  # had q (q + 1) / 2 nonzeros
+  set.seed(707)
+  q <- 30
+  n <- 90
+  g <- factor(rep(seq_len(q), length.out = n))
+  y <- stats::rpois(n, exp(1.5 + stats::rnorm(q, 0, 0.3)[g]))
+  ob <- frm(bf(y ~ 1 + (1 | g)), family = "com_poisson",
+            data = data.frame(y, g), dry_run = "objective")$obj
+  ob$fn(ob$par)
+  H <- ob$env$spHess(ob$env$last.par.best, random = TRUE)
+  expect_identical(length(H@x), as.integer(q))
 })

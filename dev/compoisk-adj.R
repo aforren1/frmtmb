@@ -1,0 +1,13 @@
+source("C:/Users/adf44/source/r/frmtmb-wt-compoisk/dev/compoisk-libs.R")
+compoisk_header()
+print(RTMB::ADjoint)
+cat("-----\n")
+f <- RTMB::ADjoint(function(x) { cat("f len", length(x), "\n"); x^2 },
+                   function(x, y, dy) { cat("df len", length(x), class(x), "\n"); 2 * x * dy })
+print(f)
+F <- RTMB::MakeTape(function(p) sum(f(c(p, 3 * p))), c(1, 2, 3))
+print(F(c(1, 2, 3)))
+print(F$jacobian(c(1, 2, 3)))
+H <- F$jacfun()
+print(H$jacobian(c(1, 2, 3)))
+print(f(c(1, 2)))

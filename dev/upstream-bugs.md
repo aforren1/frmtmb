@@ -1380,6 +1380,28 @@ Numbering is settled at consolidation. Not reported.
 - Workaround: frmtmb's quantile output stays inside the window.
 - Status: not reported.
 
+### brms-68. `com_poisson`'s asymptotic constant is up to 1.1e-7 off
+
+- Seen: 2.24.0, 2026-12-06 (review of lane compoisk,
+  `dev/reviews/compoisk-rv-4.R`, `dev/reviews/compoisk-rv-out/rv4.txt`,
+  `rv4b.txt`; seed 2024, 1106 points, mu 1e-3 to 1e6, shape 1e-4 to
+  1000).
+- Repro: `brms:::dcom_poisson()` at the point printed as mu 752300,
+  shape 328.2, y 752200 (4 digits; the probe draws it) against a
+  128-bit sum (Rmpfr): 1.066e-7 off, relative; frmtmb 3.3e-14.
+  brms's `log_Z_com_poisson()` uses Gaunt et al. (2019, Eq. A.31) with
+  three correction terms where `mu * shape >= 200` and
+  `mu / shape >= 50`; its comments call the region "tested, not a
+  uniform error bound". 53 of 245 points in that region are more than
+  1e-10 off (worst 12: 1.2e-8 to 1.07e-7); in the summed region the
+  worst is 1.97e-9 (17 of 861 above 1e-10).
+- Expected: the constant to near double precision, as its summed
+  branch gives.
+- Effect: a `com_poisson` log-likelihood in brms differs from the exact
+  one by that much per row; frmtmb agrees with brms only to it.
+- Workaround: none needed in frmtmb (its sums are exact); the parity
+  statement in `?frmtmb-families` gives brms's error.
+- Status: not reported.
 ### RTMB-1. `pbeta()`, `pbinom()` and `pnbinom()` have non-finite third derivatives
 
 - Seen: 2.0. Confirmed 2026-09-29.
@@ -1854,10 +1876,10 @@ Numbering is settled at consolidation. Not reported.
 - Record: `dev/quadseam2-findings.md`, items 4846 and 561.
 - Status: not reported.
 
-### TMB-8. `compois_calc_logZ()` is a Laplace approximation, 2e-6 off, in part of its range
+### TMB-8. `compois_calc_logZ()` is a Laplace approximation, up to 1e-4 off, in part of its range
 
 - Seen: TMB 1.9.25 and RTMB 2.0, 2026-12-03 (lane compois, source read
-  and a measurement).
+  and a measurement); remeasured 2026-12-05 (lane compoisk).
 - Repro: `-RTMB::dcompois(0, mu, nu, log = TRUE)` is the log
   normalizing constant of the mode parameterization. Where `mu > 100`,
   `mu * nu > 200` and `nu < 2 * mu` (`tiny_ad/compois/compois.hpp`) it
@@ -1867,38 +1889,52 @@ Numbering is settled at consolidation. Not reported.
   jumps by that much across mu = 100: -9.7e-13 at 100 - 1e-9,
   9.15e-7 at 100 + 1e-9 (`dev/compois-probe2.R`,
   `dev/compois-probe3.R`; logs `dev/compois-out/probe2-before.txt`,
-  `probe3.txt`).
+  `probe3.txt`). Near the region's third edge, `nu` just below `2 mu`,
+  the error is 50 times larger: 1.050e-4 at mu 101, nu 202 - 1e-9 and
+  1.045e-4 at mu 100 + 1e-9, nu 199.9, against Rmpfr at 128 bits
+  (`dev/compoisk-ref.R`, `dev/compoisk-acc.R`, `dev/compoisk-dbg4.R`;
+  52 grid points in the region, worst log Z error 1.05e-4).
 - Expected: the constant to near double precision, as brms 2.24.0's
   rule gives (within 1.5e-10 on the same grid), and no jump.
 - Effect: `dcompois()` and `dcompois2()` (whose mean solve reads the
   same constant) carry the error into every log-likelihood in the
   region; a complement `1 - F` multiplies it by `F / S`.
-- Workaround: frmtmb's `compois_cdf_sum()` cancels the constant out of
-  F and S where its window holds the upper mass; the density keeps it
-  (documented in `?frmtmb-families`).
-- Record: `dev/compois-findings.md`, item 2.
+- Workaround: since the round of 2026-12-05 frmtmb does not call
+  `dcompois()` or `dcompois2()`: its own sums (`R/families-compois.R`)
+  are within 1.4e-14 of the Rmpfr log constant, relative, on the same
+  grid (`dev/compoisk-findings.md`). glmmTMB's `compois()` still reads
+  TMB's constant, so a frmtmb `compois()` fit in the region differs
+  from glmmTMB's by TMB's error (1.819e-4 in the log-likelihood of 400
+  rows at mode 150, nu 3).
+- Record: `dev/compois-findings.md`, item 2; `dev/compoisk-findings.md`.
 - Status: not reported.
 
 ### TMB-9. `compois_calc_logZ()` stops its series at 1e4 terms per side, silently
 
-- Seen: TMB 1.9.25 and RTMB 2.0, 2026-12-03 (lane compois).
+- Seen: TMB 1.9.25 and RTMB 2.0, 2026-12-03 (lane compois); remeasured
+  2026-12-05 (lane compoisk).
 - Repro: `-RTMB::dcompois(0, 1, 1e-4, log = TRUE)` is 1.94e-4 below
   the long-series log constant (`dev/compois-probe6.R`, log
   `dev/compois-out/probe6-after.txt`; the case is brms 2.24.0's
   tests.com_poisson.R block "sums allow broad distributions beyond the
   old work limit"). `iter_max = 1e4` per side, and the geometric tail
   bound added after it uses `rho^index`, the absolute index, where the
-  remainder after the last term is `T * rho / (1 - rho)`.
+  remainder after the last term is `T * rho / (1 - rho)`. At larger
+  modes the shortfall grows: 9.36e-2 at mu 1000, nu 1e-4 (30 grid
+  points need more than 1e4 terms on a side; `dev/compoisk-dbg4.R`).
 - Expected: a sum to its tolerance, or an error, as brms 2.24.0 gives
   ("failed to converge within M terms").
 - Effect: `dcompois2()` reads the same series, in its density and in
-  the derivative its mean solve takes, so frmtmb's `compois()` (the
-  mean parameterization) has this limit and TMB-8's as well: its log
-  density is 1.2e-6 off at mean 150, nu 3, inside TMB-8's region, and
-  within 2.2e-10 elsewhere on the grid of `dev/compois-probe11.R`
-  (`calc_loglambda()` stops at a relative step of 1e-9).
-- Workaround: none; documented in `?frmtmb-families`.
-- Record: `dev/compois-findings.md`, item 2.
+  the derivative its mean solve takes, so the mean parameterization
+  has this limit and TMB-8's as well: its log density is 1.2e-6 off at
+  mean 150, nu 3, inside TMB-8's region, and within 2.2e-10 elsewhere
+  on the grid of `dev/compois-probe11.R` (`calc_loglambda()` stops at
+  a relative step of 1e-9); and its rate solve stops with a warning
+  ("Maximum number of iterations exceeded") at mean 0.001 or 0.1 and
+  nu near 200, where the log mass is up to 199 off.
+- Workaround: since the round of 2026-12-05 frmtmb sums without a
+  limit on the number of terms (up to `2^24` a row, `NaN` past it).
+- Record: `dev/compois-findings.md`, item 2; `dev/compoisk-findings.md`.
 - Status: not reported.
 
 ## tmbstan

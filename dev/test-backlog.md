@@ -4886,6 +4886,63 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-12-05
+
+### From lane compoisk
+
+- MEDIUM. **The COM-Poisson sums cost about 20 standard deviations of
+  terms per row and evaluation, in R, plus about 105 microseconds of
+  fixed R work a row.** Both families' densities and CDFs are exact sums
+  (`R/families-compois.R`, `cmp_row()`), one atomic node per row so
+  that random effects keep a sparse Hessian. The user accepted the cost
+  on 2026-12-05 and again on 2026-12-06 with one node per row, and
+  asked for compiled sums next round. Fit seconds, 0.87.1 then the lane
+  build, each case base and lane back to back (`dev/compoisk-cost2.R`,
+  `dev/compoisk-cost-driver.sh`, `dev/compoisk-costtab.R`):
+
+  | case | com_poisson | compois |
+  |---|---|---|
+  | mean 20, plain | 0.25 -> 2.06 | 2.66 -> 7.67 |
+  | mean 20, right-censored | 0.97 -> 2.09 | 4.70 -> 7.96 |
+  | mean 20, 20-level random intercept | 6.53 -> 18.00 | 112.3 -> 56.7 |
+  | observation-level intercept, 500 rows | 3.42 -> 24.94 | 55.9 -> 63.8 |
+  | observation-level intercept, 1500 rows | 9.19 -> 60.44 | 163.0 -> 196.6 |
+  | mode 150, nu 3 (TMB's Laplace region) | 0.14 -> 3.42 | 0.84 -> 11.65 |
+  | mean 3000, plain | 28.1 -> 60.1 | 288.8 -> 169.8 |
+  | mean 3000, right-censored | 62.2 -> 56.5 | 372.2 -> 226.5 |
+  | mean 3000, 20-level random intercept | 0.31 -> 52.5 | 4.98 -> 170.9 |
+
+  Where the time goes, per objective of 400 rows
+  (`dev/compoisk-split.R`, `dev/compoisk-bench2.R`): the callbacks are
+  0.2 ms (under 1 percent); `cmp_row()`'s fixed R work about 105
+  microseconds a row (42 ms; 57 to 80 percent at mean 20, 16 percent at
+  mean 3000); the sums themselves 40 percent at mean 20 and 84 percent
+  at mean 3000 (about 30 ms and 246 ms). Fix, two options:
+  (A) `cmp_row()`, `cmp_reach()` and `cmp_solve1()` in C++ (Rcpp),
+  called from the same per-row ADjoint nodes: fixed work about 1 to 2
+  microseconds a row and 30 to 50 ns per term and pass, an estimated
+  4 to 6 ms per objective at mean 20 (0.87.1 about 4 ms) and 60 to 80 ms
+  at mean 3000 (now 265 ms); scope: frmtmb's first compiled code (a C++
+  build in every CI job, Rcpp in LinkingTo), about 250 to 350 lines of
+  C++ and an equivalence test against the R engine, one lane.
+  (B) an elementwise TMB atomic against RTMB's headers, with
+  derivatives to order 3 or 4 from the same cumulants: no R callbacks,
+  OpenMP possible; about 600 to 900 lines, one to two lanes. A wide
+  distribution's sum is also the trapezoidal rule of a smooth integrand,
+  so a coarser step with a proved remainder (Trefethen and Weideman
+  2014) would cut the terms to about 80 a row at any spread.
+- LOW. **`compois()` cannot place its rate where the dispersion is
+  large and the mean near a whole number.** The mean is then flat in
+  the log rate to double precision (`Var(Y) / E[Y]` below 1e-8: mean 1,
+  3 or 10 at a dispersion of 200 or 1000 on the grid of
+  `dev/compoisk-ref.R`), so any solve in doubles fixes the rate, and
+  the mass of the counts away from the mean, only to that precision:
+  log P(0) at mean 1, nu 200.1 read -80.80 on a build of the lane (the
+  warm-started solve) and is -69.35 at 128 bits.
+  The derivative in the mean is `E / Var`, up to 1e58 there. Inherent
+  in the parameterization; documented in `?frmtmb-families`. A fix
+  would need the mean in more than double precision.
+
 ## Filed at the 0.87.0 release (2026-12-05)
 
 ### From lane trunc
@@ -4911,9 +4968,11 @@ none is a regression of this release.
   n times that. Fix: an exact constant upstream, or an atomic of
   frmtmb's own with derivatives to third order
   (`dev/compois-findings.md`, item 2).
+  CLOSED in the round of 2026-12-05 (lane compoisk): frmtmb's own sums replace RTMB's constant; log Z within 1.4e-14 of Rmpfr (relative) on 210 points, no step at mu 100.
 - **LOW: RTMB's COM-Poisson series stops at 1e4 terms per side.** At
   `mu = 1`, `shape = 1e-4` the log constant is 1.94e-4 too small, with
   no warning (TMB-9). brms 2.24.0 sums to 1e5 terms or errors.
+  CLOSED in the round of 2026-12-05 (lane compoisk): the sums have no term limit but 2^24 a row (NaN past it); mu 1, shape 1e-4 within 64 eps of the long series.
 - **LOW: the COM-Poisson upper-tail window has a length cap.** The
   survivor's window is `40 sqrt(max(q))` terms, from 100 up to 4000:
   about 6 sd for a dispersion down to 0.02 at counts up to 10000. A
@@ -4929,6 +4988,7 @@ none is a regression of this release.
   counts near 3000, nu near 1, sd 55; fits 1.5x to 1.7x). Fix: a
   per-row window from each row's own spread, a sharper remainder, or an
   atomic.
+  CLOSED in the round of 2026-12-05 (lane compoisk): each tail is summed to its own bound per row, no window or cap; log S within 1e-13 at mu 1e5, shape 0.002, where it was 7.0e-2 off.
 ### From lane ordinal
 
 - LOW. **The one-step density of `acat("cloglog")` is NaN from a linear
