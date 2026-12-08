@@ -279,7 +279,8 @@
   default was short on 57 of 120. Of those, 47 had no warning, and the fits were
   short by up to 35.2 units. It is now short on 2, both warned. A fit whose own
   start reaches the best keeps its estimates and standard errors bit for bit
-  (256 of 256 such fits). Measured one
+  (251 of 256 such fits). The other 5 take the boundary route described below,
+  with log-likelihoods within 1.9e-9 and unchanged standard errors. Measured one
   fit at a time, the cost is a median of 3.0 times 0.87.1's fit time. Over fits
   of 0.05 seconds or more it is at worst 5.7 times (two slopes, a year column,
   1000 rows). The memory is the same (median 1.01 times, at worst 1.29 times).
@@ -295,6 +296,33 @@
   reader of the joint covariance (`fitted()`, `emmeans()`) takes 3.5 s at 6006
   joint parameters, not 35.6 s. It takes 1.8 s at 3510, not 10.6 s; a saved fit
   after `fitted()` is 4.8 MB there, not 331 MB.
+* A random slope can have its correlation with the intercept at a limit once
+  autoscale centers the column. An example is a slope proportional to its
+  intercept. Such a fit now gives the boundary message, as the same model on the
+  standardized column does. It gives no convergence warning. The fit is reported
+  at the pre-fit's point, with the pre-fit's verdict. Its standard errors are
+  the pre-fit's, taken through the exact map with the correlation held at its
+  limit. Before, the fit warned "false convergence (8)" and "Large maximum
+  absolute gradient". It lost the standard errors of two or three covariance
+  parameters. Its log-likelihood was up to 2.1e-4 above the value of its own
+  estimates. Under REML, the criterion is now the centered one on the column's
+  scale; the column's own criterion read up to 1.95e-4 off. On `y ~ 1 + (1 + x |
+  g)` with x = 2000 + 3 z, 4 seeds give a boundary fit. Of them, 3 now give the
+  boundary message. Their `fitted()` standard errors are within 2.2e-5 of the
+  standardized fit's over 21 rounding draws each. Before, they were up to 0.34
+  off. The fourth seed still warns, and so does its standardized fit. One sweep
+  had 220 fits of 22 designs with a slope column far from zero. At the best of
+  five fits of the same model, 14 fits warned; now 7 do. On 2280 fits of the
+  calibration grids, 20 changed, all to this route. No log-likelihood changed by
+  more than 1e-6 relative. This applies to the correlation of a 2 x 2 `us()`
+  block, past the clamp in the centered and in the column's coordinates. Other
+  boundaries keep the fit in the column's units, as does any fit under a prior.
+* The default's own start can be such a boundary fit. Then the other starts are
+  compared to it on the centered objective, under ML and under REML. The
+  column's objective can read up to 1.9e-3 too high near a singular covariance.
+  On one measured fit, another start read 9.1e-4 better on that objective but
+  was 3.6e-4 worse on the centered one. The limit for a different start is 1e-3
+  (`grad_tol`).
 
 ## Standard errors
 

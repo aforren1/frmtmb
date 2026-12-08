@@ -391,6 +391,10 @@ cov_usable <- function(V) {
 #'
 #' @noRd
 cov_from_hessian <- function(fit, H, E = NULL, exact = FALSE) {
+  # a fit reported at a pre-fit's boundary stop: the pre-fit's analysis,
+  # which held the boundary in the centered coordinates
+  pb <- tryCatch(prefit_cov_boundary(fit, H), error = keep_missing(NULL))
+  if (!is.null(pb)) return(pb)
   ax <- if (!exact) se_axis_remeasure(fit, H, E)
   if (is.null(ax)) return(cov_from_hessian0(fit, H, E, exact))
   an <- cov_from_hessian0(fit, ax$H, ax$E, exact)

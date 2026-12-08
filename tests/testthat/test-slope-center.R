@@ -327,6 +327,145 @@ test_that("a fit far out is reported at the pre-fit's mapped optimum", {
   expect_null(ff$opt$prefit_point)
 })
 
+test_that("a year slope proportional to its intercept is a boundary fit", {
+  skip_on_cran()
+  # The correlation is 1 in the centered coordinates, where the pre-fit
+  # stops at code 1 with a singular curvature. The fit in the year's
+  # units warned "false convergence (8)" and a gradient of 2.9e5 to
+  # 6.1e6, where the standardized twin gives the boundary message; it is
+  # now reported at the pre-fit's point with the pre-fit's verdict, and
+  # its covariance is the pre-fit's taken through the map
+  bnd <- function(seed) {
+    set.seed(seed)
+    g <- factor(rep(1:20, each = 15))
+    z <- stats::rnorm(300)
+    b0 <- stats::rnorm(20, 0, 0.6)
+    data.frame(g = g, x = 2000 + 3 * z,
+               y = 0.5 + b0[g] + 0.5 * b0[g] * z + 0.3 * z +
+                 stats::rnorm(300))
+  }
+  twin <- function(d) {
+    d$x <- (d$x - mean(d$x)) / stats::sd(d$x)
+    d
+  }
+  held <- function(expr) {
+    w <- character(0)
+    m <- character(0)
+    v <- withCallingHandlers(expr, warning = function(cnd) {
+      w <<- c(w, conditionMessage(cnd))
+      invokeRestart("muffleWarning")
+    }, message = function(cnd) {
+      m <<- c(m, paste(class(cnd)[1L], conditionMessage(cnd)))
+      invokeRestart("muffleMessage")
+    })
+    list(fit = v, warnings = w, messages = m)
+  }
+  fo <- y ~ 1 + (1 + x | g)
+  d <- bnd(1)
+  got <- held(frm(fo, data = d))
+  tw <- held(frm(fo, data = twin(d)))
+  f <- got$fit
+  fz <- tw$fit
+  expect_true(isTRUE(f$opt$prefit_point$boundary))
+  expect_identical(got$warnings, character(0))
+  expect_length(tw$messages, 1L)
+  expect_match(tw$messages,
+               paste("^frmtmb_boundary_fit Boundary [(]singular[)] fit:",
+                     "cor_g__Intercept__x is at the limit"))
+  expect_identical(got$messages, tw$messages)
+  expect_identical(sdr_of(f)$se_lost, sdr_of(fz)$se_lost)
+  expect_false(isTRUE(grad_verdict(f)$warn))
+  # diagnose() reports the gradient the fit was judged on, the centered
+  # one, and not the column's, which runs off along the boundary
+  dg <- diagnose(f, quiet = TRUE)
+  expect_identical(dg$max_grad, f$opt$prefit_point$grad)
+  expect_lt(dg$max_grad, f$control$grad_tol)
+  expect_true(is.na(dg$worst_grad))
+  lz <- as.numeric(logLik(fz))
+  expect_lt(abs(as.numeric(logLik(f)) - lz), 1e-8 * abs(lz))
+  # the slope's sd keeps its error, in the year's units
+  sx <- stats::sd(d$x)
+  ez <- VarCorr(fz)$g$sd["x", "Est.Error"]
+  expect_lt(abs(VarCorr(f)$g$sd["x", "Est.Error"] * sx / ez - 1), 1e-3)
+  expect_lt(max(abs(fitted(f)[, "Est.Error"] /
+                      fitted(fz)[, "Est.Error"] - 1)), 1e-3)
+  # the absent cases: an interior maximum takes the route as before, and
+  # a pre-fit stopped short in the centered coordinates still warns
+  f2 <- held(frm(fo, data = bnd(2)))
+  expect_false(is.null(f2$fit$opt$prefit_point))
+  expect_null(f2$fit$opt$prefit_point$boundary)
+  expect_identical(f2$warnings, character(0))
+  short <- frmtmb_control(optCtrl = list(iter.max = 8, eval.max = 12))
+  fs <- allow_warnings(
+    suppressMessages(frm(fo, data = d, control = short)),
+    c("Optimizer did not report convergence",
+      "Large maximum absolute gradient"),
+    require = "Optimizer did not report convergence")
+  expect_null(fs$opt$prefit_point)
+})
+
+test_that("a correlation at its limit only when centered is not a boundary", {
+  skip_on_cran()
+  # x = 2 + trt + 0.01 z: the pre-fit stops with its correlation
+  # parameter at 148 (rho 1 - 2.3e-5), which is 23.2 in x's units, short
+  # of the clamp. Reported there, the SEs read off the column's own check
+  # were 0.6 percent off the standardized twin's
+  set.seed(4)
+  g <- factor(rep(1:20, each = 15))
+  trt <- rep(c(TRUE, FALSE), length.out = 300)
+  z <- stats::rnorm(300)
+  b0 <- stats::rnorm(20, 0, 0.5)[g]
+  b1 <- stats::rnorm(20, 0, 0.5)[g]
+  x <- 2 + trt + 0.01 * z
+  d <- data.frame(g = g, x = x,
+                  y = 0.5 + b0 + (0.3 + b1) * (x - 2) + stats::rnorm(300))
+  fo <- y ~ x + (1 + x | g)
+  f <- allow_boundary(frm(fo, data = d))
+  expect_null(f$opt$prefit_point$boundary)
+  # the condition is there: the pre-fit is a boundary stop by its own
+  # check, and only the clamp in x's units refuses it
+  plan <- autoscale_decide(f$frame, frmtmb_control(autoscale = TRUE), FALSE)
+  pre <- autoscale_prefit(f$spec, f$frame, f$bform, f$call, REML = FALSE,
+                          start = NULL, control = f$control, lower = NULL,
+                          upper = NULL, prior = NULL, quadrature = FALSE,
+                          plan = plan)
+  bnd <- autoscale_fit_boundary(pre$fit)
+  expect_true(isTRUE(bnd))
+  ps <- outer_from_template(pre$template, f$obj, f$frame)
+  L <- match(names(attr(bnd, "se")$lost), outer_par_names(pre$fit))
+  expect_gt(abs(pre$fit$opt$par[L]), se_cor_clamp_theta())
+  expect_lt(abs(ps[L]), se_cor_clamp_theta())
+})
+
+test_that("the starts of a boundary fit are compared on the centered tape", {
+  # A start's own objective is on the column's tape, which near a
+  # singular covariance read up to 1.9e-3 above its point's centered
+  # value, more than grad_tol; a boundary fit carries the centered value.
+  # Fits stand in for the three outcomes of that comparison
+  local_mocked_bindings(autoscale_centered_value = function(fit) fit$cv,
+                        autoscale_fit_sound = function(fit) FALSE)
+  fake <- function(objective, cv, boundary = FALSE) {
+    structure(list(opt = list(objective = objective, prefit_point =
+                                if (boundary) list(boundary = TRUE)),
+                   cv = cv, REML = FALSE), class = "frmtmb_fit")
+  }
+  own_fit <- fake(100, NA, boundary = TRUE)
+  starts <- function(cand) {
+    run <- function(ctl, tpl, own = FALSE) if (own) own_fit else cand
+    autoscale_starts(run, function(plan) list(template = 1),
+                     frmtmb_control(),
+                     list(engaged = FALSE, ms = "plan", rob = NULL))
+  }
+  # better by 0.01 on its own tape, worse by 1e-3 centered: kept out
+  expect_identical(starts(fake(99.99, 100.001))$opt$objective, 100)
+  # no centered value: not kept on the other scale
+  expect_identical(starts(fake(99.99, NA))$opt$objective, 100)
+  # truly better: kept, and said
+  expect_message(kept <- starts(fake(99.99, 99.99)),
+                 class = "frmtmb_autoscale_starts")
+  expect_identical(kept$opt$objective, 99.99)
+})
+
 test_that("a year over a few months keeps its group effects' SEs", {
   skip_on_cran()
   # x = 2000 + s z at s = 0.1 and 0.03, a decimal date over a few months.

@@ -1687,7 +1687,11 @@ log_sd_theta_index <- function(fit) {
 #' on a fit that was standardized internally the two are not comparable:
 #' 1001 against 1.685 on one measured example. The printed block says so
 #' when it applies. `grad_headroom` is invariant to that scaling, because
-#' a Newton decrement is invariant under any reparameterization.
+#' a Newton decrement is invariant under any reparameterization. A random
+#' slope whose correlation is at its limit once autoscale centers the
+#' column is judged in the centered coordinates; there `max_grad` is the
+#' largest gradient in those coordinates, `worst_grad` is `NA`, and the
+#' printed line says so.
 #'
 #' `grad_headroom` costs a Hessian, and it is measured only when
 #' `grad_proj` exceeds `grad_tol`. A fit that already warned carries the
@@ -1827,8 +1831,16 @@ diagnose <- function(fit, quiet = FALSE) {
     restart = fit$opt$restart,
     # NULL for an optimizer that does not count them (optim, a custom one)
     nonfinite_trials = fit$opt$nonfinite_trials,
-    max_grad =if (length(gr)) max(abs(gr)) else NA_real_,
-    worst_grad = if (length(gr)) nm[which.max(abs(gr))] else NA_character_,
+    # a fit reported at a pre-fit's boundary stop was judged on the
+    # pre-fit's gradient in its centered coordinates (check_convergence());
+    # in the user's the boundary direction runs off, and the largest
+    # component there read 0.076, 76 times grad_tol
+    max_grad = if (isTRUE(fit$opt$prefit_point$boundary)) {
+      fit$opt$prefit_point$grad
+    } else if (length(gr)) max(abs(gr)) else NA_real_,
+    worst_grad = if (isTRUE(fit$opt$prefit_point$boundary)) {
+      NA_character_
+    } else if (length(gr)) nm[which.max(abs(gr))] else NA_character_,
     # `max_grad` stays the raw largest component, which extensions read
     # as a ratio to the log likelihood. The three fields below are the
     # criterion the fit is JUDGED by: the largest component no bound
@@ -1873,6 +1885,9 @@ diagnose <- function(fit, quiet = FALSE) {
     if (degenerate) {
       cat("No free parameters: the model is degenerate and the ",
           "likelihood was evaluated once\n", sep = "")
+    } else if (isTRUE(fit$opt$prefit_point$boundary)) {
+      cat("Max |gradient|:", format(out$max_grad, digits = 4), "in the",
+          "centered coordinates the fit was judged in, at a boundary\n")
     } else {
       cat("Max |gradient|:", format(out$max_grad, digits = 4),
           "at", latres_par_text(fit, out$worst_grad), "\n")

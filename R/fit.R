@@ -1986,7 +1986,7 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
         is.null(qnest) && !length(prior_entries) &&
         !any(is.finite(c(bounds$lower, bounds$upper))) &&
         identical(control$optimizer %||% "nlminb", "nlminb")) {
-    rb_opt <- tryCatch(autoscale_route_b(pre_kept, obj, opt, frame),
+    rb_opt <- tryCatch(autoscale_route_b(pre_kept, obj, opt, frame, ascale),
                        error = keep_missing(NULL))
     if (!is.null(rb_opt)) opt <- rb_opt
   }
@@ -7802,6 +7802,24 @@ check_convergence <- function(fit, control) {
   # along which the likelihood is level, is the rounding of the density
   # there (se_boundary_stop()); the rest of the gradient decides
   bstop <- FALSE
+  # a fit reported at a pre-fit's boundary stop (autoscale_route_b()) keeps
+  # the verdict the pre-fit's check took at that point in the centered
+  # coordinates. Taken to the user's, where the boundary direction runs
+  # off, its gradient read 0.074 to 0.28 on a year slope proportional to
+  # its intercept, against 2.3e-4 to 6.7e-4 centered
+  if (isTRUE(fit$opt$prefit_point$boundary) && is.environment(fit$cache)) {
+    bstop <- TRUE
+    fit$cache$se_boundary_stop <- TRUE
+    gvec <- NULL
+    g <- fit$opt$prefit_point$grad
+    # what diagnose() reports beside it
+    fit$cache$grad_verdict <- list(
+      gmax = g, gmax_par = NA_character_, proj = g,
+      proj_par = NA_character_, bound_held = character(0),
+      headroom = NA_real_, warn = FALSE, tol = control$grad_tol %||% 1e-3)
+    # and the boundary it names now, as se_boundary_stop() has it named
+    tryCatch(se_fit_analysis(fit, force = TRUE), error = keep_missing(NULL))
+  }
   # an asym_laplace() fit proved to stop at the exact quantile regression
   # solution, a maximum (ald_polish()): its gradient there is a one-sided
   # derivative at the kinks, not a distance from the maximum. One proved
@@ -7810,7 +7828,7 @@ check_convergence <- function(fit, control) {
   if (ald_ok && !isTRUE(fit$opt$ald_cert$global)) {
     msgs <- c(msgs, frmtmb_ald_local = ald_local_message(fit))
   }
-  if (is.null(sep) && !ald_ok &&
+  if (is.null(sep) && !ald_ok && !bstop &&
         (fit$opt$convergence != 0 || isTRUE(g > control$grad_tol)) &&
         is.null(fit$importance)) {
     bstop <- se_boundary_stop(fit, g, control, gvec)

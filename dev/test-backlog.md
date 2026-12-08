@@ -5165,6 +5165,7 @@ Record: `dev/aldglobal2-findings.md`.
   needs a multi-start reference (the best of the plain fit and the
   twins on the mean and sd and on the median and mad) before it tunes
   any warning.
+  CLOSED in the round of 2026-12-05 (lane routeb): route (b) takes a pre-fit its own check calls a boundary stop on a 2 x 2 us() correlation past the clamp in both coordinates, keeps that verdict and maps its held covariance (seeds 1, 3, 5: the twin's boundary message, fitted() SEs within 2.2e-5 over 63 draws; out of sample, warned at the reference 14 to 7); the "above the twin" log-likelihoods were user-tape noise (lme4 devfun); the rest is filed under "From lane routeb".
 - **LOW. A fit whose sdreport keeps a dense joint factor carries it in
   every saveRDS() after its first joint read.** A whitened REML fit with
   3508 joint parameters saves to 50 MB after vcov(), against 3.1 MB
@@ -5456,6 +5457,66 @@ Record: `dev/seremeas-findings.md`.
   so not from this round; the ubuntu runners were green at 259949fc. The
   test allows "false convergence" and the SE warning on that ridge, not
   this one. Owner: the xbeta precise-response fixture.
+
+### From lane routeb
+
+Record: `dev/routeb-findings.md`. "The reference" is the best of five
+fits of the same model, each point re-evaluated on the centered tape
+(`dev/routeb-ms.R`, `dev/routeb-mssum.R`; lme4's profiled deviance at a
+fit's point, `dev/routeb-lme4chk.R`, checks that re-evaluation).
+
+- **MEDIUM. Route (b) at a boundary covers only the correlation of a
+  2 x 2 `us()` block past the clamp in both coordinates; the other
+  boundary stops still warn at the reference** (the rest of the slopes2
+  item on 5778 and 5732). On the 22 out-of-sample designs, seeds 1 to 10
+  (`dev/routeb-ms.R oos`), 7 fits warn at the reference after the lane: on
+  `fac_year` seeds 1 and 10 and `fac_dose` 1 and 10 (a 3 x 3 block, `1
+  + trt + x`), "false convergence (8)" with a gradient warning or an SE
+  warning, 3.8e-8 to 8.6e-4 below the reference; `ar_year` 6, 7.8e-9;
+  `outlier_dose` 4 and `year_zero30` 4, "false convergence (8)" beside
+  the boundary message, 1.6e-6 and 1.1e-6. Also out of reach: an sd at
+  zero in the centered coordinates, and a correlation past the clamp
+  there but not in the column's units (calib2 binlev c0 = 2 and 3:
+  centered 148, user 23.2), which keep 0.88.0's route. A block of
+  dimension 3 or more needs the held rows of the Cholesky factor mapped
+  (se_edge_cor()'s rows) in both coordinates.
+- **MEDIUM. A flat `s(w)` beside a year slope still warns at the
+  reference** (item 6181 at 259949fc). `y ~ s(w) + x + (1 + x | g)`, x =
+  2000 + 0.03 z, seeds 1 to 4 (`dev/routeb-designs.R` "smooth"): 3 of 4
+  warn "false convergence (8)", 2 with a gradient warning, within 9.5e-6
+  of the reference, on 0.87.1, 0.88.0 and the lane alike; route (b) is
+  taken on none of the 8 fits (x = 2000 + 0.1 z, seeds 11 to 14, at the
+  maximum with the converged-at-max message). The smooth's sd at zero is
+  not a boundary the lane's route maps.
+- **MEDIUM. Route (b) does not run under a prior** (the priors part of
+  item 5732). `y ~ x + (1 + x | g)`, x = 2000 + s z, s = 3, 0.3, 0.03,
+  a normal() prior on the slope or a student_t() prior on its sd, wide to
+  tight (`dev/routeb-designs.R` "prior", 18 fits, the log posterior with
+  the sd prior on the log sd scale): 0.88.0's default is more than 1e-3
+  below the reference on 3 (s 0.03: 1.56 and 0.0131; s 0.03, sd prior 1:
+  1.89e-3), all warned, and warns at the reference on 5 of 18 (0.87.1:
+  9 short, up to 7.98). A pre-fit that carries the prior mapped to its
+  coordinates would let the route run.
+- **LOW. A fit off route (b) reports a log-likelihood up to 1.9e-3 above
+  its point's value near a singular covariance.** The user's tape loses
+  those digits: 0.88.0's default on the out-of-sample set, largest
+  1.85e-3 (`nested_year` 1); on the lane 4.2e-4 (the fits it moves to
+  the route read 0). logLik(), AIC() and anova() read it. The lane
+  compares the default's starts on the centered tape where the default's
+  own fit is a boundary stop; where it is an interior route (b) fit,
+  the other starts are still read on the user's tape.
+- **LOW. The boundary route's gate refuses a pre-fit whose gradient is
+  just above `grad_tol` where the twin's check accepts it.** `y ~ x + (1 +
+  x | g)` under REML, 25 groups of 12, x = 1990 + 5 z, the slope -0.7
+  times the intercept, seed 1 (the review of 2026-12-07): the pre-fit
+  stops at code 0 with no warning and only the correlation lost
+  ("boundary"), but its largest gradient is 1.18e-3, so the gate refuses
+  it, and the fit warns "false convergence (8)" and "Large maximum
+  absolute gradient", where the standardized twin gives the boundary
+  message alone. check_convergence() accepts such a gradient when the
+  Newton step gains at most `grad_tol`; the gate could ask the same.
+  A binomial fit of that design (seed 1, gradient 1.38e-3) is refused
+  the same way, but its twin warns too.
 
 ## Filed at the 0.87.0 release (2026-12-05)
 

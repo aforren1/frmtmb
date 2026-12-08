@@ -70,7 +70,11 @@ badly scaled column's coefficient is not swamped by its own scale. So
 on a fit that was standardized internally the two are not comparable:
 1001 against 1.685 on one measured example. The printed block says so
 when it applies. \code{grad_headroom} is invariant to that scaling, because
-a Newton decrement is invariant under any reparameterization.
+a Newton decrement is invariant under any reparameterization. A random
+slope whose correlation is at its limit once autoscale centers the
+column is judged in the centered coordinates; there \code{max_grad} is the
+largest gradient in those coordinates, \code{worst_grad} is \code{NA}, and the
+printed line says so.
 
 \code{grad_headroom} costs a Hessian, and it is measured only when
 \code{grad_proj} exceeds \code{grad_tol}. A fit that already warned carries the

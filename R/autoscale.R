@@ -1166,6 +1166,64 @@ autoscale_fit_sound <- function(fit) {
   all(ev > 0) && min(ev) / max(ev) > 1e-8
 }
 
+#' A finished fit that its own convergence check, taken at fit time in
+#' its own coordinates, called a stop at a boundary (se_boundary_stop()):
+#' every standard error it loses is a boundary one, a Newton step with
+#' the boundary held gains at most `grad_tol`, and nothing else warned;
+#' its largest gradient in its own units is within `grad_tol`; and what
+#' it loses is the correlation of two-dimensional `us()` blocks, the one
+#' boundary whose parameter is the same one in the user's coordinates (a
+#' covariance is singular in both or in neither). The value carries that
+#' gradient as attribute `grad` and the standard-error analysis as `se`
+#' (prefit_cov_boundary()).
+#'
+#' A random slope proportional to its intercept on a year column stops
+#' with the correlation at 1 in the centered coordinates, at code 1 and
+#' with one eigenvalue of its curvature at -1.3e-3 to -4.7e-5, so it is
+#' never a verified optimum (autoscale_fit_sound()). The standardized
+#' twin of that fit gives the boundary message and no warning, and this
+#' is the same check on the same point.
+#'
+#' @noRd
+autoscale_fit_boundary <- function(fit) {
+  cc <- fit$cache
+  if (!is.environment(cc) || length(cc$conv_classes) ||
+        !length(fit$opt$par)) {
+    return(FALSE)
+  }
+  gv <- tryCatch(as.numeric(fit_outer_gr(fit)), error = keep_missing(NULL))
+  if (length(gv) != length(fit$opt$par) || !all(is.finite(gv))) {
+    return(FALSE)
+  }
+  g <- max(abs(gv * (fit$par_units %||% 1)))
+  if (!isTRUE(g <= (fit$control$grad_tol %||% 1e-3))) return(FALSE)
+  # a stop at code 0 within grad_tol was not asked by the check
+  ok <- cc$se_boundary_stop %||%
+    tryCatch(se_boundary_stop(fit, g, fit$control, gv),
+             error = keep_missing(FALSE))
+  if (!isTRUE(ok)) return(FALSE)
+  # se_boundary_stop() asks the Newton step only of a nonzero code, and
+  # lets an unusable curvature pass; here it is measured at any code
+  room <- tryCatch(conv_headroom(fit, gv), error = keep_missing(NA_real_))
+  if (!isTRUE(room <= (fit$control$grad_tol %||% 1e-3))) return(FALSE)
+  an <- tryCatch(se_fit_analysis(fit, force = TRUE),
+                 error = keep_missing(NULL))
+  lost <- an$lost
+  om <- outer_par_map(fit)
+  thpos <- which(om$comp == "theta")
+  cor2 <- unlist(lapply(fit$frame[["re_blocks"]] %||% list(), function(bk) {
+    if (identical(bk[["covstruct"]], "us") && isTRUE(bk[["dim"]] == 2L)) {
+      om$names[thpos[bk[["theta_idx"]][3L]]]
+    }
+  }))
+  k <- length(fit$opt$par)
+  if (!length(lost) || !all(lost == "boundary") ||
+        !all(names(lost) %in% cor2) || !identical(dim(an$V), c(k, k))) {
+    return(FALSE)
+  }
+  structure(TRUE, grad = g, se = list(V = an$V, lost = lost))
+}
+
 #' Whether the reported fit may start from the pre-fit: `TRUE`, `FALSE`
 #' (fit as `autoscale = FALSE` does), or `"choose"`. The default
 #' (`autoscale = NULL`) was not asked for, so a pre-fit that errors is
@@ -1337,8 +1395,10 @@ autoscale_starts_plans <- function(frame, control, REML, quadrature, n_imp,
 #' was short by more than 1e-3 on 70 of 240 fits of a sweep of such
 #' columns and on 57 of 120 of three outlier and zero-block designs; with
 #' the starts, on 21 (16 of them a slope with no intercept, which has no
-#' exact centering) and 2. The fits whose own start won, 256 of them, were
-#' the single fit's bit for bit. The cost is a median of 3.0 times the
+#' exact centering) and 2. Of the 256 fits whose own start won, 251 were
+#' the single fit's bit for bit; the other 5 take the boundary route
+#' (autoscale_fit_boundary()), with log-likelihoods within 1.9e-9. The
+#' cost is a median of 3.0 times the
 #' single fit's time, at worst 5.7 over fits of 0.05 seconds or more, at
 #' the same memory.
 #'
@@ -1370,7 +1430,23 @@ autoscale_starts <- function(run, prefit, control, st, vb = 0L) {
   }
   if (!is.null(st$rob)) cand$median <- seeded(st$rob)
   cand <- Filter(Negate(is.null), cand)
-  obj <- function(r) if (r$error) Inf else r$value$opt$objective
+  # a fit reported at a pre-fit's boundary stop carries the centered
+  # tape's value; another start's objective is the user's tape's, which
+  # near a singular covariance read up to 1.9e-3 above its point's value
+  # on the centered tape, more than grad_tol. So each is read on the
+  # centered tape too (autoscale_centered_value()). One that cannot be
+  # read there is not kept: its own value is on the other scale, and a
+  # gain on that scale is no proof that the boundary fit stopped short
+  if (!old$error && isTRUE(old$value$opt$prefit_point$boundary)) {
+    cand <- lapply(cand, function(r) {
+      if (!r$error) r$cobj <- autoscale_centered_value(r$value)
+      r
+    })
+  }
+  obj <- function(r) {
+    v <- if (r$error) Inf else r$cobj %||% r$value$opt$objective
+    if (is.na(v)) Inf else v
+  }
   tol <- control[["grad_tol"]] %||% 1e-3
   n_old <- sum(!vapply(old$warnings, inherits, NA,
                        what = c("frmtmb_conv_code", "frmtmb_conv_gradient",
@@ -1432,6 +1508,43 @@ autoscale_capture <- function(expr) {
     })
   list(value = v, warnings = got$w, messages = got$m,
        error = inherits(v, "error"))
+}
+
+#' A fit's objective at its point read on its centered tape
+#' (centered_tape()), on the user's scale: under REML less log |det A| of
+#' the integrated beta's map (autoscale_reml_logdet()). NA where there is
+#' no centered tape (autoscale_starts()). The tape is not kept with the
+#' fit, as at the end of fit_assembled().
+#'
+#' @noRd
+autoscale_centered_value <- function(fit) {
+  v <- tryCatch({
+    ct <- centered_tape(fit)
+    as.numeric(ct$obj$fn(ct$pc)) -
+      if (isTRUE(fit$REML) && !is.null(ct$A)) log(abs(det(ct$A))) else 0
+  }, error = keep_missing(NA_real_))
+  if (is.environment(fit$cache)) {
+    rm(list = intersect("centered_tape", ls(fit$cache)), envir = fit$cache)
+  }
+  if (length(v) == 1L && is.finite(v)) v else NA_real_
+}
+
+#' log |det A| of the linear map of an integrated beta (`beta = A
+#' beta_c`) under `plan`, as centered_tape0() forms `A`; 0 where beta is
+#' not integrated or has no entry. A REML criterion on the user's tape is
+#' the centered one less this (measured: 1.164898 against 1.164898033 on
+#' `y ~ x + (1 + x | g)`, x = 2000 + 3 z, at an interior maximum).
+#'
+#' @noRd
+autoscale_reml_logdet <- function(est, plan) {
+  nb <- length(est[["beta"]])
+  if (!nb) return(0)
+  A <- vapply(seq_len(nb), function(j) {
+    e <- est
+    e[["beta"]][] <- replace(numeric(nb), j, 1)
+    as.numeric(autoscale_map(e, plan, "original")[["beta"]])
+  }, numeric(nb))
+  log(abs(det(matrix(A, nb, nb))))
 }
 
 #' sdreport() is handed the outer Hessian fit_outer_hessian() builds:
@@ -2228,20 +2341,34 @@ predictor_inner_control <- function(units) {
 #' the user's objective at the point is reported.
 #'
 #' @noRd
-autoscale_route_b <- function(pre, obj, opt, frame) {
+autoscale_route_b <- function(pre, obj, opt, frame, plan = NULL) {
   sf <- pre$fit
   if (is.null(sf) || !isTRUE(pre$converged) || is.null(sf$obj)) return(NULL)
-  # an interior maximum of the pre-fit only: one with a variance at its
-  # boundary stops at code 7 or with a singular curvature, and its
-  # gradient taken to the user's coordinates read as a large gradient
-  # (fac_year seed 1, grby_year seed 3, nested_year seed 1)
+  # an interior maximum of the pre-fit, or a stop at a boundary that the
+  # pre-fit's own check, in the centered coordinates, called one. Such a
+  # stop is at code 7 or 1 or has a singular curvature, and its gradient
+  # taken to the user's coordinates reads as a large gradient along the
+  # boundary's direction, which runs off there; so the reported fit
+  # keeps the pre-fit's verdict (check_convergence())
   sound <- tryCatch(autoscale_fit_sound(sf), error = keep_missing(FALSE))
-  if (!isTRUE(sound)) return(NULL)
+  bnd <- if (!isTRUE(sound)) {
+    tryCatch(autoscale_fit_boundary(sf), error = keep_missing(FALSE))
+  }
+  if (!isTRUE(sound) && !isTRUE(bnd)) return(NULL)
   ps <- tryCatch(outer_from_template(pre$template, obj, frame),
                  error = keep_missing(NULL))
   if (is.null(ps) || !all(is.finite(ps)) ||
         length(sf$opt$par) != length(ps)) {
     return(NULL)
+  }
+  # a boundary stop's correlations must be past the clamp in the user's
+  # coordinates too, where the SE check holds them (prefit_cov_boundary()).
+  # A centered one at 148 (rho 1 - 2.3e-5) was at 23.2 there (x = 2 +
+  # trt + 0.01 z), and the user's own check then read its SEs 0.6
+  # percent off the twin's
+  if (isTRUE(bnd)) {
+    L <- match(names(attr(bnd, "se")$lost), outer_par_names(sf))
+    if (anyNA(L) || !all(abs(ps[L]) > se_cor_clamp_theta())) return(NULL)
   }
   rb <- tryCatch(autoscale_re_basis(frame, names(ps), pre$template[["theta"]]),
                  error = keep_missing(list()))
@@ -2266,6 +2393,15 @@ autoscale_route_b <- function(pre, obj, opt, frame) {
   # under REML the pre-fit's criterion is the user's less log |det A| of
   # beta's map, so the user's own objective at the point is reported
   out$objective <- if (isTRUE(sf$REML)) fs else sf$opt$objective
+  # at a boundary stop the user's tape read that criterion 6.7e-6 to
+  # 1.95e-4 off the centered one at the same point (y ~ 1 + (1 + x | g),
+  # a year slope proportional to its intercept); the centered one is
+  # taken to the user's scale instead (autoscale_reml_logdet())
+  if (isTRUE(sf$REML) && isTRUE(bnd) && !is.null(plan)) {
+    ld <- tryCatch(autoscale_reml_logdet(sf$estimates, plan),
+                   error = keep_missing(NA_real_))
+    if (is.finite(ld)) out$objective <- sf$opt$objective - ld
+  }
   out$convergence <- sf$opt$convergence
   out$message <- sf$opt$message
   # what the readers need: the point and estimates in the pre-fit's
@@ -2273,6 +2409,11 @@ autoscale_route_b <- function(pre, obj, opt, frame) {
   # since a kept tape and frame doubled the fit's size at n = 300
   out$prefit_point <- list(pc = sf$opt$par, est = sf$estimates,
                            user_objective = fs, noise = noise, gain = gain)
+  if (isTRUE(bnd)) {
+    out$prefit_point$boundary <- TRUE
+    out$prefit_point$grad <- attr(bnd, "grad")
+    out$prefit_point$se <- attr(bnd, "se")
+  }
   out
 }
 
@@ -2929,6 +3070,71 @@ prefit_cov <- function(fit, H) {
   none <- stats::setNames(character(0), character(0))
   list(V = V, shown = V, lost = none, tier = 1L, root = root,
        ev = e$values)
+}
+
+#' The covariance of the outer parameters of a fit reported at a
+#' pre-fit's boundary stop (autoscale_route_b(), autoscale_fit_boundary()),
+#' for cov_from_hessian(): the pre-fit's own analysis, which held each
+#' correlation at its limit in the centered coordinates, taken through
+#' the exact map, `J V J'`, with the same correlations held in the
+#' user's coordinates. A two-dimensional block's covariance is singular
+#' in both coordinates or in neither, so each such correlation is at its
+#' limit in the user's too, and its parameter is past the clamp there.
+#' NULL where the fit is not such a fit or that does not hold; the tiers
+#' then read `H`.
+#'
+#' Read in the user's coordinates instead, the boundary direction loads
+#' on every covariance parameter of the block through the map, and the
+#' check lost both log sds of the block as flat on a year slope
+#' proportional to its intercept, where the twin keeps them.
+#'
+#' @noRd
+prefit_cov_boundary <- function(fit, H) {
+  pp <- fit$opt$prefit_point
+  se <- pp$se
+  if (!isTRUE(pp$boundary) || is.null(se)) return(NULL)
+  # the fit's own curvature only, as prefit_cov() asks
+  h <- tryCatch(fit_outer_hessian(fit), error = keep_missing(NULL))
+  if (!identical(H, h$H)) return(NULL)
+  nm <- outer_par_names(fit)
+  k <- length(nm)
+  J <- centered_tape(fit)$J
+  L <- match(names(se$lost), nm)
+  if (!identical(dim(J), c(k, k)) || !identical(dim(se$V), c(k, k)) ||
+        !identical(dim(H), c(k, k)) || !length(L) || anyNA(L) ||
+        !all(abs(fit$opt$par[L]) > se_cor_clamp_theta())) {
+    return(NULL)
+  }
+  V <- J %*% se$V %*% t(J)
+  V <- (V + t(V)) / 2
+  V[L, ] <- 0
+  V[, L] <- 0
+  if (!all(is.finite(V))) return(NULL)
+  dimnames(V) <- dimnames(H)
+  shown <- V
+  shown[L, ] <- NaN
+  shown[, L] <- NaN
+  D <- sqrt(abs(diag(H)))
+  sc <- D
+  sc[L] <- NA_real_
+  # held at its estimate, as a parameter at its limit is
+  # (se_null_drop_held()): a quantity is asked how far it moves along the
+  # direction, not its cosine there. Out at 1.9e5 in the user's
+  # coordinates the parameter's curvature is 6e-8 on the unit diagonal,
+  # and VarCorr()'s differences of the slope's sd along it, 3.7e-18 of
+  # rounding, read as a cosine of 2e-6 and made its error NaN
+  null <- diag(k)[, L, drop = FALSE]
+  attr(null, "limit") <- rep(TRUE, length(L))
+  # what the boundary message names them (se_boundary_message())
+  if (is.environment(fit$cache)) {
+    kd <- fit$cache$se_boundary_kind %||% character(0)
+    kd[names(se$lost)] <- "limit"
+    fit$cache$se_boundary_kind <- kd
+  }
+  list(V = V, shown = shown, lost = se$lost, null = null,
+       flat = list(cols = integer(0), scale = sc, tol = NA_real_,
+                   dscale = D),
+       tier = 3L)
 }
 
 #' The cancellation of a fit's in-sample rows in its joint covariance,
