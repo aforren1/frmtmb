@@ -398,6 +398,13 @@ gp_ar_descend <- function(s, cc) {
 
 #' The field and random-effect part of the marginal covariance of the means.
 #'
+#' An approximate gp() reads its basis's sds from hsgp_sds(), which the
+#' tape takes: its `vcov()` reads numbers only, and its error on the tape
+#' threw the whole marginal away, so `y ~ g + gp(x, by = g) + gp(x2, k =
+#' 10)` and `y ~ gp(x) + gp(x2, k = 10)` started from the working
+#' response, which leaves the approximate field out, and stopped up to
+#' 14.07 and 29.84 nats short at code 0.
+#'
 #' @noRd
 gp_marginal_cov <- function(s, theta) {
   "[<-" <- RTMB::ADoverload("[<-")
@@ -408,6 +415,12 @@ gp_marginal_cov <- function(s, theta) {
     } else if (identical(b$kind, "gp")) {
       C <- cs_entry("gp")$vcov(theta[b$bk[["theta_idx"]]], b$bk)
       V <- V + C[b$pos, b$pos, drop = FALSE] * b$mm
+    } else if (identical(b$bk[["covstruct"]], "hsgp")) {
+      bk <- b$bk
+      sd <- hsgp_sds(theta[bk[["theta_idx"]]], bk[["aux_omega"]],
+                     bk[["gp_iso"]], gp_cov_of(bk))
+      Zs <- b$Zb %*% RTMB::diag(sd, length(sd))
+      V <- V + Zs %*% t(Zs)
     } else {
       bk <- b$bk
       C <- cs_entry(bk[["covstruct"]])$vcov(theta[bk[["theta_idx"]]], bk)
@@ -653,38 +666,53 @@ gp_marginal_opt <- function(s, keep = 3L, distinct = 4L,
   out
 }
 
-#' The marginal's maximum from the joint sweep (gp_marginal_joint()), as a
-#' list of one point (`value`, `beta`, `betad`, `theta`, with the full
-#' `beta`) where it is higher than `out`, the maximum of the sweep of one
-#' block at a time, and an empty list otherwise. It is a second start for
-#' the fit, never the first: the maximum of the marginal is not the end of
-#' the descent that starts there. On `gp(x, x2, by = g, iso = FALSE)` the
-#' start at a lower maximum descended to -120.85, past the joint sweep's
-#' higher one, where a descent stopped at -145.45 with no warning.
+#' The marginal's maxima from the two joint sweeps (gp_marginal_joint()):
+#' for each sweep, the best maximum its cells descend to, where it is
+#' higher than `out`, the maximum of the sweep of one block at a time, as
+#' a list of points (`value`, `beta`, `betad`, `theta`, with the full
+#' `beta`), best first; an empty list where neither is. Each is a second
+#' start for the fit, never the first: the maximum of the marginal is not
+#' the end of the descent that starts there. On `gp(x, x2, by = g, iso =
+#' FALSE)` the start at a lower maximum descended to -120.85, past the
+#' joint sweep's higher one, where a descent stopped at -145.45 with no
+#' warning. For the same reason the sweeps' maxima are not ranked against
+#' each other: kept alone, the higher maximum of the second sweep descended
+#' to -98.61 where the first's reached -73.98.
 #'
 #' @noRd
 gp_marginal_joint_max <- function(s, gpi, phis, prs, scales, lrs, descend,
                                   out, polish, full_beta) {
-  best <- NULL
-  for (cc in gp_marginal_joint(s, gpi, phis, prs, scales, lrs)) {
-    cand <- descend(cc)
-    if (is.null(cand) || !all(is.finite(cand$theta))) next
-    if (is.null(best) || cand$value < best$value) best <- cand
+  tol <- 1e-8 * max(1, abs(out$value))
+  found <- list()
+  for (cells in gp_marginal_joint(s, gpi, phis, prs, scales, lrs)) {
+    best <- NULL
+    for (cc in cells) {
+      cand <- descend(cc)
+      if (is.null(cand) || !all(is.finite(cand$theta))) next
+      if (is.null(best) || cand$value < best$value) best <- cand
+    }
+    if (is.null(best)) next
+    if (polish) best <- gp_marginal_polish(s, best)
+    if (!isTRUE(best$value < out$value - tol)) next
+    if (any(vapply(found, function(f) {
+      isTRUE(all.equal(f$theta, best$theta, tolerance = 1e-6))
+    }, NA))) {
+      next
+    }
+    best$beta <- full_beta(best$beta)
+    found <- c(found, list(best))
   }
-  if (is.null(best)) return(list())
-  if (polish) best <- gp_marginal_polish(s, best)
-  if (!isTRUE(best$value < out$value - 1e-8 * max(1, abs(out$value)))) {
-    return(list())
-  }
-  best$beta <- full_beta(best$beta)
-  list(best)
+  found[order(vapply(found, `[[`, 0, "value"))]
 }
 
-#' The best cells of a sweep that moves every exact gp()'s length scale at
-#' once, each at the same share `2^-k` of its own largest distance: the
-#' best cell of each of the `gp_joint_steps` best steps `k`, best first, as
-#' cells of gp_marginal_opt()'s grid, or an empty list where the model has
-#' fewer than two exact gp() blocks.
+#' The best cells of a sweep that moves every exact gp()'s length scales
+#' at once, each at the same share `2^-k` of its own largest distance, and
+#' of a sweep of one unit at a time from its best step, as cells of
+#' gp_marginal_opt()'s grid: `steps`, the best cell of each of the
+#' `gp_joint_steps` best steps `k`, best first (for two or more blocks),
+#' and `units`, the second sweep's best cell where it is not one of
+#' those. An empty list where the model has fewer than two exact length
+#' scales.
 #'
 #' The sweep of one block at a time holds the blocks not yet swept at a
 #' quarter of their largest distance. Blocks that share the noise, as the
@@ -695,19 +723,41 @@ gp_marginal_joint_max <- function(s, gpi, phis, prs, scales, lrs, descend,
 #' stopped 70.75 nats short at code 0 with no warning, and 14 of 40 rows of
 #' that grid stopped short.
 #'
+#' The first sweep moves every length scale together, so it does not
+#' reach a field that is rough along one coordinate and smooth along
+#' another (`gp(x, x2, by = g, iso = FALSE)`), nor two terms of different
+#' roughness (`gp(x2) + gp(x, by = g)`): those stopped up to 25.9 and 9.9
+#' nats short at code 0 with no warning. The second sweep starts from the
+#' first's best step and moves one unit over the same shares with the
+#' others held, each unit once: every length scale of one written term
+#' (the levels of a by-term together), then, for a term of several
+#' levels, every length scale of one level. A length scale of an `iso =
+#' FALSE` block is its own unit, at its own coordinate's largest distance.
+#'
 #' @noRd
 gp_marginal_joint <- function(s, gpi, phis, prs, scales, lrs) {
-  if (length(gpi) < 2L) return(list())
   frame <- s$frame
   blocks <- frame[["re_blocks"]]
+  # per block, its largest distance, and the largest distance along each
+  # of its length scales
   d <- vapply(gpi, function(i) {
     sqrt(max(Reduce(`+`, blocks[[i]][["aux_D2"]])))
   }, 0)
-  ok <- is.finite(d) & d > 0
-  if (sum(ok) < 2L) return(list())
-  best <- list()
-  for (k in 0:10) {
-    rho <- stats::setNames(as.list(d[ok] / 2^k), as.character(gpi[ok]))
+  dd <- lapply(gpi, function(i) {
+    bk <- blocks[[i]]
+    if (length(bk[["theta_idx"]]) > 2L) {
+      vapply(bk[["aux_D2"]], function(D) sqrt(max(D)), 0)
+    } else sqrt(max(Reduce(`+`, bk[["aux_D2"]])))
+  })
+  ok <- is.finite(d) & d > 0 &
+    vapply(dd, function(v) all(is.finite(v) & v > 0), NA)
+  gpi <- gpi[ok]
+  d <- d[ok]
+  dd <- dd[ok]
+  if (sum(lengths(dd)) < 2L) return(list())
+  # the best cell with block b's length scales at R[[b]]
+  cell_at <- function(R) {
+    rho <- stats::setNames(R, as.character(gpi))
     cell <- NULL
     for (ip in seq_along(phis)) {
       s$pr <- prs[[ip]]
@@ -724,11 +774,51 @@ gp_marginal_joint <- function(s, gpi, phis, prs, scales, lrs) {
         }
       }
     }
+    cell
+  }
+  best <- list()
+  for (k in 0:10) {
+    cell <- cell_at(Map(function(a, b) rep(a / 2^k, length(b)), d, dd))
     if (!is.null(cell)) best[[length(best) + 1L]] <- cell
   }
   if (!length(best)) return(list())
   v <- vapply(best, `[[`, 0, "value")
-  best[order(v)][seq_len(min(gp_joint_steps, length(v)))]
+  # one block's steps are the cells its own sweep already read
+  steps <- if (length(gpi) > 1L) {
+    best[order(v)][seq_len(min(gp_joint_steps, length(v)))]
+  }
+  cur <- best[[which.min(v)]]
+  R <- unname(cur$rho)
+  terms <- vapply(gpi, function(i) {
+    blocks[[i]][["gp_brms"]][["term"]] %||% as.character(i)
+  }, "")
+  units <- list()
+  for (tm in unique(terms)) {
+    bb <- which(terms == tm)
+    for (j in seq_along(dd[[bb[1L]]])) units <- c(units, list(list(bb, j)))
+  }
+  for (tm in unique(terms)) {
+    bb <- which(terms == tm)
+    if (length(bb) < 2L) next
+    for (b in bb) {
+      for (j in seq_along(dd[[b]])) units <- c(units, list(list(b, j)))
+    }
+  }
+  for (u in units) {
+    for (k in 0:10) {
+      R2 <- R
+      for (b in u[[1L]]) R2[[b]][u[[2L]]] <- dd[[b]][u[[2L]]] / 2^k
+      cell <- cell_at(R2)
+      if (!is.null(cell) && cell$value < cur$value) {
+        cur <- cell
+        R <- R2
+      }
+    }
+  }
+  units <- if (!any(vapply(steps, function(cc) {
+    identical(cc$rho, cur$rho)
+  }, NA))) list(cur)
+  Filter(length, list(steps = steps, units = units))
 }
 
 # How many steps of the joint sweep, best first, are descended from
@@ -822,12 +912,18 @@ gp_marginal_polish <- function(s, out) {
 #' `(trace of the field part + largest noise) / smallest noise` at most
 #' `gp_marginal_kappa_max`.
 #'
+#' Not beside an approximate gp(), which the marginal holds for the start
+#' only: there its gradient moved a standard error by 9.1e-5 relative
+#' (`y ~ gp(x) + gp(x2, k = 10)`, n 80), and on another fit the
+#' differences of the outer Hessian stopped on a non-finite step.
+#'
 #' @noRd
 gp_marginal_outer_gr <- function(fit, at) {
   fr <- fit$frame
-  if (!any(vapply(fr[["re_blocks"]] %||% list(), function(bk) {
-    identical(bk[["covstruct"]], "gp")
-  }, NA))) {
+  bt <- vapply(fr[["re_blocks"]] %||% list(), function(bk) {
+    as.character(bk[["covstruct"]] %||% "")[1L]
+  }, "")
+  if (!any(bt == "gp") || any(bt == "hsgp")) {
     return(NULL)
   }
   if (isTRUE(fit$REML) || isTRUE(fit$quadrature) || !is.null(fit$importance) ||
@@ -1144,6 +1240,12 @@ gp_finite <- function(v) {
 #' at the fit's optimum (gp_body_relin()) to gp_second_descent(); the fit
 #' asks it only on the user's own cold start.
 #'
+#' Beside an approximate gp() the marginal's maximum is the first start and
+#' the working response's start, with its own second starts and readings,
+#' follows it: the marginal sweeps no approximate field's length scale, and
+#' from its maximum `y ~ gp(x) + gp(x2, k = 5)` ended with that field off,
+#' 5.27 below the fit the working start reaches.
+#'
 #' @noRd
 gp_start_scan <- function(obj, template, frame, start, to_beta = identity,
                           body = TRUE, relin = body) {
@@ -1171,6 +1273,7 @@ gp_start_scan <- function(obj, template, frame, start, to_beta = identity,
     tpl <- template
     if (is.null(start[["beta"]])) tpl[["beta"]] <- to_beta(m$beta)
     tpl[["theta"]][] <- m$theta
+    tpl[["theta"]][] <- gp_hsgp_ridge_back(frame, tpl[["theta"]])
     if (!is.null(m$betad) && is.null(start[["betad"]])) {
       tpl[["betad"]][] <- m$betad
     }
@@ -1184,6 +1287,16 @@ gp_start_scan <- function(obj, template, frame, start, to_beta = identity,
       v <- NA_real_
     }
     if (is.na(v)) NULL else outer_from_template(tpl, obj, frame)
+  }
+  # the marginal's start, where the working start follows it
+  marg <- NULL
+  finish <- function(out, alt) {
+    if (!is.null(marg)) {
+      alt <- c(marg$alt, list(out$par), alt)
+      out$par <- marg$par
+    }
+    if (length(alt)) out$env$.frmtmb_gp_alt <- alt
+    out
   }
   if (!is.null(m)) {
     p <- at_point(m)
@@ -1202,8 +1315,12 @@ gp_start_scan <- function(obj, template, frame, start, to_beta = identity,
         obj$env$.frmtmb_gp_marginal <- c(obj$env$.frmtmb_gp_marginal,
                                          jm$value)
       }
-      if (length(alt)) obj$env$.frmtmb_gp_alt <- alt
-      return(obj)
+      if (!any(vapply(frame[["re_blocks"]] %||% list(), function(bk) {
+        identical(bk[["covstruct"]], "hsgp")
+      }, NA))) {
+        return(finish(obj, alt))
+      }
+      marg <- list(par = p, alt = alt)
     }
   }
   w <- tryCatch(gp_start_working(frame, template, body = body),
@@ -1232,7 +1349,7 @@ gp_start_scan <- function(obj, template, frame, start, to_beta = identity,
   body <- intersect(covered, w[["body"]])
   if (!length(covered) ||
         (!length(w$alts) && !length(w$joint) && !length(body))) {
-    return(out)
+    return(finish(out, list()))
   }
   saved <- obj_state_save(obj)
   on.exit(obj_state_restore(obj, saved), add = TRUE)
@@ -1260,8 +1377,7 @@ gp_start_scan <- function(obj, template, frame, start, to_beta = identity,
       alt <- c(alt, list(p))
     }
   }
-  if (length(alt)) out$env$.frmtmb_gp_alt <- alt
-  out
+  finish(out, alt)
 }
 
 #' A second descent from the working marginal's next local maximum
@@ -1630,7 +1746,10 @@ gp_profile_applies <- function(frame) {
 #' the steps run to `gp_relin_ls_min` of the median nearest-neighbor gap
 #' (below it gp_relin_regular() refuses a descent's end); up, at most
 #' `gp_profile_up` steps. Each direction stops at its first point above
-#' the fit; the better of the two is the start, else `NULL`. The descent
+#' the fit; the better of the two is the start, else `NULL`. It does not
+#' stop where its steps fall far below the fit: a capped step reads below
+#' its profile, and on `bf(y ~ gp(x), sigma ~ z)` at low noise a step
+#' 22.07 below the fit came before one 19.41 above it. The descent
 #' that follows frees the length scales. The first step of each direction
 #' runs its optimization to convergence; the later ones at most
 #' `gp_profile_iter` iterations, as they only have to show a point above
@@ -1895,6 +2014,37 @@ gp_body_relin_rounds <- 3L
 gp_profile_step <- 1.5
 gp_profile_up <- 2L
 gp_profile_iter <- 5L
+
+#' `theta` with each approximate gp() block below the spacing its basis
+#' resolves (gp_basis_white()) moved back along its flat ridge to that
+#' limit. There every basis sd is about `sd * prod(ls)^(1/2)` times a
+#' constant, for each of brms's kernels, so the sd and the length scales
+#' trade along a ridge on which the likelihood barely moves. The
+#' marginal's descent ran out on it to a log sd of 2300, the fit stayed
+#' there, and its standard errors could not be built. The length scales
+#' are set to `gp_basis_white_frac` of the spacing, and the log sd moved
+#' to keep `log sd + sum(log ls) / 2` (`D` times the one length scale of
+#' an isotropic block).
+#'
+#' @noRd
+gp_hsgp_ridge_back <- function(frame, theta) {
+  for (bk in frame[["re_blocks"]] %||% list()) {
+    ti <- bk[["theta_idx"]]
+    if (!identical(bk[["covstruct"]], "hsgp") ||
+          !gp_basis_white(bk, theta[ti])) {
+      next
+    }
+    sp <- bk[["gp_spacing"]]
+    old <- theta[ti][-1L]
+    new <- if (length(old) == 1L) {
+      log(gp_basis_white_frac * max(sp))
+    } else log(gp_basis_white_frac * sp)
+    w <- if (length(old) == 1L) length(sp) else 1
+    theta[ti[1L]] <- theta[ti[1L]] + w * sum(old - new) / 2
+    theta[ti[-1L]] <- new
+  }
+  theta
+}
 
 #' Whether the objective at the marginal's maximum reads the marginal's value,
 #' to `1e-6` relative: a gaussian field integrates out exactly, so the two

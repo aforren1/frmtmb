@@ -1380,7 +1380,8 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                           announce_start = FALSE,
                           check_se = announce_start,
                           gp_body = is.null(start),
-                          starts_cold = is.null(start) && is.null(template)) {
+                          starts_cold = is.null(start) && is.null(template),
+                          gp_relin = NULL) {
   lower_arg <- lower
   upper_arg <- upper
   # The user's own cold start: no caller start and no refit's warm start.
@@ -1392,7 +1393,8 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
   # (gp_start_scan()) and the restart at a prior's location
   # (prior_conflict_escape()). refit(), influence(), anova()'s ML refit
   # and frm_allfit() hand a template or a start, or set starts = 0 and
-  # announce nothing, so none of the three runs there.
+  # announce nothing, so none of the three runs there; refit() asks for
+  # the gp() readings alone (`gp_relin`).
   cold_start <- starts_cold
   vb <- verbose_level(control)
   n_imp <- as.integer(importance %||% 0L)
@@ -1794,10 +1796,11 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     obj <- gp_start_scan(obj, template, frame, start, to_beta = function(b) {
       if (is.null(bw)) b else beta_whiten_map(b, bw, inv = TRUE)
     }, body = gp_body,
-    # the user's own fit from its cold start only: the autoscale pre-fit,
-    # refit() and influence() only supply or reuse a start, and the
-    # second reading there doubled its cost for nothing
-    relin = gp_body && announce_start && cold_start)
+    # the user's own fit from its cold start, and refit() (`gp_relin`),
+    # whose new response is a new fit: the autoscale pre-fit and
+    # influence() only supply or reuse a start, and the second reading
+    # there doubled its cost for nothing
+    relin = gp_relin %||% (gp_body && announce_start && cold_start))
     opt <- fit_error_context(
       spec, start, REML, control, quadrature, prior,
       tryCatch(optimize_obj(obj, ctl_opt, bounds, par_units, verbose = vb,

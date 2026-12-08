@@ -38,6 +38,13 @@ parametric bootstrap: simulate responses with \code{\link[=simulate]{simulate()}
 each.
 }
 \details{
+A model with a \code{gp()} term, exact or approximate, costs more. Without
+\code{start}, the refit reads the field again at its optimum, as \code{\link[=frm]{frm()}}
+does on a cold call, because a new response can move the field to
+another maximum. On simulated \code{bf(y ~ gp(x), sigma ~ z)} refits this
+took 2.0 to 3.7 times as long, and on \code{gp(x, k = 12)} 1.5 to 2.1
+times. A \code{start} turns the reading off.
+
 A family's data built from the response
 (\code{frmtmb_family(aterm_data = )}) is built again from \code{newresp}. The
 family then reads the fit's own values of it, so it keeps what the

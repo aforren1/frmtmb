@@ -1,3 +1,66 @@
+# frmtmb (development version)
+
+## Gaussian processes
+
+* BREAKING: a fit with two or more exact `gp()` length scales gets one
+  more start. That is a fit with the levels of `gp(x, by = g)`, with
+  several exact `gp()` terms, or with one exact `gp(x, x2, iso = FALSE)`.
+  The starts before it set every length scale of a field to one value,
+  and with two or more fields the second moves every field at one share
+  of its distance. So no start reached a field that is rough along one
+  coordinate and smooth along another, or two terms of different
+  roughness. The new start begins at the best of those shares and moves
+  one unit at a time: every length scale of one term, then of one level,
+  and each coordinate of an `iso = FALSE` field on its own. The fit
+  descends from each start and keeps the highest end. On 660 simulated
+  fits of 16 such models, 59 stopped short of the maximum at convergence
+  code 0 with no warning, by up to 25.9 (6 by more than 10). Now 42 do,
+  by up to 7.3 (none by more than 10); 20 fits end higher, and none ends
+  more than 1e-3 lower. Six fits that did not move, each with its noise
+  at the nugget, now warn otherwise: 4 report code 1 where they reported
+  0, one that was silent names the nugget (`frmtmb_gp_nugget`), and one
+  names it no more. Of 40 fits of one `gp(x, x2, iso = FALSE)` field, 7
+  stopped silently short by up to 14.2; now 3 do, by up to 3.1. The
+  starts multiply the time of such a fit by about 1.3, and of
+  `gp(x, x2, by = g, iso = FALSE)` by about 1.4. Most fits still short
+  are on a step-shaped curve, or are poisson, bernoulli or binomial fits
+  whose higher value is a white-noise field, which the fit refuses on
+  purpose.
+* BREAKING: the gaussian start of a model with an exact `gp()` now
+  reads an approximate `gp(..., k = )` beside it. Its covariance could
+  not be formed where the start differentiates it, so the start fell
+  back to the working response, which leaves the approximate field out,
+  and every exact field started long. The marginal sweeps no approximate
+  field's length scale, so the working response's start, which the fit
+  had before, stays a start after the marginal's: from the marginal's
+  maximum alone `y ~ gp(x) + gp(x2, k = 5)` switched the approximate
+  field off and stopped 5.27 short. Of 40 simulated fits of
+  `y ~ g + gp(x, by = g) + gp(x2, k = 10)`, 9 stopped short at code 0
+  with no warning, by up to 14.1; now none do. Of 40 fits of
+  `y ~ gp(x) + gp(x2, k = 10)`, 2 stopped short by up to 29.8; now none
+  do. On 140 more fits with `k =` 5, 10 and 40, a by-term and an
+  `iso = FALSE` approximate field, `sigma ~ z` and poisson responses, 24
+  stopped silently short, by up to 40.9; now 9 do, each as short as
+  before (those with `sigma ~ z` or a poisson response, which this
+  start does not reach), and none ends more than 1e-3 lower. Where the
+  approximate field's length scale falls below what its basis
+  resolves, its sd and length scale trade along a flat ridge, and the
+  start places it at the edge of that region. The two starts take 1.6
+  to 2.1 times as long as the working start alone. Standard errors are
+  computed as before: the marginal serves the start only.
+* BREAKING: `refit()` now reads a `gp()` field, exact or approximate,
+  again at its optimum, as a cold fit does (the readings of a nonlinear
+  body, of the mean's working response, of the length scale's profile,
+  and the grid of an approximate field). On 100 simulated refits of
+  `bf(y ~ gp(x), sigma ~ z)` to a new response, 2 stopped below a cold
+  fit on that response, by 6.63 and 1.30, at code 0 with no warning; now
+  none do. Refits of models with approximate `gp(x, k = 10)` fields end
+  0.09 to 0.57 higher on some responses, and one that stopped at code 1
+  now ends at code 0. So a refit of a `gp()` model, and `frm_bootstrap()`
+  on it, takes longer: on simulated bootstraps of 10 refits, 2.0 to 3.7
+  times as long for `bf(y ~ gp(x), sigma ~ z)` and 1.5 to 2.1 times for
+  `gp(x, k = 12)`. A `start` given to `refit()` turns the readings off.
+
 # frmtmb 0.87.1
 
 * The interior density of `xbeta()` keeps its digits at a large `phi`.

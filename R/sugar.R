@@ -225,6 +225,13 @@ prior_summary.frmtmb_fit <- function(object, ...) {
 #' parametric bootstrap: simulate responses with [simulate()], refit to
 #' each.
 #'
+#' A model with a `gp()` term, exact or approximate, costs more. Without
+#' `start`, the refit reads the field again at its optimum, as [frm()]
+#' does on a cold call, because a new response can move the field to
+#' another maximum. On simulated `bf(y ~ gp(x), sigma ~ z)` refits this
+#' took 2.0 to 3.7 times as long, and on `gp(x, k = 12)` 1.5 to 2.1
+#' times. A `start` turns the reading off.
+#'
 #' @param object A `frmtmb_fit` for a univariate model.
 #' @param newresp Replacement response: a vector of the original length,
 #'   or a matrix of the original dimensions for matrix responses. A
@@ -338,7 +345,11 @@ refit.frmtmb_fit <- function(object, newresp, start = NULL, ...) {
                 quadrature = isTRUE(object$quadrature),
                 importance = object$importance$draws %||% 0L,
                 template = if (is.null(start)) object$estimates,
-                data2 = object$data2 %||% list())
+                data2 = object$data2 %||% list(),
+                # an exact gp() is read again at the refit's optimum, as
+                # in a cold fit: without it a refit to a new response
+                # stopped up to 6.63 nats below the cold fit
+                gp_relin = is.null(start))
 }
 
 #' A bernoulli `newresp` on the 0/1 codes the fit stores. It holds the

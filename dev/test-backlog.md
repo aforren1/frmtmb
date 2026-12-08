@@ -4886,6 +4886,63 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-12-05
+
+### From lane gpjoint
+
+- **MEDIUM. Gaussian fits with two or more exact gp() length scales
+  still stop silently short, mostly on a step-shaped curve.** On the
+  660-row grid of the item "Fits with two or more exact gp() blocks
+  still stop silently short" (rebuilt as `dev/gpjoint-data.R`; seed
+  91000 + 37 seed + n and 74000 + 31 seed + n), after the unit sweep of
+  the round of 2026-12-05 the gaussian classes keep 16 silent short
+  fits. The step curve: `by step 80 2` 7.303, `byc step 80 4` 4.092,
+  `by3u step 40 4` 4.266, `zby step 40 3` 6.018, `byiso step 80 3`
+  5.261, `byiso step 40 2` 1.476, `by step 80 4` 0.161, `zby step 80 3`
+  0.389, `byiso step 80 4` 0.040. Others: `zby two 80 2` 5.831, `byiso
+  two 80 2` 2.797, `byiso mix 40 3` 1.753, `byiso smooth 40 4` 1.048,
+  `zby wig 40 3` 0.413, `byiso wig 40 2` 0.025, `by3 two 40 1` 0.016.
+  The unit sweep run twice, every unit's best cell descended, and the
+  sweep from each of the 3 best joint steps moved 2 of these
+  (`byiso mix 40 3`, `byiso step 80 4`) and no step row
+  (`dev/gpjoint-var.R`, `dev/gpjoint-findings.md`).
+- **LOW. Most non-gaussian rows of that grid are short only of a
+  white-noise field.** Refitting each short row's reference
+  (`dev/gpjoint-white.R`): of the 12 silent poisson 3-level `gp(by =
+  g)` shorts, 11 references hold a field whose length scale is below
+  half the median gap between positions (0.017 to 0.437 of it); the
+  bernoulli references warn `frmtmb_gp_laplace`; 2 of 3 poisson 2-level,
+  the binomial one and 1 of 5 Gamma are white too. The fit refuses such
+  a field on purpose (gp_relin_regular()), so the grid's count should
+  read them apart. Regular references still above the fit: `pby3 wig 80
+  3` 2.284, Gamma 4 rows (0.031 to 0.691), `pois2 mix 40 3` 0.509 and
+  `step 40 3` 0.152, `byp step 80 3` 0.120.
+- **LOW. The outer Hessian's differences stop with "'to' must be a
+  finite number" at an extreme theta.** Seen on the lane's intermediate
+  build, where an approximate gp() field ran out on its flat sd and
+  length-scale ridge to a log sd of 799 and 2300 (`hsmix mix 40 1`,
+  `bymix wig 80 4` of that grid): the fit's standard errors were "not
+  computed: building the Hessian at the optimum failed ('to' must be a
+  finite number)", from `seq()` in the standard-error code. The start
+  now keeps such a field off the ridge, so no fit of the grid reaches
+  it; the standard-error code itself is unchanged and the case is not
+  reproduced on 0.87.1.
+
+- **MEDIUM. `bf(y ~ gp(x) + gp(x2, k = 10), sigma ~ z)` stops silently
+  short by 35.5.** Found by the review of this lane: on its grid of an
+  approximate gp() beside an exact one (seed 62000 + 43 seed + n, n 40
+  and 80, seeds 1 and 2, noise 0.05 exp(0.5 z)), row `two 80 2` ends
+  35.505 below the best of 10 theta starts at code 0 with no warning, on
+  0.87.1 and on this lane's build alike. `sigma ~ z` keeps the model out
+  of the gaussian marginal, and the working start reads exact blocks
+  only (`gp_start_working()`), so the approximate field starts at its
+  default. 1 of 20 rows of that class.
+- **LOW. Poisson `g + gp(x, by = g) + gp(x2, k = 10)` stops silently
+  short on 7 of 20 fits, by up to 1.621.** Same grid, the response
+  poisson with log mean f(x) / 2 + 0.5 cos(x2) + 1; the same on 0.87.1
+  and on this lane's build. The working start reads the exact blocks and
+  leaves the approximate field at its default.
+
 ## Filed at the 0.87.0 release (2026-12-05)
 
 ### From lane trunc
@@ -5150,6 +5207,7 @@ none is a regression of this release.
   14.07) at 1.87 times the time of the fit (dev/gpby-r87-mgrid.R; review
   of lane gpby, 2026-12-03, H2). Not reached: a joint sweep that also
   moves each dimension of an `iso = FALSE` block apart.
+  CLOSED in the round of 2026-12-05 (lane gpjoint): a unit sweep (each term, level and iso = FALSE coordinate) and the approximate field in the marginal; silent short 59 -> 42 of 660, worst 25.90 -> 7.30; the rest refiled ("From lane gpjoint").
 - **LOW. `gp(x, by = g, scale = FALSE)` stops with "incorrect number of
   dimensions" where a level's x has one value.** brms 2.24.0's
   `standata()` takes it (`Nsubgp_1 = 15 15 1`). With `scale = TRUE`
@@ -5506,6 +5564,7 @@ Record: `dev/drawlaw-findings.md`.
   below the warm refit once (`step 40 2` 9.980858 against 12.169095,
   2.19). A simulation that refits is not held to the cold fit's search
   (review of lane gp, findings 4 and 5; dev/reviews/gp-rv-refit.R).
+  CLOSED in the round of 2026-12-05 (lane gpjoint): refit() reads the gp() field again at its optimum (gp_relin); refits short of the cold fit 2 of 100 -> 0 of 100.
 - **LOW. On the late path the gp() conditions are said before the late
   sawtooth scan.** By reading only, not built: on a model with a
   nonlinear body whose returned fit is an unannounced refit, R/fit.R:1178

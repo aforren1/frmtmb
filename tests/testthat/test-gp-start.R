@@ -372,7 +372,7 @@ test_that("the marginal reads the tape's objective at one point", {
   specs <- list(y ~ gp(x), y ~ z + gp(x), y ~ gp(x, by = f), y ~ gp(x, by = w),
                 y ~ gp(x) + gp(z), y ~ z + gp(x) + (1 | g), y ~ gp(xr),
                 y ~ gp(x, z, iso = FALSE), y ~ gp(x) + s(z),
-                y | se(s) ~ gp(x))
+                y | se(s) ~ gp(x), y ~ gp(x) + gp(z, k = 10))
   for (sp in specs) {
     fit <- allow_warnings(frm(sp, data = d),
                           c("Optimizer did not report", "gradient"))
@@ -817,9 +817,16 @@ test_that("the body is linearized again only for its field, with no start", {
   n_relin <- 0L
   allow_warnings(update(fit, data = dE), ok)
   expect_gt(n_relin, 0L)
-  # refit() is handed the fit's estimates, so it has a start
+  # refit() reads the field again at its optimum, as a cold fit does: a
+  # new response is a new fit, and without it a refit stayed below the
+  # cold fit
   n_relin <- 0L
   allow_warnings(refit(fit, newresp = dE$y * 1.01), ok)
+  expect_gt(n_relin, 0L)
+  # a caller's start to refit() turns it off
+  n_relin <- 0L
+  allow_warnings(refit(fit, newresp = dE$y * 1.01,
+                       start = list(beta = fit$estimates$beta)), ok)
   expect_identical(n_relin, 0L)
   n_relin <- 0L
   allow_warnings(frm(fE, data = dE,
@@ -855,4 +862,62 @@ test_that("a caller's start turns the body start off on every refit path", {
   af <- frm_allfit(fit, optimizers = "nlminb", start_from_mle = FALSE)
   expect_identical(n_body, 0L)
   expect_s3_class(af, "frmtmb_allfit")
+})
+
+# Rows of a measured grid: bf(y ~ gp(x), sigma ~ z), the curve
+# sin(x) + 0.3 sin(12 x) + (x > 6), noise s exp(0.7 z), n 60
+gs_multi_row <- function(seed, s) {
+  set.seed(seed)
+  n <- 60L
+  x <- sort(round(stats::runif(n, 0, 10), 4))
+  z <- stats::rnorm(n)
+  # the grid drew a second coordinate and two groupings here
+  stats::runif(n)
+  sample(c("a", "b"), n, TRUE)
+  sample(letters[1:6], n, TRUE)
+  f <- sin(x) + 0.3 * sin(12 * x) + (x > 6)
+  data.frame(x = x, z = z, y = f + s * exp(0.7 * z) * stats::rnorm(n))
+}
+
+test_that("the profile start climbs past a deep step at low noise", {
+  # The ladder's capped steps read below the profile: one read 22.07 below
+  # the fit and the next 19.41 above it. Stopping a direction 20 below the
+  # fit left these fits 23.63 and 9.98 short at code 0 with no warning
+  skip_on_cran()
+  fo <- bf(y ~ gp(x), sigma ~ z)
+  for (r in list(c(72552, 0.005), c(73798, 0.01))) {
+    d <- gs_multi_row(r[1], r[2])
+    fit <- frm(fo, data = d, family = gaussian())
+    ref <- -Inf
+    for (ls in c(0.05, 0.1, 0.2, 0.3, 0.5, 1, 2, 4)) {
+      th <- fit$estimates$theta
+      th[2] <- log(ls)
+      g <- suppressWarnings(frm(fo, data = d, family = gaussian(),
+                                start = list(theta = th)))
+      ref <- max(ref, as.numeric(logLik(g)))
+    }
+    l0 <- as.numeric(logLik(fit))
+    expect_gte(l0, ref - 1e-6 * abs(ref))
+  }
+})
+
+test_that("beside an approximate gp() the working start stays a start", {
+  # From the gaussian marginal's maximum the fit switched the approximate
+  # field off and stopped 5.27 below the fit the working start reaches
+  skip_on_cran()
+  set.seed(62126)
+  n <- 40L
+  x <- sort(round(stats::runif(n, 0, 10), 4))
+  x2 <- round(stats::runif(n, 0, 10), 4)
+  stats::runif(n)
+  stats::rnorm(n)
+  sample(c("a", "b"), n, TRUE)
+  d <- data.frame(x = x, x2 = x2,
+                  y = sin(7 * x) + 0.2 * x + 0.5 * cos(x2) +
+                    0.05 * stats::rnorm(n))
+  fo <- bf(y ~ gp(x) + gp(x2, k = 5))
+  fit <- frm(fo, data = d)
+  ref <- frm(fo, data = d, start = list(theta = c(0, log(0.2), 0.5, -1.35)))
+  l1 <- as.numeric(logLik(ref))
+  expect_gte(as.numeric(logLik(fit)), l1 - 1e-6 * abs(l1))
 })

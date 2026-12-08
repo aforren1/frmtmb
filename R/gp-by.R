@@ -81,26 +81,34 @@
 #' length scale at its optimum, in steps of 1.5 down to half the median
 #' distance between neighboring positions and two steps up, and descends
 #' again from the first step that is higher. This runs on your own call
-#' without `start`, not in `refit()`. On one simulated grid of 150 fits of
-#' `bf(y ~ gp(x), sigma ~ z)` it reached the higher maximum on the 7 that
-#' had stopped 1.4 to 24 below it, and it multiplied the time of a fit by
-#' 2.1 to 2.6 (n 40 to 160), and at n 40 and 80, under
-#' `sigma ~ s(z, k = 5)` by 2.1 to 2.3 and for a Gamma response with
-#' `shape ~ z` by 3.1 to 4.0.
+#' without `start`, and in `refit()` without `start`. On one simulated
+#' grid of 150 fits of `bf(y ~ gp(x), sigma ~ z)` it reached the higher
+#' maximum on the 7 that had stopped 1.4 to 24 below it, and it
+#' multiplied the time of a fit by 2.1 to 2.6 (n 40 to 160), and at n 40
+#' and 80, under `sigma ~ s(z, k = 5)` by 2.1 to 2.3 and for a Gamma
+#' response with `shape ~ z` by 3.1 to 4.0.
 #' Short stops remain: other noise can leave a fit short, and
 #' `gp(by = )` fits can stop short by much more, so compare fits from
 #' other starts (`start = list(theta = )`).
 #'
-#' A model with two or more exact fields, as the levels of `gp(x, by = g)`
-#' are, gets a second start. The first start moves one field's length
-#' scale at a time. The levels of a factor `by` share sigma, so the
-#' fields not yet moved inflate the noise, and every level can start
-#' long. The second start moves every field's length scale at once. The
-#' fit descends from both and keeps the higher end. On one simulated grid
-#' of 660 such fits, 139 stopped short with no warning, by up to 147.
-#' With the second start 62 stop short, by up to 25.9. The second start
-#' multiplies the time of a fit by about 1.4, and by up to about 1.6 for
-#' `gp(by = g)` with three levels or `iso = FALSE`.
+#' A model with two or more exact length scales gets more starts: the
+#' levels of `gp(x, by = g)`, several `gp()` terms, or one `gp()` term
+#' with `iso = FALSE`. The first start moves one field's length scale at a
+#' time. The levels of a factor `by` share sigma, so the fields not yet
+#' moved inflate the noise, and every level can start long. With two or
+#' more fields, a second start moves every field's length scales at once.
+#' One more start begins at the best of those and moves one unit at a
+#' time: every length scale of one term, then of one level, and each
+#' coordinate of an `iso = FALSE` field on its own. So one field with
+#' `iso = FALSE` gets one more start, and two or more fields get two. The
+#' fit descends from every start and keeps the highest end. On one
+#' simulated grid of 660 such fits, the first two starts alone left 59
+#' short with no warning, by up to 25.9; with the new start 42 stop
+#' short, by up to 7.3. The starts multiply the time of a fit by about
+#' 1.3, and by about 1.4 for `gp(by = g)` with `iso = FALSE`.
+#' An approximate field (`k =`) beside an exact one is in the gaussian
+#' marginal that these starts read, and the working response's start
+#' stays a start beside it.
 #'
 #' @section Kernels:
 #' `cov =` takes brms's four kernels: `"exp_quad"` (the default), `"matern52"`,
