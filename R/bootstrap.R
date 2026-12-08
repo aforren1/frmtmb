@@ -53,6 +53,18 @@
 #' fewer, at the same maximized log-likelihood. Write `thres(K)` there to
 #' pin it.
 #'
+#' @section Time:
+#' Every replicate is a full refit, with the checks and searches of the
+#' fit. An `asym_laplace()` fit with an estimated quantile, a scale
+#' model `sigma ~ z` or a quantile model `quantile ~ z` searches for the
+#' highest maximum in every replicate (see [frmtmb-families], "Quantile
+#' regression inference"), so each replicate is proved the highest
+#' maximum where the fit is, and costs the search: for `quantile ~ z`,
+#' 20 replicates of 200 rows took 31.6 to 33.9 s where a refit without
+#' the search took 0.5 s (none of those replicates proved), and 5
+#' replicates of 1000 rows 26.5 s against 0.4 s. On data where the
+#' search does not settle each replicate pays up to its work cap.
+#'
 #' @return A `frmtmb_boot` object: `t0` (FUN at the original fit), `t`
 #'   (`nsim` x `length(t0)` matrix), and `converged`. `confint()` gives
 #'   percentile intervals.

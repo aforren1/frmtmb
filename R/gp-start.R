@@ -1108,7 +1108,8 @@ gp_working_y <- function(frame, lp) {
   } else if (fam %in% c("gaussian", "student", "skew_normal", "exgaussian",
                         "asym_laplace", "huber", "gen_extreme_value", "gamma",
                         "weibull", "frechet", "exponential", "inverse.gaussian",
-                        "beta")) {
+                        "beta",
+                        "quantile_elf")) {
     y
   } else {
     return(NULL)

@@ -121,9 +121,9 @@ does not change with the data. Use these steps:
 quantile between 0.1 and 0.9.
 \item Use a smaller value, such as \code{0.1}, for a large sample. There a
 bias of a fixed size is a larger part of the standard error.
-\item Use a larger value, such as \code{1}, for a model with a group-level
-term in \code{mu} (see "Group-level terms"). Accept a larger bias away
-from the median.
+\item For a model with a group-level term in \code{mu} that \code{frm()} fits by
+the Laplace approximation (see "Group-level terms"), use a larger
+value, such as \code{1}. Accept a larger bias away from the median.
 \item To see the effect of the choice, fit two values and compare \code{mu}.
 }
 }
@@ -182,6 +182,30 @@ density is less noisy. \code{quantreg::summary.rq(se = "nid")} covered
 
 \section{Group-level terms}{
 
+Unless the call sets \code{quadrature}, \code{frm()} first fits a
+\code{quantile_elf()} model with group-level terms by quadrature
+(\code{quadrature = TRUE}), and where the rule refuses the model (crossed,
+correlated or multi-membership terms, a nested model past
+\code{frmtmb_control(quad_max_gb = )}, \code{mi()}, \code{me()}, \code{trunc()}, a
+smooth, a residual correlation term, REML or profiling), it fits by
+the Laplace approximation, as \code{quadrature = FALSE} does. On
+the 200 fits described below (smoothing 0.1 to 1) no fit stopped
+below a point of its own profile in the group sd, and none warned,
+where on the Laplace approximation 14 of the 150 at smoothing 0.1 to
+0.5 stopped below one, 3 of them silently. The quadrature
+log-likelihood was within 1.1e-3 of each group's integral by
+\code{integrate()} at smoothing 0.1, and 1.7e-4 above it; the Laplace
+approximation was up to 10.9 away. A fit took 0.3 to 1.1 s at 80 to
+100 rows, against 0.1 to 0.9 s with the Laplace approximation and
+the check. Other default fits with a group-level term are slower
+too: on 120 rows a nested \code{(1 | g / k)} took 4.0 s against 0.2 s on
+the Laplace approximation, and a \code{cens()} model 24.2 s against 7.6 s.
+A model the rule refuses pays the attempt before its Laplace fit:
+0.1 s for an \code{mm()} term on 120 rows, and 0.9 s for a nested model on
+2000 rows that needed too much memory. \code{\link[=vcov_cluster]{vcov_cluster()}} refuses a
+quadrature fit; for its
+cluster sandwich, fit with \code{quadrature = FALSE}.
+
 With \code{(1 | g)} in \code{mu}, the Laplace approximation falls as the group
 sd grows without end, so it has a highest point. That point can be
 the boundary \code{sd = 0}. For \code{asym_laplace()} it rises without end
@@ -224,9 +248,8 @@ Newton search.
 
 Use these steps for a model with a group-level term:
 \enumerate{
-\item Use \code{smoothing = 1}.
-\item For the estimates, use \code{quadrature = TRUE} where it applies (one
-scalar grouping factor).
+\item Where \code{frm()} integrates by quadrature, the default smoothing is
+fine. On the Laplace approximation, use \code{smoothing = 1}.
 \item For standard errors, know what each route gives:
 \itemize{
 \item The Laplace fit: \code{vcov_cluster(fit, ~ g, "CR0", full = TRUE)}

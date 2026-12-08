@@ -451,10 +451,13 @@ ald_est_at <- function(fit, par) {
 #' basis `h`, `margin` (the least distance of an `s` inside its
 #' interval; negative outside, 0 for a solution that is not unique),
 #' `ok` and the residuals `r` (0 on the basis); NULL when no vertex was
-#' reached.
+#' reached. `q` is `1 - p`, given apart where `p` is within rounding of 1
+#' (a quantile model's rows far in its tail), so that the weight on the
+#' negative residuals is not lost.
 #'
 #' @noRd
-ald_vertex <- function(X, y, w, p, b0, h0 = NULL, iter = NULL) {
+ald_vertex <- function(X, y, w, p, b0, h0 = NULL, iter = NULL, q = 1 - p,
+                       mtol = ald_margin_tol) {
   n <- nrow(X)
   k <- ncol(X)
   if (n < k) return(NULL)
@@ -464,12 +467,12 @@ ald_vertex <- function(X, y, w, p, b0, h0 = NULL, iter = NULL) {
     m <- min(n, 4L * k)
     repeat {
       cand <- ord[seq_len(m)]
-      q <- qr(t(X[cand, , drop = FALSE]))
-      if (q$rank == k || m == n) break
+      qc <- qr(t(X[cand, , drop = FALSE]))
+      if (qc$rank == k || m == n) break
       m <- min(n, 2L * m)
     }
-    if (q$rank < k) return(NULL)
-    h <- cand[q$pivot[seq_len(k)]]
+    if (qc$rank < k) return(NULL)
+    h <- cand[qc$pivot[seq_len(k)]]
   }
   iter <- iter %||% (50L + 10L * k)
   for (it in seq_len(iter)) {
@@ -478,18 +481,21 @@ ald_vertex <- function(X, y, w, p, b0, h0 = NULL, iter = NULL) {
     if (is.null(b)) return(NULL)
     r <- y - drop(X %*% b)
     r[h] <- 0
-    psi <- w * (p - (r < 0))
+    psi <- w * p
+    neg <- r < 0
+    psi[neg] <- -(w[neg] * q[neg])
     psi[h] <- 0
     g <- drop(crossprod(X, psi))
     u <- tryCatch(solve(t(Xh), -g), error = function(e) NULL)
     if (is.null(u)) return(NULL)
     s <- u / w[h]
-    lo <- p[h] - 1
+    lo <- -q[h]
     hi <- p[h]
     margin <- min(hi - s, s - lo)
-    if (margin >= -ald_margin_tol) {
+    mt <- if (length(mtol) == 1L) mtol else mtol[h]
+    if (all(hi - s >= -mt & s - lo >= -mt)) {
       return(list(b = b, h = h, margin = margin, ok = TRUE, iter = it,
-                  r = r))
+                  r = r, s = s))
     }
     # the leaving row: the steepest descent of the objective along its
     # edge, per unit move of its residual
@@ -547,12 +553,12 @@ ald_tie_eps <- 1e-9
 #' perturbation only finds the basis, it is not in the proof.
 #'
 #' @noRd
-ald_vertex_ties <- function(X, y, w, p, b0) {
+ald_vertex_ties <- function(X, y, w, p, b0, q = 1 - p, mtol = ald_margin_tol) {
   n <- length(y)
   scale <- 1 + max(abs(y))
   pat <- ((seq_len(n) * 0.6180339887498949) %% 1) - 0.5
   yp <- y + ald_tie_eps * scale * pat
-  v <- ald_vertex(X, yp, w, p, b0)
+  v <- ald_vertex(X, yp, w, p, b0, q = q, mtol = mtol)
   if (is.null(v)) return(NULL)
   h <- v$h
   Xh <- X[h, , drop = FALSE]
@@ -565,26 +571,31 @@ ald_vertex_ties <- function(X, y, w, p, b0) {
   zero <- abs(r) <= 1e-12 * scale
   if (any(!zero & sign(r) != sign(rp))) return(NULL)
   neg <- ifelse(zero, rp < 0, r < 0)
-  psi <- w * (p - neg)
+  psi <- w * p
+  psi[neg] <- -(w[neg] * q[neg])
   psi[h] <- 0
   g <- drop(crossprod(X, psi))
   u <- tryCatch(solve(t(Xh), -g), error = function(e) NULL)
   if (is.null(u)) return(NULL)
   s <- u / w[h]
-  margin <- min(p[h] - s, s - (p[h] - 1))
-  if (margin < -ald_margin_tol) return(NULL)
+  margin <- min(p[h] - s, s + q[h])
+  mt <- if (length(mtol) == 1L) mtol else mtol[h]
+  if (!all(p[h] - s >= -mt & s + q[h] >= -mt)) return(NULL)
   list(b = b, h = h, margin = margin, ok = TRUE, iter = v$iter, ties = TRUE,
-       r = r)
+       r = r, s = s)
 }
 
 #' ald_vertex() from the last basis, then from the rows nearest `b0`,
 #' then with the ties broken.
 #'
 #' @noRd
-ald_vertex_try <- function(X, y, w, p, b0, h0 = NULL) {
-  v <- ald_vertex(X, y, w, p, b0, h0)
-  if (is.null(v) && length(h0)) v <- ald_vertex(X, y, w, p, b0)
-  v %||% ald_vertex_ties(X, y, w, p, b0)
+ald_vertex_try <- function(X, y, w, p, b0, h0 = NULL, q = 1 - p,
+                           mtol = ald_margin_tol) {
+  v <- ald_vertex(X, y, w, p, b0, h0, q = q, mtol = mtol)
+  if (is.null(v) && length(h0)) {
+    v <- ald_vertex(X, y, w, p, b0, q = q, mtol = mtol)
+  }
+  v %||% ald_vertex_ties(X, y, w, p, b0, q = q, mtol = mtol)
 }
 
 #' One local run of ald_polish(): from `par`, solve the location exactly
@@ -735,9 +746,13 @@ ald_scale_dir <- function(ls, ps, blk) {
 #' local maxima too (with the quantile fixed at 0.2, 4 of 40 fits stopped
 #' up to 0.153 below a multi-start maximum), and
 #' ald_scale_search() decides, inside ald_quantile_search() when the
-#' quantile is estimated ("scale"). A quantile model (`quantile ~ z`) or
-#' a scale model with more terms has no proof: `quantile ~ z` fits
-#' were measured 1.89 below a multi-start maximum.
+#' quantile is estimated ("scale"). With a quantile model of one term on
+#' the logit link, `quantile ~ z`, and a constant sigma, the profile in
+#' the model's two coefficients has several local maxima too (17 of 40
+#' fits stopped up to 1.885 below the highest), and ald_qmodel_search()
+#' decides ("qmodel"). A quantile model with more terms or another link,
+#' one beside a scale model, or a scale model with more terms has no
+#' proof.
 #'
 #' The constant's link may be any that maps its coefficient one-to-one
 #' onto the parameter's range: the likelihood is then the same function
@@ -833,21 +848,34 @@ ald_case_one <- function(fit, r, blk, bounds, om) {
                             "proved highest maximum")))
   }
   fixed_q <- !length(pq[!is.na(pq)])
-  if (!fixed_q && (!intercept_only(lq, dpar_links_unit) ||
-                     length(pq) != 1L)) {
-    return(local_why(paste0("the quantile has a model, so the likelihood ",
-                            "has several local maxima"),
+  qdir <- if (!fixed_q && sig_const && !intercept_only(lq, dpar_links_unit)) {
+    ald_qmodel_dir(lq, pq, blk)
+  }
+  if (!fixed_q && is.null(qdir) && (!intercept_only(lq, dpar_links_unit) ||
+                                      length(pq) != 1L)) {
+    return(local_why(paste0("the quantile has a model the search does not ",
+                            "read, so the likelihood can have several local ",
+                            "maxima"),
                      paste0("Fix the quantile for a quantile regression ",
                             "(bf(y ~ x, quantile = 0.5)), whose maximum is ",
-                            "then the highest")))
+                            "then the highest; a quantile model of one term ",
+                            "on the logit link (quantile ~ z) with a constant ",
+                            "sigma is searched for its highest maximum")))
   }
   zpos <- ald_lp_pos(fit, fr[["linpreds"]][[linpred_key(r, "zi")]], om)
   np <- length(fit$opt$par)
   lower <- rep_len(bounds$lower %||% -Inf, np)
   upper <- rep_len(bounds$upper %||% Inf, np)
   boxed <- function(pos) any(is.finite(lower[pos]) | is.finite(upper[pos]))
-  kind <- if (sig_const && fixed_q) "convex" else if (sig_const) "search" else
-    "scale"
+  kind <- if (sig_const && fixed_q) "convex" else if (!is.null(qdir)) {
+    "qmodel"
+  } else if (sig_const) "search" else "scale"
+  if (!is.null(qdir) && boxed(pq)) {
+    return(local_why(paste0("a bound on the quantile model limits the ",
+                            "search"),
+                     paste0("Without the bound on the quantile model, the ",
+                            "maximum is proved the highest")))
+  }
   # the concave case holds in a box on sigma, and the search over the
   # quantile ranges over the box's quantiles; the searches profile sigma
   # freely, so a box on it leaves them open
@@ -859,7 +887,7 @@ ald_case_one <- function(fit, r, blk, bounds, om) {
                             "is proved the highest")))
   }
   p_range <- c(0, 1)
-  if (!fixed_q) {
+  if (!fixed_q && is.null(qdir)) {
     q_c <- lq[["X"]][1L]
     ends <- c(lower[pq], upper[pq])
     pe <- vapply(ends, function(e) {
@@ -875,7 +903,7 @@ ald_case_one <- function(fit, r, blk, bounds, om) {
   list(kind = kind, resp = r, known = c(blk[["pos"]], ps,
                                         if (!fixed_q) pq, zpos),
        sig = ps, sig_c = if (sig_const) ls[["X"]][1L],
-       sig_link = ls[["link"]], dir = dir,
+       sig_link = ls[["link"]], dir = dir, qdir = qdir,
        q = if (!fixed_q) pq, q_c = if (!fixed_q) lq[["X"]][1L],
        q_link = if (!fixed_q) lq[["link"]], p_range = p_range)
 }
@@ -1236,6 +1264,17 @@ ald_scale_search <- function(blk, z, p, g0, b0, tol, h0 = NULL,
 #'
 #' @noRd
 ald_case_value <- function(cs, blk, par, p_fix) {
+  if (identical(cs$kind, "qmodel")) {
+    ab <- cs$qdir$ab_of(par[cs$q])
+    e <- (1 - cs$qdir$lam) * ab[1L] + cs$qdir$lam * ab[2L]
+    w <- blk[["w"]]
+    W <- sum(w)
+    r <- blk[["y"]] - drop(blk[["X"]] %*% par[blk[["pos"]]])
+    S <- sum(w * (stats::plogis(e) * pmax(r, 0) +
+                    stats::plogis(-e) * pmax(-r, 0)))
+    return(list(value = sum(w * ald_qm_h(e)) - W * log(S / W) - W,
+                qa = ab[1L], qb = ab[2L]))
+  }
   p <- if (is.null(cs$q)) p_fix else cs$q_link$linkinv(cs$q_c * par[cs$q])
   g <- if (identical(cs$kind, "scale")) {
     cs$dir$g_of(par[cs$sig])[["g"]]
@@ -1263,6 +1302,19 @@ ald_case_search <- function(cs, blk, par, p_fix, tol) {
   cur <- ald_case_value(cs, blk, par, p_fix)
   b <- par[blk[["pos"]]]
   W <- sum(blk[["w"]])
+  if (identical(cs$kind, "qmodel")) {
+    s <- ald_qmodel_search(blk, cs$qdir, cur$qa, cur$qb, b, tol)
+    out <- list(search = s, value = cur$value)
+    if (!identical(s$nomax %||% 0L, 0L)) out$nomax_end <- s$nomax
+    # a search that did not settle still moves the fit to a higher point
+    # it read; the fit then stays local
+    if (!isTRUE(s$value > cur$value + tol)) return(out)
+    start <- par
+    start[cs$q] <- cs$qdir$beta_of(s$qa, s$qb)
+    start[cs$sig] <- cs$sig_link$linkfun(s$S / W) / cs$sig_c
+    start[blk[["pos"]]] <- s$b
+    return(c(out, list(start = start)))
+  }
   if (identical(cs$kind, "search")) {
     s <- ald_quantile_search(blk, cur$p, b, tol, range = cs$p_range)
   } else if (is.null(cs$q)) {
@@ -1492,19 +1544,31 @@ ald_polish <- function(fit, bounds) {
       }
       sr <- ald_case_search(cs, blk, run$par, p_fix, tol)
       if (is.null(sr)) next
-      searches[[cs$resp]] <- sr$search[intersect(c("p", "g", "value", "evals",
+      searches[[cs$resp]] <- sr$search[intersect(c("p", "g", "qa", "qb",
+                                                   "value", "evals",
                                                    "proved"),
                                                  names(sr$search))]
-      if (!is.null(sr$nomax_end)) {
+      if (!is.null(sr$nomax_end) && identical(cs$kind, "qmodel")) {
+        # the quantile model moves to the highest point it read first
+        pq <- stats::plogis(c(sr$search$qa, sr$search$qb))
+        local <- paste0("the likelihood has no maximum: it still rises as ",
+                        "the quantile of response ", cs$resp, " goes to ",
+                        if (sr$nomax_end < 0) "0" else "1",
+                        " at every value of the quantile model's term (the ",
+                        "highest point the search found has quantiles ",
+                        format(min(pq), digits = 3), " to ",
+                        format(max(pq), digits = 3), ")")
+      } else if (!is.null(sr$nomax_end)) {
         local <- paste0("the likelihood has no maximum: it still rises as the ",
                         "quantile of response ", cs$resp, " goes to ",
                         if (sr$nomax_end < 0) "0" else "1",
                         " (the highest point the search found is at ",
                         "quantile ", format(sr$search$p, digits = 3), ")")
         break
-      }
-      if (!isTRUE(sr$search$proved)) {
-        what <- paste0("the search over ", if (cs$kind == "scale") {
+      } else if (!isTRUE(sr$search$proved)) {
+        what <- paste0("the search over ", if (cs$kind == "qmodel") {
+          "the quantile model"
+        } else if (cs$kind == "scale") {
           "the scale model"
         } else "the quantile", " of response ", cs$resp)
         local <- if (isTRUE(sr$search$nomax)) {
@@ -1517,7 +1581,6 @@ ald_polish <- function(fit, bounds) {
                  "programs times rows; options(frmtmb.ald_scale_work = ) ",
                  "raises it, and the time with it)")
         } else paste0(what, " did not settle")
-        break
       }
       if (!is.null(sr$start)) {
         idx <- c(blk[["pos"]], cs$sig, cs$q)
@@ -1526,9 +1589,13 @@ ald_polish <- function(fit, bounds) {
         targets[[cs$resp]] <- list(cs = cs, value = sr$search$value,
                                    p_fix = p_fix, search = sr$search)
       }
+      if (!is.null(local)) break
     }
     if (is.null(local) && !length(targets)) global <- TRUE
-    if (is.null(local) && length(targets)) {
+    # a higher point moves the fit there; it is the highest maximum only
+    # where every search settled (a quantile model's search that did not
+    # settle still returns the best point it read)
+    if (length(targets)) {
       # a higher maximum elsewhere: start there, in the box (a quantile
       # at the end of the searched range comes back through its link)
       start[tpos] <- pmin(pmax(start[tpos], lower[tpos]), upper[tpos])
@@ -1548,13 +1615,14 @@ ald_polish <- function(fit, bounds) {
       if (reached) {
         run <- run2
         hb <- hb2
-        global <- TRUE
-      } else {
+        global <- is.null(local)
+      } else if (is.null(local)) {
         tg <- targets[[1L]]
         p_t <- searches[[tg$cs$resp]]$p
         above <- tg$value - ald_case_value(tg$cs, blocks[[tg$cs$resp]],
                                            run$par, tg$p_fix)$value
-        local <- if (!is.null(tg$cs$q) && min(p_t, 1 - p_t) < 0.01) {
+        local <- if (!is.null(tg$cs$q) && length(p_t) == 1L &&
+                       min(p_t, 1 - p_t) < 0.01) {
           paste0("the likelihood is higher, ", format(above, digits = 3),
                  " above the fit, at quantile ", format(p_t, digits = 3),
                  ", toward the end of its range, where it need not have a ",
@@ -1637,8 +1705,8 @@ ald_local_message <- function(fit) {
          " fit is the exact quantile regression solution at the fitted ",
          "sigma and quantile, and a local maximum of the likelihood, but ",
          "it is not proved the highest: ", why, ". Such a likelihood can ",
-         "have several local maxima (with a quantile model, simulated ",
-         "fits stopped up to 1.89 below the highest). ",
+         "have several local maxima (with a quantile model, 17 of 40 ",
+         "simulated fits stopped up to 1.89 below the highest). ",
          cert$advice %||% "Fix the quantile for a quantile regression")
 }
 

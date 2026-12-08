@@ -1,3 +1,76 @@
+# frmtmb (development version)
+
+* BREAKING: an `asym_laplace()` or `zero_inflated_asym_laplace()` fit
+  without random effects whose quantile has a model of one term on the
+  logit link (`bf(y ~ x, quantile ~ z)`), with a constant sigma, is now
+  searched for the highest maximum of its likelihood. That likelihood
+  has several local maxima: on 40 simulated data sets of 200 rows, 17
+  fits stopped below the highest, by up to 1.89, and warned
+  `frmtmb_ald_local` with code 1. The search is a branch and bound over
+  the model's two coefficients on the whole plane, with sigma and the
+  location solved exactly at each point. On 120 simulated data sets
+  (gaussian, t(3) and asymmetric Laplace errors, a binary `z`, case
+  weights) every fit is now proved the highest maximum, with code 0 and
+  no convergence warning. The search is slow: 1.4 to 2.0 s of CPU time
+  at 200 rows, 5.3 to 6.4 s at 1000 and 35 to 43 s at 5000, against
+  0.05 s before. On 48 more data sets of 200 rows (exponential,
+  lognormal, chi-squared, t(3) and gaussian errors, and gaussian errors
+  with one `z` far out) the search took 1.3 to 7.7 s on 42 of the 43 it
+  ran on, and 11 of the 43 fits are higher than before, by 1.5e-4 to
+  1.96. On 9 of those 43 the likelihood has no maximum: it still rises
+  as the quantile of one response goes to 0 or 1 at every value of the
+  term. The fit then warns so and keeps the highest point the search
+  found, instead of a point that only looked like a maximum. A search
+  that reaches the work cap (`options(frmtmb.ald_scale_work = )`) stops
+  after 1.5 to 3 minutes (87 to 90 s at 12 and 200 rows, 84 to 161 s
+  at 20000 on a loaded machine), keeps the highest point it found and
+  warns that the fit is local; that happened
+  on 1 of the 43. `frm_bootstrap()` pays the search in every replicate:
+  1.6 to 1.7 s per replicate at 200 rows and 5.3 s at 1000, against
+  0.03 to 0.08 s. A fixed quantile needs no search. A quantile model of
+  more terms or another link, one beside a scale model, or one with a
+  bound on its coefficients stays local.
+* `quantile_elf()` fits start their sigma and step their location in
+  the units of the response, as the other location-scale families do,
+  and a `gp()` term in them starts from the response. With the response
+  in units 1000 times larger, 2 of 40 fits of `y ~ x + (1 | g)` stopped
+  short of the maximum and 16 warned that the intercept's standard error
+  was lost; now none.
+* BREAKING: `frm()` now also refuses, under the Laplace approximation,
+  an `asym_laplace()` or `zero_inflated_asym_laplace()` model with an
+  exact `gp()` or an `rr()` term in `mu`, and a group-level term in
+  `mu` beside a `me()` value that only `mu` reads, through a fixed
+  slope. Their effects enter `mu` linearly as standard normal factors
+  (or a gaussian latent value) that a free scale multiplies, so the
+  data give them no curvature and the approximation never falls as the
+  scale grows: it has no maximum. These fits ended at code 1 with
+  convergence warnings; on an exact `gp()` TMB's inner search missed
+  the mode by 97 at 7.4 times the fitted sd, so its objective appeared
+  to fall there. A `me()` value in a product of two, or read by `sigma`
+  or another response, stays allowed.
+* BREAKING: `frm()` now integrates the group-level terms of a
+  `quantile_elf()` model by quadrature (`quadrature = TRUE`) when the
+  call does not set `quadrature` and the rule applies (scalar terms of
+  one grouping factor, or two nested ones). At a small smoothing the
+  Laplace approximation is a sawtooth in the group sd whose highest
+  point is not the integrated likelihood's, and the check that warns of
+  a stop on a tooth missed some: on 150 simulated fits at smoothing 0.1
+  to 0.5, 14 stopped below a point of their own profile, 3 of them with
+  code 0 and no warning, and the approximation was up to 10.9 from the
+  integrated log-likelihood. With quadrature none stopped short or
+  warned, at smoothing 0.1 to 1, and the log-likelihood is within
+  1.1e-3 of each group's integral. A fit takes 0.3 to 1.1 s at 80 to 100
+  rows, against 0.1 to 0.9 s; at 120 rows a nested `(1 | g / k)` took
+  4.0 s against 0.2 s and a `cens()` model 24.2 s against 7.6 s.
+  `quadrature = FALSE` keeps the Laplace approximation and its check.
+  A model the rule refuses (crossed, correlated or `mm()` terms, slopes,
+  a group-level term in `sigma`) is fitted by the Laplace approximation,
+  as before, after an attempt that took 0.1 s (an `mm()` term on 120
+  rows) to 0.9 s (a nested model on 2000 rows that needed too much
+  memory); any other error on the quadrature route stops the fit.
+  `vcov_cluster()` refuses a quadrature fit, so its cluster sandwich
+  needs `quadrature = FALSE`.
+
 # frmtmb 0.87.1
 
 * The interior density of `xbeta()` keeps its digits at a large `phi`.

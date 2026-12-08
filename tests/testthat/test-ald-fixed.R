@@ -247,21 +247,138 @@ test_that("the scale model's search holds on every rounding", {
   expect_lte(diff(range(lls)) / abs(lls[1L]), 1e-10)
 })
 
-test_that("a quantile model is a local maximum, and says so", {
-  # design E (quantile ~ z, seed 18): a multi-start maximum
-  # was 1.885 higher than the first proved one, which then had code 0
-  # and no warning
+# the highest profile log-likelihood of `bf(y ~ x, quantile ~ z)` with a
+# constant sigma that Nelder-Mead reaches in the quantile model's two
+# coefficients from a grid of starts, the location from quantreg's exact
+# solution at a quantile per row (an extra row carries the linear term
+# of the check function, so the median fit is that solution)
+ald_qmodel_ref <- function(d) {
+  X <- cbind(1, d$x)
+  n <- nrow(d)
+  prof <- function(cf) {
+    e <- cf[1L] + cf[2L] * d$z
+    p <- stats::plogis(e)
+    cc <- colSums((2 * p - 1) * X)
+    M <- 1e4 * (1 + max(abs(d$y)))
+    b <- suppressWarnings(quantreg::rq.wfit(rbind(X, cc), c(d$y, M),
+                                            tau = 0.5,
+                                            weights = rep(1, n + 1L),
+                                            method = "br"))
+    r <- d$y - drop(X %*% b$coefficients)
+    S <- sum(p * pmax(r, 0) + stats::plogis(-e) * pmax(-r, 0))
+    sum(stats::plogis(e, log.p = TRUE) + stats::plogis(-e, log.p = TRUE)) -
+      n * log(S / n) - n
+  }
+  best <- -Inf
+  for (q0 in c(0.2, 0.35, 0.5, 0.65, 0.8)) for (sl in c(-1, 0, 1)) {
+    o <- stats::optim(c(stats::qlogis(q0), sl), prof,
+                      control = list(fnscale = -1, reltol = 1e-12,
+                                     maxit = 500))
+    best <- max(best, o$value)
+  }
+  best
+}
+
+test_that("a quantile model is searched for the highest maximum", {
+  skip_on_cran()
+  skip_if_not_installed("quantreg")
+  # y = 1 + x / 2 + N(0, 1) with quantile ~ z: the first proved maximum
+  # is 1.885 below the highest; a local fit without the search stays
+  # there with code 1 and frmtmb_ald_local
   set.seed(5018)
   d <- data.frame(x = stats::rnorm(200), z = stats::rnorm(200))
   d$y <- 1 + 0.5 * d$x + stats::rnorm(200)
   r <- ald_conds(frm(bf(y ~ x, quantile ~ z), family = asym_laplace(),
+                     data = d))
+  expect_identical(r$wclass, "frmtmb_ald_no_se")
+  expect_identical(r$value$opt$convergence, 0L)
+  expect_true(isTRUE(r$value$opt$ald_cert$global))
+  ll <- as.numeric(logLik(r$value))
+  expect_lte((ald_qmodel_ref(d) - ll) / abs(ll), 1e-9)
+  # the guard's absent case: on seed 1 the first proved maximum is the
+  # highest, and the fit stays there
+  set.seed(5001)
+  d <- data.frame(x = stats::rnorm(200), z = stats::rnorm(200))
+  d$y <- 1 + 0.5 * d$x + stats::rnorm(200)
+  r <- ald_conds(frm(bf(y ~ x, quantile ~ z), family = asym_laplace(),
+                     data = d))
+  expect_identical(r$wclass, "frmtmb_ald_no_se")
+  expect_true(isTRUE(r$value$opt$ald_cert$global))
+  ll <- as.numeric(logLik(r$value))
+  expect_lte(abs(ald_qmodel_ref(d) - ll) / abs(ll), 1e-9)
+})
+
+# y ~ x with quantile ~ z on 200 rows of skewed errors
+ald_skew_data <- function(seed, err) {
+  set.seed(seed)
+  d <- data.frame(x = stats::rnorm(200), z = stats::rnorm(200))
+  d$y <- 1 + 0.5 * d$x + err(200)
+  d
+}
+
+test_that("a quantile model on skewed errors is searched to its end", {
+  skip_on_cran()
+  # log-normal errors: the highest maximum is at quantiles of 0.01 to
+  # 0.04, 1.96 above the local fit and outside a box of half-width 3,
+  # where the corner strips next to the box did not close
+  d <- ald_skew_data(70301, function(n) exp(stats::rnorm(n)))
+  fo <- bf(y ~ x, quantile ~ z)
+  r <- ald_conds(frm(fo, family = asym_laplace(), data = d))
+  expect_identical(r$wclass, "frmtmb_ald_no_se")
+  expect_true(isTRUE(r$value$opt$ald_cert$global))
+  ll <- as.numeric(logLik(r$value))
+  # the local run alone: a work cap of one linear program
+  withr::with_options(list(frmtmb.ald_scale_work = 1), {
+    r0 <- ald_conds(frm(fo, family = asym_laplace(), data = d))
+  })
+  expect_false(isTRUE(r0$value$opt$ald_cert$global))
+  expect_gt(ll - as.numeric(logLik(r0$value)), 1.9)
+  # chi-square errors: the profile rises as every quantile goes to 0, so
+  # the likelihood has no maximum, and the fit says so, at the highest
+  # point the search read
+  d <- ald_skew_data(70601, function(n) stats::rchisq(n, 3))
+  r <- ald_conds(frm(fo, family = asym_laplace(), data = d))
+  expect_false(isTRUE(r$value$opt$ald_cert$global))
+  expect_false(identical(r$value$opt$convergence, 0L))
+  w <- r$warnings[r$wclass == "frmtmb_ald_local"][[1L]]
+  expect_match(conditionMessage(w), "has no maximum", fixed = TRUE)
+  expect_match(conditionMessage(w), "goes to 0", fixed = TRUE)
+  expect_no_match(conditionMessage(w), "work cap", fixed = TRUE)
+})
+
+test_that("a quantile model the search does not read is a local maximum", {
+  set.seed(5018)
+  d <- data.frame(x = stats::rnorm(200), z = stats::rnorm(200))
+  d$y <- 1 + 0.5 * d$x + stats::rnorm(200)
+  # two terms
+  r <- ald_conds(frm(bf(y ~ x, quantile ~ z + x), family = asym_laplace(),
                      data = d))
   expect_setequal(r$wclass, c("frmtmb_ald_local", "frmtmb_ald_no_se"))
   expect_false(identical(r$value$opt$convergence, 0L))
   expect_false(isTRUE(r$value$opt$ald_cert$global))
   w <- r$warnings[r$wclass == "frmtmb_ald_local"][[1L]]
   expect_match(conditionMessage(w), "Fix the quantile", fixed = TRUE)
-  # a scale model with two terms has no search either
+  # a bound on the model
+  r <- ald_conds(frm(bf(y ~ x, quantile ~ z), family = asym_laplace(),
+                     data = d,
+                     prior = set_prior("", class = "b", coef = "z",
+                                       dpar = "quantile", lb = -1, ub = 1)))
+  expect_false(isTRUE(r$value$opt$ald_cert$global))
+  w <- r$warnings[r$wclass == "frmtmb_ald_local"][[1L]]
+  expect_match(conditionMessage(w), "a bound on the quantile model",
+               fixed = TRUE)
+  # the work cap
+  withr::local_options(frmtmb.ald_scale_work = 1e4)
+  r <- ald_conds(frm(bf(y ~ x, quantile ~ z), family = asym_laplace(),
+                     data = d))
+  expect_false(isTRUE(r$value$opt$ald_cert$global))
+  w <- r$warnings[r$wclass == "frmtmb_ald_local"][[1L]]
+  expect_match(conditionMessage(w), "search over the quantile model",
+               fixed = TRUE)
+  expect_match(conditionMessage(w), "work cap", fixed = TRUE)
+})
+
+test_that("a scale model with two terms is a local maximum, and says so", {
   set.seed(4007)
   d <- data.frame(x = stats::rnorm(200), z = stats::rnorm(200))
   d$y <- 1 + 0.5 * d$x + exp(0.4 * d$z) * stats::rnorm(200)
@@ -536,9 +653,9 @@ test_that("responses that share no parameter are proved one by one", {
                        "no Hessian standard error")
   ls <- as.numeric(logLik(l1)) + as.numeric(logLik(l2))
   expect_lte(abs(as.numeric(logLik(r$value)) - ls) / abs(ls), 1e-10)
-  # the guard's absent case: one response with a quantile model leaves
-  # the fit local, with that response's advice
-  r <- ald_conds(frm(bf(y ~ x) + bf(y2 ~ x, quantile ~ z) +
+  # the guard's absent case: one response with a quantile model the
+  # search does not read leaves the fit local, with its advice
+  r <- ald_conds(frm(bf(y ~ x) + bf(y2 ~ x, quantile ~ z + x) +
                        set_rescor(FALSE), family = asym_laplace(), data = d))
   w <- r$warnings[r$wclass == "frmtmb_ald_local"]
   expect_length(w, 1L)

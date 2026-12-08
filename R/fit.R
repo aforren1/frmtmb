@@ -1137,6 +1137,12 @@ frm <- function(formula, data, family = NULL, REML = FALSE, start = NULL,
   # a prior update() carried over from the original fit, marked as
   # brms marks it: what the new model cannot take is dropped here
   prior <- prior_drop_unmatched(prior, spec, frame)
+  # a quantile_elf() model's group-level terms are integrated by
+  # quadrature where the rule can, unless the call says otherwise
+  # (elf_quad_route(), elf_quad_attempt())
+  quad_auto <- missing(quadrature) &&
+    elf_quad_route(spec, frame, importance, dry_run)
+  if (quad_auto) quadrature <- TRUE
   # frm_sample() runs the check itself, against the priors it samples
   # under, which it resolves after this unfitted object exists
   if (!identical(dry_run, "objective")) {
@@ -1167,16 +1173,27 @@ frm <- function(formula, data, family = NULL, REML = FALSE, start = NULL,
   }, NA))
   # iter.max = 0 asks for the objective at the start: a restart under the same
   # control would return a moved start as if it had climbed there
-  fit <- if (!has_body || identical(dry_run, "objective") ||
-               isTRUE(control[["optCtrl"]][["iter.max"]] == 0)) {
-    run(start, TRUE)
-  } else {
-    # the fit returned can be a refit (a sign probe's, a saddle
-    # restart's), which runs unannounced: its gp() warnings are said here
-    # (and the sawtooth scan reads it, since an unannounced refit skipped
-    # it: elf_scan_late())
-    elf_scan_late(gp_end_warn(nl_fit_probed(run, frame, start, prior)),
-                  control)
+  fit_of <- function() {
+    if (!has_body || identical(dry_run, "objective") ||
+          isTRUE(control[["optCtrl"]][["iter.max"]] == 0)) {
+      run(start, TRUE)
+    } else {
+      # the fit returned can be a refit (a sign probe's, a saddle
+      # restart's), which runs unannounced: its gp() warnings are said
+      # here (and the sawtooth scan reads it, since an unannounced refit
+      # skipped it: elf_scan_late())
+      elf_scan_late(gp_end_warn(nl_fit_probed(run, frame, start, prior)),
+                    control)
+    }
+  }
+  fit <- if (quad_auto) elf_quad_attempt(fit_of) else fit_of()
+  if (is.null(fit)) {
+    # the rule refused the model: the Laplace fit a call with
+    # quadrature = FALSE makes, with its checks
+    quadrature <- FALSE
+    check_weights_unbounded(spec, frame, prior)
+    check_ald_laplace(spec, frame, prior, exact = importance > 0)
+    fit <- fit_of()
   }
   # update() refits with these values: the stored call names them as the
   # user wrote them, and a name local to a function that made the fit is
@@ -1547,7 +1564,8 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
       # not the one scalar random effect the rule integrates
       frm_stop("quadrature = TRUE cannot be combined with ",
                if (is.null(frame[["me"]])) "mi()" else "me() or mi()",
-               call. = FALSE)
+               call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
     # The Gauss-Kronrod rule integrates whatever density the tape
     # produces, so a scalar Student-t latent is in scope. There the
@@ -1586,7 +1604,8 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                         "which quadrature integrates as nested blocks")
                },
                ". Fit with quadrature = FALSE, the Laplace approximation",
-               call. = FALSE)
+               call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
     # the rule integrates one random effect at a time, and Student-t
     # terms that share a latent scale are not independent at a level
@@ -1598,7 +1617,8 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                shared_t[[1L]][["group_name"]], "' share one latent scale ",
                "per level, as in brms, so their effects at a level are ",
                "not independent. Fit with the Laplace approximation",
-               call. = FALSE)
+               call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
     # a group-level mo() column moves with its simplex, which the
     # quadrature rule's fixed design does not; such a block can be a
@@ -1608,11 +1628,13 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                "terms: the design of such a term changes with the mo() ",
                "simplex, and the quadrature rule needs a fixed design. ",
                "Fit with the Laplace approximation (quadrature = FALSE)",
-               call. = FALSE)
+               call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
     if (REML) {
       frm_stop("quadrature = TRUE cannot be combined with REML = TRUE",
-               call. = FALSE)
+               call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
     if (length(frame[["autocor"]] %||% list())) {
       # the Gauss-Kronrod rule integrates one scalar random effect
@@ -1625,7 +1647,8 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                "density over each group (cov = TRUE) or gives each row a ",
                "mean that reads the residuals of earlier rows (cov = ",
                "FALSE). Use quadrature = FALSE (Laplace) or REML = TRUE",
-               call. = FALSE)
+               call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
     # The truncation normalizer is log(F(ub) - F(lb)) over plain CDFs.
     # The Gauss-Kronrod nodes reach random-effect values where that
@@ -1644,7 +1667,8 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                "normalizer underflows at the Gauss-Kronrod nodes and the ",
                "marginalized objective is unbounded. Use quadrature = ",
                "FALSE (Laplace), REML = TRUE, or ",
-               "frmtmb_control(profile = TRUE)", call. = FALSE)
+               "frmtmb_control(profile = TRUE)", call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
     # adaptive Gauss-Kronrod marginalization per scalar random effect
     # (TMB's experimental `integrate`; the nAGQ analogue - matches
@@ -1662,7 +1686,8 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     }
     if (isTRUE(quadrature)) {
       frm_stop("frmtmb_control(profile = TRUE) cannot be combined with ",
-               "quadrature = TRUE", call. = FALSE)
+               "quadrature = TRUE", call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
     profile_arg <- "beta"
   }
@@ -1713,7 +1738,8 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                "tape is calibrated at a Laplace OPTIMUM, and stopping ",
                "before the optimizer leaves nothing to calibrate it at. ",
                "Sample the Laplace objective instead (quadrature = FALSE)",
-               call. = FALSE)
+               call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
     if (n_imp > 0L) {
       frm_stop("`importance` has no unfitted form: the proposal is the ",
@@ -2330,6 +2356,25 @@ solved_par_list <- function(obj, par) {
 #' @noRd
 quad_check_blocks <- function(frame) {
   blocks <- frame[["re_blocks"]]
+  # a row that reads several levels of one scalar block (mm()) gives an
+  # integrand that does not split into one-dimensional ones; TMB left
+  # those effects to the Laplace approximation, which the fit found only
+  # after its Laplace warm start
+  for (lp in frame[["linpreds"]]) {
+    Z <- lp[["Z"]]
+    if (is.null(Z)) next
+    for (bk in blocks) {
+      cols <- intersect(bk[["c_idx"]], seq_len(ncol(Z)))
+      if (bk[["dim"]] != 1L || !length(cols)) next
+      if (max(Matrix::rowSums(Z[, cols, drop = FALSE] != 0)) > 1L) {
+        frm_stop("quadrature = TRUE integrates one level of a block per ",
+                 "row, and ", bk[["term_label"]] %||% "a term", " reads ",
+                 "several on some rows. Fit with quadrature = FALSE, the ",
+                 "Laplace approximation", call. = FALSE,
+                 class = "frmtmb_quad_refused")
+      }
+    }
+  }
   if (length(blocks) < 2L) return(invisible())
   hits <- list()
   for (lp in frame[["linpreds"]]) {
@@ -2458,7 +2503,8 @@ quad_fit <- function(nll, template, random, map, integrate, lap_obj,
       frm_stop("quadrature = TRUE left ", length(o$env$random),
                " random effects that the Gauss-Kronrod rule could not ",
                "integrate one at a time. Fit with quadrature = FALSE, the ",
-               "Laplace approximation", call. = FALSE)
+               "Laplace approximation", call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
     f0 <- try(o$fn(o$par), silent = TRUE)
     if (inherits(f0, "try-error") || !is.finite(f0)) return(NULL)

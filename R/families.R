@@ -9894,15 +9894,30 @@ as_frmtmb_family <- function(x) {
 #' on 40 simulated data sets of 200 rows with an estimated quantile, the
 #' first maximum reached was below the highest on 18, by up to 0.67, and
 #' the search took up to 1.2 s (6 to 7 s at 5000 rows; a work cap,
-#' `options(frmtmb.ald_scale_work = )`, stops it). Those fits get code 0 and no
+#' `options(frmtmb.ald_scale_work = )`, stops it). With a quantile model
+#' of one term on the logit link (`quantile ~ z`) and a constant
+#' `sigma`, `frm()` searches the model's two coefficients over the whole
+#' plane: on 40 simulated data sets of 200 rows, the first maximum
+#' reached was below the highest on 17, by up to 1.89, and the search
+#' took 1.4 to 2.0 s of CPU time (5.3 to 6.4 s at 1000 rows and 35 to
+#' 43 s at 5000), and 1.3 to 7.7 s on skewed and heavy-tailed errors
+#' and an outlying `z`. Where the
+#' likelihood has no maximum (it still rises as the quantile of a
+#' response goes to 0 or 1 at every value of the term), the fit warns
+#' so and keeps the highest point the search found. The same work cap
+#' stops the search after 1.5 to 3 minutes; the fit keeps the highest
+#' point found and warns that it is local. Each [frm_bootstrap()]
+#' replicate pays the search again. Proved fits get code 0 and no
 #' convergence warning, also where a bound holds a parameter (the
 #' highest maximum inside the box), and `fit$opt$ald_cert` keeps the
 #' optimizer's own code. Several `asym_laplace()` responses that share
-#' no parameter are searched one by one. A fit with a `quantile ~`
-#' model, a scale model with more terms or another link, or a bound on
-#' `sigma` with a searched quantile or slope, is proved a local maximum
-#' only, keeps a nonzero code, and warns (class `frmtmb_ald_local`). For
-#' a quantile regression, fix the quantile: `bf(y ~ x, quantile = 0.5)`.
+#' no parameter are searched one by one. A fit with a quantile model of
+#' more terms or another link, a quantile model beside a scale model, a
+#' bound on the quantile model, a scale model with more terms or another
+#' link, or a bound on `sigma` with a searched quantile or slope, is
+#' proved a local maximum only, keeps a nonzero code, and warns (class
+#' `frmtmb_ald_local`). For a quantile regression, fix the quantile:
+#' `bf(y ~ x, quantile = 0.5)`.
 #'
 #' @section Degrees of freedom that run off:
 #' `student()` estimates `nu` on the `logm1` link, which holds it above

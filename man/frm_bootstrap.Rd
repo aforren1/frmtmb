@@ -77,6 +77,20 @@ fewer, at the same maximized log-likelihood. Write \code{thres(K)} there to
 pin it.
 }
 
+\section{Time}{
+
+Every replicate is a full refit, with the checks and searches of the
+fit. An \code{asym_laplace()} fit with an estimated quantile, a scale
+model \code{sigma ~ z} or a quantile model \code{quantile ~ z} searches for the
+highest maximum in every replicate (see \link{frmtmb-families}, "Quantile
+regression inference"), so each replicate is proved the highest
+maximum where the fit is, and costs the search: for \code{quantile ~ z},
+20 replicates of 200 rows took 31.6 to 33.9 s where a refit without
+the search took 0.5 s (none of those replicates proved), and 5
+replicates of 1000 rows 26.5 s against 0.4 s. On data where the
+search does not settle each replicate pays up to its work cap.
+}
+
 \examples{
 set.seed(3)
 dd <- data.frame(x = rnorm(80), g = factor(rep(1:8, 10)))

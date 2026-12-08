@@ -70,9 +70,14 @@ test_that("the refusal stays open where the proof does not hold", {
   open(frame_of(bf(y ~ x + (1 | g), sigma ~ (1 | g))))
   # a censored row's tail probability is curved
   open(frame_of(bf(yc | cens(cc) ~ x + (1 | g))))
-  # an exact gp(): its objective was not seen to rise all the way
-  # (TMB's inner search failed on its covariance at a large sd)
-  open(frame_of(bf(y ~ x + gp(z))))
+  # a me() latent value read beyond a fixed slope of mu: in sigma the
+  # density is smooth, and a product of two is bilinear
+  d$xo <- d$x + stats::rnorm(nrow(d), 0, 0.3)
+  d$zo <- d$z + stats::rnorm(nrow(d), 0, 0.1)
+  d$sx <- 0.3
+  d$sz <- 0.1
+  open(frame_of(bf(y ~ me(xo, sx) + (1 | g), sigma ~ me(xo, sx))))
+  open(frame_of(bf(y ~ me(xo, sx) * me(zo, sz) + (1 | g))))
   # a Student-t block beside a gaussian one: its curvature depends on
   # its mode, which moves with the gaussian block's sd, so the
   # approximation can fall in that sd (by 10.4 at nu 2.5)
@@ -83,6 +88,43 @@ test_that("the refusal stays open where the proof does not hold", {
            dry_run = "frame"))
   # no random effect at all
   open(frame_of(bf(y ~ x)))
+})
+
+test_that("an exact gp(), rr() and a me() value in a fixed slope are refused", {
+  # each holds standard normal factors (or a gaussian latent value) that
+  # mu reads linearly, so the inner Hessian is their prior alone and the
+  # approximation never falls as the block's scale grows. Not refused,
+  # they fitted with the kink's convergence warnings; at 7.4 times the
+  # fitted scale TMB's inner search missed the mode by 97 (gp) and 0.87
+  # (rr), so its objective seemed to fall where the approximation rose
+  d <- ald_data()
+  d$xo <- d$x + stats::rnorm(nrow(d), 0, 0.3)
+  d$sx <- 0.3
+  d$x2 <- stats::rnorm(nrow(d))
+  frame_of <- function(fo, fam = asym_laplace()) {
+    frm(fo, family = fam, data = d, dry_run = "frame")
+  }
+  refused <- function(fo, term) {
+    fr <- frame_of(fo)
+    err <- tryCatch(check_ald_laplace(fr$spec, fr, NULL), error = identity)
+    expect_s3_class(err, "frmtmb_ald_no_laplace")
+    if (inherits(err, "condition")) {
+      expect_match(conditionMessage(err), term, fixed = TRUE)
+    }
+  }
+  refused(bf(y ~ x + gp(z)), "`gp(z)`")
+  refused(bf(y ~ x + rr(0 + x + x2 | g, d = 1)), "rr(")
+  refused(bf(y ~ me(xo, sx) + (1 | g)), "`(1 | g)`")
+  refused(bf(y ~ me(xo, sx) + me(xo, sx):x2 + (1 | g)), "`(1 | g)`")
+  # the guard's absent cases: a smooth density, and a prior on the scale
+  for (fo in list(bf(y ~ x + gp(z)), bf(y ~ x + rr(0 + x + x2 | g, d = 1)),
+                  bf(y ~ me(xo, sx) + (1 | g)))) {
+    fg <- frame_of(fo, gaussian())
+    expect_null(check_ald_laplace(fg$spec, fg, NULL))
+  }
+  fr <- frame_of(bf(y ~ x + gp(z)))
+  expect_null(check_ald_laplace(fr$spec, fr,
+                                set_prior("normal(0, 1)", class = "sdgp")))
 })
 
 test_that("the scaled structures profiled later are refused too", {

@@ -12,13 +12,12 @@ ald_laplace_families <- c("asym_laplace", "zero_inflated_asym_laplace")
 # of them for a block with several), and whose Laplace objective was
 # seen to rise along that scale (for the second group, each
 # structure's vcov() at sds times 3 is also 9 times its own, the
-# premise of the proof). rr() was
-# not profiled along a common scale of its loadings. An exact gp()'s
-# covariance is scaled the same way, but its profile fell at a large
-# sd, where TMB's inner search fails (as it does for (1 | g) there),
-# so no profile confirms it and it stays open,
-# conservatively. equalto() fixes the covariance, and a Student-t block
-# is not gaussian.
+# premise of the proof). An exact gp() and rr() hold their effects as
+# standard normal factors that a free scale multiplies (the field is
+# sdgp times the kernel's factor times z; rr()'s coefficients are the
+# loadings, all free, times the factors), so the same proof applies
+# with the factors' identity covariance. equalto() fixes the
+# covariance, and a Student-t block is not gaussian.
 ald_scaled_covstructs <- c("us", "diag", "homdiag", "cs", "ar1", "gr_cov",
                            "smooth", "hsgp",
                            "hetar1",
@@ -29,7 +28,9 @@ ald_scaled_covstructs <- c("us", "diag", "homdiag", "cs", "ar1", "gr_cov",
                            "exp",
                            "gau",
                            "mat",
-                           "gr_prec")
+                           "gr_prec",
+                           "gp",
+                           "rr")
 
 # The prior classes that leave a block's scale free: a prior on any
 # other class (sd, sds, sdgp, or a structure's own parameters) can bound
@@ -55,12 +56,21 @@ ald_scale_free_classes <- c("b", "Intercept", "sigma", "quantile", "zi",
 #' parameters, so a prior on them changes nothing; a prior on the scale
 #' itself can bound it, and the check then stays open.
 #'
+#' `me()` latent values that only this mu reads, each through a fixed
+#' slope (`me(x, sdx)`, also times data), keep the proof: their density
+#' is gaussian and the data add no curvature in them either, so the
+#' inner Hessian is the prior's in both, a constant, and the maximum over
+#' the effects and the latent values together never falls as a block's
+#' scale grows.
+#'
 #' The proof needs the zero curvature, so the check stays open for:
 #' another link (`rho'(u) f''(eta)` enters the curvature), a nonlinear
 #' body, `cens()` or `trunc()` (a tail probability is curved), a random
 #' effect of the same response in sigma, quantile or zi (the cross
 #' derivatives with mu are not 0), a block shared with another response,
-#' `mi()` or `me()` latent values, a residual correlation term, a
+#' `mi()` latent values, `me()` values in a product of two of them or
+#' read by another predictor (bilinear, or curved there), a residual
+#' correlation term, a
 #' Student-t block or a structure another package registered anywhere
 #' in that mu (its curvature depends on its mode, or is not known, so no
 #' block of that mu is refused), a fixed-covariance block (not refused
@@ -73,7 +83,6 @@ ald_scale_free_classes <- c("b", "Intercept", "sigma", "quantile", "zi",
 #' @noRd
 check_ald_laplace <- function(spec, frame, prior, exact = FALSE) {
   if (isTRUE(exact) || length(frame[["mi_map"]] %||% list()) ||
-        length(frame[["me"]] %||% list()) ||
         length(frame[["autocor"]] %||% list())) {
     return(invisible())
   }
@@ -112,6 +121,16 @@ ald_laplace_blocks <- function(spec, frame, r) {
         !identical(lp[["link"]][["name"]] %||% "", "identity")) {
     return(character())
   }
+  # me() latent values read anywhere but through a fixed slope of this
+  # mu give the inner problem a curvature the proof does not have
+  if (length(frame[["me"]] %||% list())) {
+    reads <- names(Filter(function(l) length(l[["me"]] %||% list()),
+                          frame[["linpreds"]]))
+    one <- vapply(lp[["me"]] %||% list(), function(mt) {
+      length(mt[["terms"]]) == 1L
+    }, NA)
+    if (!all(reads == key) || !all(one)) return(character())
+  }
   # the response's blocks: one with a component off its mu couples mu's
   # effects with a curved density, and the proof does not hold
   keys <- lapply(frame[["re_blocks"]], function(bk) {
@@ -138,6 +157,8 @@ ald_laplace_blocks <- function(spec, frame, r) {
   if (any(own & curved)) return(character())
   multi <- length(spec$responses) > 1L
   terms <- character()
+  # whether quadrature = TRUE could integrate every refused term instead
+  scalar <- TRUE
   for (i in which(own)) {
     bk <- frame[["re_blocks"]][[i]]
     if (!identical(bk[["covstruct_package"]] %||% "frmtmb", "frmtmb") ||
@@ -145,10 +166,12 @@ ald_laplace_blocks <- function(spec, frame, r) {
           !is.null(bk[["dist_nu"]]) || !length(bk[["theta_idx"]])) {
       next
     }
+    scalar <- scalar && bk[["dim"]] == 1L &&
+      bk[["covstruct"]] %in% c("us", "diag", "homdiag")
     lab <- bk[["term_label"]] %||% ""
     pre <- paste0(resp$resp_name %||% r, " ")
     if (multi && startsWith(lab, pre)) lab <- substring(lab, nchar(pre) + 1L)
-    terms <- c(terms, if (bk[["covstruct"]] %in% c("smooth", "hsgp")) {
+    terms <- c(terms, if (bk[["covstruct"]] %in% c("smooth", "hsgp", "gp")) {
       # a smooth's or a gp's label is its term already: "s(z)", "gp(z)"
       lab
     } else if (identical(bk[["covstruct"]], "gr_cov")) {
@@ -159,7 +182,7 @@ ald_laplace_blocks <- function(spec, frame, r) {
       block_term_in_response(bk, r, resp$resp_name %||% r)
     } else block_term_as_written(bk))
   }
-  unique(terms)
+  structure(unique(terms), scalar = scalar)
 }
 
 #' The refusal's text.
@@ -178,7 +201,12 @@ ald_laplace_message <- function(spec, r, terms) {
          "has curvature, so its Laplace approximation has a maximum (use ",
          "smoothing = 1; see ?quantile_elf). ",
          "frmtmb.sample::frm_sample() samples the model without the ",
-         "approximation. quadrature = TRUE integrates one grouping ",
-         "factor exactly, but on 40 test data sets its rule broke down on ",
-         "24.")
+         "approximation.",
+         # an exact gp(), rr() or a smooth is not a scalar term the rule
+         # takes
+         if (isTRUE(attr(terms, "scalar"))) {
+           paste0(" quadrature = TRUE integrates one grouping factor ",
+                  "exactly, but on 40 test data sets its rule broke down ",
+                  "on 24.")
+         })
 }

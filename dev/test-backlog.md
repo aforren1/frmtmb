@@ -4886,6 +4886,44 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-12-05
+
+### From lane aldglobal2
+
+Record: `dev/aldglobal2-findings.md`.
+
+- **MEDIUM. The quantile model's search of asym_laplace() is slow at
+  large n.** `dev/aldglobal2-cost.R lane E` (design E, seeds 1 to 5, 1 to
+  3, 1 and 2), after the fix round (data-derived box, nomax rule):
+  CPU 1.44 to 1.95 s at 200 rows, 5.31 to 6.37 s at 1000 and 35.3 to
+  43.3 s at 5000 (3,271 to 6,629 linear programs; 0.05 s with no
+  search). Skewed errors at 200 rows: 1.3 to 7.7 s; one capped fit
+  (chisq seed 7) runs 86.9 s to the cap. `frm_bootstrap()` pays it per
+  replicate (1.6 s at 200 rows, 5.3 s at 1000). The number of linear
+  programs does not grow with the rows; each one is O(n) R vector work
+  (5.6 ms at 5000 rows), of which `ald_vertex()` is about 55 percent
+  and `plogis()` 22. A partial sort of the pivot's line search made no
+  difference. A faster linear program, or fewer of them (a
+  second-order bound valid on wider boxes), would cut it. The user
+  kept the search as the default (2026-12-05).
+- **LOW. quadrature = TRUE on quantile_elf() is off by up to 1.1e-3 in
+  logLik.** `dev/aldglobal2-elfexact.R`: design g4 seed 20261120,
+  quantile 0.5, smoothing 0.1, the quadrature fit -116.92814959 where
+  integrate() over one range, split at each row's kink, and a
+  200001-point trapezoid all give -116.92928900; 4.1e-4 at quantile
+  0.9 (seed 20261122), 1.7e-4 even at smoothing 1 (seed 20261120,
+  quantile 0.9). The Gauss-Kronrod rule's own error; the Laplace
+  approximation is up to 10.9 off on the same fits.
+- **LOW. asym_laplace() with both `quantile ~ z` and `sigma ~ z` stays
+  local.** Each alone is searched; together the profile is in four
+  coefficients, and no nested search was built (the quantile model's
+  bound needs a constant sigma to profile it out).
+- **LOW. A quantile_elf() fit with an exact gp() can take minutes at 60
+  rows.** `dev/aldglobal2-elfgp.R` seed 20261207 (y ~ x + gp(z), 60
+  rows, smoothing 1): 139 s on 0.87.1 and 171 s on the lane, where the
+  other five seeds took 2 to 4 s. Not measured where the time goes (TMB's
+  inner search, as the compat note says for the default smoothing?).
+
 ## Filed at the 0.87.0 release (2026-12-05)
 
 ### From lane trunc
@@ -5909,6 +5947,7 @@ Record: `dev/slopecenter-findings.md`.
   (d0 to -Inf with d1 held, and the step limits of large d1); no
   bound uniform over them was found (`dev/aldglobal-findings.md`,
   "quantile ~ z: why no search").
+  CLOSED in the round of 2026-12-05 (lane aldglobal2): ald_qmodel_search() bounds the far plane by cones; E 0 of 40 short, 120 of 120 designs proved global.
 - **MEDIUM. The scale-model search of asym_laplace() is slow at large n
   and in the bootstrap.** `dev/aldglobal-cost.R` (fix round 1): 6.0 to
   6.9 s at 5000 rows with an estimated quantile (2,208 to 2,543 linear
@@ -5936,6 +5975,7 @@ Record: `dev/slopecenter-findings.md`.
   to 40 times). Even its highest point is not the integrated
   likelihood's (0.74 log sd apart at smoothing 0.1,
   `dev/aldglobal-elfre.R`); the fix is quadrature, not a search.
+  CLOSED in the round of 2026-12-05 (lane aldglobal2): frm() integrates quantile_elf() group-level terms by quadrature where the rule applies (user decision 2026-12-05); 150 stops: short 14 (3 silent) before, 0 after.
 - **LOW. The scale search's highest point can be one no fit in
   doubles reaches.** `dev/reviews/aldglobal-short-heavy3.R`: on heavyE
   seed 3 of `dev/reviews/aldglobal-review-scale.R` (z ~ t with 1.5 df)
@@ -5945,6 +5985,7 @@ Record: `dev/slopecenter-findings.md`.
   code 1, and the warning says so. (tinyE seed 3, filed with it in fix
   round 1, has no maximum: its profile rises toward quantile 1, and the
   fit now says that.)
+  CLOSED in the round of 2026-12-05 (lane aldglobal2): decision, user 2026-12-05: the warning is accurate; a spike at sigma 3e-17 is not a usable estimate.
 
 ### From lane nlpole
 
@@ -6516,6 +6557,7 @@ Record: `dev/alapse-findings.md`.
   me() latent through a fixed slope keeps the proof, one in a varying
   slope does not, and the check reads neither. Each still fits with the
   convergence warnings of the kink.
+  CLOSED in the round of 2026-12-05 (lane aldglobal2): exact gp(), rr() and me() in a fixed slope now refused (profiles at the better inner mode never fall); the curved cases stay open, recorded.
 - **LOW. `confint(method = "profile")` lets TMB's "collapsing to unique
   'x' values" warning escape.** On an asym_laplace() fit (seed 5,
   `dev/alapse-readers.R`), on 0.83.0 and the lane alike; the warning
@@ -6793,11 +6835,13 @@ Record: `dev/squant-findings.md`.
   response-scale list of R/gp-start.R do not name it, as they do not
   name huber(). Its fits in this round were measured without them. (The
   compat vocabulary names it since the round's fix 1.)
+  CLOSED in the round of 2026-12-05 (lane aldglobal2): added to both lists; at y x 1e3, 2 of 40 short and 16 warned before, 0 and 0 after.
 - **LOW. `frmtmb_control(optCtrl = list(rel.tol = 1e-14))` does not
   move a stop.** On `dev/squant-qgam.R`'s parametric fits at lsig -2,
   frm stopped with a coefficient score of 7e-4 to 9e-4 where qgam's is
   1e-8 (log-likelihoods 5e-9 apart); the tighter `rel.tol` returned the
   same estimates bit for bit with code 1.
+  CLOSED in the round of 2026-12-05 (lane aldglobal2): the option reaches nlminb, which stops at the same iterate with "singular convergence (7)" (its sing.tol follows rel.tol); not a frmtmb defect.
 - **LOW (pre-existing; owner: the SE check or convergence). `cs(1 + x
   | g)` with the correlation at its limit warns where `(1 + x | g)`
   gets the boundary message.** On the same data (seed 20261117, 400

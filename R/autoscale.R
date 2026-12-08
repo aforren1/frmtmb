@@ -1522,7 +1522,8 @@ predictor_unit_families <- c("gaussian", "student", "lognormal",
                              "shifted_lognormal", "hurdle_lognormal",
                              "skew_normal", "exgaussian", "asym_laplace",
                              "zero_inflated_asym_laplace", "huber",
-                             "gen_extreme_value")
+                             "gen_extreme_value",
+                             "quantile_elf")
 
 #' One linear predictor's unit for predictor_units(), or 1.
 #'
