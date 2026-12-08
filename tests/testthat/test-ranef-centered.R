@@ -82,12 +82,10 @@ test_that("a centered fit above ranef_dense_max still has its Est.Error", {
 })
 
 test_that("above joint_root_limit() ranef() skips the reader check", {
-  # Above the limit a centered fit has no dense centered factor, and
-  # joint_precision() measures readers that invert the mapped Q
-  # (joint_reader_check(), once per fit). ranef() reads Qc and inverts
-  # nothing, so it neither runs that check nor says its loss: at
-  # x = 2000 + 0.1 z the check finds 1.7e-4 for fitted(), where ranef()
-  # is exact.
+  # Above the limit a centered fit has no dense centered factor. A reader
+  # that inverts the mapped Q is measured (joint_reader_check(), once per
+  # fit); ranef() reads Qc and inverts nothing, so it neither runs that
+  # check nor says a loss.
   old <- options(frmtmb.joint_root_max = 10L)
   on.exit(options(old), add = TRUE)
   for (s in c(1, 0.1)) {
@@ -101,19 +99,11 @@ test_that("above joint_root_limit() ranef() skips the reader check", {
     expect_lt(max(abs(got / p$re - 1)), 1e-3, label = s)
     expect_lt(max(abs(est_error(p$fd, "coef") / p$co - 1)), 1e-3,
               label = s)
-    # a later reader of the mapped Q still runs the check; where it
-    # warns, the warning does not name ranef(), which kept its digits
-    w <- character(0)
-    lossy <- FALSE
-    withCallingHandlers(fitted(p$fd), warning = function(cnd) {
-      w <<- c(w, conditionMessage(cnd))
-      if (inherits(cnd, "frmtmb_joint_lossy")) lossy <<- TRUE
-      invokeRestart("muffleWarning")
-    })
-    expect_true(isTRUE(p$fd$cache$joint_checked), label = s)
-    expect_false(any(grepl("ranef()", w, fixed = TRUE)), label = s)
-    # at s = 0.1 the check warns, so the line above reads a real message
-    if (s == 0.1) expect_true(lossy, label = s)
+    # fitted() solves Qc sparse as well, so it inverts no mapped Q
+    # either: no check, and quiet. It inverted the mapped Q here before,
+    # and the check found 1.7e-4 at s = 0.1 and warned
+    expect_no_warning(fitted(p$fd))
+    expect_false(isTRUE(p$fd$cache$joint_checked), label = s)
   }
 })
 
@@ -145,6 +135,14 @@ test_that("a centered joint that cannot be read exactly is not route sparse", {
     }
     fd$cache$sdr <- sdr
     expect_false(re_centered_exact(fd, sdr_of(fd)), label = how)
-    expect_identical(re_cov_ctx(fd)$route, "jc", label = how)
+    # route "jc" then inverts the mapped Q in the user's coordinates, and
+    # with no `K`, or a `Qc` that does not factor, the reader check
+    # measures nothing, so it says so (joint_reader_check()). A dense
+    # factor of the centered joint, kept up to 0.87.1, let that route skip
+    # the check
+    route <- NULL
+    allow_warnings(route <- re_cov_ctx(fd)$route,
+                   "can lose digits", require = "can lose digits")
+    expect_identical(route, "jc", label = how)
   }
 })

@@ -678,6 +678,85 @@ test_that("a slope column near its spread's scale leaves the fit alone", {
   expect_true(isTRUE(fr$autoscaled))
 })
 
+test_that("a random slope's fit is the best of its starts", {
+  # a dose of 5 + 0.1 z with 3 rows at 50, the same moved to 0, and a
+  # calendar year with 30 percent of its rows 0 (ratios 1.57, 1.0 and
+  # 1.82, so the ratio rule does not engage): the likelihood has more than
+  # one maximum, and the plain fit stopped at a lower one with no warning
+  bulk_data <- function(seed, kind) {
+    set.seed(seed)
+    g <- factor(rep(1:20, each = 15))
+    z <- stats::rnorm(300)
+    b0 <- stats::rnorm(20, 0, 0.5)
+    b1 <- stats::rnorm(20, 0, 0.5)
+    y <- 0.5 + b0[g] + (0.3 + b1[g]) * z + stats::rnorm(300)
+    x <- if (kind == "dose") 5 + 0.1 * z else 2000 + 3 * z
+    if (kind == "dose") {
+      x[c(7, 150, 290)] <- 50
+    } else {
+      x[seq_len(300) %% 10 < 3] <- 0
+    }
+    data.frame(g = g, x = x, y = y)
+  }
+  # the best of the same model fitted on the column, on its standardized
+  # copy and on its copy centered on the median and scaled by the median
+  # absolute deviation, which each reach a different maximum on some seeds
+  best_of <- function(form, d) {
+    tw <- list(d, d, d)
+    tw[[2]]$x <- (d$x - mean(d$x)) / stats::sd(d$x)
+    tw[[3]]$x <- (d$x - stats::median(d$x)) / stats::mad(d$x)
+    ll <- vapply(seq_along(tw), function(k) {
+      ctl <- frmtmb_control(autoscale = if (k == 1L) FALSE)
+      f <- suppressWarnings(suppressMessages(frm(form, data = tw[[k]],
+                                                 control = ctl)))
+      as.numeric(logLik(f))
+    }, 0)
+    list(ll = ll, best = max(ll))
+  }
+  cases <- list(list("dose", 2, y ~ x + (1 + x | g), 0),
+                list("year", 20, y ~ 1 + (1 + x | g), 0),
+                list("dose", 1, y ~ x + (1 + x | g), 5))
+  for (case in cases) {
+    d <- bulk_data(case[[2]], case[[1]])
+    d$x <- d$x - case[[4]]
+    info <- paste(case[[1]], case[[2]], case[[4]])
+    ref <- best_of(case[[3]], d)
+    # the plain fit stops short, which is the case
+    expect_gt((ref$best - ref$ll[1]) / abs(ref$best), 1e-6, label = info)
+    m <- character(0)
+    w <- character(0)
+    fd <- withCallingHandlers(frm(case[[3]], data = d),
+      warning = function(c) {
+        w <<- c(w, conditionMessage(c))
+        invokeRestart("muffleWarning")
+      }, message = function(c) {
+        if (inherits(c, "frmtmb_autoscale_starts")) m <<- c(m, "starts")
+        invokeRestart("muffleMessage")
+      })
+    expect_length(w, 0L)
+    # the gap is the proof the message gives
+    expect_identical(m, "starts", label = info)
+    expect_lt((ref$best - as.numeric(logLik(fd))) / abs(ref$best), 1e-8,
+              label = paste(info, "log-likelihood"))
+  }
+  # the guard's condition absent: a column at its spread's scale, where
+  # every start reaches the same maximum, keeps the fit of
+  # autoscale = FALSE bit for bit, with no message
+  d <- bulk_data(1, "dose")
+  d$x <- (d$x - 5) * 10
+  d$x[c(7, 150, 290)] <- c(-0.626, 0.184, -0.836)
+  m <- character(0)
+  fd <- withCallingHandlers(frm(y ~ x + (1 + x | g), data = d),
+    message = function(c) {
+      if (inherits(c, "frmtmb_autoscale_starts")) m <<- c(m, "starts")
+      invokeRestart("muffleMessage")
+    })
+  ff <- suppressMessages(frm(y ~ x + (1 + x | g), data = d,
+                             control = frmtmb_control(autoscale = FALSE)))
+  expect_length(m, 0L)
+  expect_identical(fd$opt$par, ff$opt$par)
+})
+
 test_that("a gr(by =) block reads its ratio over the rows it covers", {
   # (1 + x | gr(g, by = h)) builds one block per level of h, each 0 on
   # the other level's rows. Over every row a calendar year there read

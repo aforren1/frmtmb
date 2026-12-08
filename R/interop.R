@@ -894,6 +894,9 @@ interop_joint_from_outer <- function(model, Vf) {
   Vc <- tryCatch(interop_joint_centered(model, Vf, rownames(Q)),
                  error = keep_missing(NULL))
   if (!is.null(Vc)) return(Vc)
+  # the inverse below is in the user's coordinates, which a centered fit's
+  # reader check measures (joint_reader_check())
+  joint_reader_check(model, sdr_joint_of(model), Q)
   Wrr <- tryCatch(as.matrix(Matrix::solve(Q[r, r, drop = FALSE])),
                   error = function(e) NULL)
   if (is.null(Wrr) || !all(is.finite(Wrr))) return(NULL)

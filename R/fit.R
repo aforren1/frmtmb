@@ -1380,7 +1380,8 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                           announce_start = FALSE,
                           check_se = announce_start,
                           gp_body = is.null(start),
-                          starts_cold = is.null(start) && is.null(template)) {
+                          starts_cold = is.null(start) && is.null(template),
+                          multistart = TRUE) {
   lower_arg <- lower
   upper_arg <- upper
   # The user's own cold start: no caller start and no refit's warm start.
@@ -1408,6 +1409,40 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     }
   }
   ascale <- if (!objective_only) autoscale_decide(frame, control, REML)
+  # a random slope centered exactly is fitted from each of its starts and
+  # the highest maximum kept (autoscale_starts()); each start is this
+  # function again, which says its own messages
+  st <- if (!objective_only && is.null(template) && multistart) {
+    autoscale_starts_plans(frame, control, REML, quadrature, n_imp, ascale)
+  }
+  if (!is.null(st)) {
+    # the default's own start runs its standard-error check as before;
+    # another start's is run once it is kept
+    fit <- autoscale_starts(
+      function(ctl, tpl, own = FALSE) {
+        fit_assembled(spec, frame, bform, cl, REML = REML, start = start,
+                      control = ctl, se = se, lower = lower_arg,
+                      upper = upper_arg, prior = prior,
+                      quadrature = quadrature, importance = importance,
+                      template = tpl, data2 = data2,
+                      announce_start = announce_start,
+                      check_se = own && check_se,
+                      gp_body = gp_body, starts_cold = cold_start,
+                      multistart = FALSE)
+      },
+      function(plan) {
+        autoscale_prefit(spec, frame, bform, cl, REML = REML, start = start,
+                         control = control, lower = lower, upper = upper,
+                         prior = prior, quadrature = quadrature, plan = plan)
+      }, control, st, vb)
+    other <- isTRUE(attr(fit, "autoscale_start"))
+    attr(fit, "autoscale_start") <- NULL
+    if (check_se && other) {
+      se_check(fit, control)
+      latres_limit_report(fit, control)
+    }
+    return(fit)
+  }
   # said once per fit, by the call that runs the pre-fit, and not by the
   # refits that are handed its template; also where nothing is planned,
   # because a slope autoscale cannot rescale is then the one left
@@ -3244,9 +3279,29 @@ sdr_of <- function(fit) {
 #'   units against [stats::glm()], and a random slope on a column
 #'   spread 0.01 lost up to 14.4, and a poisson random slope with no
 #'   fixed effect on a column spread 1e-4 up to 111, and a random slope
-#'   on a calendar year up to 41.1. Every other fit is
-#'   the fit
-#'   `autoscale = FALSE` gives, bit for bit. A fixed-effect column that
+#'   on a calendar year up to 41.1. Under `autoscale = FALSE` such a fit
+#'   can stop at a lower maximum with no warning: a calendar-year slope
+#'   in a `gr(g, by = h)` term of three levels did on 10 of 10 fits, by
+#'   up to 62.9 units.
+#'
+#'   Under the default, a fit with a random slope that is centered as
+#'   above, whatever its ratio, is also fitted from up to two more starts,
+#'   and the best is reported: the plain fit or the fit from the pre-fit
+#'   (whichever the rule above did not run), and the fit from a pre-fit
+#'   centered on the column's median and scaled by its median absolute
+#'   deviation. The likelihood of such a slope can have more than one
+#'   maximum, and which one a fit reaches depends on where it starts: a
+#'   dose of 5 + 0.1 z with 3 of 300 rows at 50, under the rule alone,
+#'   stopped on 29 of 40 seeds below the best of the fits from these
+#'   starts, by up to 35.2 units, 28 of them with no warning. Another
+#'   start's fit is kept only where it is higher by more than `grad_tol`;
+#'   a message of class `frmtmb_autoscale_starts` then gives the gap.
+#'   This costs a median of 3.2 times the single fit's time, at worst 6.3
+#'   times (measured on gaussian, poisson and REML fits with one and two
+#'   slopes at 200 to 5000 rows), at the same memory; `autoscale = FALSE`
+#'   keeps the single fit. Every other fit, and every fit whose own start
+#'   reaches the best, is the fit `autoscale = FALSE` or the rule above
+#'   gives, bit for bit. A fixed-effect column that
 #'   is far from zero against its spread, such as `x + 1e6`, does not
 #'   need this option: whatever its value, the optimizer steps in
 #'   coordinates in which each ill-conditioned fixed design has

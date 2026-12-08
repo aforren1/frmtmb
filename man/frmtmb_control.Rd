@@ -167,9 +167,29 @@ it such a fit can stop short and report convergence: a poisson
 units against \code{\link[stats:glm]{stats::glm()}}, and a random slope on a column
 spread 0.01 lost up to 14.4, and a poisson random slope with no
 fixed effect on a column spread 1e-4 up to 111, and a random slope
-on a calendar year up to 41.1. Every other fit is
-the fit
-\code{autoscale = FALSE} gives, bit for bit. A fixed-effect column that
+on a calendar year up to 41.1. Under \code{autoscale = FALSE} such a fit
+can stop at a lower maximum with no warning: a calendar-year slope
+in a \code{gr(g, by = h)} term of three levels did on 10 of 10 fits, by
+up to 62.9 units.
+
+Under the default, a fit with a random slope that is centered as
+above, whatever its ratio, is also fitted from up to two more starts,
+and the best is reported: the plain fit or the fit from the pre-fit
+(whichever the rule above did not run), and the fit from a pre-fit
+centered on the column's median and scaled by its median absolute
+deviation. The likelihood of such a slope can have more than one
+maximum, and which one a fit reaches depends on where it starts: a
+dose of 5 + 0.1 z with 3 of 300 rows at 50, under the rule alone,
+stopped on 29 of 40 seeds below the best of the fits from these
+starts, by up to 35.2 units, 28 of them with no warning. Another
+start's fit is kept only where it is higher by more than \code{grad_tol};
+a message of class \code{frmtmb_autoscale_starts} then gives the gap.
+This costs a median of 3.2 times the single fit's time, at worst 6.3
+times (measured on gaussian, poisson and REML fits with one and two
+slopes at 200 to 5000 rows), at the same memory; \code{autoscale = FALSE}
+keeps the single fit. Every other fit, and every fit whose own start
+reaches the best, is the fit \code{autoscale = FALSE} or the rule above
+gives, bit for bit. A fixed-effect column that
 is far from zero against its spread, such as \code{x + 1e6}, does not
 need this option: whatever its value, the optimizer steps in
 coordinates in which each ill-conditioned fixed design has

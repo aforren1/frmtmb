@@ -3118,6 +3118,9 @@ predict_b_drawer <- function(object, re_formula, delta, ndraws,
                        gp_drawn_b(object))))
   if (!length(gov)) return(NULL)
   Q <- joint_precision(object)
+  # its conditional blocks are inverted in the user's coordinates, which
+  # a centered fit's reader check measures (joint_reader_check())
+  if (!is.null(Q)) joint_reader_check(object, sdr_joint_of(object), Q)
   rn <- rownames(Q)
   if (is.null(Q) || !any(rn == "b")) {
     frm_warning("predict(): the fitted objective carries no random-effect ",

@@ -4886,6 +4886,76 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-12-05
+
+### From lane slopes2
+
+- **MEDIUM. Under `autoscale = FALSE` a random slope far from 0 stops at
+  a lower maximum with no warning** (the `autoscale = FALSE` part of item
+  5785). On ten out-of-sample designs (seeds 1 to 10), F is short on 95
+  of 100, by up to 127 units; `grby3` (`gr(g, by = h)`, three levels) is
+  short on 10 of 10 with no warning and no message, by up to 62.9. A
+  polish of each short fit on the centered tape from its own point gains
+  nothing on 70 of the 95: they are other maxima (a slope sd or a
+  correlation at its limit), not stalls, so no check of the stop can
+  prove them short; only the centered fit does, which `autoscale = FALSE`
+  declines. `?frmtmb_control` now says so. Options: a second start from
+  the centered pre-fit where a slope's variance stops at its boundary,
+  or a message naming the default.
+- **MEDIUM. Route (b) does not take a pre-fit at a boundary, and the
+  convergence checks read the gradient in the user's coordinates** (items
+  5778 and 5732). On the proportional-slope design (`dev/slopes2-bnd2.R`
+  seeds 1, 3, 4, 5) the pre-fit stops at code 1 with its centered
+  correlation parameter at 507 to 1256 and one Hessian eigenvalue of
+  -4.7e-5 to -1.3e-3, so autoscale_fit_sound() refuses it. With that gate
+  opened in the session the fit is reported at the pre-fit's point,
+  within 3.9e-6 of the twin's log-likelihood (8.7e-5 to 9.1e-4 above it
+  before), and still warns "false convergence" and "Large maximum
+  absolute gradient": the gradient is taken to the user's coordinates
+  (fit_outer_gr()), where the correlation parameter runs off. A fix needs
+  a soundness test that holds a boundary direction and a convergence
+  verdict in the centered coordinates. "At the maximum" in both items
+  was judged against the standardized twin, which is itself at a lower
+  maximum on some of these designs (the twin on the median and the mad
+  reached up to 35.2 units higher on an outlier dose): the follow-up
+  needs a multi-start reference (the best of the plain fit and the
+  twins on the mean and sd and on the median and mad) before it tunes
+  any warning.
+- **LOW. A fit whose sdreport keeps a dense joint factor carries it in
+  every saveRDS() after its first joint read.** A whitened REML fit with
+  3508 joint parameters saves to 50 MB after vcov(), against 3.1 MB
+  fresh (`dev/slopes2-memo.R`): `joint_root` (sdr_unwhiten()) is dense
+  up to joint_root_limit(), 98 MB in memory at that size.
+- **LOW. predict()'s draws of the group effects of a centered fit read
+  conditional blocks of the mapped joint precision in the user's
+  coordinates** (predict_b_drawer()). The lane's review measured the
+  conditional variance of b 3.4e-5 off at a year's sd of 0.01, below
+  Monte Carlo error; the reader check runs there again and says so
+  above 1e-5 of a variance. Drawing in the centered coordinates
+  (`Qc`, `K`) would be exact.
+- **MEDIUM. A random slope in a block with no intercept stops at a
+  lower maximum with no warning.** `y ~ x + (0 + x | g)` with x a dose
+  of 5 + 0.1 z and 3 rows at 50 (the review's `noint`,
+  `dev/reviews/slopes2-rv-bulk.R`, seeds 1 to 20): short of the best of
+  four fits on 16 of 20, all silent, by up to 24.5, before and after
+  this round. Such a block cannot be centered exactly (no column absorbs
+  the shift), so the default's starts do not run there; whether a start
+  that scales the column by its median absolute deviation reaches the
+  best is not measured.
+- **MEDIUM. The default's starts cost a median of 3.2 times the single
+  fit, at worst 6.3 times** (`dev/slopes2-mscost.R`), on every fit with
+  a random slope centered exactly, most of which reach the same maximum
+  from every start (256 of 360 measured). A cheap detector that a
+  second start can matter (a slope sd or a correlation at its limit in
+  some coordinates, a bimodal column) would let the others keep the
+  single fit; it needs its false-negative rate measured on the sweep of
+  `dev/slopes2-ms.R` first.
+- **LOW. Short fits left after the default's starts, all warned.** On
+  the review's `grby` (a year with 30 percent zeros in each level of
+  `gr(g, by = h)`) 5 of 20, up to 2.27 (10 before, 5 silent); on
+  `year_zero30` 2 of 40, up to 0.374 (9 before, 5 silent), against the
+  best of four fits (`dev/slopes2-mssum.R`).
+
 ## Filed at the 0.87.0 release (2026-12-05)
 
 ### From lane trunc
@@ -5648,6 +5718,7 @@ Record: `dev/cumse-findings.md`.
   1134 KB after vcov() against 656 KB on 0.84.0, and at 3510 joint
   parameters that is about 98 MB in memory and in every saveRDS(). Keep
   `root` and form blocks on demand, or say so in `?vcov.frmtmb_fit`.
+  CLOSED in the round of 2026-12-05 (lane slopes2): the memo is gone where a whole factor exists; 186 MB to 50 MB after vcov() at 3508; the factor itself filed below.
 - **LOW. A REML fit stopped short with every outer parameter lost gives
   fitted() NaN in every entry with no warning from fitted() (review of
   lane cumse, F5).** `dev/reviews/cumse-review-routes.R <arm> c5 1:6`,
@@ -5795,6 +5866,7 @@ Record: `dev/slopecenter-findings.md`.
   (`dev/slopecenter-fsil.R`). Still silent: 38 of 152 out of sample
   and 180 of 389 on the grids; review of lane slopecenter F4 (nested
   seed 506, 0.389 short) now warns "stopped short".
+  CLOSED in the round of 2026-12-05 (lane slopes2): for the default, which fits such a slope from up to three starts and keeps the best; short of the best of four fits 70 to 21 of 240 and 57 to 2 of 120. `autoscale = FALSE` filed below.
 - **LOW. The joint covariance of a far-out slope is read in the
   model's units above the dense factor's limit and on a repaired
   covariance.** The joint precision is taken on the centered tape and
@@ -5811,6 +5883,7 @@ Record: `dev/slopecenter-findings.md`.
   prior on an integrated coefficient there is no centered tape and the
   readers warn unmeasured (REML, `profile` and bounds have the tape since
   fix round 4).
+  CLOSED in the round of 2026-12-05 (lane slopes2): read by sparse solves of `Qc`, `V = K Qc^-1 K'`; fitted() SEs above the limit 3.7e-2 to 3.3e-10, quiet.
 - **LOW. Under `autoscale = FALSE` a year slope's fitted() SEs can be
   off with no warning at the user's optimum.** `y ~ x + (1 + x | g)`,
   x = 2000 + z, seed 11 (`dev/slopecenter-r1meas.R`, arm FALSE): 1.6e-2
@@ -6207,6 +6280,7 @@ Record: `dev/round-20261122.md`.
   invert the mapped `Q`). A probe on fewer rows, or only on the block a
   reader reads, would cut it; it needs the false-negative rate of the
   smaller probe measured first.
+  CLOSED in the round of 2026-12-05 (lane slopes2): the readers solve the centered precision sparse and the probe does not run; first read 44.6 s to 4.0 s at 6006 joint parameters.
 - **LOW. The centered branch of `re_cov_ctx()` would factor the mapped
   `Q` unchecked if `K` were missing**: where `joint_center$K` does not
   have `Q`'s dimensions, `K` is NULL and the branch takes a Cholesky of

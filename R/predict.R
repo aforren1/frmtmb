@@ -10,13 +10,16 @@
 #' latent residual it is held sparse (jcs_joint_cov()); where that route does
 #' not apply, `dense = FALSE` returns `NULL` instead of forming it dense. A
 #' REML fit on a whitened design above joint_root_limit() is held sparse
-#' too (jcs_white_wanted()).
+#' too (jcs_white_wanted()), and so is a fit with a centered random slope
+#' that keeps no dense factor or whose outer covariance was repaired
+#' (jcs_center_wanted()).
 #'
 #' @noRd
 get_joint_cov <- function(fit, dense = TRUE) {
   cache <- fit$cache
   if (!is.null(cache$Vjoint)) return(cache$Vjoint)
-  if (length(frame_latres(fit$frame)) || jcs_white_wanted(fit)) {
+  if (length(frame_latres(fit$frame)) || jcs_white_wanted(fit) ||
+        jcs_center_wanted(fit)) {
     # a latent per row makes V (n + p)^2 dense; held sparse, a reader pays
     # for the block it reads (R/joint-sparse.R)
     sp <- jcs_joint_cov(fit)
@@ -40,6 +43,10 @@ get_joint_cov <- function(fit, dense = TRUE) {
     }
   }
   Q <- joint_precision(fit)
+  # a centered fit is here with a dense factor, or where the sparse route
+  # in its centered coordinates failed; a reader that then inverts the
+  # mapped precision is measured (joint_reader_check())
+  if (!is.null(Q)) joint_reader_check(fit, sdr_joint_of(fit), Q)
   null <- NULL
   flat <- NULL
   units <- NULL
@@ -599,12 +606,10 @@ joint_precision <- function(fit) {
   # caller that replaces the sdreport is read, not a copy from before;
   # only the separate joint-precision sdreport an ML fit needs is kept
   Q <- sdr$jointPrecision
-  if (!is.null(Q)) {
-    # one taken on the centered tape and inverted by a reader in the
-    # user's coordinates is measured there (joint_reader_check())
-    joint_reader_check(fit, sdr, Q)
-    return(Q)
-  }
+  # one taken on the centered tape is inverted in the centered coordinates
+  # (jcs_center_wanted()); a reader that inverts it in the user's is
+  # measured where it does (joint_reader_check())
+  if (!is.null(Q)) return(Q)
   cache <- fit$cache
   if (!is.null(cache$Qjoint)) return(cache$Qjoint)
   if (!is.null(sdr_of(fit)$par.random) && length(sdr_of(fit)$par.random)) {

@@ -1,3 +1,50 @@
+# frmtmb (development version)
+
+* BREAKING: under the default `autoscale`, a fit with a random slope
+  that autoscale can center exactly (an intercept beside it, in `us()`,
+  `cs()` of two columns or `gr()`) is fitted from up to three starts and
+  reports the best: its own route as before, then the plain fit or the
+  fit from the pre-fit centered on the column's mean, and the fit from a
+  pre-fit centered on its median and scaled by its median absolute
+  deviation. The likelihood of such a slope can have more than one
+  maximum, and which one a fit reaches depends on where it starts. A fit
+  from another start replaces the default's own only where it is higher
+  by more than `grad_tol`; then a message of class
+  `frmtmb_autoscale_starts` gives the gap, which proves that the
+  default's own start stopped short. Against the best of four fits of
+  the same model (the plain fit, the default, and the fits on the column
+  standardized by its mean and sd and by its median and median absolute
+  deviation), the default was short by more than 1e-3 on 70 of 240 fits
+  of a sweep of awkward columns (46 with no warning) and is short on 21,
+  16 of them a slope with no intercept, which has no exact centering and
+  keeps the single fit;
+  on two doses with a few rows far out and a year with 30 percent of its
+  rows 0 it was short on 57 of 120 (47 with no warning, by up to 35.2
+  units) and is short on 2, both warned. A fit whose own start reaches
+  the best keeps its estimates and standard errors bit for bit (256 of 256
+  such fits). The cost is a median of 3.2 times 0.87.1's fit time and at
+  worst 6.3 times (REML, two slopes, a year column, 200 rows), at the
+  same memory (median 1 times, at worst 1.29 times).
+  `autoscale = FALSE` keeps the single fit.
+* The joint covariance of a fit with a centered random slope is read by
+  sparse solves in the centered coordinates, at any size and where the
+  standard-error check repaired the outer covariance, and the fit keeps
+  no dense factor of it. Above the dense factor's limit
+  (`options(frmtmb.joint_root_max = )`) and on a repaired covariance it
+  was inverted in the model's coordinates, where it is near singular:
+  in-sample `fitted()` standard errors were up to 3.7e-2 off at a year's
+  sd of 0.01, with a warning of class `frmtmb_joint_lossy`; they are now
+  within 3.3e-10, with no warning. The first reader of the joint
+  covariance (`fitted()`, `emmeans()`) takes 4.0 s at 6006 joint
+  parameters, not 44.6 s, and 3.0 s at 3510, not 25.9 s; a saved fit
+  after `fitted()` is 4.8 MB there, not 331 MB.
+* `vcov()`, `summary()` and `hypothesis()` of a REML fit on an
+  ill-conditioned design read only the blocks they need from its dense
+  joint factor, and no longer keep the whole joint covariance on the
+  fit: at 3508 joint parameters the saved fit after `vcov()` was 186 MB
+  and is now 50 MB (the factor itself), and the first `vcov()` takes
+  12.6 s, not 19.5 s.
+
 # frmtmb 0.87.1
 
 * The interior density of `xbeta()` keeps its digits at a large `phi`.
