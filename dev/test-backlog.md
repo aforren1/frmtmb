@@ -4886,6 +4886,67 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-12-05
+
+### From lane gpdraw
+
+- **MEDIUM. predict() on two exact `gp()` fields spreads the prediction
+  1.6 to 3.4 times as wide as the fields' exact law given the
+  parameters, on every route, silently.** gp_field_newton() takes one
+  field's mode; with two exact blocks ML keeps the tape's inner solve
+  plus a deviation drawn at the estimates and read through each draw's
+  own sd and length scale, and REML/profile keep the first-order draw.
+  `y ~ gp(x) + gp(w)`, set.seed(5483), 40 rows,
+  `2 sin(x) + cos(w) + N(0, 0.25)`, predict at rows 5 and 20, ndraws
+  4000, set.seed(1), against b's exact gaussian law given each
+  parameter draw (dev/gpdraw-probe.R d5): sd over exact ML 1.593 1.565,
+  REML 3.136 3.369, profile 2.205 2.319; the 95 percent interval holds
+  99.6 to 100 percent of the exact law. Fix: the joint draw that
+  gp_joint_draw() now takes beside group effects (Newton steps on the
+  tape's density in b at the replicate's parameters, a normal draw with
+  the precision there) does not need the one-field Newton plan except
+  as its start; a start for two fields would let it apply.
+- **LOW. On a log-link field predict()'s draw of mu is high by up to 2.9
+  percent at low counts: the field is drawn normal on the log scale at
+  its mode, so mu carries exp(v / 2) of its conditional variance.** The
+  draw that ships (gp_joint_draw(): the group effects from one normal
+  law over them and the field, then the field again given them by its
+  own law) reads, against the sampler below: 60 positions, row 30
+  1.3726 against 1.3343 (+2.87 percent, 7.8 se, sd ratio 1.037), row
+  10 17.7682 against 17.6670 (+0.57 percent, 2.5 se, 0.995); 200
+  positions +1.13 percent (5.2 se, 1.025) and +1.24 percent (4.8 se,
+  1.014). Drawing the field from that one joint normal law as well read
+  +4.8, +1.8, +1.9 and +1.7 percent (sd ratio up to 1.071), so the
+  field's own law is kept. Before the joint draw the
+  review's elliptical slice sampler of the exact law of (f, u) at the
+  ML estimates (dev/reviews/gpdraw-rv-pois-ess.R; dev/gpdraw-pois.R
+  data, set.seed(5480), `y ~ gp(x) + (1 | g)`, poisson; drawer at the
+  estimates, 8000 draws; sampler 3e6 iterations, thin 10, batch-means
+  se): 60 positions, row 30 (counts near 1.3) drawer 1.3729 against
+  1.3343 (+2.9 percent, 7.8 se), row 10 (counts near 17) 17.7591
+  against 17.6670 (+0.5 percent, 2.3 se); 200 positions +0.8 percent
+  (3.8 se) and +1.4 percent (5.2 se). The exact mean of mu sits at the
+  mode's mu (1.3343 against 1.3369; 2.1449 against 2.1454), so the
+  excess is the normal draw's exp(v / 2), not a mean below the mode.
+  The spread agrees (sd ratio 0.993 to 1.040). Same construction for
+  every group effect on a log link (the Laplace law at the mode).
+- **LOW. One joint draw of a gp() field beside a group term allocates
+  about 125 MB at 500 positions, and takes 0.56 to 0.61 s, mostly in work
+  that cannot be hoisted.** Rprofmem over one draw on the review's
+  timing fixture (set.seed(5990), 500 positions, 10 groups, gaussian),
+  allocations of 1e5 B or more by the function that makes them, after
+  the kernel K is taken once per draw (dev/gpdraw-alloc.R): ML 67
+  allocations, 124.6 MB (REML 69, 126.1 MB). Of that, R's chol() 26
+  allocations, 49.6 MB (three m x m factors per draw: the kernel's, and
+  C + W^-1 in each of the two field calls); the objective's sparse
+  Hessian and gradient (EvalADFunObject, f) 26 allocations, 48.7 MB;
+  gp_field_newton() 9.5 MB; gp_corr() 7.6 MB. For a gaussian mean W does
+  not depend on the field or the group effects, so the second call's
+  C + W^-1 equals the first's and its factor could be reused (one m x m
+  factor and about 16 MB per draw); the tape's share needs a Hessian on
+  numbers. Taking K once already cut 132.2 MB to 124.6 MB (ML) with
+  every draw bitwise unchanged.
+
 ## Filed at the 0.87.0 release (2026-12-05)
 
 ### From lane trunc
@@ -5487,6 +5548,7 @@ Record: `dev/drawlaw-findings.md`.
   0.277 and the noise is 0.20; the profile fit has the ML estimates. The
   size of the defect 6403 closed (review of lane gp, finding 3;
   dev/reviews/gp-rv-draw2.R).
+  CLOSED in the round of 2026-12-05 (lane gpdraw): the field is drawn from its law given each draw's parameters and other group effects on every route; REML/profile sd over the exact law 2.0 to 11.8 -> 0.96 to 1.03 on three gaussian designs; with re_formula = NA the field is drawn with the group effects at each draw's parameters, 0.96 to 1.02 (dev/gpdraw-findings.md).
 - **LOW. Under `REML = TRUE` the group effects' deviation is drawn from
   the joint draw over beta and b, while beta is drawn on its own.** For
   an exact field this double counted the beta-field tradeoff
@@ -5496,6 +5558,7 @@ Record: `dev/drawlaw-findings.md`.
   `y ~ x + (1 | g)` (12 levels by 5 rows, set.seed(6403)) it does not
   show: predict sd at rows 1 and 2 ML 0.306 0.309, REML 0.310 0.312,
   profile 0.306 0.309 (dev/reviews/gp-rv-remlre.R).
+  CLOSED in the round of 2026-12-05 (lane gpdraw): misdiagnosed; beta's rows are among the conditioning ones under REML, so b is drawn given beta; a mutant drawing b with beta fails the existing pin (stat 25.3 against 4).
 - **LOW. `refit()` does not run the gp() profile start, and can stay
   short of a cold fit.** The start runs on the user's own cold call
   only, so `refit(fit, newresp = )` keeps the warm start. On the gsigma

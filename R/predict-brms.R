@@ -283,15 +283,26 @@ predict_type_retired <- c(
 #' under every setting, as brms's draws carry it: its coefficients given
 #' the drawn parameters, and at a position the fit did not see, the field
 #' there given the drawn field. A population smooth stays at its mode. An
-#' exact field takes each draw's own inner mode, by Newton steps on numbers
-#' and one factor of its kernel per draw: on a gaussian field at 500
-#' positions and a poisson one at 300, a draw took 0.9 to about 2 times as
-#' long as one that held the field at its mode. Beside another random effect
-#' or in a nonlinear body the inner problem is solved on the tape instead, 3
-#' to 21 times as long, and so is a draw whose Newton steps do not settle or
-#' meet a curvature that is not positive: on binomial fields with many trials
-#' 20 to 38 percent of the draws do, and
-#' those cost what they did before.
+#' exact field is drawn from its law given each draw's own parameters:
+#' Newton steps on numbers take its mode, and the draw reads the field's
+#' curvature there, at a few factors of its kernel per draw. On a gaussian
+#' field alone at 500 positions and a poisson one at 300, a draw took 0.8
+#' to 1.9 times as long as one that held the field at its mode; the dense
+#' work of one draw alone takes 1.33 s at 2000 positions. Beside other
+#' group-level terms, the field and those terms are drawn together from
+#' their law at the draw's parameters, the ones `re_formula` drops too, by
+#' Newton steps on the objective's own Hessian: beside `(1 | g)` at 500
+#' positions a draw took 0.53 to 1.37 s. The old draw stays where the
+#' Newton steps do not apply: a `gp()` in a nonlinear body or in the
+#' predictor of a distributional parameter other than the mean (such as
+#' `sigma ~ gp(z)`), a second exact field, more than one response, an
+#' autocorrelation term, `me()` or `mi()`, and a draw whose Newton steps do
+#' not settle or meet a curvature that is not positive (on binomial fields
+#' with many trials 20 to 38 percent of the draws do). There maximum
+#' likelihood solves the inner problem on the tape, 3 to 21 times as long,
+#' and `REML = TRUE` or `frmtmb_control(profile = TRUE)`, where the tape
+#' would move the fixed effects too, draws the field to first order, which
+#' can spread it several times too wide.
 #'
 #' A fit whose covariance could not be recovered from the Hessian has no
 #' second term to draw: the simulation falls back to the estimates and
@@ -3157,7 +3168,9 @@ predict_b_drawer <- function(object, re_formula, delta, ndraws,
   }
   Qrd <- Q[pos_r, pos_d, drop = FALSE]
   sel <- b_r[gov]
-  b0 <- object$estimates[["b"]][gov]
+  ball <- object$estimates[["b"]]
+  gall <- sort(unique(c(re_governed_b(object), gp_drawn_b(object))))
+  b0 <- ball[gov]
   nr <- length(pos_r)
   gpx <- gp_field_draw_plan(object, gov)
   bseeds <- sample.int(.Machine$integer.max, ndraws)
@@ -3172,7 +3185,17 @@ predict_b_drawer <- function(object, re_formula, delta, ndraws,
                                         system = "A"))
     }
     fs$estimates[["b"]][gov] <- b0 + x[sel]
-    if (!is.null(gpx) && !is.null(delta)) fs <- gp_field_draw(fs, gpx, xn)
+    if (!is.null(gpx) && !is.null(delta)) {
+      # the group effects re_formula drops are drawn too, as the start of
+      # the joint draw of the field and them (gp_field_draw()) and, where
+      # that fails, what the field is drawn given. With re_formula = NA
+      # the joint draw reads 0.96 to 1.02 of the exact law's spread on
+      # gp(x) + (1 | g), where the field drawn given their first-order
+      # draw read 0.82 to 0.94
+      bc <- fs$estimates[["b"]]
+      bc[gall] <- ball[gall] + x[b_r[gall]]
+      fs <- gp_field_draw(fs, gpx, xn, bc)
+    }
     # at a position the fit did not see, the field's value given the
     # replicate's own field, as a posterior draw of brms makes it
     fs[["krige_draw"]] <- TRUE
@@ -3192,18 +3215,18 @@ gp_drawn_b <- function(fit) {
 
 #' What gp_field_draw() needs of the exact gp() blocks among the drawn
 #' coefficients `gov`: where their z sit in the objective's full vector
-#' and in `gov`. `NULL` under quadrature or importance sampling, which
-#' leave no inner mode: those keep the first-order draw.
+#' and in `gov`, and the Newton plan (gp_field_newton_plan()) where it
+#' applies. `NULL` under quadrature or importance sampling, which leave no
+#' inner mode: those keep the first-order draw.
 #'
-#' Under `REML = TRUE` or `profile = TRUE` beta is inner, so the tape's
-#' inner solve would move beta too, away from the replicate's own drawn
-#' beta. There the field's mode is taken by gp_field_newton() only, at
-#' the replicate's beta, and its deviation is drawn from the field's own
-#' rows of the joint precision (`dev`, z given beta) in place of the joint
-#' draw over beta and z. The first-order draw spread the field at a fitted
-#' position 1.36 (profile) and 1.72 (REML) where the ML route reads 0.246
-#' and brms 0.242. Where gp_field_newton() does
-#' not apply, the plan is `NULL`.
+#' Under `REML = TRUE` or `profile = TRUE` beta is inner (`inner`), so the
+#' tape's inner solve would move beta too, away from the replicate's own
+#' drawn beta. There the field is drawn by gp_field_newton() only, and
+#' where that does not apply the plan is `NULL`. The first-order draw
+#' spread the field at a fitted position 1.36 (profile) and 1.72 (REML)
+#' where the ML route reads 0.246 and brms 0.242, and beside a `(1 | g)`
+#' term 1.29 (profile) and 1.64 (REML) where the field's exact law given
+#' the parameters reads 0.25.
 #'
 #' @noRd
 gp_field_draw_plan <- function(fit, gov) {
@@ -3211,9 +3234,19 @@ gp_field_draw_plan <- function(fit, gov) {
         !is.null(fit$beta_whiten) || is.null(fit$obj)) {
     return(NULL)
   }
+  nt <- tryCatch(gp_field_newton_plan(fit), error = function(e) NULL)
+  # beside other group effects, the field and they are drawn together
+  joint <- if (!is.null(nt) && length(fit$frame[["re_blocks"]]) > 1L) {
+    tryCatch(gp_joint_plan(fit), error = function(e) NULL)
+  }
   if (isTRUE(fit$REML) || isTRUE(fit$control$profile)) {
-    return(tryCatch(gp_field_draw_plan_inner(fit, gov),
-                    error = function(e) NULL))
+    if (is.null(nt)) return(NULL)
+    at <- match(nt$bk[["b_idx"]], gov)
+    if (anyNA(at)) return(NULL)
+    return(list(obj = fit$obj, newton = nt, joint = joint, gov = gov,
+                inner = TRUE,
+                blocks = list(list(b_idx = nt$bk[["b_idx"]], at = at,
+                                   pos = NULL))))
   }
   bnames <- which(names(fit$obj$env$last.par) == "b")
   blocks <- list()
@@ -3227,50 +3260,29 @@ gp_field_draw_plan <- function(fit, gov) {
   if (!length(blocks) || anyNA(unlist(lapply(blocks, `[[`, "pos")))) {
     return(NULL)
   }
-  list(obj = fit$obj, blocks = blocks,
-       newton = tryCatch(gp_field_newton_plan(fit), error = function(e) NULL))
-}
-
-#' gp_field_draw_plan() where beta is inner (`REML = TRUE`, `profile =
-#' TRUE`): the Newton plan, and the factor of the field's rows of the joint
-#' precision for its deviation given beta, or `NULL`.
-#'
-#' @noRd
-gp_field_draw_plan_inner <- function(fit, gov) {
-  nt <- gp_field_newton_plan(fit)
-  if (is.null(nt)) return(NULL)
-  bk <- nt$bk
-  at <- match(bk[["b_idx"]], gov)
-  if (anyNA(at)) return(NULL)
-  Q <- joint_precision(fit)
-  if (is.null(Q)) return(NULL)
-  rb <- which(rownames(Q) == "b")
-  if (length(rb) != length(fit$estimates[["b"]])) return(NULL)
-  rf <- rb[bk[["b_idx"]]]
-  Qff <- methods::as(Matrix::forceSymmetric(Q[rf, rf, drop = FALSE]),
-                     "CsparseMatrix")
-  ch <- Matrix::Cholesky(Qff, perm = TRUE, LDL = FALSE)
-  list(obj = fit$obj, newton = nt,
-       blocks = list(list(b_idx = bk[["b_idx"]], at = at, pos = NULL)),
-       dev = list(ch = ch, n = length(rf)))
+  list(obj = fit$obj, blocks = blocks, newton = nt, joint = joint,
+       gov = gov, inner = FALSE)
 }
 
 #' What gp_field_newton() needs, or `NULL` where it does not apply: one exact
-#' gp() block, the model's only random effect, in a linear predictor that is
-#' no nonlinear body's, each row reading at most one of its positions. The
-#' rows that read one (`ri`), the position (`pj`, sorted) and the row's
-#' multiplier (`pm`), and the field at the estimates there (`c0`).
+#' gp() block (the `k`th), in a linear predictor that is no nonlinear
+#' body's, each row reading at most one of its positions. Other random
+#' effects are held at the replicate's draw of them. The rows that read a
+#' position (`ri`), the position (`pj`, sorted) and the row's multiplier
+#' (`pm`), and the field at the estimates there (`c0`).
 #'
 #' @noRd
 gp_field_newton_plan <- function(fit) {
   fr <- fit$frame
   bks <- fr[["re_blocks"]] %||% list()
-  if (length(bks) != 1L || !identical(bks[[1L]][["covstruct"]], "gp") ||
+  k <- which(vapply(bks, function(bk) identical(bk[["covstruct"]], "gp"),
+                    NA))
+  if (length(k) != 1L ||
         length(fit$spec$responses) != 1L || length(fr[["autocor"]]) ||
         length(fr[["me"]]$terms) || length(fr[["par_template"]][["miss"]])) {
     return(NULL)
   }
-  bk <- bks[[1L]]
+  bk <- bks[[k]]
   key <- gp_block_lp(bk, fr)
   lp <- fr[["linpreds"]][[key]]
   if (is.null(lp) || !is.null(lp[["nl_body"]]) ||
@@ -3284,10 +3296,12 @@ gp_field_newton_plan <- function(fit) {
   if (!nrow(nz) || any(tabulate(nz$i, nrow(Zb)) > 1L)) return(NULL)
   est <- fit$estimates
   r <- lp[["resp"]]
-  list(bk = bk, key = key, lp = lp, resp = r, ri = nz$i, pj = nz$j,
+  list(bk = bk, k = k, key = key, lp = lp, resp = r, ri = nz$i, pj = nz$j,
        # the log density quadratic in the field: one step is the mode
        quadratic = gp_laplace_exact(fit, list(bk)),
        pm = nz$x, m = ncol(Zb),
+       # the kernel's diagonal, which each Newton step adds W^-1 to
+       dg = cbind(seq_len(ncol(Zb)), seq_len(ncol(Zb))),
        c0 = gp_field(est[["b"]][bk[["b_idx"]]],
                      est[["theta"]][bk[["theta_idx"]]], bk),
        fam = fit$spec$responses[[r]]$family, y = fr[["y"]][[r]],
@@ -3301,24 +3315,53 @@ gp_field_newton_plan <- function(fit) {
 #' step is under 1e-2 of the field. One step is the mode where the log
 #' density is quadratic in the field (a gaussian mean with the identity
 #' link). A factor of the kernel per step, where the tape's inner solve took
-#' 3 to 21 times the replicate's whole cost.
-#' `NULL` where a curvature is not
-#' positive or the steps do not settle: the tape's solve decides then.
+#' 3 to 21 times the replicate's whole cost. The other random effects are
+#' at `bc` (the replicate's own `b` when `NULL`).
+#'
+#' With `draw = TRUE` the field is a draw from its law at the mode with
+#' the replicate's own kernel and curvature, `(C^-1 + W)^-1`, by
+#' Matheron's rule: `f + f0 - C (C + W^-1)^-1 (f0 + e)` with
+#' `f0 ~ N(0, C)` and `e ~ N(0, W^-1)`. A deviation drawn once from the
+#' precision at the estimates and read through each replicate's own sd
+#' and length scale spread the prediction at a fitted position 1.06 to
+#' 1.32 times as wide as the field's exact law given the parameters
+#' says, on four gaussian fits (4000 draws); this draw reads 0.96 to
+#' 1.03.
+#'
+#' `NULL` where a curvature is not positive or the steps do not settle:
+#' the tape's solve decides then.
 #'
 #' @noRd
-gp_field_newton <- function(fs, nt) {
+gp_field_newton <- function(fs, nt, bc = NULL, draw = FALSE, cache = NULL,
+                            K = NULL) {
   bk <- nt$bk
   th <- fs$estimates[["theta"]][bk[["theta_idx"]]]
-  dp <- eval_dpars(fs, b = NULL)[[nt$resp]]
+  p <- bk[["gp_order"]]
+  # a second call at one replicate's theta reuses its kernel and factor
+  reuse <- !is.null(cache) && identical(cache$theta, as.numeric(th))
+  if (!reuse || is.null(K)) K <- gp_corr(th, bk)
+  if (!reuse) {
+    # gp_factor_ordered()'s own arithmetic, so the field the replicate
+    # reads through the cached factor is the one it would have factored
+    cache <- list(theta = as.numeric(th),
+                  L = t(gp_chol_num(K[p, p, drop = FALSE])))
+  }
+  L <- cache$L
+  # the predictor without the field; with the factor on the block a field
+  # of zeros costs no second factor
+  b <- bc %||% fs$estimates[["b"]]
+  b[bk[["b_idx"]]] <- 0
+  fz <- fs
+  fz$frame[["re_blocks"]][[nt$k]][["gp_factor_cache"]] <- cache
+  dp <- eval_dpars(fz, b = b)[[nt$resp]]
   dpar <- nt$lp[["dpar"]]
   lk <- nt$lp[["link"]]
   eta <- lk$linkfun(as.numeric(dp[[dpar]]))
   ex <- fit_extras(fs, nt$resp)
   wc <- nt$av[["weights"]] %||% 1
-  K <- gp_corr(th, bk)
-  sd2 <- sd_floored(th[1L])^2
-  C <- sd2 * K
-  dg <- cbind(seq_len(nt$m), seq_len(nt$m))
+  sd1 <- sd_floored(th[1L])
+  C <- sd1^2 * K
+  dg <- nt$dg
   f <- nt$c0
   done <- FALSE
   for (it in seq_len(if (nt$quadratic) 1L else gp_field_newton_steps)) {
@@ -3355,12 +3398,14 @@ gp_field_newton <- function(fs, nt) {
     }
   }
   if (!done) return(NULL)
-  p <- bk[["gp_order"]]
-  # gp_factor_ordered()'s own arithmetic, so the field the replicate reads
-  # through the cached factor is the one it would have factored
-  L <- t(gp_chol_num(K[p, p, drop = FALSE]))
-  list(z = forwardsolve(L, f[p]) / sd_floored(th[1L]),
-       cache = list(theta = as.numeric(th), L = L))
+  if (draw) {
+    f0 <- numeric(nt$m)
+    f0[p] <- sd1 * as.vector(L %*% stats::rnorm(nt$m))
+    e0 <- stats::rnorm(nt$m) / sqrt(wp)
+    f <- f + f0 - as.vector(C %*% backsolve(R, backsolve(R, f0 + e0,
+                                                          transpose = TRUE)))
+  }
+  list(z = forwardsolve(L, f[p]) / sd1, cache = cache, K = K)
 }
 
 # How many Newton steps gp_field_newton() takes toward a replicate's mode
@@ -3369,37 +3414,51 @@ gp_field_newton <- function(fs, nt) {
 # up to 1.7 posterior sds off.
 gp_field_newton_steps <- 8L
 
-#' One replicate's exact gp() field: z at the inner mode of the replicate's
-#' own parameters, plus the drawn deviation `xn` from it. The first-order
-#' shift of the mode, which the group effects take, is not enough for a
-#' field: z is the field over `sd L(theta)`, so where the data pin the
-#' field the mode of z moves with theta along a curve. Read through each
-#' replicate's sd and length scale, the first-order z spread the field at
-#' a fitted position 1.38 where its noise is 0.2, and the field it gave was
-#' not one that kernel draws: kriged 5 length scales past the positions it
-#' spread 52 where brms reads 3.4.
+#' One replicate's exact gp() field. Where gp_field_newton() applies, a
+#' draw from the field's law given the replicate's own parameters and its
+#' other random effects `bc`: the first-order shift of the mode, which the
+#' group effects take, is not enough for a field. z is the field over
+#' `sd L(theta)`, so where the data pin the field the mode of z moves with
+#' theta along a curve. Read through each replicate's sd and length scale,
+#' the first-order z spread the field at a fitted position 1.38 where its
+#' noise is 0.2, and the field it gave was not one that kernel draws:
+#' kriged 5 length scales past the positions it spread 52 where brms reads
+#' 3.4. Elsewhere, on the ML route only, z at the tape's inner mode plus
+#' the drawn deviation `xn`.
+#'
+#' Beside other group effects the field and they are drawn together
+#' (gp_joint_draw()), each from its law at the replicate's parameters.
+#' Drawn given the other effects at their first-order draw, whose
+#' variance is read once at the estimates, the field missed their share
+#' when `re_formula = NA` dropped them: the prediction spread 0.82 to 0.94
+#' of the exact law, and moving the group log sd up by 2 standard errors
+#' doubled the exact variance of the intercept plus the field (0.0649 to
+#' 0.1365) where that draw stayed at 0.0633.
 #'
 #' @noRd
-gp_field_draw <- function(fs, plan, xn) {
+gp_field_draw <- function(fs, plan, xn, bc = NULL) {
+  if (!is.null(plan$joint)) {
+    zn <- tryCatch(gp_joint_draw(fs, plan, bc), error = function(e) NULL)
+    if (!is.null(zn)) {
+      fs$estimates[["b"]][plan$gov] <- zn$b[plan$gov]
+      fs$frame[["re_blocks"]][[plan$newton$k]][["gp_factor_cache"]] <-
+        zn$cache
+      return(fs)
+    }
+  }
   if (!is.null(plan$newton)) {
-    zn <- tryCatch(gp_field_newton(fs, plan$newton), error = function(e) NULL)
+    zn <- tryCatch(gp_field_newton(fs, plan$newton, bc, draw = TRUE),
+                   error = function(e) NULL)
     if (!is.null(zn) && all(is.finite(zn$z))) {
-      g <- plan$blocks[[1L]]
-      dz <- xn[g$at]
-      # beta inner: z given the replicate's own beta (gp_field_draw_plan())
-      if (!is.null(plan$dev)) {
-        ch <- plan$dev$ch
-        dz <- as.numeric(Matrix::solve(ch, Matrix::solve(
-          ch, stats::rnorm(plan$dev$n), system = "Lt"), system = "Pt"))
-      }
-      fs$estimates[["b"]][g$b_idx] <- zn$z + dz
+      fs$estimates[["b"]][plan$newton$bk[["b_idx"]]] <- zn$z
       # the factor at this replicate's theta, which its field reads next
-      fs$frame[["re_blocks"]][[1L]][["gp_factor_cache"]] <- zn$cache
+      fs$frame[["re_blocks"]][[plan$newton$k]][["gp_factor_cache"]] <-
+        zn$cache
       return(fs)
     }
   }
   # the tape's inner solve would move beta too
-  if (!is.null(plan$dev)) return(fs)
+  if (isTRUE(plan$inner)) return(fs)
   obj <- plan$obj
   env <- obj$env
   par <- outer_from_template(fs$estimates, obj, fs$frame)
@@ -3412,6 +3471,130 @@ gp_field_draw <- function(fs, plan, xn) {
     fs$estimates[["b"]][g$b_idx] <- env$last.par[g$pos] + xn[g$at]
   }
   fs
+}
+
+#' What gp_joint_draw() needs of the tape, or `NULL`: where `b` sits in
+#' the objective's full vector (`bpos`) and in its random set (`bin`), and
+#' which component of the estimates fills each position of the full
+#' vector (`fill`). The tape must read the fit's own coordinates: at the
+#' estimates b is the mode of the joint density given the other
+#' parameters, so the Newton step there must be negligible against the
+#' conditional standard deviations; otherwise the plan is `NULL`.
+#'
+#' @noRd
+gp_joint_plan <- function(fit) {
+  env <- fit$obj$env
+  full <- env$last.par
+  pn <- names(full)
+  bpos <- which(pn == "b")
+  bin <- match(bpos, env$random)
+  if (length(bpos) != length(fit$estimates[["b"]]) || anyNA(bin)) {
+    return(NULL)
+  }
+  fx <- fit$frame[["betad_fixed_idx"]]
+  fill <- lapply(stats::setNames(unique(pn), unique(pn)), function(cp) {
+    v <- fit$estimates[[cp]]
+    keep <- seq_along(v)
+    if (cp == "betad" && length(fx)) keep <- setdiff(keep, fx)
+    if (length(keep) != sum(pn == cp)) return(NULL)
+    list(at = which(pn == cp), keep = keep)
+  })
+  if (any(vapply(fill, is.null, NA))) return(NULL)
+  # under maximum likelihood the random set is b alone, in order
+  sub <- !identical(bin, seq_along(env$random))
+  jp <- list(bpos = bpos, bin = bin, sub = sub, fill = fill, full = full)
+  saved <- obj_state_save(fit$obj)
+  on.exit(obj_state_restore(fit$obj, saved), add = TRUE)
+  f0 <- gp_joint_full(fit$estimates, jp)
+  g <- as.numeric(env$f(f0, order = 1))[bpos]
+  ch <- Matrix::Cholesky(gp_joint_hess(env, f0, jp), perm = TRUE,
+                         LDL = FALSE)
+  step <- as.numeric(Matrix::solve(ch, g, system = "A"))
+  sdv <- sqrt(as.numeric(Matrix::diag(Matrix::solve(ch, system = "A"))))
+  if (!all(is.finite(step)) || max(abs(step) / sdv) > 1e-3) return(NULL)
+  # the tape's Hessian has one pattern at every parameter, so each draw
+  # refactors on this symbolic analysis
+  jp$ch <- ch
+  jp
+}
+
+#' The tape's Hessian of the joint density in `b` at `full`, symmetric
+#' and sparse.
+#'
+#' @noRd
+gp_joint_hess <- function(env, full, jp) {
+  H <- env$spHess(full, random = TRUE)
+  if (jp$sub) H <- H[jp$bin, jp$bin, drop = FALSE]
+  methods::as(Matrix::forceSymmetric(H), "CsparseMatrix")
+}
+
+#' The objective's full parameter vector at the estimates `est`, laid out
+#' by gp_joint_plan().
+#'
+#' @noRd
+gp_joint_full <- function(est, jp) {
+  full <- jp$full
+  for (cp in names(jp$fill)) {
+    fl <- jp$fill[[cp]]
+    full[fl$at] <- est[[cp]][fl$keep]
+  }
+  full
+}
+
+#' Every random effect of a replicate drawn from its law at the
+#' replicate's parameters: Newton steps on the tape's joint density in `b`
+#' alone (beta held at the replicate's draw under `REML = TRUE` or
+#' `profile = TRUE`), from the other effects' draw `bc` and the field's own
+#' mode given them (gp_field_newton()), then a normal draw with the
+#' precision there, of which the other effects are kept and the field is
+#' drawn again given them by its own law (gp_field_newton(draw = TRUE)).
+#' Exact for a gaussian mean with the identity link, where one step is
+#' the mode. `NULL` where a factor fails or the steps do not settle: the
+#' field alone is drawn then.
+#'
+#' @noRd
+gp_joint_draw <- function(fs, plan, bc) {
+  nt <- plan$newton
+  jp <- plan$joint
+  st <- gp_field_newton(fs, nt, bc, draw = FALSE)
+  if (is.null(st) || !all(is.finite(st$z))) return(NULL)
+  obj <- plan$obj
+  env <- obj$env
+  saved <- obj_state_save(obj)
+  on.exit(obj_state_restore(obj, saved), add = TRUE)
+  full <- gp_joint_full(fs$estimates, jp)
+  b <- bc %||% fs$estimates[["b"]]
+  b[nt$bk[["b_idx"]]] <- st$z
+  done <- FALSE
+  for (it in seq_len(if (nt$quadratic) 1L else gp_field_newton_steps)) {
+    full[jp$bpos] <- b
+    g <- as.numeric(env$f(full, order = 1))[jp$bpos]
+    # a precision that is not positive definite ends the joint draw
+    ch <- tryCatch(Matrix::update(jp$ch, gp_joint_hess(env, full, jp)),
+                   warning = function(w) NULL, error = function(e) NULL)
+    if (is.null(ch)) return(NULL)
+    step <- as.numeric(Matrix::solve(ch, g, system = "A"))
+    if (!all(is.finite(step))) return(NULL)
+    b <- b - step
+    if (nt$quadratic || max(abs(step)) <= 1e-6 * max(1, abs(b))) {
+      done <- TRUE
+      break
+    }
+  }
+  if (!done) return(NULL)
+  x <- Matrix::solve(ch, Matrix::solve(ch, stats::rnorm(length(b)),
+                                       system = "Lt"), system = "Pt")
+  b <- b + as.numeric(x)
+  if (!all(is.finite(b))) return(NULL)
+  # the field again, given the other effects of that draw, by its own law
+  # at the mode: for a gaussian mean the pair keeps the joint law, and on
+  # a log link the joint normal law put a poisson field's mu 1.7 to 4.8
+  # percent above its exact mean where the field's own law read 0.5 to
+  # 2.9 percent
+  fd <- gp_field_newton(fs, nt, b, draw = TRUE, cache = st$cache, K = st$K)
+  if (is.null(fd) || !all(is.finite(fd$z))) return(NULL)
+  b[nt$bk[["b_idx"]]] <- fd$z
+  list(b = b, cache = st$cache)
 }
 
 #' Positions in `b` of the group effects the ROWS being predicted

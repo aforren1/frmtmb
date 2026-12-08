@@ -1,3 +1,54 @@
+# frmtmb (development version)
+
+* BREAKING: `predict()` draws an exact `gp()` field from its law given
+  each draw's own parameters. Beside other group-level terms, those
+  terms are drawn from their joint law with the field at the draw's
+  parameters, the terms `re_formula` drops too, and the field is then
+  drawn given them.
+
+  Before:
+
+  - Under `REML = TRUE` or `frmtmb_control(profile = TRUE)`, with the
+    field beside another group-level term, as in `y ~ gp(x) + (1 | g)`,
+    the field was drawn to first order. On three gaussian fixtures the
+    prediction at a fitted position spread 2.0 to 11.8 times as wide as
+    the exact law given the parameters says. Its 95 percent interval
+    held 99.9 to 100 percent of that law's draws.
+  - Where the field's mode was taken, its deviation came from the
+    precision at the estimates and was read through each draw's own sd
+    and length scale. The prediction spread 1.06 to 1.32 times too
+    wide.
+  - With `re_formula = NA` beside `(1 | g)`, the prediction spread 1.06
+    to 1.23 times the exact law under maximum likelihood, and 5.4 to 6.0
+    times under REML.
+
+  Now, on two gaussian fixtures with `(1 | g)`, maximum likelihood and
+  REML:
+
+  - With `re_formula = NA` the ratio is 0.96 to 1.02, and the interval
+    holds 94.3 to 95.6 percent of the exact law's draws.
+  - At a new level the ratio is 0.96 to 0.99, and the interval holds
+    93.9 to 95.0 percent.
+  - With every term kept, the variance of the drawn mean at each row is
+    0.92 to 1.05 of the exact law's, pooled 1.00 to 1.01.
+  - A field alone reads 1.01 to 1.02.
+  - On a poisson field at the estimates, the drawn mean of `mu` sits 0.6
+    to 2.9 percent above the exact law's, measured by a long sampler of
+    that law. Its sd is 0.995 to 1.04 of the law's.
+
+  Cost per draw:
+
+  - Beside `(1 | g)` at 500 positions, about 0.53 to 1.37 s, as in
+    0.87.1 under maximum likelihood.
+  - A field alone at 2000 positions, 1.33 s.
+
+  Where Newton steps cannot take the field's mode, the draw is as
+  before: a `gp()` in a nonlinear predictor or in a distributional
+  parameter other than the mean, two exact `gp()` terms, more than one
+  response, an autocorrelation term, `me()` or `mi()`. There, maximum
+  likelihood keeps the tape's inner solve, and REML and profile keep
+  the first-order draw.
+
 # frmtmb 0.87.1
 
 * The interior density of `xbeta()` keeps its digits at a large `phi`.

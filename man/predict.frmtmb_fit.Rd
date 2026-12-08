@@ -362,15 +362,26 @@ Only the terms \code{re_formula} keeps are drawn. A \code{gp()} term is drawn
 under every setting, as brms's draws carry it: its coefficients given
 the drawn parameters, and at a position the fit did not see, the field
 there given the drawn field. A population smooth stays at its mode. An
-exact field takes each draw's own inner mode, by Newton steps on numbers
-and one factor of its kernel per draw: on a gaussian field at 500
-positions and a poisson one at 300, a draw took 0.9 to about 2 times as
-long as one that held the field at its mode. Beside another random effect
-or in a nonlinear body the inner problem is solved on the tape instead, 3
-to 21 times as long, and so is a draw whose Newton steps do not settle or
-meet a curvature that is not positive: on binomial fields with many trials
-20 to 38 percent of the draws do, and
-those cost what they did before.
+exact field is drawn from its law given each draw's own parameters:
+Newton steps on numbers take its mode, and the draw reads the field's
+curvature there, at a few factors of its kernel per draw. On a gaussian
+field alone at 500 positions and a poisson one at 300, a draw took 0.8
+to 1.9 times as long as one that held the field at its mode; the dense
+work of one draw alone takes 1.33 s at 2000 positions. Beside other
+group-level terms, the field and those terms are drawn together from
+their law at the draw's parameters, the ones \code{re_formula} drops too, by
+Newton steps on the objective's own Hessian: beside \code{(1 | g)} at 500
+positions a draw took 0.53 to 1.37 s. The old draw stays where the
+Newton steps do not apply: a \code{gp()} in a nonlinear body or in the
+predictor of a distributional parameter other than the mean (such as
+\code{sigma ~ gp(z)}), a second exact field, more than one response, an
+autocorrelation term, \code{me()} or \code{mi()}, and a draw whose Newton steps do
+not settle or meet a curvature that is not positive (on binomial fields
+with many trials 20 to 38 percent of the draws do). There maximum
+likelihood solves the inner problem on the tape, 3 to 21 times as long,
+and \code{REML = TRUE} or \code{frmtmb_control(profile = TRUE)}, where the tape
+would move the fixed effects too, draws the field to first order, which
+can spread it several times too wide.
 
 A fit whose covariance could not be recovered from the Hessian has no
 second term to draw: the simulation falls back to the estimates and
