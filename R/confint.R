@@ -2230,6 +2230,73 @@ column_space_within <- function(A, B, tol = 1e-8) {
   maxabs(proj_resid(A, B)) <= tol * s
 }
 
+#' Refuse fits with the same count of observations whose likelihoods are
+#' of other data: other response values, other `cens()`, `weights()` or
+#' observed registered-term values, or other `me()` terms. `where` names
+#' the imputation for the pooled comparison, which runs this on each.
+#'
+#' @noRd
+anova_same_data <- function(fits, where = "") {
+  lead <- paste0("anova() needs fits of the same data", where, ": model ")
+  # the same count can be different rows: 1 to 72 against 9 to 80, or
+  # rows that different predictors' missing values left
+  keys <- lapply(fits, loglik_rows_key)
+  same <- vapply(keys[-1L], loglik_rows_same, NA, keys[[1L]])
+  if (!all(same)) {
+    frm_stop(lead,
+             which(!same)[1L] + 1L, "'s likelihood reads other response ",
+             "values than model 1's, over the same number of observations ",
+             "(other rows, or the rows of another data set). Fit the ",
+             "models to the same rows", call. = FALSE)
+  }
+  # the same y under other cens() codes, weights() or dec() is other data
+  akeys <- lapply(fits, loglik_aterms_key)
+  for (k in seq_along(akeys)[-1L]) {
+    at <- loglik_aterms_diff(akeys[[1L]], akeys[[k]])
+    if (is.null(at)) next
+    ab <- attr(at, "absent")
+    at <- as.vector(at)
+    frm_stop(lead, k, "'s likelihood reads ",
+             switch(ab %||% "",
+                    a = paste0(at, "() values where model 1's reads none, "),
+                    b = paste0("no ", at, "() values where model 1's ",
+                               "reads them, "),
+                    paste0("other ", at, "() values than model 1's ")),
+             "on the same response values. ",
+             if (at == "cens") {
+               paste0("A censored row contributes a probability where an ",
+                      "exact one contributes a density, so the ",
+                      "likelihoods are of other data. ")
+             } else if (at == "weights") {
+               paste0("A weight counts its row that many times, so the ",
+                      "likelihoods are of other data. ")
+             } else {
+               paste0("The term is part of the observation the density ",
+                      "scores, so the likelihoods are of other data. ")
+             },
+             "Fit the models with the same ", at, "() values",
+             call. = FALSE)
+  }
+  # A me() term adds its noisy variable's measurements to the
+  # likelihood, so two fits with different me() calls are likelihoods of
+  # different data even over the same rows
+  me_keys <- vapply(fits, function(f) {
+    paste(sort(vapply(f$frame[["me"]]$terms %||% list(), `[[`, "", "key")),
+          collapse = "\r")
+  }, "")
+  if (length(unique(me_keys)) > 1L) {
+    frm_stop("anova() needs fits with the same me() terms", where,
+             ": a me() term ",
+             "puts the measurements of its noisy variable into the ",
+             "likelihood, so fits that differ in their me() calls are ",
+             "likelihoods of different data. Compare models that keep ",
+             "the same me() calls; test a me() coefficient with its Wald ",
+             "test in summary() or with confint(method = \"profile\")",
+             call. = FALSE)
+  }
+  invisible(NULL)
+}
+
 #' The cheapest correct REML -> ML conversion: reuse the assembled
 #' design (no formula parsing, no frame assembly) and warm-start the
 #' optimizer at the REML estimates. The parameter template is the same
@@ -2411,52 +2478,7 @@ anova.frmtmb_fit <- function(object, ..., refit = FALSE) {
              "); models fit to different data or with different NA rows ",
              "dropped are not comparable", call. = FALSE)
   }
-  # the same count can be different rows: 1 to 72 against 9 to 80, or
-  # rows that different predictors' missing values left
-  keys <- lapply(fits, loglik_rows_key)
-  same <- vapply(keys[-1L], loglik_rows_same, NA, keys[[1L]])
-  if (!all(same)) {
-    frm_stop("anova() needs fits of the same data: model ",
-             which(!same)[1L] + 1L, "'s likelihood reads other response ",
-             "values than model 1's, over the same number of observations ",
-             "(other rows, or the rows of another data set). Fit the ",
-             "models to the same rows", call. = FALSE)
-  }
-  # the same y under other cens() codes or weights() is other data
-  akeys <- lapply(fits, loglik_aterms_key)
-  for (k in seq_along(akeys)[-1L]) {
-    at <- loglik_aterms_diff(akeys[[1L]], akeys[[k]])
-    if (is.null(at)) next
-    frm_stop("anova() needs fits of the same data: model ", k, "'s ",
-             "likelihood reads other ", at, "() values than model 1's ",
-             "on the same response values. ",
-             if (at == "cens") {
-               paste0("A censored row contributes a probability where an ",
-                      "exact one contributes a density, so the ",
-                      "likelihoods are of other data. ")
-             } else {
-               paste0("A weight counts its row that many times, so the ",
-                      "likelihoods are of other data. ")
-             },
-             "Fit the models with the same ", at, "() values",
-             call. = FALSE)
-  }
-  # A me() term adds its noisy variable's measurements to the
-  # likelihood, so two fits with different me() calls are likelihoods of
-  # different data even over the same rows
-  me_keys <- vapply(fits, function(f) {
-    paste(sort(vapply(f$frame[["me"]]$terms %||% list(), `[[`, "", "key")),
-          collapse = "\r")
-  }, "")
-  if (length(unique(me_keys)) > 1L) {
-    frm_stop("anova() needs fits with the same me() terms: a me() term ",
-             "puts the measurements of its noisy variable into the ",
-             "likelihood, so fits that differ in their me() calls are ",
-             "likelihoods of different data. Compare models that keep ",
-             "the same me() calls; test a me() coefficient with its Wald ",
-             "test in summary() or with confint(method = \"profile\")",
-             call. = FALSE)
-  }
+  anova_same_data(fits)
   ll <- vapply(fits, function(f) as.numeric(logLik(f)), 0)
   df <- vapply(fits, function(f) as.vector(loglik_df(f)), 0L)
   na_df <- which(is.na(df))

@@ -4,7 +4,13 @@
 \alias{frmtmb_register_aterm}
 \title{Add an addition term from another package}
 \usage{
-frmtmb_register_aterm(name, arity = 1L, coerce = as.numeric, option = NULL)
+frmtmb_register_aterm(
+  name,
+  arity = 1L,
+  coerce = as.numeric,
+  option = NULL,
+  observed = FALSE
+)
 }
 \arguments{
 \item{name}{The term's name, as it is written in a formula, without
@@ -29,6 +35,12 @@ refused.}
 \item{option}{Optional function \verb{(family, call, env)} that makes the
 term an option of the family rather than data (see the section "An
 option of the family"). The default, \code{NULL}, is a data term.}
+
+\item{observed}{\code{TRUE} when the term's values are part of the
+observation the density scores, so that \code{anova()} refuses fits
+whose values of it differ; \code{FALSE} (the default) when they are a
+covariate of the density. An option term carries no data and takes
+\code{FALSE}.}
 }
 \value{
 \code{NULL}, invisibly. Called for the registration.
@@ -50,6 +62,17 @@ coerced value reaches the family's \code{lpdf}, \code{cdf}, \code{post$mean_fn} 
 It cannot reshape the likelihood: censoring, truncation and case
 weights are core terms because the core acts on them, and a
 contributed term is not a route to that.
+
+A data term is a covariate of the density by default, like \code{vint()}:
+two fits of the same response under other values of it are two models
+of the same data, and \code{anova()} compares them. Give \code{observed = TRUE}
+when the term's values are part of the observation the density
+scores, as \code{dec()} is for a diffusion model: the density of a
+response time is then a density of the time and the boundary
+together. \code{anova()} then refuses two fits whose values of the term
+differ, or of which only one has the term, as it refuses other
+\code{cens()} or \code{weights()} values, because their likelihoods are of
+other data. brms's \code{loo_compare()} reads \code{dec()} in the same way.
 
 Registering a name twice replaces the earlier entry, so that
 reloading the contributing package is not an error. The eight core

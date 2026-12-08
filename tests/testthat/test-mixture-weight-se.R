@@ -124,3 +124,53 @@ test_that("without a prior a refcat = NA weight has the reference SE", {
     }
   }
 })
+
+test_that("a weight at a new level of a |p| term on two thetas reads both", {
+  skip_on_cran()
+  # the new level's effects on theta1 and theta2 are one correlated
+  # draw. Through 0.87.1 frm_linpred(se.fit) added their variances as
+  # independent, 2.1 to 5.3 times the delta method's at correlations of
+  # 0.68 to 0.93, and fitted() drew theta<k>'s effect alone: 0.426 where
+  # the draws on both thetas average 0.387
+  set.seed(1)
+  J <- 40
+  n <- 1200
+  g <- factor(sample(J, n, TRUE))
+  u <- matrix(stats::rnorm(2 * J), J) %*%
+    chol(matrix(c(1, 0.8, 0.8, 1), 2) * 0.64)
+  eta <- cbind(0.4 + u[g, 1], 0.2 + u[g, 2], 0)
+  P <- exp(eta) / rowSums(exp(eta))
+  k <- apply(P, 1, function(p) sample.int(3, 1L, prob = p))
+  d <- data.frame(g = g, y = stats::rnorm(n, c(-3, 0, 3)[k], 0.8))
+  fit <- frm(bf(y ~ 1, theta1 ~ 1 + (1 | p | g), theta2 ~ 1 + (1 | p | g)),
+             family = mixture(gaussian(), gaussian(), gaussian()), data = d)
+  vc <- VarCorr(fit)$g
+  sds <- vc$sd[, "Estimate"]
+  rho <- vc$cor[1, "Estimate", 2]
+  S <- diag(sds) %*% matrix(c(1, rho, rho, 1), 2) %*% diag(sds)
+  fe <- fixef(fit)[, "Estimate"]
+  nd <- data.frame(g = "new")
+  set.seed(2)
+  z <- matrix(stats::rnorm(2e6), ncol = 2) %*% chol(S)
+  for (kk in 1:2) {
+    dp <- paste0("theta", kk)
+    p0 <- vapply(1:2, function(j) {
+      as.numeric(frm_linpred(fit, newdata = nd, dpar = paste0("theta", j),
+                             type = "response", re_formula = NA))
+    }, 0)
+    gk <- p0[kk] * (as.numeric(kk == 1:2) - p0)
+    se_new <- frm_linpred(fit, newdata = nd, dpar = dp, type = "response",
+                          se.fit = TRUE, allow_new_levels = TRUE)$se.fit
+    se_pop <- frm_linpred(fit, newdata = nd, dpar = dp, type = "response",
+                          se.fit = TRUE, re_formula = NA)$se.fit
+    # the new level's share of the delta method's variance is g' S g
+    expect_lt(abs((se_new^2 - se_pop^2) / drop(t(gk) %*% S %*% gk) - 1),
+              1e-6)
+    w <- cbind(exp(fe["theta1_Intercept"] + z[, 1]),
+               exp(fe["theta2_Intercept"] + z[, 2]), 1)
+    w <- w[, kk] / rowSums(w)
+    f <- fitted(fit, newdata = nd, dpar = dp, allow_new_levels = TRUE)
+    expect_lt(abs(f[1, "Estimate"] - mean(w)),
+              5 * stats::sd(w) / sqrt(length(w)))
+  }
+})

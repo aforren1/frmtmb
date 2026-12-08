@@ -325,7 +325,13 @@ re_view <- function(fit, named, keep) {
       blocks[[dc[r, 1L]]][["components"]][[dc[r, 2L]]] <- NULL
     }
   }
+  # the fit's own designs and blocks, which the joint covariance the view
+  # shares with the fit is built from (joint_cov_lift_alias(),
+  # re_alias_null())
+  frame[["re_blocks_fit"]] <- frame[["re_blocks_fit"]] %||%
+    frame[["re_blocks"]]
   frame[["re_blocks"]] <- blocks
+  frame[["linpreds_fit"]] <- frame[["linpreds_fit"]] %||% frame[["linpreds"]]
   for (key in names(zmask)) {
     lp <- frame[["linpreds"]][[key]]
     Z <- lp[["Z"]]

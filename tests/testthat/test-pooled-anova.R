@@ -263,6 +263,63 @@ test_that("pooled anova refuses incomparable inputs", {
   expect_error(anova(mr, m0), "REML = FALSE")
 })
 
+test_that("pooled anova refuses imputations of other data at the same size", {
+  # through 0.87.1 the pooled comparison read the row counts only, so
+  # other response values, other rows, cens() and weights() compared
+  set.seed(21)
+  n <- 80
+  d <- data.frame(x = stats::rnorm(n), z = stats::rnorm(n))
+  d$y <- stats::rnorm(n, 0.3 + 0.5 * d$x)
+  d$w <- stats::runif(n, 0.5, 2)
+  d$c <- ifelse(d$y > 1, "right", "none")
+  imps <- list(d, d, d)
+  m1 <- frm_multiple(bf(y ~ x + z) + gaussian(), data = imps)
+  other <- imps
+  other[[2]]$y <- rev(other[[2]]$y)
+  expect_error(anova(m1, frm_multiple(bf(y ~ x) + gaussian(), data = other)),
+               "same data in imputation 2: model 2's likelihood reads other",
+               fixed = TRUE)
+  # the same rows in another order, eight of them with other values
+  moved <- imps
+  moved[[3]] <- rbind(d[9:80, ], d[1:8, ])
+  moved[[3]]$y[73:80] <- moved[[3]]$y[73:80] + 1
+  expect_error(anova(m1, frm_multiple(bf(y ~ x) + gaussian(), data = moved)),
+               "same data in imputation 3", fixed = TRUE)
+  expect_error(anova(m1, frm_multiple(bf(y | weights(w) ~ x) + gaussian(),
+                                      data = imps)),
+               "reads other weights() values", fixed = TRUE)
+  expect_error(anova(m1, frm_multiple(bf(y | cens(c) ~ x) + gaussian(),
+                                      data = imps)),
+               "reads other cens() values", fixed = TRUE)
+  # the guard's condition absent: the same data, one copy in another row
+  # order
+  same <- imps
+  same[[2]] <- d[rev(seq_len(n)), ]
+  expect_no_error(anova(m1, frm_multiple(bf(y ~ x) + gaussian(),
+                                         data = same)))
+})
+
+test_that("pooled anova of two mice runs compares their imputed responses", {
+  skip_if_not_installed("mice")
+  set.seed(22)
+  n <- 80
+  d <- data.frame(x = stats::rnorm(n), z = stats::rnorm(n))
+  d$y <- stats::rnorm(n, 0.3 + 0.5 * d$x)
+  d$y[sample(n, 10)] <- NA
+  ia <- mice::mice(d, m = 3, seed = 1, printFlag = FALSE)
+  ib <- mice::mice(d, m = 3, seed = 2, printFlag = FALSE)
+  m1 <- frm_multiple(bf(y ~ x + z) + gaussian(), data = ia)
+  # another run imputes other values of y
+  expect_error(anova(m1, frm_multiple(bf(y ~ x) + gaussian(), data = ib)),
+               "same data in imputation 1", fixed = TRUE)
+  # the guard's condition absent: the same run, as a mids and as the
+  # named list of its completed data sets, which read "imputation NA has
+  # NA observations" through 0.87.1
+  expect_no_error(anova(m1, frm_multiple(bf(y ~ x) + gaussian(), data = ia)))
+  expect_no_error(anova(m1, frm_multiple(bf(y ~ x) + gaussian(),
+                                         data = mice::complete(ia, "all"))))
+})
+
 test_that("the pooled anova table prints its models and rule", {
   set.seed(28)
   n <- 60

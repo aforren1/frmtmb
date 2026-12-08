@@ -4886,6 +4886,55 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-12-05
+
+### From lane silent3
+
+- MEDIUM. **`fitted(dpar = "theta<k>")` at a new level drew theta<k>'s
+  effect alone** (`me_row_loads()`, `R/me.R`): the weight is a softmax
+  over every theta, and on a `(1 | p | g)` on two thetas it read 0.426
+  where draws on both read 0.387, `Est.Error` 1.5 to 1.8 times too large
+  (`dev/silent3-softmax-fitted.R`, seeds 1 and 2). Found while measuring
+  5258.
+  CLOSED in the round of 2026-12-05 (lane silent3): me_row_loads() draws every theta a softmax weight reads; 0.387028 against 0.386828 from 1e6 draws.
+- MEDIUM. **`fitted()`'s Q columns of a level the fit saw collapse to its
+  value beside a new level** (silent): `nd = data.frame(x = 0, g =
+  c("new", "3"))` on `bf(y ~ x, sigma ~ 1 + (1 | g))`, lognormal, seed
+  7102: the old level reads Estimate 1.952018, Est.Error 0.084909, Q2.5
+  and Q97.5 both 1.952018, on 0.87.1 and the lane alike
+  (`dev/silent3-mean.R`). `me_band_end()` gives a row with no draw
+  (variance 0) a share of 0 for the coefficients, so its band has no
+  width. Owner: fitted()'s draw band.
+- LOW. **`fitted()`'s Q97.5 on `mixture(lognormal, lognormal)` with
+  `sigma1 ~ me(zo, sz)` reads 2.74e9 at sz 3 and 2.80 at sz 10** (seed
+  7201, `dev/silent3-mean.R`, 0.87.1 and the lane alike): the
+  coefficients' share over the 11-node variance is large where the draw
+  is small, and the draw's value at that many sds overflows. Under the
+  infinite-mean warning, but the band is not the draw's quantile it
+  claims to be. Owner: fitted()'s draw band.
+- MEDIUM. **`predict()` on a mixture with a one-row `newdata` stops with
+  "incorrect number of dimensions"** in the family's simulator
+  (`P[i, ]` without `drop = FALSE`), on 0.87.1 and the lane alike: the
+  fit of `dev/silent3-mean.R` part A, `predict(fm, newdata =
+  data.frame(zo = 1, sz = 3))`. Two rows run. Loud.
+- LOW. **The alias lift of lost directions into the group effects does
+  not run on the sparse joint-covariance route** (`jcs_joint_cov()`,
+  `R/joint-sparse.R`, a fit with a latent residual): it does not pass
+  the inner rows' `J` to `joint_cov_repair_meta()`. Not constructed.
+- LOW. **A retry of the smooth-sd run-down start below a stop can fall
+  below the far start**: on `y ~ exp(B)` at y * 1000, seed 1, the first
+  sd stops at -2.537 with the far start at -4.054, and the retry at
+  -4.537 is farther out. Where the inner solve fails beyond the far
+  start, every retry fails and the run goes up, as before the fix
+  (`dev/silent3-ssr.R`). Not shown to leave a fit short.
+- LOW. **Pooled `anova()` of a mids fit against the list of its own
+  completed data sets stopped with "imputation NA has NA observations in
+  one fit and NA in the other"** (pre-existing, `pooled_order()`):
+  `mice::complete(action = "all")` names its list, `vapply()` kept the
+  names, and `identical()` failed on them alone (review of lane silent3,
+  finding 4).
+  CLOSED in the round of 2026-12-05 (lane silent3): the counts are taken unnamed; test-pooled-anova.R compares the mids with its completed list.
+
 ## Filed at the 0.87.0 release (2026-12-05)
 
 ### From lane trunc
@@ -5261,6 +5310,7 @@ Record: `dev/round-20261203.md`.
   correlated `|p|` group terms on two or more thetas, the standard error
   of a mixing weight at a new level is approximate (lane misc's review,
   item 3). Measure it against draws before a fix.
+  CLOSED in the round of 2026-12-05 (lane silent3): the new-level variance is taken over the thetas jointly (extra_var_grad()); fitted() now draws every theta too.
 - LOW. **brms 2.24.0 fixed brms#1828** (a factor multiplier of `mo()`):
   `stancode(y ~ mo(x) * f)` with a three-level `f` now writes one term
   per column (`Csp_1`, `Csp_2`), where 2.23.0 stopped with "replacement
@@ -5304,10 +5354,12 @@ Record: `dev/round-20261203.md`.
   `weights()` only; a registered term would need a declaration that it
   is observation data and not a covariate (`vreal()`, `vint()` are
   covariates of a custom family). Owner: the same-data check.
+  CLOSED in the round of 2026-12-05 (lane silent3): frmtmb_register_aterm(observed = TRUE) puts the term in the key; eam's dec() and learn's stage2() declare it.
 - LOW. **The pooled `anova()` of two `frm_multiple()` fits compares the
   row counts per imputation only** (`pooled_order()`, `R/multiple.R`):
   not the rows the likelihoods read (5246's rule) and not `cens()` or
   `weights()` (6128's). Owner: the pooled comparison.
+  CLOSED in the round of 2026-12-05 (lane silent3): pooled_order() runs anova()'s same-data check per imputation (rows, values, cens(), weights(), me()).
 - LOW. **`conditional_effects(band = "boot")` could now honor
   `sample_new_levels = "uncertainty"` and `"old_levels"` on a fit**
   (6240, 6262): each replicate redraws every term and the observed
@@ -5663,6 +5715,7 @@ Record: `dev/cumse-findings.md`.
   the data do not identify: the group effects are held at their modes,
   as on an ML fit, so no row that reads them is asked. At seeds 1 and 3
   nothing is lost and the same SE reads 112.9 and 1044.8. Pre-existing.
+  CLOSED in the round of 2026-12-05 (lane silent3): the alias is read from the design (re_alias_null()), so the (1 | g) row reads NaN with the warning on every seed; 0 of 168 perturbed draws silent.
 - **MEDIUM. se_axis_remeasure() cannot ask a fit with one outer
   parameter, or one whose noise matrix is NULL (re-review of lane
   cumse, R1).** Loud: NaN with a warning, where 0.84.0 gave held SEs
@@ -5883,6 +5936,7 @@ Record: `dev/slopecenter-findings.md`.
   warning. Not constructed: it needs a prior with an infinite-density
   bound beside a variance component whose sd stops near zero
   (dev/reviews/2026-11-24-smoothsd.md, finding 4).
+  CLOSED in the round of 2026-12-05 (lane silent3): the kept run now gets check_map_unbounded() (forced open_local warns); nonfinite_not_converged() is a no-op there, its objective being finite.
 - **MEDIUM. test-curve-gratia.R fails against gratia 0.12.1.** "the
   max-deviation simulation is gratia's, on gratia's own inputs": `abs(
   mine$crit - theirs)` 0.23 against `3 * mine$mcse` 0.01, on rellib-r23
@@ -6167,6 +6221,7 @@ Record: `dev/round-20261122.md`.
   `dev/reviews/2026-11-30-smoothsd-short3.md`). Fix as the check says:
   skip a retry whose start equals the stop, and where `log(sc) - off` is
   not below the stop, retry below the stop instead (`p[j] - off`).
+  CLOSED in the round of 2026-12-05 (lane silent3): a retry is below the stop (p - off) and a retry held at the stop is skipped; y ~ exp(B) at y * 1000 now starts down.
 - **LOW. `nl_rows_beside()`'s `d > 0` also holds the common shift that
   a fall of sigma gives every row** under a family with a scale
   parameter (nlpole short check 5,
@@ -8999,6 +9054,7 @@ CLOSED in the round of 2026-11-11 (lane gpstop): the body is linearized again at
   stays for the user: the 11-node value under `frmtmb_mean_not_finite`
   reads 222685 on a lognormal mixture at link sd 0.555, where
   brms-style draws read about 2.5.
+  CLOSED in the round of 2026-12-05 (lane silent3): Q1 only, by the user's decision: the row reads NA under the warning (BREAKING); the periodic-body part stays open.
 - **MINOR. A probe win can return a quieter lower maximum:** bernoulli
   Michaelis-Menten seed 55, 1.84 short at code 0, silent, where 0.79.1
   was 2.29 short with 2 warnings; NEWS says so

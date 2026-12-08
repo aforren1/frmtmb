@@ -1809,6 +1809,9 @@ get_predict.frmtmb_fit <- function(model, newdata, type = "response",
   dots["resp"] <- list(resp_read(model, dots[["resp"]]))
   dpar <- dots[["dpar"]] %||% dots[["nlpar"]]
   latres_refuse_newdata(model, newdata)
+  # the rows asked for whose mean is infinite (their marginaleffects rowid)
+  na_inf <- new.env(parent = emptyenv())
+  na_inf$rows <- integer(0)
   predict_on <- function(newdata) {
     p <- frm_linpred(model, newdata = newdata, type = type,
                      dpar = dpar, resp = dots[["resp"]],
@@ -1819,11 +1822,25 @@ get_predict.frmtmb_fit <- function(model, newdata, type = "response",
     if (type == "response") {
       read_mean <- function(r, value) {
         anl <- isTRUE(dots[["allow_new_levels"]])
-        mm <- fitted_me_moments(model, newdata, dots[["re_formula"]], r, dpar,
-                                anl, mean_only = TRUE)
+        # refused below, in the words of an average, which would drop it
+        mm <- withCallingHandlers(
+          fitted_me_moments(model, newdata, dots[["re_formula"]], r, dpar,
+                            anl, mean_only = TRUE),
+          frmtmb_mean_not_finite = function(w) {
+            if (!inherits(w, "frmtmb_mean_unsettled")) {
+              invokeRestart("muffleWarning")
+            }
+          })
         if (is.null(mm)) {
           return(latres_fitted_mean(model, newdata, dots[["re_formula"]], r,
                                     dpar, anl, value))
+        }
+        if (any(mm$inf)) {
+          rid_ <- newdata[["rowid"]]
+          if (!is.numeric(rid_) || length(rid_) != length(mm$inf)) {
+            rid_ <- seq_along(mm$inf)
+          }
+          na_inf$rows <- union(na_inf$rows, rid_[mm$inf & rid_ > 0])
         }
         attributes(mm$mean) <- attributes(value)
         mm$mean
@@ -1859,6 +1876,7 @@ get_predict.frmtmb_fit <- function(model, newdata, type = "response",
   rid <- newdata[["rowid"]]
   if (is.null(rid) || length(rid) != NROW(p)) rid <- seq_len(NROW(p))
   interop_rows_check(model, newdata, dots, rid > 0)
+  if (length(na_inf$rows)) interop_mean_na_stop(na_inf$rows, sum(rid > 0))
   if (!is.null(model[["mo_cum_override"]]) && anyNA(p)) {
     # the rows asked for, not the padding
     asked <- rid > 0
@@ -1880,6 +1898,100 @@ get_predict.frmtmb_fit <- function(model, newdata, type = "response",
     ))
   }
   data.frame(rowid = rid, estimate = as.numeric(p))
+}
+
+#' The refusal of a marginaleffects call where rows `rows` (of the `n`
+#' asked for) have an infinite expected response, which `fitted()` reads
+#' as NA (fitted_me_moments()). marginaleffects 1.0.0 averages with
+#' `na.rm = TRUE` and keeps the rows of a comparison whose estimate is
+#' not NA, so an NA cannot carry into an average: over three rows, one of
+#' them a new level of a lognormal's `sigma ~ (1 | g)`,
+#' `avg_predictions()` read 2.368463, the mean of the other two, where
+#' the exact average is infinite (user decision of 2026-12-06: refuse).
+#'
+#' @noRd
+interop_mean_na_stop <- function(rows, n) {
+  rows <- sort(rows)
+  frm_stop("Of the ", n, " rows marginaleffects predicts, ", length(rows),
+           if (length(rows) == 1L) " (row " else " (rows ",
+           paste(utils::head(rows, 10L), collapse = ", "),
+           if (length(rows) > 10L) ", ...", ") ",
+           if (length(rows) == 1L) "has" else "have",
+           " an infinite expected response: a lognormal's mean exp(mu + ",
+           "sigma^2 / 2) over a normal draw on sigma (a me() value, a ",
+           "latent or a new level) diverges in the draw's far tail, and ",
+           "fitted() reads NA there. marginaleffects would leave such a ",
+           "row out of an average, a comparison or a slope and report the ",
+           "other rows as if they were all. Drop those rows, give them a ",
+           "level the fit saw, or predict with re_formula = NA",
+           call. = FALSE, class = "frmtmb_interop_mean_na")
+}
+
+#' The rows of `newdata` whose expected response is infinite under the
+#' prediction arguments `dots` (`re_formula`, `allow_new_levels`, `dpar`,
+#' `resp`), as `get_predict()` reads them; `integer(0)` where none is,
+#' or where the rows cannot be read here (`get_predict()` reads them
+#' again).
+#'
+#' @noRd
+interop_inf_rows <- function(model, newdata, dots) {
+  tryCatch({
+    resp <- resp_read(model, dots[["resp"]])
+    dpar <- dots[["dpar"]] %||% dots[["nlpar"]]
+    rns <- if (is.null(resp)) names(model$spec$responses) else resp
+    inf <- rep(FALSE, nrow(newdata))
+    for (r in rns) {
+      # get_predict() reads the rows again and says what it finds there;
+      # said here too, each warning would come twice
+      mm <- suppressWarnings(
+        fitted_me_moments(model, newdata, dots[["re_formula"]], r, dpar,
+                          isTRUE(dots[["allow_new_levels"]]),
+                          mean_only = TRUE))
+      if (length(mm$inf)) inf <- inf | rep_len(mm$inf, nrow(newdata))
+    }
+    which(inf)
+  }, error = function(e) integer(0))
+}
+
+#' The `type` of the predictions(), comparisons() or slopes() call this
+#' runs under, read from that call's frame, or NULL.
+#'
+#' @noRd
+interop_call_type <- function() {
+  fns <- lapply(c("predictions", "comparisons", "slopes"), function(f) {
+    tryCatch(getExportedValue("marginaleffects", f),
+             error = function(e) NULL)
+  })
+  for (i in rev(seq_len(sys.nframe()))) {
+    fn <- sys.function(i)
+    if (any(vapply(fns, identical, NA, fn))) {
+      return(get0("type", envir = sys.frame(i), inherits = FALSE))
+    }
+  }
+  NULL
+}
+
+#' The refusal of `interop_mean_na_stop()`, said before marginaleffects
+#' predicts. `get_predict()` refuses as well, but marginaleffects runs
+#' its first prediction inside `get_predict_error()`, whose
+#' `myTryCatch()` catches the error and stops again with its own text
+#' ("Unable to compute predicted values with this model") and the class
+#' lost; from here the error reaches the caller as it is. A response-scale
+#' call only: on the link scale nothing is infinite. Where `newdata` is
+#' not a data frame yet (a datagrid() still to build), `get_predict()`'s
+#' refusal is the one that stops.
+#'
+#' @exportS3Method marginaleffects::sanitize_model_specific
+#' @noRd
+sanitize_model_specific.frmtmb_fit <- function(model, ...) {
+  dots <- list(...)
+  nd <- dots[["newdata"]]
+  if (is.data.frame(nd) && nrow(nd) &&
+        !identical(interop_call_type(), "link")) {
+    rows <- interop_inf_rows(model, nd, dots)
+    if (length(rows)) interop_mean_na_stop(rows, nrow(nd))
+  }
+  NextMethod()
 }
 
 #' Arm the row check of `get_predict()` (`interop_rows_check()`) on a fit

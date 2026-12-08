@@ -1,3 +1,12 @@
+# frmtmb.learn (development version)
+
+Needs frmtmb's `frmtmb_register_aterm(observed =)`, new in its
+development version.
+
+* `stage2()` is registered as observed data: `ts_par7()` scores the
+  stage-two choice, so `anova()` refuses two fits under other `stage2()`
+  values. `reward()` and `payoff()` stay covariates of the choices.
+
 # frmtmb.learn 0.7.4
 
 Needs frmtmb 0.79.0 for the numbers of `frm(importance =)` it documents and

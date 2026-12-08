@@ -1,3 +1,76 @@
+# frmtmb (development version)
+
+* BREAKING: `fitted()` on a new row reports `NA` as `Estimate` and
+  `Est.Error` where the expected response has no finite mean: a
+  lognormal whose `sigma` reads the row's draw (a `me()` value, a latent
+  or a new level's effects), as a lognormal mixture component's `sigma`
+  or a nonlinear `sigma` body can. It reported the 11-node Gauss-Hermite
+  mean, which read 222685 on a lognormal mixture at a `sigma` link sd of
+  0.555, where means of 4000 draws read 2.455 to 2.666. This holds at any
+  positive size of the draw, a group sd near 0 among them: at a fitted
+  sd of 1.92e-5 the row read the plug-in 1.93343, and reads `NA` now. The
+  warning of class `frmtmb_mean_not_finite` stays, and the `Q` columns
+  are the draw's quantiles as before. `conditional_effects()` reports
+  `se__` as `NA` on those rows. A row whose draws do not reach `sigma`
+  keeps its mean.
+* BREAKING: marginaleffects' `predictions()`, `avg_predictions()`,
+  `comparisons()`, `avg_comparisons()`, `slopes()` and `avg_slopes()`
+  stop with an error of class `frmtmb_interop_mean_na` when a row they
+  predict on the response scale has an infinite expected response. The
+  error names the rows. marginaleffects averages with `na.rm = TRUE` and
+  keeps only the comparison rows with an estimate, so such a row would
+  leave the average in silence: over a new level and two seen levels of
+  a lognormal's `sigma ~ 1 + (1 | g)`, `avg_predictions()` would read
+  2.368463, the mean of the two seen rows. Drop those rows, give them a
+  level the fit saw, or predict with `re_formula = NA`. On the link
+  scale, and on rows the draws do not reach, the calls give the same
+  numbers as before.
+* `fitted(dpar = "theta<k>")` on a new level of a mixture with a group
+  term on any theta draws the new level's effect on every theta, as each
+  weight is a softmax over all of them. It drew theta<k>'s alone: on a
+  `(1 | p | g)` on two thetas it read 0.426 where draws on both read
+  0.387, with an `Est.Error` 1.5 to 1.8 times too large, and with
+  `theta1 ~ 1 + (1 | g)` and `theta2 ~ 1`, theta2 read 0.379853 where it
+  reads 0.369062 now.
+* `frm_linpred(dpar = "theta<k>", se.fit = TRUE)` at a new level takes
+  the new level's variance over the thetas jointly. It added each
+  theta's as independent, which on a `(1 | p | g)` on two thetas at
+  correlations of 0.68 to 0.93 gave 2.1 to 5.3 times the delta method's
+  variance.
+* A prediction through one of two aliased group terms has no standard
+  error. With `(1 | g) + (1 | g2)` and `g2` a relabeled `g`, only the sum
+  of the two variances is identified, on every fit.
+  `fitted(re_formula = ~ (1 | g))` read a finite standard error: 0.29 to
+  0.40 where the fit lost the split, and 0.57 to 1231 where the Hessian
+  check passed it. It reads `NaN` now, with the warning of class
+  `frmtmb_se_lost_prediction`, which names the two terms. The alias is
+  read from the design: two group terms whose columns are the same
+  columns, level for level. A prediction through both terms keeps its
+  standard error, and a near alias (one row of another level) is not
+  read as one.
+* `anova()` refuses two fits of the same response under other values of
+  a registered addition term that is part of the observation, as it
+  refuses other `cens()` or `weights()` values, or when one fit has the
+  term and the other does not. `frmtmb_register_aterm(observed = TRUE)`
+  declares such a term; the default, `FALSE`, is a covariate of the
+  density, as `vint()` is. frmtmb.eam's `dec()` is observed: two wiener
+  fits of the same times with 30 of 300 boundaries flipped compared,
+  with a likelihood-ratio statistic of -77.5.
+* `anova()` of two `frm_multiple()` fits checks each imputation as
+  `anova()` of two fits does: the same rows, the same response values,
+  and the same `cens()`, `weights()` and `me()` terms. It compared the
+  row counts only, so two `mice()` runs that imputed other response
+  values compared.
+* A fit whose optimizer restarted from a larger standard deviation and
+  kept the restart warns when the restart stopped at an end where a
+  prior's density is infinite, as the fit's first stop does. The check
+  read the first stop only.
+* The refit of a smooth's standard deviation from the other side of its
+  boundary retries its run-down start below the stop when the far start
+  is not finite and the stop is far below the term's scale. The retry
+  was held at the stop, read the stop's own value as a tie, and sent the
+  run up.
+
 # frmtmb 0.87.1
 
 * The interior density of `xbeta()` keeps its digits at a large `phi`.

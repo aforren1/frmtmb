@@ -2058,6 +2058,10 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     }
     esc <- sd_up_escape(fit, ctl_opt, bounds, par_units, tally)
     if (!is.null(esc)) {
+      # the kept run's own stop at an infinite-density end, which the
+      # check of the first did not see. Its objective is finite, or it
+      # was not kept, so nonfinite_not_converged() has nothing to mark
+      check_map_unbounded(esc, bounds)
       esc <- newton_polish(obj, esc, bounds, par_units, ctl_opt, ill = ill,
                            frame = frame)
       if (vb) {

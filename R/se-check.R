@@ -5214,10 +5214,19 @@ se_pred_warn <- function(bad, what = "predictions", fit = NULL) {
   lost <- if (!is.null(fit)) {
     names(tryCatch(sdr_of(fit)$se_lost, error = keep_missing(NULL)))
   }
+  # group terms with the same design (re_alias_null())
+  al <- if (!is.null(fit) && is.environment(fit$cache)) {
+    fit$cache$re_alias_terms
+  }
   frm_warning(sum(bad), " of ", length(bad), " ", what, " move along a ",
               "direction the fit does not determine (a parameter without ",
               "a standard error",
               if (length(lost)) paste0(": ", paste(lost, collapse = ", ")),
+              if (length(al)) {
+                paste0("; or the split between group terms with the same ",
+                       "design, whose variances only add: ",
+                       paste(al, collapse = "; "))
+              },
               "), so their standard errors are NaN; ",
               "summary() lists those parameters", call. = FALSE,
               class = "frmtmb_se_lost_prediction")

@@ -2349,6 +2349,9 @@ loglik_rows_order <- function(fit, r, rn) {
 #' not here: `trunc()`, `se()`, `trials()` and `rate()`, whose fits are
 #' other models of the same observations (brms 2.23.0's
 #' `hash_response()` does not read the bounds of `trunc()` either).
+#' A registered term declared `observed` (frmtmb.eam's `dec()`) is here
+#' under each of its keys. It has no neutral value: a density that reads
+#' it scores it, so a fit without it is a fit of other data.
 #'
 #' @noRd
 loglik_aterms_key <- function(fit) {
@@ -2369,6 +2372,11 @@ loglik_aterms_key <- function(fit) {
     y2[cens != 2] <- NA_real_
     out[[r]] <- list(cens = cens, cens_y2 = y2,
                      weights = at(av[["weights"]], 1))
+    for (nm in sort(names(av))) {
+      if (isTRUE(registered_aterm_of(nm)[["observed"]])) {
+        out[[r]][[nm]] <- at(av[[nm]], NA_real_)
+      }
+    }
   }
   if (length(out) == 1L) unname(out) else out
 }
@@ -2376,15 +2384,17 @@ loglik_aterms_key <- function(fit) {
 #' The first addition term of `loglik_aterms_key()` on which two keys
 #' differ, as the name `anova()` reports, or `NULL` where they agree.
 #' The keys are of fits that `loglik_rows_same()` has passed, so they
-#' hold the same responses over the same rows.
+#' hold the same responses over the same rows. Attribute `absent` names
+#' the key, `"a"` or `"b"`, that does not hold the term at all.
 #'
 #' @noRd
 loglik_aterms_diff <- function(a, b) {
   for (i in seq_along(a)) {
-    for (nm in c("cens", "cens_y2", "weights")) {
-      if (!identical(a[[i]][[nm]], b[[i]][[nm]])) {
-        return(if (nm == "cens_y2") "cens" else nm)
-      }
+    for (nm in union(names(a[[i]]), names(b[[i]]))) {
+      if (identical(a[[i]][[nm]], b[[i]][[nm]])) next
+      return(structure(aterm_base(nm),
+                       absent = if (is.null(a[[i]][[nm]])) "a" else
+                         if (is.null(b[[i]][[nm]])) "b"))
     }
   }
   NULL

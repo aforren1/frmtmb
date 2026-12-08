@@ -241,3 +241,66 @@ test_that("an objective not finite at the far run-down start still runs down", {
     expect_gt(f$opt$objective - o$objective, tol, label = lbl)
   }
 })
+
+test_that("a retry of the run-down start is below a stop far below the scale", {
+  skip_on_cran()
+  # y ~ exp(B) at y * 1000: the scale is in y's units, about 380, and the
+  # sds stop at -2.5 and -0.6, more than 2 below log(scale). With the far
+  # start not finite, the retries 2 and 5 below the scale were clamped to
+  # the stop, read the stop's own value as a tie, and sent every sd up
+  # from log(scale)
+  d <- ssr_data(1)
+  d$y <- 1000 * exp(1 + 0.15 * (d$y - mean(d$y)) / stats::sd(d$y)) *
+    exp(stats::rnorm(nrow(d), 0, 0.05))
+  f <- frm(bf(y ~ exp(B), B ~ s(x1) + s(x2), nl = TRUE), data = d,
+           control = frmtmb_control(smooth_sd_refit = FALSE))
+  p <- f$opt$par
+  thpos <- which(outer_par_map(f)$comp == "theta")
+  tol <- f$control$grad_tol
+  lo <- rep_len(-Inf, length(p))
+  hi <- rep_len(Inf, length(p))
+  n_far <- 0L
+  for (k in smooth_sd_theta(f)) {
+    j <- thpos[k]
+    sc <- se_sd_scale(f, k)
+    far <- log(sc) - se_sd_far
+    # the sds this asks about: the first retry's offset is not below the
+    # stop, and a retry that far below the stop is nearer than the far
+    # start
+    if (log(sc) - smooth_sd_retry[1L] < p[j] ||
+          p[j] - smooth_sd_retry[1L] <= far) {
+      next
+    }
+    n_far <- n_far + 1L
+    nan_far <- list(fn = function(x) {
+      if (x[j] <= far * (1 - 1e-12)) NaN else f$obj$fn(x)
+    })
+    sv <- obj_state_save(f$obj)
+    q <- smooth_sd_start(nan_far, p, j, sc, f$opt$objective, lo, hi, tol)
+    obj_state_restore(f$obj, sv)
+    expect_lt(q[j], p[j], label = paste("theta", k))
+  }
+  expect_gt(n_far, 0L)
+})
+
+test_that("a kept sd escape run is checked for an infinite-density end", {
+  # sd_up_escape()'s kept run replaces the fit's optimum, and through
+  # 0.87.1 the check of an end where a prior's density is infinite read
+  # the first optimum only, as smooth_sd_refit()'s kept run once did. A
+  # kept run that stops at such an end is forced here: no design was
+  # seen to give one
+  set.seed(36)
+  d <- data.frame(g = factor(rep(1:20, each = 5)), x = stats::rnorm(100))
+  d$y <- 1 + 0.5 * d$x + stats::rnorm(100)
+  local_mocked_bindings(sd_up_escape = function(fit, ...) {
+    o <- fit$opt
+    o$open_local <- "b_x at its bound 0"
+    o
+  })
+  allow_warnings(frm(y ~ x + (1 | g), data = d),
+                 "The posterior is unbounded toward the end",
+                 require = "The posterior is unbounded toward the end")
+  # the guard's condition absent: a kept run with no such end
+  local_mocked_bindings(sd_up_escape = function(fit, ...) fit$opt)
+  expect_no_warning(frm(y ~ x + (1 | g), data = d))
+})

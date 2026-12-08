@@ -399,13 +399,23 @@ pooled_order <- function(a, b) {
   }
   # Same guard as anova.frmtmb_fit, applied imputation by imputation:
   # likelihoods computed on different data are not on a common scale.
-  na <- vapply(a$fits, function(f) as.integer(loglik_nobs(f$frame)), 0L)
-  nb <- vapply(b$fits, function(f) as.integer(loglik_nobs(f$frame)), 0L)
+  # unnamed: mice::complete(action = "all") names its list, and the names
+  # alone made identical() fail with "imputation NA has NA observations"
+  na <- vapply(unname(a$fits), function(f) as.integer(loglik_nobs(f$frame)),
+               0L)
+  nb <- vapply(unname(b$fits), function(f) as.integer(loglik_nobs(f$frame)),
+               0L)
   if (!identical(na, nb)) {
     frm_stop("anova() needs both fits fit to the same imputed datasets; ",
              "imputation ", which(na != nb)[1], " has ", na[which(na != nb)[1]],
              " observations in one fit and ", nb[which(na != nb)[1]],
              " in the other", call. = FALSE)
+  }
+  # the same count can be other rows, other imputed response values, or
+  # other cens() or weights() values
+  for (i in seq_len(a$m)) {
+    anova_same_data(list(a$fits[[i]], b$fits[[i]]),
+                    paste0(" in imputation ", i))
   }
   dfa <- as.vector(loglik_df(a$fits[[1]]))
   dfb <- as.vector(loglik_df(b$fits[[1]]))

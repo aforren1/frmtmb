@@ -2577,6 +2577,8 @@ ce_me_band <- function(df, x, nd, re_formula, resp, dpar, anl, prob) {
   # coefficients': through a body the first order read 1.82 where the
   # draw's sd is 3.93
   df$se__ <- sqrt((as.numeric(cf) * mm$slope)^2 + mm$var)
+  # no standard error where the exact mean is infinite (fitted_me_moments())
+  if (any(mm$inf)) df$se__[mm$inf] <- NA_real_
   df$lower__ <- me_band_end(mm, cf, (1 - prob) / 2)
   df$upper__ <- me_band_end(mm, cf, 1 - (1 - prob) / 2)
   df

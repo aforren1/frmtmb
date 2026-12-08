@@ -170,3 +170,67 @@ test_that("anova() refuses the same y under other cens() or weights()", {
   expect_no_error(anova(frm(y | trunc(lb = -5) ~ 1, data = d),
                         frm(y ~ x, data = d)))
 })
+
+# a normal y beside a 0/1 observation `tobs` scored at plogis(mu): a
+# density of the pair, so `tobs` is observed data, as dec() is to a
+# diffusion model
+obs_family <- function() {
+  custom_family(
+    "tobsfam", dpars = c("mu", "sigma"),
+    links = list(mu = "identity", sigma = "log"),
+    lpdf = function(y, dpars, aterms) {
+      p <- 1 / (1 + exp(-dpars$mu))
+      RTMB::dnorm(y, dpars$mu, dpars$sigma, log = TRUE) +
+        aterms$tobs * log(p) + (1 - aterms$tobs) * log(1 - p)
+    })
+}
+
+test_that("anova() refuses other values of a registered observed term", {
+  # through 0.87.1 the same-data check read cens() and weights() only,
+  # so two fits of y under other values of a registered term the density
+  # scores compared
+  local_frmtmb_registries()
+  frmtmb_register_aterm("tobs", observed = TRUE)
+  set.seed(12)
+  n <- 120
+  d <- data.frame(x = stats::rnorm(n))
+  d$y <- 0.3 + d$x + stats::rnorm(n)
+  d$o1 <- stats::rbinom(n, 1, stats::plogis(d$y))
+  d$o2 <- d$o1
+  d$o2[1:10] <- 1 - d$o2[1:10]
+  f1 <- frm(bf(y | tobs(o1) ~ 1) + obs_family(), data = d)
+  f2 <- frm(bf(y | tobs(o2) ~ x) + obs_family(), data = d)
+  expect_error(anova(f1, f2), "reads other tobs() values", fixed = TRUE)
+  expect_error(anova(f1, frm(y ~ x, data = d)),
+               "reads no tobs() values where model 1's reads them",
+               fixed = TRUE)
+  expect_error(anova(frm(y ~ 1, data = d), f2),
+               "reads tobs() values where model 1's reads none",
+               fixed = TRUE)
+  # the guard's condition absent: the same values, in another row order
+  expect_no_error(anova(f1, frm(bf(y | tobs(o1) ~ x) + obs_family(),
+                                data = d[rev(seq_len(n)), ])))
+})
+
+test_that("a registered term is a covariate unless declared observed", {
+  local_frmtmb_registries()
+  frmtmb_register_aterm("tobs")
+  set.seed(12)
+  n <- 120
+  d <- data.frame(x = stats::rnorm(n))
+  d$y <- 0.3 + d$x + stats::rnorm(n)
+  d$o1 <- stats::rbinom(n, 1, stats::plogis(d$y))
+  d$o2 <- d$o1
+  d$o2[1:10] <- 1 - d$o2[1:10]
+  expect_no_error(anova(frm(bf(y | tobs(o1) ~ 1) + obs_family(), data = d),
+                        frm(bf(y | tobs(o2) ~ x) + obs_family(), data = d)))
+  expect_error(frmtmb_register_aterm("tobs2", observed = NA),
+               "must be TRUE or FALSE")
+  expect_error(frmtmb_register_aterm("tobs2", observed = TRUE,
+                                     option = function(family, call, env) {
+                                       family
+                                     }),
+               "an option term carries no data")
+  # a refused registration registers nothing
+  expect_false("tobs2()" %in% frm_compat_features()$name)
+})
