@@ -1,3 +1,41 @@
+# frmtmb (development version)
+
+## Fitting
+
+* BREAKING: the restart of a nonlinear fit from past the poles of its
+  body reads a denominator that is affine in a monotone function of a
+  coefficient. `a / (exp(b) - x)` has a pole at `b = log(x)` for each
+  row. `a / (b^3 + x^3)` has one at `b = -x`, `a / (sinh(b) - x)` at
+  `b = asinh(x)` and `a / (log(b) - x)` at `b = exp(x)`. Before, only a
+  denominator affine in the coefficient itself was read. On
+  `y = 1 / (2 - x)` plus noise, the default fit of `a / (exp(b) - x)`
+  stopped 588.2 to 683.3 below the maximum with a hole in the data, and
+  1284.7 to 3993.4 with none. It stopped with return code 0 and no
+  condition. It now reaches the maximum and says so in a message. A
+  denominator with two poles for a row, such as `b^2 - x`, is still not
+  read.
+* BREAKING: a nonlinear fit beyond one end of the poles of its body is
+  restarted past the other end. A ridge to a limit of the body reaches
+  both ends: `Vm * xp / (K + xp)` reaches the same limit,
+  `(Vm / K) * xp`, as `K` grows toward either infinity. On binomial data
+  with the pole at `K = -6`, beyond the rows' poles, the default fit
+  ended at `K` 8.3e7 to 7.3e9 with a warning. It was 8.3 to 21.3 below
+  the maximum, and it now reaches it. The run from there is kept only
+  when it is a maximum. Its return code must be 0, or a code that the
+  fit's own check finds at the maximum. It must lose no standard error.
+  A coefficient on a bound must have its gradient point out of the box.
+  Where `start` is given, frm() keeps the fit from it, and now warns
+  when such a run beats it.
+* BREAKING: a body with two poles, such as `a / ((x + b) * (x + c))`,
+  has each coefficient moved into its gap of the data. The restart
+  runs again from each fit it keeps, up to three more times, and the
+  message names each start. Before, one coefficient was moved and the
+  fit stopped 353 to 404 below the maximum.
+* A squared denominator whose rows are all large, such as `(x + b)^2`
+  with every `x` above about 2e4, is no longer read as affine in `b`.
+  Its poles were read at those of its linearization, at half the true
+  distance, and the restart made runs from there that lost.
+
 # frmtmb 0.87.1
 
 * The interior density of `xbeta()` keeps its digits at a large `phi`.

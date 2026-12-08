@@ -4886,6 +4886,67 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-12-05
+
+### From lane nlpole2
+
+- **LOW. A body with `log()` of a coefficient leaks "NaNs produced"
+  from its first fit.** `a / (log(b) - x)` on 400 dense rows of U(-1,
+  2), y = 1 / (log(2) - x) + N(0, 0.2): on seeds 4, 8, 9, 12, 15 and 19
+  frm() says a `simpleWarning` "NaNs produced" from the first fit,
+  held and said by `nl_fit_probed()` (`say(held$c)`); the evaluation
+  that raised it is inside `nl_fit_off_saddle()`. The same on 0.87.1.
+  Where the pole escape now wins, the first fit's warnings are dropped
+  with it, so after the round only fits the escape does not replace
+  say it (dev/nlpole2-findings.md, section 7; lane nlpole2).
+- **LOW. A fit whose sign-probe refit did not settle is not escaped.**
+  `nl_fit_probed()` runs the pole escape from the probe's fit only
+  where it settled. `a / (b^3 + x^3)` with x in U(-4, 4) and the pole
+  at x = -2 stays 205.1 and 452.7 short on dense seeds 19 and 14 and
+  33.5 short with a hole of 0.3 at seed 19, warned
+  (`frmtmb_nl_multistart_unsettled`), where every other draw of 40
+  reaches the maximum (dev/nlpole2-findings.md, section 1; lane
+  nlpole2).
+- **LOW. The walls of an affine denominator were read from the central
+  slope, which carries the rounding of large rows.** `x + b` with x
+  near 1e7, read at b = 0 with the step 1e-3, put the walls 1.7 from
+  -x, where adjacent rows' walls are 0.02 apart (eps |x| / h of the
+  slope, 2.2e-6).
+  CLOSED in the round of 2026-12-05 (lane nlpole2): where a row's value at its wall is above its rounding, the wall moves to the secant's root; |wall + x| <= 16 eps x at x0 2e4 to 1e7 (test-fit-restart.R).
+- **LOW. The refits of the carried check leaked the body's warnings.**
+  `nl_row_loglik_at()` evaluated the body outside its suppression:
+  the refits of `a / (log(b) - x)` stepped to b < 0 and said 53
+  "NaNs produced" warnings on dense seed 2.
+  CLOSED in the round of 2026-12-05 (lane nlpole2): the evaluation is suppressed, a NaN is read as no value; no "NaNs produced" on 40 draws of a / (log(b) - x) (dev/nlpole2-findings.md, section 1).
+- **LOW. A fit beyond a band is not restarted on its own side.**
+  `a / (b - x)` on y = 1 / (6 - x) + N(0, 0.05), 200 rows of U(0.1, 5),
+  seed 5: the default fit ends on the ridge to the linear limit at b
+  3.94e9 (a 1.47e9), 284.454 below the maximum at b 6.00, on the same
+  side of the band, warned (`frmtmb_warning`, the limit check finds the
+  ridge); the same on 0.87.1. The start past the band runs only past
+  its other end (`lo - half`); a start at `hi + half` for a fit beyond
+  `hi` would reach it. Seeds 1 to 4 reach the maximum (0.87.1: 248 to
+  296 short, warned) (review of lane nlpole2, finding 2; lane
+  nlpole2).
+- **LOW. With four poles the kept run depends on the order of the
+  escape's runs on one tape.** `dev/reviews/nlpole2-rv-chain.R 4 4`
+  (four poles, seed 4): at the k = 0 rounding 0.87.1 kept a gap run at
+  -458.359 (silent, 524 short); after this round frm() returns
+  -467.106, code 1, warned. The same start (0, 0, 0, -2.589, 0) gave
+  458.3587 on 0.87.1 and 467.1063 code 1 after this round's extra
+  starts ran on the same `obj`. On k = 1 to 10 both give -467.107173 or
+  -467.106327 on every rounding; on seed 5 this round reaches the
+  maximum on 2 of 11 roundings (0.87.1 on 0) (review of lane nlpole2,
+  finding 7; lane nlpole2).
+  The same holds on a random-slope model: `a / (x + b)` with
+  `a ~ 1 + (1 + t | g)`, band data, `autoscale = FALSE`, seed 1: 0.87.1
+  keeps a hole run at -9.811533 because it ran after another hole run
+  on the same objective (the inner solve starts from the best point
+  seen); after this round two far runs come first and the same run ends
+  at -26.898463, code 1, warned. Restoring the objective's state before
+  each run gives -26.894468, so 9.81 is that order's luck; the
+  hole-start fit is -9.811533 (consolidation of the 0.88.0 round).
+
 ## Filed at the 0.87.0 release (2026-12-05)
 
 ### From lane trunc
@@ -5963,6 +6024,7 @@ Record: `dev/slopecenter-findings.md`.
   ratio on every row (affine in one g(c)), read the walls in g, and
   invert g only at the starts' points and the walls beside a run's end
   (lane nlpole).
+  CLOSED in the round of 2026-12-05 (lane nlpole2): nl_mono_walls() reads it; 40 of 40 draws of the backlog's design reach the maximum, with a message; so do a / (sinh(b) - x), seeds 1 to 5, with the far start that no longer waits for the limit check.
 - **MEDIUM (needs a user decision). On loose data the maximum is a pole
   between two rows that fits the noise, and frm() does not reach it.**
   The release review's loose design (n 50, 0.2 / (x - 1.3) + N(0, 1.5),
@@ -6034,6 +6096,7 @@ Record: `dev/slopecenter-findings.md`.
   bounded and dense designs (`dev/nlpole-lowercount.R`). A continuation
   from that point was built and taken out again for want of a case
   (review of lane nlpole, finding 4; lane nlpole).
+  CLOSED in the round of 2026-12-05 (lane nlpole2): closed by the argument (dev/nlpole2-findings.md, section 5): a refused run that beat the fit is always warned about (frmtmb_nl_pole_wall); not built on two-mode gaps.
 - **LOW. In a dense gap of a large fit, an end level toward both walls
   is not a proof of a supremum.** A level-both end goes to the refit, and
   `nl_hole_se()` refuses it unless |f0| is above about 1.25e9 (d /
@@ -6043,6 +6106,7 @@ Record: `dev/slopecenter-findings.md`.
   ends 7e-5 to 5e-4 from their walls) every call of `nl_wall_rises()`
   rose toward both walls and every fit reached the profile maximum
   (`dev/nlpole-large.R`; lane nlpole).
+  CLOSED in the round of 2026-12-05 (lane nlpole2): closed by the argument (dev/nlpole2-findings.md, section 5): a level-both end, kept or refused, is within 1e-10 |f0| of every probe; a refusal is said in a message.
 - **LOW. The carried check costs about three quarters of a kept gap
   fit's time.** `nl_pole_carried()` refits both fits without the rows,
   on doubles (`nl_rows_refit()`, nlminb over `eval_dpars()`, run again
@@ -6068,6 +6132,7 @@ Record: `dev/slopecenter-findings.md`.
   and 392.716 short on seeds 1 to 3 with `frmtmb_nl_pole_start`, the
   same on 0.84.0 (`dev/reviews/nlband-review-fits.R two`). A start with
   each coefficient in a different gap would reach it (lane nlpole).
+  CLOSED in the round of 2026-12-05 (lane nlpole2): the escape runs again from each fit it keeps, and a third start holds the coefficients a band holds; 20 of 20 draws reach the maximum.
 - **LOW. Replicates measured with a small jitter start 4 losing runs**
   (refiled from the 0.84.0 item on hole starts). 60 levels x 3, +-0.01:
   2 holes on every draw, the fit unchanged, 1.47 to 1.58 times the
@@ -6080,6 +6145,7 @@ Record: `dev/slopecenter-findings.md`.
   about 2e4 (5e4 before this round); the walls it reads are then those
   of the linearization, and the runs from them lose. Seen only by
   construction (lane nlpole).
+  CLOSED in the round of 2026-12-05 (lane nlpole2): an affine reading is checked at its walls; (x + b)^2 is no longer read at x0 2e4 to 1e7, and the base's walls are moved to the secant's root where the central slope's rounding misplaced them.
 - **LOW. A fit on the ridge to the linear limit beyond the band of
   poles is not restarted past the other end, on 20 of 20 draws** (more
   evidence for the 0.84.0 item on mm 22). Binomial `Vm * xp / (K + xp)`
@@ -6087,6 +6153,7 @@ Record: `dev/slopecenter-findings.md`.
   rows of U(0.1, 5), seeds 9001 to 9020): the default ends at Vm 2e7 to
   2e9 on the ridge, warned, 8.308 to 21.315 below a start beyond the
   band (`dev/nlpole-5244.R past`) (lane nlpole).
+  CLOSED in the round of 2026-12-05 (lane nlpole2): the "far" start past the other end; 20 of 20 draws (seeds 9001 to 9020) reach the best start, no warning.
 - **LOW. A runaway coefficient that stops at a bound gets no message.**
   Pre-existing (rellib-r23 gives the same line). `a / (x + b)` on
   bernoulli data separated at x = 2, with a flat prior and `ub = 200`
@@ -6619,12 +6686,14 @@ Record: `dev/alapse-findings.md`.
   errors). Unchanged by the hole start (no gap). Starting past the far
   end for every fit clear of a band adds a run to every such fit; not
   measured (filed again from 5099; lane nlband).
+  CLOSED in the round of 2026-12-05 (lane nlpole2): a fit beyond a band that does not hold it runs from past the other end ("far" start), kept only when it is a maximum; this row, binomial mm 22, now reaches -638.885255 (lane nlstop2's survey).
 - **LOW. A denominator affine in a monotone function of a coefficient
   is not read.** `a / (exp(b) - x)` has walls at b = log(x_i), and the
   restart reads only a denominator affine in the coefficient itself.
   Reading it needs the inverse of the function at each hole's walls.
   No body of the surveys has one, and no fit trapped by one was built
   (lane nlband).
+  CLOSED in the round of 2026-12-05 (lane nlpole2): read where the denominator is affine in one monotone g on every row (nl_mono_walls()); a / (exp(b) - x) reaches the maximum on 40 of 40 draws.
 - **LOW. The starts past a band take the body's other coefficients at
   the fit.** A hole start from a fit on a ridge to a limit of the body
   (Vm 3.0e8 in `Vm * x / (K + x)`) ended at -5.5e9, where Vm 0 reached

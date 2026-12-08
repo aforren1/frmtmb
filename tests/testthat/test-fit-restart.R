@@ -204,13 +204,19 @@ test_that("a body on a ridge to its linear limit says so", {
     # at the limit: the linear model's value to grad_tol
     expect_lt(abs(as.numeric(logLik(fit)) - ll_lin), fit$control$grad_tol)
   }
-  # and so on every rounding of the covariate a few ulps apart
+  # and so on every rounding of the covariate a few ulps apart. The start
+  # past the far end of the poles runs from the ridge and must not keep a
+  # run that followed the ridge on: from the second stop it ended at K
+  # -229, beyond walls from -5 to -0.1, not a maximum
+  expect_false(has_class(got$conds, "frmtmb_nl_pole_start"))
   for (k in 1:4) {
     dk <- d
     dk$xp <- dk$xp * (1 + 2e-15 * k)
     gk <- fit_conds(frm(mm_body, family = bernoulli(), data = dk),
                     allowed = ridge_warn)
     expect_true(any(vapply(gk$conds, inherits, NA, "warning")))
+    expect_false(has_class(gk$conds, "frmtmb_nl_pole_start"))
+    expect_false(is.null(nl_limit_message(gk$value)))
   }
 })
 
@@ -606,6 +612,16 @@ test_that("a maximum with its pole near a row's wall is kept", {
   }
 })
 
+# did frm() keep a run from a gap that the rows' poles leave (its pole
+# message names the gap)?
+gap_start_kept <- function(conds) {
+  any(vapply(conds, function(cnd) {
+    inherits(cnd, "frmtmb_nl_pole_start") &&
+      grepl("a gap that the rows' poles leave", conditionMessage(cnd),
+            fixed = TRUE)
+  }, NA))
+}
+
 test_that("a gap run that ends against a row's pole is not kept", {
   skip_on_cran()
   # bernoulli band data with the pole on a row, x1: the likelihood rises
@@ -621,11 +637,14 @@ test_that("a gap run that ends against a row's pole is not kept", {
   d$y <- rbinom(nrow(d), 1, p)
   got <- fit_conds(frm(band_body, family = bernoulli(), data = d),
                    allowed = "The likelihood has no maximum where")
-  expect_false(has_class(got$conds, "frmtmb_nl_pole_start"))
+  # no gap run is kept; the start past the other end of the poles finds
+  # a maximum beyond the rows, -222.86 against -240.01 at b -0.005
+  expect_false(gap_start_kept(got$conds))
   # the supremum on the wall is above the fit returned, so the maximum
   # likelihood estimate does not exist
   expect_true(has_class(got$conds, "frmtmb_nl_pole_wall"))
-  expect_gt(got$value$estimates$beta[[2L]], -min(d$x))
+  b <- got$value$estimates$beta[[2L]]
+  expect_true(b > -min(d$x) || b < -max(d$x))
 })
 
 # the 5199 design with a bounded density: logit p = 1 / (x - p0), p0
@@ -652,7 +671,9 @@ test_that("a supremum on a row's pole above the fit returned warns", {
                           nl = TRUE), family = binomial(), data = d),
                    allowed = wall_txt)
   expect_true(has_class(got$conds, "frmtmb_nl_pole_wall"))
-  expect_false(has_class(got$conds, "frmtmb_nl_pole_start"))
+  # the start past the other end finds a maximum beyond the rows,
+  # -1217.94; no gap run is kept
+  expect_false(gap_start_kept(got$conds))
   d <- binnear_data(5, 1)
   got <- fit_conds(frm(band_body, family = bernoulli(), data = d),
                    allowed = wall_txt)
@@ -969,4 +990,294 @@ test_that("refits that meet do not call a true pole carried", {
   expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
   expect_false(has_class(got$conds, "frmtmb_nl_pole_carried"))
   expect_lt(abs(got$value$estimates$beta[[2L]] + 2), 0.01)
+})
+
+# A denominator affine in a monotone function g of a coefficient has its
+# walls at g^-1 of each row's value: `exp(b) - x` at b = log(x_i). The
+# default fit of each body below stopped among or beside the walls, far
+# below the maximum and mostly in silence (seen to fail on 0.87.1).
+mono_data <- function(seed, body, hole = 0.3) {
+  set.seed(seed)
+  if (body == "exp") {
+    x <- runif(400, 0.05, 4)
+    x <- x[abs(x - 2) > hole]
+    return(data.frame(x = x, y = 1 / (2 - x) + rnorm(length(x), 0, 0.2)))
+  }
+  if (body == "log") {
+    x <- runif(400, -1, 2)
+    x <- x[abs(x - log(2)) > hole]
+    return(data.frame(x = x,
+                      y = 1 / (log(2) - x) + rnorm(length(x), 0, 0.2)))
+  }
+  x <- runif(400, -4, 4)
+  x <- x[abs(x + 2) > hole]
+  data.frame(x = x, y = 1 / (8 + x^3) + rnorm(length(x), 0, 0.2))
+}
+mono_body <- list(
+  exp = bf(y ~ a / (exp(b) - x), a + b ~ 1, nl = TRUE),
+  log = bf(y ~ a / (log(b) - x), a + b ~ 1, nl = TRUE),
+  cube = bf(y ~ a / (b^3 + x^3), a + b ~ 1, nl = TRUE))
+# the coefficient at the pole of each design
+mono_truth <- list(exp = log(2), log = 2, cube = 2)
+# the default fit of `d` against the fit from the pole, nl_starts off: is
+# it within a millionth of the gap between that fit and the one with no
+# restart?
+mono_reaches <- function(d, body, got) {
+  ctl <- frmtmb_control(nl_starts = FALSE)
+  ref <- frm(mono_body[[body]], data = d, control = ctl,
+             start = list(beta = c(1, mono_truth[[body]])))
+  off <- suppressMessages(allow_warnings(
+    frm(mono_body[[body]], data = d, control = ctl),
+    allowed = c("Standard errors are not available",
+                "The data do not determine the coefficients",
+                "did not report convergence", "gradient",
+                "NaNs produced")))
+  gap <- as.numeric(logLik(ref)) - as.numeric(logLik(off))
+  gap > 0 &&
+    abs(as.numeric(logLik(got)) - as.numeric(logLik(ref))) < 1e-6 * gap
+}
+
+test_that("a denominator affine in exp(b), log(b) or b^3 is read", {
+  skip_on_cran()
+  # 0.87.1 stopped 609.4 (exp, seed 1, code 0, no condition), 651.2 (log,
+  # seed 2) and 52.9 (cube, seed 2, b at 0 with a gradient warning) below
+  # the maximum at the pole; with every row, log at seed 4 stopped at b
+  # 7.5e-12, the edge of the domain of log(b), 2192 below it, warned
+  for (x in list(c("exp", 1, 0.3), c("log", 2, 0.3), c("cube", 2, 0.3),
+                 c("log", 4, 0))) {
+    d <- mono_data(as.integer(x[2]), x[1], as.numeric(x[3]))
+    got <- fit_conds(allow_at_max(frm(mono_body[[x[1]]], data = d)))
+    expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
+    expect_true(mono_reaches(d, x[1], got$value))
+  }
+  # each wall of exp(b) - x is log(x), to the rounding of the denominator
+  # there
+  d <- mono_data(1, "exp")
+  f <- frm(mono_body$exp, data = d,
+           control = frmtmb_control(nl_starts = FALSE))
+  lp <- Filter(function(q) !is.null(q$nl_body), f$frame$linpreds)[[1L]]
+  wl <- nl_pole_walls(f$frame, lp, f$estimates, "beta", 2L,
+                      nl_denoms(lp$nl_body))
+  expect_length(wl, 1L)
+  w <- wl[[1L]]$wall_row
+  expect_true(all(abs(exp(w) - d$x) <= 16 * .Machine$double.eps * d$x))
+  # every rounding of the response a few ulps apart
+  for (k in 1:4) {
+    dk <- d
+    dk$y <- dk$y * (1 + 2e-15 * k)
+    gk <- fit_conds(allow_at_max(frm(mono_body$exp, data = dk)))
+    expect_true(has_class(gk$conds, "frmtmb_nl_pole_start"))
+    expect_true(mono_reaches(dk, "exp", gk$value))
+  }
+})
+
+# a fit of body `f` to noise, only for its frame: the walls are read at a
+# template the test sets
+wall_fit <- function(f, d) {
+  suppressMessages(allow_warnings(
+    frm(bf(f, a + b ~ 1, nl = TRUE), data = d,
+        control = frmtmb_control(nl_starts = FALSE)),
+    allowed = c("Standard errors are not available",
+                "The data do not determine the coefficients",
+                "did not report convergence", "gradient")))
+}
+
+test_that("a denominator with two walls a row, or not one g, is not read", {
+  # b^2 - x passes the test of one g (b^2 on every row) and has walls at
+  # both -sqrt(x) and sqrt(x); 1 + exp(b * x) reads a different function
+  # of b on each row; exp(b) - x is the case where the walls are read
+  set.seed(1)
+  d <- data.frame(x = runif(200, 0.5, 4))
+  d$y <- rnorm(200)
+  walls_of <- function(f, b0) {
+    fit <- wall_fit(f, d)
+    lp <- Filter(function(q) !is.null(q$nl_body), fit$frame$linpreds)[[1L]]
+    tpl <- fit$estimates
+    tpl$beta[2L] <- b0
+    nl_pole_walls(fit$frame, lp, tpl, "beta", 2L, nl_denoms(lp$nl_body))
+  }
+  expect_null(walls_of(y ~ a / (b^2 - x), 0.3))
+  expect_null(walls_of(y ~ a / (1 + exp(b * x)), 0.3))
+  expect_length(walls_of(y ~ a / (exp(b) - x), 0.3), 1L)
+})
+
+test_that("a squared denominator of large values is not read as affine", {
+  # with every x above about 2e4, (x + b)^2 passed the affine test at the
+  # step, and 0.87.1 read the walls of its linearization at -x / 2 beside
+  # those of its base at -x; and the base's walls, read from the central
+  # slope, were 1.7 from -x at x near 1e7, where adjacent walls are 0.02
+  # apart
+  set.seed(1)
+  for (x0 in c(2e4, 1e5, 1e7)) {
+    d <- data.frame(x = x0 + runif(200, 0, 4), y = rnorm(200))
+    fit <- wall_fit(y ~ a / (x + b)^2, d)
+    lp <- Filter(function(q) !is.null(q$nl_body), fit$frame$linpreds)[[1L]]
+    tpl <- fit$estimates
+    tpl$beta[2L] <- 0
+    wl <- nl_pole_walls(fit$frame, lp, tpl, "beta", 2L,
+                        nl_denoms(lp$nl_body))
+    expect_length(wl, 1L)
+    expect_true(all(abs(wl[[1L]]$wall_row + d$x) <=
+                      16 * .Machine$double.eps * d$x))
+  }
+})
+
+test_that("a fit on a ridge beyond a band is restarted past its other end", {
+  # binomial Vm * xp / (K + xp) with the pole at K -6, beyond the rows'
+  # walls (K = -xp, xp in 0.1 to 5): 0.87.1 ended on the ridge to the
+  # linear limit at K 3.8e8 and 1.1e8, warned, 18.0 and 8.3 below the fit
+  # from K -7.5
+  fm <- bf(y | trials(nt) ~ Vm * xp / (K + xp), Vm + K ~ 1, nl = TRUE)
+  for (seed in c(9001, 9002)) {
+    set.seed(seed)
+    xp <- runif(200, 0.1, 5)
+    d <- data.frame(xp = xp, nt = 10L)
+    d$y <- rbinom(200, 10, plogis(-0.5 * xp / (-6 + xp)))
+    got <- fit_conds(frm(fm, family = binomial(), data = d))
+    expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
+    msg <- conditionMessage(Filter(function(cnd) {
+      inherits(cnd, "frmtmb_nl_pole_start")
+    }, got$conds)[[1L]])
+    expect_match(msg, "beyond the other end of the poles", fixed = TRUE)
+    ctl <- frmtmb_control(nl_starts = FALSE)
+    ref <- frm(fm, family = binomial(), data = d, control = ctl,
+               start = list(beta = c(0, -7.5)))
+    off <- suppressMessages(allow_warnings(
+      frm(fm, family = binomial(), data = d, control = ctl),
+      allowed = c("Standard errors are not available",
+                  "The data do not determine the coefficients",
+                  "did not report convergence", "gradient")))
+    gap <- as.numeric(logLik(ref)) - as.numeric(logLik(off))
+    expect_gt(gap, 0)
+    expect_lt(abs(as.numeric(logLik(got$value)) - as.numeric(logLik(ref))),
+              1e-6 * gap)
+    expect_lt(got$value$estimates$beta[[2L]], -max(xp))
+  }
+  # a maximum near the band is kept: gaussian Vm * x / (K + x) on y = 0.5
+  # x + N(0, 0.2), 50 rows of U(0, 1); the run past the far end ends at K
+  # -1.897, 0.93 beyond walls that span 0.95, 1.67 above the ridge fit
+  fg <- bf(y ~ Vm * x / (K + x), Vm + K ~ 1, nl = TRUE)
+  set.seed(5)
+  d <- data.frame(x = runif(50, 0, 1))
+  d$y <- 0.5 * d$x + rnorm(50, 0, 0.2)
+  got <- fit_conds(frm(fg, data = d))
+  expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
+  ctl <- frmtmb_control(nl_starts = FALSE)
+  ref <- frm(fg, data = d, control = ctl, start = list(beta = c(-0.6, -1.9)))
+  ridge <- suppressMessages(allow_warnings(
+    frm(fg, data = d, control = ctl, start = list(beta = c(1, 1))),
+    allowed = c("Standard errors are not available",
+                "The data do not determine the coefficients",
+                "did not report convergence", "gradient")))
+  gap <- as.numeric(logLik(ref)) - as.numeric(logLik(ridge))
+  expect_gt(gap, 0)
+  expect_lt(abs(as.numeric(logLik(got$value)) - as.numeric(logLik(ref))),
+            1e-6 * gap)
+})
+
+test_that("two poles in one body are each moved to their gap", {
+  skip_on_cran()
+  # a / ((x + b) * (x + c)) with poles at x = 1 and 3: 0.87.1 moved one
+  # coefficient into a gap and stopped 353.4, 395.6 and 377.4 below the
+  # maximum (seeds 1, 2 and 4); on seeds 1 and 4 the first kept fit has
+  # the other coefficient far out on a ridge
+  ab <- bf(y ~ a / ((x + b) * (x + c)), a + b + c ~ 1, nl = TRUE)
+  ctl <- frmtmb_control(nl_starts = FALSE)
+  for (seed in c(1, 2, 4)) {
+    set.seed(seed)
+    x <- runif(400, 0, 4)
+    x <- x[abs(x - 1) > 0.25 & abs(x - 3) > 0.25]
+    d <- data.frame(x = x, y = 1 / ((x - 1) * (x - 3)) +
+                      rnorm(length(x), 0, 0.2))
+    got <- fit_conds(frm(ab, data = d))
+    expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
+    ref <- frm(ab, data = d, control = ctl,
+               start = list(beta = c(1, -1, -3)))
+    off <- suppressMessages(allow_warnings(
+      frm(ab, data = d, control = ctl),
+      allowed = c("Standard errors are not available",
+                  "The data do not determine the coefficients",
+                  "did not report convergence", "gradient")))
+    gap <- as.numeric(logLik(ref)) - as.numeric(logLik(off))
+    expect_gt(gap, 0)
+    expect_lt(abs(as.numeric(logLik(got$value)) - as.numeric(logLik(ref))),
+              1e-6 * gap)
+    # one coefficient in each hole of the data
+    bc <- sort(got$value$estimates$beta[2:3])
+    expect_true(bc[1] > -min(x[x > 3]) && bc[1] < -max(x[x < 3]))
+    expect_true(bc[2] > -min(x[x > 1]) && bc[2] < -max(x[x < 1]))
+  }
+})
+
+test_that("a fit beyond a band is restarted past its other end on any ridge", {
+  # a / (sinh(b) - x) with the pole at x = 6, beyond the rows: 0.87.1, and
+  # a start past the band asked only where the limit check found a ridge,
+  # stopped at b -16.2, code 0 and no condition, 267.4 below the maximum
+  # at b 2.49; no limit message fires on that ridge
+  ctl <- frmtmb_control(nl_starts = FALSE)
+  allowed <- c("Standard errors are not available",
+               "The data do not determine the coefficients",
+               "did not report convergence", "gradient")
+  fs <- bf(y ~ a / (sinh(b) - x), a + b ~ 1, nl = TRUE)
+  set.seed(1)
+  d <- data.frame(x = runif(200, 0.1, 5))
+  d$y <- 1 / (6 - d$x) + rnorm(200, 0, 0.05)
+  got <- fit_conds(frm(fs, data = d))
+  expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
+  ref <- frm(fs, data = d, control = ctl, start = list(beta = c(1, asinh(6))))
+  off <- suppressMessages(allow_warnings(frm(fs, data = d, control = ctl),
+                                         allowed = allowed))
+  gap <- as.numeric(logLik(ref)) - as.numeric(logLik(off))
+  expect_gt(gap, 0)
+  expect_lt(abs(as.numeric(logLik(got$value)) - as.numeric(logLik(ref))),
+            1e-6 * gap)
+  # a maximum with a coefficient on its bound is a maximum when the
+  # gradient there points out of the box: c + Vm * x / (K + x) with lb = 0
+  # on c, y = -0.1 + 0.5 x + N(0, 0.1); 0.87.1 ended on the ridge, 6.73
+  # below the maximum with c at 0 and K -1.71
+  fc <- bf(y ~ c + Vm * x / (K + x), c + Vm + K ~ 1, nl = TRUE)
+  pr <- set_prior("", nlpar = "c", lb = 0)
+  set.seed(1)
+  d <- data.frame(x = runif(100, 0, 1))
+  d$y <- -0.1 + 0.5 * d$x + rnorm(100, 0, 0.1)
+  got <- fit_conds(frm(fc, data = d, prior = pr), allowed = allowed)
+  expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
+  ref <- suppressMessages(allow_warnings(
+    frm(fc, data = d, prior = pr, control = ctl,
+        start = list(beta = c(0, -1, -3))), allowed = allowed))
+  off <- suppressMessages(allow_warnings(
+    frm(fc, data = d, prior = pr, control = ctl), allowed = allowed))
+  gap <- as.numeric(logLik(ref)) - as.numeric(logLik(off))
+  expect_gt(gap, 0)
+  expect_lt(abs(as.numeric(logLik(got$value)) - as.numeric(logLik(ref))),
+            1e-6 * gap)
+})
+
+test_that("a far run that stops on a ridge is not kept", {
+  # gaussian Vm * x / (K + x) on y = 0.5 x + N(0, 0.2), 50 rows of U(0,
+  # 1): a fit from (1, 1) stops on the ridge to the linear limit (K about
+  # 3e11), where both standard errors are lost as "flat" and the fit is no
+  # maximum; the maximum beyond the band, K about -2.95, loses none
+  ctl <- frmtmb_control(nl_starts = FALSE)
+  fg <- bf(y ~ Vm * x / (K + x), Vm + K ~ 1, nl = TRUE)
+  set.seed(2)
+  d <- data.frame(x = runif(50, 0, 1))
+  d$y <- 0.5 * d$x + rnorm(50, 0, 0.2)
+  ridge <- suppressMessages(allow_warnings(
+    frm(fg, data = d, control = ctl, start = list(beta = c(1, 1))),
+    allowed = c("Standard errors are not available",
+                "The data do not determine the coefficients",
+                "did not report convergence", "gradient")))
+  expect_true("flat" %in% se_fit_analysis(ridge, force = TRUE)$lost)
+  expect_false(nl_far_at_max(list(fit = ridge, held = list())))
+  top <- frm(fg, data = d, control = ctl, start = list(beta = c(-1, -3)))
+  expect_length(se_fit_analysis(top, force = TRUE)$lost, 0L)
+  expect_true(nl_far_at_max(list(fit = top, held = list())))
+  # the default fit is that maximum, and above the ridge
+  got <- fit_conds(frm(fg, data = d))
+  expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
+  gap <- as.numeric(logLik(top)) - as.numeric(logLik(ridge))
+  expect_gt(gap, 0)
+  expect_lt(abs(as.numeric(logLik(got$value)) - as.numeric(logLik(top))),
+            1e-6 * gap)
 })
