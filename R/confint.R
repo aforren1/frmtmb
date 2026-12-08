@@ -1720,6 +1720,12 @@ log_sd_theta_index <- function(fit) {
 #' check is measured by perturbing each candidate and seeing whether the
 #' gradient moves, and runs only when the covariance has already failed.
 #'
+#' `pdHess` says whether the outer Hessian that the standard errors read
+#' is positive definite. Where the finite differences did not resolve the
+#' curvature of a row and the standard-error check measured that row again
+#' by the objective, `remeasured` names those rows and `pdHess` is of the
+#' Hessian with them.
+#'
 #' @param fit A `frmtmb_fit`.
 #' @param quiet If `TRUE`, return the diagnostics without printing.
 #' @return Invisibly, a list of diagnostics.
@@ -1833,7 +1839,14 @@ diagnose <- function(fit, quiet = FALSE) {
     grad_proj_par = if (is.null(gv)) NA_character_ else gv$proj_par,
     grad_bound_held = if (is.null(gv)) character(0) else gv$bound_held,
     grad_headroom = if (is.null(gv)) NA_real_ else gv$headroom,
-    pdHess = isTRUE(sdr_of(fit)$pdHess),
+    # of the Hessian the standard errors read: where the check measured
+    # rows again by the objective (se_axis_remeasure()), sdreport()'s
+    # verdict is of the differences it replaced, and read FALSE beside
+    # finite standard errors
+    pdHess = if (!is.null(sdr_of(fit)$se_axis)) {
+      isTRUE(sdr_of(fit)$se_axis$pd)
+    } else isTRUE(sdr_of(fit)$pdHess),
+    remeasured = sdr_of(fit)$se_axis$rows,
     bad_se = nm[!is.finite(se)],
     # gated on a covariance that already failed: on a healthy fit every
     # parameter would be a candidate (a converged gradient is tiny
@@ -1918,6 +1931,12 @@ diagnose <- function(fit, quiet = FALSE) {
       }
     }
     cat("Hessian positive definite:", out$pdHess, "\n")
+    if (length(out$remeasured)) {
+      cat("  with the ", if (length(out$remeasured) == 1L) "row" else
+        "rows", " of ", paste(out$remeasured, collapse = ", "),
+        " measured again by the objective, where the finite differences ",
+        "did not resolve the curvature\n", sep = "")
+    }
     # the optimizer no longer warns for these (see nlminb_trial_fn()),
     # so this line is where a user reading diagnostics sees them
     if (isTRUE(out$nonfinite_trials > 0L)) {
@@ -3673,6 +3692,7 @@ hyp_par_cov <- function(fit, extra = character(0)) {
     }
     list(vals = vals, comp = rn[keep], V = V,
          outer_pos = NULL, jc_pos = if (!is.null(jc)) seq_along(keep),
+         joint_pos = keep,
          n_outer = length(fit$opt$par), Vp = Vp, jc = jc,
          root = if (!is.null(jw$root)) {
            square_root_rows(jw$root[keep, , drop = FALSE])
@@ -3711,6 +3731,44 @@ hyp_prop_var <- function(pc, G) {
   attr(v, "lost") <- bad
   attr(v, "warn") <- warn
   v
+}
+
+#' Does a limit direction move the hypothesis `f` (of hyp_par_cov()'s
+#' values `pc$vals`) by more than `se_limit_move` of its standard error
+#' `se` within the direction's level range? The test jc_limit_extrap()
+#' makes of a prediction. A parameter at its limit is held at its
+#' estimate (se_null_drop_held()), so a hypothesis that reads it kept a
+#' standard error: `zi_Intercept + zi_x + zi_z` of a ZIP whose zi_x ran
+#' to its end read 2.37 where the value goes to -Inf over that range.
+#'
+#' @noRd
+hyp_limit_moves <- function(fit, pc, f, se) {
+  if (!is.finite(se)) return(FALSE)
+  sdr <- tryCatch(sdr_of(fit), error = keep_missing(NULL))
+  if (!any(sdr$se_lost == "limit")) return(FALSE)
+  # the ranges at the positions hyp_par_cov() reads: outer ones on an ML
+  # fit, joint ones under REML
+  lr <- if (!is.null(pc$joint_pos)) {
+    tryCatch(get_joint_cov(fit)$limit_range, error = keep_missing(NULL))
+  } else {
+    se_limit_ranges_of(fit, sdr)
+  }
+  at <- pc$joint_pos %||% pc$outer_pos
+  if (!length(lr) || is.null(at)) return(FALSE)
+  v0 <- pc$vals
+  f0 <- f(v0)
+  for (e in lr) {
+    j <- match(e$pos, at)
+    w <- numeric(length(v0))
+    w[j[!is.na(j)]] <- e$w[!is.na(j)]
+    if (!any(w != 0)) next
+    b <- numeric(length(v0))
+    if (length(e$base)) b[j[!is.na(j)]] <- e$base[!is.na(j)]
+    mv <- 0
+    for (t in e$t) mv <- max(mv, abs(f(v0 + b + w * t) - f0), na.rm = TRUE)
+    if (mv > se_limit_move * se) return(TRUE)
+  }
+  FALSE
 }
 
 #' Which columns of the null basis of `sdr` (sdr_rescue()) span only
@@ -4855,6 +4913,10 @@ hypothesis.frmtmb_fit <- function(x, hypothesis, class = "b", group = "",
     }
     se[i] <- sqrt(vg)
     lost_h[i] <- attr(vg, "lost")
+    if (!lost_h[i] && hyp_limit_moves(x, pc, fn, se[i])) {
+      se[i] <- NaN
+      lost_h[i] <- TRUE
+    }
     dir <- hp$dir[i]
     wr <- hyp_wald_row(vals0[i], se[i], dir, alpha, qfun, pfun)
     stat[i] <- wr$stat

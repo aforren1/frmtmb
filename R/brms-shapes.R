@@ -574,7 +574,11 @@ fit_fd_se <- function(fit, f, eps = 1e-5, b_idx = NULL, b_batch = NULL,
       warn_modes_conditional_se()
     }
   }
-  if (is.null(V) || !all(is.finite(V))) return(NULL)
+  if (is.null(V)) return(NULL)
+  if (!all(is.finite(V))) {
+    fd_se_nonfinite_warn(fit, f)
+    return(NULL)
+  }
   jc <- ds$jc
   v0 <- fit_outer_vector(fit, map)
   b0 <- fit$estimates[["b"]]
@@ -750,6 +754,27 @@ fit_fd_se <- function(fit, f, eps = 1e-5, b_idx = NULL, b_batch = NULL,
     se_pred_warn(warn, fit = fit)
   }
   matrix(se, nrow(m0), ncol(m0), dimnames = dimnames(m0))
+}
+
+#' The warning of fit_fd_se() when the covariance it would propagate is
+#' not finite, so that every output's standard error is missing: worded
+#' by the reasons the joint covariance carries (se_pred_warn()). A
+#' cumulative REML fit that stopped with every outer parameter lost
+#' ("nocurv") gave fitted() NaN in 900 of 900 entries with only the
+#' fit's convergence warning.
+#'
+#' @noRd
+fd_se_nonfinite_warn <- function(fit, f) {
+  m0 <- tryCatch(as.matrix(f(fit)), error = keep_missing(NULL))
+  n <- max(length(m0), 1L)
+  jc <- tryCatch(get_joint_cov(fit), error = keep_missing(NULL))
+  why <- jc$lost_why
+  bad <- rep(TRUE, n)
+  if (any(why %in% "repair")) attr(bad, "repair") <- bad
+  if (length(why) && all(why %in% c("nocurv", ald_se_reason))) {
+    attr(bad, "nocurv") <- bad
+  }
+  se_pred_warn(bad, fit = fit)
 }
 
 #' `J` with its product along each lost direction (`jc$null`, over the

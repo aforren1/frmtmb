@@ -4886,6 +4886,46 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-12-05
+
+### From lane seremeas
+
+Record: `dev/seremeas-findings.md`.
+
+- **MEDIUM. predict()'s draws at a row a limit direction moves keep a
+  finite spread.** The non-local test of a limit direction
+  (jc_limit_extrap()) now runs on fitted(), frm_linpred() and
+  hypothesis(), not on the draws: on the ZIP `zi ~ x + z` fit of
+  test-se-limit.R (seed 31, zi_x at its end) predict() at (x, z) =
+  (1, 1), (1, 0.8), (1.5, 0.9) gives Est.Error 1.36, 2.52, 2.54 with no
+  warning, where zi goes from about 0.9 to 0 over the level range and
+  fitted() is NaN (`dev/seremeas-routes.R lane`). A dpar with a
+  reporting hook (a mixture weight) and the category probabilities of
+  an ordinal or categorical fit are not asked either.
+- **LOW. diagnose() says every other standard error is NaN where they
+  are finite.** On the cumulative REML fit of x..x^5 with `(1 | g)`
+  whose group log sd runs to -354.9 (seed 2), its flat-parameter note
+  says "every other standard error is NaN because the Hessian cannot be
+  inverted" beside seven finite coefficient standard errors
+  (`dev/seremeas-cum5.R lane readers 2`).
+- **LOW. fitted() shows NA, not NaN, for a standard error lost to a
+  covariance that is not finite.** fit_fd_se() returns NULL there and
+  its callers fill NA, where frm_linpred() and vcov() show NaN, which
+  the package reserves for a lost standard error (the short stop of
+  test-se-axis.R).
+- **MEDIUM. An unresolved row of a centered fit's outer Hessian keeps a
+  wrong standard error, or loses it, in silence (as in 0.87.1).** The
+  check does not measure again a Hessian differenced in a block's
+  centered coordinates. On a cumulative REML fit of x..x^6 (K = 4,
+  x in [1, 2], seed 1) with `(1 + v | g)`, v = 2000 + 3 z, the first
+  threshold's diagonal there reads 4.0e-8 to 9.3e-7 against a curvature
+  of 5.44e-8. Over 20 ulp draws it is lost "flat" on 11, and kept at
+  0.88 to 1.28 of the SE on the others, against 4309.3 on the twin
+  v = 3 z (dev/reviews/seremeas-guards-g1.R). A re-measure in the centered
+  coordinates (this lane, not shipped) gave 4309.2 to 4309.4 on 9 of 20
+  draws; 3 draws were measured but the reported SE did not follow (5506.6,
+  4118.0, 4012.3), and 8 failed the measurement checks.
+
 ## Filed at the 0.87.0 release (2026-12-05)
 
 ### From lane trunc
@@ -5606,6 +5646,7 @@ Record: `dev/cumse-findings.md`.
   where the repaired covariance holds the sd at 0 as for a boundary
   (`dev/cumse-readers.R`). Loud, not wrong. Deciding it is the
   standard-error check's classification, not a reader's.
+  CLOSED in the round of 2026-12-05 (lane seremeas): fixed: a group log sd whose row overflows at zero is "boundary" (se_boundary_names()); predict() draws with it held at zero; test-se-axis.R.
 - **LOW. A REML or profile fit whose repair fails keeps the old
   readers.** joint_cov_whole() takes the repaired covariance only where
   get_joint_cov() repaired it; where joint_cov_repair() returns NULL
@@ -5613,6 +5654,7 @@ Record: `dev/cumse-findings.md`.
   positions do not line up), vcov() and the draws read the inverse of
   the joint precision as before, while the warning now promises the
   coefficients' standard errors. Not constructed.
+  CLOSED in the round of 2026-12-05 (lane seremeas): fixed with 5712: where the repair cannot reach the inner block, the inner rows are NaN with reason "repair" and every reader warns; test-se-axis.R.
 - **HIGH. A REML fit that keeps a weak outer direction reads the
   Hessian's noise as its curvature: coefficient SEs up to 0.96 relative
   off, fitted() 0.14, in silence.** The cumulative REML fit of
@@ -5654,6 +5696,7 @@ Record: `dev/cumse-findings.md`.
   seeds 1 and 4: code 9, lost [theta_1, tau_raw_1, tau_raw_2 "nocurv"],
   no `cov_fixed_prop`, so no repair and no `jc`: 900 of 900 NaN on 0.84.0
   and the lane alike, and only the fit's convergence warning. Pre-existing.
+  CLOSED in the round of 2026-12-05 (lane seremeas): fixed: fitted() warns when the covariance it would propagate is not finite (fd_se_nonfinite_warn()); test-se-axis.R.
 - **LOW. A prediction through one of two aliased group terms keeps a
   finite SE (short check of lane cumse, S2).**
   `dev/reviews/cumse-short-alias.R`: `y ~ x + (1 | g) + (1 | g2)` with g2
@@ -5677,6 +5720,7 @@ Record: `dev/cumse-findings.md`.
   the cached Hessian). Gate change: a noise estimate that needs no
   off-diagonal entry, such as the difference between the Hessian's
   diagonal at two steps.
+  CLOSED in the round of 2026-12-05 (lane seremeas): fixed: a row tier 3 would empty on its floor, or with a diagonal not positive, is asked without a noise estimate; test-se-axis.R.
 - **MEDIUM. se_axis_rel measures a row's noise against the largest
   diagonal, not against the row (re-review of lane cumse, R2).** Loud:
   NaN with a warning, where 0.84.0 held SEs 0.087 to 0.22 of the
@@ -5690,6 +5734,7 @@ Record: `dev/cumse-findings.md`.
   times its noise, outside se_axis_mult, so not every loss is this
   gate's). Gate change: judge the row's precision against its own scale
   or against the other rows' noise.
+  CLOSED in the round of 2026-12-05 (lane seremeas): fixed: the gate is the Hessian's best resolution (se_axis_res, 1e4), not the largest diagonal; 0 of 20 draws lose the threshold; test-se-axis.R.
 - **MEDIUM. se_axis_remeasure()'s whole-vector agreement rejects a good
   diagonal on a cross term (re-review of lane cumse, R3).** Loud: NaN
   with a warning, where 0.84.0 held SEs 0.15 to 0.45 of the marginal.
@@ -5701,6 +5746,7 @@ Record: `dev/cumse-findings.md`.
   lost on 4 of 4 draws. Gate change: judge each cross term on its own
   scale (sqrt(H_ii H_jj)), or keep the measured diagonal with the old
   cross term where only a cross term disagrees.
+  CLOSED in the round of 2026-12-05 (lane seremeas): fixed: each cross term is judged on sqrt(w_ii |H_jj|); 0 of 20 draws lose the threshold; test-se-axis.R.
 - **LOW. se_axis_remeasure()'s checks prove that two secants agree, not
   that either is the curvature at the estimate (re-review of lane
   cumse, R4).** On a mock objective `C x^2 / 2 - A (1 - cos(kappa x))`
@@ -5709,6 +5755,7 @@ Record: `dev/cumse-findings.md`.
   is 1.5e-9 (`dev/reviews/cumse-rr-secant.R`); a `C x^2 / 2 + D x^4`
   term is rejected at every D tried. Not built on a real model.
   Documented in the function's comment.
+  CLOSED in the round of 2026-12-05 (lane seremeas): fixed: a quarter step (gradient and objective) is checked too, and the bound under Taylor's model and its blind spot are documented; the period-2048 mock is refused; test-se-axis.R.
 - **LOW, possibly silent, not constructed. par_est_se()'s muffle of
   "NaNs produced" keys on `cov_fixed_prop`, not on the NaN being
   replaced (re-review of lane cumse, R5).** par_se_beta_joint()
@@ -5719,11 +5766,13 @@ Record: `dev/cumse-findings.md`.
   on the F1 design sdreport()'s own SEs have 6 of 7 `beta` NaN, all
   replaced). Fix: warn once after par_se_beta_joint() if a shown SE is
   still NaN with nothing lost.
+  CLOSED in the round of 2026-12-05 (lane seremeas): fixed: summary() warns where a NaN it shows has nothing lost, and warn_nonfinite_cov() is not used up under frmtmb's own suppressWarnings(); test-se-axis.R.
 - **LOW. diagnose() prints "Hessian positive definite: FALSE" beside
   finite SEs on a fit whose row the check measured again (re-review of
   lane cumse, R6).** It reads sdreport()'s `pdHess` of the Hessian before
   the measurement (`cumse-rr-muffle.txt`). Report the measured Hessian,
   or say the row was measured.
+  CLOSED in the round of 2026-12-05 (lane seremeas): fixed: diagnose()$pdHess is of the measured Hessian and `remeasured` names the rows; test-se-axis.R.
 
 ### From lane slopecenter
 
@@ -7154,6 +7203,7 @@ Lane record: `dev/selimit2-findings.md`.
   far outside the data can keep a finite one; not measured route by
   route. Each route needs its quantity as a function of the moved
   predictor.
+  CLOSED in the round of 2026-12-05 (lane seremeas): fixed for frm_linpred() (fitted(dpar =), conditional_effects() through it) and hypothesis(); predict()'s draws filed; test-se-limit.R.
 - **LOW. A joint end is found only where both sides are level two units
   out.** se_limit_joint_dir() asks that, so that a weak interior
   maximum far along a collinear pair (test-se-tier.R, standard errors of

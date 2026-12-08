@@ -84,6 +84,42 @@ get_joint_cov <- function(fit, dense = TRUE) {
       jw <- joint_cov_inverse(fit, Q)
       V <- as.matrix(jw$V)
       root <- jw$root
+      sdr <- sdr_of(fit)
+      f <- setdiff(seq_len(nrow(Q)), fit$obj$env$random)
+      # the lost parameters, so that a prediction that reads one where
+      # this inverse is not finite says why: a REML fit that stopped
+      # with every outer parameter lost gave fitted() NaN in 900 of 900
+      # entries with no warning
+      if (length(f) == length(outer_par_names(fit))) {
+        lost_pos <- f[match(names(sdr$se_lost), outer_par_names(fit))]
+        lost_why <- se_lost_why(fit, sdr)
+      }
+      Vf <- sdr$cov_fixed_prop
+      if (!is.null(Vf)) {
+        # The check changed the outer covariance and joint_cov_repair()
+        # could not carry the change into the inner block, so this
+        # inverse still holds the Hessian the check replaced. The outer
+        # block is the check's; every inner row has no standard error
+        # (reason "repair"), where it gave sdreport()'s values under a
+        # warning that promised the check's
+        r <- fit$obj$env$random
+        V[r, ] <- NaN
+        V[, r] <- NaN
+        if (length(f) == NROW(Vf)) {
+          V[f, f] <- Vf
+        } else {
+          V[f, ] <- NaN
+          V[, f] <- NaN
+        }
+        root <- NULL
+        lost_why <- c(if (length(lost_why) == length(lost_pos)) lost_why else
+          rep(NA_character_, length(lost_pos)), rep("repair", length(r)))
+        lost_pos <- c(lost_pos, r)
+        # `repaired` below then says this is the check's covariance and not
+        # the joint precision's inverse, which joint_cov_held() serves to
+        # vcov() and summary(); the repair itself failed
+        rep <- list(repair_failed = TRUE)
+      }
     }
     rn <- rownames(Q)
   }
@@ -3114,7 +3150,26 @@ frm_linpred <- function(object, newdata = NULL,
   # nor is a variance along a direction the Hessian lost
   se_eta[lb$se_nonest] <- NaN
   softmax <- !is.null(hook) && isTRUE(hook[["softmax"]])
-  if (!softmax) se_pred_warn(lb$se_nonest, fit = object)
+  # nor one of a row that a limit direction moves within its level range
+  # (jc_limit_extrap()), asked as fitted()'s expected response asks it:
+  # zi of a ZIP whose zi_x ran to its end kept standard errors of 0.05
+  # to 0.20 at new rows where zi goes from 0.9 to 0 over that range
+  lost <- lb$se_nonest
+  if (length(jc$limit_range) && is.null(hook)) {
+    lk <- dpar_response_link(rspec, lp, dpar)
+    resp_scale <- type == "response"
+    lim <- jc_limit_extrap(
+      jc, list(list(eta = eta, A = da$A, coef_pos = da$coef_pos)),
+      function(etas) if (resp_scale) lk$linkinv(etas[[1L]]) else etas[[1L]],
+      if (resp_scale) abs(lk$mu_eta(eta)) * se_eta else se_eta)
+    if (any(lim)) {
+      lost <- structure(lost | lim, nocurv = attr(lost, "nocurv"),
+                        size = attr(lost, "size"),
+                        repair = attr(lost, "repair"))
+      se_eta[lim] <- NaN
+    }
+  }
+  if (!softmax) se_pred_warn(lost, fit = object)
 
   out <- if (softmax) {
     list(fit = hook_val("value"),

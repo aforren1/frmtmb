@@ -1,3 +1,62 @@
+# frmtmb (development version)
+
+* The standard-error check measures more rows of the outer Hessian again
+  by the objective where its finite differences do not resolve the
+  curvature: a row with no noise estimate, such as the only outer
+  parameter; a row that the check would otherwise call empty; a row
+  whose diagonal is not positive; and a row of a Hessian whose largest
+  diagonal is much larger than the row's, which is now judged by how
+  well the best row is resolved. A cross term is judged on its own scale,
+  the measurement is also checked at a quarter of its step, and the
+  measured rows are taken only where every standard error
+  they give agrees, within 1 percent, between the step and its half. On
+  cumulative REML fits of a degree-7 raw polynomial, the first threshold
+  and every coefficient's standard error were lost on 20 of 20, 14 of
+  20 and 20 of 20 draws of three designs. Now nothing is lost, and the
+  coefficients' standard errors are within 0.3 percent of an RTMB
+  reference. A measured diagonal now replaces the finite-difference one
+  unless the two agree within the measurement's own noise; within 10
+  percent, as before, a cumulative REML threshold's standard error moved
+  with rounding between 0.952 and 1.0014 of a Richardson reference, and
+  now stays within 2e-4 of it.
+* BREAKING: a latent `ar(cov = TRUE)` block at its limit (sderr near 0
+  and `ar[1]` at 1) is held at its limit in what predictions read, as its
+  boundary message says, and that message speaks for the parameters the
+  standard-error check loses there, in place of the standard-error
+  warning. On a bernoulli fit whose `ar[1]` ran to 1, a new group's
+  `fitted()` standard error is 0.13379, that of the `(1 | g)` model the
+  data read as, where it was `NaN`; the in-sample ones are unchanged.
+* BREAKING: a group standard deviation whose Hessian row overflows at
+  zero (a log sd of -354.9) is a boundary fit, as a flat one is.
+  `predict()` then holds it at zero and draws the rest, where it drew at
+  the estimates alone.
+* A boundary fit at a nonzero optimizer code still gets its convergence
+  warning where a Newton step over the other parameters would gain more
+  than `grad_tol`.
+* BREAKING: `fitted(dpar = )`, `frm_linpred(se.fit = TRUE)` and
+  `hypothesis()` give `NaN` with a warning where a parameter at its limit
+  moves the value over the range where the likelihood is level, as
+  `fitted()` already did for the expected response. On a zero-inflated
+  Poisson fit whose `zi_x` ran to its end, `zi` at new rows kept
+  standard errors of 0.05 to 0.20 where it goes from about 0.9 to 0
+  over that range.
+* `diagnose()` reports whether the Hessian that the standard errors read
+  is positive definite, and names the rows the check measured again
+  (`remeasured`). Before, it printed "Hessian positive definite: FALSE"
+  beside finite standard errors.
+* Where the check changed the outer covariance and the inner block of
+  the joint precision does not invert, `summary()`, `vcov()`, `fitted()`
+  and `predict()` give `NaN` with a warning that says why. Before, they
+  read the joint precision's inverse, which holds the Hessian that the
+  check replaced, and said nothing.
+* `fitted()` warns when every standard error is missing because the fit
+  stopped short with every outer parameter lost. Before, it gave `NA` in
+  every entry and only the fit's convergence warning.
+* The warning that some standard errors are not finite is no longer
+  used up by a call that frmtmb silences itself: `summary()` reads
+  `vcov()` under `suppressWarnings()` first, and then showed `NaN`
+  standard errors with no warning.
+
 # frmtmb 0.87.1
 
 * The interior density of `xbeta()` keeps its digits at a large `phi`.

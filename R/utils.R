@@ -502,6 +502,11 @@ parse_num_levels <- function(lv) {
 #'
 #' @noRd
 warn_nonfinite_cov <- function(cache = NULL, fit = NULL) {
+  # a call frmtmb itself silences does not use up the one warning:
+  # summary() reads vcov() under suppressWarnings() before it shows the
+  # coefficients, and a NaN standard error that no lost parameter
+  # explains then reached the user with no warning at all
+  if (se_muffled_inside()) return(invisible(NULL))
   if (is.environment(cache)) {
     if (isTRUE(cache$warned_nonfinite_cov)) return(invisible(NULL))
     cache$warned_nonfinite_cov <- TRUE
@@ -517,6 +522,17 @@ warn_nonfinite_cov <- function(cache = NULL, fit = NULL) {
                 paste(se_lost_clauses(fit, lost), collapse = ". "),
                 ". See the 'Convergence problems' section of ",
                 "vignette('diagnostics')", call. = FALSE)
+    return(invisible(NULL))
+  }
+  # the check's covariance that get_joint_cov() could not carry inward
+  jw <- if (!is.null(fit) && is.environment(fit$cache)) fit$cache$Vjoint
+  if (any(jw$lost_why %in% "repair")) {
+    frm_warning("Some standard errors are not finite, so vcov() and ",
+                "summary() report NaN for them: the standard-error check ",
+                "replaced the curvature of the outer parameters, and the ",
+                "inner block of the joint precision does not invert to ",
+                "carry it to the others. diagnose() shows the check's ",
+                "verdicts", call. = FALSE)
     return(invisible(NULL))
   }
   # "probably overparameterized" is a guess, and the wrong one when the

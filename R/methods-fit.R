@@ -37,16 +37,26 @@ par_est_se <- function(fit, vcov = NULL) {
     # outer covariance again (`cov_fixed_prop`), sdreport()'s own inverse
     # behind these is not the one read, and the coefficients' come from
     # the joint covariance (par_se_beta_joint())
+    muffled <- new.env(parent = emptyenv())
     withCallingHandlers(
       as.list(sdr, what = "Std. Error"),
       warning = function(w) {
         if ((length(sdr$se_lost) || !is.null(sdr$cov_fixed_prop)) &&
               identical(conditionMessage(w), "NaNs produced")) {
+          muffled$any <- TRUE
           invokeRestart("muffleWarning")
         }
       })
   }
   if (!degenerate) se$beta <- par_se_beta_joint(fit, se$beta)
+  # where the check changed the outer covariance, a NaN that summary()
+  # still shows with nothing lost is said once, as vcov() says it: the
+  # "NaNs produced" above was muffled on the word of that covariance
+  if (!degenerate && (isTRUE(muffled$any) || !is.null(sdr$cov_fixed_prop)) &&
+        !length(sdr$se_lost) &&
+        any(is.nan(unlist(se[setdiff(names(se), "b")])))) {
+    warn_nonfinite_cov(fit$cache, fit)
+  }
   if (length(fit$frame[["betad_fixed_idx"]])) {
     se$betad[fit$frame[["betad_fixed_idx"]]] <- NA_real_
   }
