@@ -120,6 +120,8 @@ brms_adapt_funs <- c(
   "hurdle_gamma", "zero_inflated_poisson", "zero_inflated_negbinomial",
   "zero_inflated_binomial", "zero_inflated_beta_binomial",
   "zero_inflated_beta", "zero_one_inflated_beta", "xbeta",
+  # lane port224: brms 2.24.0's ordered beta
+  "ordbeta",
   "cumulative", "sratio", "cratio", "acat", "hurdle_cumulative",
   # fix round 2: the categorical blocks are tried with no new adapter
   # code; frmtmb's refusal is what a row that cannot run records
@@ -223,6 +225,20 @@ bin2_pass_note <- stats::setNames(rep(paste(
   "frmtmb.sample 0.25.0, which its own tests check",
   "(test-rescor-draws.R)"), 2L),
   c("posterior_predict:69", "posterior_predict:72"))
+# Rows that hold only because one random draw lands where two
+# conventions agree. Their manual verdict stands although the run holds,
+# and the tier asserts they keep holding (verdict "hollow"), so a change
+# of the draw shows. Lane port224, after the review of 2026-12-06:
+# posterior_predict:543 and :544 build brms's interval with pp_cdf()'s
+# exclusive count window (int_response = FALSE), the convention of
+# posterior_predict:549; frmtmb's inclusive PIT lies inside it at the
+# block's set.seed(123), as for 72.4% of uniforms (729 of seeds 1 to
+# 1000, dev/reviews/port224-rv-pp.R). Every other new row that draws
+# holds for any draw (checked by reading each: :527, :528, :545, :710,
+# :762 and posterior_predict:251 bound or compare a value whatever the
+# uniform is; the registry's discrete PIT reads brms's pp_cdf() at the
+# same seed).
+bin2_held_by_seed <- c("posterior_predict:543", "posterior_predict:544")
 
 # brms's exported d, r and p functions that dev/brmsport-bin2-adapters.R
 # shims (brms_g1_shims), bound by name in the distributions file's header
@@ -309,6 +325,62 @@ bin2_inner_log_lik <- function(e) {
   if (length(found) == 1L) found[[1L]] else NULL
 }
 
+# Whether a statement, as the port runs it, still reaches brms's own
+# namespace. Running it would test brms, so the generator records such
+# a statement and never runs it. brms 2.24.0's blocks reach the
+# namespace without `brms:::` too, through asNamespace("brms") (lane
+# port224: "cdfs used for truncation accept 'lower.tail'" and the
+# ordinal improbable-category block), which the first spelling missed.
+bin2_reaches_brms <- function(text) {
+  grepl("brms:::?|asNamespace[(][\"']brms[\"'][)]", text)
+}
+
+# The packages a 2P block runs in: its tier's, narrowed to the file's
+# `pkgs`, or to the block's own entry in `block_pkgs` where it has one
+# (lane port224: the posterior_predict blocks that read a fitted model
+# run on frmtmb.sample's draws alone)
+bin2_block_pkgs <- function(cfg, label, tier) {
+  pk <- switch(tier, core = "frmtmb", sample = "frmtmb.sample",
+               both = c("frmtmb", "frmtmb.sample"))
+  want <- cfg[["block_pkgs"]][[label]]
+  if (is.null(want)) want <- cfg[["pkgs"]]
+  if (!is.null(want)) pk <- intersect(pk, want)
+  pk
+}
+
+# brms 2.24.0's new log_lik blocks (lane port224) call, beside the
+# family helpers: two of brms's p functions on the log scale, which the
+# G1 shims answer through the family's CDF; brms's check of a log_lik
+# matrix for infinite values, which frmtmb.sample's log_lik() of draws
+# runs as draws_warn_infinite() with brms's message; and the family
+# helper by name in brms's namespace, which is the adapter by name
+brms_adapt_loglik224_subst <- list(
+  c("brms:::pinv_gaussian(", "brms_g1_shims[[\"pinv_gaussian\"]]("),
+  c("brms:::pzero_inflated_poisson(",
+    "brms_g1_shims[[\"pzero_inflated_poisson\"]]("),
+  c("brms:::warn_infinite_log_lik(", "brms_adapt_warn_infinite_log_lik("),
+  c("get(paste0(\"log_lik_\", f), asNamespace(\"brms\"))(",
+    "brms_adapt_log_lik(f, "))
+# brms 2.24.0's new posterior_predict blocks (lane port224): its
+# distribution-level output helpers pp_cdf(), pp_density() and
+# pp_quantile() become shims over frmtmb's outputs (brms_pp_cdf() and
+# its siblings in dev/brmsport-bin2-adapters.R); its output support
+# check becomes frmtmb's pp_output_support(); posterior_predict() of a
+# brmsprep becomes the adapter at every observation; brms's fitted
+# examples 3 and 5 become frm_sample() draws of the bin-2T fixtures of
+# those numbers (brms_fixture_draws(), frmtmb.sample's test helper)
+brms_adapt_pp224_subst <- list(
+  c("brms:::pp_cdf(", "brms_pp_cdf("),
+  c("brms:::pp_density(", "brms_pp_density("),
+  c("brms:::pp_quantile(", "brms_pp_quantile("),
+  c("brms:::validate_pp_output_support(",
+    "brms_adapt_validate_pp_output_support("),
+  c("posterior_predict(prep, output = \"probability\")",
+    "brms_adapt_pp_prep(prep, output = \"probability\")"),
+  c("brms:::posterior_predict.brmsprep(", "brms_adapt_pp_prep("),
+  c("brms:::rename_pars(brms:::brmsfit_example3)", "brms_fixture_draws(3)"),
+  c("brms:::rename_pars(brms:::brmsfit_example5)", "brms_fixture_draws(5)"))
+
 bin2_adapted <- list(
   "tests.log_lik.R" = list(
     topic = "log_lik", pkgs = "frmtmb",
@@ -333,7 +405,18 @@ bin2_adapted <- list(
       # the covariance form of a first-order ARMA
       "log_lik for ARMA models runs without errors",
       # lane mointerop: multivariate gaussian and student-t with rescor
-      "log_lik for multivariate linear models runs without errors"),
+      "log_lik for multivariate linear models runs without errors",
+      # lane port224: brms 2.24.0's new blocks. Left to the survey:
+      # "cdfs used for truncation accept 'lower.tail'", which reads the
+      # formals of brms's own p functions
+      "log_lik for the ordbeta model runs without errors",
+      "log_lik of truncated models is stable far in the tails (#1899)",
+      "truncated log_lik matches the exponential's analytic normalizer",
+      "log_lik of interval-censored observations is stable in the tails",
+      "truncated log_lik reaches the formerly naive cdfs",
+      "infinite log_lik values are warned about",
+      "truncated log_lik uses inclusive lower bounds for integers",
+      "ordinal log_lik is finite for improbable categories"),
     pre = c(
       "dstudent_t <- brms::dstudent_t",
       "dshifted_lnorm <- brms::dshifted_lnorm",
@@ -349,7 +432,8 @@ bin2_adapted <- list(
     subst = c(brms_adapt_subst("log_lik", c(brms_adapt_funs,
                                             brms_adapt_ac_spec_funs,
                                             brms_adapt_mv_spec_funs)),
-              brms_adapt_sar_subst, brms_adapt_time_subst)),
+              brms_adapt_sar_subst, brms_adapt_time_subst,
+              brms_adapt_loglik224_subst)),
   "tests.posterior_predict.R" = list(
     topic = "posterior_predict", pkgs = "frmtmb",
     blocks = c(
@@ -378,12 +462,46 @@ bin2_adapted <- list(
       "posterior_predict for ARMA covariance models runs without errors",
       # lane mointerop: multivariate gaussian and student-t with rescor
       paste("posterior_predict for multivariate linear models runs",
-            "without errors")),
-    pre = brms_adapt_pre_links,
+            "without errors"),
+      # lane port224: brms 2.24.0's new blocks, the output = API among
+      # them. Left to the survey: "posterior_predict_custom does not let
+      # p partially match prep", a custom family's prep-level method
+      "posterior_predict for ordbeta models works correctly",
+      "posterior_predict_mixture does not let p partially match prep",
+      "pp_cdf returns correct CDF for non-truncated distributions",
+      "pp_cdf with randomized = TRUE returns value in [F(q-1), F(q)]",
+      paste0("pp_cdf with randomized = TRUE and truncation returns value ",
+             "in \nvalid range"),
+      "pp_cdf errors when truncation bounds yield a zero denominator",
+      "pp_cdf respects lower.tail and log.p",
+      "posterior_predict forwards lower.tail and log.p correctly",
+      paste("posterior_predict forwards p for quantile output without",
+            "matching probs"),
+      "posterior_predict errors for unsupported non-random outputs",
+      paste("posterior_predict outputs match analytical d/p/q for",
+            "registered families"),
+      "PP PIT contract: continuous identity, discrete randomized",
+      "PP truncation matches truncated d/p/q formulas",
+      "PP respects lower.tail, log.p, and log flags",
+      "randomized PIT is reproducible with the same seed",
+      "truncated discrete pp_* helpers keep the lower bound",
+      "randomized PIT respects the lower bound for truncated counts",
+      "non-random posterior_predict outputs are not rounded"),
+    # the blocks that read a fitted model: posterior_predict() with
+    # output = is frmtmb.sample's, on draws of the bin-2T fixture of the
+    # same number (brms's brmsfit_example3 and _example5)
+    block_pkgs = stats::setNames(rep(list("frmtmb.sample"), 3L), c(
+      "posterior_predict_mixture does not let p partially match prep",
+      "posterior_predict forwards lower.tail and log.p correctly",
+      paste("posterior_predict forwards p for quantile output without",
+            "matching probs"))),
+    pre = c(brms_adapt_pre_links,
+            "brms_adapt_pp_helpers(environment())"),
     subst = c(brms_adapt_subst("posterior_predict",
                                c(brms_adapt_funs, brms_adapt_ac_spec_funs,
                                  brms_adapt_mv_spec_funs)),
-              brms_adapt_sar_subst, brms_adapt_time_subst)),
+              brms_adapt_sar_subst, brms_adapt_time_subst,
+              brms_adapt_pp224_subst)),
   "tests.distributions.R" = list(
     topic = "distributions", pkgs = "frmtmb",
     blocks = c(

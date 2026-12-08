@@ -64,11 +64,27 @@ brms_adapt_data_fields <- c("Y", "weights", "ncat", brms_adapt_aterm_names)
 # registers it, and its dec() term, with core when it loads.
 brms_adapt_family <- function(fun, prep = NULL) {
   if (identical(fun, "wiener")) loadNamespace("frmtmb.eam")
+  fun <- brms_adapt_fun_name(fun, prep)
   link <- prep[["family"]][["link"]]
-  if (fun %in% brms_adapt_ordinal && !is.null(link)) {
+  # brms's ordbeta helpers read the link of mu from the prep too
+  if (fun %in% c(brms_adapt_ordinal, "ordbeta") && !is.null(link)) {
     return(frmtmb::brmsfamily(fun, link = link))
   }
   frmtmb::brmsfamily(fun)
+}
+
+# brms's posterior_predict_ordinal() serves the four ordinal families and
+# reads which one from prep$family$family; so does the adapter
+brms_adapt_fun_name <- function(fun, prep) {
+  if (!identical(fun, "ordinal")) return(fun)
+  fam <- prep[["family"]][["family"]]
+  if (!is.character(fam) || length(fam) != 1L ||
+      !fam %in% brms_adapt_ordinal) {
+    stop("brms_adapt: posterior_predict_ordinal() needs ",
+         "prep$family$family, one of ",
+         paste(brms_adapt_ordinal, collapse = ", "), call. = FALSE)
+  }
+  fam
 }
 
 brms_adapt_check_prep <- function(prep, fun) {
@@ -339,14 +355,33 @@ brms_adapt_log_lik <- function(fun, i, prep) {
 
 # One predictive draw per posterior draw at observation i. brms ignores
 # weights here, and so does frmtmb's simulator.
-brms_adapt_posterior_predict <- function(fun, i, prep) {
+#
+# brms 2.24.0's helpers take output = "probability", "pit", "density" or
+# "quantile" too, with q, p, lower.tail, log.p and log; any of those
+# goes to brms_adapt_pp_output(), frmtmb's own predictive outputs.
+# ntrys is brms's spelling of the simulator's max_iter, as predict()
+# reads it.
+#
+# p is a formal of its own: passed through the dots as `p = NULL`, as
+# brms's posterior_predict.brmsprep() passes it, it partially matched
+# `prep` and the prep became NULL (brms's own regression rows,
+# posterior_predict:487 and :495, are about exactly this).
+brms_adapt_posterior_predict <- function(fun, i, prep, output = "random",
+                                         ntrys = NULL, p = NULL, ...) {
   if (fun %in% brms_adapt_ac_funs) {
+    brms_adapt_random_only(output, p = p, ...)
     return(brms_adapt_ac_posterior_predict(fun, i, prep))
   }
   if (fun %in% brms_adapt_mv_funs) {
+    brms_adapt_random_only(output, p = p, ...)
     return(brms_adapt_mv_posterior_predict(fun, i, prep))
   }
+  fun <- brms_adapt_fun_name(fun, prep)
   brms_adapt_check_prep(prep, fun)
+  if (!identical(output, "random")) {
+    return(brms_adapt_pp_output(fun, i, prep, output, p = p, ...))
+  }
+  brms_adapt_random_only(output, p = p, ...)
   if (fun %in% brms_adapt_catlike) {
     return(brms_adapt_cat_posterior_predict(fun, i, prep))
   }
@@ -360,13 +395,266 @@ brms_adapt_posterior_predict <- function(fun, i, prep) {
   }
   ctx <- list(family = fam, dpars = dp$dpars,
               aterms = brms_adapt_aterms(fam, i, prep, dp$n), n = dp$n,
-              autocor = NULL, extra = NULL, max_iter = NULL)
+              autocor = NULL, extra = NULL, max_iter = ntrys)
   out <- as.vector(frmtmb::sim_draw(ctx))
   # the adapter answers brms's helper, and of brms's helpers
   # posterior_predict_wiener() alone returns its draws as an ndraws x 1
   # matrix (rcontinuous(types = "q")); the values are frmtmb.eam's
   if (identical(fun, "wiener")) out <- matrix(out, ncol = 1L)
   out
+}
+
+# ---------------------------------------------------------------------
+# brms 2.24.0's posterior_predict(output = ) (brms#1857) at the family
+# helpers' level: the predictive CDF ("probability"), a PIT value, the
+# density and the quantile at observation i, one per draw. frmtmb
+# computes them in pp_output_draw(), which predict() of a fit and
+# posterior_predict() and predict() of draws all run, after the refusal
+# pp_output_support() makes for a family that cannot give the output.
+# The adapter calls the two with brms's prep moved into frmtmb's
+# arguments, as it calls sim_draw() for output = "random"; both are
+# internal, read as frmtmb:::, like us_theta_cor() above.
+#
+# What brms's helpers read and the adapter keeps: q defaults to the
+# observed response prep$data$Y[i] (predict_continuous_helper() and
+# predict_discrete_helper()), and a discrete PIT draws ONE uniform per
+# call, runif(length(q)) with a scalar q in brms's pp_cdf(), shared by
+# every draw of the row; frmtmb's posterior_predict() of draws draws one
+# per row too, so the adapter recycles one uniform over the draws.
+# ---------------------------------------------------------------------
+
+# brms refuses arguments it does not read only by ignoring them; the
+# adapter refuses any it does not map, so a row cannot hold on an
+# argument dropped on the way
+brms_adapt_random_only <- function(output, ...) {
+  dots <- Filter(Negate(is.null), list(...))
+  if (!identical(output, "random") || length(dots)) {
+    stop("brms_adapt: output = \"", output, "\" with ",
+         paste(names(dots), collapse = ", "),
+         " is not mapped for this helper", call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+# The family the outputs read. An ordinal family's row density takes
+# brms's thresholds as they are through ord_lpdf_make(identity), the
+# hook the ordinal log_lik path above uses, so a copy of the family
+# carries it as its lpdf; the thresholds go in as the family's extra
+# parameter tau_raw.
+brms_adapt_pp_family <- function(fun, prep) {
+  if (fun %in% brms_adapt_catlike) return(brms_adapt_cat_family(fun, prep))
+  fam <- brms_adapt_family(fun, prep)
+  if (fun %in% brms_adapt_ordinal) {
+    stopifnot(!is.null(fam[["extra_pars"]]))
+    fam[["lpdf"]] <- fam[["ord_lpdf_make"]](identity)
+  }
+  fam
+}
+
+brms_adapt_pp_output <- function(fun, i, prep, output, q = NULL, p = NULL,
+                                 lower.tail = TRUE, log.p = FALSE,
+                                 log = FALSE) {
+  what <- "posterior_predict()"
+  if (output %in% c("probability", "pit", "density") && is.null(q)) {
+    q <- prep[["data"]][["Y"]][i]
+  }
+  spec <- frmtmb:::pp_output_spec(output, q, p, lower.tail, log.p, log,
+                                  what)
+  fam <- brms_adapt_pp_family(fun, prep)
+  frmtmb:::pp_output_support(NULL, list(family = fam, resp_name = "y"),
+                             spec$output, what)
+  dp <- if (fun %in% brms_adapt_catlike) {
+    brms_adapt_cat_dpars(fam, i, prep)
+  } else {
+    brms_adapt_dpars(fam, i, prep)
+  }
+  n <- dp$n
+  av <- brms_adapt_aterms(fam, i, prep, n)
+  qn <- if (!is.null(q)) rep_len(as.numeric(q), n)
+  pn <- if (!is.null(p)) rep_len(as.numeric(p), n)
+  fin <- frmtmb:::pp_finite_support(fam)
+  v <- if (identical(spec$output, "pit") &&
+             (fin || identical(fam[["type"]], "discrete"))) {
+    rep(stats::runif(1L), n)
+  }
+  if (fin) {
+    th <- prep[["thres"]][["thres"]]
+    K <- if (fun %in% brms_adapt_ordinal) {
+      NCOL(th) + 2L - frmtmb:::ord_code0(fam)
+    } else {
+      prep[["data"]][["ncat"]]
+    }
+    pprep <- list(codes = frmtmb:::ord_code0(fam) + seq_len(K) - 1L,
+                  q = qn)
+  } else {
+    fit <- list(frame = list(y = list(y = prep[["data"]][["Y"]])))
+    pprep <- frmtmb:::pp_output_prep(fit, list(family = fam,
+                                                resp_name = "y"),
+                                     av, qn, n)
+  }
+  run <- function(rows, extra) {
+    sub <- function(x) if (is.null(x)) NULL else x[rows]
+    pp <- pprep
+    for (nm in c("q", "valid", "unbounded")) pp[[nm]] <- sub(pp[[nm]])
+    ctx <- list(family = fam, dpars = lapply(dp$dpars, `[`, rows),
+                aterms = lapply(av, `[`, rows), n = length(rows),
+                autocor = NULL, extra = extra, max_iter = NULL)
+    frmtmb:::pp_output_draw(ctx, spec, sub(qn), sub(pn), sub(v), pp)
+  }
+  if (!fun %in% brms_adapt_ordinal) return(run(seq_len(n), NULL))
+  # the thresholds differ per draw, so each draw is its own call
+  th <- matrix(th, nrow = n)
+  vapply(seq_len(n), function(s) {
+    as.numeric(run(s, list(tau_raw = th[s, ])))
+  }, numeric(1))
+}
+
+# brms's posterior_predict.brmsprep(prep, output = ): the helper of
+# prep$family$fun at every observation, one column each, after brms's
+# own support check, which the adapter's output path makes per call
+brms_adapt_pp_prep <- function(object, output = "random", p = NULL, ...) {
+  fun <- object[["family"]][["fun"]]
+  if (!is.character(fun) || length(fun) != 1L) {
+    stop("brms_adapt: the prep names no family$fun", call. = FALSE)
+  }
+  N <- object[["nobs"]]
+  out <- lapply(seq_len(N), function(i) {
+    brms_adapt_posterior_predict(fun, i, object, output = output, p = p,
+                                 ...)
+  })
+  out <- do.call(cbind, out)
+  colnames(out) <- rownames(out) <- NULL
+  out
+}
+
+# brms's validate_pp_output_support(family_fun, output): frmtmb's refusal
+# of an output a family cannot give, for the family of that name
+brms_adapt_validate_pp_output_support <- function(family_fun, output) {
+  fam <- brms_adapt_family(family_fun)
+  frmtmb:::pp_output_support(NULL, list(family = fam, resp_name = "y"),
+                             output, "posterior_predict()")
+}
+
+# brms's pp_cdf(), pp_density() and pp_quantile(): the outputs of a
+# distribution named as R names it, at one row, with optional
+# truncation bounds. The rows of brms's suite name three: "pois", "binom"
+# and "norm", which are frmtmb's poisson(), binomial() and gaussian()
+# with brms's arguments mapped onto their dpars and trials; any other
+# name is refused. The values are pp_output_draw()'s, as above.
+#
+# int_response is brms's switch between an exclusive lower bound (its
+# default, FALSE) and an inclusive one on a count. frmtmb has one
+# convention, the family's: a count's lower bound is inclusive, as brms's
+# own posterior_predict(), log_lik() and Stan code read it (brms#1923;
+# predict_discrete_helper() always passes TRUE). The shim does not read
+# int_response, so a row that calls brms's helper with a count and its
+# FALSE default meets frmtmb's inclusive bound, and records it.
+brms_pp_dist <- function(distribution, args) {
+  map <- switch(distribution,
+    pois = list(fam = "poisson", dp = c(mu = "lambda")),
+    binom = list(fam = "binomial", dp = c(mu = "prob"),
+                 at = c(trials = "size")),
+    norm = list(fam = "gaussian", dp = c(mu = "mean", sigma = "sd")),
+    stop("brms_pp: the shim maps pois, binom and norm, not '",
+         distribution, "'", call. = FALSE))
+  extra <- setdiff(names(args), c(map$dp, map$at, "int_response"))
+  if (length(extra)) {
+    stop("brms_pp: ", distribution, " does not map ",
+         paste(extra, collapse = ", "), call. = FALSE)
+  }
+  fam <- frmtmb::brmsfamily(map$fam)
+  dp <- lapply(map$dp, function(a) as.numeric(args[[a]]))
+  av <- lapply(map$at, function(a) as.numeric(args[[a]]))
+  list(fam = fam, dp = dp, av = av)
+}
+
+brms_pp_run <- function(output, x, distribution, lb, ub, args, spec_args,
+                        randomized = FALSE) {
+  d <- brms_pp_dist(distribution, args)
+  n <- max(lengths(c(list(x), d$dp, d$av, list(lb), list(ub))))
+  dp <- lapply(d$dp, rep_len, length.out = n)
+  av <- lapply(d$av, rep_len, length.out = n)
+  if (!is.null(lb)) av$trunc_lb <- rep_len(as.numeric(lb), n)
+  if (!is.null(ub)) av$trunc_ub <- rep_len(as.numeric(ub), n)
+  x <- rep_len(as.numeric(x), n)
+  spec <- do.call(frmtmb:::pp_output_spec, c(list(
+    output, q = if (output != "quantile") x, p = if (output == "quantile") x),
+    spec_args, list(what = "pp_cdf()")))
+  v <- if (randomized && identical(d$fam[["type"]], "discrete")) {
+    # brms's runif(length(q))
+    stats::runif(n)
+  }
+  fit <- list(frame = list(y = list(y = x)))
+  pprep <- frmtmb:::pp_output_prep(fit, list(family = d$fam,
+                                              resp_name = "y"),
+                                   av, if (output != "quantile") x, n)
+  ctx <- list(family = d$fam, dpars = dp, aterms = av, n = n,
+              autocor = NULL, extra = NULL, max_iter = NULL)
+  as.numeric(frmtmb:::pp_output_draw(
+    ctx, spec, if (output != "quantile") x, if (output == "quantile") x, v,
+    pprep))
+}
+
+brms_pp_cdf <- function(q, distribution, lb, ub, randomized,
+                        lower.tail = TRUE, log.p = FALSE,
+                        int_response = FALSE, ...) {
+  brms_pp_run(if (isTRUE(randomized)) "pit" else "probability", q,
+              distribution, lb, ub, list(...),
+              list(lower.tail = lower.tail, log.p = log.p),
+              randomized = isTRUE(randomized))
+}
+
+brms_pp_density <- function(q, distribution, lb, ub, log = FALSE,
+                            int_response = FALSE, ...) {
+  brms_pp_run("density", q, distribution, lb, ub, list(...),
+              list(log = log))
+}
+
+brms_pp_quantile <- function(p, distribution, lb, ub, lower.tail = TRUE,
+                             log.p = FALSE, int_response = FALSE, ...) {
+  brms_pp_run("quantile", p, distribution, lb, ub, list(...),
+              list(lower.tail = lower.tail, log.p = log.p))
+}
+
+# brms's warn_infinite_log_lik(x), the check log_lik.brmsfit() runs on
+# its matrix: frmtmb.sample's draws_warn_infinite(), which log_lik() of
+# draws runs on its matrices, with brms's message (#1899)
+brms_adapt_warn_infinite_log_lik <- function(x) {
+  frmtmb.sample:::draws_warn_infinite(list(x))
+}
+
+# brms's helper-distributions.R and helper-posterior-predict.R (its
+# family registry and the expect_pp_*() contract checks), read from the
+# brms release the port names and evaluated as brms's own tests
+# evaluate them, in an environment whose parent is brms's namespace, so
+# their references (brms's d, p and q functions, brms:::pp_cdf()) are
+# brms's. One thing is replaced: each entry's pp_fun, brms's
+# posterior_predict_<family>() helper, which is the row's subject,
+# becomes the adapter for that family. The names the rows call are
+# bound into `env`.
+brms_adapt_pp_fun <- function(fun) {
+  force(fun)
+  function(i, prep, p = NULL, ...) {
+    brms_adapt_posterior_predict(fun, i, prep, p = p, ...)
+  }
+}
+
+brms_adapt_pp_helpers <- function(env) {
+  ref <- new.env(parent = asNamespace("brms"))
+  ref$brms_adapt_pp_fun <- brms_adapt_pp_fun
+  for (f in c("helper-distributions.R", "helper-posterior-predict.R")) {
+    txt <- readLines(file.path(brms_adapt_suite_dir, f), warn = FALSE)
+    rx <- "brms:::posterior_predict_([A-Za-z0-9_.]+)"
+    hit <- grepl(rx, txt)
+    txt[hit] <- gsub(rx, "brms_adapt_pp_fun(\"\\1\")", txt[hit])
+    eval(parse(text = txt, keep.source = FALSE), ref)
+  }
+  for (nm in c("pp_test_entries", "dist_registry_get",
+               "expect_pp_output_matches_dist", "expect_pp_pit_contract",
+               "expect_pp_truncation", "expect_pp_log_tail_flags")) {
+    assign(nm, get(nm, envir = ref, inherits = FALSE), envir = env)
+  }
+  invisible(env)
 }
 
 # brms's d<ordinal>(x, eta, thres, link): the probability of each

@@ -388,6 +388,54 @@ V <- mvsup(V, "2p")
 mv087 <- source("dev/rel087-bin2-moves.R")$value
 W <- mv087(W, "values")
 V <- mv087(V, "2p")
+
+## lane port224: brms 2.24.0's new blocks, ported through the adapter --
+# Every other new row holds. Constructions: dev/port224-probe-brms.R,
+# log dev/port224-log/probe-brms.txt (brms 2.24.0 run on each case).
+# V is already assembled here, so the rows are bound to it directly
+v <- list()
+# brms-internal, not a divergence by policy: no frm_compat() rule or
+# other frmtmb policy speaks to the return value of an internal check,
+# which is what the five survey rows of that class read too (review of
+# 2026-12-06, LOW 6)
+add("log_lik:761", "cannot transfer", "brms-internal", paste(
+  "decision: the row asserts the RETURN value of brms's internal",
+  "warn_infinite_log_lik(), invisible(TRUE) where a cell is infinite.",
+  "frmtmb.sample's draws_warn_infinite(), which log_lik() of draws runs",
+  "on its matrices, returns invisible(NULL); no frmtmb function returns",
+  "that value. The check itself agrees: brms's warning text on +Inf and",
+  "-Inf cells (log_lik:753, :757) and silence on finite, NA and NaN",
+  "cells (log_lik:764, :766) hold"))
+# held by the block's seed (bin2_held_by_seed in
+# dev/brmsport-bin2-adapters-spec.R): the run holds, the verdict is
+# posterior_predict:549's
+for (id in c("posterior_predict:543", "posterior_predict:544")) {
+  add(id, "divergence", "domain", paste(
+    "brms's interval is its pp_cdf() with int_response = FALSE, the",
+    "exclusive count window (ppois(lb)), which brms's own",
+    "posterior_predict() never uses for a count (as posterior_predict:549).",
+    "frmtmb has the inclusive window: its randomized PIT, 0.332919983 at",
+    "the block's set.seed(123), equals brms's with int_response = TRUE,",
+    "and brms as the row calls it answers 0.257197387. The row holds only",
+    "because the uniform lands where the exclusive interval [0.1892,",
+    "0.4257] and frmtmb's [0.2718, 0.4842] overlap: 72.4% of uniforms,",
+    "729 of seeds 1 to 1000 (dev/port224-probe-brms.R, section B;",
+    "dev/reviews/port224-rv-pp.R)"))
+}
+add("posterior_predict:549", "divergence", "domain", paste(
+  "the row calls brms's pp_cdf() on a poisson count at lb = ub = 1 with",
+  "int_response at its default FALSE, brms's continuous convention (the",
+  "window (1, 1], no mass), and expects the refusal 'Invalid truncation",
+  "bounds'. brms's own posterior_predict() never makes that call for a",
+  "count: predict_discrete_helper() always passes int_response = TRUE,",
+  "the inclusive lower bound of brms#1923, and brms 2.24.0 then answers",
+  "2.666667 for q = 3 (a CDF above 1 past the window, brms-61). frmtmb",
+  "has the one convention, the inclusive bound, whose window {1} holds",
+  "mass dpois(1, 2) = 0.2707, and answers 1 (dev/port224-probe-brms.R,",
+  "section A)"))
+V <- rbind(V, do.call(rbind, v))
+stopifnot(!anyDuplicated(V$id), all(nzchar(V$reason)),
+          !any(grepl("\t", V$reason)))
 stopifnot(!anyDuplicated(W$id), !any(grepl("\t", W$reason)),
           all(nzchar(W$msg_has)))
 utils::write.table(W, "dev/brmsport-bin2-valuechecks-manual.tsv", sep = "\t",

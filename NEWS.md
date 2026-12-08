@@ -1,3 +1,19 @@
+# frmtmb (development version)
+
+* BREAKING: a `trunc()` bound of a count response that is not a whole
+  number now admits the counts inside the bound, as brms 2.24.0 reads
+  it (brms#1923): `lb = 2.5` is `Y >= 3` and `ub = 6.5` is `Y <= 6`.
+  `frm()` still refuses such a bound, but `newdata` can carry one.
+  Before, `fitted()`, `predict()` and the row density `row_lpdf()` read
+  `lb = 2.5` as `Y >= 2`: a poisson row at `y = 3` with mean 3 in
+  `trunc(lb = 2.5, ub = 6)` had a log density of -1.231 where brms has
+  -0.886. A bound just below a whole number was worse, because the
+  count CDFs are exact only at whole numbers: at `lb = 1.999999` the
+  same row had a log density of +689.3. One family differs from brms
+  2.24.0: for `discrete_weibull()`, brms's log-likelihood rounds a
+  fractional `ub` to the nearest whole number (`ub = 6.7` is `Y <= 7`),
+  and frmtmb reads `Y <= 6`, as brms's own `posterior_epred()` does.
+
 # frmtmb 0.87.1
 
 * The interior density of `xbeta()` keeps its digits at a large `phi`.

@@ -1456,3 +1456,355 @@ test_that("log_lik for the xbeta model runs without errors", {
     ll <- brms:::log_lik_xbeta(3, prep = prep)
   })
 })
+
+test_that("log_lik for the ordbeta model runs without errors", {
+  withr::local_seed(583L)
+  brms_setup("log_lik:584",
+    ns <- 50
+  )
+  brms_setup("log_lik:585",
+    nobs <- 8
+  )
+  brms_setup("log_lik:586",
+    prep <- structure(list(ndraws = ns, nobs = nobs), class = "brmsprep")
+  )
+  brms_setup("log_lik:589",
+    prep$dpars <- list(
+      mu = matrix(plogis(rnorm(ns * nobs)), ncol = nobs),
+      phi = rexp(ns, 0.1),
+      xi = matrix(rnorm(ns * nobs, -1, 0.5), ncol = nobs),
+      kappa = matrix(rexp(ns * nobs, 0.5), ncol = nobs)
+    )
+  )
+  brms_setup("log_lik:595",
+    prep$family <- list(link = "logit")
+  )
+  brms_setup("log_lik:596",
+    prep$data <- list(Y = c(0, 0.3, 0.5, 0.7, 1, 0.2, 0.8, 0.4))
+  )
+  brms_value_mark()
+  brms_setup("log_lik:597",
+    ll <- brms_adapt_log_lik("ordbeta", 3, prep = prep)
+  )
+  brms_port("log_lik:598", "pass",
+    "",
+    expect_equal(length(ll), ns)
+  )
+  brms_value_check("log_lik:598", "ll", "holds", {
+    ll <- brms:::log_lik_ordbeta(3, prep = prep)
+  })
+  brms_port("log_lik:599", "pass",
+    "",
+    expect_true(all(is.finite(ll)))
+  )
+})
+
+test_that("log_lik of truncated models is stable far in the tails (#1899)", {
+  withr::local_seed(625L)
+  brms_setup("log_lik:626",
+    trunc_prep <- function(mu, sigma, lb = NULL, ub = NULL, Y) {
+        prep <- structure(list(ndraws = length(mu), nobs = 1L), class = "brmsprep")
+        prep$dpars <- list(mu = matrix(mu, ncol = 1), sigma = sigma)
+        prep$data <- list(Y = Y, lb = lb, ub = ub)
+        prep
+    }
+  )
+  brms_setup("log_lik:635",
+    ll <- brms_adapt_log_lik("gaussian", 1, trunc_prep(-0.39, 0.02, 
+        0, 1, Y = 0.01))
+  )
+  brms_port("log_lik:636", "pass",
+    "",
+    expect_true(is.finite(ll))
+  )
+  brms_port("log_lik:639", "pass",
+    "",
+    expect_equal(
+      ll,
+      dnorm(0.01, -0.39, 0.02, log = TRUE) -
+        log(pnorm(0, -0.39, 0.02, lower.tail = FALSE))
+    )
+  )
+  brms_setup("log_lik:646",
+    ll <- brms_adapt_log_lik("gaussian", 1, trunc_prep(5, 0.1, 0, 1, Y = 0.5))
+  )
+  brms_port("log_lik:647", "pass",
+    "",
+    expect_true(is.finite(ll))
+  )
+  brms_port("log_lik:649", "pass",
+    "",
+    expect_equal(
+      ll,
+      dnorm(0.5, 5, 0.1, log = TRUE) - pnorm(1, 5, 0.1, log.p = TRUE)
+    )
+  )
+  brms_setup("log_lik:656",
+    ll <- brms_adapt_log_lik("gaussian", 1, trunc_prep(-100, 1, 0, 50, Y = 25))
+  )
+  brms_port("log_lik:657", "pass",
+    "",
+    expect_true(is.finite(ll))
+  )
+  brms_port("log_lik:659", "pass",
+    "",
+    expect_equal(ll, brms_adapt_log_lik("gaussian", 1, trunc_prep(-100, 
+        1, 0, Y = 25)))
+  )
+  brms_setup("log_lik:662",
+    prep <- trunc_prep(c(-0.39, 5, 0.2), c(0.02, 0.1, 0.3), 0, 1, Y = 0.5)
+  )
+  brms_port("log_lik:663", "pass",
+    "",
+    expect_true(all(is.finite(brms_adapt_log_lik("gaussian", 1, prep))))
+  )
+})
+
+test_that("truncated log_lik matches the exponential's analytic normalizer", {
+  withr::local_seed(666L)
+  brms_setup("log_lik:672",
+    lambda <- 1.3
+  )
+  brms_setup("log_lik:673",
+    bounds <- list(
+      c(0, 1), c(0.5, 2), c(5, 6), c(20, 21),
+      c(50, 60), c(100, 120), c(300, 400), c(700, 800)
+    )
+  )
+  brms_port("log_lik:677", "pass",
+    "",
+    for (b in bounds) {
+      lb <- b[1]
+      ub <- b[2]
+      y <- (lb + ub) / 2
+      prep <- structure(list(ndraws = 1L, nobs = 1L), class = "brmsprep")
+      prep$dpars <- list(mu = matrix(1 / lambda, ncol = 1))
+      prep$data <- list(Y = y, lb = lb, ub = ub)
+      lognorm <- -lambda * lb + log1p(-exp(-lambda * (ub - lb)))
+      expect_equal(
+        brms_adapt_log_lik("exponential", 1, prep),
+        dexp(y, lambda, log = TRUE) - lognorm,
+        info = paste0("bounds [", lb, ", ", ub, "]")
+      )
+    }
+  )
+})
+
+test_that("log_lik of interval-censored observations is stable in the tails", {
+  withr::local_seed(693L)
+  brms_setup("log_lik:694",
+    prep <- structure(list(ndraws = 1L, nobs = 1L), class = "brmsprep")
+  )
+  brms_setup("log_lik:695",
+    prep$dpars <- list(mu = matrix(-0.39, ncol = 1), sigma = 0.02)
+  )
+  brms_setup("log_lik:696",
+    prep$data <- list(Y = 0, cens = 2, rcens = 1)
+  )
+  brms_setup("log_lik:697",
+    ll <- brms_adapt_log_lik("gaussian", 1, prep)
+  )
+  brms_port("log_lik:699", "pass",
+    "",
+    expect_true(is.finite(ll))
+  )
+  brms_port("log_lik:700", "pass",
+    "",
+    expect_equal(ll, log(pnorm(0, -0.39, 0.02, lower.tail = FALSE)))
+  )
+})
+
+test_that("truncated log_lik reaches the formerly naive cdfs", {
+  withr::local_seed(727L)
+  brms_port("log_lik:732", "pass",
+    "",
+    expect_equal(brms_g1_shims[["pinv_gaussian"]](20, 1, 50, lower.tail = FALSE, 
+        log.p = TRUE), -457.925905, tolerance = 1e-06)
+  )
+  brms_port("log_lik:736", "pass",
+    "",
+    expect_equal(
+      brms_g1_shims[["pzero_inflated_poisson"]](0, 500, 1e-300, log.p = TRUE),
+      log(1e-300 + exp(-500))
+    )
+  )
+  brms_setup("log_lik:742",
+    prep <- structure(list(ndraws = 1L, nobs = 1L), class = "brmsprep")
+  )
+  brms_setup("log_lik:743",
+    prep$dpars <- list(mu = matrix(1, ncol = 1), shape = 50)
+  )
+  brms_setup("log_lik:744",
+    prep$family <- brmsfamily("inverse.gaussian")
+  )
+  brms_setup("log_lik:745",
+    prep$data <- list(Y = 7, lb = 5, ub = 20)
+  )
+  brms_port("log_lik:746", "pass",
+    "",
+    expect_true(is.finite(brms_adapt_log_lik("inverse.gaussian", 1, prep)))
+  )
+})
+
+test_that("infinite log_lik values are warned about", {
+  withr::local_seed(749L)
+  brms_port("log_lik:753", "pass",
+    "",
+    expect_warning(
+      brms_adapt_warn_infinite_log_lik(matrix(c(-1, Inf, -2, -3), nrow = 2)),
+      "Infinite values were found"
+    )
+  )
+  brms_port("log_lik:757", "pass",
+    "",
+    expect_warning(
+      brms_adapt_warn_infinite_log_lik(matrix(c(-1, -Inf, -2, -3), nrow = 2)),
+      "Infinite values were found"
+    )
+  )
+  brms_port("log_lik:761", "cannot transfer",
+    paste0(
+      "decision: the row asserts the RETURN value of brms's ",
+      "internal warn_infinite_log_lik(), invisible(TRUE) where a ",
+      "cell is infinite. frmtmb.sample's draws_warn_infinite(), ",
+      "which log_lik() of draws runs on its matrices, returns ",
+      "invisible(NULL); no frmtmb function returns that value. The ",
+      "check itself agrees: brms's warning text on +Inf and -Inf ",
+      "cells (log_lik:753, :757) and silence on finite, NA and NaN ",
+      "cells (log_lik:764, :766) hold"),
+    expect_true(suppressWarnings(brms_adapt_warn_infinite_log_lik(matrix(c(-1, 
+        Inf), nrow = 1))))
+  )
+  brms_port("log_lik:764", "pass",
+    "",
+    expect_silent(brms_adapt_warn_infinite_log_lik(matrix(-1:-4, nrow = 2)))
+  )
+  brms_port("log_lik:766", "pass",
+    "",
+    expect_silent(
+      brms_adapt_warn_infinite_log_lik(matrix(c(-1, NaN, NA, -3), nrow = 2))
+    )
+  )
+})
+
+test_that("truncated log_lik uses inclusive lower bounds for integers", {
+  withr::local_seed(771L)
+  brms_setup("log_lik:774",
+    trunc_int_prep <- function(mu, lb = NULL, ub = NULL, Y,
+                               family = poisson(), ...) {
+      prep <- structure(list(ndraws = 1L, nobs = 1L), class = "brmsprep")
+      prep$dpars <- c(list(mu = matrix(mu, ncol = 1)), list(...))
+      prep$family <- family
+      prep$data <- list(Y = Y, lb = lb, ub = ub)
+      prep
+    }
+  )
+  brms_setup("log_lik:784",
+    lambda <- 3
+  )
+  brms_setup("log_lik:785",
+    probs <- sapply(2:6, function(y) {
+      exp(brms_adapt_log_lik("poisson", 1, trunc_int_prep(lambda, 2, 6, Y = y)))
+    })
+  )
+  brms_port("log_lik:788", "pass",
+    "",
+    expect_equal(sum(probs), 1)
+  )
+  brms_port("log_lik:791", "pass",
+    "",
+    expect_equal(
+      brms_adapt_log_lik("poisson", 1, trunc_int_prep(lambda, 2, 6, Y = 2)),
+      dpois(2, lambda, log = TRUE) - log(ppois(6, lambda) - ppois(1, lambda))
+    )
+  )
+  brms_port("log_lik:796", "pass",
+    "",
+    expect_equal(
+      brms_adapt_log_lik("poisson", 1, trunc_int_prep(lambda, 2, Y = 2)),
+      dpois(2, lambda, log = TRUE) -
+        ppois(1, lambda, lower.tail = FALSE, log.p = TRUE)
+    )
+  )
+  brms_port("log_lik:802", "pass",
+    "",
+    expect_equal(
+      brms_adapt_log_lik("poisson", 1, trunc_int_prep(lambda, ub = 6, Y = 2)),
+      dpois(2, lambda, log = TRUE) - ppois(6, lambda, log.p = TRUE)
+    )
+  )
+  brms_port("log_lik:807", "pass",
+    "",
+    expect_equal(
+      brms_adapt_log_lik("poisson", 1, trunc_int_prep(lambda, 0, Y = 2)),
+      dpois(2, lambda, log = TRUE)
+    )
+  )
+  brms_port("log_lik:813", "pass",
+    "",
+    expect_equal(brms_adapt_log_lik("negbinomial", 1, trunc_int_prep(lambda, 
+        2, 6, Y = 2, family = negbinomial(), shape = 2)), dnbinom(2, 
+        size = 2, mu = lambda, log = TRUE) - log(pnbinom(6, size = 2, 
+        mu = lambda) - pnbinom(1, size = 2, mu = lambda)))
+  )
+  brms_port("log_lik:823", "pass",
+    "",
+    expect_equal(
+      brms_adapt_log_lik("poisson", 1, trunc_int_prep(lambda, 2.5, 6, Y = 3)),
+      dpois(3, lambda, log = TRUE) - log(ppois(6, lambda) - ppois(2, lambda))
+    )
+  )
+  brms_port("log_lik:829", "pass",
+    "",
+    expect_equal(
+      brms_adapt_log_lik("gaussian", 
+        1, trunc_int_prep(0, 0, 1, Y = 0.5, family = gaussian(), sigma = 1)
+      ),
+      dnorm(0.5, 0, 1, log = TRUE) - log(pnorm(1) - pnorm(0))
+    )
+  )
+})
+
+test_that("ordinal log_lik is finite for improbable categories", {
+  withr::local_seed(837L)
+  brms_setup("log_lik:838",
+    ord_prep <- function(family, mu, Y, thres = c(0, 2), ndraws = 2L) {
+      prep <- structure(list(ndraws = ndraws, nobs = 1L), class = "brmsprep")
+      prep$dpars <- list(mu = matrix(mu, nrow = ndraws, ncol = 1), disc = 1)
+      prep$thres <- list(
+        thres = matrix(thres, nrow = ndraws, ncol = length(thres), byrow = TRUE)
+      )
+      prep$family <- family
+      prep$data <- list(Y = Y)
+      prep
+    }
+  )
+  brms_setup("log_lik:848",
+    ll <- function(f, ...) {
+      brms_adapt_log_lik(f, 1, ord_prep(get(f)(), ...))
+    }
+  )
+  brms_port("log_lik:852", "pass",
+    "",
+    expect_equal(ll("cumulative", -750, 2), rep(-750 + log1p(-exp(-2)), 2))
+  )
+  brms_port("log_lik:853", "pass",
+    "",
+    expect_equal(ll("sratio", 750, 1), rep(-750, 2))
+  )
+  brms_port("log_lik:854", "pass",
+    "",
+    expect_equal(ll("acat", 85, 10, thres = 0:8), rep(0, 2))
+  )
+  brms_port("log_lik:856", "pass",
+    "",
+    expect_equal(ll("cratio", 0.4, 2, thres = 0.3), rep(log(plogis(0.1)), 2))
+  )
+  brms_port("log_lik:857", "pass",
+    "",
+    expect_equal(
+      ll("sratio", 0.3, 3, thres = c(-1, 0, 1), ndraws = 1L),
+      ll("sratio", 0.3, 3, thres = c(-1, 0, 1))[1]
+    )
+  )
+})

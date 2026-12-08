@@ -137,14 +137,24 @@ log_window_two <- function(pl, ph, r) {
 #' support and not read, so `lb = -Inf` costs no `Inf * 0` in a
 #' derivative.
 #'
+#' A discrete bound that is not a whole number (newdata can carry one;
+#' `frm()` refuses it) admits the counts on its side of it, so `lb = 2.5`
+#' is `Y >= 3`, as brms 2.24.0 reads it (brms#1923). The edges are taken
+#' to whole numbers here because the count families' CDF slots are exact
+#' only there: at `lb = 1.999999` the raw edge gave a poisson row a log
+#' density of +689.
+#'
 #' @noRd
 trunc_edges <- function(fam, av, n) {
   disc <- identical(fam[["type"]], "discrete")
   lb <- av[["trunc_lb"]]
   ub <- av[["trunc_ub"]]
   lo <- if (is.null(lb)) rep(-Inf, n) else rep_len(as.numeric(lb), n)
-  if (disc) lo <- lo - 1
   hi <- if (is.null(ub)) rep(Inf, n) else rep_len(as.numeric(ub), n)
+  if (disc) {
+    lo <- ceiling(lo) - 1
+    hi <- floor(hi)
+  }
   list(lo = lo, hi = hi,
        # an NA bound is not an absent one: it stays NA, as the row does
        lo_abs = !is.na(lo) & (lo == -Inf | (disc & lo < 0)),
@@ -347,12 +357,17 @@ row_lpdf_prob <- function(fam, ll, yraw, dpv, av, extra, te, trunc_on) {
   hi_on <- trunc_on && !all(te$hi_abs)
   Flb <- 0
   Fub <- 1
+  # a discrete bound in whole numbers, as trunc_edges() takes it
+  ubg <- av[["trunc_ub"]]
+  lbg <- av[["trunc_lb"]]
+  if (disc && !is.null(ubg)) ubg <- floor(ubg)
+  if (disc && !is.null(lbg)) lbg <- ceiling(lbg) - 1
   if (hi_on) {
-    Fub <- absent_to(fam_cdf(fam, edge(av[["trunc_ub"]], te$hi, te$hi_abs),
+    Fub <- absent_to(fam_cdf(fam, edge(ubg, te$hi, te$hi_abs),
                               dpv, av, extra), te$hi_abs, 1)
   }
   if (lo_on) {
-    ql <- edge(av[["trunc_lb"]] - as.numeric(disc), te$lo, te$lo_abs)
+    ql <- edge(lbg, te$lo, te$lo_abs)
     Flb <- absent_to(fam_cdf(fam, ql, dpv, av, extra), te$lo_abs, 0)
   }
   cen <- av[["cens"]]
@@ -375,8 +390,8 @@ row_lpdf_prob <- function(fam, ll, yraw, dpv, av, extra, te, trunc_on) {
       } else {
         # P(y < Y <= ub) = S(y) - S(ub), as a log difference, so that the
         # exact log survivor is never round-tripped through a probability
-        lSu <- absent_to(fam_lccdf(fam, edge(av[["trunc_ub"]], te$hi,
-                                             te$hi_abs), dpv, av, extra),
+        lSu <- absent_to(fam_lccdf(fam, edge(ubg, te$hi, te$hi_abs), dpv,
+                                   av, extra),
                          te$hi_abs, -Inf)
         lS[i_r] + log1p(-exp(bound_rows(lSu, i_r) - lS[i_r]))
       }

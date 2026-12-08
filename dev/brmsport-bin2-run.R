@@ -24,6 +24,11 @@ p <- a[1]
 f <- a[2]
 Sys.setenv(NOT_CRAN = "true", FRMTMB_BRMS_FIT_TESTS = "true",
            FRMTMB_BRMSPORT_PKG = p)
+# FRMTMB_PORT_TIER=plain runs the file as the plain tier runs it, the
+# gate unset, where every block must skip (lane port224)
+if (identical(Sys.getenv("FRMTMB_PORT_TIER"), "plain")) {
+  Sys.unsetenv("FRMTMB_BRMS_FIT_TESTS")
+}
 if (!nzchar(Sys.getenv("FRMTMB_STAN_CACHE"))) {
   Sys.setenv(FRMTMB_STAN_CACHE = normalizePath("dev/stan-cache",
                                                winslash = "/",

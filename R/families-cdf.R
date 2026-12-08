@@ -1568,9 +1568,10 @@ sim_trunc_inverse <- function(fam, dpars, aterms, n, idx, lb, ub,
   dp <- subset_obs(dpars, idx, n)
   av <- subset_obs(aterms, idx, n)
   disc <- identical(fam[["type"]], "discrete")
-  lo <- if (disc) lb[idx] - 1 else lb[idx]
+  # a count's edges in whole numbers, as trunc_edges() takes them
+  lo <- if (disc) ceiling(lb[idx]) - 1 else lb[idx]
   if (disc) lo[lo < 0] <- -Inf
-  hi <- ub[idx]
+  hi <- if (disc) floor(ub[idx]) else ub[idx]
   pair <- function(q) sim_cdf_pair(fam, q, dp, av, extra)
   pl <- pair(ifelse(is.finite(lo), lo, 0))
   ph <- pair(ifelse(is.finite(hi), hi, 0))

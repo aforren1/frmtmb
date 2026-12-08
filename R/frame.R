@@ -4048,8 +4048,9 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
       # A discrete bound is read on the integer lattice, as brms reads
       # it: right censoring at k is P(Y > k) = 1 - F(k), an interval is
       # P(k < Y <= k2), and trunc(lb = k) is P(Y >= k) through F(k - 1).
-      # A fractional bound would be scored as its floor, silently, so
-      # it is refused instead.
+      # A fractional bound is refused here, as brms's Stan data declares
+      # an integer response's bounds integer. A fractional trunc() bound
+      # in newdata admits the counts inside it (trunc_edges()).
       if (identical(resp$family[["type"]], "discrete")) {
         yv <- y[[resp$resp_name]]
         edges <- c(if (!is.null(av[["cens"]])) {

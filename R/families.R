@@ -543,11 +543,12 @@
 #' A censoring bound is the edge of a continuous-style window `(lo, hi]`,
 #' and only the truncation lower bound is inclusive. `trunc(lb = 0)`, or
 #' any `lb <= 0` on a count, is no truncation and is accepted, as it is
-#' in brms. Every bound must be a whole number: a fractional one would be
-#' read as its floor. An interval whose ends agree (`y2 == y`) is an
-#' event of probability zero and is refused, as on a continuous
-#' response; an exact observation is code 0. To score "6 or more",
-#' right censor at 5.
+#' in brms. `frm()` refuses a bound that is not a whole number. A
+#' fractional `trunc()` bound in `newdata` admits the counts inside it:
+#' `lb = 2.5` is `Y >= 3` and `ub = 6.5` is `Y <= 6`. An interval whose
+#' ends agree (`y2 == y`) is an event of probability zero and is refused,
+#' as on a continuous response; an exact observation is code 0. To score
+#' "6 or more", right censor at 5.
 #'
 #' Under `trunc()` a censored row is the event inside the window, on any
 #' response: right censoring at `y` is `P(y < Y <= ub)` and left
@@ -1326,6 +1327,12 @@ response_mean <- function(fam, dpars, aterms) {
              "fitted(), residuals() and frm_linpred(type = \"response\") ",
              "would report the untruncated mean", call. = FALSE,
              package = frm_family_package(fam))
+  }
+  if (identical(fam[["type"]], "discrete")) {
+    # the counts a bound that is not a whole number admits, as the
+    # likelihood's window reads them (trunc_edges())
+    tb$lb <- ceiling(tb$lb)
+    tb$ub <- floor(tb$ub)
   }
   tmf(dpars, aterms, tb$lb, tb$ub)
 }

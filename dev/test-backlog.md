@@ -4886,6 +4886,46 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-12-05
+
+### From lane port224
+
+- MEDIUM. **A count's `trunc()` bound that is not a whole number read
+  the wrong window.** `frm()` refuses such a bound, but newdata can carry
+  one. `trunc_edges()` took the lower edge as `lb - 1`, so `lb = 2.5`
+  was `Y >= 2` where brms 2.24.0 reads `Y >= 3` (brms#1923): a poisson
+  row, mean 3, `y = 3`, `trunc(lb = 2.5, ub = 6)`, log density -1.231
+  against brms's -0.886; `fitted()` and `predict(output = "density")`
+  on newdata read the same window. At `lb = 1.999999` the edge 0.999999
+  reached the count CDF slots, which are exact only at whole numbers,
+  and the row's log density was +689.3. Found by brms 2.24.0's
+  log_lik:823 (`dev/port224-probe-trunc.R`, `dev/port224-probe-brms.R`).
+  CLOSED in the round of 2026-12-05 (lane port224): edges taken to whole numbers in trunc_edges(), row_lpdf_prob(), response_mean() and sim_trunc_inverse(); test-cens-trunc.R pins it (8 failures on 0.87.1)
+- LOW. **The count CDF slots are wrong at an argument that is not a
+  whole number.** poisson, negbinomial and binomial `cdf_log` at 1.5,
+  0.999999 or 5.5 do not equal R's `ppois()`, `pnbinom()`, `pbinom()`
+  (negbinomial log F(5.5): -0.1394 against -0.1727; binomial log
+  F(1.5): -1.3665 against -1.9017; `dev/port224-probe-trunc.R`, section
+  4). `frm()` refuses fractional bounds and the `trunc()` edges are now
+  whole numbers, and `pp_output_draw()` floors `q`; no other caller is
+  known to pass a fraction. Not shown unreachable.
+- LOW. **brms 2.24.0's two new test files were classified by file.**
+  The 84 rows of tests.com_poisson.R and tests.distributions_analytical.R
+  are "no counterpart" by the 0.87.0 consolidation's decision, not block
+  by block. Some read a frmtmb counterpart (COM-Poisson `log_lik` with
+  censoring, truncation and weights; `zi = 0` reduces to poisson;
+  geometric equals negbinomial at size 1) and could be ported through
+  the G1 shims. The ledger's reason for them named the multivariate
+  normal block; lane port224 corrected the reason only.
+- LOW. **An `xbeta()` fit warns under OpenBLAS with LAPACK.**
+  test-xbeta-zibb-hurdle-cum.R, "xbeta fits a precise response, with its
+  ends", lets one warning escape under OpenBLAS 0.3.26 and 0.3.32 with
+  LAPACK ("Large maximum absolute gradient at the optimum (0.138 at
+  (Intercept))"); pass 632, fail 0 in all three arms, warn 0 under R's
+  reference BLAS. Seen on lane port224's build, whose change reads only
+  discrete families; pre-existing: lane parity4 saw 0.138 on rellib-r27 under OpenBLAS 0.3.26. Owner:
+  the xbeta densities.
+
 ## Filed at the 0.87.0 release (2026-12-05)
 
 ### From lane trunc
@@ -4991,6 +5031,7 @@ none is a regression of this release.
   and tests.posterior_predict.R call `brms:::*_ordbeta()` on a
   hand-built `brmsprep`, and tests.stancode.R reads Stan code. Owner: the
   consolidation's ledger run.
+  CLOSED in the round of 2026-12-05 (lane port224): log_lik:598/:599 and posterior_predict:250/:251 ported, pass (598's value check against brms:::log_lik_ordbeta() holds, rel 5.6e-14); the epred row is bin 3I, measured: 2.2e-16 abs (dev/port224-probe-brms.R)
 - LOW. **A `mixture()` component gets no linear predictor, so it loses
   the exact tail of its mean.** The objective stores `.eta_mu` for a
   plain family, but not `.eta_mu<k>` for a component, so a component's

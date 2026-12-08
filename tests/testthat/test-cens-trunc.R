@@ -270,6 +270,83 @@ test_that("a fractional discrete bound is refused by name", {
                "must be a whole number")
 })
 
+test_that("a fractional count bound from newdata admits the counts beside it", {
+  # frm() refuses such a bound, but newdata can carry one: lb = 2.5 is
+  # Y >= 3 and ub = 6.5 is Y <= 6, as brms 2.24.0 reads them (brms#1923)
+  lam <- 3
+  ref <- stats::dpois(3, lam, log = TRUE) -
+    log(stats::ppois(6, lam) - stats::ppois(2, lam))
+  # the probability-scale path: a count family with a cdf slot alone
+  pois_cdf <- frmtmb_family(
+    "pois_cdf", dpars = "mu", links = list(mu = "log"),
+    type = "discrete", accepts_aterms = c("weights", "cens", "trunc"),
+    lpdf = function(y, dpars, aterms) {
+      RTMB::dpois(y, dpars[["mu"]], log = TRUE)
+    },
+    cdf = function(q, dpars, aterms) RTMB::ppois(q, dpars[["mu"]]),
+    init_dpars = list(mu = function(y, aterms) mean(y)))
+  rl <- function(fam, lb, ub) {
+    as.numeric(row_lpdf(fam, 3, 3, list(mu = lam),
+                        list(trunc_lb = lb, trunc_ub = ub), NULL,
+                        exact = TRUE))
+  }
+  for (fam in list(brmsfamily("poisson"), pois_cdf)) {
+    expect_equal(rl(fam, 2.5, 6), ref)
+    expect_equal(rl(fam, 3, 6.5), ref)
+    expect_equal(rl(fam, 2.000001, 6), ref)
+    # just below a whole number: the raw edge read the CDF slot at
+    # 0.999999, and a poisson row's log density was +689
+    expect_equal(rl(fam, 1.999999, 6), rl(fam, 2, 6))
+    expect_false(isTRUE(all.equal(rl(fam, 2, 6), ref)))
+  }
+  set.seed(712)
+  d <- data.frame(y = stats::rpois(200, lam))
+  d <- d[d$y >= 2 & d$y <= 6, , drop = FALSE]
+  d$lb <- 2
+  fit <- frm(y | trunc(lb = lb, ub = 6) ~ 1, family = poisson(), data = d)
+  mean_at <- function(lb) {
+    as.numeric(fitted(fit, newdata = data.frame(lb = lb))[, 1])
+  }
+  expect_equal(mean_at(2.5), mean_at(3))
+  expect_false(isTRUE(all.equal(mean_at(2), mean_at(3))))
+  dens_at <- function(lb) {
+    withr::with_seed(5, predict(fit, newdata = data.frame(lb = lb),
+                                output = "density", q = 3,
+                                summary = FALSE, ndraws = 4))
+  }
+  expect_equal(dens_at(2.5), dens_at(3))
+  expect_false(isTRUE(all.equal(dens_at(2), dens_at(3))))
+})
+
+test_that("truncated count draws by inversion stay inside a fractional window", {
+  # the fallback that predict() and simulate() reach when rejection
+  # sampling leaves rows unfilled
+  n <- 20000
+  cases <- list(
+    list(fam = "poisson", dp = list(mu = 3), lb = 1.999999, ub = 5.000001,
+         pmf = function(k) stats::dpois(k, 3)),
+    list(fam = "negbinomial", dp = list(mu = 3, shape = 2), lb = 2.5,
+         ub = 6.5, pmf = function(k) stats::dnbinom(k, size = 2, mu = 3)))
+  set.seed(713)
+  for (cs in cases) {
+    lb <- rep(cs$lb, n)
+    ub <- rep(cs$ub, n)
+    y <- sim_trunc_inverse(brmsfamily(cs$fam), lapply(cs$dp, rep, n),
+                           list(trunc_lb = lb, trunc_ub = ub), n,
+                           seq_len(n), lb, ub)
+    k <- ceiling(cs$lb):floor(cs$ub)
+    tab <- table(y)
+    expect_true(all(y %in% k), info = paste(cs$fam, ":", paste(
+      names(tab), tab, sep = " x ", collapse = ", ")))
+    p <- cs$pmf(k) / sum(cs$pmf(k))
+    freq <- as.numeric(table(factor(y, levels = k))) / n
+    # each count's share within five binomial standard errors of its
+    # truncated probability
+    expect_true(all(abs(freq - p) <= 5 * sqrt(p * (1 - p) / n)),
+                info = cs$fam)
+  }
+})
+
 test_that("a custom discrete family with a CDF is censored too", {
   # what admits a family is the CDF it supplies, not the type it
   # declares; this one has a probability-scale cdf alone

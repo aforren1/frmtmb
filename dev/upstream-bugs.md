@@ -1380,6 +1380,26 @@ Numbering is settled at consolidation. Not reported.
 - Workaround: frmtmb's quantile output stays inside the window.
 - Status: not reported.
 
+### brms-67. `pdiscrete_weibull()` rounds a fractional argument instead of flooring it
+
+- Seen: 2.24.0, 2026-12-06 (the review of lane port224,
+  `dev/reviews/port224-rv-trunc.R`, log
+  `dev/reviews/port224-rv-out/trunc-lane.txt`).
+- Repro: `brms:::log_lik_discrete_weibull()` on a hand-built prep with
+  `trunc(ub = 6.7)` (or `6.999999`), y = 3.
+- Expected: the window `Y <= 6`, as brms's own
+  `posterior_epred_trunc_discrete()` reads it (`ceiling(lb)`,
+  `floor(ub)`, `R/posterior_epred.R:925`) and as every other count
+  family's log-likelihood reads it through R's p functions, which floor.
+  Actual: `pdiscrete_weibull()` does `x <- round(x)`
+  (`R/distributions.R:1372`), so the window is `Y <= 7`, with banker's
+  rounding at `k + 0.5`: log density -1.999381432 where the floor gives
+  -1.963462441 (frmtmb). 12 of 884 rows of the review's comparison, all
+  discrete_weibull at `ub = 6.7` or `6.999999`; the other 872 agree to
+  1.25e-14.
+- Workaround: frmtmb floors the upper bound.
+- Status: not reported.
+
 ### RTMB-1. `pbeta()`, `pbinom()` and `pnbinom()` have non-finite third derivatives
 
 - Seen: 2.0. Confirmed 2026-09-29.

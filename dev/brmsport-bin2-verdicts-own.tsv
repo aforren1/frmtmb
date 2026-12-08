@@ -1,0 +1,3 @@
+id	pkg	pattern	note
+posterior_predict:646	frmtmb	output "probability" is not available for family .wiener.	brms: Output 'probability' is not yet implemented for family 'wiener'. The same refusal of the same call in frmtmb's words: pp_output_support() refuses every output but random for a family of an extension (wiener is frmtmb.eam's), as brms refuses its wiener
+posterior_predict:662	frmtmb	output "probability" is not available for family .wiener.	brms: Output 'probability' is not yet implemented for family 'wiener', from posterior_predict() of brms's prep, which the port runs as the adapter at every observation (brms_adapt_pp_prep()). The same refusal of the same call in frmtmb's words, made before any draw is read

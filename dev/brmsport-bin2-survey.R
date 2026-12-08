@@ -233,7 +233,19 @@ bin2port_g34 <- list(
       "group patterns of the fitted frame and the correlation from",
       "thetaac); brms's matrices are the covariance at unit innovation",
       "variance and its prep adds se")),
-  "posterior_predict_custom runs without errors" = bp_custom)
+  "posterior_predict_custom runs without errors" = bp_custom,
+  # lane port224: brms 2.24.0's two new blocks the port leaves here
+  "posterior_predict_custom does not let p partially match prep" =
+    bp_custom,
+  "cdfs used for truncation accept 'lower.tail'" = c("brms-internal",
+    paste0(
+      "decision: the block lists the p functions of brms's own namespace ",
+      "(ls(asNamespace(\"brms\"), pattern = \"^p[a-z_0-9]+$\")) and ",
+      "asserts that each names a lower.tail argument, and that ",
+      "betareg::pxbeta() does: a property of brms's and betareg's ",
+      "function signatures. frmtmb has no exported p functions (its ",
+      "CDFs are family slots, cdf and lccdf or cdf_log, both tails by ",
+      "construction), so there is nothing of frmtmb's to list")))
 
 rows <- list()
 for (b in blocks) {
@@ -278,6 +290,17 @@ for (b in blocks) {
         "and posterior_predict rows"))
     } else if (!is.null(bin2port_g34[[b$label]])) {
       bin2port_g34[[b$label]]
+    } else if (g == "G1" && b$file %in% c("tests.com_poisson.R",
+                                          "tests.distributions_analytical.R")) {
+      # lane port224: these rows took G1's reason, which names the
+      # multivariate normal and t block; the class is the 0.87.0
+      # consolidation's, unchanged
+      c("no-density", paste0(
+        "decision (the 0.87.0 consolidation): brms 2.24.0's new file ",
+        "tests brms's own numeric d/p/q/r functions by name (and, for ",
+        "com_poisson, its series and Stan functions); SPEC.md:153-154 ",
+        "puts numeric d/p/q/r functions outside frmtmb. Classified by ",
+        "file, not block by block"))
     } else {
       c("", "")
     }
