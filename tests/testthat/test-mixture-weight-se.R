@@ -64,6 +64,34 @@ mwse_check <- function(fit, K, pred, k) {
   got
 }
 
+test_that("summary() gives the weights fitted()'s SE and interval", {
+  # theta1 and theta2 printed with Est.Error and both bounds NA, where
+  # brms reports them and vcov(full = TRUE) has the log odds' variance
+  for (K in 2:3) {
+    d <- mwse_data(K, if (K == 2) 1450 else 3)
+    fit <- frm(bf(y ~ 1), family = do.call(mixture, rep(list(gaussian()), K)),
+               data = d)
+    sp <- summary(fit)$spec_pars
+    expect_true(all(is.finite(as.matrix(sp[paste0("theta", seq_len(K)), ]))))
+    # fitted() names every weight but the reference one
+    for (k in seq_len(K - 1L)) {
+      row <- unlist(sp[paste0("theta", k), ])
+      got <- fitted(fit, dpar = paste0("theta", k))[1L, ]
+      # both are the delta method; summary's derivative is a central
+      # difference, about 1e-10 of the value
+      expect_lt(max(abs(row / got - 1)), 1e-6, label = paste(K, k))
+    }
+    if (K == 2L) {
+      # the reference weight is one minus the other, so its interval is
+      # the other's mirrored
+      r1 <- unlist(sp["theta1", ])
+      r2 <- unlist(sp["theta2", ])
+      expect_lt(max(abs(r2 / c(1 - r1[1L], r1[2L], 1 - r1[4L], 1 - r1[3L]) -
+                          1)), 1e-6)
+    }
+  }
+})
+
 test_that("a weight's SE is the full delta method, with a reference", {
   d2 <- mwse_data(2, 1450)
   f2 <- frm(bf(y ~ 1, theta2 ~ x), family = mixture(gaussian(), gaussian()),

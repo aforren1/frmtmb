@@ -1429,6 +1429,59 @@ zi_beta_cdf_pair <- function(q, dpars, aterms, lk, lk_zi) {
              dpar_log_complement(dpars, "zi", lk_zi), base_zero = q <= 0)
 }
 
+#' zero_one_inflated_beta()'s pair, brms's `pzero_one_inflated_beta()`:
+#' `F(q) = zoi (1 - coi) + (1 - zoi) B(q)` on `[0, 1)`, 0 below and 1
+#' from 1 on. `lb` is the beta part's pair at `q`, `gz` and `gc` the log
+#' pairs of `zoi` and `coi`. Each tail is the sum of its own point mass
+#' and its own beta tail, so neither is formed as one minus the other.
+#'
+#' @noRd
+zoib_cdf_log <- function(q, lb, gz, gc) {
+  "[<-" <- RTMB::ADoverload("[<-")
+  n <- max(length(q), length(lb[["lF"]]), length(lb[["lS"]]),
+           length(gz[["l"]]), length(gc[["l"]]))
+  q <- rep_len(q, n)
+  # log P(Y = 0), log P(Y = 1) and the beta part's log weight
+  l0 <- cdf_rows(gz[["l"]] + gc[["l1m"]], n)
+  l1 <- cdf_rows(gz[["l"]] + gc[["l"]], n)
+  lw <- cdf_rows(gz[["l1m"]], n)
+  # at q = 0 the beta part lies wholly above q
+  lF <- l0
+  lS <- RTMB::logspace_add(l1, lw)
+  ii <- which(q > 0 & q < 1)
+  if (length(ii)) {
+    lF[ii] <- RTMB::logspace_add(l0[ii], lw[ii] + cdf_rows(lb[["lF"]], n)[ii])
+    lS[ii] <- RTMB::logspace_add(l1[ii], lw[ii] + cdf_rows(lb[["lS"]], n)[ii])
+  }
+  cdf_edges(list(lF = lF, lS = lS), q < 0, q >= 1)
+}
+
+#' xbeta()'s pair, betareg's `pxbeta()`, which brms reads: the latent
+#' beta's tails at `(q + kappa) / (1 + 2 kappa)` on `[0, 1)`, so that
+#' `F(0)` is the mass at 0; 0 below and 1 from 1 on. The complement is
+#' formed on its own, as the density forms it. `mp` is the pair
+#' `dpar_complement()` gives for `mu`.
+#'
+#' @noRd
+xbeta_cdf_log <- function(q, mp, phi, kappa) {
+  n <- max(length(q), length(mp[["p"]]), length(phi), length(kappa))
+  q <- rep_len(q, n)
+  below <- q < 0
+  above <- q >= 1
+  # a kappa held at exactly 0 (bf(kappa = 0)) puts no mass at 0, where
+  # the incomplete beta read at 0 is NaN; only a constant reaches it
+  if (!inherits(kappa, "advector")) {
+    below <- below | (q <= 0 & rep_len(as.numeric(kappa) == 0, n))
+  }
+  qc <- ifelse(below | above, 0.5, q)
+  kap <- cdf_rows(kappa, n)
+  d <- 1 + 2 * kap
+  lp <- log_ibeta_two((qc + kap) / d, (1 - qc + kap) / d,
+                      cdf_rows(mp[["p"]] * phi, n),
+                      cdf_rows(mp[["q"]] * phi, n))
+  cdf_edges(lp, below, above)
+}
+
 #' hurdle_gamma()'s pair.
 #'
 #' @noRd

@@ -246,9 +246,41 @@ test_that("conditional_effects draws the reference level's fs curve", {
   ref <- as.numeric(predict(gm, newdata = nd))
   expect_lt(rel_gap(df$estimate__, ref), 1e-5)
 
-  # the grouping factor is not offered as an effect to draw
-  expect_false("subject" %in% names(conditional_effects(fit)))
-  expect_true("t" %in% names(conditional_effects(fit)))
+  # the grouping factor is a default display, alone and with t, as
+  # brms 2.24.0 lists it
+  expect_true(all(c("t", "subject", "t:subject") %in%
+                    names(conditional_effects(fit))))
+})
+
+test_that("a character grouping column reads the fitted levels", {
+  # mgcv's PredictMat() stopped on it with "'names' attribute [2] must be
+  # the same length as the vector", where brms 2.24.0 reads the column
+  # by label
+  d <- fosr_data()
+  fit <- frm(bf(y ~ s(t, k = 8) + s(t, subject, bs = "fs", k = 5)),
+             family = gaussian(), data = d)
+  nd <- data.frame(t = c(0.1, 0.5, 0.9), subject = c("3", "7", "3"))
+  ndf <- transform(nd, subject = factor(subject, levels(d$subject)))
+  expect_identical(frm_linpred(fit, newdata = nd),
+                   frm_linpred(fit, newdata = ndf))
+  # a new level beside the fitted ones, where allow_new_levels lets it in
+  nn <- data.frame(t = c(0.1, 0.5), subject = c("3", "brand_new"))
+  nnf <- data.frame(t = nn$t, subject = factor(nn$subject,
+                                               c(levels(d$subject),
+                                                 "brand_new")))
+  expect_identical(frm_linpred(fit, newdata = nn, allow_new_levels = TRUE),
+                   frm_linpred(fit, newdata = nnf, allow_new_levels = TRUE))
+  expect_error(frm_linpred(fit, newdata = nn), "New levels")
+  set.seed(7)
+  dr <- data.frame(t = runif(240), g = factor(sample(letters[1:8], 240,
+                                                     TRUE)))
+  dr$y <- sin(3 * dr$t) + rnorm(8, 0, 0.7)[dr$g] + rnorm(240, 0, 0.3)
+  fre <- frm(bf(y ~ s(t, k = 6) + s(g, bs = "re")), family = gaussian(),
+             data = dr)
+  nr <- data.frame(t = c(0.2, 0.6), g = c("c", "a"))
+  expect_identical(frm_linpred(fre, newdata = nr),
+                   frm_linpred(fre, newdata = transform(
+                     nr, g = factor(g, levels(dr$g)))))
 })
 
 test_that("conditional_effects names matrix columns as the reason", {

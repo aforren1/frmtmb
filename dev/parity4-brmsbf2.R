@@ -1,0 +1,11 @@
+# brms 2.24.0 on a name repeated on one left side: bf(y ~ x, sigma + sigma ~ x)
+.libPaths("C:/Users/adf44/AppData/Local/R/win-library/4.6")
+suppressMessages(library(brms))
+cat("brms", format(packageVersion("brms")), "\n")
+msgs <- character(0)
+r <- withCallingHandlers(bf(y ~ x, sigma + sigma ~ x), message = function(m) {
+  msgs <<- c(msgs, conditionMessage(m)); invokeRestart("muffleMessage")
+})
+cat("messages:", length(msgs), paste(msgs, collapse = " | "), "\n")
+cat("pforms:", names(r$pforms), "->", sapply(r$pforms, deparse1), "\n")
+cat("DONE\n")

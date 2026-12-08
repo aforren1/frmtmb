@@ -1374,7 +1374,12 @@ compat_hand_rules_tbl <- function() {
         sub("[(][)]$", "", at), "' is not supported for family '", f,
         "'\". ", if (f == "bernoulli") {
           "Its CDF is read by residuals(type = \"osa\") alone."
-        } else "The family has no CDF."))
+        } else if (f == "xbeta") {
+          "Its CDF, brms's pxbeta(), is read by a censored mixture() component."
+        } else {
+          paste0("It has a CDF, brms's p", f, "(), as a slot of the family; ",
+                 "mixture() refuses this family, so no model reads it.")
+        }))
     }
   }
   for (at in c("cens()", "trunc()")) {
@@ -1425,7 +1430,7 @@ compat_hand_rules_tbl <- function() {
   r("trunc()", "weights()", "works", "")
   r("cens()", "se()", "untested", "")
   r("cens()", "mixture", "works",
-    "When every component has a CDF: a censored row is the mixture of the components' tails, as brms 2.24.0 writes it. Equal to its log_prob at the optimum. A group-level mixture(groups = ) refuses it.")
+    "When every component has a CDF: a censored row is the mixture of the components' tails, as brms 2.24.0 writes it. Equal to its log_prob at the optimum. A group-level mixture(groups = ) refuses it. With an xbeta() or ordbeta() component brms 2.24.0 has no model: its program calls xbeta_lcdf() or ordbeta_lcdf(), which it does not define, so it does not compile; frmtmb fits it from the component's CDF.")
   r("trunc()", "mixture", "refused",
     "Refused: brms 2.24.0 truncates each component and then mixes them, and frmtmb's density has no per-component window, so a CDF of the mixture would be another model.")
   r("cens()", "group:simplex", "refused",

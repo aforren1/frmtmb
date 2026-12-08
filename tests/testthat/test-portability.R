@@ -217,7 +217,10 @@ test_that("FN-8: one formula can name several parameters", {
   f <- bf(y ~ x, sigma + nu ~ x)
   expect_named(f$pforms, c("sigma", "nu"))
   expect_identical(deparse1(f$pforms$nu), "nu ~ x")
-  expect_error(bf(y ~ x, sigma + sigma ~ x), "Duplicated")
+  # a name repeated on one left side is one name, as brms reads it with
+  # all.vars(): no message, no refusal
+  expect_silent(f2 <- bf(y ~ x, sigma + sigma ~ x))
+  expect_named(f2$pforms, "sigma")
   expect_error(bf(y ~ x, sigma + a.b ~ x), "Invalid parameter name")
 })
 

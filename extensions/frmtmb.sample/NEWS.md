@@ -1,3 +1,12 @@
+# frmtmb.sample (development version)
+
+* BREAKING: `rhat()` and `neff_ratio()` refuse an argument they do not
+  have, as the other draws methods do. Before, `rhat(x, variable = "b")`
+  ignored `variable` and returned every variable; brms errors on that
+  call. `inc_warmup` is still read.
+* `conditional_effects()` on draws takes `conditions = NULL` and
+  `int_conditions = NULL`, the defaults of brms.
+
 # frmtmb.sample 0.31.0
 
 Needs frmtmb 0.87.0: brms's `com_poisson` is a family of its own

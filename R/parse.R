@@ -2918,8 +2918,8 @@ parse_one_response <- function(bform) {
       # formula AND a body to get here, and plus_bf() lets a later
       # lf() or nlf() replace the earlier definition
       # (bform_replace_pars()), so one name never keeps both, while a
-      # duplicate inside one bf() is refused as "Duplicated dpar
-      # formula". So the
+      # duplicate inside one bf(), or of a parameter a body defines,
+      # replaces the earlier one (bf_dots()). So the
       # only member `both` can hold is the location dpar injected above,
       # which the first branch takes. Measured on all four routes. Kept
       # as a guard rather than deleted, because the branch above would

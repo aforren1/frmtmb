@@ -21,13 +21,13 @@ conditional_effects(x, ...)
   boot = NULL,
   profile_points = 25,
   seed = NULL,
-  conditions = list(),
+  conditions = NULL,
   surface = FALSE,
   spaghetti = FALSE,
   select_points = 0,
   too_far = 0,
   data = NULL,
-  int_conditions = list(),
+  int_conditions = NULL,
   categorical = NULL,
   ...
 )
@@ -150,7 +150,8 @@ on the link scale.}
 \item{conditions}{Named list overriding reference values, e.g.
 \code{list(x2 = 1, g = "b")}; or a data frame whose rows define
 multiple condition sets (brms style), labeled by a \code{cond__}
-column from its row names.}
+column from its row names. \code{NULL}, the default as in brms, sets
+none.}
 
 \item{surface}{\code{TRUE} draws a two-variable effect \code{"x1:x2"} of two
 numeric predictors as a surface: both vary over their range at
@@ -190,7 +191,7 @@ function of the observed column, e.g.
 \code{int_conditions = list(z = c(-1, 0, 1))} or
 \code{list(z = function(v) quantile(v, c(0.1, 0.9)))}. Names on a
 numeric vector become the moderator's \code{effect2__} labels. brms's
-argument, with brms's meaning.}
+argument, with brms's meaning; \code{NULL}, the default, sets none.}
 
 \item{categorical}{Per-category display for a polytomous family:
 \code{TRUE} (the default there) draws one curve per response category

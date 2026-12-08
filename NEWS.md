@@ -1,3 +1,47 @@
+# frmtmb (development version)
+
+* BREAKING: `conditional_effects()` lists the grouping factor of a
+  smooth in its default displays, as brms 2.24.0 does. Each level shows
+  its own curve, because `re_formula = NA` keeps every smooth. The
+  displays that change: `s(x, g, bs = "fs")` gives `x`, `g` and `x:g`
+  (before, `x`); `s(x, z, g, bs = "fs")` gives `x`, `z`, `g`, `x:z`,
+  `x:g` and `z:g` (before, `x`, `z` and `x:z`); `s(x) + s(g, bs = "re")`
+  gives `x` and `g` (before, `x`); `t2(x, g, bs = c("tp", "re"))` gives
+  `x`, `g` and `x:g` (before, `x`). A display that does not vary `g`,
+  such as `x` here, holds `g` at its first level, as brms does, so its
+  curve now includes that level's effect.
+* `conditional_effects()` takes `conditions = NULL` and
+  `int_conditions = NULL`, the defaults of brms. Before, `NULL` was
+  refused.
+* `xbeta()` and `zero_one_inflated_beta()` have a CDF, brms's
+  `pxbeta()` and `pzero_one_inflated_beta()`. A `mixture()` with an
+  `xbeta()` component can now take `cens()`. brms 2.24.0 has no such
+  model: its program calls `xbeta_lcdf()`, which it does not define.
+  `cens()` and `trunc()` on these families alone are still refused, as
+  brms 2.24.0 refuses them.
+* `summary()` of a `mixture()` gives the mixing weights a standard
+  error and an interval, as `fitted(dpar = "theta1")` does. Before,
+  these were `NA`.
+* BREAKING: `bf()` with a parameter given twice keeps the later
+  definition with brms's message "Replacing initial definitions of
+  parameters". This applies to `bf(y ~ x, sigma ~ z, sigma ~ w)`, to
+  `bf(f, sigma ~ w)` on an `f` that has `sigma`, and to a parameter that
+  an `nlf()` body of `f` defines. Before, it stopped with "Duplicated
+  dpar formula". As in brms, the message names each definition that is
+  replaced, so three formulas of `sigma` name it twice. A name repeated
+  on one left side, as in `sigma + sigma ~ x`, is read once, as brms
+  reads it.
+* `predict()` and the other `newdata` readers take a character column
+  for the grouping factor of an `s(g, bs = "re")` or
+  `s(x, g, bs = "fs")` smooth, as brms 2.24.0 does. Before, mgcv
+  stopped with "'names' attribute must be the same length as the
+  vector".
+* `gp(x, by = g, scale = FALSE)` where a level of `g` has one distinct
+  value of `x` is refused by name: that level has no length scale to
+  estimate. Before, it stopped with "incorrect number of dimensions".
+  brms 2.24.0 fits this model from the length scale's prior, and
+  frmtmb does not yet.
+
 # frmtmb 0.87.1
 
 * The interior density of `xbeta()` keeps its digits at a large `phi`.

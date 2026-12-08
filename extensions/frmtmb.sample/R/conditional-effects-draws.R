@@ -30,8 +30,8 @@ ce_cat_mean <- function(seg, n, K, code0 = 1L) {
 #' @exportS3Method brms::conditional_effects
 #' @export
 conditional_effects.frmtmb_draws <- function(x, effects = NULL,
-                                             conditions = list(),
-                                             int_conditions = list(),
+                                             conditions = NULL,
+                                             int_conditions = NULL,
                                              re_formula = NA,
                                              prob = 0.95, robust = TRUE,
                                              method = "posterior_epred",
@@ -60,6 +60,9 @@ conditional_effects.frmtmb_draws <- function(x, effects = NULL,
   # a latent residual's rows are its fitted rows, which a grid does not have,
   # and brms's incl_autocor = FALSE drops the term here
   x$fit <- autocor_cond_strip_latent(x$fit)
+  # brms's default for both is NULL, which a ported call may spell out
+  conditions <- conditions %||% list()
+  int_conditions <- int_conditions %||% list()
   check_named_list(conditions, "conditions", "conditions = list(z = 0)")
   check_named_list(int_conditions, "int_conditions",
                    "int_conditions = list(z = c(-1, 0, 1))")

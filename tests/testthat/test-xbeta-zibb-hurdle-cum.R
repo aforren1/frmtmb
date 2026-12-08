@@ -155,14 +155,17 @@ test_that("links, responses and options brms refuses are refused by name", {
 
 test_that("cens(), trunc(), cs() with thres(gr = ) and osa are refused", {
   # zero_inflated_beta_binomial gained a CDF and takes cens(), as in
-  # brms 2.23.0; xbeta has none, and brms refuses both terms on it
+  # brms 2.23.0; brms 2.24.0 refuses both terms on xbeta, whose CDF
+  # serves a censored mixture() component
   d <- sim_zibb(1, n = 60)
   fz <- frm(bf(y | trials(tr) + cens(x > 1) ~ x),
             family = zero_inflated_beta_binomial(), data = d)
   expect_s3_class(fz, "frmtmb_fit")
   dx <- sim_xbeta(2, n = 80)
-  expect_error(frm(bf(y | trunc(ub = 0.9) ~ x), family = xbeta(), data = dx),
-               "need a family with a CDF")
+  expect_error(frm(bf(y | trunc(ub = 1.5) ~ x), family = xbeta(), data = dx),
+               "the addition term `trunc()` is not supported", fixed = TRUE)
+  expect_error(frm(bf(y | cens(x > 1) ~ x), family = xbeta(), data = dx),
+               "the addition term `cens()` is not supported", fixed = TRUE)
   dh <- sim_hc(3, n = 120)
   dh$g <- gl(2, 60)
   # cs() and thres(gr = ) each fit (test-hurdle-cum-thres-cs.R); the
@@ -258,6 +261,94 @@ test_that("xbeta's interior density holds at a small phi and mu near 0, 1", {
     expect_lt(abs(got - ref) / abs(ref), ULPS,
               label = paste("eta", e, "log phi", lphi))
   }
+})
+
+# betareg's pxbeta(), which brms reads: the latent beta's CDF at
+# (q + kappa) / (1 + 2 kappa) on [0, 1), 0 below and 1 from 1 on
+ref_pxbeta <- function(q, mu, phi, kappa, lower.tail = TRUE, log.p = FALSE) {
+  z <- (pmin(pmax(q, 0), 1) + kappa) / (1 + 2 * kappa)
+  out <- stats::pbeta(z, mu * phi, (1 - mu) * phi, lower.tail = lower.tail,
+                      log.p = TRUE)
+  out[q < 0] <- if (lower.tail) -Inf else 0
+  out[q >= 1] <- if (lower.tail) 0 else -Inf
+  if (log.p) out else exp(out)
+}
+
+test_that("xbeta's CDF is pxbeta(), with the mass at 0 in F(0)", {
+  fam <- xbeta()
+  q <- c(-0.2, 0, 1e-9, 0.3, 0.8, 1 - 1e-9, 1, 1.4)
+  n <- length(q)
+  inside <- q >= 0 & q < 1
+  for (pr in list(c(0.35, 4, 0.2), c(0.9, 300, 0.01), c(0.1, 0.5, 2))) {
+    dp <- list(mu = pr[1], phi = pr[2], kappa = pr[3])
+    tape <- c(dp, list(.eta_mu = stats::qlogis(pr[1])))
+    # on the log scale: F(0) at (0.9, 300, 0.01) is about exp(-500)
+    wF <- ref_pxbeta(q, pr[1], pr[2], pr[3], log.p = TRUE)
+    wS <- ref_pxbeta(q, pr[1], pr[2], pr[3], lower.tail = FALSE,
+                     log.p = TRUE)
+    # a log survivor of exactly 0 is matched exactly
+    rd <- function(a, b) max(ifelse(a == b, 0, abs(a - b) / abs(b)))
+    for (d in list(dp, tape)) {
+      pl <- fam$cdf_log(q, lapply(d, rep, length.out = n), list())
+      # log_ibeta_two() holds 5e-13 of pbeta() at these shapes
+      expect_lt(rd(pl$lF[inside], wF[inside]), 1e3 * ULPS,
+                label = paste(pr, collapse = " "))
+      expect_lt(rd(pl$lS[inside], wS[inside]), 1e3 * ULPS,
+                label = paste(pr, collapse = " "))
+      expect_identical(c(pl$lF[!inside], pl$lS[!inside]),
+                       c(wF[!inside], wS[!inside]))
+    }
+  }
+})
+
+test_that("xbeta's CDF at 0 with kappa held at exactly 0 is the beta's", {
+  # no mass at 0: F(0) = 0. The incomplete beta read at 0 gave NaN for
+  # both tails, where kappa = 1e-320 was finite
+  fam <- xbeta()
+  q <- c(0, 0.3, 1)
+  for (k in c(0, 1e-320)) {
+    pl <- fam$cdf_log(q, list(mu = rep(0.4, 3), phi = rep(5, 3),
+                              kappa = rep(k, 3)), list())
+    expect_false(anyNA(c(pl$lF, pl$lS)), label = paste("kappa", k))
+    expect_identical(c(pl$lF[3L], pl$lS[3L]), c(0, -Inf))
+  }
+  expect_identical(c(pl$lF[1L] < -800, pl$lS[1L]), c(TRUE, 0))
+  pl0 <- fam$cdf_log(q, list(mu = rep(0.4, 3), phi = rep(5, 3),
+                             kappa = rep(0, 3)), list())
+  expect_identical(c(pl0$lF[1L], pl0$lS[1L]), c(-Inf, 0))
+  # inside (0, 1) it is the beta's CDF, R's pbeta(), to the tests' bound
+  expect_lt(abs(pl0$lF[2L] / stats::pbeta(0.3, 2, 3, log.p = TRUE) - 1),
+            1e3 * ULPS)
+})
+
+test_that("a censored mixture() takes an xbeta() component", {
+  # it needs every component's CDF, and xbeta had none: "cens()/trunc()
+  # need a family with a CDF, and 'mixture(xbeta, beta)' supplies none"
+  set.seed(41)
+  n <- 400
+  k <- stats::runif(n) < 0.5
+  y <- ifelse(k, stats::rbeta(n, 0.25 * 20, 0.75 * 20),
+              stats::rbeta(n, 0.75 * 20, 0.25 * 20))
+  d <- data.frame(y = y, cc = sample(c("none", "left", "right"), n, TRUE,
+                                     prob = c(0.7, 0.1, 0.2)))
+  fit <- frm(bf(y | cens(cc) ~ 1, kappa1 = 0.05),
+             family = mixture(xbeta(), Beta()), data = d)
+  dp <- frmtmb:::eval_dpars(fit)[[1L]]
+  th <- stats::plogis(dp$theta1)
+  part <- function(f1, f2) th * f1 + (1 - th) * f2
+  a2 <- dp$mu2 * dp$phi2
+  b2 <- (1 - dp$mu2) * dp$phi2
+  lik <- ifelse(
+    d$cc == "left",
+    part(ref_pxbeta(d$y, dp$mu1, dp$phi1, 0.05),
+         stats::pbeta(d$y, a2, b2)),
+    ifelse(d$cc == "right",
+           part(ref_pxbeta(d$y, dp$mu1, dp$phi1, 0.05, lower.tail = FALSE),
+                stats::pbeta(d$y, a2, b2, lower.tail = FALSE)),
+           part(exp(ref_xbeta(d$y, dp$mu1, dp$phi1, 0.05)),
+                stats::dbeta(d$y, a2, b2))))
+  ll <- sum(log(lik))
+  expect_lt(abs(as.numeric(logLik(fit)) - ll) / abs(ll), 1e-10)
 })
 
 test_that("kappa running to 0 warns, and nothing else does", {

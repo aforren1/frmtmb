@@ -236,8 +236,8 @@ pp_pair <- function(fam, x, dp, av, extra, n, fast = NULL,
 #' family simulator's own. `NULL` for any other family, which takes its
 #' slots.
 #'
-#' `zero_one_inflated_beta()` and `xbeta()` have no CDF slot and are
-#' here in closed form, as brms 2.24.0's `pzero_one_inflated_beta()` and
+#' `zero_one_inflated_beta()` and `xbeta()` are here in closed form on
+#' R's `pbeta()`, as brms 2.24.0's `pzero_one_inflated_beta()` and
 #' betareg's `pxbeta()`: the beta CDF beside the masses at 0 and 1, and
 #' for xbeta the beta CDF at `(q + kappa) / (1 + 2 kappa)`.
 #'

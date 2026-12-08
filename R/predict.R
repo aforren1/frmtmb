@@ -1086,8 +1086,9 @@ smooth_newdata_check <- function(si, newdata, allow_new_levels) {
 #' refuses it; mgcv stopped there with "subscript out of bounds" or
 #' "`by' variable must be same dimension as smooth arguments". A level
 #' that is only among a factor's levels is not used, and is dropped.
-#' The grouping factor of an `fs` or `re` smooth is left as it is:
-#' `smooth_newdata_check()` decides its new levels.
+#' The grouping factor of an `fs` or `re` smooth keeps its new levels:
+#' `smooth_newdata_check()` decides them. A character one becomes a
+#' factor with the fitted levels first.
 #'
 #' @noRd
 smooth_newdata_levels <- function(si, newdata, mf) {
@@ -1115,6 +1116,16 @@ smooth_newdata_levels <- function(si, newdata, mf) {
     x <- factor(as.character(x), levels = lev, ordered = is.ordered(old))
     if (length(d) == 2L) dim(x) <- d
     newdata[[v]] <- x
+  }
+  # a character grouping column stopped mgcv's PredictMat() as above;
+  # a level the fit did not see keeps a level of its own, which the fs
+  # basis reads as a zero row where allow_new_levels = TRUE let it in
+  gv <- si$group_var
+  if (!is.null(gv) && is.character(newdata[[gv]])) {
+    x <- newdata[[gv]]
+    lev <- as.character(si$group_levels %||% si$sm$flev %||%
+                          levels(mf[[gv]]))
+    newdata[[gv]] <- factor(x, levels = union(lev, unique(x[!is.na(x)])))
   }
   newdata
 }

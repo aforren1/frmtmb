@@ -4886,6 +4886,73 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in the round of 2026-12-05
+
+### From lane parity4
+
+- MEDIUM. **The beta families' densities lose digits with `phi` on the
+  tape.** `Beta()`, `zero_inflated_beta()`, `zero_one_inflated_beta()` and
+  `ordbeta()` read `RTMB::dbeta()`, TMB's written-out lgamma() form: 1.0e-11
+  at phi 1e4, 4.4e-10 at 1e6 and 3.4e-8 at 1e8 against 256 bits, where R's
+  dbeta() on the same doubles is 7.1e-15, 6.0e-14 and 3.5e-11, so the
+  objective and log_lik() disagree by up to n times that
+  (dev/parity4-betadigits.R, seed 20261205). The deviance form at every phi
+  with R's bd0() series (the round of 2026-12-05) held 1.8e-14 everywhere but
+  costs 537 tape operations a row against 53, and a `Beta()` fit with (1 | g)
+  5.1 times as long at n 10000 (76.86 s against 15.14 s, the same 31
+  iterations; dev/parity4-prof.R). The user's rule was at most 1.5 times a
+  fit, so it was reverted. The deviance form without the series and with
+  Binet's remainder from lgamma() costs 145 operations and 1.44 times, but
+  lgamma() of a large shape is the same loss again: 8.3e-12 at phi 1e4
+  against RTMB::dbeta()'s 4.5e-12, 3.5e-9 at 1e8 against 4.7e-9
+  (dev/parity4-bareacc.R). A form that keeps the digits at about 1.5 times
+  needs a cheaper Binet remainder or an atomic. 0.87.1's `xbeta()` blend
+  keeps its own form. 0.87.1 follow-up.
+- LOW. **0.87.1's `log_dbeta_blend()` (xbeta's interior density) is NaN
+  where `z` is subnormal at a small phi.** Its deviance branch forms
+  `p / z`, which overflows, and the blend's weight of 0 carries the NaN:
+  every `z` near 1e-320 from phi 1e-8 to 0.56 (dev/parity4-bd0proto.R,
+  rellib-r27). xbeta's `z` is at least `kappa / (1 + 2 kappa)`, so a fit
+  meets it only at a subnormal kappa.
+- LOW. **frmtmb.sample `rhat()` and `neff_ratio()` ignored an argument they
+  do not have** (`variable = "x"`), where brms errors. 0.87.1 follow-up.
+  CLOSED in the round of 2026-12-05 (lane parity4): both call frm_check_dots(..., .allow = "inc_warmup").
+- LOW. **frmtmb.sample `test-pp-output.R` fitted `xbeta()` to a Beta(2, 3)
+  with 0s and 1s put in**, not xbeta data. 0.87.1 follow-up.
+  CLOSED in the round of 2026-12-05 (lane parity4): the fixture is drawn from xbeta (phi 6, kappa 0.15) and fits with no warning allowance; 21 ulp perturbations of y: 0 warnings, logLik range 2.5e-13.
+- MEDIUM. **`dirichlet()` loses digits with `phi`, on the tape and off it.**
+  Its written-out lgamma() form (K = 3, p = 0.2, 0.3, 0.5) is 2.2e-12 off at
+  phi 1e4, 4.7e-10 at 1e6 and 1.7e-8 at 1e8 against 256 bits
+  (dev/parity4-dirdigits.R). The deviance form with a term phi (sum(y) - 1)
+  for rows that sum to 1 within 1.5e-8 would hold it, at the cost the beta
+  families cost (5.1 times a fit, above). Not done in the round of
+  2026-12-05, for that cost.
+- LOW. **`lbeta_ad()` returns NaN where one shape is below 1e-308 of the
+  other.** The ordering its weight sets to 0 reads lgamma_shift_diff(a, b)
+  with b / a overflowing, and 0 * Inf is NaN: lbeta_ad(2^-1074, 1) is NaN
+  (dev/parity4-nanprobe.R on rellib-r27). xbeta()'s ends read it through
+  ibeta_shape(), and the quantile families read it; not measured on a fit.
+  Holding each ordering's base at 0.8 times the other shape keeps it bit for
+  bit where its weight is above 0.
+- MEDIUM. **`gp(x, by = g, scale = FALSE)` cannot fit a level with one
+  distinct position; it is refused by name.** brms 2.24.0 fits the model (its
+  standata() has Nsubgp_1 = 15 15 1) from the length scale's prior. With the
+  one-position block's 1 x 1 shape kept on the tape, the fit ran and was only
+  its start point (review of 2026-12-06, dev/reviews/parity4-rv-gp.R and
+  parity4-rv-misc.R, seed 1, the backlog's reproducer): the start the fit
+  hands to nlminb has level c's log length scale at -Inf, as the block's one
+  distance is 0, where the objective's template has 0 and is finite there
+  (31.32425, gradient finite); nlminb stopped after 1 iteration and 2
+  evaluations at false convergence (8), every sdgp at its start 1.33 with NaN
+  standard errors, lscale(c) 0, and levels a and b, with 15 distinct
+  positions each, never fitted. So the -Inf comes from the gp start of a
+  zero-distance block, not from the likelihood. With level c at x = 4, 5, 6
+  the fit converges (code 0, logLik 11.9095504466) on 0.87.1 and the lane
+  alike. Support needs a start that leaves a one-position block's length
+  scale finite and a likelihood with no information on it handled (a fixed or
+  profiled length scale, or a refusal kept for maximum likelihood). Owner:
+  gp; recheck after the gp start rewrite of the round of 2026-12-05.
+
 ## Filed at the 0.87.0 release (2026-12-05)
 
 ### From lane trunc
@@ -5063,6 +5130,7 @@ none is a regression of this release.
   `misc-rv-out/brms224.txt`). Pre-existing. Fix: read a character
   grouping variable as the fitted factor before
   `smooth_newdata_check()`, keeping its new-level rule.
+  CLOSED in the round of 2026-12-05 (lane parity4): a character grouping column becomes a factor with the fitted levels first.
 - LOW. **Fixed mixing proportions fail with the wrong message.**
   `bf(y ~ 1, theta1 = 0.3, theta2 = 0.7)` with `mixture(gaussian(),
   gaussian())`, with or without `refcat = NA`, stops with "dpar(s) not
@@ -5165,6 +5233,7 @@ none is a regression of this release.
       frm(bf(y ~ g + gp(x, by = g, scale = FALSE)), data = d)
 
   (review of lane gpby, 2026-12-03, L5).
+  CLOSED in the round of 2026-12-05 (lane parity4): the one-position level is refused before the fit, naming the term and the level; fitting it is filed MEDIUM in this round.
 - **LOW. Where the Gamma profile start's time goes, for the open item
   "Cut the cost of the gp() profile start".** Measured on the lane
   build (`dev/gpby-r87-cost3.R gamma 1:4`, 40 rows): 0.70 of the wall is
@@ -5181,6 +5250,7 @@ none is a regression of this release.
   from brms that spells the default fails. Found writing
   `dev/gpby-r87-pred2.R` (dev/gpby-findings.md, round of 2026-12-03,
   item 1).
+  CLOSED in the round of 2026-12-05 (lane parity4): conditions = NULL and int_conditions = NULL are the defaults, on the fit and on draws.
 - **LOW. The brms test helper cannot start brms at a degenerate exact
   gp() fit.** `brms_fixed_fit()` on `y ~ gp(x, by = g) + gp(x)` (exact,
   data of `dev/gpby-r87-byx.R`), where the fit put the by-levels' sds at
@@ -5201,6 +5271,7 @@ none is a regression of this release.
   slot**, so `cens()` and `trunc()` cannot reach them. Their closed
   forms are in `R/pp-output.R` for the outputs; a `cdf_log` slot built
   from them would serve the likelihood too. Owner: the families' CDFs.
+  CLOSED in the round of 2026-12-05 (lane parity4): both have a cdf_log slot (brms's pxbeta(), pzero_one_inflated_beta()); an xbeta() mixture component takes cens(); cens()/trunc() on the families alone stay refused, as brms 2.24.0 refuses them.
 - LOW. **`exponential()` and `weibull()` CDF slots form `1 - exp(-z)`**,
   so their lower tail has 1e-16 absolute steps: the quantile output at
   `p = 1e-12` is 3.3e-5 and 2.0e-5 relative from `qexp()` and
@@ -5269,6 +5340,7 @@ Record: `dev/round-20261203.md`.
   brms's program for numeric indicator columns, and `R/frame.R`'s
   `mo_term_entries()` doc describes 2.23.0. Compare with brms 2.24.0's
   own program for the factor.
+  CLOSED in the round of 2026-12-05 (lane parity4): brms 2.24.0's program for mo(x) * f (three levels) is frmtmb's model (Csp_1 = fb, Csp_2 = fc); doc and test-mo-factor-re.R now compare with it.
 - LOW. **`set_prior()` recycles an argument whose length divides the
   longest**: lengths 2 and 4 give 4 rows, where brms 2.24.0 refuses any
   length other than 1 or the common one ("must have length 1 or the same
@@ -7407,6 +7479,7 @@ Lane record: `dev/selimit2-findings.md`.
   (`dev/priors2-theta-se.R` on rellib-r21, two gaussian components,
   160 rows, seed 3). brms reports them. A delta-method interval on the
   softmax would close it.
+  CLOSED in the round of 2026-12-05 (lane parity4): the weights' rows carry the delta-method SE and the logit-scale interval, fitted(dpar = "theta1")'s to 1e-6.
 - **LOW. frm_simulate() draws from no dirichlet() prior.** A `simo`,
   `sbhaz` or `theta` row is now refused with a reason; a simplex of two
   weights used to stop with "No sampler for prior kind 'dirichlet'". A
@@ -7684,11 +7757,13 @@ Lane record: `dev/selimit2-findings.md`.
 - **LOW. `update(fit, bf(y ~ x2))` with a complete `bf()` replaces the
   model**, where brms pools the old parameter formulas into it (the half
   of 1560 not done in the round of 2026-11-13).
+  CLOSED in the round of 2026-12-05 (lane parity4): already pooled on rellib-r27: update(fit, bf(y ~ x2)) keeps sigma_zz (dev/parity4-upd2.R); the triage read coef()'s list names mu, sigma.
 - **LOW. `bf(y ~ x, sigma ~ z, sigma ~ w)` and `bf(f, sigma ~ w)` on an
   `f` that sets `sigma` are refused** ("Duplicated dpar formula"), where
   brms 2.23.0's `brmsformula()` keeps the later one with "Replacing
   initial definitions of parameters". A later `+ lf()` does that since
   this round (`bform_replace_pars()`); `bf_dots()` does not.
+  CLOSED in the round of 2026-12-05 (lane parity4): a repeated parameter, one an nlf() body defines included, replaces the earlier one with brms 2.24.0's message, which names each replaced definition.
 - **LOW. The rest of the latent residual bundle (5087, 5300)**: a
   corrected estimate and logLik (Laplace + C, `theta + shift`),
   `get_joint_cov()` on a new row's design, which reads `V` of the outer
@@ -7703,6 +7778,7 @@ Lane record: `dev/selimit2-findings.md`.
   brms's `get_all_effects()` lists `g` and `x:g`. frmtmb drops that term
   at the population level, so the display would draw one line per level
   of a term the curve does not read. Kept; recorded for the ledger.
+  CLOSED in the round of 2026-12-05 (lane parity4): user decision 2026-12-05, match brms: the default displays are x, g, x:g, and each level reads its own curve, as brms 2.24.0's do.
 - **LOW. The default displays of `mo()`, `me()` and `mi()` terms come
   in that order**, where brms lists its special terms in written order. The
   set is brms's; only the order of the list can differ when a formula

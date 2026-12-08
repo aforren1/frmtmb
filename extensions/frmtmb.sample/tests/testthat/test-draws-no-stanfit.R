@@ -51,3 +51,22 @@ test_that("the sampler's own diagnostics refuse a missing stanfit by name", {
   expect_error(log_posterior(ds), "log_posterior() reads the sampler's",
                fixed = TRUE)
 })
+
+test_that("rhat() and neff_ratio() refuse an argument they do not have", {
+  # brms's rhat.brmsfit() passes `variable = pars, ...` on, so a
+  # `variable` in the dots is an error there. Taken and ignored, it
+  # returned every variable rather than the one asked for
+  skip_if_not_installed("posterior")
+  ds <- nosf_case()
+  expect_error(rhat(ds, variable = "b_x"), "has no argument `variable`",
+               fixed = TRUE)
+  expect_error(neff_ratio(ds, variable = "b_x"),
+               "has no argument `variable`", fixed = TRUE)
+  expect_error(rhat(ds, nosuch = 1), "has no argument `nosuch`",
+               fixed = TRUE)
+  # the one name they read from the dots, and their own selectors
+  expect_identical(rhat(ds, inc_warmup = FALSE), rhat(ds))
+  expect_identical(names(neff_ratio(ds, pars = "b_x")), "b_x")
+  expect_identical(names(rhat(ds, "^b_", regex = TRUE)),
+                   grep("^b_", variables(ds), value = TRUE))
+})

@@ -3608,6 +3608,11 @@ fam_zoi_beta <- function(link = "logit", link_phi = "log",
                       RTMB::dbeta(ya, mp$p * dpars[["phi"]],
                                   mp$q * dpars[["phi"]], log = TRUE))
     },
+    cdf_log = function(q, dpars, aterms) {
+      zoib_cdf_log(q, beta_cdf_pair(q, dpars, aterms, lk),
+                   dpar_log_complement(dpars, "zoi", lk_zoi),
+                   dpar_log_complement(dpars, "coi", lk_coi))
+    },
     valid_y = function(y, aterms) {
       if (any(y < 0) || any(y > 1)) {
         frm_stop(nm, ": response must be in [0, 1]", call. = FALSE)
@@ -3748,6 +3753,10 @@ fam_xbeta <- function(link = "logit", link_phi = "log", link_kappa = "log") {
         if (length(w1)) out[w1] <- log_ibeta_half(q[w1], b[w1], a[w1])
       }
       out
+    },
+    cdf_log = function(q, dpars, aterms) {
+      xbeta_cdf_log(q, dpar_complement(dpars, "mu", lk), dpars[["phi"]],
+                    dpars[["kappa"]])
     },
     valid_y = function(y, aterms) {
       if (any(y < 0) || any(y > 1)) {

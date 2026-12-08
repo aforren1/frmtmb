@@ -289,11 +289,11 @@ mo_interaction_order <- function(mult) {
 #' term, so that rule sees the main terms. The names put the factors in
 #' the order of brms's name (`mo_term_entries()`).
 #'
-#' brms 2.23.0 itself is wrong here (brms#1828, acknowledged): its Stan
-#' code multiplies EVERY column by the first covariate `Csp_1`, and with
-#' a factor of three or more levels it stops on "replacement has 2 rows,
-#' data has 3". This is the model brms
-#' 2.22.0 fits and the one its Stan data describe.
+#' This is brms 2.24.0's program: `mo(x) * f` with a three-level `f` is
+#' `bsp[1] mo(simo_1) + bsp[2] mo(simo_2) Csp_1 + bsp[3] mo(simo_3)
+#' Csp_2`, with `Csp_1` and `Csp_2` the indicators of `fb` and `fc`.
+#' brms 2.23.0 multiplied every column by `Csp_1` and stopped on a
+#' factor of three or more levels (brms#1828).
 #'
 #' Returns one element per entry: `labels`, `mult` (the column values,
 #' `NULL` for a main term) and `mm_col` (the model-matrix column a
@@ -4955,6 +4955,20 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
           brms_meta <- list(sfx1 = sb$sfx1, sfx2 = sb$sfx2,
                             term = paste0(lp_key, "\r", gk, "\r", lab0))
           if (is.null(ge$k)) {
+            # every distance of one position is 0, so the likelihood does
+            # not read the length scale; the start runs it to -Inf and
+            # the fit stops there without fitting the other levels
+            if (sum(!duplicated(pos_rowkey(Xs))) < 2L) {
+              frm_stop("gp(", paste(vnames, collapse = ", "), "): ",
+                       if (nzchar(sb$lab_sfx)) {
+                         paste0("the level", sb$lab_sfx, " has")
+                       } else "the data have",
+                       " one distinct position, so it has no length scale ",
+                       "to estimate, and frmtmb cannot fit the term. brms ",
+                       "2.24.0 fits it from the length scale's prior. ",
+                       "Give the level two or more distinct positions, ",
+                       "or leave its rows out", call. = FALSE)
+            }
             if (isTRUE(ge$gr)) {
               posdf <- as.data.frame(uq)
               posdf <- posdf[do.call(order, posdf), , drop = FALSE]

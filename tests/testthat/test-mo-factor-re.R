@@ -4,14 +4,13 @@
 # numeric multipliers only: f is factor" and "mo() is only supported as
 # a standalone additive term or a two-way ':'/'*' interaction".
 #
-# brms 2.23.0 writes wrong Stan code for a factor crossed with mo()
-# (brms#1828, acknowledged): every column is multiplied by the first
-# covariate Csp_1, and a factor of three or more levels stops the model
-# build. The model fitted here is the one
-# its Stan data describe and brms 2.22.0 fits: one simplex and one
-# coefficient per coded column. The log densities below are checked
-# against brms's program for the same model written with numeric
-# indicator columns, where brms 2.23.0 is right.
+# The model is one simplex and one coefficient per coded column of the
+# factor, which is brms 2.24.0's program: mo(x) * f with a three-level f
+# is bsp[1] mo(simo_1) + bsp[2] mo(simo_2) Csp_1 + bsp[3] mo(simo_3)
+# Csp_2, Csp_1 and Csp_2 the indicators of fb and fc (brms#1828, fixed
+# in 2.24.0). The log densities below are checked against brms's
+# program for the factor itself and for the same model written with
+# numeric indicator columns.
 
 mo_fac_data <- function(seed = 1, n = 300, n_g = 20) {
   set.seed(seed)
@@ -27,8 +26,7 @@ mo_fac_data <- function(seed = 1, n = 300, n_g = 20) {
   dd$y <- 1 + ag[dd$g] +
     (1 + (dd$f == "b") - (dd$f == "c") + bg[dd$g]) * eff[dd$x + 1] +
     stats::rnorm(n, 0, 0.5)
-  # the same factor as numeric indicators, the spelling brms 2.23.0
-  # writes correct code for
+  # the same factor as numeric indicators
   dd$fa <- as.numeric(dd$f == "a")
   dd$fb <- as.numeric(dd$f == "b")
   dd$fc <- as.numeric(dd$f == "c")
@@ -153,9 +151,14 @@ test_that("mo(x) * f is brms's model written with indicators", {
   # three simplexes, each with brms's flat Dirichlet constant lgamma(3)
   brms_lp_check(brms::bf(y ~ fb + fc + mo(x) + mo(x):fb + mo(x):fc),
                 gaussian(), dd, fit, const = 3 * lgamma(3))
+  # and brms's own program for the factor, which 2.24.0 writes
+  brms_lp_check(brms::bf(y ~ mo(x) * f), gaussian(), dd, fit,
+                const = 3 * lgamma(3))
   fit2 <- frm(bf(y ~ mo(x):f), family = gaussian(), data = dd)
   brms_lp_check(brms::bf(y ~ mo(x):fa + mo(x):fb + mo(x):fc), gaussian(),
                 dd, fit2, const = 3 * lgamma(3))
+  brms_lp_check(brms::bf(y ~ mo(x):f), gaussian(), dd, fit2,
+                const = 3 * lgamma(3))
 })
 
 test_that("mo() names match brms's for a factor and a three-way term", {
@@ -166,19 +169,10 @@ test_that("mo() names match brms's for a factor and a three-way term", {
     fit <- frm(bf(fo), family = gaussian(), data = dd)
     lp <- fit$frame$linpreds[[1L]]
     ours <- vapply(lp$mo, `[[`, "", "label")
-    # brms 2.23.0 builds its table for these from the sp model matrix,
-    # which is right; only its Stan code is not (brms#1828). A factor of
-    # three levels crossed with the main term stops that table too, so
-    # the two-level case stands in for it
-    dfo <- if (identical(fo, y ~ mo(x) * f)) y ~ mo(x) * f2 else fo
-    dd2 <- dd
-    dd2$f2 <- factor(ifelse(dd$f == "a", "a", "b"))
-    dp <- suppressMessages(brms::default_prior(dfo, data = dd2))
+    # the three-level factor crossed with the main term too, which brms
+    # 2.23.0 stopped on (brms#1828)
+    dp <- suppressMessages(brms::default_prior(fo, data = dd))
     simo <- sort(dp$coef[dp$class == "simo"])
-    if (identical(fo, y ~ mo(x) * f)) {
-      fit2 <- frm(bf(dfo), family = gaussian(), data = dd2)
-      ours <- vapply(fit2$frame$linpreds[[1L]]$mo, `[[`, "", "label")
-    }
     expect_identical(sort(paste0(ours, "1")), simo,
                      info = deparse1(fo))
   }
