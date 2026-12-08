@@ -49,8 +49,14 @@ axis_reference <- function(d, K, grp, at) {
     eta <- drop(Qx %*% gamma)
     if (grp) eta <- eta + b[gi]
     F1 <- 1 / (1 + exp(-(a1 - eta)))
+    # In log space: the raw threshold is near 4e3, so from the inner
+    # start (gamma = 0) 1 - F1 rounds to 0 and the naive log made the
+    # objective NaN on some ulp draws, which draws depending on the
+    # platform's rounding
     out <- if (K == 2) {
-      -sum(I1 * log(F1) + (1 - I1) * log(1 - F1))
+      z <- a1 - eta
+      sum(I1 * RTMB::logspace_add(0 * z, -z) +
+            (1 - I1) * RTMB::logspace_add(0 * z, z))
     } else {
       F2 <- 1 / (1 + exp(-(a1 + exp(a2) - eta)))
       -sum(I1 * log(F1) + I2 * log(F2 - F1) + I3 * log(1 - F2))
