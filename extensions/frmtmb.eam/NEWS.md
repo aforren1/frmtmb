@@ -1,3 +1,13 @@
+# frmtmb.eam 0.16.0
+
+Needs frmtmb 0.88.0: `.onLoad()` registers `dec()` with
+`frmtmb_register_aterm(observed =)`, new there.
+
+* `dec()` is registered as observed data. So `anova()` refuses two fits of the
+  same response times under other boundaries. It also refuses a wiener fit
+  beside a fit of the times alone. Two wiener fits with 30 of 300 boundaries
+  flipped compared, with a likelihood-ratio statistic of -77.5.
+
 # frmtmb.eam 0.15.0
 
 Needs frmtmb 0.87.0: the new test of `refit()` of a `gddm()` fit

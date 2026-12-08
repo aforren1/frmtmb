@@ -391,16 +391,26 @@ cov_usable <- function(V) {
 #'
 #' @noRd
 cov_from_hessian <- function(fit, H, E = NULL, exact = FALSE) {
-  ax <- if (!exact && !is.null(E)) se_axis_remeasure(fit, H, E)
+  ax <- if (!exact) se_axis_remeasure(fit, H, E)
   if (is.null(ax)) return(cov_from_hessian0(fit, H, E, exact))
   an <- cov_from_hessian0(fit, ax$H, ax$E, exact)
   if (an$tier < 3L) {
     np <- NROW(H)
+    # with its factor, which a centered fit's covariance carries
+    # (prefit_cov())
     an <- list(V = an$V, shown = an$shown, lost = an$lost,
                null = matrix(0, np, 0L), flat = NULL, tier = 3L,
-               remeasured = TRUE)
+               remeasured = TRUE, root = an$root)
   }
   an$remeasured <- TRUE
+  # which rows the objective measured, and whether the Hessian with them
+  # is positive definite, for diagnose() (sdr_rescue_hessian())
+  an$axis_rows <- attr(ax$H, "remeasured")
+  # and agrees with the verdicts read off it: a direction tier 3 removed
+  # is not one the standard errors read as curved (a ridge measured at
+  # -1.6e-9 factored by chol() at rounding)
+  an$axis_pd <- !length(an$lost) &&
+    !inherits(try(chol(ax$H), silent = TRUE), "try-error")
   an
 }
 
@@ -2582,13 +2592,15 @@ se_quiet <- function(expr) {
 #' `se_quad_hi`), 0 when the objective does not move by 4 `grad_tol`
 #' within a step of 4^20 (flat), and NA when a step leaves the domain or
 #' the change is not quadratic (a straight step off a curved ridge),
-#' neither of which confirms curvature.
+#' neither of which confirms curvature. `fn`, where given, is the
+#' objective in the coordinates of `p` (se_axis_measure()).
 #'
 #' @noRd
-se_obj_curv <- function(fit, p, d) {
+se_obj_curv <- function(fit, p, d, fn = NULL) {
   tol <- fit$control$grad_tol %||% 1e-3
   obj <- fit$obj
-  f <- function(x) tryCatch(se_quiet(obj$fn(x)), error = function(e) NA_real_)
+  fn <- fn %||% function(x) obj$fn(x)
+  f <- function(x) tryCatch(se_quiet(fn(x)), error = function(e) NA_real_)
   f0 <- f(p)
   if (!is.finite(f0)) return(NA_real_)
   s <- 1
@@ -2628,97 +2640,221 @@ se_obj_curv <- function(fit, p, d) {
 #' step, the measurement's own noise. Where the objective is flat along
 #' the row, or not quadratic (an sd at 0, a correlation at its bound),
 #' the row is left to the verdicts after. A row the Hessian resolves
-#' (diagonal above `se_axis_mult` times its noise, or noise above
-#' `se_axis_rel` of the largest diagonal) is not asked, and one whose
-#' measurement does not hold (se_axis_agree) or agrees with the diagonal
-#' (se_axis_keep) is left, so such a fit keeps its covariance bit for
-#' bit: over the nine suites the rule changed a Hessian only on this
-#' cumulative design.
+#' (a positive diagonal above `se_axis_mult` times its noise) is not
+#' asked, nor is
+#' any row of a Hessian that resolves no row to `se_axis_res` times its
+#' noise; one whose measurement does not hold (se_axis_agree) or agrees
+#' with the diagonal within the measurement's own noise is left, so such
+#' a fit keeps its covariance bit for bit.
 #'
-#' The agreement checks prove that two secants agree, at the step and at
-#' half of it; they do not prove that either is the curvature at the
-#' estimate. A curvature that is not monotone in the step can pass them:
-#' a mock objective `C x^2 / 2 - A (1 - cos(kappa x))` whose steps of 4096
-#' and 2048 land on whole periods read 3e-9 where the curvature at the
-#' estimate is 1.5e-9. No real model was
-#' found to do this.
+#' A row tier 3 would empty whatever its asymmetry says, its largest
+#' entry in the optimizer's units at most `se_empty_row`, is asked too:
+#' the asymmetry can understate a row's noise, and there may be none to
+#' measure it by (the only outer parameter, or a Hessian handed without
+#' `E`). A cumulative REML fit of x..x^7 without a group term has its
+#' threshold as its only outer parameter, with a curvature of 1.3e-9 to
+#' 1.7e-9, and lost it "flat" on 20 of 20 draws; with `(1 | g)` one draw
+#' read the threshold's diagonal as -1.28e-7, 144 times its asymmetry,
+#' where the curvature is 1.34e-9.
+#'
+#' The checks prove that secants agree: the gradient's at the step `s`,
+#' at half of it and at a quarter, and the objective's at `s` and at a
+#' quarter. That is the curvature at the estimate only under Taylor's
+#' model of the objective along the row: where a secant's curvature is
+#' `c(h) = c(0) + b h^2` over `[0, s]`, `c(s)` is within `4 / 3` of
+#' `|c(s) - c(s / 2)|`, so within `4 / 3` se_axis_agree, of `c(0)`, and
+#' the quarter step checks the model. A curvature that changes and
+#' changes back within the quarter step is not seen: a mock objective
+#' `C x^2 / 2 - A (1 - cos(kappa x))` whose period divides `s / 4`
+#' passes every check and reads twice the curvature at the estimate.
+#' Without the quarter step a period of `s / 2` did the same. No real
+#' model was found to do either.
+#'
+#' The measured rows are taken together, and only where the standard
+#' errors of every parameter from the Hessian with the step's secants
+#' and from the one with the half step's agree within se_axis_agree.
 #'
 #' @noRd
 se_axis_remeasure <- function(fit, H, E) {
   np <- NROW(H)
-  if (!np || !all(dim(E) == np)) return(NULL)
+  if (!np) return(NULL)
+  # no noise was handed in: only the floor below can ask a row
+  no_e <- is.null(E)
+  if (no_e) E <- matrix(0, np, np)
+  if (!all(dim(E) == np)) return(NULL)
   p <- fit$opt$par
   if (length(p) != np) return(NULL)
+  # A Hessian fit_outer_hessian() differenced in a block's centered
+  # coordinates (its kept record carries the map `J`) is not asked. Its
+  # noise here is a bound mapped from those coordinates, not a row's own,
+  # and these natural axes are not the coordinates such a fit's covariance
+  # is read in (prefit_cov()). An unresolved row there stays a known gap:
+  # a cumulative REML threshold beside (1 + v | g) with v = 2000 + 3 z,
+  # whose diagonal there read 4.0e-8 to 9.3e-7 against a curvature of
+  # 5.44e-8, is lost "flat" on 11 of 20 draws or kept at 0.88 to 1.28 of
+  # its standard error, as in 0.87.1
+  env <- fit$obj$env
+  kept <- if (is.environment(env)) env$.frmtmb_outer_h$h
+  if (!is.null(kept$J) && identical(kept$H, H)) return(NULL)
+  obj <- fit$obj
+  u <- fit$par_units %||% rep(1, np)
+  if (length(u) != np) u <- rep(1, np)
+  ax <- se_axis_measure(fit, H, E, p, function(x) obj$fn(x),
+                        function(x) obj$gr(x), obj, u)
+  if (is.null(ax)) return(NULL)
+  # the other rows keep the noise tier 3 would have read for them
+  if (no_e) {
+    E0 <- tryCatch(fd_hessian_noise(fit), error = function(e) NULL)
+    if (is.null(E0) || !all(dim(E0) == np)) E0 <- matrix(0, np, np)
+    E0[!is.finite(E0)] <- 0
+    done <- attr(ax$H, "remeasured")
+    E0[done, ] <- ax$E[done, ]
+    E0[, done] <- ax$E[, done]
+    ax$E <- E0
+  }
+  ax
+}
+
+#' se_axis_remeasure()'s measurement of a Hessian `H` with noise `E` at the
+#' point `q0` of the objective `fn` and its gradient `gr` (`obj` is the
+#' objective whose state is restored after): `list(H, E)` with the rows it
+#' replaced in attribute `remeasured`, or NULL. `u` are the units of the
+#' coordinates, which the floor of an empty row is judged in.
+#'
+#' @noRd
+se_axis_measure <- function(fit, H, E, q0, fn, gr, obj, u) {
+  np <- NROW(H)
   d <- diag(H)
   ne <- apply(abs(E), 1L, max)
-  # and only where the rest of the Hessian is precise: a row whose noise
-  # is a share of the largest curvature belongs to a Hessian that is
-  # rough throughout (test-se-limit.R's runs to a limit: noise of 1
-  # percent of a diagonal of 479), which the verdicts after judge whole
-  big <- max(abs(d[is.finite(d)]), 0)
-  ask <- which(is.finite(d) & is.finite(ne) & ne > 0 &
-                 abs(d) <= se_axis_mult * ne & ne <= se_axis_rel * big &
-                 apply(is.finite(H), 1L, all))
+  ok <- is.finite(d) & is.finite(ne) & apply(is.finite(H), 1L, all)
+  # and only where some row is precise: a Hessian that resolves no row
+  # beyond se_axis_res times its noise is rough throughout (test-se-limit.R's
+  # runs to a limit resolve their best row 8 to 168 times), which the
+  # verdicts after judge whole. Measured against the largest diagonal, a
+  # threshold whose noise was 1.5e-6 of a log sd's diagonal of 2.8e-2 was
+  # not asked, and rounding decided whether it was lost
+  res <- abs(d) / ne
+  res <- max(res[ok & ne > 0], 0)
+  # a Hessian with no asymmetry anywhere has no noise to call it rough
+  precise <- res >= se_axis_res || !any(ne[ok] > 0)
+  # A diagonal that is not positive is not a curvature at a maximum: it is
+  # the noise's, or an ascent, which the objective tells apart. The
+  # asymmetry understated it: a threshold read -2.9e-7 at 103 times its
+  # asymmetry and -1.3e-6 as the only outer parameter, where the
+  # curvature is 1.3e-9, and tier 3 called the stop an ascent
+  ask <- which(ok & ((ne > 0 & abs(d) <= se_axis_mult * ne) | d <= 0) &
+                 precise)
+  # and a row tier 3 would empty on its floor (se_empty_row) whatever its
+  # asymmetry says, which may have none to judge it by
+  rmax <- apply(abs(H * outer(u, u)), 1L, max)
+  ask <- sort(union(ask, which(ok & rmax <= se_empty_row)))
   if (!length(ask)) return(NULL)
-  obj <- fit$obj
   saved <- obj_state_save(obj)
   on.exit(obj_state_restore(obj, saved), add = TRUE)
-  gr <- function(x) {
-    r <- tryCatch(se_quiet(as.numeric(obj$gr(x))), error = function(e) NULL)
+  grq <- function(x) {
+    r <- tryCatch(se_quiet(as.numeric(gr(x))), error = function(e) NULL)
     if (length(r) == np && all(is.finite(r))) r
   }
+  fq <- function(x) tryCatch(se_quiet(fn(x)), error = function(e) NA_real_)
   W <- matrix(NA_real_, np, np)
-  Wn <- matrix(NA_real_, np, np)
+  W2 <- matrix(NA_real_, np, np)
   for (i in ask) {
     e <- numeric(np)
     e[i] <- 1
-    c0 <- se_obj_curv(fit, p, e)
+    c0 <- se_obj_curv(fit, q0, e, fn = fn)
     s <- attr(c0, "step")
     if (!is.finite(c0) || !(c0 > 0) || is.null(s)) next
-    gp <- gr(p + s * e)
-    gm <- gr(p - s * e)
-    gp2 <- gr(p + s / 2 * e)
-    gm2 <- gr(p - s / 2 * e)
-    if (is.null(gp) || is.null(gm) || is.null(gp2) || is.null(gm2)) next
-    w <- (gp - gm) / (2 * s)
-    w2 <- (gp2 - gm2) / s
+    gd <- lapply(c(1, 1 / 2, 1 / 4), function(h) {
+      gp <- grq(q0 + h * s * e)
+      gm <- grq(q0 - h * s * e)
+      if (!is.null(gp) && !is.null(gm)) (gp - gm) / (2 * h * s)
+    })
+    if (any(vapply(gd, is.null, NA))) next
+    w <- gd[[1L]]
+    w2 <- gd[[2L]]
+    w4 <- gd[[3L]]
+    # the objective's own curvature at the quarter step: a central
+    # difference of the gradient reads a periodic term as zero wherever
+    # its half period divides the step, the objective's does not
+    c4 <- (fq(q0 + s / 4 * e) + fq(q0 - s / 4 * e) - 2 * fq(q0)) / (s / 4)^2
     # The measurement stands only where it is the curvature and not a
     # secant: the gradient's difference says what the objective's does,
-    # and the half step says the same, within se_axis_agree. At the step
-    # se_obj_curv() takes along a well-curved row (1 in the optimizer's
-    # units) neither holds: a diagonal of 43.45 read 36.93 there, and a
-    # badly scaled poisson GLMM then lost its sd (test-autoscale.R). A
-    # diagonal the Hessian resolves beyond its noise that agrees with it
-    # is left as it is
+    # and the half and quarter steps say the same, within se_axis_agree.
+    # At the step se_obj_curv() takes along a well-curved row (1 in the
+    # optimizer's units) that does not hold: a diagonal of 43.45 read
+    # 36.93 there, and a badly scaled poisson GLMM then lost its sd
+    # (test-autoscale.R). A cross term is judged on its own scale in the
+    # unit-diagonal metric, sqrt(H_ii H_jj): judged against the row's
+    # largest entry, a cross term of -1.787e-8 that read -1.808e-8 at the
+    # half step (1.2 percent, 5.8e-7 on its own scale) left a diagonal
+    # that agreed within 1e-4. The row's largest entry stays a scale a
+    # cross term may be judged on, for a neighbor whose own diagonal is
+    # noise
+    sc <- pmax(sqrt(abs(w[i]) * abs(d)), max(abs(w)))
+    sc[i] <- abs(w[i])
     if (!(w[i] > 0) || abs(w[i] / c0 - 1) > se_axis_agree ||
-          abs(w2[i] / w[i] - 1) > se_axis_agree ||
-          max(abs(w - w2)) > se_axis_agree * max(abs(w))) {
+          !isTRUE(abs(c4 / c0 - 1) <= se_axis_agree) ||
+          any(!(abs(w - w2) <= se_axis_agree * sc)) ||
+          any(!(abs(w2 - w4) <= se_axis_agree * sc))) {
       next
     }
-    if ((abs(d[i]) > se_dir_mult * ne[i] &&
-           abs(w[i] - d[i]) <= se_dir_mult * ne[i]) ||
-          abs(w[i] / d[i] - 1) <= se_axis_keep) {
-      next
-    }
+    # A diagonal within the measurement's own noise (the step against the
+    # half step) is left as it is, so a fit the differences resolve keeps
+    # its covariance bit for bit. Within a fixed share of it (10 percent)
+    # a cumulative REML threshold of x..x^6 kept diagonals 6.09e-8 to
+    # 6.75e-8 against a curvature of 5.82e-8 to 6.23e-8, and its standard
+    # error moved with rounding from 0.952 to 1.0014 of a Richardson one
+    if (abs(w[i] - d[i]) <= abs(w[i] - w2[i])) next
     W[, i] <- w
-    Wn[, i] <- abs(w - w2)
+    W2[, i] <- w2
   }
   done <- which(colSums(is.finite(W)) == np)
   if (!length(done)) return(NULL)
-  for (i in done) {
-    H[i, ] <- H[, i] <- W[, i]
-    E[i, ] <- E[, i] <- Wn[, i]
+  put <- function(M, A) {
+    for (i in done) M[i, ] <- M[, i] <- A[, i]
+    # a pair both measured again takes the mean of its two differences
+    for (i in done) for (j in done) {
+      if (i < j) M[i, j] <- M[j, i] <- (A[j, i] + A[i, j]) / 2
+    }
+    M
   }
-  # a pair both measured again takes the mean of its two differences
+  Hw <- put(H, W)
+  Hw2 <- put(H, W2)
+  # The rows are taken only where the standard errors they give hold
+  # between the step and its half, every one of them, within
+  # se_axis_agree: a row is judged by what it does to the covariance and
+  # beside the other measured rows, not pair by pair. On a poisson GLMM of
+  # x + 1e6 the intercept's cross term moved by 8e-4 of its scale at a
+  # correlation within 1e-12 of 1, and the slope's standard error by a
+  # factor of 6600; on a mock whose weak row is 0.99 correlated with two
+  # others jointly, though 0.7 with each, a pairwise bound let through
+  # standard errors 1.94 times the true ones
+  # over the rows tier 3 keeps: one it empties or that curves downward is
+  # removed whatever the measurement says
+  keep <- which(ok & (seq_len(np) %in% done | (d > 0 & rmax > se_empty_row)))
+  se_of <- function(M) {
+    V <- tryCatch(solve(M[keep, keep, drop = FALSE]), error = function(e) NULL)
+    if (is.null(V) || !all(is.finite(diag(V))) || any(diag(V) <= 0)) {
+      return(NULL)
+    }
+    sqrt(diag(V))
+  }
+  s1 <- se_of(Hw)
+  s2 <- se_of(Hw2)
+  if (is.null(s1) || is.null(s2) ||
+        !(max(abs(s1 / s2 - 1)) <= se_axis_agree)) {
+    return(NULL)
+  }
+  En <- E
+  for (i in done) En[i, ] <- En[, i] <- abs(W[, i] - W2[, i])
   for (i in done) for (j in done) {
     if (i < j) {
-      H[i, j] <- H[j, i] <- (W[j, i] + W[i, j]) / 2
-      E[i, j] <- E[j, i] <- max(E[i, j], abs(W[j, i] - W[i, j]) / 2)
+      En[i, j] <- En[j, i] <- max(En[i, j], abs(W[j, i] - W[i, j]) / 2)
     }
   }
   # se_tier3() reads which rows the objective measured
-  attr(H, "remeasured") <- done
-  list(H = H, E = E)
+  attr(Hw, "remeasured") <- done
+  list(H = Hw, E = En)
 }
 
 #' Rows whose diagonal is at most this many times the row's own noise are
@@ -2731,30 +2867,22 @@ se_axis_remeasure <- function(fit, H, E) {
 #' @noRd
 se_axis_mult <- 100
 
-#' The largest share of the Hessian's largest diagonal that a row's noise
-#' may have for se_axis_remeasure() to ask the row: the cumulative
-#' threshold's noise was 1.8e-7 to 4.3e-7 against a largest diagonal of
-#' 57, a share of 3e-9 to 7.5e-9.
+#' How many times its noise the Hessian's best-resolved row must exceed
+#' for se_axis_remeasure() to ask any row: on the cumulative design with
+#' `(1 | g)` the log sd's row was 6.7e5 times its noise, and on
+#' test-se-limit.R's runs to a limit, whose Hessians are rough
+#' throughout, no row was above 168 times.
 #'
 #' @noRd
-se_axis_rel <- 1e-6
+se_axis_res <- 1e4
 
 #' How far the measurements of se_axis_remeasure() may disagree, as a
-#' share: the gradient's difference against the objective's, and either
-#' against the same at half the step. On the cumulative threshold they
-#' agreed within 2e-4 (1.3066e-9 against 1.3069e-9).
+#' share: the gradient's difference against the objective's, and each
+#' against the same at half the step and at a quarter. On the cumulative
+#' threshold they agreed within 2e-4 (1.3066e-9 against 1.3069e-9).
 #'
 #' @noRd
 se_axis_agree <- 0.01
-
-#' A diagonal within this share of what se_axis_remeasure() measures is
-#' kept as the Hessian has it, so that a fit it resolves well enough
-#' keeps its covariance bit for bit: on test-latres.R a diagonal of
-#' 1.236e-11 measured 1.262e-11 and is kept, where the cumulative
-#' threshold's -3.75e-7 to 9.77e-7 measured 1.307e-9.
-#'
-#' @noRd
-se_axis_keep <- 0.1
 
 #' Re-measure the unit-diagonal Hessian on the span of the directions
 #' `S` of `e` by symmetric second differences of the objective
@@ -3094,6 +3222,11 @@ sdr_rescue_hessian <- function(fit, sdr, H = NULL) {
   sdr$se_lost <- se_relabel(fit, an$lost)
   sdr$se_null <- an$null
   sdr$se_null_flat <- an$flat
+  # sdreport()'s `pdHess` is of the Hessian before the measurement
+  if (length(an$axis_rows)) {
+    sdr$se_axis <- list(rows = outer_par_names(fit)[an$axis_rows],
+                        pd = isTRUE(an$axis_pd))
+  }
   se_null_drop_held(fit, sdr)
 }
 
@@ -3120,11 +3253,36 @@ sdr_rescue_hessian <- function(fit, sdr, H = NULL) {
 se_null_drop_held <- function(fit, sdr) {
   N <- sdr$se_null
   lost <- sdr$se_lost
-  if (!NCOL(N) || !any(lost == "limit")) return(sdr)
+  # a latent block at its limit is held there too, as its boundary message
+  # says (latres_limit_report()): on a bernoulli ar(cov = TRUE) fit with
+  # sderr at 0.0015 and ar[1] at 1, the one flat direction (the two
+  # trading off at a fixed marginal sd) took every in-sample fitted()
+  # standard error, where the (1 | g) model the data read as gives them
+  lat <- tryCatch(latres_limit_par(fit, names(lost)),
+                  error = keep_missing(logical(length(lost))))
+  if (!NCOL(N) || !(any(lost == "limit") || any(lat))) return(sdr)
   nm <- outer_par_names(fit)
-  held <- se_limit_draw_held(fit, lost)
+  held <- se_limit_draw_held(fit, lost) | lat
   hpos <- match(names(lost)[held], nm)
+  # the parameters a direction moves, read in the unit-diagonal metric
+  # against the threshold that named them (se_tier3()): the latent's
+  # direction loads 2.2e-5 on a coefficient beside 0.71 on each of sderr
+  # and ar[1], and the coefficient is not on it
+  fl <- sdr$se_null_flat
+  U <- if (length(fl$dscale) == NROW(N) && all(is.finite(fl$dscale))) {
+    N * fl$dscale
+  } else N
+  U <- abs(U) / rep(pmax(sqrt(colSums(U^2)), .Machine$double.xmin),
+                    each = NROW(U))
+  tl <- if (isTRUE(is.finite(fl$tol))) fl$tol else sqrt(se_flat_tol)
   drop <- apply(N != 0, 2L, function(nz) any(nz) && all(which(nz) %in% hpos))
+  # the latent's own direction by its loadings, the others exactly as before
+  if (any(lat)) {
+    lpos <- match(names(lost)[lat], nm)
+    drop <- drop | apply(U > tl, 2L, function(on) {
+      any(on) && all(which(on) %in% lpos)
+    })
+  }
   keep <- which(!drop)
   if (any(drop)) {
     fl <- sdr$se_null_flat
@@ -3468,6 +3626,12 @@ se_report <- function(fit, lost, act) {
   # a family's own verdict is about identification, so it explains every
   # lost parameter but one a bound holds, which it does not mention
   lost <- lost[!names(lost) %in% ex$pars & !(ex$family & lost != "bound")]
+  # a latent block at its limit is said by latres_limit_report(), whose
+  # message names those parameters and says their Est.Error is NA: a
+  # bernoulli ar(cov = TRUE) fit with sderr at 0.0015 and ar[1] at 1, a
+  # ridge the objective measures as flat, also warned them "flat"
+  lost <- lost[!latres_limit_par(fit, names(lost))]
+  if (!length(lost)) return(invisible(NULL))
   kink <- lost == ald_se_reason
   if (any(kink)) ald_se_report(fit, lost[kink], act)
   lost <- lost[!kink]
@@ -3650,12 +3814,18 @@ se_boundary_names <- function(fit, lost) {
   # Not on the nested quadrature route (se_edge_sd())
   if (!se_edge_probed(fit)) return(character(0))
   th <- fit$estimates[["theta"]]
-  flat <- names(lost)[lost == "flat"]
-  if (!length(th) || !length(flat)) return(character(0))
+  if (!length(th)) return(character(0))
   om <- outer_par_map(fit)
   thn <- om$names[om$comp == "theta"]
   if (length(thn) != length(th)) return(character(0))
   sd_i <- tryCatch(log_sd_theta_index(fit), error = keep_missing(integer(0)))
+  # a log sd run so far toward zero that its Hessian row overflows is
+  # asked as a flat one is: a cumulative REML fit's group log sd at
+  # -354.9 was "nonfinite", and predict() drew at the estimates where a
+  # boundary holds the sd at zero and draws the rest
+  flat <- names(lost)[lost == "flat" |
+                        (lost == "nonfinite" & names(lost) %in% thn[sd_i])]
+  if (!length(flat)) return(character(0))
   kind <- character(0)
   for (bk in fit$frame[["re_blocks"]] %||% list()) {
     ti <- bk[["theta_idx"]]
@@ -3663,8 +3833,15 @@ se_boundary_names <- function(fit, lost) {
     cand <- ti[thn[ti] %in% flat]
     if (!length(cand)) next
     dir <- ifelse(cand %in% sd_i, -1, sign(th[cand]))
+    # a log sd whose row overflowed has no step further toward zero that
+    # the objective can take; level over a step back up, it is at zero
+    # (the cumulative fit at -354.9 rose by 1.6e-11 over 10 log units)
+    over <- thn[cand] %in% names(lost)[lost == "nonfinite"]
     edge <- cand[vapply(seq_along(cand), function(i) {
-      dir[i] != 0 && se_at_edge(fit, thn[cand[i]], dir[i])
+      dir[i] != 0 && (se_at_edge(fit, thn[cand[i]], dir[i]) ||
+                        (over[i] && cand[i] %in% sd_i &&
+                           se_edge_off(fit, thn[cand[i]], dir[i]) &&
+                           se_at_edge(fit, thn[cand[i]], -dir[i])))
     }, NA)]
     # an sd the optimizer left near zero short of an interior maximum is
     # flat toward zero too; a larger value that gains tells the two apart
@@ -4025,6 +4202,27 @@ se_at_edge <- function(fit, name, dir) {
   is.finite(f0) && is.finite(f1) && abs(f1 - f0) <= se_edge_tol
 }
 
+#' Does a step of se_at_edge()'s size along `dir` leave the objective's
+#' domain, where the objective is finite at the fit? Then the parameter
+#' has run to the end its parameterization can represent in that
+#' direction (a log sd whose exp(-2 theta) overflows toward zero).
+#'
+#' @noRd
+se_edge_off <- function(fit, name, dir) {
+  p <- fit$opt$par
+  j <- match(name, outer_par_names(fit))
+  if (is.na(j) || length(p) != length(outer_par_names(fit))) return(FALSE)
+  obj <- fit$obj
+  fn <- se_probe_fn(fit)
+  saved <- obj_state_save(obj)
+  on.exit(obj_state_restore(obj, saved), add = TRUE)
+  q <- p
+  q[j] <- q[j] + dir * se_edge_step
+  f0 <- tryCatch(se_quiet(fn(p)), error = function(e) NA_real_)
+  f1 <- tryCatch(se_quiet(fn(q)), error = function(e) NA_real_)
+  is.finite(f0) && !is.finite(f1)
+}
+
 #' Is a row under its noise floor curved all the same, measured along its own
 #' parameter at two steps, each a thousandth of its unit and more?
 #'
@@ -4238,7 +4436,7 @@ se_relabel <- function(fit, lost) {
   lk <- se_limit_info(fit)$kind
   lost[names(lost) %in% names(lk) & lost == "flat"] <- "limit"
   lost[names(lost) %in% se_boundary_names(fit, lost) &
-         lost == "flat"] <- "boundary"
+         lost %in% c("flat", "nonfinite")] <- "boundary"
   kind <- fit$cache$se_boundary_kind
   lost[names(lost) %in% names(kind)[kind == "short"] &
          lost == "flat"] <- "short"
@@ -4951,6 +5149,8 @@ jc_nonest <- function(jc, G, pos) {
   if (length(nc) == n && any(nc & !nul)) attr(out, "nocurv") <- nc & !nul
   sz <- attr(nan, "size")
   if (length(sz) == n && any(sz)) attr(out, "size") <- sz
+  rp <- attr(nan, "repair")
+  if (length(rp) == n && any(rp)) attr(out, "repair") <- rp
   out
 }
 
@@ -4980,8 +5180,10 @@ jc_nan_lost <- function(jc, G, pos) {
   j <- match(lp[!is.finite(dv)], pos)
   nc <- why[!is.finite(dv)] %in% c("nocurv", ald_se_reason)
   sz <- why[!is.finite(dv)] %in% "size"
+  rp <- why[!is.finite(dv)] %in% "repair"
   nc <- nc[!is.na(j)]
   sz <- sz[!is.na(j)]
+  rp <- rp[!is.na(j)]
   j <- j[!is.na(j)]
   if (!length(j)) return(out)
   cnt <- function(M) {
@@ -4995,7 +5197,10 @@ jc_nan_lost <- function(jc, G, pos) {
   # rows that read one lost to the size limit (joint_cov_repair())
   other <- if (any(!nc)) cnt(Gj[, !nc, drop = FALSE]) > 0 else FALSE
   any_sz <- if (any(sz)) cnt(Gj[, sz, drop = FALSE]) > 0 else FALSE
-  structure(out, nocurv = out & !other, size = out & any_sz)
+  # and one the repair could not carry into (get_joint_cov())
+  any_rp <- if (any(rp)) cnt(Gj[, rp, drop = FALSE]) > 0 else FALSE
+  structure(out, nocurv = out & !other, size = out & any_sz,
+            repair = out & any_rp)
 }
 
 #' The reasons of `sdr$se_lost`, unnamed, as jc_nan_lost() reads them. A
@@ -5195,6 +5400,20 @@ se_pred_warn <- function(bad, what = "predictions", fit = NULL) {
                 class = "frmtmb_se_lost_prediction")
     if (all(sz[bad %in% TRUE] %in% TRUE)) return(invisible(NULL))
   }
+  # rows that read a parameter the check's covariance could not reach
+  # (get_joint_cov())
+  rp <- attr(bad, "repair")
+  if (length(rp) == length(bad) && any(rp %in% TRUE)) {
+    frm_warning(sum(rp %in% TRUE), " of ", length(bad), " ", what,
+                " read parameters whose covariance this fit cannot give: ",
+                "the standard-error check replaced the curvature of the ",
+                "outer parameters, and the inner block of the joint ",
+                "precision does not invert to carry it to the others. ",
+                "Their standard errors are NaN; diagnose() shows the ",
+                "check's verdicts", call. = FALSE,
+                class = "frmtmb_se_lost_prediction")
+    if (all(rp[bad %in% TRUE] %in% TRUE)) return(invisible(NULL))
+  }
   # A parameter whose curvature where the fit stopped gives no variance
   # is not a direction the data leave open: on an asym_laplace() fit,
   # which stops at false convergence on the kinks of its likelihood, every
@@ -5214,10 +5433,19 @@ se_pred_warn <- function(bad, what = "predictions", fit = NULL) {
   lost <- if (!is.null(fit)) {
     names(tryCatch(sdr_of(fit)$se_lost, error = keep_missing(NULL)))
   }
+  # group terms with the same design (re_alias_null())
+  al <- if (!is.null(fit) && is.environment(fit$cache)) {
+    fit$cache$re_alias_terms
+  }
   frm_warning(sum(bad), " of ", length(bad), " ", what, " move along a ",
               "direction the fit does not determine (a parameter without ",
               "a standard error",
               if (length(lost)) paste0(": ", paste(lost, collapse = ", ")),
+              if (length(al)) {
+                paste0("; or the split between group terms with the same ",
+                       "design, whose variances only add: ",
+                       paste(al, collapse = "; "))
+              },
               "), so their standard errors are NaN; ",
               "summary() lists those parameters", call. = FALSE,
               class = "frmtmb_se_lost_prediction")
@@ -5272,6 +5500,15 @@ se_boundary_stop <- function(fit, g, control, gvec = NULL) {
   if (ok && g > tol) {
     g2 <- se_boundary_stop_rest(fit, gvec)
     ok <- g2 <= tol
+  }
+  # the boundary explains the code, not a stop short along the other
+  # parameters, which a Newton step over them measures (conv_headroom()
+  # holds a parameter at its edge): a cumulative REML fit with its group
+  # sd at zero stopped at the evaluation limit 0.183 below the maximum
+  # along a weak threshold, and as a boundary stop gave no warning
+  if (ok && !isTRUE(fit$opt$convergence == 0)) {
+    room <- tryCatch(conv_headroom(fit, gvec), error = keep_missing(NA_real_))
+    if (isTRUE(room > tol)) ok <- FALSE
   }
   fit$cache$se_boundary_stop <- ok
   # an sdreport taken at the fit (se = TRUE) predates the analysis and

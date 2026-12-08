@@ -103,9 +103,12 @@ test_that("dpar names are validated against the family", {
   expect_error(frm(bf(y ~ x, shape ~ z) + gaussian(),
                       data = NULL, dry_run = "spec"),
                "not available for family")
-  expect_error(frm(bf(y ~ x, sigma ~ z, sigma = 1) + gaussian(),
-                      data = NULL, dry_run = "spec"),
-               "Duplicated dpar")
+  # the later definition replaces the earlier one, as in brms
+  expect_message(f <- bf(y ~ x, sigma ~ z, sigma = 1),
+                 "Replacing initial definitions of parameters 'sigma'",
+                 fixed = TRUE)
+  expect_identical(f$pfix$sigma, 1)
+  expect_null(f$pforms$sigma)
   expect_error(bf(y ~ x, 3), "named")
 })
 

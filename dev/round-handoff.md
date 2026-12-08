@@ -12,12 +12,73 @@ releases, 2026-09-30 at the 0.67.0 release, 2026-10-06 at the
 0.80.0 release, 2026-11-10 at the 0.81.0 release, 2026-11-12 at the
 0.82.0 release, 2026-11-14 at the 0.83.0 release, 2026-11-18 at the
 0.84.0 release, 2026-12-01 at the 0.85.0 release, 2026-12-01 at
-the 0.86.0 release and 2026-12-05 at the 0.87.0 release. Read this, then
+the 0.86.0 release, 2026-12-05 at the 0.87.0 release and 2026-12-07 at the 0.88.0
+release. Read this, then
 `dev/extension-gaps-plan.md`, then `dev/organizer-rules.md` and
 `dev/lane-rules.md`. Read `dev/machine-library.md` BEFORE you run
 anything: the library has been lost NINE times, the ninth on
 2026-11-29 at a restart, with no known cause; the file records each
 loss and its restore.
+
+## The 0.88.0 round, opened 2026-12-05, consolidated 2026-12-06 to 2026-12-07
+
+`dev/round-20261205.md` is this round's record, and `dev/rel088-log.md` the
+consolidator's running log. Ten lanes on 259949fc (port224, compoisk, parity4,
+aldglobal2, gpjoint, slopes2, nlpole2, gpdraw, silent3, seremeas), each with
+`dev/<lane>-findings.md` and `dev/reviews/2026-12-06-<lane>.md` (FIX, fix rounds
+done). Merged by `dev/rel088-merge.sh` with one conflict (`fit_assembled()`'s
+signature, gpjoint and slopes2); silent3's later refusal decision re-merged by
+`dev/rel088-remerge.sh`. One merge defect fixed here: a centered fit's sparse
+joint covariance lacked silent3's alias null (`jcs_alias_add()`). The ported
+suite: bins 1 and 2 732 of 1084, 732 of 825 transferable (88.7%). The survey's
+headline stays 89.3, Wald [84.8, 93.9], with 0 verdict changes.
+
+Lane routeb (route (b) at the boundary) ran on a plain copy of the tree
+after the ten-lane build and was merged after it: 5778 fixed for 2 x 2 us()
+correlations, 5732 14 to 7, the rest filed. Its commit follows the release
+commit (`dev/rel088-commit.sh`; the release commit holds its eight files as
+it found them, `dev/rel088-preroutb.sh`). Its record, review and the 37
+scripts they cite are in its commit (`dev/routeb-findings.md`,
+`dev/reviews/2026-12-07-routeb.md`). NEWS and the help state costs measured on the merged
+build, one fit at a time (main, 2026-12-08).
+The commit script reads `dev/rel088-log/preroutb-rel/` (gitignored) for the
+release commit's copies of routeb's files: keep it until the commit is made.
+The routeb commit also corrects slopes2's "256 of 256" to 251 of 256 in NEWS
+and a comment (`dev/rel088-log/preroutb-extra/`, also needed at commit
+time); the release commit keeps 256 of 256, true there.
+After the release review (FIX, then SHIP): routeb's record, review and 37
+scripts committed with it; quantile costs and gp() multipliers from the merged
+build; NEWS sentences at 25 words or fewer; dry run exit 0, 854 paths.
+Then every cost figure in NEWS and the help was remeasured on the merged build
+(`dev/rel088-kt/cost2/`); the 2000-position gp() draw figure is removed
+(frm() refuses an exact gp() above 500 positions); dry run exit 0, 875 paths.
+After routeb's merge: survey 0 verdict changes, headline 89.3; frmtmb
+R CMD check 1 NOTE (V8); 3795 functions, 0 differ; dry run exit 0.
+
+Versions: frmtmb **0.88.0**; frmtmb.eam 0.16.0 and frmtmb.learn 0.8.0 (each
+needs frmtmb 0.88.0); frmtmb.sample 0.32.0 (floor 0.87.0, its suite passes on
+0.87.1). The library is `C:/Users/adf44/source/r/rellib-r28`; `rellib-r27` keeps
+0.87.1; brms 2.24.0 and mice 3.20.0 are in the user library (no uplib).
+
+### What to know next time
+
+- A lane can change files after its merge (a user decision, a rewritten commit
+  message, a diagnosis script): list every lane again against its merge stamp
+  before the tiers, and rebuild a shared path from the base with every lane's
+  current file (`dev/rel088-remerge.sh`) rather than patching it.
+- Git Bash `sed -i` and `sed` with output redirected can drop CR bytes of a
+  CRLF file; check `tr -cd '\r' | wc -c` against `wc -l` after any edit, and
+  use perl with `:raw` for line moves.
+- A gitignored log folder the port tooling writes into
+  (`dev/brmsport-bin2-log/`) does not exist in a fresh worktree: create it
+  before `dev/brmsport-bin2-all.sh`.
+- The port generator copies a verdict's reason into the generated tests:
+  a dev/ path in a hand-written verdict reaches a shipped file. Grep the
+  generated tests after a regeneration.
+- `dev/release/*-files/` and `*-sessions/` are not gitignored: the commit
+  script excludes them.
+- test-xbeta-zibb-hurdle-cum.R:454 warns under this machine's OpenBLAS copies
+  on 0.87.1 too (filed LOW); ubuntu CI was green at 259949fc.
 
 ## The 0.87.0 round (brms 2.24.0), opened 2026-12-03, consolidated 2026-12-04 to 2026-12-05
 

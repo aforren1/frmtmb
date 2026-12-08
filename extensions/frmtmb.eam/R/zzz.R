@@ -18,7 +18,10 @@
   # indicator had to travel as vint(), which meant the user hand-coded
   # a factor to 0/1 for a family that could have done it. This is that
   # coercion, contributed once.
-  frmtmb_register_aterm("dec", arity = 1L, coerce = ddm_coerce_dec)
+  # The density of a response time is a density of the time and the
+  # boundary together, so other dec() values are other data to anova().
+  frmtmb_register_aterm("dec", arity = 1L, coerce = ddm_coerce_dec,
+                        observed = TRUE)
   # Which trials share a non-decision-time bound. The bound is the
   # group's own fastest response, so a subject deviation on `ndt` is a
   # deviation on a fraction of that subject's floor rather than of the

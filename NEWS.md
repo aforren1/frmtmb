@@ -1,3 +1,519 @@
+# frmtmb 0.88.0
+
+## Families
+
+* `xbeta()` and `zero_one_inflated_beta()` have a CDF, brms's
+  `pxbeta()` and `pzero_one_inflated_beta()`. A `mixture()` with an
+  `xbeta()` component can now take `cens()`. brms 2.24.0 has no such
+  model: its program calls `xbeta_lcdf()`, which it does not define.
+  `cens()` and `trunc()` on these families alone are still refused, as
+  brms 2.24.0 refuses them.
+
+## COM-Poisson
+
+* The two COM-Poisson families, `compois()` and `brmsfamily("com_poisson")`, no
+  longer read RTMB's `dcompois()` and `dcompois2()`. Their densities, CDFs and
+  survivors, and the mean form's rate, are frmtmb's own sums over the counts,
+  exact to rounding. Each sum runs out from its largest term until a geometric
+  bound puts the rest below `2^-60` of it. The number of terms is not fixed. The
+  derivatives of each sum are the cumulants of the same sums. They are exact to
+  the fourth order for `brmsfamily("com_poisson")` and to the third for
+  `compois()`. RTMB's normalizing constant is a Laplace approximation in one
+  region. In that region the mode is above 100, the mode times the dispersion is
+  above 200, and the dispersion is below twice the mode. There the constant is
+  up to `1.05e-4` too large on the log scale, at a mode of 101 and a dispersion
+  just below 202. It has a step of `9.2e-7` where the mode crosses 100 at a
+  dispersion of 3. Its series stopped at 10000 terms on each side of the mode,
+  `9.4e-2` short at a mode of 1000 and a dispersion of `1e-4`. The reference is
+  a 128-bit sum on a grid of 210 points over the plane. Against it,
+  `brmsfamily("com_poisson")`'s log normalizing constant is now within
+  `1.4e-14`, relative. The family's log mass, log CDF and log survivor are
+  within `2.5e-12`. `compois()`'s are within `3.5e-11`, except where the
+  dispersion is large and the mean near a whole number (`?frmtmb-families`). A
+  `com_poisson`
+  fit of 400 counts near 150 at a dispersion of 3 now has brms 2.24.0's
+  log-likelihood to `6e-11`, where it was `1.8e-4` off. A `compois()` fit there
+  now differs from glmmTMB's by that `1.8e-4`, which is the error of glmmTMB's
+  constant. In either region a row's log-likelihood changes by RTMB's error, up
+  to `1.05e-4` in the first and `9.4e-2` past the term limit; elsewhere by
+  rounding.
+* The survivor of both COM-Poisson families is summed to its own bound on each
+  row. It had a window of `40 * sqrt(q)` terms, at most 4000, sized by the
+  largest count of the call. It used a geometric bound for the rest. `log S` was
+  `7.0e-2` off at a mode of `1e5`, a dispersion of `0.002` and a count 5
+  standard deviations above the mode. A count bound that is not a whole number
+  is read as the whole count below it.
+* The exact sums cost time. R computes them on every evaluation, over about 20
+  standard deviations of the distribution per row. Besides this, R does about
+  0.1 milliseconds of work a row. Each row is its own node on the tape, so a
+  model with random effects keeps the Hessian sparsity it had. These fit times
+  are against 0.87.1, one fit at a time, on 400 counts at a dispersion of 0.5.
+  Counts near 20 take 1.7 to 6.8 times as long without random effects. With a
+  20-level random intercept, `brmsfamily("com_poisson")` takes 2.7 times as long
+  and `compois()` half as long. With a random intercept per observation (500 or
+  1500 rows), they take 7.2 to 7.7 times and 1.3 times as long. Counts near 150
+  at a dispersion of 3 take 11 to 16 times as long. Counts near 3000 take 0.6 to
+  2.2 times as long without random effects. With a 20-level random intercept
+  they take 36 to 135 times as long (`brmsfamily("com_poisson")`: 0.3 seconds to
+  43 seconds). The log-likelihoods agree with 0.87.1's to `2e-9`, except near
+  150 and 3000, where RTMB's constant was a Laplace approximation; there they
+  differ by its error (up to `1.8e-4` over 400 rows), which is the correction,
+  not a new error.
+* BREAKING: a COM-Poisson row has a log-likelihood of `NaN` if its sum would
+  need more than `2^24` terms, or if its mode is above `1e9`. A warning names
+  the limit. At a mode of 1e4, a dispersion of `1e-7` is past the term limit and
+  `1e-6` is not. RTMB returned a value cut short there. Counts of 1e9 or more
+  are refused before a fit.
+* `compois()`'s rate solve keeps a bracket of the root, so it converges
+  where the dispersion is large and the mean is near a whole number.
+  RTMB's stopped with "Maximum number of iterations exceeded" at a mean
+  of `0.001` and a dispersion of 200, where its log mass was 199 off.
+
+## Quantile regression
+
+* BREAKING: frmtmb now searches some `asym_laplace()` and
+  `zero_inflated_asym_laplace()` fits for the highest maximum of their
+  likelihood. Such a fit has no random effects and a constant sigma. Its
+  quantile has a model of one term on the logit link (`bf(y ~ x, quantile ~
+  z)`). That likelihood has several local maxima: on 40 simulated data sets of
+  200 rows, 17 fits stopped below the highest, by up to 1.89, and warned
+  `frmtmb_ald_local` with code 1. The search is a branch and bound over the
+  model's two coefficients on the whole plane. At each point, sigma and the
+  location are solved exactly. On 120 simulated data sets, every fit is now
+  proved the highest maximum, with code 0 and no convergence warning. These data
+  sets had gaussian, t(3) and asymmetric Laplace errors, a binary `z` and case
+  weights. The search is slow. It takes 0.83 to 1.3 s of CPU time at 200 rows,
+  3.4 to 4.1 s at 1000 and 22 to 25 s at 5000. Before, by the same measure at
+  200 rows (the least CPU time of 3 fits), a fit took 0.01 to 0.02 s.
+  Another 48 data sets had 200 rows each. They had exponential, lognormal,
+  chi-squared, t(3) and gaussian errors, and gaussian errors with one `z` far
+  out. On 42 of the 43 that the search ran on, it took 0.96 to 5.69 s. Of those
+  43 fits, 11 are higher than before, by 1.5e-4 to 1.96. On 9 of those 43 the
+  likelihood has no maximum: it still rises as the quantile of one response goes
+  to 0 or 1 at every value of the term. The fit then warns so and keeps the
+  highest point the search found, instead of a point that only looked like a
+  maximum. A search can reach the work cap (`options(frmtmb.ald_scale_work =
+  )`). It then stops after 34.4 s at 200 rows and 53.6 s at 20000 rows, one fit
+  at a time. It keeps the highest point it found and warns that the fit is
+  local; that happened on 1 of the 43. `frm_bootstrap()` pays the search in
+  every replicate: 0.88 s per replicate at 200 rows and 2.8 s at 1000, against
+  0.02 to 0.07 s. A fixed quantile needs no search. A quantile model of
+  more terms or another link, one beside a scale model, or one with a bound on
+  its coefficients stays local.
+* `quantile_elf()` fits start their sigma and step their location in the units
+  of the response, as the other location-scale families do. A `gp()` term in
+  them starts from the response. With the response in units 1000 times larger, 2
+  of 40 fits of `y ~ x + (1 | g)` stopped short of the maximum. 16 of the 40
+  warned that the intercept's standard error was lost. Now none does either.
+* BREAKING: under the Laplace approximation, `frm()` now also refuses two kinds
+  of `asym_laplace()` or `zero_inflated_asym_laplace()` model. The first has an
+  exact `gp()` or an `rr()` term in `mu`. The second has a group-level term in
+  `mu` beside a `me()` value that only `mu` reads, through a fixed slope. Their
+  effects enter `mu` linearly as standard normal factors (or a gaussian latent
+  value) that a free scale multiplies. So the data give them no curvature, and
+  the approximation never falls as the scale grows: it has no maximum. These
+  fits ended at code 1 with convergence warnings; on an exact `gp()` TMB's inner
+  search missed the mode by 97 at 7.4 times the fitted sd, so its objective
+  appeared to fall there. A `me()` value in a product of two, or read by `sigma`
+  or another response, stays allowed.
+* BREAKING: `frm()` now integrates the group-level terms of a `quantile_elf()`
+  model by quadrature (`quadrature = TRUE`). It does this when the call does not
+  set `quadrature` and the rule applies. The rule covers scalar terms of one
+  grouping factor, or of two nested ones. At a small smoothing the Laplace
+  approximation is a sawtooth in the group sd. Its highest point is not the
+  integrated likelihood's. The check that warns of a stop on a tooth missed some
+  of these stops. On 150 simulated fits at smoothing 0.1 to 0.5, 14 stopped
+  below a point of their own profile. Of them, 3 had code 0 and no warning. The
+  approximation was up to 10.9 from the integrated log-likelihood. With
+  quadrature none stopped short or warned, at smoothing 0.1 to 1, and the
+  log-likelihood is within 1.1e-3 of each group's integral. A fit takes 0.14 to
+  0.27 s at 80 to 100 rows, against 0.06 to 0.12 s (the median of 50 fits at
+  each smoothing level). At 120 rows a nested
+  `(1 | g / k)` took 2.7 s against 0.2 s, and a `cens()` model 17.1 s against
+  4.2 s.
+  `quadrature = FALSE` keeps the Laplace approximation and its check. The rule
+  refuses crossed, correlated or `mm()` terms, slopes, and a group-level term in
+  `sigma`. Such a model is fitted by the Laplace approximation, as before, after
+  an attempt at quadrature. The attempt took 0.00 s (an `mm()` term on 120 rows)
+  to 0.20 s (a nested model on 2000 rows that needed too much memory). Any other
+  error on the quadrature route stops the fit. `vcov_cluster()` refuses a
+  quadrature fit, so its cluster sandwich needs `quadrature = FALSE`.
+
+## Censoring and truncation
+
+* BREAKING: a `trunc()` bound of a count response that is not a whole number now
+  admits the counts inside the bound. This is how brms 2.24.0 reads it
+  (brms#1923): `lb = 2.5` is `Y >= 3` and `ub = 6.5` is `Y <= 6`. `frm()` still
+  refuses such a bound, but `newdata` can carry one. Before, `fitted()`,
+  `predict()` and the row density `row_lpdf()` read `lb = 2.5` as `Y >= 2`: a
+  poisson row at `y = 3` with mean 3 in `trunc(lb = 2.5, ub = 6)` had a log
+  density of -1.231. Its log density in brms is -0.886. A bound just below a
+  whole number was worse, because the count CDFs are exact only at whole
+  numbers: at `lb = 1.999999` the same row had a log density of +689.3. One
+  family differs from brms 2.24.0: `discrete_weibull()`. For it, brms's
+  log-likelihood rounds a fractional `ub` to the nearest whole number (`ub =
+  6.7` is `Y <= 7`). Here frmtmb reads `Y <= 6`, as brms's own
+  `posterior_epred()` does.
+
+## Formulas
+
+* BREAKING: `bf()` with a parameter given twice keeps the later definition with
+  brms's message "Replacing initial definitions of parameters". This applies to
+  `bf(y ~ x, sigma ~ z, sigma ~ w)`. It also applies to `bf(f, sigma ~ w)` on an
+  `f` that has `sigma`, and to a parameter that an `nlf()` body of `f` defines.
+  Before, it stopped with "Duplicated dpar formula". As in brms, the message
+  names each definition that is replaced, so three formulas of `sigma` name it
+  twice. A name repeated on one left side, as in `sigma + sigma ~ x`, is read
+  once, as brms reads it.
+
+## Nonlinear formulas
+
+* BREAKING: a nonlinear fit can restart from past the poles of its body. The
+  restart reads a denominator that is affine in a monotone function of a
+  coefficient. `a / (exp(b) - x)` has a pole at `b = log(x)` for each row. `a /
+  (b^3 + x^3)` has one at `b = -x`. `a / (sinh(b) - x)` has one at `b =
+  asinh(x)`, and `a / (log(b) - x)` at `b = exp(x)`. Before, only a denominator
+  affine in the coefficient itself was read. The data were `y = 1 / (2 - x)`
+  plus noise. With a hole in the data, the default fit of `a / (exp(b) - x)`
+  stopped 588.2 to 683.3 below the maximum. With no hole, it stopped 1284.7 to
+  3993.4 below. It stopped with return code 0 and no condition. It now reaches
+  the maximum and says so in a message. A denominator with two poles for a row,
+  such as `b^2 - x`, is still not read.
+* BREAKING: a nonlinear fit beyond one end of the poles of its body is restarted
+  past the other end. A ridge to a limit of the body reaches both ends: `Vm * xp
+  / (K + xp)` reaches the same limit, `(Vm / K) * xp`, as `K` grows toward
+  either infinity. On binomial data with the pole at `K = -6`, the default fit
+  ended at `K` 8.3e7 to 7.3e9 with a warning. That pole is beyond the rows'
+  poles. The fit was 8.3 to 21.3 below the maximum, and it now reaches it. The
+  run
+  from there is kept only when it is a maximum. Its return code must be 0, or a
+  code that the fit's own check finds at the maximum. It must lose no standard
+  error. A coefficient on a bound must have its gradient point out of the box.
+  Where `start` is given, frm() keeps the fit from it, and now warns when such a
+  run beats it.
+* BREAKING: a body can have two poles, such as `a / ((x + b) * (x + c))`. Then
+  each coefficient is moved into its gap of the data. The restart runs again
+  from each fit it keeps, up to three more times, and the message names each
+  start. Before, one coefficient was moved and the fit stopped 353 to 404 below
+  the maximum.
+* A squared denominator can have rows that are all large, such as `(x + b)^2`
+  with every `x` above about 2e4. Such a denominator is no longer read as affine
+  in `b`. Its poles were read at those of its linearization, at half the true
+  distance, and the restart made runs from there that lost.
+
+## Smooths
+
+* `predict()` and the other `newdata` readers take a character column for the
+  grouping factor of a smooth, as brms 2.24.0 does. This applies to an `s(g, bs
+  = "re")` or `s(x, g, bs = "fs")` smooth. Before, mgcv stopped with "'names'
+  attribute must be the same length as the vector".
+* The refit of a smooth's standard deviation from the other side of its boundary
+  retries its run-down start below the stop in one case. That is when the far
+  start is not finite and the stop is far below the term's scale. The retry was
+  held at the stop, read the stop's own value as a tie, and sent the run up.
+
+## Mixing weights
+
+* `summary()` of a `mixture()` gives the mixing weights a standard
+  error and an interval, as `fitted(dpar = "theta1")` does. Before,
+  these were `NA`.
+* `fitted(dpar = "theta<k>")` on a new level of a mixture with a group term on
+  any theta draws the new level's effect on every theta. This is because each
+  weight is a softmax over all of them. It drew theta<k>'s alone: on a `(1 | p |
+  g)` on two thetas it read 0.426 where draws on both read 0.387. Its
+  `Est.Error` was 1.5 to 1.8 times too large. With `theta1 ~ 1 + (1 | g)` and
+  `theta2 ~ 1`, theta2 read 0.379853 where it reads 0.369062 now.
+* `frm_linpred(dpar = "theta<k>", se.fit = TRUE)` at a new level takes the new
+  level's variance over the thetas jointly. It added each theta's as
+  independent. On a `(1 | p | g)` on two thetas, that gave 2.1 to 5.3 times the
+  delta method's variance. The correlations there were 0.68 to 0.93.
+
+## Fitting
+
+* A fit's optimizer can restart from a larger standard deviation and keep the
+  restart. Such a fit warns when the restart stopped at an end where a prior's
+  density is infinite, as the fit's first stop does. The check read the first
+  stop only.
+* BREAKING: a latent `ar(cov = TRUE)` block can be at its limit, with sderr near
+  0 and `ar[1]` at 1. In what predictions read, the block is held at its limit,
+  as its boundary message says. That message speaks for the parameters the
+  standard-error check loses there. It takes the place of the standard-error
+  warning. On a bernoulli fit whose `ar[1]` ran to 1, a new group's `fitted()`
+  standard error is 0.13379, where it was `NaN`. That is the standard error of
+  the `(1 | g)` model the data read as. The in-sample ones are unchanged.
+* BREAKING: a group standard deviation whose Hessian row overflows at
+  zero (a log sd of -354.9) is a boundary fit, as a flat one is.
+  `predict()` then holds it at zero and draws the rest, where it drew at
+  the estimates alone.
+* A boundary fit at a nonzero optimizer code still gets its convergence warning
+  in one case. That is where a Newton step over the other parameters would gain
+  more than `grad_tol`.
+* BREAKING: `fitted(dpar = )`, `frm_linpred(se.fit = TRUE)` and `hypothesis()`
+  act as `fitted()` already did for the expected response. They give `NaN` with
+  a warning where a parameter at its limit moves the value over the range where
+  the likelihood is level. On a zero-inflated Poisson fit whose `zi_x` ran to
+  its end, `zi` at new rows kept standard errors of 0.05 to 0.20. Over the
+  range where the likelihood is level, `zi` goes from about 0.9 to 0.
+
+## Random slopes
+
+* BREAKING: under the default `autoscale`, some fits with a random slope are
+  fitted from up to three starts and report the best. These are fits with a
+  slope that autoscale can center exactly: an intercept beside it, in `us()`,
+  `cs()` of two columns or `gr()`. The first start is the fit's own route, as
+  before. The second is the plain fit or the fit from the pre-fit centered on
+  the column's mean. The third is the fit from a pre-fit centered on the
+  column's median and scaled by its median absolute deviation. The likelihood of
+  such a slope can have more than one maximum, and which one a fit reaches
+  depends on where it starts. A fit from another start replaces the default's
+  own only where it is higher by more than `grad_tol`; then a message of class
+  `frmtmb_autoscale_starts` gives the gap, which proves that the default's own
+  start stopped short. The reference is the best of four fits of the same model.
+  These are the plain fit and the default. The other two are fits on the column
+  standardized by its mean and sd, and by its median and median absolute
+  deviation. A sweep of awkward columns had 240 fits. Against that best, the
+  default was short by more than 1e-3 on 70 of them, 46 with no warning. It is
+  now short on 21. Of those, 16 are a slope with no intercept, which has no
+  exact centering and keeps the single fit. Other columns were two doses with a
+  few rows far out, and a year with 30 percent of its rows 0. On these, the
+  default was short on 57 of 120. Of those, 47 had no warning, and the fits were
+  short by up to 35.2 units. It is now short on 2, both warned. A fit whose own
+  start reaches the best keeps its estimates and standard errors bit for bit
+  (256 of 256 such fits). Measured one
+  fit at a time, the cost is a median of 3.0 times 0.87.1's fit time. Over fits
+  of 0.05 seconds or more it is at worst 5.7 times (two slopes, a year column,
+  1000 rows). The memory is the same (median 1.01 times, at worst 1.29 times).
+  `autoscale = FALSE` keeps the single fit.
+* The joint covariance of a fit with a centered random slope is read by sparse
+  solves in the centered coordinates. This holds at any size, and also where the
+  standard-error check repaired the outer covariance. The fit keeps no dense
+  factor of it. Above the dense factor's limit (`options(frmtmb.joint_root_max =
+  )`) and on a repaired covariance it was inverted in the model's coordinates,
+  where it is near singular: in-sample `fitted()` standard errors were up to
+  3.7e-2 off at a year's sd of 0.01, with a warning of class
+  `frmtmb_joint_lossy`; they are now within 3.3e-10, with no warning. The first
+  reader of the joint covariance (`fitted()`, `emmeans()`) takes 3.5 s at 6006
+  joint parameters, not 35.6 s. It takes 1.8 s at 3510, not 10.6 s; a saved fit
+  after `fitted()` is 4.8 MB there, not 331 MB.
+
+## Standard errors
+
+* `vcov()`, `summary()` and `hypothesis()` of a REML fit on an ill-conditioned
+  design read only the blocks they need from its dense joint factor. They no
+  longer keep the whole joint covariance on the fit. At 3508 joint parameters
+  the saved fit after `vcov()` was 186 MB and is now 50 MB (the factor itself).
+  The first `vcov()` takes 7.0 s, not 9.5 s.
+* A prediction through one of two aliased group terms has no standard
+  error. With `(1 | g) + (1 | g2)` and `g2` a relabeled `g`, only the sum
+  of the two variances is identified, on every fit.
+  `fitted(re_formula = ~ (1 | g))` read a finite standard error: 0.29 to
+  0.40 where the fit lost the split, and 0.57 to 1231 where the Hessian
+  check passed it. It reads `NaN` now, with the warning of class
+  `frmtmb_se_lost_prediction`, which names the two terms. The alias is
+  read from the design: two group terms whose columns are the same
+  columns, level for level. A prediction through both terms keeps its
+  standard error, and a near alias (one row of another level) is not
+  read as one.
+* The standard-error check measures more rows of the outer Hessian again by the
+  objective where its finite differences do not resolve the curvature: a row
+  with no noise estimate, such as the only outer parameter; a row that the check
+  would otherwise call empty; a row whose diagonal is not positive; and a row of
+  a Hessian whose largest diagonal is much larger than the row's. This last case
+  is now judged by how well the best row is resolved. A cross term is judged on
+  its own scale. The measurement is also checked at a quarter of its step. The
+  measured rows are taken only where every standard error they give agrees,
+  within 1 percent, between the step and its half. A test used cumulative REML
+  fits of a degree-7 raw polynomial, on three designs. The first threshold and
+  every coefficient's standard error were lost on 20 of 20, 14 of 20 and 20 of
+  20 draws. Now nothing is lost, and the coefficients' standard errors are
+  within 0.3 percent of an RTMB reference. A measured diagonal now replaces the
+  finite-difference one unless the two agree within the measurement's own noise;
+  within 10 percent, as before, a cumulative REML threshold's standard error
+  moved with rounding between 0.952 and 1.0014 of a Richardson reference. It now
+  stays within 2e-4 of it.
+* `diagnose()` reports whether the Hessian that the standard errors read
+  is positive definite, and names the rows the check measured again
+  (`remeasured`). Before, it printed "Hessian positive definite: FALSE"
+  beside finite standard errors.
+* The check can change the outer covariance, and the inner block of the joint
+  precision can fail to invert. Where both happen, `summary()`, `vcov()`,
+  `fitted()` and `predict()` give `NaN` with a warning that says why. Before,
+  they read the joint precision's inverse, which holds the Hessian that the
+  check replaced, and said nothing.
+* `fitted()` warns when every standard error is missing because the fit
+  stopped short with every outer parameter lost. Before, it gave `NA` in
+  every entry and only the fit's convergence warning.
+* The warning that some standard errors are not finite is no longer
+  used up by a call that frmtmb silences itself: `summary()` reads
+  `vcov()` under `suppressWarnings()` first, and then showed `NaN`
+  standard errors with no warning.
+
+## Model comparison
+
+* `anova()` refuses two fits of the same response under other values of a
+  registered addition term that is part of the observation. This is as it
+  refuses other `cens()` or `weights()` values. It also refuses them when one
+  fit has the term and the other does not. `frmtmb_register_aterm(observed =
+  TRUE)` declares such a term; the default, `FALSE`, is a covariate of the
+  density, as `vint()` is. frmtmb.eam's `dec()` is observed: two wiener fits of
+  the same times with 30 of 300 boundaries flipped compared, with a
+  likelihood-ratio statistic of -77.5.
+* `anova()` of two `frm_multiple()` fits checks each imputation as
+  `anova()` of two fits does: the same rows, the same response values,
+  and the same `cens()`, `weights()` and `me()` terms. It compared the
+  row counts only, so two `mice()` runs that imputed other response
+  values compared.
+
+## Gaussian processes
+
+* `gp(x, by = g, scale = FALSE)` where a level of `g` has one distinct
+  value of `x` is refused by name: that level has no length scale to
+  estimate. Before, it stopped with "incorrect number of dimensions".
+  brms 2.24.0 fits this model from the length scale's prior, and
+  frmtmb does not yet.
+* BREAKING: a fit with two or more exact `gp()` length scales gets one more
+  start. That is a fit with the levels of `gp(x, by = g)` or with several exact
+  `gp()` terms. It is also a fit with one exact `gp(x, x2, iso = FALSE)`. The
+  starts before it set every length scale of a field to one value. With two or
+  more fields, the second start moves every field at one share of its distance.
+  So no start reached a field that is rough along one coordinate and smooth
+  along another, or two terms of different roughness. The new start begins at
+  the best of those shares and moves one unit at a time: every length scale of
+  one term, then of one level, and each coordinate of an `iso = FALSE` field on
+  its own. The fit descends from each start and keeps the highest end. On 660
+  simulated fits of 16 such models, 59 stopped short of the maximum at
+  convergence code 0 with no warning. They were short by up to 25.9 (6 by more
+  than 10). Now 42 do, by up to 7.3 (none by more than 10); 20 fits end higher,
+  and none ends more than 1e-3 lower. Six fits that did not move, each with its
+  noise at the nugget, now warn otherwise. Four report code 1 where they
+  reported 0. One that was silent names the nugget (`frmtmb_gp_nugget`), and
+  one names it no more. Of 40 fits of one `gp(x, x2, iso = FALSE)` field, 7
+  stopped silently
+  short by up to 14.2; now 3 do, by up to 3.1. The starts multiply the time of
+  such a fit by 1.28, and of `gp(x, x2, by = g, iso = FALSE)` by 1.48. Most fits
+  still short are on a step-shaped curve, or are poisson, bernoulli or binomial
+  fits. In the second case the higher value is a white-noise field, which the
+  fit refuses on purpose.
+* BREAKING: the gaussian start of a model with an exact `gp()` now reads an
+  approximate `gp(..., k = )` beside it. Its covariance could not be formed
+  where the start differentiates it. So the start fell back to the working
+  response, which leaves the approximate field out. As a result, every exact
+  field started long. The marginal sweeps no approximate field's length scale,
+  so the working response's start, which the fit had before, stays a start after
+  the marginal's: from the marginal's maximum alone `y ~ gp(x) + gp(x2, k = 5)`
+  switched the approximate field off and stopped 5.27 short. Of 40 simulated
+  fits of `y ~ g + gp(x, by = g) + gp(x2, k = 10)`, 9 stopped short at code 0.
+  They gave no warning and were short by up to 14.1; now none do. Of 40 fits of
+  `y ~ gp(x) + gp(x2, k = 10)`, 2 stopped short by up to 29.8; now none do.
+  There were 140 more fits with `k =` 5, 10 and 40. Their variants were a
+  by-term, an `iso = FALSE` approximate field, `sigma ~ z` and poisson
+  responses. Of these,
+  24 stopped silently short, by up to 40.9. Now 9 do, each as short as before.
+  These are those with `sigma ~ z` or a poisson response, which this start does
+  not reach. None ends more than 1e-3 lower. The approximate field's length
+  scale can fall below what its basis resolves. There its sd and length scale
+  trade along a flat ridge. The start places it at the edge of that region. The
+  two starts take 1.6 to 2.2 times as long as the working start alone. Standard
+  errors are computed as before: the marginal serves the start only.
+* BREAKING: `refit()` now reads a `gp()` field, exact or approximate, again at
+  its optimum, as a cold fit does. The readings are those of a nonlinear body,
+  of the mean's working response, of the length scale's profile, and the grid of
+  an approximate field. On 100 simulated refits of `bf(y ~ gp(x), sigma ~ z)` to
+  a new response, 2 stopped below a cold fit on that response. They were below
+  by 6.63 and 1.30, at code 0 with no warning; now none do. Refits of models
+  with approximate `gp(x, k = 10)` fields end 0.09 to 0.57 higher on some
+  responses. One that stopped at code 1 now ends at code 0. So a refit of a
+  `gp()` model, and `frm_bootstrap()` on it, takes longer. On simulated
+  bootstraps of 10 refits, it takes 1.9 to 3.8 times as long for `bf(y ~ gp(x),
+  sigma ~ z)`. For `gp(x, k = 12)` it takes 1.4 to 1.6 times as long. A `start`
+  given to `refit()` turns the readings off.
+* BREAKING: `predict()` draws an exact `gp()` field from its law given each
+  draw's own parameters. Beside other group-level terms, those terms are drawn
+  from their joint law with the field at the draw's parameters. The terms
+  `re_formula` drops are drawn too. The field is then drawn given them.
+
+  Before:
+
+  - Under `REML = TRUE` or `frmtmb_control(profile = TRUE)`, a field beside
+    another group-level term was drawn to first order. An example is `y ~
+    gp(x) + (1 | g)`. On three gaussian fixtures the prediction at a fitted
+    position spread 2.0 to 11.8 times as wide as the exact law given the
+    parameters says. Its 95 percent interval held 99.9 to 100 percent of that
+    law's draws.
+  - Where the field's mode was taken, its deviation came from the precision at
+    the estimates. It was read through each draw's own sd and length scale. The
+    prediction spread 1.06 to 1.32 times too wide.
+  - With `re_formula = NA` beside `(1 | g)`, the prediction spread 1.06 to 1.23
+    times the exact law under maximum likelihood. Under REML it spread 5.4 to
+    6.0 times.
+
+  Now, on two gaussian fixtures with `(1 | g)`, maximum likelihood and REML:
+
+  - With `re_formula = NA` the ratio is 0.96 to 1.02, and the interval holds
+    94.3 to 95.6 percent of the exact law's draws.
+  - At a new level the ratio is 0.96 to 0.99, and the interval holds 93.9 to
+    95.0 percent.
+  - With every term kept, the variance of the drawn mean at each row is 0.92 to
+    1.05 of the exact law's, pooled 1.00 to 1.01.
+  - A field alone reads 1.01 to 1.02.
+  - On a poisson field at the estimates, the drawn mean of `mu` sits 0.6 to 2.9
+    percent above the exact law's. A long sampler of that law measured this. Its
+    sd is 0.995 to 1.04 of the law's.
+
+  A draw beside `(1 | g)` at 500 positions takes 0.38 to 0.51 s, under maximum
+  likelihood and REML. Under maximum likelihood, 0.87.1 took 0.34 s a draw.
+
+  Where Newton steps cannot take the field's mode, the draw is as before. This
+  is so for a `gp()` in a nonlinear predictor or in a distributional parameter
+  other than the mean. It is also so for two exact `gp()` terms, more than one
+  response, an autocorrelation term, `me()` or `mi()`. There, maximum likelihood
+  keeps the tape's inner solve, and REML and profile keep the first-order draw.
+
+## Predictions
+
+* BREAKING: `fitted()` on a new row reports `NA` as `Estimate` and `Est.Error`
+  where the expected response has no finite mean: a lognormal whose `sigma`
+  reads the row's draw (a `me()` value, a latent or a new level's effects). A
+  lognormal mixture component's `sigma` can read the draw, and so can a
+  nonlinear `sigma` body. Before, `fitted()` reported the 11-node Gauss-Hermite
+  mean. That read
+  222685 on a lognormal mixture at a `sigma` link sd of 0.555, where means of
+  4000 draws read 2.455 to 2.666. This holds at any positive size of the draw, a
+  group sd near 0 among them: at a fitted sd of 1.92e-5 the row read the plug-in
+  1.93343, and reads `NA` now. The warning of class `frmtmb_mean_not_finite`
+  stays, and the `Q` columns are the draw's quantiles as before.
+  `conditional_effects()` reports `se__` as `NA` on those rows. A row whose
+  draws do not reach `sigma` keeps its mean.
+
+## Conditional effects
+
+* BREAKING: `conditional_effects()` lists the grouping factor of a smooth in its
+  default displays, as brms 2.24.0 does. Each level shows its own curve, because
+  `re_formula = NA` keeps every smooth. The displays that change: `s(x, g, bs =
+  "fs")` gives `x`, `g` and `x:g` (before, `x`); `s(x, z, g, bs = "fs")` gives
+  `x`, `z`, `g`, `x:z`, `x:g` and `z:g` (before, `x`, `z` and `x:z`); `s(x) +
+  s(g, bs = "re")` gives `x` and `g` (before, `x`); `t2(x, g, bs = c("tp",
+  "re"))` gives `x`, `g` and `x:g` (before, `x`). A display that does not vary
+  `g`, such as `x` here, holds `g` at its first level, as brms does. So its
+  curve now includes that level's effect.
+* `conditional_effects()` takes `conditions = NULL` and
+  `int_conditions = NULL`, the defaults of brms. Before, `NULL` was
+  refused.
+
+## marginaleffects and interop
+
+* BREAKING: marginaleffects' `predictions()`, `avg_predictions()`,
+  `comparisons()`, `avg_comparisons()`, `slopes()` and `avg_slopes()` can stop
+  with an error of class `frmtmb_interop_mean_na`. They stop when a row they
+  predict on the response scale has an infinite expected response. The error
+  names the rows. marginaleffects averages with `na.rm = TRUE` and keeps only
+  the comparison rows with an estimate, so such a row would leave the average in
+  silence. An example is a new level and two seen levels of a lognormal's `sigma
+  ~ 1 + (1 | g)`. Over them, `avg_predictions()` would read 2.368463, the mean
+  of the two seen rows. Drop those rows, give them a level the fit saw, or
+  predict with `re_formula = NA`. On the link scale, and on rows the draws do
+  not reach, the calls give the same numbers as before.
+
 # frmtmb 0.87.1
 
 * The interior density of `xbeta()` keeps its digits at a large `phi`.

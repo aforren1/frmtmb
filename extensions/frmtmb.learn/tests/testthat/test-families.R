@@ -384,3 +384,36 @@ test_that("igt_orl swaps its two rates on the sign of the outcome", {
   q[[id2[[1L]]]] <- p[[ib[[1L]]]]
   expect_false(isTRUE(all.equal(a$obj$fn(p), a$obj$fn(q))))
 })
+
+test_that("stage2() is observed data and the payoff schedules are not", {
+  # ts_par7() scores the stage-two choice, so anova() must refuse two
+  # fits of other stage2() values; reward() and payoff() are what each
+  # option paid, covariates of the choices
+  reg <- function(nm) frmtmb:::registered_aterm_of(nm)
+  expect_true(isTRUE(reg("stage2")$observed))
+  expect_false(isTRUE(reg("reward")$observed))
+  expect_false(isTRUE(reg("payoff")$observed))
+})
+
+test_that("anova() refuses two ts_par7() fits of other stage2() choices", {
+  skip_on_cran()
+  d <- frm_task_design("twostep", n_subject = 10L, n_trial = 80L, seed = 58L)
+  fam <- ts_par7(subject = id, trial = trial)
+  d <- frm_task_simulate(fam, d, pars = list(
+    w = 0.6, alpha1 = 0.5, tau1 = 5, alpha2 = 0.5, tau2 = 5, lambda = 0.5,
+    pers = 0), seed = 58)[[1L]]
+  fit_on <- function(dd) {
+    ln_fit(fam, dd,
+           choice | stage2(state2, choice2) +
+             payoff(pay1, pay2, pay3, pay4) ~ 1,
+           alpha1 ~ 1, tau1 ~ 1, alpha2 ~ 1, tau2 ~ 1, lambda ~ 1, pers ~ 1)
+  }
+  a <- fit_on(d)
+  # the same first-stage choices, 20 other second-stage choices
+  d2 <- d
+  d2$choice2[1:20] <- 3L - d2$choice2[1:20]
+  b <- fit_on(d2)
+  expect_error(anova(a, b), "reads other stage2() values", fixed = TRUE)
+  # the guard's condition absent: the same choices
+  expect_no_error(anova(a, fit_on(d)))
+})

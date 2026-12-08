@@ -46,48 +46,48 @@ assert	frmtmb.sample	brmsfit-methods:103	cannot transfer	FALSE	TRUE	STALE: reads
 setup	frmtmb.sample	brmsfit-methods:104		TRUE	FALSE			TRUE
 assert	frmtmb.sample	brmsfit-methods:105	pass	TRUE	FALSE			TRUE
 assert	frmtmb.sample	brmsfit-methods:107	cannot transfer	FALSE	FALSE	ERROR: no applicable method for `@` applied to an object of class "frmtmb_fit"		FALSE
-assert	frmtmb.sample	brmsfit-methods:584	unclassified	TRUE	FALSE			TRUE
-assert	frmtmb.sample	brmsfit-methods:585	unclassified	TRUE	FALSE			TRUE
-assert	frmtmb.sample	brmsfit-methods:586	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:584	pass	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:585	pass	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:586	pass	TRUE	FALSE			TRUE
 assert	frmtmb.sample	brmsfit-methods:599	pass	TRUE	FALSE			TRUE
-assert	frmtmb.sample	brmsfit-methods:600	unclassified	TRUE	FALSE			TRUE
-assert	frmtmb.sample	brmsfit-methods:601	unclassified	TRUE	FALSE			TRUE
-assert	frmtmb.sample	brmsfit-methods:605	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:600	pass	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:601	pass	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:605	pass	TRUE	FALSE			TRUE
 setup	frmtmb.sample	brmsfit-methods:623		TRUE	FALSE			TRUE
 setup	frmtmb.sample	brmsfit-methods:624		TRUE	FALSE			TRUE
-assert	frmtmb.sample	brmsfit-methods:625	unclassified	TRUE	FALSE			TRUE
-assert	frmtmb.sample	brmsfit-methods:626	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:625	pass	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:626	pass	TRUE	FALSE			TRUE
 setup	frmtmb.sample	brmsfit-methods:628		TRUE	FALSE			TRUE
 setup	frmtmb.sample	brmsfit-methods:629		FALSE	FALSE	NOT RUN: the setup line reaches brms's own namespace		FALSE
-assert	frmtmb.sample	brmsfit-methods:633	pass	FALSE	TRUE	STALE: reads 'draws', whose last assignment failed: NOT RUN: the setup line reaches brms's own namespace		FALSE
-assert	frmtmb.sample	brmsfit-methods:634	pass	FALSE	TRUE	STALE: reads 'draws', whose last assignment failed: NOT RUN: the setup line reaches brms's own namespace		FALSE
+assert	frmtmb.sample	brmsfit-methods:633	cannot transfer	FALSE	TRUE	STALE: reads 'draws', whose last assignment failed: NOT RUN: the setup line reaches brms's own namespace		FALSE
+assert	frmtmb.sample	brmsfit-methods:634	cannot transfer	FALSE	TRUE	STALE: reads 'draws', whose last assignment failed: NOT RUN: the setup line reaches brms's own namespace		FALSE
 setup	frmtmb.sample	brmsfit-methods:638		TRUE	FALSE			TRUE
-assert	frmtmb.sample	brmsfit-methods:639	unclassified	TRUE	FALSE			TRUE
-assert	frmtmb.sample	brmsfit-methods:640	unclassified	TRUE	FALSE			TRUE
-assert	frmtmb.sample	brmsfit-methods:641	cannot transfer	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:639	pass	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:640	pass	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:641	pass	TRUE	FALSE			TRUE
 setup	frmtmb.sample	brmsfit-methods:646		FALSE	FALSE	cannot coerce class '"frmtmb_fit"' to a data.frame		FALSE
-assert	frmtmb.sample	brmsfit-methods:647	unclassified	FALSE	TRUE	STALE: reads 'draws', whose last assignment failed: cannot coerce class '"frmtmb_fit"' to a data.frame		FALSE
+assert	frmtmb.sample	brmsfit-methods:647	cannot transfer	FALSE	TRUE	STALE: reads 'draws', whose last assignment failed: cannot coerce class '"frmtmb_fit"' to a data.frame		FALSE
 setup	frmtmb.sample	brmsfit-methods:651		TRUE	FALSE			TRUE
-assert	frmtmb.sample	brmsfit-methods:652	unclassified	TRUE	FALSE			TRUE
-assert	frmtmb.sample	brmsfit-methods:656	unclassified	TRUE	FALSE			TRUE
-assert	frmtmb.sample	brmsfit-methods:661	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:652	pass	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:656	pass	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:661	pass	TRUE	FALSE			TRUE
 setup	frmtmb.sample	brmsfit-methods:665		TRUE	FALSE			TRUE
 setup	frmtmb.sample	brmsfit-methods:666		TRUE	FALSE			TRUE
 setup	frmtmb.sample	brmsfit-methods:667		TRUE	FALSE			TRUE
-assert	frmtmb.sample	brmsfit-methods:668	unclassified	TRUE	FALSE			TRUE
-assert	frmtmb.sample	brmsfit-methods:672	unclassified	TRUE	FALSE			TRUE
-assert	frmtmb.sample	brmsfit-methods:720	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:668	pass	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:672	pass	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:720	pass	TRUE	FALSE			TRUE
 setup	frmtmb.sample	brmsfit-methods:723		TRUE	FALSE			TRUE
-assert	frmtmb.sample	brmsfit-methods:725	unclassified	TRUE	FALSE			TRUE
-assert	frmtmb.sample	brmsfit-methods:726	unclassified	TRUE	FALSE			TRUE
-assert	frmtmb.sample	brmsfit-methods:730	unclassified	TRUE	FALSE			TRUE
-assert	frmtmb.sample	brmsfit-methods:731	unclassified	TRUE	FALSE		Method 'pp_mixture' can only be applied to mixture models.	TRUE
-assert	frmtmb.sample	brmsfit-methods:791	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:725	pass	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:726	pass	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:730	pass	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:731	pass	TRUE	FALSE		Method 'pp_mixture' can only be applied to mixture models.	TRUE
+assert	frmtmb.sample	brmsfit-methods:791	pass	TRUE	FALSE			TRUE
 setup	frmtmb.sample	brmsfit-methods:800		TRUE	FALSE			TRUE
 setup	frmtmb.sample	brmsfit-methods:801		TRUE	FALSE			TRUE
-assert	frmtmb.sample	brmsfit-methods:806	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:806	pass	TRUE	FALSE			TRUE
 setup	frmtmb.sample	brmsfit-methods:808		TRUE	FALSE			TRUE
-assert	frmtmb.sample	brmsfit-methods:809	unclassified	TRUE	FALSE			TRUE
-assert	frmtmb.sample	brmsfit-methods:810	unclassified	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:809	pass	TRUE	FALSE			TRUE
+assert	frmtmb.sample	brmsfit-methods:810	pass	TRUE	FALSE			TRUE
 setup	frmtmb.sample	brmsfit-methods:813		FALSE	FALSE	cannot coerce class '"frmtmb_fit"' to a data.frame		FALSE
-assert	frmtmb.sample	brmsfit-methods:814	unclassified	FALSE	TRUE	STALE: reads 'prs', whose last assignment failed: cannot coerce class '"frmtmb_fit"' to a data.frame		FALSE
+assert	frmtmb.sample	brmsfit-methods:814	cannot transfer	FALSE	TRUE	STALE: reads 'prs', whose last assignment failed: cannot coerce class '"frmtmb_fit"' to a data.frame		FALSE

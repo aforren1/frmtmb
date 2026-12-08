@@ -289,11 +289,11 @@ mo_interaction_order <- function(mult) {
 #' term, so that rule sees the main terms. The names put the factors in
 #' the order of brms's name (`mo_term_entries()`).
 #'
-#' brms 2.23.0 itself is wrong here (brms#1828, acknowledged): its Stan
-#' code multiplies EVERY column by the first covariate `Csp_1`, and with
-#' a factor of three or more levels it stops on "replacement has 2 rows,
-#' data has 3". This is the model brms
-#' 2.22.0 fits and the one its Stan data describe.
+#' This is brms 2.24.0's program: `mo(x) * f` with a three-level `f` is
+#' `bsp[1] mo(simo_1) + bsp[2] mo(simo_2) Csp_1 + bsp[3] mo(simo_3)
+#' Csp_2`, with `Csp_1` and `Csp_2` the indicators of `fb` and `fc`.
+#' brms 2.23.0 multiplied every column by `Csp_1` and stopped on a
+#' factor of three or more levels (brms#1828).
 #'
 #' Returns one element per entry: `labels`, `mult` (the column values,
 #' `NULL` for a main term) and `mm_col` (the model-matrix column a
@@ -2349,6 +2349,9 @@ loglik_rows_order <- function(fit, r, rn) {
 #' not here: `trunc()`, `se()`, `trials()` and `rate()`, whose fits are
 #' other models of the same observations (brms 2.23.0's
 #' `hash_response()` does not read the bounds of `trunc()` either).
+#' A registered term declared `observed` (frmtmb.eam's `dec()`) is here
+#' under each of its keys. It has no neutral value: a density that reads
+#' it scores it, so a fit without it is a fit of other data.
 #'
 #' @noRd
 loglik_aterms_key <- function(fit) {
@@ -2369,6 +2372,11 @@ loglik_aterms_key <- function(fit) {
     y2[cens != 2] <- NA_real_
     out[[r]] <- list(cens = cens, cens_y2 = y2,
                      weights = at(av[["weights"]], 1))
+    for (nm in sort(names(av))) {
+      if (isTRUE(registered_aterm_of(nm)[["observed"]])) {
+        out[[r]][[nm]] <- at(av[[nm]], NA_real_)
+      }
+    }
   }
   if (length(out) == 1L) unname(out) else out
 }
@@ -2376,15 +2384,17 @@ loglik_aterms_key <- function(fit) {
 #' The first addition term of `loglik_aterms_key()` on which two keys
 #' differ, as the name `anova()` reports, or `NULL` where they agree.
 #' The keys are of fits that `loglik_rows_same()` has passed, so they
-#' hold the same responses over the same rows.
+#' hold the same responses over the same rows. Attribute `absent` names
+#' the key, `"a"` or `"b"`, that does not hold the term at all.
 #'
 #' @noRd
 loglik_aterms_diff <- function(a, b) {
   for (i in seq_along(a)) {
-    for (nm in c("cens", "cens_y2", "weights")) {
-      if (!identical(a[[i]][[nm]], b[[i]][[nm]])) {
-        return(if (nm == "cens_y2") "cens" else nm)
-      }
+    for (nm in union(names(a[[i]]), names(b[[i]]))) {
+      if (identical(a[[i]][[nm]], b[[i]][[nm]])) next
+      return(structure(aterm_base(nm),
+                       absent = if (is.null(a[[i]][[nm]])) "a" else
+                         if (is.null(b[[i]][[nm]])) "b"))
     }
   }
   NULL
@@ -4048,8 +4058,9 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
       # A discrete bound is read on the integer lattice, as brms reads
       # it: right censoring at k is P(Y > k) = 1 - F(k), an interval is
       # P(k < Y <= k2), and trunc(lb = k) is P(Y >= k) through F(k - 1).
-      # A fractional bound would be scored as its floor, silently, so
-      # it is refused instead.
+      # A fractional bound is refused here, as brms's Stan data declares
+      # an integer response's bounds integer. A fractional trunc() bound
+      # in newdata admits the counts inside it (trunc_edges()).
       if (identical(resp$family[["type"]], "discrete")) {
         yv <- y[[resp$resp_name]]
         edges <- c(if (!is.null(av[["cens"]])) {
@@ -4955,6 +4966,20 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
           brms_meta <- list(sfx1 = sb$sfx1, sfx2 = sb$sfx2,
                             term = paste0(lp_key, "\r", gk, "\r", lab0))
           if (is.null(ge$k)) {
+            # every distance of one position is 0, so the likelihood does
+            # not read the length scale; the start runs it to -Inf and
+            # the fit stops there without fitting the other levels
+            if (sum(!duplicated(pos_rowkey(Xs))) < 2L) {
+              frm_stop("gp(", paste(vnames, collapse = ", "), "): ",
+                       if (nzchar(sb$lab_sfx)) {
+                         paste0("the level", sb$lab_sfx, " has")
+                       } else "the data have",
+                       " one distinct position, so it has no length scale ",
+                       "to estimate, and frmtmb cannot fit the term. brms ",
+                       "2.24.0 fits it from the length scale's prior. ",
+                       "Give the level two or more distinct positions, ",
+                       "or leave its rows out", call. = FALSE)
+            }
             if (isTRUE(ge$gr)) {
               posdf <- as.data.frame(uq)
               posdf <- posdf[do.call(order, posdf), , drop = FALSE]

@@ -309,21 +309,32 @@ bf <- function(formula, ..., family = NULL, nl = NULL, center = NULL,
 
 #' Read `bf()`'s dots into dpar formulas and constants, onto whatever an
 #' existing formula already sets. `taken` names the parameters a
-#' nonlinear body already defines, which a new entry may not reuse.
+#' nonlinear body already defines.
+#'
+#' A parameter given again, as a formula, a constant or an equation, or
+#' one a nonlinear body defines, replaces its earlier definition with
+#' brms's message, as brms's `brmsformula()` does: the earlier
+#' definitions in the order brms holds them, the formulas, then the
+#' constants and equations, then the new ones, and every definition that a
+#' later one of its name replaces is listed, so three formulas of `sigma`
+#' name it twice. `drop_nl` returns the bodies a new definition replaced.
 #'
 #' @noRd
 bf_dots <- function(dots, pforms = list(), pfix = list(),
                     taken = character(0)) {
+  seen <- c(names(pforms), taken, names(pfix))
   for (i in seq_along(dots)) {
     d <- dots[[i]]
     nm <- names(dots)[i] %||% ""
     if (inherits(d, "formula")) {
       d <- named_par_formula(d, nm)
       refuse_nested_formula(d)
-      for (dpar in lhs_dpar_names(d[[2]])) {
-        if (dpar %in% c(names(pforms), names(pfix), taken)) {
-          frm_stop("Duplicated dpar formula: '", dpar, "'", call. = FALSE)
-        }
+      # brms reads the left side with all.vars(), so `sigma + sigma ~ x`
+      # names sigma once
+      for (dpar in unique(lhs_dpar_names(d[[2]]))) {
+        pforms[[dpar]] <- NULL
+        pfix[[dpar]] <- NULL
+        seen <- c(seen, dpar)
         di <- d
         di[[2]] <- as.name(dpar)
         pforms[[dpar]] <- di
@@ -334,18 +345,18 @@ bf_dots <- function(dots, pforms = list(), pfix = list(),
           "Constant dpar values must be named, e.g. bf(y ~ x, sigma = 1)",
           call. = FALSE)
       }
-      if (nm %in% c(names(pforms), names(pfix), taken)) {
-        frm_stop("Duplicated dpar constant: '", nm, "'", call. = FALSE)
-      }
+      pforms[[nm]] <- NULL
+      pfix[[nm]] <- NULL
+      seen <- c(seen, nm)
       pfix[[nm]] <- d
     } else if (is.character(d) && length(d) == 1L && !is.na(d) &&
                  nzchar(nm)) {
       # brms's spelling for equating one dpar to another; it shares
       # the constants' slot, as it does in brms, so the duplicate rule
       # is the same
-      if (nm %in% c(names(pforms), names(pfix), taken)) {
-        frm_stop("Duplicated dpar equation: '", nm, "'", call. = FALSE)
-      }
+      pforms[[nm]] <- NULL
+      pfix[[nm]] <- NULL
+      seen <- c(seen, nm)
       pfix[[nm]] <- d
     } else {
       frm_stop("Cannot interpret bf() argument ",
@@ -355,8 +366,20 @@ bf_dots <- function(dots, pforms = list(), pfix = list(),
                call. = FALSE)
     }
   }
-  check_dpar_equations(pfix, c(names(pforms), taken))
-  list(pforms = pforms, pfix = pfix)
+  repl <- seen[duplicated(seen, fromLast = TRUE)]
+  if (length(repl)) message_replaced_pars(repl)
+  drop_nl <- intersect(taken, c(names(pforms), names(pfix)))
+  check_dpar_equations(pfix, c(names(pforms), setdiff(taken, drop_nl)))
+  list(pforms = pforms, pfix = pfix, drop_nl = drop_nl)
+}
+
+#' brms's message for parameters given again, whose later definitions
+#' replace the earlier ones, from `bf()` and from `+ lf()` alike.
+#'
+#' @noRd
+message_replaced_pars <- function(nms) {
+  frm_message("Replacing initial definitions of parameters ",
+              paste0("'", nms, "'", collapse = ", "))
 }
 
 #' brms's class of a parameter name: the name without its trailing
@@ -424,9 +447,9 @@ check_dpar_equations <- function(pfix, pforms, fn = "bf()",
 #' `bf()` on a formula `bf()` already built. With nothing else given the
 #' object comes back untouched, which is brms's contract
 #' (`identical(form, bf(form))`). Further dpar formulas and constants are
-#' added; one naming a parameter the formula already sets is refused,
-#' where brms replaces it with a message, as `+ lf()` now does here
-#' (`bform_replace_pars()`; filed in the backlog).
+#' added; one naming a parameter the formula already sets replaces it
+#' with brms's message (`bf_dots()`), as `+ lf()` does
+#' (`bform_replace_pars()`).
 #'
 #' @noRd
 bf_update <- function(formula, ..., family = NULL, nl = NULL,
@@ -449,6 +472,12 @@ bf_update <- function(formula, ..., family = NULL, nl = NULL,
                       taken = names(formula[["nlforms"]]))
     formula[["pforms"]] <- parsed[["pforms"]]
     formula[["pfix"]] <- parsed[["pfix"]]
+    # a body a new definition replaced, as bform_replace_pars() drops it
+    dn <- parsed[["drop_nl"]]
+    if (length(dn)) {
+      formula[["nlforms"]] <- formula[["nlforms"]][
+        setdiff(names(formula[["nlforms"]]), dn)]
+    }
   }
   if (!is.null(nl)) formula[["nl"]] <- isTRUE(nl)
   if (!is.null(center)) formula[["center"]] <- center
@@ -844,8 +873,7 @@ bform_replace_pars <- function(e1, nms) {
   old <- intersect(nms, c(names(e1$pforms), names(e1$pfix),
                           names(e1$nlforms)))
   if (!length(old)) return(e1)
-  frm_message("Replacing initial definitions of parameters ",
-              paste0("'", old, "'", collapse = ", "))
+  message_replaced_pars(old)
   for (slot in c("pforms", "pfix", "nlforms")) {
     if (any(old %in% names(e1[[slot]]))) {
       e1[[slot]] <- e1[[slot]][setdiff(names(e1[[slot]]), old)]

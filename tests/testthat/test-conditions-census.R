@@ -28,7 +28,12 @@ census_exempt <- c(
   "R/par-template.R | nl_fit_off_saddle | stop(e)",
   "R/par-template.R | nl_fit_probed | warning(cnd)",
   "R/par-template.R | nl_fit_probed | message(cnd)",
-  "R/par-template.R | nl_fit_probed | stop(e)")
+  "R/par-template.R | nl_fit_probed | stop(e)",
+  # a quadrature attempt that did not refuse gives back its held
+  # conditions and its error unchanged, as nl_fit_probed() does
+  "R/families-quantile.R | elf_quad_attempt | warning(cnd)",
+  "R/families-quantile.R | elf_quad_attempt | message(cnd)",
+  "R/families-quantile.R | elf_quad_attempt | stop(held$error)")
 
 census_kinds <- c("stop", "warning", "message")
 # base functions that signal a base condition of their own

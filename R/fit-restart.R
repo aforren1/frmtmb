@@ -356,11 +356,12 @@ nl_denoms <- function(e) {
 #' between adjacent walls, the gaps that nl_pole_holes() reads as holes in
 #' the data, and, given the response
 #' `y` of the body's rows, the gaps that nl_pole_jumps() reads; `NULL`
-#' where no denominator reads `c` affinely. A denominator that is not
-#' affine in `c` is not read. The two such that the bodies of the fresh
-#' rows have, `EC50^h + x^h` with `x >= 0` and `1 + exp(b * x)`, are
-#' positive for every real coefficient at which the body is defined, so
-#' they have no wall to read.
+#' where no denominator has walls. A denominator that is not affine in `c`
+#' is read where it is affine in one function g of `c` on every row
+#' (nl_mono_walls()): `exp(b) - x` has its walls at b = log(x_i). The two
+#' others that the bodies of the fresh rows have, `EC50^h + x^h` with
+#' `x >= 0` and `1 + exp(b * x)`, are positive for every real coefficient
+#' at which the body is defined, so they have no wall to read.
 #'
 #' @noRd
 nl_pole_walls <- function(frame, lp, tpl, par, at, dens, y = NULL) {
@@ -382,6 +383,17 @@ nl_pole_walls <- function(frame, lp, tpl, par, at, dens, y = NULL) {
     a <- d0[[k]]
     b <- dp[[k]]
     m <- dm[[k]]
+    h <- 1e-3 * max(1, abs(c0))
+    # a coefficient at the edge of the body's domain, where the step
+    # leaves it: `log(b) - x` with b at 7.5e-12 on dense data, 2192 below
+    # the maximum at b 2
+    if (all(is.finite(a)) && length(b) == length(a) &&
+          length(m) == length(a) && !all(is.finite(c(b, m))) &&
+          c0 != 0 && abs(c0) / 4 < h) {
+      h <- abs(c0) / 4
+      b <- at_c(c0 + h)[[k]]
+      m <- at_c(c0 - h)[[k]]
+    }
     if (!length(a) || length(b) != length(a) || length(m) != length(a) ||
           !all(is.finite(c(a, b, m)))) {
       next
@@ -392,20 +404,53 @@ nl_pole_walls <- function(frame, lp, tpl, par, at, dens, y = NULL) {
     # about |value| eps on each row: on a two-fold dilution to x 5.4e5 that
     # was above 1e-8 of the step, and whether the walls were read was
     # rounding's choice
-    tol <- 1e-8 * sc + 16 * .Machine$double.eps * pmax(abs(a), abs(b), abs(m))
-    if (!(sc > 0) || any(abs(b - 2 * a + m) > tol)) next
+    rnd <- 16 * .Machine$double.eps * pmax(abs(a), abs(b), abs(m))
+    tol <- 1e-8 * sc + rnd
+    if (!(sc > 0)) next
     reads <- abs(s) > 1e-12 * max(abs(s))
-    wr <- c0 - a[reads] / s[reads]
+    at_rows <- function(v) {
+      tryCatch(suppressWarnings(nl_body_at(
+        frame, lp, tpl, exprs = dens[k],
+        move = list(par = par, at = at, v = v)))[[1L]],
+        error = function(e) NULL)
+    }
+    wall_row <- rep(NA_real_, length(a))
+    affine <- !any(abs(b - 2 * a + m) > tol)
+    if (affine) {
+      wall_row[reads] <- c0 - a[reads] / s[reads]
+      # the second difference at the step cannot tell a curved
+      # denominator from an affine one where every row's value is large:
+      # (x + b)^2 passed it with every x above about 2e4, and its walls
+      # were those of the linearization, where it is far from 0
+      v <- wall_row
+      v[!reads] <- c0
+      dw <- at_rows(v)
+      affine <- is.null(dw) || isTRUE(length(dw) == length(a) &&
+        all(abs(dw[reads]) <= 1e-6 * abs(a[reads]) + rnd[reads]))
+      if (affine && length(dw) == length(a)) {
+        # the central slope carries the rounding of the values over the
+        # step, eps |value| / h of it: with x near 1e7 the walls of x + b
+        # were read 1.7 from -x, where adjacent rows' walls are 0.02 apart.
+        # The secant from c0 to the wall carries it over the whole distance
+        fix <- reads & abs(dw) > rnd & dw != a
+        wall_row[fix] <- c0 + (wall_row[fix] - c0) * a[fix] /
+          (a[fix] - dw[fix])
+      }
+    }
+    if (!affine) {
+      wall_row <- nl_mono_walls(at_rows, c0, h, a, b, m, reads, rnd)
+      if (is.null(wall_row)) next
+    }
+    has <- is.finite(wall_row)
+    wr <- wall_row[has]
     w <- sort(unique(wr))
     if (length(w) < 2L) next
     gaps <- diff(w)
     gaps <- gaps[gaps > 1e-9 * (w[length(w)] - w[1L])]
     if (!length(gaps)) next
-    yr <- if (length(y) == length(a)) y[reads]
+    yr <- if (length(y) == length(a)) y[has]
     below <- if (any(w < c0)) max(w[w < c0]) else NA_real_
     above <- if (any(w > c0)) min(w[w > c0]) else NA_real_
-    wall_row <- rep(NA_real_, length(a))
-    wall_row[reads] <- wr
     out[[length(out) + 1L]] <- list(lo = w[1L], hi = w[length(w)],
                                     wall_row = wall_row,
                                     dist = min(abs(c0 - w)),
@@ -419,6 +464,130 @@ nl_pole_walls <- function(frame, lp, tpl, par, at, dens, y = NULL) {
                                     })
   }
   if (length(out)) out
+}
+
+#' The most evaluations of a denominator that nl_mono_walls() spends on
+#' its walk toward each row's wall, and on the bisection of each bracket.
+#'
+#' @noRd
+nl_mono_walk <- 64L
+nl_mono_bisect <- 128L
+
+#' Each row's wall of a denominator that is affine in one monotone
+#' function g of the coefficient `c`: d_i(c) = A_i + B_i g(c).
+#'
+#' `a / (exp(b) - x)` has its walls at b = log(x_i), and its denominator
+#' is not affine in b; on y = 1 / (2 - x) + N(0, 0.2) the default fit
+#' stopped 609 to 3046 below the maximum, code 0 and no condition, with b
+#' near 0 among the walls. Every row reads the same g, so the ratio of the
+#' second to the first central difference at `c0` (`a`, `b`, `m` the
+#' values at c0, c0 + h and c0 - h; `rnd` their rounding) is one number on
+#' every row that reads `c`; a denominator where it is not, such as `1 +
+#' exp(b * x)` or `(x + b)^2`, is not read. Where it is, v(c) = (d_i(c) -
+#' a_i) / s_i, with s_i the central slope, is the same function of `c` on
+#' every row, and the walls are where it reaches -a_i / s_i. That is one
+#' value per row only where v is monotone: `b^2 - x` passes the ratio
+#' test and has two walls per row. So v is read on a grid of `c0 +- h
+#' 4^k`, and at every point of the walks below, and the denominator is not
+#' read where v falls between two points beyond their rounding.
+#'
+#' `at_rows(v)` gives each row's value at `c = v[i]`, in one evaluation of
+#' the body. Each row walks from `c0` toward its 0, the first step that of
+#' Newton and each next one twice as long while the value keeps its sign
+#' and shrinks, and half as long where it is not finite (`log(b)` below
+#' 0); a change of sign brackets the wall, which bisection then refines
+#' to the rounding of `c`. A row whose value stops shrinking, or whose
+#' step leaves the domain, has no wall: `exp(b) - x` with `x <= 0` is
+#' positive at every b. Returns each row's wall, `NA` where it has none,
+#' or `NULL` where the denominator is not read.
+#'
+#' @noRd
+nl_mono_walls <- function(at_rows, c0, h, a, b, m, reads, rnd) {
+  n <- length(a)
+  d1 <- b - m
+  d2 <- b - 2 * a + m
+  if (!any(reads)) return(NULL)
+  r <- sum(d1[reads] * d2[reads]) / sum(d1[reads]^2)
+  if (!is.finite(r) ||
+        any(abs(d2[reads] - r * d1[reads]) > 1e-6 * abs(r * d1[reads]) +
+              rnd[reads])) {
+    return(NULL)
+  }
+  s <- d1 / (2 * h)
+  eps <- .Machine$double.eps
+  # the points read of v: c, v and its rounding, one matrix per evaluation;
+  # the slope's own rounding, rnd / |d1| of it, differs by row, so two rows
+  # read one point of v apart by that share of it
+  pts <- list()
+  read_v <- function(cv, f, i) {
+    v <- (f[i] - a[i]) / s[i]
+    cbind(cv[i], v, 16 * eps * (abs(f[i]) + abs(a[i])) / abs(s[i]) +
+            abs(v) * rnd[i] / abs(d1[i]))
+  }
+  ri <- which(reads)
+  grid <- c0 + c(-1, 1) %x% (h * 4^(0:25))
+  for (st in seq(1L, length(grid), by = length(ri))) {
+    g <- grid[st:min(length(grid), st + length(ri) - 1L)]
+    v <- rep(c0, n)
+    v[ri[seq_along(g)]] <- g
+    f <- at_rows(v)
+    if (length(f) != n) return(NULL)
+    i <- ri[seq_along(g)]
+    pts[[length(pts) + 1L]] <- read_v(v, f, i[is.finite(f[i])])
+  }
+  wall <- rep(NA_real_, n)
+  wall[reads & a == 0] <- c0
+  go <- reads & a != 0
+  dir <- -sign(a * s)
+  step <- abs(a / s)
+  lo <- rep(c0, n)
+  flo <- a
+  hi <- rep(NA_real_, n)
+  for (it in seq_len(nl_mono_walk)) {
+    if (!any(go)) break
+    v <- rep(c0, n)
+    v[go] <- lo[go] + dir[go] * step[go]
+    f <- at_rows(v)
+    if (length(f) != n) return(NULL)
+    fin <- go & is.finite(f) & is.finite(v)
+    cross <- fin & (f == 0 | sign(f) != sign(flo))
+    hi[cross] <- v[cross]
+    on <- fin & !cross
+    pts[[length(pts) + 1L]] <- read_v(v, f, which(on))
+    nearer <- on & abs(f) < abs(flo)
+    lo[nearer] <- v[nearer]
+    flo[nearer] <- f[nearer]
+    step[nearer] <- 2 * step[nearer]
+    out <- go & !fin
+    step[out] <- step[out] / 2
+    gone <- out & step <= eps * pmax(1, abs(lo))
+    go <- go & !cross & !(on & !nearer) & !gone
+  }
+  pts <- do.call(rbind, pts)
+  pts <- pts[order(pts[, 1L]), , drop = FALSE]
+  if (NROW(pts) > 1L &&
+        any(diff(pts[, 2L]) < -(pts[-1L, 3L] + pts[-nrow(pts), 3L]))) {
+    return(NULL)
+  }
+  br <- which(is.finite(hi))
+  for (it in seq_len(nl_mono_bisect)) {
+    wide <- abs(hi[br] - lo[br]) > 4 * eps * pmax(abs(lo[br]), abs(hi[br]))
+    br <- br[wide]
+    if (!length(br)) break
+    v <- rep(c0, n)
+    md <- (lo[br] + hi[br]) / 2
+    v[br] <- md
+    f <- at_rows(v)
+    if (length(f) != n) return(NULL)
+    fb <- f[br]
+    same <- is.finite(fb) & fb != 0 & sign(fb) == sign(flo[br])
+    lo[br[same]] <- md[same]
+    flo[br[same]] <- fb[same]
+    hi[br[!same]] <- md[!same]
+  }
+  ok <- is.finite(hi)
+  wall[ok] <- (lo[ok] + hi[ok]) / 2
+  wall
 }
 
 #' The sizes of nl_pole_holes()'s rule: the half width of the window of
@@ -695,8 +864,18 @@ nl_pole_pressed <- function(wl) {
 #' Not run under `frmtmb_control(nl_starts = FALSE)`, which turns off this
 #' restart and the sign probe.
 #'
+#' The kept gap fit's gain is weighed against `base` (nl_pole_carried()),
+#' the fit before the first of a chain of calls (nl_pole_escape_on()).
+#'
+#' A fit beyond one end of a band and not held by it runs from half the
+#' band's width past the other end too, the rest of the model at the fit
+#' and at the default start: a ridge to a limit of the body reaches both
+#' ends. Such a run is kept only when its refit is a maximum
+#' (nl_far_at_max()).
+#'
 #' Returns `NULL`, or a list as nl_sign_probe() returns it, with `where`
-#' the start that won: its `kind` ("past" the band or in a "hole"), the
+#' the start that won: its `kind` ("past" the band, "far" past the other
+#' end of a band a fit is beyond, or in a "hole"), the
 #' coefficient's `name`, and for a hole its walls `lo` and `hi`; and
 #' `refused`, the first hole refit that the standard error refused, for
 #' nl_pole_refused_message(). Where every candidate is refused and one by
@@ -706,7 +885,7 @@ nl_pole_pressed <- function(wl) {
 #' is set, `fit` is `NULL` and `wall` is.
 #'
 #' @noRd
-nl_pole_escape <- function(run, frame, fit) {
+nl_pole_escape <- function(run, frame, fit, base = fit) {
   obj <- fit$obj
   ctl <- fit$control
   if (isFALSE(ctl$nl_starts) ||
@@ -723,6 +902,7 @@ nl_pole_escape <- function(run, frame, fit) {
   starts <- list()
   checks <- list()
   cold <- NULL
+  ents <- list()
   for (lp in frame[["linpreds"]]) {
     if (is.null(lp[["nl_body"]])) next
     dens <- nl_denoms(lp[["nl_body"]])
@@ -733,51 +913,99 @@ nl_pole_escape <- function(run, frame, fit) {
       pos <- which(pn == par)
       if (length(pos) != length(frame[["par_template"]][[par]])) return(NULL)
       for (at in bc$coefs[[par]]) {
-        wls <- nl_pole_walls(frame, lp, est, par, at, dens, y)
-        c0 <- est[[par]][at]
-        for (wl in wls) {
-          ck <- list(lp = lp, par = par, at = at, dens = dens, kind = "past")
-          if (nl_pole_pressed(wl)) {
-            half <- (wl$hi - wl$lo) / 2
-            to <- c(if (c0 >= wl$lo) wl$lo - half,
-                    if (c0 <= wl$hi) wl$hi + half)
-            for (v in to) {
-              starts[[length(starts) + 1L]] <- list(j = pos[at], v = v)
-              checks[[length(checks) + 1L]] <- ck
-            }
-          }
-          hs <- rbind(wl$holes, wl$jumps)
-          if (NROW(hs)) hs <- hs[!duplicated(hs), , drop = FALSE]
-          # the rest of the model at the fit, and at the default start:
-          # from a fit on a ridge to a limit of the body (Vm 3e8 in Vm * x
-          # / (K + x)) the run from the hole ended at log-likelihood
-          # -5.5e9, where a start at Vm 0 to 100 reached the hole's
-          # maximum, and from a student fit with log
-          # nu at its limit, 19.7, the kept fit was 16 to 44 below the
-          # hole's maximum
-          if (NROW(hs) && is.null(cold)) cold <- nl_cold_par(frame, pn)
-          from <- list(NULL)
-          q <- cold
-          if (length(q)) q[pos[at]] <- fit$opt$par[pos[at]]
-          if (length(q) && !identical(unname(q), unname(fit$opt$par))) {
-            from <- c(from, list(q))
-          }
-          for (h in seq_len(NROW(hs))) {
-            lo <- unname(hs[h, "lo"])
-            hi <- unname(hs[h, "hi"])
-            if (c0 > lo && c0 < hi) next
-            ck$kind <- "hole"
-            ck$j <- pos[at]
-            ck$lo <- lo
-            ck$hi <- hi
-            ck$span <- wl$hi - wl$lo
-            for (q in from) {
-              starts[[length(starts) + 1L]] <- list(j = pos[at],
-                                                    v = (lo + hi) / 2,
-                                                    from = q)
-              checks[[length(checks) + 1L]] <- ck
-            }
-          }
+        ents[[length(ents) + 1L]] <- list(
+          lp = lp, dens = dens, par = par, at = at, pos = pos,
+          wls = nl_pole_walls(frame, lp, est, par, at, dens, y))
+      }
+    }
+  }
+  # the coefficients a band holds at the fit: with two poles in one body a
+  # start that moves one coefficient into a gap keeps the other at its pole
+  # only from the fit, where the rest of the model can be far out on a
+  # ridge (a 5.7e7 and c 1.1e8 beside b at -1.06 in a / ((x + b) * (x +
+  # c))), so a third start takes the default start with those held at the
+  # fit
+  held <- unlist(lapply(ents, function(e) {
+    if (any(vapply(e$wls, nl_pole_pressed, NA))) e$pos[e$at]
+  }))
+  for (e in ents) {
+    lp <- e$lp
+    dens <- e$dens
+    par <- e$par
+    at <- e$at
+    pos <- e$pos
+    wls <- e$wls
+    c0 <- est[[par]][at]
+    for (wl in wls) {
+      ck <- list(lp = lp, par = par, at = at, dens = dens, kind = "past")
+      if (nl_pole_pressed(wl)) {
+        half <- (wl$hi - wl$lo) / 2
+        to <- c(if (c0 >= wl$lo) wl$lo - half,
+                if (c0 <= wl$hi) wl$hi + half)
+        for (v in to) {
+          starts[[length(starts) + 1L]] <- list(j = pos[at], v = v)
+          checks[[length(checks) + 1L]] <- ck
+        }
+      }
+      hs <- rbind(wl$holes, wl$jumps)
+      if (NROW(hs)) hs <- hs[!duplicated(hs), , drop = FALSE]
+      # a fit beyond one end of a band can be on a ridge to a limit of the
+      # body, which reaches the far side of the band: Vm * xp / (K + xp)
+      # has one limit, (Vm / K) * xp, at K toward both infinities, and
+      # binomial fits at K 8e7 to 7e9 stopped 8.3 to 21.3 below the
+      # maximum at K near -6, beyond the other end (20 of 20 draws).
+      # nl_limit_message() does not see every such ridge: a / (sinh(b) -
+      # x) stopped at b -16, 248 to 295 below the maximum beyond the other
+      # end, with no limit message, so every fit beyond a band it is not
+      # held by runs from past the other end, and nl_far_at_max() decides
+      far <- !nl_pole_pressed(wl) && (c0 > wl$hi || c0 < wl$lo)
+      # the rest of the model at the fit, and at the default start:
+      # from a fit on a ridge to a limit of the body (Vm 3e8 in Vm * x
+      # / (K + x)) the run from the hole ended at log-likelihood
+      # -5.5e9, where a start at Vm 0 to 100 reached the hole's
+      # maximum, and from a student fit with log
+      # nu at its limit, 19.7, the kept fit was 16 to 44 below the
+      # hole's maximum
+      if ((NROW(hs) || far) && is.null(cold)) cold <- nl_cold_par(frame, pn)
+      from <- list(NULL)
+      q <- cold
+      if (length(q)) q[pos[at]] <- fit$opt$par[pos[at]]
+      if (length(q) && !identical(unname(q), unname(fit$opt$par))) {
+        from <- c(from, list(q))
+      }
+      others <- setdiff(held, pos[at])
+      if (length(q) && length(others)) {
+        q[others] <- fit$opt$par[others]
+        if (!any(vapply(c(list(fit$opt$par), from[-1L]), function(p) {
+          identical(unname(q), unname(p))
+        }, NA))) {
+          from <- c(from, list(q))
+        }
+      }
+      if (far) {
+        half <- (wl$hi - wl$lo) / 2
+        for (q in from) {
+          starts[[length(starts) + 1L]] <- list(
+            j = pos[at], v = if (c0 > wl$hi) wl$lo - half else wl$hi + half,
+            from = q)
+          checks[[length(checks) + 1L]] <- c(ck[names(ck) != "kind"],
+                                             kind = "far")
+        }
+      }
+      for (h in seq_len(NROW(hs))) {
+        lo <- unname(hs[h, "lo"])
+        hi <- unname(hs[h, "hi"])
+        if (c0 > lo && c0 < hi) next
+        ck$kind <- "hole"
+        ck$j <- pos[at]
+        ck$lo <- lo
+        ck$hi <- hi
+        ck$span <- wl$hi - wl$lo
+        for (q in from) {
+          starts[[length(starts) + 1L]] <- list(j = pos[at],
+                                                v = (lo + hi) / 2,
+                                                from = q)
+          checks[[length(checks) + 1L]] <- ck
         }
       }
     }
@@ -880,6 +1108,7 @@ nl_pole_escape <- function(run, frame, fit) {
     }
     ll1 <- suppressWarnings(as.numeric(logLik_penalized(r$fit)))
     if (!is.finite(ll1) || !(ll1 - ll0 > nl_probe_gain(ll0))) next
+    if (identical(ck$kind, "far") && !nl_far_at_max(r)) next
     if (identical(ck$kind, "hole")) {
       s <- nl_hole_se(r$fit, ck)
       if (!isTRUE(s < ck$span)) {
@@ -893,7 +1122,7 @@ nl_pole_escape <- function(run, frame, fit) {
     # whether the gain over the fit it beat rests on one or two rows (the
     # user's decision of 2026-11-24: keep such a maximum, and say so)
     carried <- if (identical(ck$kind, "hole")) {
-      tryCatch(nl_pole_carried(fit, r$fit, ck$lp[["resp"]], ck, frame),
+      tryCatch(nl_pole_carried(base, r$fit, ck$lp[["resp"]], ck, frame),
                error = function(e) NULL)
     }
     return(list(fit = r$fit, held = r$held, ll0 = ll0, ll1 = ll1,
@@ -903,6 +1132,57 @@ nl_pole_escape <- function(run, frame, fit) {
   }
   if (is.null(refused) && is.null(wall)) return(NULL)
   list(fit = NULL, refused = refused, wall = wall)
+}
+
+#' Is the refit `r` (nl_refit_held()) of a run from past the far end of a
+#' band a maximum: an optimizer code of 0, or a code the fit-end check
+#' found at the maximum (`frmtmb_converged_at_max`); at a coefficient on
+#' a bound of the optimizer's box, a gradient that points out of the box;
+#' and no standard error lost in the standard-error check's analysis
+#' (se_fit_analysis()), for any reason?
+#'
+#' The run starts on the ridge a fit can be on, and can follow it: on
+#' bernoulli `Vm * xp / (K + xp)` (seed 55 of the limit rows, its second
+#' stop by rounding) the run ended at K -229, beyond walls from -5 to
+#' -0.1, 0.020 above the fit, code 0, and the standard errors said a step
+#' along Vm and K still raises the log-likelihood ("concave"). A stop
+#' on the ridge to the linear limit loses both as "flat" (the Hessian's
+#' least eigenvalue about 0), so a lost standard error refuses, except
+#' the reason "bound" of a coefficient on its bound: a maximum with `c`
+#' on its bound `lb = 0` in `c + Vm * x / (K + x)` has a gradient of 137
+#' in `c`, out of the box, the Hessian's least eigenvalue 5.2, and only
+#' `c` lost, as "bound"; it is kept (the conditions of Karush, Kuhn and
+#' Tucker).
+#'
+#' @noRd
+nl_far_at_max <- function(r) {
+  fit <- r$fit
+  at_max <- any(vapply(r$held, inherits, NA, "frmtmb_converged_at_max"))
+  if (!identical(as.integer(fit$opt$convergence), 0L) && !at_max) {
+    return(FALSE)
+  }
+  bx <- fit_outer_box(fit)
+  p <- fit$opt$par
+  lo <- p <= bx$lower
+  hi <- p >= bx$upper
+  if (any(lo | hi)) {
+    # the objective is minimized: on a lower bound it must rise into the
+    # box, on an upper bound fall out of it
+    obj <- fit$obj
+    saved <- obj_state_save(obj)
+    g <- tryCatch(drop(se_quiet(obj$gr(p))), error = function(e) NULL)
+    try(se_quiet(obj$fn(p)), silent = TRUE)
+    obj_state_restore(obj, saved)
+    if (length(g) != length(p) || !all(is.finite(g)) ||
+          any(g[lo] <= 0) || any(g[hi] >= 0)) {
+      return(FALSE)
+    }
+  }
+  an <- tryCatch(se_fit_analysis(fit, force = TRUE),
+                 error = function(e) NULL)
+  # the free coefficients must lose nothing
+  !is.null(an) && all(an$lost == "bound") &&
+    sum(an$lost == "bound") <= sum(lo | hi)
 }
 
 #' The outer parameter vector, named as `pn`, at the cold start
@@ -979,14 +1259,16 @@ nl_row_loglik_at <- function(fit, resp, est = fit$estimates) {
     return(NULL)
   }
   fit$estimates <- est
-  out <- tryCatch({
+  # a body outside its domain gives NaN, which is read as no value: the
+  # refits of `a / (log(b) - x)` stepped to b < 0 and leaked 53 warnings
+  out <- tryCatch(suppressWarnings({
     dpv <- arma_cond_dpars(fit, with_cs_offsets(fit, NULL, eval_dpars(fit)))
     yv <- frame[["y"]][[resp]]
     av <- frame[["aterm_values"]][[resp]] %||% list()
-    ll <- suppressWarnings(row_lpdf(rspec$family, yv, yv, dpv[[resp]], av,
-                                    fit_extras(fit, resp)))
+    ll <- row_lpdf(rspec$family, yv, yv, dpv[[resp]], av,
+                   fit_extras(fit, resp))
     (av[["weights"]] %||% 1) * as.numeric(ll)
-  }, error = function(e) NULL)
+  }), error = function(e) NULL)
   if (!length(out) || !all(is.finite(out))) return(NULL)
   out
 }
@@ -1191,38 +1473,107 @@ nl_rows_beside <- function(wl, at, rows, d) {
 #' where the start that won began.
 #'
 #' @noRd
-nl_pole_from <- function(pe) {
-  w <- pe$where
-  if (!identical(w$kind, "hole")) return("A start beyond the poles")
-  paste0("A start with ", w$name, " between ", signif(w$lo, 4), " and ",
+nl_pole_from <- function(pe, w = pe$where, first = TRUE) {
+  a <- if (first) "A start" else "a start"
+  if (identical(w$kind, "far")) {
+    return(paste0(a, " beyond the other end of the poles"))
+  }
+  if (!identical(w$kind, "hole")) return(paste0(a, " beyond the poles"))
+  paste0(a, " with ", w$name, " between ", signif(w$lo, 4), " and ",
          signif(w$hi, 4), ", a gap that the rows' poles leave,")
 }
 
 #' The message of a default fit that nl_pole_escape() moved past the poles
-#' of a body.
+#' of a body; with `pe$steps` from nl_pole_escape_on(), each start of the
+#' chain in turn.
 #'
 #' @noRd
 nl_pole_message <- function(pe) {
+  steps <- pe$steps %||% list(c(pe$where, ll1 = pe$ll1))
   ll <- nl_ll_pair(pe$ll0, pe$ll1)
   llw <- if (fit_penalized(pe$fit)) "penalized log-likelihood" else
     "log-likelihood"
+  prev <- pe$ll0
+  went <- character(length(steps))
+  for (i in seq_along(steps)) {
+    s <- steps[[i]]
+    went[i] <- paste0(if (i > 1L) "; from that fit, ",
+                      nl_pole_from(pe, s, first = i == 1L), " reached ",
+                      if (i == length(steps)) ll[2L] else
+                        nl_ll_pair(prev, s$ll1)[2L])
+    prev <- s$ll1
+  }
   frm_message(
     "The fit of the nonlinear model reached ", llw, " ", ll[1L],
-    nl_pole_where(pe), " ", nl_pole_from(pe), " reached ", ll[2L],
+    nl_pole_where(pe, steps[[1L]]), " ", paste(went, collapse = ""),
     ", optimizer return code ", format(pe$fit$opt$convergence),
     ", and frm() returns that fit. Give `start` to choose your own",
     class = "frmtmb_nl_pole_start")
   invisible(NULL)
 }
 
+#' The most further calls of nl_pole_escape() that nl_pole_escape_on()
+#' makes from a fit the escape kept.
+#'
+#' @noRd
+nl_escape_rounds <- 3L
+
+#' nl_pole_escape() from `fit`, and again from each fit it keeps, until a
+#' call keeps none or nl_escape_rounds further calls have run.
+#'
+#' One run moves one coefficient into a gap, the rest of the model at the
+#' fit or at the default start. With two poles in one body, `a / ((x + b)
+#' * (x + c))` on y = 1 / ((x - 1)(x - 3)) + N(0, 0.2) with no rows within
+#' 0.25 of either, the kept fit put one coefficient at its pole and left
+#' the other far out, 353 to 396 below the maximum on seeds 1 to 3; from
+#' that fit, a run that moves the other reaches it.
+#'
+#' Returns what nl_pole_escape() returns for the last fit kept, with `ll0`
+#' that of `fit`, `steps` each kept start (`where` with its `ll1`), `wall`
+#' the highest of all calls, `refused` the last call's or an earlier
+#' one above the fit returned, and `carried` read against `fit`: on two
+#' outlying rows side by side under `c + a / (x + b)`, the second call
+#' moved the pole from beside both rows to between them, 53.6 higher, and
+#' against the first kept fit the gain was carried by one row of the two.
+#'
+#' @noRd
+nl_pole_escape_on <- function(run, frame, fit) {
+  pe <- tryCatch(nl_pole_escape(run, frame, fit), error = keep_missing(NULL))
+  if (is.null(pe$fit)) return(pe)
+  pe$steps <- list(c(pe$where, ll1 = pe$ll1))
+  for (k in seq_len(nl_escape_rounds)) {
+    nx <- tryCatch(nl_pole_escape(run, frame, pe$fit, base = fit),
+                   error = keep_missing(NULL))
+    if (!is.null(nx$wall) &&
+          (is.null(pe$wall) || nx$wall$ll1 > pe$wall$ll1)) {
+      pe$wall <- nx$wall
+    }
+    if (is.null(nx$fit)) break
+    nx$ll0 <- pe$ll0
+    nx$steps <- c(pe$steps, list(c(nx$where, ll1 = nx$ll1)))
+    nx$wall <- pe$wall
+    if (is.null(nx$refused) && !is.null(pe$refused) &&
+          pe$refused$ll1 > nx$ll1) {
+      nx$refused <- pe$refused
+    }
+    pe <- nx
+  }
+  pe
+}
+
 #' Where the fit that nl_pole_escape() beat sits against the poles.
 #'
 #' @noRd
-nl_pole_where <- function(pe) {
-  if (identical(pe$where$kind, "hole")) {
+nl_pole_where <- function(pe, w = pe$where) {
+  if (identical(w$kind, "hole")) {
     return(paste0(". The body has a pole (a denominator at 0) at one ",
-                  "value of ", pe$where$name, " for each row of the data, ",
+                  "value of ", w$name, " for each row of the data, ",
                   "and the optimizer cannot cross one."))
+  }
+  if (identical(w$kind, "far")) {
+    return(paste0(" beyond the poles of the body (a denominator at 0) ",
+                  "that the rows of the data put on ", w$name, ". The ",
+                  "optimizer cannot cross a pole."))
   }
   paste0(" with a pole of the body (a denominator at 0) among or beside ",
          "the rows of the data, where the optimizer cannot cross it.")

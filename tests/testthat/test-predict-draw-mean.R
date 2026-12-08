@@ -201,9 +201,11 @@ test_that("a latent and one me() on two predictors are two draws", {
                     f[, "Estimate"] < f[, "Q97.5"]))
 })
 
-test_that("a lognormal whose sigma reads a draw reads the quadrature mean", {
-  # the exact mean is infinite from the draw's far tail; 0.79.1's rule
-  # read Inf, and a mean of draws reads a finite value at these sizes
+test_that("a lognormal whose sigma reads a draw has no mean, NA", {
+  # the exact mean is infinite from the draw's far tail at any size of
+  # the draw. Through 0.87.1 the estimate was the 11-node Gauss-Hermite
+  # mean; on a lognormal mixture it read 222685 where means of 4000
+  # draws read 2.455 to 2.666
   set.seed(7102)
   n <- 800
   J <- 30
@@ -211,21 +213,32 @@ test_that("a lognormal whose sigma reads a draw reads the quadrature mean", {
   d$y <- exp(0.5 + 0.4 * d$x + stats::rnorm(n, 0, exp(
     -0.5 + stats::rnorm(J, 0, 0.3)[d$g])))
   fit <- frm(bf(y ~ x, sigma ~ 1 + (1 | g)), family = lognormal(), data = d)
-  nd <- data.frame(x = 0, g = "new")
+  # a new level beside a level the fit saw
+  nd <- data.frame(x = 0, g = c("new", "3"))
   f <- allow_warnings(fitted(fit, newdata = nd, allow_new_levels = TRUE),
                       "is infinite", require = "is infinite")
   cnd <- tryCatch(fitted(fit, newdata = nd, allow_new_levels = TRUE),
                   warning = function(w) w)
   expect_s3_class(cnd, "frmtmb_mean_not_finite")
+  expect_true(is.na(f[1, "Estimate"]) && is.na(f[1, "Est.Error"]))
+  # the Q columns are the draw's quantiles, widened by the coefficients'
+  # share, so they hold the quantiles of the draw at the estimates
   s <- VarCorr(fit)$g$sd[1, 1]
-  em <- as.numeric(frm_linpred(fit, newdata = nd, re_formula = NA))
-  es <- as.numeric(frm_linpred(fit, newdata = nd, re_formula = NA,
+  em <- as.numeric(frm_linpred(fit, newdata = nd[1, ], re_formula = NA))
+  es <- as.numeric(frm_linpred(fit, newdata = nd[1, ], re_formula = NA,
                                dpar = "sigma"))
-  set.seed(1)
-  mc <- mean(exp(em + exp(2 * (es + s * stats::rnorm(4e6))) / 2))
-  expect_lt(abs(f[1, "Estimate"] / mc - 1), 1e-3)
-  expect_true(all(is.finite(f)))
-  # a sweep of the draw's size on sigma: finite, said, and a mean of draws
+  q <- exp(em + exp(2 * (es + s * stats::qnorm(c(0.025, 0.975)))) / 2)
+  expect_lte(f[1, "Q2.5"], q[1])
+  expect_gte(f[1, "Q97.5"], q[2])
+  # the guard's condition absent: the level the fit saw draws nothing,
+  # and its mean is the value at its effects
+  sg <- as.numeric(frm_linpred(fit, newdata = nd[2, ], dpar = "sigma",
+                               type = "response"))
+  expect_lt(abs(f[2, "Estimate"] /
+                  exp(dm_lp(fit, nd[2, ], "mu") + sg^2 / 2) - 1), 1e-12)
+  expect_true(is.finite(f[2, "Est.Error"]))
+  # a sweep of the draw's size on sigma: NA and said at every size; the
+  # rule's moments stay behind it for the band
   set.seed(7101)
   d <- data.frame(x = stats::rnorm(n), l = stats::rnorm(n), sz = 0.3)
   d$zo <- d$l + stats::rnorm(n, 0, 0.3)
@@ -235,15 +248,18 @@ test_that("a lognormal whose sigma reads a draw reads the quadrature mean", {
     nd <- data.frame(x = 0, zo = 1, sz = sz)
     v <- allow_warnings(fitted(f1, newdata = nd), "is infinite",
                         require = "is infinite")
+    expect_true(is.na(v[1, "Estimate"]) && is.na(v[1, "Est.Error"]),
+                label = sz)
+    expect_true(all(is.finite(v[1, c("Q2.5", "Q97.5")])), label = sz)
     em <- dm_lp(f1, nd, "mu")
     es <- dm_lp(f1, nd, "sigma")
     bs <- dm_lp(f1, transform(nd, zo = zo + 1), "sigma") - es
     set.seed(2)
     u <- bs * sz * stats::rnorm(1e6)
     mc <- exp(em + exp(2 * (es + u)) / 2)
-    expect_lt(abs(v[1, "Estimate"] / mean(mc) - 1), 2e-3, label = sz)
     mm <- allow_warnings(fitted_me_moments(f1, nd, NULL, NULL, NULL, FALSE),
                          "is infinite")
+    expect_true(isTRUE(mm$inf), label = sz)
     expect_lt(abs(sqrt(mm$var) / stats::sd(mc) - 1), 0.05, label = sz)
   }
   # me() on mu alone: the mean is finite and is the closed form
@@ -278,21 +294,8 @@ test_that("a lognormal component's or a body's sigma reads the same way", {
   nd <- data.frame(zo = 1, sz = c(3, 10))
   f <- allow_warnings(fitted(fm, newdata = nd), "is infinite",
                       require = "is infinite")
-  expect_true(all(is.finite(f)))
-  # the brms-style mean at the small draw: component 1's integral, at the
-  # estimates, plus component 2's mean
-  em <- dm_lp(fm, nd[1, ], "mu1")
-  es <- dm_lp(fm, nd[1, ], "sigma1")
-  bs <- dm_lp(fm, transform(nd[1, ], zo = zo + 1), "sigma1") - es
-  th1 <- as.numeric(frm_linpred(fm, newdata = nd[1, ], dpar = "theta1",
-                                type = "response"))
-  rest <- (1 - th1) * exp(dm_lp(fm, nd[1, ], "mu2") + as.numeric(
-    frm_linpred(fm, newdata = nd[1, ], dpar = "sigma2", type = "response"))^2 /
-      2)
-  set.seed(3)
-  mc <- th1 * mean(exp(em + exp(2 * (es + bs * 3 * stats::rnorm(1e6))) / 2)) +
-    rest
-  expect_lt(abs(f[1, "Estimate"] / mc - 1), 1e-3)
+  expect_true(all(is.na(f[, c("Estimate", "Est.Error")])))
+  expect_true(all(is.finite(f[, c("Q2.5", "Q97.5")])))
   # sigma reached through a body
   set.seed(7202)
   d <- data.frame(x = stats::rnorm(n), l = stats::rnorm(n), sz = 0.3)
@@ -304,12 +307,68 @@ test_that("a lognormal component's or a body's sigma reads the same way", {
   w <- tryCatch(fitted(fs, newdata = nd), warning = function(w) w)
   expect_s3_class(w, "frmtmb_mean_not_finite")
   f <- allow_warnings(fitted(fs, newdata = nd), "is infinite")
-  # at the data's own sz the value is finite and near the plug-in; at 0.8,
-  # sigma = exp(exp(s1)) overflows inside 5.19 sds, and the row reads NaN
-  # under the warning, not a number
-  expect_true(all(is.finite(f[1, ])))
-  expect_lt(f[1, "Estimate"], 10 * exp(dm_lp(fs, nd[1, ], "mu")))
-  expect_true(is.finite(f[2, "Estimate"]) || is.nan(f[2, "Estimate"]))
+  expect_true(all(is.na(f[, c("Estimate", "Est.Error")])))
+  # at the data's own sz the draw's quantiles are finite
+  expect_true(all(is.finite(f[1, c("Q2.5", "Q97.5")])))
+})
+
+test_that("marginaleffects refuses rows whose mean is infinite", {
+  skip_if_not_installed("marginaleffects")
+  # marginaleffects averages with na.rm = TRUE and drops a comparison row
+  # whose estimate is NA, so a row whose mean is infinite left the
+  # average in silence: avg_predictions() read 2.368463, the mean of the
+  # two other rows. Each call refuses now, under vcov = FALSE too, where
+  # comparisons() predicts only inside marginaleffects' myTryCatch()
+  set.seed(7102)
+  n <- 800
+  J <- 30
+  d <- data.frame(x = stats::rnorm(n), g = factor(sample(J, n, TRUE)))
+  d$y <- exp(0.5 + 0.4 * d$x + stats::rnorm(n, 0, exp(
+    -0.5 + stats::rnorm(J, 0, 0.3)[d$g])))
+  fit <- frm(bf(y ~ x, sigma ~ 1 + (1 | g)), family = lognormal(), data = d)
+  nd <- data.frame(x = c(0, 0, 1), g = c("new", "3", "5"))
+  me_ok <- c("not known to be supported", "No parameter of get_coef()")
+  calls <- list(
+    predictions = function(...) marginaleffects::predictions(fit, ...),
+    avg_predictions = function(...) {
+      marginaleffects::avg_predictions(fit, ...)
+    },
+    comparisons = function(...) {
+      marginaleffects::comparisons(fit, variables = "x", ...)
+    },
+    avg_comparisons = function(...) {
+      marginaleffects::avg_comparisons(fit, variables = "x", ...)
+    },
+    slopes = function(...) marginaleffects::slopes(fit, variables = "x", ...),
+    avg_slopes = function(...) {
+      marginaleffects::avg_slopes(fit, variables = "x", ...)
+    })
+  for (nm in names(calls)) {
+    for (vc in list(TRUE, FALSE)) {
+      allow_warnings(
+        expect_error(calls[[nm]](newdata = nd, allow_new_levels = TRUE,
+                                 vcov = vc),
+                     "(row 1) has an infinite expected response",
+                     fixed = TRUE, class = "frmtmb_interop_mean_na",
+                     info = paste(nm, "vcov =", vc)),
+        me_ok)
+    }
+  }
+  # on the link scale nothing is infinite
+  expect_no_error(allow_warnings(
+    marginaleffects::avg_predictions(fit, newdata = nd, type = "link",
+                                     allow_new_levels = TRUE), me_ok))
+  # the guard's condition absent: rows of levels the fit saw read what
+  # fitted() reads, and every call runs
+  nd2 <- data.frame(x = c(0, 1), g = c("3", "5"))
+  f2 <- fitted(fit, newdata = nd2)
+  ap <- allow_warnings(marginaleffects::avg_predictions(fit, newdata = nd2),
+                       me_ok)
+  expect_lt(abs(ap$estimate / mean(f2[, "Estimate"]) - 1), 1e-8)
+  for (nm in names(calls)) {
+    r <- allow_warnings(calls[[nm]](newdata = nd2), me_ok)
+    expect_true(all(is.finite(r$estimate)), info = nm)
+  }
 })
 
 test_that("the warning on a sigma draw is said once per call", {
@@ -329,7 +388,7 @@ test_that("the warning on a sigma draw is said once per call", {
       invokeRestart("muffleWarning")
     })
   expect_length(seen, 1L)
-  expect_match(seen, "move that mean by at most")
+  expect_match(seen, "Estimate and Est.Error are NA on those rows")
 })
 
 test_that("a draw whose unit step lands on a period is kept", {

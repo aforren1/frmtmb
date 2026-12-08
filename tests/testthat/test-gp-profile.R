@@ -108,3 +108,19 @@ test_that("the profile start reaches the same maximum under sigma ~ s(z)", {
              family = gaussian())
   expect_gt(l1 - as.numeric(logLik(off)), 1)
 })
+
+test_that("refit() reads the profile start, as a cold fit does", {
+  # refit() kept the warm start and skipped the profile start: on a new
+  # response it stopped 6.63 nats below a cold fit on that response, at
+  # code 0 with no warning
+  skip_on_cran()
+  fo <- bf(y ~ gp(x), sigma ~ z)
+  d <- gpp_row("step", 40L, 1L)
+  y2 <- 2 * (d$x > 5) - 1 + 0.02 * stats::rnorm(40L)
+  f0 <- frm(fo, data = d, family = gaussian())
+  r <- refit(f0, newresp = y2)
+  d$y <- y2
+  cold <- frm(fo, data = d, family = gaussian())
+  l1 <- as.numeric(logLik(cold))
+  expect_gte(as.numeric(logLik(r)), l1 - 1e-6 * abs(l1))
+})

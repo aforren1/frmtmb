@@ -7,6 +7,7 @@
 skip_unless_brms_suite()
 inv_logit <- function(x) 1 / (1 + exp(-x))
 inv_cloglog <- function(x) 1 - exp(-exp(x))
+brms_adapt_pp_helpers(environment())
 
 test_that("posterior_predict for location shift models runs without errors", {
   withr::local_seed(3L)
@@ -593,6 +594,44 @@ test_that("posterior_predict for xbeta models works correctly", {
   )
 })
 
+test_that("posterior_predict for ordbeta models works correctly", {
+  withr::local_seed(234L)
+  brms_setup("posterior_predict:235",
+    ns <- 17
+  )
+  brms_setup("posterior_predict:236",
+    nobs <- 10
+  )
+  brms_setup("posterior_predict:237",
+    prep <- structure(list(ndraws = ns, nobs = nobs), class = "brmsprep")
+  )
+  brms_setup("posterior_predict:240",
+    prep$dpars <- list(
+      mu = matrix(plogis(rnorm(ns * nobs * 2)), ncol = 2 * nobs),
+      phi = rgamma(ns, 4),
+      xi = matrix(rnorm(ns * nobs * 2, -1, 0.5), ncol = 2 * nobs),
+      kappa = matrix(rexp(ns * nobs * 2, 0.5), ncol = 2 * nobs)
+    )
+  )
+  brms_setup("posterior_predict:246",
+    prep$family <- list(link = "logit")
+  )
+  brms_setup("posterior_predict:247",
+    i <- sample(1:nobs, 1)
+  )
+  brms_setup("posterior_predict:249",
+    pred <- brms_adapt_posterior_predict("ordbeta", i, prep = prep)
+  )
+  brms_port("posterior_predict:250", "pass",
+    "",
+    expect_equal(length(pred), ns)
+  )
+  brms_port("posterior_predict:251", "pass",
+    "",
+    expect_true(all(pred >= 0 & pred <= 1))
+  )
+})
+
 test_that("posterior_predict for circular models runs without errors", {
   withr::local_seed(254L)
   brms_setup("posterior_predict:255",
@@ -1055,5 +1094,500 @@ test_that("posterior_predict for the wiener diffusion model runs without errors"
   brms_port("posterior_predict:440", "pass",
     "",
     expect_equal(nrow(brms_adapt_posterior_predict("wiener", i, prep)), ns)
+  )
+})
+
+test_that("pp_cdf returns correct CDF for non-truncated distributions", {
+  withr::local_seed(505L)
+  brms_setup("posterior_predict:507",
+    q <- 3
+  )
+  brms_setup("posterior_predict:508",
+    out <- brms_pp_cdf(q = q, distribution = "pois", lb = NULL, ub = NULL,
+    randomized = FALSE, lambda = 5)
+  )
+  brms_port("posterior_predict:510", "pass",
+    "",
+    expect_equal(out, ppois(q, lambda = 5))
+  )
+  brms_setup("posterior_predict:512",
+    q <- 2
+  )
+  brms_setup("posterior_predict:513",
+    out <- brms_pp_cdf(q = q, distribution = "binom", lb = NULL, ub = NULL,
+    randomized = FALSE, size = 10, prob = 0.5)
+  )
+  brms_port("posterior_predict:515", "pass",
+    "",
+    expect_equal(out, pbinom(q, size = 10, prob = 0.5))
+  )
+})
+
+test_that("pp_cdf with randomized = TRUE returns value in [F(q-1), F(q)]", {
+  withr::local_seed(518L)
+  brms_setup("posterior_predict:520",
+    set.seed(42)
+  )
+  brms_setup("posterior_predict:521",
+    q <- 5
+  )
+  brms_setup("posterior_predict:522",
+    Fq <- ppois(q, lambda = 3)
+  )
+  brms_setup("posterior_predict:523",
+    Fqm1 <- ppois(q - 1, lambda = 3)
+  )
+  brms_setup("posterior_predict:525",
+    out <- brms_pp_cdf(q = q, distribution = "pois", lb = NULL, ub = NULL, 
+                              randomized = TRUE, lambda = 3)
+  )
+  brms_port("posterior_predict:527", "pass",
+    "",
+    expect_true(out >= Fqm1)
+  )
+  brms_port("posterior_predict:528", "pass",
+    "",
+    expect_true(out <= Fq)
+  )
+})
+
+test_that("pp_cdf with randomized = TRUE and truncation returns value in \nvalid range", {
+  withr::local_seed(531L)
+  brms_setup("posterior_predict:533",
+    set.seed(123)
+  )
+  brms_setup("posterior_predict:534",
+    q <- 4
+  )
+  brms_setup("posterior_predict:535",
+    lb <- 2
+  )
+  brms_setup("posterior_predict:536",
+    ub <- 7
+  )
+  brms_setup("posterior_predict:537",
+    denom <- ppois(ub, lambda = 5) - ppois(lb, lambda = 5)
+  )
+  brms_setup("posterior_predict:538",
+    Fq <- (ppois(q, lambda = 5) - ppois(lb, lambda = 5)) / denom
+  )
+  brms_setup("posterior_predict:539",
+    Fqm1 <- (ppois(q - 1, lambda = 5) - ppois(lb, lambda = 5)) / denom
+  )
+  brms_setup("posterior_predict:541",
+    out <- brms_pp_cdf(q = q, distribution = "pois", lb = lb, ub = ub, 
+                              randomized = TRUE, lambda = 5)
+  )
+  brms_port("posterior_predict:543", "hollow",
+    paste0(
+      "brms's interval is its pp_cdf() with int_response = FALSE, ",
+      "the exclusive count window (ppois(lb)), which brms's own ",
+      "posterior_predict() never uses for a count (as ",
+      "posterior_predict:549). frmtmb has the inclusive window: ",
+      "its randomized PIT, 0.332919983 at the block's ",
+      "set.seed(123), equals brms's with int_response = TRUE, and ",
+      "brms as the row calls it answers 0.257197387. The row holds ",
+      "only because the uniform lands where the exclusive interval ",
+      "[0.1892, 0.4257] and frmtmb's [0.2718, 0.4842] overlap: ",
+      "72.4% of uniforms, 729 of seeds 1 to 1000 ",
+      "(dev/port224-probe-brms.R, section B; ",
+      "dev/reviews/port224-rv-pp.R)"),
+    expect_true(out >= Fqm1)
+  )
+  brms_port("posterior_predict:544", "hollow",
+    paste0(
+      "brms's interval is its pp_cdf() with int_response = FALSE, ",
+      "the exclusive count window (ppois(lb)), which brms's own ",
+      "posterior_predict() never uses for a count (as ",
+      "posterior_predict:549). frmtmb has the inclusive window: ",
+      "its randomized PIT, 0.332919983 at the block's ",
+      "set.seed(123), equals brms's with int_response = TRUE, and ",
+      "brms as the row calls it answers 0.257197387. The row holds ",
+      "only because the uniform lands where the exclusive interval ",
+      "[0.1892, 0.4257] and frmtmb's [0.2718, 0.4842] overlap: ",
+      "72.4% of uniforms, 729 of seeds 1 to 1000 ",
+      "(dev/port224-probe-brms.R, section B; ",
+      "dev/reviews/port224-rv-pp.R)"),
+    expect_true(out <= Fq)
+  )
+  brms_port("posterior_predict:545", "pass",
+    "",
+    expect_true(out >= 0 && out <= 1)
+  )
+})
+
+test_that("pp_cdf errors when truncation bounds yield a zero denominator", {
+  withr::local_seed(548L)
+  brms_port("posterior_predict:549", "divergence",
+    paste0(
+      "the row calls brms's pp_cdf() on a poisson count at lb = ub ",
+      "= 1 with int_response at its default FALSE, brms's ",
+      "continuous convention (the window (1, 1], no mass), and ",
+      "expects the refusal 'Invalid truncation bounds'. brms's own ",
+      "posterior_predict() never makes that call for a count: ",
+      "predict_discrete_helper() always passes int_response = ",
+      "TRUE, the inclusive lower bound of brms#1923, and brms ",
+      "2.24.0 then answers 2.666667 for q = 3 (a CDF above 1 past ",
+      "the window, brms-61). frmtmb has the one convention, the ",
+      "inclusive bound, whose window {1} holds mass dpois(1, 2) = ",
+      "0.2707, and answers 1 (dev/port224-probe-brms.R, section A)"),
+    expect_error(
+      brms_pp_cdf(
+        q = 3, distribution = "pois", lb = 1, ub = 1,
+        randomized = FALSE, lambda = 2
+      ),
+      "Invalid truncation bounds"
+    )
+  )
+})
+
+test_that("pp_cdf respects lower.tail and log.p", {
+  withr::local_seed(559L)
+  brms_setup("posterior_predict:560",
+    q <- 0.4
+  )
+  brms_setup("posterior_predict:561",
+    mu <- 0.1
+  )
+  brms_setup("posterior_predict:562",
+    sd <- 1.7
+  )
+  brms_setup("posterior_predict:564",
+    base <- brms_pp_cdf(
+      q = q, distribution = "norm", lb = NULL, ub = NULL, randomized = FALSE,
+      lower.tail = TRUE, log.p = FALSE,
+      mean = mu, sd = sd
+    )
+  )
+  brms_setup("posterior_predict:570",
+    upper <- brms_pp_cdf(
+      q = q, distribution = "norm", lb = NULL, ub = NULL, randomized = FALSE,
+      lower.tail = FALSE, log.p = FALSE,
+      mean = mu, sd = sd
+    )
+  )
+  brms_setup("posterior_predict:576",
+    log_base <- brms_pp_cdf(
+      q = q, distribution = "norm", lb = NULL, ub = NULL, randomized = FALSE,
+      lower.tail = TRUE, log.p = TRUE,
+      mean = mu, sd = sd
+    )
+  )
+  brms_setup("posterior_predict:582",
+    log_upper <- brms_pp_cdf(
+      q = q, distribution = "norm", lb = NULL, ub = NULL, randomized = FALSE,
+      lower.tail = FALSE, log.p = TRUE,
+      mean = mu, sd = sd
+    )
+  )
+  brms_setup("posterior_predict:588",
+    expected <- pnorm(q, mean = mu, sd = sd)
+  )
+  brms_port("posterior_predict:590", "pass",
+    "",
+    expect_equal(base, expected)
+  )
+  brms_port("posterior_predict:591", "pass",
+    "",
+    expect_equal(upper, 1 - expected)
+  )
+  brms_port("posterior_predict:592", "pass",
+    "",
+    expect_equal(log_base, log(expected))
+  )
+  brms_port("posterior_predict:593", "pass",
+    "",
+    expect_equal(log_upper, log(1 - expected))
+  )
+})
+
+test_that("posterior_predict errors for unsupported non-random outputs", {
+  withr::local_seed(644L)
+  brms_port_own("posterior_predict:646",
+    "output \"probability\" is not available for family .wiener.",
+    paste0(
+      "brms: Output 'probability' is not yet implemented for ",
+      "family 'wiener'. The same refusal of the same call in ",
+      "frmtmb's words: pp_output_support() refuses every output ",
+      "but random for a family of an extension (wiener is ",
+      "frmtmb.eam's), as brms refuses its wiener"),
+    expect_error(
+      brms_adapt_validate_pp_output_support("wiener", "probability"),
+      "not yet implemented for family 'wiener'"
+    )
+  )
+  brms_port("posterior_predict:650", "pass",
+    "",
+    expect_silent(brms_adapt_validate_pp_output_support("wiener", "random"))
+  )
+  brms_port("posterior_predict:651", "pass",
+    "",
+    expect_silent(brms_adapt_validate_pp_output_support("gaussian", 
+        "probability"))
+  )
+  brms_setup("posterior_predict:654",
+    prep <- structure(
+      list(
+        family = list(fun = "wiener", family = "wiener"),
+        ndraws = 2, nobs = 1,
+        dpars = list(), data = list()
+      ),
+      class = "brmsprep"
+    )
+  )
+  brms_port_own("posterior_predict:662",
+    "output \"probability\" is not available for family .wiener.",
+    paste0(
+      "brms: Output 'probability' is not yet implemented for ",
+      "family 'wiener', from posterior_predict() of brms's prep, ",
+      "which the port runs as the adapter at every observation ",
+      "(brms_adapt_pp_prep()). The same refusal of the same call ",
+      "in frmtmb's words, made before any draw is read"),
+    expect_error(
+      brms_adapt_pp_prep(prep, output = "probability"),
+      "not yet implemented for family 'wiener'"
+    )
+  )
+})
+
+test_that("posterior_predict outputs match analytical d/p/q for registered families", {
+  withr::local_seed(668L)
+  brms_setup("posterior_predict:669",
+    entries <- pp_test_entries()
+  )
+  brms_port("posterior_predict:670", "pass",
+    "",
+    expect_gt(length(entries), 0L)
+  )
+  brms_port("posterior_predict:671", "pass",
+    "",
+    for (entry in entries) {
+      expect_pp_output_matches_dist(entry, i = 1L)
+    }
+  )
+})
+
+test_that("PP PIT contract: continuous identity, discrete randomized", {
+  withr::local_seed(676L)
+  brms_setup("posterior_predict:677",
+    entries <- pp_test_entries()
+  )
+  brms_port("posterior_predict:678", "pass",
+    "",
+    expect_gt(length(entries), 0L)
+  )
+  brms_port("posterior_predict:679", "pass",
+    "",
+    for (entry in entries) {
+      expect_pp_pit_contract(entry, i = 1L, seed = 99)
+    }
+  )
+})
+
+test_that("PP truncation matches truncated d/p/q formulas", {
+  withr::local_seed(684L)
+  brms_setup("posterior_predict:685",
+    entries <- pp_test_entries(truncation = TRUE)
+  )
+  brms_port("posterior_predict:686", "pass",
+    "",
+    expect_gt(length(entries), 0L)
+  )
+  brms_port("posterior_predict:687", "pass",
+    "",
+    for (entry in entries) {
+      expect_pp_truncation(entry, i = 1L)
+    }
+  )
+})
+
+test_that("PP respects lower.tail, log.p, and log flags", {
+  withr::local_seed(692L)
+  brms_setup("posterior_predict:693",
+    entries <- pp_test_entries()
+  )
+  brms_port("posterior_predict:694", "pass",
+    "",
+    expect_gt(length(entries), 0L)
+  )
+  brms_port("posterior_predict:695", "pass",
+    "",
+    for (entry in entries) {
+      expect_pp_log_tail_flags(entry, i = 1L)
+    }
+  )
+})
+
+test_that("randomized PIT is reproducible with the same seed", {
+  withr::local_seed(700L)
+  brms_setup("posterior_predict:701",
+    entry <- dist_registry_get("pois")[[1]]
+  )
+  brms_setup("posterior_predict:702",
+    prep <- entry$prep_builder(ns = 50, nobs = 3, seed = 1)
+  )
+  brms_setup("posterior_predict:703",
+    set.seed(123)
+  )
+  brms_setup("posterior_predict:704",
+    pit1 <- entry$pp_fun(1L, prep = prep, output = "pit", q = 3)
+  )
+  brms_setup("posterior_predict:705",
+    set.seed(123)
+  )
+  brms_setup("posterior_predict:706",
+    pit2 <- entry$pp_fun(1L, prep = prep, output = "pit", q = 3)
+  )
+  brms_port("posterior_predict:707", "pass",
+    "",
+    expect_equal(pit1, pit2)
+  )
+  brms_setup("posterior_predict:708",
+    set.seed(456)
+  )
+  brms_setup("posterior_predict:709",
+    pit3 <- entry$pp_fun(1L, prep = prep, output = "pit", q = 3)
+  )
+  brms_port("posterior_predict:710", "pass",
+    "",
+    expect_true(any(pit1 != pit3))
+  )
+})
+
+test_that("truncated discrete pp_* helpers keep the lower bound", {
+  withr::local_seed(713L)
+  brms_setup("posterior_predict:719",
+    lam <- 3
+  )
+  brms_setup("posterior_predict:720",
+    lb <- 2
+  )
+  brms_setup("posterior_predict:721",
+    ub <- 6
+  )
+  brms_setup("posterior_predict:722",
+    Z <- ppois(ub, lam) - ppois(lb - 1, lam)
+  )
+  brms_setup("posterior_predict:724",
+    dens <- sapply(lb:ub, function(y) {
+      brms_pp_density(y, "pois", lb = lb, ub = ub,
+                        int_response = TRUE, lambda = lam)
+    })
+  )
+  brms_port("posterior_predict:728", "pass",
+    "",
+    expect_equal(sum(dens), 1)
+  )
+  brms_port("posterior_predict:729", "pass",
+    "",
+    expect_equal(dens, dpois(lb:ub, lam) / Z)
+  )
+  brms_setup("posterior_predict:731",
+    cdf <- sapply(lb:ub, function(y) {
+      brms_pp_cdf(y, "pois", lb = lb, ub = ub, randomized = FALSE,
+                    int_response = TRUE, lambda = lam)
+    })
+  )
+  brms_port("posterior_predict:735", "pass",
+    "",
+    expect_equal(cdf, (ppois(lb:ub, lam) - ppois(lb - 1, lam)) / Z)
+  )
+  brms_port("posterior_predict:736", "pass",
+    "",
+    expect_equal(cdf[length(cdf)], 1)
+  )
+  brms_port("posterior_predict:739", "pass",
+    "",
+    expect_equal(
+      brms_pp_quantile(0.001, "pois", lb = lb, ub = ub,
+                         int_response = TRUE, lambda = lam),
+      lb
+    )
+  )
+  brms_port("posterior_predict:746", "pass",
+    "",
+    expect_equal(
+      brms_pp_density(0.5, "norm", lb = 0, ub = 1, mean = 0, sd = 1),
+      dnorm(0.5) / (pnorm(1) - pnorm(0))
+    )
+  )
+})
+
+test_that("randomized PIT respects the lower bound for truncated counts", {
+  withr::local_seed(752L)
+  brms_setup("posterior_predict:755",
+    lam <- 3
+  )
+  brms_setup("posterior_predict:756",
+    prep <- structure(list(ndraws = 200L, nobs = 1L), class = "brmsprep")
+  )
+  brms_setup("posterior_predict:757",
+    prep$dpars <- list(mu = matrix(rep(lam, 200), ncol = 1))
+  )
+  brms_setup("posterior_predict:758",
+    prep$family <- poisson()
+  )
+  brms_setup("posterior_predict:759",
+    prep$data <- list(Y = 2, lb = 2, ub = 6)
+  )
+  brms_setup("posterior_predict:760",
+    set.seed(1234)
+  )
+  brms_setup("posterior_predict:761",
+    pit <- brms_adapt_posterior_predict("poisson", 1, prep, output = "pit")
+  )
+  brms_port("posterior_predict:762", "pass",
+    "",
+    expect_true(all(pit >= 0 & pit <= 1))
+  )
+  brms_setup("posterior_predict:765",
+    set.seed(1234)
+  )
+  brms_setup("posterior_predict:766",
+    cdf <- sapply(1:6, function(y) {
+      brms_pp_cdf(y, "pois", lb = 2, ub = 6, randomized = FALSE,
+                    int_response = TRUE, lambda = lam)
+    })
+  )
+  brms_port("posterior_predict:770", "pass",
+    "",
+    expect_equal(cdf[1], 0)
+  )
+  brms_port("posterior_predict:771", "pass",
+    "",
+    expect_equal(cdf[6], 1)
+  )
+})
+
+test_that("non-random posterior_predict outputs are not rounded", {
+  withr::local_seed(774L)
+  brms_setup("posterior_predict:777",
+    prep <- structure(list(ndraws = 4L, nobs = 2L), class = "brmsprep")
+  )
+  brms_setup("posterior_predict:778",
+    prep$dpars <- list(mu = matrix(3, nrow = 4, ncol = 2))
+  )
+  brms_setup("posterior_predict:779",
+    prep$family <- poisson()
+  )
+  brms_setup("posterior_predict:780",
+    prep$family$fun <- "poisson"
+  )
+  brms_setup("posterior_predict:781",
+    prep$data <- list(Y = c(2, 3), lb = c(2, 2), ub = c(6, 6))
+  )
+  brms_setup("posterior_predict:782",
+    dens <- brms_adapt_pp_prep(prep, output = "density")
+  )
+  brms_port("posterior_predict:783", "pass",
+    "",
+    expect_false(all(dens %in% c(0, 1)))
+  )
+  brms_port("posterior_predict:784", "pass",
+    "",
+    expect_equal(
+      dens[1, 1],
+      dpois(2, 3) / (ppois(6, 3) - ppois(1, 3))
+    )
   )
 })

@@ -1,0 +1,6 @@
+source("C:/Users/adf44/source/r/frmtmb-wt-compoisk/dev/compoisk-libs.R")
+ns <- asNamespace("RTMB")
+cat(ls(ns, all.names = TRUE), sep = "\n")
+print(RTMB:::TapedEval)
+print(args(RTMB::TapeConfig))
+print(body(RTMB::TapeConfig))

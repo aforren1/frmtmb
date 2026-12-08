@@ -5,11 +5,15 @@
 # never of the estimates. The same comparison was run over every core
 # family; these are the cases that pin each mechanism.
 
-ppo_fit_draws <- function(form, family, data) {
+# `quiet = FALSE` lets a warning of the fit itself reach the test; the
+# sampler's short run warns on every fit
+ppo_fit_draws <- function(form, family, data, quiet = TRUE) {
   skip_sampler()
-  fit <- suppressWarnings(suppressMessages(
-    frm(if (inherits(form, "formula")) bf(form) else form,
-        family = family, data = data)))
+  fit_call <- function() {
+    suppressMessages(frm(if (inherits(form, "formula")) bf(form) else form,
+                         family = family, data = data))
+  }
+  fit <- if (quiet) suppressWarnings(fit_call()) else fit_call()
   ds <- suppressWarnings(suppressMessages(
     frm_sample(fit, chains = 1, iter = 46, warmup = 40, refresh = 0,
                seed = 7)))
@@ -105,7 +109,20 @@ test_that("posterior_predict()'s outputs are brms 2.24.0's", {
   cs <- ppo_fit_draws(y ~ x, zero_one_inflated_beta(), zo)
   ppo_against_brms(cs, "zero_one_inflated_beta")
   skip_if_not_installed("betareg")
-  cs <- ppo_fit_draws(y ~ x, xbeta(), zo)
+  # data drawn from xbeta (phi 6, kappa 0.15). The beta with point masses
+  # put in above is not xbeta data, and its fit ran along the ridge where
+  # phi and kappa grow together to an end that rounding decided, with a
+  # warning on some platforms. These 30 rows barely place phi and kappa
+  # either (phi 89 with a standard error of about 2300), but their fit
+  # stops at one interior point under ulp perturbations of y, without a
+  # warning, which is what this comparison with brms needs
+  xb <- ppo_data(function(d) {
+    mx <- stats::plogis(0.2 + 0.6 * d$x)
+    z <- stats::rbeta(30, mx * 6, (1 - mx) * 6)
+    d$y <- pmin(pmax(1.3 * z - 0.15, 0), 1)
+    d
+  })
+  cs <- ppo_fit_draws(y ~ x, xbeta(), xb, quiet = FALSE)
   ppo_against_brms(cs, "xbeta")
 })
 

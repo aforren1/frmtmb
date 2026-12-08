@@ -121,6 +121,69 @@ test_that("the levels of gp(x, by = f) find their length scales together", {
   expect_lt(-as.numeric(logLik(fit)) - ref, 1e-6 * abs(ref))
 })
 
+# Row "80 4" of a measured grid: a by-factor `g`, a second coordinate `x2`,
+# the curve `f` and the noise `e`, as the grid drew them (two more
+# groupings it drew are not used here)
+gpby_grid_row <- function(curve) {
+  set.seed(91228)
+  n <- 80L
+  x <- sort(round(stats::runif(n, 0, 10), 4))
+  stats::rnorm(n)
+  x2 <- round(stats::runif(n, 0, 10), 4)
+  g <- factor(sample(c("a", "b"), n, TRUE))
+  sample(c("a", "b", "c"), n, TRUE)
+  sample(c("a", "b", "c"), n, TRUE, prob = c(0.47, 0.47, 0.06))
+  f <- switch(curve, wig = sin(7 * x) + 0.2 * x,
+              two = sin(x) + 0.4 * sin(10 * x))
+  data.frame(x = x, x2 = x2, g = g, f = f, e = stats::rnorm(n))
+}
+
+# The default fit's log-likelihood beside that of a fit started at
+# `theta`, which skips the start's sweeps
+gpby_vs_start <- function(fo, d, theta) {
+  fit <- frm(fo, data = d)
+  ref <- frm(fo, data = d, start = list(theta = theta))
+  c(fit = as.numeric(logLik(fit)), ref = as.numeric(logLik(ref)))
+}
+
+test_that("an iso = FALSE by-term finds each coordinate's length scale", {
+  # The start's sweeps moved both length scales of a level together, so
+  # none reached a field rough in x and flat in x2: the fit stopped 25.9
+  # nats below the maximum at code 0 with no warning
+  skip_on_cran()
+  fo <- bf(y ~ g + gp(x, x2, by = g, iso = FALSE))
+  d <- gpby_grid_row("wig")
+  for (k in c(0L, 7L, 13L)) {
+    d$y <- (d$f + 0.3 * cos(d$x2) + 0.05 * d$e) * (1 + 2e-15 * k)
+    v <- gpby_vs_start(fo, d, c(0, log(0.2), log(10), 0, log(0.2), log(10)))
+    expect_gte(v[["fit"]], v[["ref"]] - 1e-6 * abs(v[["ref"]]))
+  }
+})
+
+test_that("two terms of different roughness find their length scales", {
+  # gp(x2) is smooth and the levels of gp(x, by = g) rough; the sweep of
+  # every block at one share of its distance held them alike, and the fit
+  # stopped 9.89 nats below the maximum at code 0 with no warning
+  skip_on_cran()
+  d <- gpby_grid_row("two")
+  d$y <- d$f + 0.5 * cos(d$x2) + 0.05 * d$e
+  v <- gpby_vs_start(bf(y ~ gp(x2) + gp(x, by = g)), d,
+                     c(0, 0, 0, log(0.2), 0, log(0.2)))
+  expect_gte(v[["fit"]], v[["ref"]] - 1e-6 * abs(v[["ref"]]))
+})
+
+test_that("an approximate gp() beside gp(x, by = g) is in the marginal", {
+  # The marginal's covariance could not hold the approximate field on the
+  # tape, so the fit started from the working response, which leaves that
+  # field out, and stopped 14.07 nats below the maximum at code 0
+  skip_on_cran()
+  d <- gpby_grid_row("two")
+  d$y <- d$f + 0.5 * cos(d$x2) + 0.05 * d$e
+  fo <- bf(y ~ g + gp(x, by = g) + gp(x2, k = 10))
+  v <- gpby_vs_start(fo, d, c(0, log(0.2), 0, log(0.2), 0, log(0.05)))
+  expect_gte(v[["fit"]], v[["ref"]] - 1e-6 * abs(v[["ref"]]))
+})
+
 test_that("a numeric by multiplies one GP, and cmc = FALSE fits contrasts", {
   d <- gpby_data()
   fw <- frm(bf(y ~ gp(x, by = w)), data = d)

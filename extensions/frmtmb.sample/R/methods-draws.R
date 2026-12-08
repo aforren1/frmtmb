@@ -2940,7 +2940,7 @@ coef.frmtmb_draws <- function(object, summary = TRUE, robust = FALSE,
 #'   coefficients and `lp__` (and to four of those for `pairs()`).
 #'   `rhat()` and `neff_ratio()` do not take it,
 #'   because brms's do not: their selector is `pars`. Naming it on
-#'   either of those two is silently ignored today; see `...`.
+#'   either of those two is an error, as in brms.
 #' @param pars Which variables to report, in brms's spelling. The rule
 #'   differs by method; see *Two different `pars` rules, both brms's*.
 #' @param regex For `rhat()` and `neff_ratio()`, `TRUE` makes `pars` a
@@ -2952,12 +2952,11 @@ coef.frmtmb_draws <- function(object, summary = TRUE, robust = FALSE,
 #'   function; for `nuts_params()` and `log_posterior()`, passed to
 #'   bayesplot's own `stanfit` method, so `nuts_params(x, "stepsize__")`
 #'   reaches its `pars`, and `inc_warmup = TRUE` reaches bayesplot's.
-#'   **`rhat()` and `neff_ratio()` read `inc_warmup` from it and
-#'   nothing else**: `inc_warmup = TRUE` computes the diagnostic over
-#'   the saved warmup too, as brms's `...` to `as_draws_array()` does,
-#'   and an argument they do not have, such as `variable = "x"`, is
-#'   accepted and IGNORED rather than refused, and the whole set of
-#'   variables comes back. brms errors on that call.
+#'   `rhat()` and `neff_ratio()` take `inc_warmup` from it and nothing
+#'   else: `inc_warmup = TRUE` computes the diagnostic over the saved
+#'   warmup too, as brms's `...` to `as_draws_array()` does. Any other
+#'   name is an error. brms errors on `variable` and ignores a name that
+#'   `as_draws_array()` does not read.
 #' @return A ggplot object, or the diagnostic data frame / vector
 #'   bayesplot returns.
 #' @examples
@@ -3089,6 +3088,7 @@ rhat <- function(x, ...) UseMethod("rhat")
 #' @rawNamespace S3method(posterior::rhat,frmtmb_draws)
 #' @export
 rhat.frmtmb_draws <- function(x, pars = NULL, regex = FALSE, ...) {
+  frm_check_dots(..., .allow = "inc_warmup")
   a <- draws_diag_array(x, pars, regex, "rhat()", ...)
   tab <- posterior::summarise_draws(a, rhat = posterior::rhat)
   stats::setNames(tab$rhat, tab$variable)
@@ -3103,6 +3103,7 @@ neff_ratio <- function(object, ...) UseMethod("neff_ratio")
 #' @export
 neff_ratio.frmtmb_draws <- function(object, pars = NULL, regex = FALSE,
                                     ...) {
+  frm_check_dots(..., .allow = "inc_warmup")
   a <- draws_diag_array(object, pars, regex, "neff_ratio()", ...)
   tab <- posterior::summarise_draws(a, ess_bulk = posterior::ess_bulk,
                                     ess_tail = posterior::ess_tail)

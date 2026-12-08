@@ -97,3 +97,32 @@ test_that("default effects of a cs() term and of a multivariate model", {
                                               resolution = 5))
   expect_identical(names(ce2), c("y2.y2_x", "y2.y2_z"))
 })
+
+test_that("a factor-smooth lists its factor, and each level reads its curve", {
+  # brms 2.24.0 lists x, g and x:g for s(x, g, bs = "fs"), where this
+  # listed x alone. Its x:g curve is each level's own curve, which the
+  # maximum likelihood fit reads to within the posterior's spread
+  set.seed(20261205)
+  n <- 240
+  g <- factor(rep(c("a", "b", "c"), each = n / 3))
+  x <- stats::runif(n)
+  off <- c(a = -0.6, b = 0, c = 0.8)[as.character(g)]
+  amp <- c(a = 1, b = 0.4, c = -0.7)[as.character(g)]
+  d <- data.frame(x = x, g = g, y = sin(2 * pi * x) + off + amp * x +
+                    stats::rnorm(n, 0, 0.3))
+  fit <- frm(bf(y ~ s(x, g, bs = "fs", k = 5)), family = gaussian(),
+             data = d)
+  ce <- conditional_effects(fit, resolution = 5)
+  expect_identical(names(ce), c("x", "g", "x:g"))
+  # every level of each display is that level's own prediction
+  for (nm in c("g", "x:g")) {
+    df <- ce[[nm]]
+    nd <- data.frame(x = df$x, g = factor(df$g, levels = levels(g)))
+    expect_equal(df$estimate__,
+                 as.vector(frm_linpred(fit, newdata = nd,
+                                       type = "response")),
+                 label = nm)
+  }
+  expect_identical(levels(droplevels(ce[["g"]]$g)), levels(g))
+  expect_gt(diff(range(ce[["g"]]$estimate__)), 0)
+})

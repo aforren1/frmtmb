@@ -64,6 +64,15 @@ man_files <- list.files("dev", "^brmsport-bin2-verdicts-manual.*[.]tsv$",
 man <- do.call(rbind, lapply(man_files, rd))
 stopifnot(!anyDuplicated(man[c("id", "pkg")]), all(man$verdict %in% outcomes),
           !any(man$verdict == "pass"), all(nzchar(man$reason)))
+# refusals in frmtmb's own words (dev/brmsport-bin2-gen.R): a pass of
+# class "own-words" when brms_port_own() recorded the row as holding,
+# and never beside a manual verdict
+of <- "dev/brmsport-bin2-verdicts-own.tsv"
+own_w <- if (file.exists(of)) rd(of) else
+  data.frame(id = character(), pkg = character(), pattern = character(),
+             note = character())
+stopifnot(!anyDuplicated(own_w[c("id", "pkg")]),
+          !any(paste(own_w$id, own_w$pkg) %in% paste(man$id, man$pkg)))
 tg_files <- list.files("dev", "^brmsport-bin2-targets.*[.]tsv$",
                        full.names = TRUE)
 tg <- do.call(rbind, lapply(tg_files, rd))
@@ -79,9 +88,8 @@ for (bin in c("2T", "2P")) {
                                 b$label %in% bin2_adapted[[b$file]]$blocks)
     pk <- switch(b$tier, core = "frmtmb", sample = "frmtmb.sample",
                  both = c("frmtmb", "frmtmb.sample"))
-    if (ported && b$file %in% names(bin2_adapted) &&
-        !is.null(bin2_adapted[[b$file]]$pkgs)) {
-      pk <- intersect(pk, bin2_adapted[[b$file]]$pkgs)
+    if (ported && b$file %in% names(bin2_adapted)) {
+      pk <- bin2_block_pkgs(bin2_adapted[[b$file]], b$label, b$tier)
     }
     for (j in seq_along(b$stmts)) {
       k <- n_expect(b$stmts[[j]])
@@ -155,7 +163,22 @@ for (i in seq_len(nrow(led))) {
   for (r in seq_len(nrow(runs))) {
     p <- runs$pkg[r]
     m <- man[man$id == id & man$pkg == p, ]
-    if (runs$held[r] && nrow(m) && m$class %in% held_classes) {
+    o <- own_w[own_w$id == id & own_w$pkg %in% c(p, "*"), ]
+    if (nrow(o)) {
+      if (!runs$held[r] || !identical(runs$verdict[r], "own")) {
+        problems <- c(problems, sprintf(
+          "OWN-WORDS row does not hold as recorded: %s in %s: %s", id, p,
+          substr(runs$msg[r], 1, 150)))
+        next
+      }
+      why <- paste("frmtmb's own words:", o$pattern, "|", o$note)
+      out_v[[length(out_v) + 1L]] <- data.frame(
+        id = id, pkg = p, verdict = "pass", reason = why)
+      v <- "pass"; cls <- "own-words"
+    } else if (runs$held[r] && nrow(m) &&
+               (m$class %in% held_classes || id %in% bin2_held_by_seed)) {
+      # held, but not on frmtmb's answer: a held class, or a row whose
+      # one random draw lands where two conventions agree
       out_v[[length(out_v) + 1L]] <- data.frame(
         id = id, pkg = p, verdict = "hollow", reason = m$reason)
       v <- m$verdict; cls <- m$class; why <- m$reason
@@ -212,6 +235,11 @@ for (id in setdiff(names(bin2_pass_note), held_ids)) {
 for (id in setdiff(names(bin2_adapted_input), held_ids)) {
   problems <- c(problems, paste("ADAPTED INPUT FOR A ROW THAT DOES NOT",
                                 "HOLD:", id))
+}
+# a row held by its seed must carry the verdict it is held against
+for (id in setdiff(bin2_held_by_seed, man$id)) {
+  problems <- c(problems, paste("HELD BY SEED WITHOUT A MANUAL VERDICT:",
+                                id))
 }
 stale <- setdiff(paste(man$id, man$pkg), paste(rec$id, rec$pkg))
 if (length(stale)) {

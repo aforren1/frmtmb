@@ -28,7 +28,7 @@ test_that("bf() returns a formula it already built unchanged (brms)", {
   expect_true(bf(form)$nl)
 })
 
-test_that("bf() on a built formula adds to it and refuses a repeat", {
+test_that("bf() on a built formula adds to it and replaces a repeat", {
   form <- bf(y ~ x)
   more <- bf(form, sigma ~ z)
   expect_identical(names(more$pforms), "sigma")
@@ -40,10 +40,43 @@ test_that("bf() on a built formula adds to it and refuses a repeat", {
   expect_true(mv$forms[[1L]]$nl)
   expect_true(mv$forms[[2L]]$nl)
   expect_true(bf(bf(y ~ a, a ~ 1), nl = TRUE)$nl)
-  expect_error(bf(bf(y ~ x, sigma ~ z), sigma ~ w),
-               "Duplicated dpar formula: 'sigma'", fixed = TRUE)
-  expect_error(bf(bf(y ~ x, sigma = 1), sigma = 2),
-               "Duplicated dpar constant: 'sigma'", fixed = TRUE)
+  # a repeat replaces the earlier definition with brms 2.24.0's message,
+  # where this refused it with "Duplicated dpar formula: 'sigma'"
+  msg <- "Replacing initial definitions of parameters 'sigma'"
+  expect_message(r1 <- bf(bf(y ~ x, sigma ~ z), sigma ~ w), msg,
+                 fixed = TRUE)
+  expect_identical(deparse1(r1$pforms$sigma), "sigma ~ w")
+  expect_message(r2 <- bf(bf(y ~ x, sigma = 1), sigma = 2), msg,
+                 fixed = TRUE)
+  expect_identical(r2$pfix$sigma, 2)
+  expect_message(r3 <- bf(y ~ x, sigma ~ z, sigma ~ w), msg, fixed = TRUE)
+  expect_identical(deparse1(r3$pforms$sigma), "sigma ~ w")
+  # a constant replaced by a formula leaves no constant behind
+  expect_message(r4 <- bf(y ~ x, sigma = 1, sigma ~ w), msg, fixed = TRUE)
+  expect_null(r4$pfix$sigma)
+  expect_identical(deparse1(r4$pforms$sigma), "sigma ~ w")
+  # brms lists every definition a later one replaces: for three
+  # formulas of sigma, "'sigma', 'sigma'"
+  expect_message(r5 <- bf(y ~ x, sigma ~ z, sigma ~ w, sigma ~ v),
+                 "parameters 'sigma', 'sigma'", fixed = TRUE)
+  expect_identical(deparse1(r5$pforms$sigma), "sigma ~ v")
+  expect_message(bf(bf(y ~ x, sigma ~ z), sigma ~ w, sigma ~ v),
+                 "parameters 'sigma', 'sigma'", fixed = TRUE)
+  # one that a nonlinear body defines is replaced too, as brms 2.24.0
+  # replaces it ("Replacing initial definitions of parameters 'b'", with
+  # a ~ 1 and b ~ 1 left) and as + lf(b ~ 1) does; this refused it with
+  # "Duplicated dpar formula: 'b'"
+  expect_message(r6 <- bf(bf(y ~ a, a ~ 1, nl = TRUE) + nlf(b ~ exp(a)),
+                          b ~ 1),
+                 "Replacing initial definitions of parameters 'b'",
+                 fixed = TRUE)
+  expect_identical(names(r6$pforms), c("a", "b"))
+  expect_identical(deparse1(r6$pforms$b), "b ~ 1")
+  expect_length(r6$nlforms, 0L)
+  r7 <- suppressMessages(bf(y ~ a, a ~ 1, nl = TRUE) + nlf(b ~ exp(a)) +
+                           lf(b ~ 1))
+  expect_identical(names(r6$pforms), names(r7$pforms))
+  expect_identical(names(r6$nlforms), names(r7$nlforms))
   # the guard cannot pass by returning the input: something was added
   expect_false(identical(more, form))
 })

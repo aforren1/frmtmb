@@ -74,6 +74,25 @@ verdict_for <- function(id, pkg) {
   stopifnot(nrow(v) == 1L)
   list(verdict = v$verdict, reason = v$reason)
 }
+# brms's refusal rewritten to frmtmb's own message for the same call, as
+# bin 1 writes it (dev/brmsport-verdicts-own.tsv, the user's rule of
+# 2026-09-17): the row is generated as brms_port_own(), which asserts
+# that brms's pattern does NOT match and frmtmb's own does (lane
+# port224, for brms 2.24.0's output refusals)
+of <- "dev/brmsport-bin2-verdicts-own.tsv"
+own <- if (file.exists(of)) {
+  utils::read.delim(of, stringsAsFactors = FALSE, quote = "")
+} else {
+  data.frame(id = character(), pkg = character(), pattern = character(),
+             note = character())
+}
+stopifnot(!anyDuplicated(own[c("id", "pkg")]))
+own_for <- function(id, pkg) {
+  o <- own[own$id == id & own$pkg %in% c(pkg, "*"), ]
+  if (nrow(o) == 0L) return(NULL)
+  stopifnot(nrow(o) == 1L)
+  o
+}
 # the value checks' recorded outcomes (dev/brmsport-bin2-ledger.R); a
 # check with none is generated with "", which only a recording run allows
 vcf <- "dev/brmsport-bin2-valuechecks.tsv"
@@ -132,9 +151,12 @@ value_ids <- character()
 for (b in blocks) {
   cfg <- files[[b$file]]
   stopifnot(!is.null(cfg))
-  pkgs <- switch(b$tier, core = "frmtmb", sample = "frmtmb.sample",
-                 both = c("frmtmb", "frmtmb.sample"))
-  if (!is.null(cfg$pkgs)) pkgs <- intersect(pkgs, cfg$pkgs)
+  pkgs <- if (b$bin == "2T") {
+    switch(b$tier, core = "frmtmb", sample = "frmtmb.sample",
+           both = c("frmtmb", "frmtmb.sample"))
+  } else {
+    bin2_block_pkgs(cfg, b$label, b$tier)
+  }
   for (pkg in pkgs) {
     key <- paste(pkg, cfg$topic)
     body <- c(sprintf("test_that(%s, {", q(b$label)),
@@ -160,7 +182,7 @@ for (b in blocks) {
         if (is.call(s) && as.character(s[[1]])[1] %in%
             c("skip_on_cran", "skip_if_not_installed", "context")) {
           body <- c(body, code_lines(text, expr, "  ", b$cols[j]))
-        } else if (grepl("brms:::?", text)) {
+        } else if (bin2_reaches_brms(text)) {
           nms <- if (is.call(expr) &&
                      as.character(expr[[1]]) %in% c("<-", "=")) {
             all.vars(expr[[2]])
@@ -182,7 +204,7 @@ for (b in blocks) {
       }
       ids_by_pkg <- c(ids_by_pkg, paste(pkg, id))
       v <- verdict_for(id, pkg)
-      if (grepl("brms:::?", text)) {
+      if (bin2_reaches_brms(text)) {
         body <- c(body,
                   sprintf("  brms_port_not_run(%s, %s,", q(id),
                           q(v$verdict)),
@@ -190,6 +212,15 @@ for (b in blocks) {
                   "    \"reaches brms's own namespace\"",
                   "  )",
                   paste0("  # ", strsplit(text, "\n")[[1]]))
+        next
+      }
+      o <- own_for(id, pkg)
+      if (!is.null(o)) {
+        stopifnot(is.null(vhere), !grepl("  ", o$pattern))
+        body <- c(body, sprintf("  brms_port_own(%s,", q(id)),
+                  emit_reason(o$pattern, "    "),
+                  emit_reason(o$note, "    "),
+                  code_lines(text, expr, "    ", b$cols[j]), "  )")
         next
       }
       body <- c(body, sprintf("  brms_port(%s, %s,", q(id), q(v$verdict)),

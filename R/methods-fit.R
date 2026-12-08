@@ -37,16 +37,26 @@ par_est_se <- function(fit, vcov = NULL) {
     # outer covariance again (`cov_fixed_prop`), sdreport()'s own inverse
     # behind these is not the one read, and the coefficients' come from
     # the joint covariance (par_se_beta_joint())
+    muffled <- new.env(parent = emptyenv())
     withCallingHandlers(
       as.list(sdr, what = "Std. Error"),
       warning = function(w) {
         if ((length(sdr$se_lost) || !is.null(sdr$cov_fixed_prop)) &&
               identical(conditionMessage(w), "NaNs produced")) {
+          muffled$any <- TRUE
           invokeRestart("muffleWarning")
         }
       })
   }
   if (!degenerate) se$beta <- par_se_beta_joint(fit, se$beta)
+  # where the check changed the outer covariance, a NaN that summary()
+  # still shows with nothing lost is said once, as vcov() says it: the
+  # "NaNs produced" above was muffled on the word of that covariance
+  if (!degenerate && (isTRUE(muffled$any) || !is.null(sdr$cov_fixed_prop)) &&
+        !length(sdr$se_lost) &&
+        any(is.nan(unlist(se[setdiff(names(se), "b")])))) {
+    warn_nonfinite_cov(fit$cache, fit)
+  }
   if (length(fit$frame[["betad_fixed_idx"]])) {
     se$betad[fit$frame[["betad_fixed_idx"]]] <- NA_real_
   }
@@ -643,11 +653,16 @@ summary_spec_frame <- function(object, prob) {
   }
   for (s in smp %||% list()) {
     p <- s$to_simplex(cf[s$pos])
+    sv <- summary_simplex_se(s, cf[s$pos],
+                             if (!is.null(V) && nrow(V) == length(cf)) {
+                               V[s$pos, s$pos, drop = FALSE]
+                             })
     for (k in seq_along(s$names)) {
+      lk <- stats::qlogis(p[1L, k])
       est <- c(est, p[1L, k])
-      err <- c(err, NA_real_)
-      lo <- c(lo, NA_real_)
-      hi <- c(hi, NA_real_)
+      err <- c(err, sv$se[k])
+      lo <- c(lo, stats::plogis(lk - q * sv$se_logit[k]))
+      hi <- c(hi, stats::plogis(lk + q * sv$se_logit[k]))
       nm <- c(nm, s$names[k])
     }
   }
@@ -666,9 +681,29 @@ summary_spec_frame <- function(object, prob) {
                     check.names = FALSE)
   names(out) <- c("Estimate", "Est.Error", brms_ci_cols(prob))
   rownames(out) <- nm
-  # a simplex is set as a whole, so its interval is not a one-parameter
-  # Wald interval; the estimates are reported and the bounds are NA
   out
+}
+
+#' The standard errors of a simplex's probabilities (mixture weights),
+#' by the delta method on the map from its coefficients, and of their
+#' log odds, whose Wald interval mapped back stays inside `(0, 1)`: the
+#' interval `fitted(dpar = "theta1")` gives. `V` is the coefficients'
+#' covariance, `NULL` when the fit has none.
+#'
+#' @noRd
+summary_simplex_se <- function(s, x0, V) {
+  K <- length(s$names)
+  if (is.null(V)) return(list(se = rep(NA_real_, K),
+                              se_logit = rep(NA_real_, K)))
+  p <- s$to_simplex(x0)[1L, ]
+  J <- matrix(vapply(seq_along(x0), function(j) {
+    h <- 1e-5 * max(1, abs(x0[j]))
+    e <- replace(numeric(length(x0)), j, h)
+    (s$to_simplex(x0 + e)[1L, ] - s$to_simplex(x0 - e)[1L, ]) / (2 * h)
+  }, numeric(K)), K)
+  Jl <- J / (p * (1 - p))
+  list(se = sqrt(pmax(rowSums((J %*% V) * J), 0)),
+       se_logit = sqrt(pmax(rowSums((Jl %*% V) * Jl), 0)))
 }
 
 #' brms's `$cor_pars`: the residual correlation structure's own

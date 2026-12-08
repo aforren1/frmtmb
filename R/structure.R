@@ -1076,8 +1076,11 @@ check_structure_fit <- function(spec, frame, template, REML, quadrature,
       structure_gate(st, "reml", structure_generic(fam, "REML = TRUE"))
     }
     if (isTRUE(quadrature)) {
-      structure_gate(st, "quadrature",
-                     structure_generic(fam, "quadrature = TRUE"))
+      # a refusal of the quadrature rule, which a default quantile_elf()
+      # fit reads to fall back to the Laplace approximation
+      tryCatch(structure_gate(st, "quadrature",
+                              structure_generic(fam, "quadrature = TRUE")),
+               error = function(e) frm_stop(e, class = "frmtmb_quad_refused"))
     }
     if (isTRUE(control$profile)) {
       structure_gate(st, "profile",

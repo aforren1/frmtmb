@@ -20,7 +20,7 @@
 #' qualifies anywhere.
 #'
 #' @noRd
-autoscale_plan <- function(frame, base = TRUE) {
+autoscale_plan <- function(frame, base = TRUE, robust = FALSE) {
   plan <- list()
   for (key in names(frame[["linpreds"]])) {
     lp <- frame[["linpreds"]][[key]]
@@ -48,7 +48,7 @@ autoscale_plan <- function(frame, base = TRUE) {
                icpt = icpt, par = lp[["par"]], idx = lp[["idx"]])
     plan[[key]] <- if (base) autoscale_plan_base(pl, lp) else pl
   }
-  for (zz in autoscale_plan_z(frame)) {
+  for (zz in autoscale_plan_z(frame, robust)) {
     key <- zz$key
     if (is.null(plan[[key]])) {
       plan[[key]] <- list(cols = integer(0), center = numeric(0),
@@ -172,10 +172,11 @@ autoscale_skip_cs <- c("smooth", "gp", "hsgp", "rr", "latres", "equalto")
 #' year there read 1.41, and the default did not engage on a fit 5.8 to
 #' 41.4 units short; over its rows
 #' it reads 692. A `mo()` component's Z columns are rewritten from its
-#' simplex, so they are never planned.
+#' simplex, so they are never planned. With `robust`, `center` is the
+#' bulk's (autoscale_center_bulk()); `ratio` is not.
 #'
 #' @noRd
-autoscale_block_cols <- function(frame, bk) {
+autoscale_block_cols <- function(frame, bk, robust = FALSE) {
   D <- bk[["dim"]]
   lev0 <- (seq_len(bk[["n_levels"]]) - 1L) * D
   out <- vector("list", D)
@@ -224,6 +225,9 @@ autoscale_block_cols <- function(frame, bk) {
       zr <- zxs[[k]][rows]
       cen <- autoscale_center_on(zr, lapply(zxs[base], `[`, rows))
       out[[pos[k]]]$ratio <- sqrt(mean(zr^2)) / cen$s
+      if (robust) {
+        cen <- autoscale_center_bulk(zr, lapply(zxs[base], `[`, rows), cen)
+      }
       if (length(cen$coef)) {
         out[[pos[k]]]$center <- list(pos = pos[base], coef = cen$coef,
                                      s = cen$s)
@@ -231,6 +235,22 @@ autoscale_block_cols <- function(frame, bk) {
     }
   }
   out
+}
+
+#' autoscale_center_on()'s centering of a random-slope column moved to
+#' its bulk: on its median and scaled by its median absolute deviation,
+#' where the block's only other column is its intercept and the deviation
+#' is positive; `cen` (the least-squares centering) elsewhere. Any
+#' centering is an exact map (autoscale_center_block()), so this is
+#' another start of the same model (autoscale_starts()).
+#'
+#' @noRd
+autoscale_center_bulk <- function(zr, base, cen) {
+  s <- stats::mad(zr)
+  if (length(base) != 1L || !is.finite(s) || !(s > 0)) return(cen)
+  b0 <- unique(base[[1L]])
+  if (length(b0) != 1L || b0 == 0) return(cen)
+  list(coef = stats::median(zr) / b0, s = s)
 }
 
 #' A random-slope column against the block's other columns that do not
@@ -332,7 +352,7 @@ autoscale_block_exact <- function(bk, cpos) {
 #' are standardized already and do not move.
 #'
 #' @noRd
-autoscale_plan_z <- function(frame) {
+autoscale_plan_z <- function(frame, robust = FALSE) {
   out <- list()
   mapped <- frame[["map"]][["theta"]]
   ncp <- frame[["ncp_blocks"]] %||% integer(0)
@@ -344,7 +364,7 @@ autoscale_plan_z <- function(frame) {
     pw <- tryCatch(block_b_positionwise(bk), error = function(e) FALSE)
     if (!pw) next
     # a block this cannot read is left as it is, never the fit refused
-    cols <- tryCatch(autoscale_block_cols(frame, bk),
+    cols <- tryCatch(autoscale_block_cols(frame, bk, robust),
                      error = keep_missing(NULL))
     if (is.null(cols)) next
     rms <- vapply(cols, function(cl) cl$rms %||% NA_real_, 0)
@@ -618,12 +638,12 @@ autoscale_slope_ratio <- 2
 #' where it was.
 #'
 #' @noRd
-autoscale_decide <- function(frame, control, REML) {
+autoscale_decide <- function(frame, control, REML, robust = FALSE) {
   ask <- control[["autoscale"]]
   if (isFALSE(ask)) return(NULL)
   # the fixed columns' centering is a least-squares fit on the design,
   # paid only by a fit that runs the pre-fit; the decision reads the sd
-  plan <- autoscale_plan(frame, base = FALSE)
+  plan <- autoscale_plan(frame, base = FALSE, robust = robust)
   finish <- function(plan) {
     for (key in names(plan)) {
       if (length(plan[[key]]$cols)) {
@@ -1272,6 +1292,148 @@ autoscale_choose <- function(run, control, template, vb = 0L) {
   chosen$value
 }
 
+#' The starts of a default fit with a random slope centered exactly
+#' (autoscale_center_block(), at any ratio), or NULL: `engaged` (whether
+#' the default's own route, autoscale_decide(), runs the pre-fit), `ms`,
+#' the plan centered on the mean and scaled by the sd, and `rob`, the plan
+#' centered on the median and scaled by the median absolute deviation
+#' (autoscale_center_bulk()), NULL where it is `ms`. Only under the
+#' default, and not under quadrature or importance sampling, whose
+#' objectives the pre-fit does not take.
+#'
+#' @noRd
+autoscale_starts_plans <- function(frame, control, REML, quadrature, n_imp,
+                                   ascale) {
+  if (!is.null(control[["autoscale"]]) || isTRUE(quadrature) ||
+        n_imp > 0L) {
+    return(NULL)
+  }
+  ctl <- utils::modifyList(control, list(autoscale = TRUE))
+  ms <- tryCatch(autoscale_decide(frame, ctl, REML), error = keep_missing(NULL))
+  centered <- unlist(lapply(ms, function(pl) {
+    vapply(pl$z, function(zz) !is.null(zz$cblock), NA)
+  }))
+  if (!any(centered)) return(NULL)
+  rob <- tryCatch(autoscale_decide(frame, ctl, REML, robust = TRUE),
+                  error = keep_missing(NULL))
+  if (identical(rob, ms)) rob <- NULL
+  list(engaged = !is.null(ascale), ms = ms, rob = rob)
+}
+
+#' A default fit with a random slope centered exactly, from each of its
+#' starts (autoscale_starts_plans()), the highest maximum kept.
+#'
+#' The likelihood of a random slope on a column far from 0 can have more
+#' than one maximum, and which one a fit reaches depends on the
+#' coordinates it starts in, so no rule on the column decides it. On a
+#' dose of 5 + 0.1 z with 3 of 300 rows at 50, the default stopped at a
+#' maximum with the slope's sd near 0 on 29 of 40 seeds, up to 35.2
+#' log-likelihood units below one that a fit centered on the median
+#' reaches, and that fit was itself short on 12 of 40; a calendar year
+#' with more than half its rows 0 stopped up to 1.0 short where the fit
+#' centered on the mean did not. Against the best of four fits of the same
+#' model (the plain fit, the default, and the fits on the column
+#' standardized by its mean and sd and by its median and mad), the default
+#' was short by more than 1e-3 on 70 of 240 fits of a sweep of such
+#' columns and on 57 of 120 of three outlier and zero-block designs; with
+#' the starts, on 21 (16 of them a slope with no intercept, which has no
+#' exact centering) and 2. The fits whose own start won, 256 of them, were
+#' the single fit's bit for bit. The cost is a median of 3.0 times the
+#' single fit's time, at worst 5.7 over fits of 0.05 seconds or more, at
+#' the same memory.
+#'
+#' The default's own route runs first and stands unless another start
+#' ends lower than it by more than `grad_tol`, the convergence check's
+#' own gain in log-likelihood, and, as autoscale_choose() asks, warns at
+#' least as often or is a verified optimum. The other starts: the plain
+#' fit where the default's route runs the pre-fit, the fit from the
+#' pre-fit centered on the mean where it does not, and the fit from the
+#' pre-fit centered on the median. Where another start is kept, the gap
+#' is a proof that the default's route stopped short, and a message says
+#' so (class `frmtmb_autoscale_starts`).
+#'
+#' @noRd
+autoscale_starts <- function(run, prefit, control, st, vb = 0L) {
+  t0 <- vb_now()
+  old <- autoscale_capture(run(control, NULL, own = TRUE))
+  seeded <- function(plan) {
+    pre <- prefit(plan)
+    if (!is.null(pre$error) || is.null(pre$template)) return(NULL)
+    autoscale_capture(run(control, pre$template))
+  }
+  cand <- list()
+  if (st$engaged) {
+    cand$raw <- autoscale_capture(
+      run(utils::modifyList(control, list(autoscale = FALSE)), NULL))
+  } else {
+    cand$mean <- seeded(st$ms)
+  }
+  if (!is.null(st$rob)) cand$median <- seeded(st$rob)
+  cand <- Filter(Negate(is.null), cand)
+  obj <- function(r) if (r$error) Inf else r$value$opt$objective
+  tol <- control[["grad_tol"]] %||% 1e-3
+  n_old <- sum(!vapply(old$warnings, inherits, NA,
+                       what = c("frmtmb_conv_code", "frmtmb_conv_gradient",
+                                "frmtmb_conv_gradient_nonfinite")))
+  ok <- vapply(cand, function(r) {
+    !r$error && (old$error || (obj(r) < obj(old) - tol &&
+      (length(r$warnings) >= n_old ||
+         (!length(r$warnings) &&
+            isTRUE(tryCatch(autoscale_fit_sound(r$value),
+                            error = keep_missing(FALSE)))))))
+  }, NA)
+  chosen <- old
+  who <- NULL
+  if (any(ok)) {
+    who <- names(cand)[ok][which.min(vapply(cand[ok], obj, 0))]
+    chosen <- cand[[who]]
+  }
+  for (x in chosen$messages) frm_message(x)
+  if (!is.null(who) && !old$error) {
+    from <- c(raw = "in the model's own coordinates",
+              mean = "centered on the mean of the slope's column",
+              median = "centered on the median of the slope's column")
+    frm_message("The fit from the start ", from[[who]], " reached a ",
+                "maximum ", format(obj(old) - obj(chosen), digits = 3),
+                " log-likelihood units above the default's own start, so ",
+                "the likelihood has more than one maximum here; the higher ",
+                "one is reported", class = "frmtmb_autoscale_starts")
+  }
+  # timed, as every stage line after the opening one is
+  if (vb) {
+    vb_stage("autoscale starts", t0,
+             paste0(length(cand) + 1L, " starts, kept ",
+                    if (is.null(who)) "the default's" else who))
+  }
+  for (x in chosen$warnings) frm_warning(x)
+  if (chosen$error) frm_stop(chosen$value)
+  out <- chosen$value
+  # another start's fit has not had its standard-error check (fit_assembled())
+  if (!is.null(who)) attr(out, "autoscale_start") <- TRUE
+  out
+}
+
+#' The value of `expr` with its warnings and messages held, or its error
+#' (autoscale_starts()).
+#'
+#' @noRd
+autoscale_capture <- function(expr) {
+  got <- new.env(parent = emptyenv())
+  got$w <- list()
+  got$m <- list()
+  v <- withCallingHandlers(tryCatch(expr, error = function(e) e),
+    warning = function(x) {
+      got$w[[length(got$w) + 1L]] <- x
+      invokeRestart("muffleWarning")
+    },
+    message = function(x) {
+      got$m[[length(got$m) + 1L]] <- x
+      invokeRestart("muffleMessage")
+    })
+  list(value = v, warnings = got$w, messages = got$m,
+       error = inherits(v, "error"))
+}
+
 #' sdreport() is handed the outer Hessian fit_outer_hessian() builds:
 #' the AD Hessian without random effects, central differences of the
 #' gradient with them.
@@ -1522,7 +1684,8 @@ predictor_unit_families <- c("gaussian", "student", "lognormal",
                              "shifted_lognormal", "hurdle_lognormal",
                              "skew_normal", "exgaussian", "asym_laplace",
                              "zero_inflated_asym_laplace", "huber",
-                             "gen_extreme_value")
+                             "gen_extreme_value",
+                             "quantile_elf")
 
 #' One linear predictor's unit for predictor_units(), or 1.
 #'
@@ -2536,16 +2699,16 @@ sdr_joint_of <- function(fit) {
 
 #' The sdreport of autoscale_sdreport() with the joint precision taken on
 #' the centered tape (centered_joint()): its `jointPrecision`, the
-#' variances of the random effects (`diag.cov.random`) and, up to
-#' joint_root_limit() joint parameters, a dense factor of the joint
-#' covariance (`joint_root`, `V = root root'`, as sdr_unwhiten() keeps
-#' one), all exact maps of the centered ones. Every reader of the joint
-#' precision, the covariance or the random effects' variances then reads
-#' digits the user's tape does not have. Above the limit, a reader of
-#' the whole covariance still inverts the mapped precision in the user's
-#' coordinates; joint_reader_check() measures what that loses, and above
-#' joint_probe_tol its readers say so
-#' (joint_lossy_warn()).
+#' variances of the random effects (`diag.cov.random`, by sparse solves of
+#' each block), all exact maps of the centered ones. Every reader of the
+#' joint precision, the covariance or the random effects' variances then
+#' reads digits the user's tape does not have; a reader of the covariance
+#' solves `Qc` sparse (jcs_center_wanted()).
+#'
+#' No dense factor of the joint covariance is kept, at any size: at 3510
+#' joint parameters forming one took the first joint read 30.1 s and a
+#' saved fit 191 MB after fitted(), against 3.67 s and 4.8 MB for the
+#' sparse route, which agreed with it to 5.6e-11.
 #'
 #' @noRd
 sdr_centered_joint <- function(sdr, cj, fit) {
@@ -2563,23 +2726,7 @@ sdr_centered_joint <- function(sdr, cj, fit) {
   sdr$joint_root <- NULL
   np <- nrow(cj$Qc)
   r <- cj$r
-  if (np <= joint_root_limit()) {
-    R <- tryCatch(chol(as.matrix((cj$Qc + Matrix::t(cj$Qc)) / 2)),
-                  error = keep_missing(NULL))
-    if (!is.null(R) && all(is.finite(R))) {
-      root <- as.matrix(cj$K %*% backsolve(R, diag(np)))
-      rownames(root) <- dn[[1L]]
-      # whether its whole matrix keeps the digits is measured by the
-      # reader that is handed it (root_lossy())
-      attr(root, "centered") <- TRUE
-      sdr$joint_root <- root
-      if (length(sdr$diag.cov.random) == length(r)) {
-        sdr$diag.cov.random <- rowSums(root[r, , drop = FALSE]^2)
-      }
-    }
-    return(sdr)
-  }
-  # above the dense limit, each block's own covariance by sparse solves
+  # each block's own covariance by sparse solves
   L <- tryCatch(Matrix::Cholesky(Matrix::forceSymmetric(cj$Qc)),
                 error = keep_missing(NULL))
   if (is.null(L) || length(sdr$diag.cov.random) != length(r)) return(sdr)
@@ -2687,14 +2834,18 @@ joint_probe_rows <- function(fit, names) {
   if (!length(out)) NULL else do.call(rbind, out)
 }
 
-#' The first read of the joint precision of a fit with a centered
-#' block that a reader inverts in the user's coordinates
-#' (sdr_joint_of() keeps `joint_center` for it): that inverse, formed as
-#' the reader forms it, is measured by joint_probe() on the fit's own
-#' rows, and a loss above joint_probe_tol, or none measured, is said
-#' (joint_lossy_warn()). Once per fit; the cost is the reader's own
-#' inverse once more. A fit read through the dense factor (`joint_root`,
-#' joint_cov_whole()) is not checked: that reader inverts nothing.
+#' A reader of a fit with a centered block that inverts the joint
+#' precision in the user's coordinates (sdr_joint_of() keeps
+#' `joint_center` for it): that inverse, formed as the reader forms it,
+#' is measured by joint_probe() on the fit's own rows, and a loss above
+#' joint_probe_tol, or none measured, is said (joint_lossy_warn()). Once
+#' per fit; the cost is the reader's own inverse once more. Such a fit
+#' reads its covariance in the centered coordinates (jcs_center_wanted()),
+#' so get_joint_cov() reaches this only where that route fails; predict()'s
+#' draws of the group effects (predict_b_drawer()) and the fallback of
+#' interop_joint_from_outer() still invert the mapped precision and ask
+#' it. A fit read through a dense factor (`joint_root`) is not checked:
+#' that reader inverts nothing.
 #'
 #' @noRd
 joint_reader_check <- function(fit, sdr, Q) {

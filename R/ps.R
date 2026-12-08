@@ -534,7 +534,8 @@ check_ps_fit <- function(frame, REML, quadrature, control) {
     frm_stop("quadrature = TRUE cannot be combined with ", lab,
              ": marginalizing this block by Gauss-Kronrod means integrating ",
              "over a whole curve, and the rule takes one scalar random ",
-             "effect at a time", call. = FALSE)
+             "effect at a time", call. = FALSE,
+             class = "frmtmb_quad_refused")
   }
   if (isTRUE(control$profile)) {
     frm_stop("frmtmb_control(profile = TRUE) cannot be combined with ", lab,

@@ -102,6 +102,12 @@ the parameters without a standard error; the others keep theirs (see
 \code{check_se} in \code{\link[=frmtmb_control]{frmtmb_control()}}), and \code{flat} names the cause. The
 check is measured by perturbing each candidate and seeing whether the
 gradient moves, and runs only when the covariance has already failed.
+
+\code{pdHess} says whether the outer Hessian that the standard errors read
+is positive definite. Where the finite differences did not resolve the
+curvature of a row and the standard-error check measured that row again
+by the objective, \code{remeasured} names those rows and \code{pdHess} is of the
+Hessian with them.
 }
 \examples{
 set.seed(1)

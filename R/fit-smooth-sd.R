@@ -137,14 +137,22 @@ smooth_sd_refit <- function(fit, control, bounds, par_units = NULL,
 #' silence, where a run down from 2 or 5 below the scale reached each.
 #' So the run-down
 #' start moves nearer, to `smooth_sd_retry` below the scale in turn, and
-#' only when none of them is finite does the run go up.
+#' only when none of them is finite does the run go up. A retry is below
+#' the stop: where the scale's offset is not, it is that far below the
+#' stop instead, and a retry that its lower bound holds at the stop is
+#' not read. Clamped to the stop, a retry read the stop's own value, a
+#' tie, and sent an sd inside up (`y ~ exp(B)` at y * 1000, with the
+#' far start not finite).
 #'
 #' @noRd
 smooth_sd_start <- function(obj, p, j, sc, f0, lower, upper, tol,
                             tally = NULL) {
   q <- p
   for (off in c(se_sd_far, smooth_sd_retry)) {
-    q[j] <- max(min(p[j], log(sc) - off), lower[j])
+    at <- log(sc) - off
+    if (off != se_sd_far && at >= p[j]) at <- p[j] - off
+    q[j] <- max(min(p[j], at), lower[j])
+    if (off != se_sd_far && q[j] == p[j]) next
     if (!is.null(tally)) tally$evals <- (tally$evals %||% 0L) + 1L
     fq <- tryCatch(se_quiet(obj$fn(q)), error = function(e) NA_real_)
     if (is.finite(fq)) break

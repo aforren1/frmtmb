@@ -64,6 +64,34 @@ jcs_white_wanted <- function(fit) {
                      length(attr(sdr$joint_root, "rows")) > 0L)
 }
 
+#' Whether a fit with a centered random slope reads its joint covariance
+#' by sparse solves of the centered precision `Qc` (sdr_joint_of()'s
+#' `joint_center`), `V = K Qc^-1 K'`, as a whitened design reads its own:
+#' wherever that precision exists, at any size and also where the
+#' standard-error check repaired the outer covariance (`cov_fixed_prop`).
+#' Above joint_root_limit() and on a repaired covariance the readers
+#' inverted the mapped precision, or its inner block, in the user's
+#' coordinates, where it is near singular: fitted() SEs on x = 2000 + s z
+#' were 1.5e-3 to 2.4e-3 off at s = 0.03 and 3.3e-2 to 3.7e-2 at s = 0.01,
+#' against 3.3e-10 at most here; and the check of that inverse
+#' (joint_reader_check()) took a second dense inverse, 44.6 s of the first
+#' read at 6006 joint parameters against 4.0 s here. Below the limit a
+#' dense factor read the same digits at a larger cost
+#' (sdr_centered_joint()). A latent residual keeps its own route.
+#'
+#' @noRd
+jcs_center_wanted <- function(fit) {
+  if (length(frame_latres(fit$frame))) return(FALSE)
+  sdr <- tryCatch(sdr_joint_of(fit), error = keep_missing(NULL))
+  jc <- sdr$joint_center
+  # [[ ]]: `jc$K` partly matches `Ki` where `K` is absent
+  if (is.null(jc$Qc) || is.null(sdr$jointPrecision) ||
+        !identical(dim(jc[["K"]]), dim(sdr$jointPrecision))) {
+    return(FALSE)
+  }
+  TRUE
+}
+
 #' The joint covariance of a fit with a latent residual, held sparse, in the
 #' shape get_joint_cov() returns, or `NULL` where this route does not apply:
 #' a covariance held as a factor (se_reparam_cov(), sdr_unwhiten()), an inner
@@ -81,13 +109,27 @@ jcs_white_wanted <- function(fit) {
 #' precision even where the standard-error check repaired `Vf`, as
 #' joint_cov_whole() does.
 #'
+#' With `center`, the covariance of a fit with a centered random slope
+#' (jcs_center_wanted()), held in the centered coordinates of `Qc` with
+#' `M = K`. `K` maps the outer parameters too (the Jacobian of the exact
+#' map), so a repaired `Vf` and its factor are carried in by `K`'s inverse
+#' on them.
+#'
 #' @noRd
-jcs_joint_cov <- function(fit, white = jcs_white_wanted(fit), whole = FALSE) {
+jcs_joint_cov <- function(fit, white = jcs_white_wanted(fit), whole = FALSE,
+                          center = !white && jcs_center_wanted(fit)) {
   # with the centered joint precision and its factor (sdr_joint_of())
   sdr <- sdr_joint_of(fit)
-  Q <- if (white) sdr$joint_precision_white else joint_precision(fit)
+  Q <- if (white) {
+    sdr$joint_precision_white
+  } else if (center) {
+    sdr$joint_center$Qc
+  } else {
+    joint_precision(fit)
+  }
   if (is.null(Q)) return(NULL)
-  if (!white && (!is.null(sdr$cov_fixed_root) || !is.null(sdr$joint_root))) {
+  if (!white && !center &&
+        (!is.null(sdr$cov_fixed_root) || !is.null(sdr$joint_root))) {
     return(NULL)
   }
   p <- nrow(Q)
@@ -96,6 +138,9 @@ jcs_joint_cov <- function(fit, white = jcs_white_wanted(fit), whole = FALSE) {
   if (!length(r) || !length(f)) return(NULL)
   rn <- rownames(Q)
   M <- NULL
+  # the outer positions' map back from the coordinates the covariance is
+  # held in, where those are not the user's (a centered fit's Jacobian)
+  Mfi <- NULL
   if (white) {
     jb <- which(rn == "beta")
     if (length(jb) != length(fit$frame[["par_template"]][["beta"]]) ||
@@ -103,6 +148,15 @@ jcs_joint_cov <- function(fit, white = jcs_white_wanted(fit), whole = FALSE) {
       return(NULL)
     }
     M <- joint_whitener(fit$beta_whiten, jb, p)
+  }
+  if (center) {
+    # held in the centered coordinates, the user's = K centered; K is
+    # block diagonal and never mixes an inner position with an outer one
+    rn <- rownames(sdr$jointPrecision)
+    M <- methods::as(methods::as(sdr$joint_center[["K"]], "CsparseMatrix"),
+                     "generalMatrix")
+    Mfi <- as.matrix(sdr$joint_center[["Ki"]][f, f, drop = FALSE])
+    if (!identical(dim(M), c(p, p)) || length(rn) != p) return(NULL)
   }
   Q <- methods::as(methods::as(Q, "CsparseMatrix"), "generalMatrix")
   Qrr <- Matrix::forceSymmetric(Q[r, r, drop = FALSE])
@@ -120,6 +174,7 @@ jcs_joint_cov <- function(fit, white = jcs_white_wanted(fit), whole = FALSE) {
   repair <- !whole && !is.null(Vp) && length(f) == nrow(Vp) &&
     length(f) == length(outer_par_names(fit))
   Rf <- NULL
+  Vfu <- NULL
   if (repair) {
     Vf <- unname(as.matrix(Vp))
     # the coefficients' rows of `J` in natural coordinates, for the lift
@@ -128,16 +183,28 @@ jcs_joint_cov <- function(fit, white = jcs_white_wanted(fit), whole = FALSE) {
     ib <- match(jb, r)
     Jb <- if (!anyNA(ib)) {
       if (is.null(M)) J[ib, , drop = FALSE] else {
-        as.matrix(M[jb, r, drop = FALSE] %*% J)
+        Jn <- as.matrix(M[jb, r, drop = FALSE] %*% J)
+        if (is.null(Mfi)) Jn else Jn %*% Mfi
       }
     }
     meta <- joint_cov_repair_meta(fit, sdr, p, r, f, Jb = Jb, jb = jb)
     Lf <- sdr$cov_fixed_root
-    if (white && !is.null(Lf) && nrow(Lf) == length(f)) Rf <- unname(Lf)
+    if ((white || center) && !is.null(Lf) && nrow(Lf) == length(f)) {
+      Rf <- unname(Lf)
+    }
     # as joint_cov_repair() does (joint_cov_marginal())
     mg <- joint_cov_marginal(fit, sdr, Vf, Rf)
     Vf <- unname(mg$Vf)
     Rf <- mg$Lf
+    if (!is.null(Mfi)) {
+      # the user's outer covariance carried into the centered coordinates
+      # by the exact map, through its factor where it has one; a reader of
+      # its own block reads it as it was repaired, as joint_cov_repair()
+      # writes it (`Vf_user`)
+      Vfu <- Vf
+      Vf <- Mfi %*% Vf %*% t(Mfi)
+      if (!is.null(Rf)) Rf <- Mfi %*% Rf
+    }
   } else {
     S <- as.matrix(Q[f, f, drop = FALSE]) +
       as.matrix(Matrix::crossprod(Qrf, J))
@@ -149,7 +216,8 @@ jcs_joint_cov <- function(fit, white = jcs_white_wanted(fit), whole = FALSE) {
     meta <- list(null = NULL, flat = NULL, units = NULL, lost_pos = integer(0))
   }
   V <- structure(list(L = L, r = r, f = f, J = unname(J), Vf = unname(Vf),
-                      p = p, names = rn, M = M, Rf = Rf),
+                      p = p, names = rn, M = M, Rf = Rf, center = center,
+                      Vf_user = Vfu),
                  class = "frm_joint_sparse")
   lost <- meta$lost_pos
   why <- meta$lost_why
@@ -181,6 +249,15 @@ jcs_joint_cov <- function(fit, white = jcs_white_wanted(fit), whole = FALSE) {
     cj <- which(diff(Mj@p) > 0L)
     as.matrix(Mi[, ci, drop = FALSE] %*% jcs_block(x, ci, cj) %*%
                 Matrix::t(Mj[, cj, drop = FALSE]))
+  }
+  Vu <- x[["Vf_user"]]
+  if (!is.null(Vu)) {
+    # the repaired outer block of a centered fit, as it was repaired
+    fi <- match(i, x[["f"]])
+    fj <- match(j, x[["f"]])
+    a <- which(!is.na(fi))
+    b <- which(!is.na(fj))
+    if (length(a) && length(b)) out[a, b] <- Vu[fi[a], fj[b]]
   }
   nm <- x[["names"]]
   dimnames(out) <- if (!is.null(nm)) list(nm[i], nm[j])
@@ -235,7 +312,11 @@ jcs_check_size <- function(ni, nj, x = NULL) {
   # the solved columns, J Vf J', the block and its copy: the peak was 4.0 to
   # 4.1 times the block at 1204 and 3004 positions
   frm_stop("This reads a block of the joint covariance of ",
-           if (is.null(x[["M"]])) "a latent residual" else "this REML fit",
+           if (is.null(x[["M"]])) {
+             "a latent residual"
+           } else if (isTRUE(x[["center"]])) {
+             "this fit"
+           } else "this REML fit",
            " as a dense matrix of ", ni, " x ", nj, ", about ",
            format(gb, digits = 2), " GB, and about ", format(4 * gb, digits = 2),
            " GB while it is formed. ",

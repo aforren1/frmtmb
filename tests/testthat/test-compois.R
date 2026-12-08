@@ -1,9 +1,9 @@
 # compois() is glmmTMB's compois(): the COM-Poisson in the MEAN
-# parameterization of RTMB::dcompois2(), with mu the mean and nu the
+# parameterization of TMB's dcompois2(), with mu the mean and nu the
 # dispersion (glmmTMB's 1 / sigma). brms's mode form is
 # brmsfamily("com_poisson") (test-com-poisson.R). The reference solves for
 # the rate that puts the mean at mu over a support far longer than the
-# mass reaches, with uniroot(), which shares nothing with TMB's own solve.
+# mass reaches, with uniroot(), which shares nothing with frmtmb's solve.
 
 cmp2_lse <- function(v) max(v) + log(sum(exp(v - max(v))))
 cmp2_ref <- function(mu, nu, K = 4000L) {
@@ -20,19 +20,28 @@ cmp2_ref <- function(mu, nu, K = 4000L) {
   list(y = y, lp = lp, var = sum((y - mu)^2 * exp(lp)))
 }
 
-test_that("compois() is the mean parameterization of RTMB::dcompois2()", {
+test_that("compois() is the mean parameterization of TMB's dcompois2()", {
   fam <- compois()
   expect_identical(fam$dpars, c("mu", "nu"))
   expect_identical(fam$links$nu$name, "log")
-  # outside RTMB's Laplace region; the rate is TMB's solve, to 1e-9
   for (mu in c(0.5, 5, 50)) for (nu in c(0.3, 1, 3)) {
     r <- cmp2_ref(mu, nu)
     y <- unique(round(c(0, 1, mu, 2 * mu + 5)))
     expect_equal(fam$lpdf(y, list(mu = mu, nu = nu), list()), r$lp[y + 1],
-                 tolerance = 1e-8, info = paste(mu, nu))
+                 tolerance = 1e-10, info = paste(mu, nu))
     expect_identical(fam$post$mean_fn(list(mu = mu, nu = nu), list()), mu)
     expect_equal(fam$post$var_fn(list(mu = mu, nu = nu), list()), r$var,
                  tolerance = 1e-10, info = paste(mu, nu))
+  }
+  # where the solved mode passes 100, RTMB::dcompois2()'s constant was a
+  # Laplace approximation and its log mass 1.2e-6 off at mean 150, nu 3;
+  # its rate solve stopped at a relative step of 1e-9
+  for (p in list(c(150, 3), c(700, 0.3), c(1000, 5))) {
+    r <- cmp2_ref(p[1], p[2])
+    y <- round(p[1] + c(-3, 0, 3) * sqrt(r$var))
+    expect_equal(fam$lpdf(y, list(mu = p[1], nu = p[2]), list()),
+                 r$lp[y + 1], tolerance = 1e-10,
+                 info = paste(p, collapse = " "))
   }
 })
 
@@ -43,9 +52,9 @@ test_that("compois()'s CDF and survivor are the sums of its masses", {
     got <- frmtmb:::compois_cdf_log(q, p[1], p[2])
     lF <- vapply(q, function(k) cmp2_lse(r$lp[seq_len(k + 1)]), 0)
     lS <- vapply(q, function(k) cmp2_lse(r$lp[-seq_len(k + 1)]), 0)
-    expect_equal(exp(got$lF), exp(lF), tolerance = 1e-8,
+    expect_equal(exp(got$lF), exp(lF), tolerance = 1e-10,
                  info = paste(p, collapse = " "))
-    expect_equal(exp(got$lS), exp(lS), tolerance = 1e-8,
+    expect_equal(exp(got$lS), exp(lS), tolerance = 1e-10,
                  info = paste(p, collapse = " "))
   }
   expect_identical(frmtmb:::compois_cdf_log(-1, 3, 2),
@@ -56,11 +65,11 @@ test_that("compois()'s CDF and survivor are the sums of its masses", {
   expect_equal(frmtmb::row_lpdf(fam, 4, 4, list(mu = 3, nu = 2),
                                 list(cens = 1, cens_y2 = 3), NULL,
                                 exact = TRUE),
-               cmp2_lse(r$lp[-(1:5)]), tolerance = 1e-8)
+               cmp2_lse(r$lp[-(1:5)]), tolerance = 1e-10)
   expect_equal(frmtmb::row_lpdf(fam, 3, 3, list(mu = 3, nu = 2),
                                 list(trunc_lb = 2, trunc_ub = 6), NULL,
                                 exact = TRUE),
-               r$lp[4] - cmp2_lse(r$lp[3:7]), tolerance = 1e-8)
+               r$lp[4] - cmp2_lse(r$lp[3:7]), tolerance = 1e-10)
 })
 
 test_that("compois()'s draws have mean mu", {
@@ -160,20 +169,82 @@ test_that("compois's lower-tail windows keep their digits", {
                tolerance = 1e-10)
   expect_equal(row(1, list(cens = -1, trunc_lb = 1, trunc_ub = 16)),
                r$lp[2] - cmp2_lse(r$lp[2:17]), tolerance = 1e-10)
-  # inside RTMB's Laplace region (mean 150, nu 10) the window (110, 111]
-  # was -633 off; what remains is TMB's rate solve, which this
-  # reference does not share, 4e-7 on the log scale
+  # at mean 150, nu 10 the window (110, 111] was -633 off when the
+  # survivor was the complement of a CDF read through RTMB's Laplace
+  # constant
   r <- cmp2_ref(150, 10)
   got <- row(110, list(cens = 2, cens_y2 = 111), 150, 10)
-  expect_equal(got, r$lp[112], tolerance = 1e-7)
+  expect_equal(got, r$lp[112], tolerance = 1e-10)
 })
 
 test_that("compois's survivor of a broad distribution is its upper sum", {
   # mean 3000, nu 0.05 (sd 245): a 100-term window and the geometric
-  # bound put log S 1e-2 off; the window is now about 6 sd of it
+  # bound put log S 1e-2 off
   r <- cmp2_ref(3000, 0.05, K = 25000L)
   q <- c(3500, 4000, 4225)
   got <- frmtmb:::compois_cdf_log(q, 3000, 0.05)
   lS <- vapply(q, function(k) cmp2_lse(r$lp[-seq_len(k + 1)]), 0)
-  expect_equal(exp(got$lS), exp(lS), tolerance = 1e-7)
+  expect_equal(exp(got$lS), exp(lS), tolerance = 1e-10)
+})
+
+test_that("compois() solves its rate at a tiny or a large dispersion", {
+  fam <- compois()
+  ref_small <- function(mu, nu, K = 4000L) {
+    y <- 0:K
+    lg <- nu * lgamma(y + 1)
+    mean_at <- function(ll) {
+      lw <- y * ll - lg
+      sum(y * exp(lw - cmp2_lse(lw)))
+    }
+    ll <- stats::uniroot(function(l) mean_at(l) - mu, c(-50, -1e-8),
+                         tol = 1e-14)$root
+    lw <- y * ll - lg
+    lw - cmp2_lse(lw)
+  }
+  # mean 0.1 at nu 1e-4: the solved mode is exp(-745.1), which underflows
+  # to 0, where dpois(j, 0) is a point mass at 0 and the mean read 0
+  r <- ref_small(0.1, 1e-4)
+  expect_equal(fam$lpdf(0:3, list(mu = 0.1, nu = 1e-4), list()), r[1:4],
+               tolerance = 1e-10)
+  # mean 0.001 at nu 200: RTMB's solve stopped after its iteration limit,
+  # with the log mass 199 off
+  r <- ref_small(0.001, 200, K = 50L)
+  allow_warnings(
+    got <- fam$lpdf(0:1, list(mu = 0.001, nu = 200), list()),
+    "Maximum number of iterations")
+  expect_equal(got, r[1:2], tolerance = 1e-10)
+})
+
+test_that("compois() is NaN past the sums' limit, and says so", {
+  fam <- compois()
+  got <- allow_warnings(fam$lpdf(3, list(mu = 2e9, nu = 1), list()),
+                        c("past the limit of the sums",
+                          "Maximum number of iterations"),
+                        require = "past the limit of the sums")
+  expect_true(is.nan(got))
+  d <- data.frame(y = c(2e9, 2e9 + 5, 2e9 - 3))
+  expect_error(frm(y ~ 1, family = compois(), data = d),
+               "counts must be below 1e9")
+})
+
+test_that("compois()'s objective does not depend on earlier evaluations", {
+  # the rate solve starts from the same guess at every call, so the
+  # objective and gradient at a point are the same whatever came before;
+  # with the solve started from the last solution they moved by up to
+  # 7.6e-11 at the maximum, and by 100 nats where the mean is flat in
+  # the rate (counts near 3 at nu near 400)
+  set.seed(77)
+  for (nu0 in c(2, 400)) {
+    y <- if (nu0 > 100) sample(2:5, 200, TRUE) else stats::rpois(200, 3)
+    ob <- frm(bf(y ~ 1, nu ~ 1), family = compois(), data = data.frame(y),
+              dry_run = "objective")$obj
+    p <- c(log(3), log(nu0))
+    f0 <- ob$fn(p)
+    g0 <- ob$gr(p)
+    ob$fn(p + c(0.01, 0.05))
+    ob$gr(p + c(0.01, 0.05))
+    expect_identical(ob$fn(p), f0, label = paste("fn, nu", nu0))
+    ob$fn(p - c(0.01, 0.05))
+    expect_identical(ob$gr(p), g0, label = paste("gr, nu", nu0))
+  }
 })

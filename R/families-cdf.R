@@ -865,8 +865,7 @@ binomial_cdf_log <- function(q, size, pq) {
 #'   the survivor as the sum of the next 40 masses plus a geometric
 #'   remainder at the last term's ratio `mu / (j + 1)`, which bounds the
 #'   rest from above because that ratio falls with `j`; the survivor is
-#'   the complement of the CDF where that is above about 1e-3, as
-#'   `compois_cdf_log()` takes it.
+#'   the complement of the CDF where that is above about 1e-3.
 #' - `q > 30`: both tails from one `log_igamma_two()`,
 #'   `P(Y <= q) = Q(q + 1, mu)` and `P(Y > q) = P(q + 1, mu)`.
 #'
@@ -1199,95 +1198,21 @@ inverse_gaussian_cdf_edges <- function(q, mu, shape) {
 }
 
 #' COM-Poisson log CDF and log survivor at a count `q` (data), in
-#' brms's mode parameterization (`nu` is brms's `shape`), by summing the
-#' mass function (`compois_cdf_sum()`). The mass at 0 comes from
-#' `RTMB::dcompois()`, the rest from the recursion
-#' `log f(j) = log f(0) + j log(lambda) - nu log(j!)` with
-#' `log(lambda) = nu log(mu)`, so the normalizing constant is formed
-#' once per row rather than once per support point.
+#' brms's mode parameterization (`nu` is brms's `shape`): each tail
+#' summed over its own counts by `cmp_cdf_log()`, at the log rate
+#' `nu log(mu)`.
 #'
 #' @noRd
-com_poisson_cdf_log <- function(q, mu, nu, K = 100L) {
-  n <- max(length(q), length(mu), length(nu))
-  mu <- cdf_rows(mu, n)
-  nu <- cdf_rows(nu, n)
-  compois_cdf_sum(rep_len(q, n), RTMB::dcompois(numeric(n), mu, nu,
-                                                log = TRUE),
-                  nu * log(mu), nu, K)
+com_poisson_cdf_log <- function(q, mu, nu) {
+  cmp_cdf_log(q, nu * log(mu), nu)
 }
 
-#' `com_poisson_cdf_log()` for compois(), the mean parameterization of
-#' `RTMB::dcompois2()`: the mass at 0 and at 1 from `dcompois2()`, whose
-#' difference is the log rate that puts the mean at `mu`.
+#' `com_poisson_cdf_log()` for compois(), the mean parameterization: at
+#' the log rate that puts the mean at `mu` (`cmp_loglambda()`).
 #'
 #' @noRd
-compois_cdf_log <- function(q, mu, nu, K = 100L) {
-  n <- max(length(q), length(mu), length(nu))
-  mu <- cdf_rows(mu, n)
-  nu <- cdf_rows(nu, n)
-  lp0 <- RTMB::dcompois2(numeric(n), mu, nu, log = TRUE)
-  llam <- RTMB::dcompois2(rep(1, n), mu, nu, log = TRUE) - lp0
-  compois_cdf_sum(rep_len(q, n), lp0, llam, nu, K)
-}
-
-#' The log CDF and log survivor of a COM-Poisson at `q` (data, one per
-#' row) from its log mass at 0, `lp0`, and its log rate `llam`.
-#'
-#' The support has no top, so neither tail is a complement where it is
-#' the small one:
-#'
-#' - Below the median, `log F` is the sum of the masses `0..q`
-#'   (`discrete_sum_cdf_log()`) and `log S` its complement, which keeps
-#'   the digits of a small `F` (`log S` near `-F`). A window in the lower
-#'   tail reads them, under the large-tail and the small-tail rule of
-#'   `log_window_two()` alike.
-#' - Above the median, `log S` is the upper sum: a window of terms past
-#'   `q` and the rest as a geometric series at the ratio
-#'   `lambda / (j + 1)^nu` of the term after the window, which bounds it
-#'   from above because that ratio falls with `j`. `log F` is its
-#'   complement, so a small `S` keeps its digits there.
-#'
-#' Where the window's remainder bound is below `1e-14` of the summed
-#' mass, both tails are the sums' shares of their total, from which the
-#' normalizing constant of `RTMB::dcompois()` and `dcompois2()` cancels.
-#' That constant is a Laplace approximation where the mode passes 100
-#' and the mode times `nu` passes 200, up to `2e-6` off on the log scale,
-#' and a complement magnifies its error by `F / S`: `7e-4` in `log S` at
-#' `mu = 100`, `nu = 3`, `S = 1.3e-3`, mode form.
-#' Where the bound is not that small, the
-#' upper sum is used below `S = 1e-3`, as brms 2.24.0 sums the smaller
-#' tail, and the complement above it.
-#'
-#' The window is `K` terms, or `40 sqrt(max(q))` up to 4000 when that is
-#' more: about 6 standard deviations of the distribution for a dispersion
-#' down to 0.02, which is what a survivor of `1e-3` needs past `q`. Its
-#' length is data, so each window term is one `logspace_add()` per row on
-#' the tape.
-#'
-#' @noRd
-compois_cdf_sum <- function(q, lp0, llam, nu, K) {
-  # rows below the support are set at the end: the blend below would
-  # read their log F of -Inf, and a zero weight times -Inf is NaN
-  below <- q < 0
-  qc <- pmax(q, 0)
-  K <- as.integer(max(K, min(4000, ceiling(40 * sqrt(max(qc, 1))))))
-  lpmf <- function(j) lp0 + j * llam - nu * lgamma(j + 1)
-  lp <- discrete_sum_cdf_log(qc, lpmf, top = NULL)
-  up <- lpmf(qc + 1)
-  for (k in seq.int(2L, K)) up <- RTMB::logspace_add(up, lpmf(qc + k))
-  lr <- ad_min(llam - nu * log(qc + K + 1), -0.01)
-  lrem <- lpmf(qc + K) + lr - log1m_exp_ad(lr)
-  ldir <- RTMB::logspace_add(up, lrem)
-  tot <- RTMB::logspace_add(lp[["lF"]], ldir)
-  # v: the window holds the upper mass; w: the upper sum is the small
-  # tail; u: q is above the median
-  v <- ad_smooth01((log(1e-14) - (lrem - tot)) / 2)
-  w <- ad_smooth01((log(1e-3) - lp[["lS"]]) / 2)
-  u <- ad_smooth01((lp[["lF"]] - log(0.4)) / (log(0.6) - log(0.4)))
-  lS_up <- v * (ldir - tot) + (1 - v) * (w * ldir + (1 - w) * lp[["lS"]])
-  lF_lo <- lp[["lF"]] - v * tot
-  cdf_edges(list(lF = u * log1m_exp_ad(lS_up) + (1 - u) * lF_lo,
-                 lS = u * lS_up + (1 - u) * log1m_exp_ad(lF_lo)), below)
+compois_cdf_log <- function(q, mu, nu) {
+  cmp_cdf_log(q, cmp_loglambda(log(mu), nu), nu)
 }
 
 # --- The per-family pairs the family objects' slots read ---------------
@@ -1429,6 +1354,59 @@ zi_beta_cdf_pair <- function(q, dpars, aterms, lk, lk_zi) {
              dpar_log_complement(dpars, "zi", lk_zi), base_zero = q <= 0)
 }
 
+#' zero_one_inflated_beta()'s pair, brms's `pzero_one_inflated_beta()`:
+#' `F(q) = zoi (1 - coi) + (1 - zoi) B(q)` on `[0, 1)`, 0 below and 1
+#' from 1 on. `lb` is the beta part's pair at `q`, `gz` and `gc` the log
+#' pairs of `zoi` and `coi`. Each tail is the sum of its own point mass
+#' and its own beta tail, so neither is formed as one minus the other.
+#'
+#' @noRd
+zoib_cdf_log <- function(q, lb, gz, gc) {
+  "[<-" <- RTMB::ADoverload("[<-")
+  n <- max(length(q), length(lb[["lF"]]), length(lb[["lS"]]),
+           length(gz[["l"]]), length(gc[["l"]]))
+  q <- rep_len(q, n)
+  # log P(Y = 0), log P(Y = 1) and the beta part's log weight
+  l0 <- cdf_rows(gz[["l"]] + gc[["l1m"]], n)
+  l1 <- cdf_rows(gz[["l"]] + gc[["l"]], n)
+  lw <- cdf_rows(gz[["l1m"]], n)
+  # at q = 0 the beta part lies wholly above q
+  lF <- l0
+  lS <- RTMB::logspace_add(l1, lw)
+  ii <- which(q > 0 & q < 1)
+  if (length(ii)) {
+    lF[ii] <- RTMB::logspace_add(l0[ii], lw[ii] + cdf_rows(lb[["lF"]], n)[ii])
+    lS[ii] <- RTMB::logspace_add(l1[ii], lw[ii] + cdf_rows(lb[["lS"]], n)[ii])
+  }
+  cdf_edges(list(lF = lF, lS = lS), q < 0, q >= 1)
+}
+
+#' xbeta()'s pair, betareg's `pxbeta()`, which brms reads: the latent
+#' beta's tails at `(q + kappa) / (1 + 2 kappa)` on `[0, 1)`, so that
+#' `F(0)` is the mass at 0; 0 below and 1 from 1 on. The complement is
+#' formed on its own, as the density forms it. `mp` is the pair
+#' `dpar_complement()` gives for `mu`.
+#'
+#' @noRd
+xbeta_cdf_log <- function(q, mp, phi, kappa) {
+  n <- max(length(q), length(mp[["p"]]), length(phi), length(kappa))
+  q <- rep_len(q, n)
+  below <- q < 0
+  above <- q >= 1
+  # a kappa held at exactly 0 (bf(kappa = 0)) puts no mass at 0, where
+  # the incomplete beta read at 0 is NaN; only a constant reaches it
+  if (!inherits(kappa, "advector")) {
+    below <- below | (q <= 0 & rep_len(as.numeric(kappa) == 0, n))
+  }
+  qc <- ifelse(below | above, 0.5, q)
+  kap <- cdf_rows(kappa, n)
+  d <- 1 + 2 * kap
+  lp <- log_ibeta_two((qc + kap) / d, (1 - qc + kap) / d,
+                      cdf_rows(mp[["p"]] * phi, n),
+                      cdf_rows(mp[["q"]] * phi, n))
+  cdf_edges(lp, below, above)
+}
+
 #' hurdle_gamma()'s pair.
 #'
 #' @noRd
@@ -1568,9 +1546,10 @@ sim_trunc_inverse <- function(fam, dpars, aterms, n, idx, lb, ub,
   dp <- subset_obs(dpars, idx, n)
   av <- subset_obs(aterms, idx, n)
   disc <- identical(fam[["type"]], "discrete")
-  lo <- if (disc) lb[idx] - 1 else lb[idx]
+  # a count's edges in whole numbers, as trunc_edges() takes them
+  lo <- if (disc) ceiling(lb[idx]) - 1 else lb[idx]
   if (disc) lo[lo < 0] <- -Inf
-  hi <- ub[idx]
+  hi <- if (disc) floor(ub[idx]) else ub[idx]
   pair <- function(q) sim_cdf_pair(fam, q, dp, av, extra)
   pl <- pair(ifelse(is.finite(lo), lo, 0))
   ph <- pair(ifelse(is.finite(hi), hi, 0))

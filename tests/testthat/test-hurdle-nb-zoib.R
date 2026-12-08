@@ -124,8 +124,50 @@ test_that("hurdle_negbinomial takes cens() and trunc(); zoib refuses both", {
   expect_error(frm(bf(y | trunc(lb = 1) ~ x) + hurdle_negbinomial(),
                    data = d), "outside of the truncation bounds")
   dz <- sim_zoib(6, n = 80)
-  expect_error(frm(bf(y | trunc(ub = 0.9) ~ x) + zero_one_inflated_beta(),
-                   data = dz), "need a family with a CDF")
+  expect_error(frm(bf(y | trunc(ub = 1.5) ~ x) + zero_one_inflated_beta(),
+                   data = dz), "the addition term `trunc()` is not supported",
+               fixed = TRUE)
+})
+
+test_that("zero_one_inflated_beta's CDF is brms's pzero_one_inflated_beta()", {
+  # written from brms 2.24.0's pzero_one_inflated_beta(): the mass at 0
+  # below every q in [0, 1), the beta CDF between, 1 from q = 1 on
+  ref_F <- function(q, a, b, zoi, coi) {
+    out <- zoi * (1 - coi) + (1 - zoi) * stats::pbeta(q, a, b)
+    out[q < 0] <- 0
+    out[q >= 1] <- 1
+    out
+  }
+  fam <- zero_one_inflated_beta()
+  q <- c(-0.2, 0, 1e-9, 0.3, 0.8, 1 - 1e-9, 1, 1.4)
+  n <- length(q)
+  for (pr in list(c(0.35, 4, 0.25, 0.6), c(0.9, 300, 0.02, 0.1),
+                  c(0.1, 0.5, 0.6, 0.95))) {
+    mu <- pr[1]
+    phi <- pr[2]
+    want <- ref_F(q, mu * phi, (1 - mu) * phi, pr[3], pr[4])
+    # the survivor from its own sum, not as 1 - F
+    want_S <- (pr[3] * pr[4] + (1 - pr[3]) *
+                 stats::pbeta(q, mu * phi, (1 - mu) * phi,
+                              lower.tail = FALSE))
+    want_S[q < 0] <- 1
+    want_S[q >= 1] <- 0
+    dp <- list(mu = mu, phi = phi, zoi = pr[3], coi = pr[4])
+    tape <- c(dp, list(.eta_mu = stats::qlogis(mu), .eta_phi = log(phi),
+                       .eta_zoi = stats::qlogis(pr[3]),
+                       .eta_coi = stats::qlogis(pr[4])))
+    inside <- q >= 0 & q < 1
+    for (d in list(dp, tape)) {
+      pl <- fam$cdf_log(q, lapply(d, rep, length.out = n), list())
+      # the beta tails come from log_ibeta_two(), 5e-13 of pbeta() here
+      expect_lt(rel_diff(pl$lF[inside], log(want[inside])), 1e3 * ULPS,
+                label = paste(pr, collapse = " "))
+      expect_lt(rel_diff(pl$lS[inside], log(want_S[inside])), 1e3 * ULPS,
+                label = paste(pr, collapse = " "))
+      expect_identical(c(pl$lF[!inside], pl$lS[!inside]),
+                       c(log(want[!inside]), log(want_S[!inside])))
+    }
+  }
 })
 
 # ----------------------------------------------------------------- density

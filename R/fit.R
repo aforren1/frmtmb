@@ -1137,6 +1137,12 @@ frm <- function(formula, data, family = NULL, REML = FALSE, start = NULL,
   # a prior update() carried over from the original fit, marked as
   # brms marks it: what the new model cannot take is dropped here
   prior <- prior_drop_unmatched(prior, spec, frame)
+  # a quantile_elf() model's group-level terms are integrated by
+  # quadrature where the rule can, unless the call says otherwise
+  # (elf_quad_route(), elf_quad_attempt())
+  quad_auto <- missing(quadrature) &&
+    elf_quad_route(spec, frame, importance, dry_run)
+  if (quad_auto) quadrature <- TRUE
   # frm_sample() runs the check itself, against the priors it samples
   # under, which it resolves after this unfitted object exists
   if (!identical(dry_run, "objective")) {
@@ -1167,16 +1173,27 @@ frm <- function(formula, data, family = NULL, REML = FALSE, start = NULL,
   }, NA))
   # iter.max = 0 asks for the objective at the start: a restart under the same
   # control would return a moved start as if it had climbed there
-  fit <- if (!has_body || identical(dry_run, "objective") ||
-               isTRUE(control[["optCtrl"]][["iter.max"]] == 0)) {
-    run(start, TRUE)
-  } else {
-    # the fit returned can be a refit (a sign probe's, a saddle
-    # restart's), which runs unannounced: its gp() warnings are said here
-    # (and the sawtooth scan reads it, since an unannounced refit skipped
-    # it: elf_scan_late())
-    elf_scan_late(gp_end_warn(nl_fit_probed(run, frame, start, prior)),
-                  control)
+  fit_of <- function() {
+    if (!has_body || identical(dry_run, "objective") ||
+          isTRUE(control[["optCtrl"]][["iter.max"]] == 0)) {
+      run(start, TRUE)
+    } else {
+      # the fit returned can be a refit (a sign probe's, a saddle
+      # restart's), which runs unannounced: its gp() warnings are said
+      # here (and the sawtooth scan reads it, since an unannounced refit
+      # skipped it: elf_scan_late())
+      elf_scan_late(gp_end_warn(nl_fit_probed(run, frame, start, prior)),
+                    control)
+    }
+  }
+  fit <- if (quad_auto) elf_quad_attempt(fit_of) else fit_of()
+  if (is.null(fit)) {
+    # the rule refused the model: the Laplace fit a call with
+    # quadrature = FALSE makes, with its checks
+    quadrature <- FALSE
+    check_weights_unbounded(spec, frame, prior)
+    check_ald_laplace(spec, frame, prior, exact = importance > 0)
+    fit <- fit_of()
   }
   # update() refits with these values: the stored call names them as the
   # user wrote them, and a name local to a function that made the fit is
@@ -1380,7 +1397,9 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                           announce_start = FALSE,
                           check_se = announce_start,
                           gp_body = is.null(start),
-                          starts_cold = is.null(start) && is.null(template)) {
+                          starts_cold = is.null(start) && is.null(template),
+                          gp_relin = NULL,
+                          multistart = TRUE) {
   lower_arg <- lower
   upper_arg <- upper
   # The user's own cold start: no caller start and no refit's warm start.
@@ -1392,7 +1411,8 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
   # (gp_start_scan()) and the restart at a prior's location
   # (prior_conflict_escape()). refit(), influence(), anova()'s ML refit
   # and frm_allfit() hand a template or a start, or set starts = 0 and
-  # announce nothing, so none of the three runs there.
+  # announce nothing, so none of the three runs there; refit() asks for
+  # the gp() readings alone (`gp_relin`).
   cold_start <- starts_cold
   vb <- verbose_level(control)
   n_imp <- as.integer(importance %||% 0L)
@@ -1408,6 +1428,40 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     }
   }
   ascale <- if (!objective_only) autoscale_decide(frame, control, REML)
+  # a random slope centered exactly is fitted from each of its starts and
+  # the highest maximum kept (autoscale_starts()); each start is this
+  # function again, which says its own messages
+  st <- if (!objective_only && is.null(template) && multistart) {
+    autoscale_starts_plans(frame, control, REML, quadrature, n_imp, ascale)
+  }
+  if (!is.null(st)) {
+    # the default's own start runs its standard-error check as before;
+    # another start's is run once it is kept
+    fit <- autoscale_starts(
+      function(ctl, tpl, own = FALSE) {
+        fit_assembled(spec, frame, bform, cl, REML = REML, start = start,
+                      control = ctl, se = se, lower = lower_arg,
+                      upper = upper_arg, prior = prior,
+                      quadrature = quadrature, importance = importance,
+                      template = tpl, data2 = data2,
+                      announce_start = announce_start,
+                      check_se = own && check_se,
+                      gp_body = gp_body, starts_cold = cold_start,
+                      gp_relin = gp_relin, multistart = FALSE)
+      },
+      function(plan) {
+        autoscale_prefit(spec, frame, bform, cl, REML = REML, start = start,
+                         control = control, lower = lower, upper = upper,
+                         prior = prior, quadrature = quadrature, plan = plan)
+      }, control, st, vb)
+    other <- isTRUE(attr(fit, "autoscale_start"))
+    attr(fit, "autoscale_start") <- NULL
+    if (check_se && other) {
+      se_check(fit, control)
+      latres_limit_report(fit, control)
+    }
+    return(fit)
+  }
   # said once per fit, by the call that runs the pre-fit, and not by the
   # refits that are handed its template; also where nothing is planned,
   # because a slope autoscale cannot rescale is then the one left
@@ -1547,7 +1601,8 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
       # not the one scalar random effect the rule integrates
       frm_stop("quadrature = TRUE cannot be combined with ",
                if (is.null(frame[["me"]])) "mi()" else "me() or mi()",
-               call. = FALSE)
+               call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
     # The Gauss-Kronrod rule integrates whatever density the tape
     # produces, so a scalar Student-t latent is in scope. There the
@@ -1586,7 +1641,8 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                         "which quadrature integrates as nested blocks")
                },
                ". Fit with quadrature = FALSE, the Laplace approximation",
-               call. = FALSE)
+               call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
     # the rule integrates one random effect at a time, and Student-t
     # terms that share a latent scale are not independent at a level
@@ -1598,7 +1654,8 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                shared_t[[1L]][["group_name"]], "' share one latent scale ",
                "per level, as in brms, so their effects at a level are ",
                "not independent. Fit with the Laplace approximation",
-               call. = FALSE)
+               call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
     # a group-level mo() column moves with its simplex, which the
     # quadrature rule's fixed design does not; such a block can be a
@@ -1608,11 +1665,13 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                "terms: the design of such a term changes with the mo() ",
                "simplex, and the quadrature rule needs a fixed design. ",
                "Fit with the Laplace approximation (quadrature = FALSE)",
-               call. = FALSE)
+               call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
     if (REML) {
       frm_stop("quadrature = TRUE cannot be combined with REML = TRUE",
-               call. = FALSE)
+               call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
     if (length(frame[["autocor"]] %||% list())) {
       # the Gauss-Kronrod rule integrates one scalar random effect
@@ -1625,7 +1684,8 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                "density over each group (cov = TRUE) or gives each row a ",
                "mean that reads the residuals of earlier rows (cov = ",
                "FALSE). Use quadrature = FALSE (Laplace) or REML = TRUE",
-               call. = FALSE)
+               call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
     # The truncation normalizer is log(F(ub) - F(lb)) over plain CDFs.
     # The Gauss-Kronrod nodes reach random-effect values where that
@@ -1644,7 +1704,8 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                "normalizer underflows at the Gauss-Kronrod nodes and the ",
                "marginalized objective is unbounded. Use quadrature = ",
                "FALSE (Laplace), REML = TRUE, or ",
-               "frmtmb_control(profile = TRUE)", call. = FALSE)
+               "frmtmb_control(profile = TRUE)", call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
     # adaptive Gauss-Kronrod marginalization per scalar random effect
     # (TMB's experimental `integrate`; the nAGQ analogue - matches
@@ -1662,7 +1723,8 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     }
     if (isTRUE(quadrature)) {
       frm_stop("frmtmb_control(profile = TRUE) cannot be combined with ",
-               "quadrature = TRUE", call. = FALSE)
+               "quadrature = TRUE", call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
     profile_arg <- "beta"
   }
@@ -1713,7 +1775,8 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                "tape is calibrated at a Laplace OPTIMUM, and stopping ",
                "before the optimizer leaves nothing to calibrate it at. ",
                "Sample the Laplace objective instead (quadrature = FALSE)",
-               call. = FALSE)
+               call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
     if (n_imp > 0L) {
       frm_stop("`importance` has no unfitted form: the proposal is the ",
@@ -1794,10 +1857,11 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     obj <- gp_start_scan(obj, template, frame, start, to_beta = function(b) {
       if (is.null(bw)) b else beta_whiten_map(b, bw, inv = TRUE)
     }, body = gp_body,
-    # the user's own fit from its cold start only: the autoscale pre-fit,
-    # refit() and influence() only supply or reuse a start, and the
-    # second reading there doubled its cost for nothing
-    relin = gp_body && announce_start && cold_start)
+    # the user's own fit from its cold start, and refit() (`gp_relin`),
+    # whose new response is a new fit: the autoscale pre-fit and
+    # influence() only supply or reuse a start, and the second reading
+    # there doubled its cost for nothing
+    relin = gp_relin %||% (gp_body && announce_start && cold_start))
     opt <- fit_error_context(
       spec, start, REML, control, quadrature, prior,
       tryCatch(optimize_obj(obj, ctl_opt, bounds, par_units, verbose = vb,
@@ -2058,6 +2122,10 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     }
     esc <- sd_up_escape(fit, ctl_opt, bounds, par_units, tally)
     if (!is.null(esc)) {
+      # the kept run's own stop at an infinite-density end, which the
+      # check of the first did not see. Its objective is finite, or it
+      # was not kept, so nonfinite_not_converged() has nothing to mark
+      check_map_unbounded(esc, bounds)
       esc <- newton_polish(obj, esc, bounds, par_units, ctl_opt, ill = ill,
                            frame = frame)
       if (vb) {
@@ -2330,6 +2398,25 @@ solved_par_list <- function(obj, par) {
 #' @noRd
 quad_check_blocks <- function(frame) {
   blocks <- frame[["re_blocks"]]
+  # a row that reads several levels of one scalar block (mm()) gives an
+  # integrand that does not split into one-dimensional ones; TMB left
+  # those effects to the Laplace approximation, which the fit found only
+  # after its Laplace warm start
+  for (lp in frame[["linpreds"]]) {
+    Z <- lp[["Z"]]
+    if (is.null(Z)) next
+    for (bk in blocks) {
+      cols <- intersect(bk[["c_idx"]], seq_len(ncol(Z)))
+      if (bk[["dim"]] != 1L || !length(cols)) next
+      if (max(Matrix::rowSums(Z[, cols, drop = FALSE] != 0)) > 1L) {
+        frm_stop("quadrature = TRUE integrates one level of a block per ",
+                 "row, and ", bk[["term_label"]] %||% "a term", " reads ",
+                 "several on some rows. Fit with quadrature = FALSE, the ",
+                 "Laplace approximation", call. = FALSE,
+                 class = "frmtmb_quad_refused")
+      }
+    }
+  }
   if (length(blocks) < 2L) return(invisible())
   hits <- list()
   for (lp in frame[["linpreds"]]) {
@@ -2458,7 +2545,8 @@ quad_fit <- function(nll, template, random, map, integrate, lap_obj,
       frm_stop("quadrature = TRUE left ", length(o$env$random),
                " random effects that the Gauss-Kronrod rule could not ",
                "integrate one at a time. Fit with quadrature = FALSE, the ",
-               "Laplace approximation", call. = FALSE)
+               "Laplace approximation", call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
     f0 <- try(o$fn(o$par), silent = TRUE)
     if (inherits(f0, "try-error") || !is.finite(f0)) return(NULL)
@@ -3244,9 +3332,30 @@ sdr_of <- function(fit) {
 #'   units against [stats::glm()], and a random slope on a column
 #'   spread 0.01 lost up to 14.4, and a poisson random slope with no
 #'   fixed effect on a column spread 1e-4 up to 111, and a random slope
-#'   on a calendar year up to 41.1. Every other fit is
-#'   the fit
-#'   `autoscale = FALSE` gives, bit for bit. A fixed-effect column that
+#'   on a calendar year up to 41.1. Under `autoscale = FALSE` such a fit
+#'   can stop at a lower maximum with no warning: a calendar-year slope
+#'   in a `gr(g, by = h)` term of three levels did on 10 of 10 fits, by
+#'   up to 62.9 units.
+#'
+#'   Under the default, a fit with a random slope that is centered as
+#'   above, whatever its ratio, is also fitted from up to two more starts,
+#'   and the best is reported: the plain fit or the fit from the pre-fit
+#'   (whichever the rule above did not run), and the fit from a pre-fit
+#'   centered on the column's median and scaled by its median absolute
+#'   deviation. The likelihood of such a slope can have more than one
+#'   maximum, and which one a fit reaches depends on where it starts: a
+#'   dose of 5 + 0.1 z with 3 of 300 rows at 50, under the rule alone,
+#'   stopped on 29 of 40 seeds below the best of the fits from these
+#'   starts, by up to 35.2 units, 28 of them with no warning. Another
+#'   start's fit is kept only where it is higher by more than `grad_tol`;
+#'   a message of class `frmtmb_autoscale_starts` then gives the gap.
+#'   This costs a median of 3.0 times the single fit's time, at the same
+#'   memory. Over fits of 0.05 seconds or more it costs at worst 5.7 times
+#'   (gaussian, poisson and REML fits, one or two slopes, 200 to 5000 rows,
+#'   one fit at a time). `autoscale = FALSE`
+#'   keeps the single fit. Every other fit, and every fit whose own start
+#'   reaches the best, is the fit `autoscale = FALSE` or the rule above
+#'   gives, bit for bit. A fixed-effect column that
 #'   is far from zero against its spread, such as `x + 1e6`, does not
 #'   need this option: whatever its value, the optimizer steps in
 #'   coordinates in which each ill-conditioned fixed design has

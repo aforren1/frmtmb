@@ -93,9 +93,9 @@
 #'    quantile between 0.1 and 0.9.
 #' 2. Use a smaller value, such as `0.1`, for a large sample. There a
 #'    bias of a fixed size is a larger part of the standard error.
-#' 3. Use a larger value, such as `1`, for a model with a group-level
-#'    term in `mu` (see "Group-level terms"). Accept a larger bias away
-#'    from the median.
+#' 3. For a model with a group-level term in `mu` that `frm()` fits by
+#'    the Laplace approximation (see "Group-level terms"), use a larger
+#'    value, such as `1`. Accept a larger bias away from the median.
 #' 4. To see the effect of the choice, fit two values and compare `mu`.
 #'
 #' @section Standard errors:
@@ -149,6 +149,31 @@
 #' 0.94 to 0.96 in every row.
 #'
 #' @section Group-level terms:
+#' Unless the call sets `quadrature`, `frm()` first fits a
+#' `quantile_elf()` model with group-level terms by quadrature
+#' (`quadrature = TRUE`), and where the rule refuses the model (crossed,
+#' correlated or multi-membership terms, a nested model past
+#' `frmtmb_control(quad_max_gb = )`, `mi()`, `me()`, `trunc()`, a
+#' smooth, a residual correlation term, REML or profiling), it fits by
+#' the Laplace approximation, as `quadrature = FALSE` does. On
+#' the 200 fits described below (smoothing 0.1 to 1) no fit stopped
+#' below a point of its own profile in the group sd, and none warned,
+#' where on the Laplace approximation 14 of the 150 at smoothing 0.1 to
+#' 0.5 stopped below one, 3 of them silently. The quadrature
+#' log-likelihood was within 1.1e-3 of each group's integral by
+#' `integrate()` at smoothing 0.1, and 1.7e-4 above it; the Laplace
+#' approximation was up to 10.9 away. The median fit took 0.14 to 0.27 s
+#' at 80 to 100 rows (50 fits at each smoothing level), against 0.06 to
+#' 0.12 s with the Laplace approximation and the check. Other default fits
+#' with a group-level term are slower
+#' too: on 120 rows a nested `(1 | g / k)` took 2.7 s against 0.2 s on
+#' the Laplace approximation, and a `cens()` model 17.1 s against 4.2 s.
+#' A model the rule refuses pays the attempt before its Laplace fit:
+#' 0.00 s for an `mm()` term on 120 rows, and 0.20 s for a nested model on
+#' 2000 rows that needed too much memory. [vcov_cluster()] refuses a
+#' quadrature fit; for its
+#' cluster sandwich, fit with `quadrature = FALSE`.
+#'
 #' With `(1 | g)` in `mu`, the Laplace approximation falls as the group
 #' sd grows without end, so it has a highest point. That point can be
 #' the boundary `sd = 0`. For `asym_laplace()` it rises without end
@@ -191,10 +216,9 @@
 #'
 #' Use these steps for a model with a group-level term:
 #'
-#' 1. Use `smoothing = 1`.
-#' 2. For the estimates, use `quadrature = TRUE` where it applies (one
-#'    scalar grouping factor).
-#' 3. For standard errors, know what each route gives:
+#' 1. Where `frm()` integrates by quadrature, the default smoothing is
+#'    fine. On the Laplace approximation, use `smoothing = 1`.
+#' 2. For standard errors, know what each route gives:
 #'    - The Laplace fit: `vcov_cluster(fit, ~ g, "CR0", full = TRUE)`
 #'      is the cluster sandwich, robust to the ELF's misspecification.
 #'      Its coverage was not measured for this family.
@@ -656,5 +680,65 @@ elf_scan_late <- function(fit, control) {
     frm_warning(opt$elf_scan$message, call. = FALSE,
                 class = "frmtmb_laplace_sawtooth")
   }
+  fit
+}
+
+#' Whether frm() tries quadrature first for a model with a quantile_elf()
+#' response and group-level terms, when the call does not set
+#' `quadrature`. At a small smoothing the Laplace approximation is a
+#' sawtooth in the group sd whose highest point is not the integrated
+#' likelihood's (0.74 log sd apart at smoothing 0.1), and the scan of
+#' elf_laplace_scan() finds some of its teeth only; the quadrature
+#' marginal was within 1.14e-3 of each group's integral by integrate()
+#' at smoothing 0.1 on 50 data sets (the rule's own error). Whether the
+#' rule can integrate the model is not read here: fit_assembled()'s
+#' checks decide it (elf_quad_attempt()). Importance sampling and the
+#' unfitted objective are other integrations the call asked for.
+#'
+#' @noRd
+elf_quad_route <- function(spec, frame, importance, dry_run = NULL) {
+  fams <- vapply(spec$responses, function(r) r$family[["family"]] %||% "", "")
+  any(fams == "quantile_elf") &&
+    length(frame[["re_blocks"]] %||% list()) > 0L &&
+    importance == 0 && is.null(dry_run)
+}
+
+#' The fit `fit_of()` makes with `quadrature = TRUE` where elf_quad_route()
+#' chose it, or NULL where the quadrature rule refuses the model (class
+#' `frmtmb_quad_refused`: crossed or multi-membership blocks, the nested
+#' rule's memory limit, a block it leaves to the Laplace approximation,
+#' REML, profiling). The default fit then goes back to the Laplace
+#' approximation, as a call with `quadrature = FALSE` fits, so the route
+#' and the rule cannot disagree. Every other error propagates: a defect
+#' on the quadrature path must not turn into a Laplace fit. The
+#' attempt's warnings and messages are held, and dropped only with a
+#' refused attempt.
+#'
+#' @noRd
+elf_quad_attempt <- function(fit_of) {
+  held <- new.env(parent = emptyenv())
+  held$conds <- list()
+  keep <- function(cnd) {
+    held$conds[[length(held$conds) + 1L]] <- cnd
+  }
+  fit <- withCallingHandlers(
+    tryCatch(fit_of(), frmtmb_quad_refused = function(e) NULL,
+             error = function(e) {
+               held$error <- e
+               NULL
+             }),
+    warning = function(w) {
+      keep(w)
+      invokeRestart("muffleWarning")
+    },
+    message = function(m) {
+      keep(m)
+      invokeRestart("muffleMessage")
+    })
+  if (is.null(fit) && is.null(held$error)) return(NULL)
+  for (cnd in held$conds) {
+    if (inherits(cnd, "warning")) warning(cnd) else message(cnd)
+  }
+  if (!is.null(held$error)) stop(held$error)
   fit
 }

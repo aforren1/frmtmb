@@ -52,12 +52,11 @@ neff_ratio(object, ...)
 function; for \code{nuts_params()} and \code{log_posterior()}, passed to
 bayesplot's own \code{stanfit} method, so \code{nuts_params(x, "stepsize__")}
 reaches its \code{pars}, and \code{inc_warmup = TRUE} reaches bayesplot's.
-\strong{\code{rhat()} and \code{neff_ratio()} read \code{inc_warmup} from it and
-nothing else}: \code{inc_warmup = TRUE} computes the diagnostic over
-the saved warmup too, as brms's \code{...} to \code{as_draws_array()} does,
-and an argument they do not have, such as \code{variable = "x"}, is
-accepted and IGNORED rather than refused, and the whole set of
-variables comes back. brms errors on that call.}
+\code{rhat()} and \code{neff_ratio()} take \code{inc_warmup} from it and nothing
+else: \code{inc_warmup = TRUE} computes the diagnostic over the saved
+warmup too, as brms's \code{...} to \code{as_draws_array()} does. Any other
+name is an error. brms errors on \code{variable} and ignores a name that
+\code{as_draws_array()} does not read.}
 
 \item{pars}{Which variables to report, in brms's spelling. The rule
 differs by method; see \emph{Two different \code{pars} rules, both brms's}.}
@@ -70,7 +69,7 @@ use, by name; it defaults to everything except the group-level
 coefficients and \code{lp__} (and to four of those for \code{pairs()}).
 \code{rhat()} and \code{neff_ratio()} do not take it,
 because brms's do not: their selector is \code{pars}. Naming it on
-either of those two is silently ignored today; see \code{...}.}
+either of those two is an error, as in brms.}
 
 \item{regex}{For \code{rhat()} and \code{neff_ratio()}, \code{TRUE} makes \code{pars} a
 regular expression; for \code{mcmc_plot()} and \code{pairs()}, it makes

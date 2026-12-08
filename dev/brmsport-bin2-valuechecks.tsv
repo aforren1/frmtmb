@@ -72,4 +72,5 @@ log_lik:534	frmtmb	holds		HOLDS: 400 values (0 NA, 0 infinite), max abs diff 7.4
 log_lik:547	frmtmb	holds		HOLDS: 90 values (0 NA, 0 infinite), max abs diff 0, max rel 0
 log_lik:550	frmtmb	holds		HOLDS: 90 values (60 NA, 0 infinite), max abs diff 0, max rel 0
 log_lik:565	frmtmb	holds		HOLDS: 5 values (0 NA, 0 infinite), max abs diff 8.88e-16, max rel 3.26e-16
-log_lik:580	frmtmb	holds		HOLDS: 50 values (0 NA, 0 infinite), max abs diff 8.53e-14, max rel 6.43e-14
+log_lik:580	frmtmb	holds		HOLDS: 50 values (0 NA, 0 infinite), max abs diff 5.68e-14, max rel 1.24e-13
+log_lik:598	frmtmb	holds		HOLDS: 50 values (0 NA, 0 infinite), max abs diff 5.49e-13, max rel 5.58e-14

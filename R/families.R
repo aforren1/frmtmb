@@ -543,11 +543,12 @@
 #' A censoring bound is the edge of a continuous-style window `(lo, hi]`,
 #' and only the truncation lower bound is inclusive. `trunc(lb = 0)`, or
 #' any `lb <= 0` on a count, is no truncation and is accepted, as it is
-#' in brms. Every bound must be a whole number: a fractional one would be
-#' read as its floor. An interval whose ends agree (`y2 == y`) is an
-#' event of probability zero and is refused, as on a continuous
-#' response; an exact observation is code 0. To score "6 or more",
-#' right censor at 5.
+#' in brms. `frm()` refuses a bound that is not a whole number. A
+#' fractional `trunc()` bound in `newdata` admits the counts inside it:
+#' `lb = 2.5` is `Y >= 3` and `ub = 6.5` is `Y <= 6`. An interval whose
+#' ends agree (`y2 == y`) is an event of probability zero and is refused,
+#' as on a continuous response; an exact observation is code 0. To score
+#' "6 or more", right censor at 5.
 #'
 #' Under `trunc()` a censored row is the event inside the window, on any
 #' response: right censoring at `y` is `P(y < Y <= ub)` and left
@@ -1326,6 +1327,12 @@ response_mean <- function(fam, dpars, aterms) {
              "fitted(), residuals() and frm_linpred(type = \"response\") ",
              "would report the untruncated mean", call. = FALSE,
              package = frm_family_package(fam))
+  }
+  if (identical(fam[["type"]], "discrete")) {
+    # the counts a bound that is not a whole number admits, as the
+    # likelihood's window reads them (trunc_edges())
+    tb$lb <- ceiling(tb$lb)
+    tb$ub <- floor(tb$ub)
   }
   tmf(dpars, aterms, tb$lb, tb$ub)
 }
@@ -2732,8 +2739,7 @@ com_poisson_probs <- function(mu, shape) {
   com_poisson_support(shape * log(mu), shape, mu)
 }
 
-#' The variance of the probability vector `g` (`com_poisson_probs()`,
-#' `compois_probs()`).
+#' The variance of the probability vector `g` (`com_poisson_support()`).
 #'
 #' @noRd
 cmp_var <- function(g) {
@@ -2756,12 +2762,13 @@ fam_com_poisson <- function(link = "log", link_shape = "log") {
     dpars = c("mu", "shape"),
     links = list(mu = mu_link(link, "com_poisson"), shape = lk_shape),
     lpdf = function(y, dpars, aterms) {
-      RTMB::dcompois(y, dpars[["mu"]], dpars[["shape"]], log = TRUE)
+      s <- dpars[["shape"]]
+      cmp_lpmf(y, s * log(dpars[["mu"]]), s)
     },
     cdf_log = function(q, dpars, aterms) {
       com_poisson_cdf_log(q, dpars[["mu"]], dpars[["shape"]])
     },
-    valid_y = count_y("com_poisson"),
+    valid_y = cmp_valid_y("com_poisson"),
     init_dpars = list(
       mu = function(y, aterms) mean(y) + 0.1,
       shape = function(y, aterms) 1
@@ -2798,16 +2805,17 @@ fam_com_poisson <- function(link = "log", link_shape = "log") {
   )
 }
 
-#' compois()'s probability vector at `(mu, nu)`. The log rate that puts
-#' the mean at `mu` is the difference of `RTMB::dcompois2()`'s log masses
-#' at 1 and 0, TMB's own Newton solve. A bisection over the whole
-#' support took 17.9 s per 2000 distinct pairs at mean 1000.
+#' compois()'s log rate on each of `n` rows, the one that puts the mean
+#' at `mu` (`cmp_solve()`, the density's own), solved once per distinct
+#' pair `(mu, nu)` and for all pairs at once.
 #'
 #' @noRd
-compois_probs <- function(mu, nu) {
-  llam <- RTMB::dcompois2(1, mu, nu, log = TRUE) -
-    RTMB::dcompois2(0, mu, nu, log = TRUE)
-  com_poisson_support(llam, nu, exp(llam / nu))
+compois_rows_llam <- function(dpars, n) {
+  mu <- rep(dpars[["mu"]], length.out = n)
+  nu <- rep(dpars[["nu"]], length.out = n)
+  key <- paste(mu, nu)
+  u <- !duplicated(key)
+  cmp_solve(log(mu[u]), nu[u])[match(key, key[u])]
 }
 
 #' Fill `n` rows with `f(mu, nu, k)`, called once per distinct pair
@@ -2840,12 +2848,13 @@ fam_compois <- function(link = "log", link_nu = "log") {
     dpars = c("mu", "nu"),
     links = list(mu = mu_link(link, "compois"), nu = lk_nu),
     lpdf = function(y, dpars, aterms) {
-      RTMB::dcompois2(y, dpars[["mu"]], dpars[["nu"]], log = TRUE)
+      nu <- dpars[["nu"]]
+      cmp_lpmf(y, cmp_loglambda(log(dpars[["mu"]]), nu), nu)
     },
     cdf_log = function(q, dpars, aterms) {
       compois_cdf_log(q, dpars[["mu"]], dpars[["nu"]])
     },
-    valid_y = count_y("compois"),
+    valid_y = cmp_valid_y("compois"),
     init_dpars = list(
       mu = function(y, aterms) mean(y) + 0.1,
       nu = function(y, aterms) 1
@@ -2857,16 +2866,18 @@ fam_compois <- function(link = "log", link_nu = "log") {
       # support per distinct pair
       var_fn = function(dpars, aterms) {
         n <- max(length(dpars[["mu"]]), length(dpars[["nu"]]))
-        compois_by_pair(dpars[["mu"]], dpars[["nu"]], n,
-                        function(m, s, k) cmp_var(compois_probs(m, s)))
+        compois_by_pair(compois_rows_llam(dpars, n), dpars[["nu"]], n,
+                        function(l, s, k) {
+          cmp_var(com_poisson_support(l, s, exp(l / s)))
+        })
       }
     ),
-    # draws from the weights at TMB's rate, which share no normalizing
-    # constant with RTMB's density
+    # draws from the weights at the density's rate, which share no
+    # normalizing constant with the density
     sim = function(dpars, aterms, n) {
-      as.integer(compois_by_pair(dpars[["mu"]], dpars[["nu"]], n,
-                                  function(m, s, k) {
-        g <- compois_probs(m, s)
+      as.integer(compois_by_pair(compois_rows_llam(dpars, n), dpars[["nu"]],
+                                 n, function(l, s, k) {
+        g <- com_poisson_support(l, s, exp(l / s))
         sample(g[["y"]], k, replace = TRUE, prob = g[["p"]])
       }))
     }
@@ -3608,6 +3619,11 @@ fam_zoi_beta <- function(link = "logit", link_phi = "log",
                       RTMB::dbeta(ya, mp$p * dpars[["phi"]],
                                   mp$q * dpars[["phi"]], log = TRUE))
     },
+    cdf_log = function(q, dpars, aterms) {
+      zoib_cdf_log(q, beta_cdf_pair(q, dpars, aterms, lk),
+                   dpar_log_complement(dpars, "zoi", lk_zoi),
+                   dpar_log_complement(dpars, "coi", lk_coi))
+    },
     valid_y = function(y, aterms) {
       if (any(y < 0) || any(y > 1)) {
         frm_stop(nm, ": response must be in [0, 1]", call. = FALSE)
@@ -3748,6 +3764,10 @@ fam_xbeta <- function(link = "logit", link_phi = "log", link_kappa = "log") {
         if (length(w1)) out[w1] <- log_ibeta_half(q[w1], b[w1], a[w1])
       }
       out
+    },
+    cdf_log = function(q, dpars, aterms) {
+      xbeta_cdf_log(q, dpar_complement(dpars, "mu", lk), dpars[["phi"]],
+                    dpars[["kappa"]])
     },
     valid_y = function(y, aterms) {
       if (any(y < 0) || any(y > 1)) {
@@ -9894,15 +9914,31 @@ as_frmtmb_family <- function(x) {
 #' on 40 simulated data sets of 200 rows with an estimated quantile, the
 #' first maximum reached was below the highest on 18, by up to 0.67, and
 #' the search took up to 1.2 s (6 to 7 s at 5000 rows; a work cap,
-#' `options(frmtmb.ald_scale_work = )`, stops it). Those fits get code 0 and no
+#' `options(frmtmb.ald_scale_work = )`, stops it). With a quantile model
+#' of one term on the logit link (`quantile ~ z`) and a constant
+#' `sigma`, `frm()` searches the model's two coefficients over the whole
+#' plane: on 40 simulated data sets of 200 rows, the first maximum
+#' reached was below the highest on 17, by up to 1.89, and the search
+#' took 0.83 to 1.3 s of CPU time (3.4 to 4.1 s at 1000 rows and 22 to
+#' 25 s at 5000), and 0.96 to 5.69 s on skewed and heavy-tailed errors
+#' and an outlying `z`. Where the
+#' likelihood has no maximum (it still rises as the quantile of a
+#' response goes to 0 or 1 at every value of the term), the fit warns
+#' so and keeps the highest point the search found. The same work cap
+#' stops the search after 34.4 s at 200 rows and 53.6 s at 20000 rows,
+#' one fit at a time; the fit keeps the highest point found and warns
+#' that it is local. Each [frm_bootstrap()]
+#' replicate pays the search again. Proved fits get code 0 and no
 #' convergence warning, also where a bound holds a parameter (the
 #' highest maximum inside the box), and `fit$opt$ald_cert` keeps the
 #' optimizer's own code. Several `asym_laplace()` responses that share
-#' no parameter are searched one by one. A fit with a `quantile ~`
-#' model, a scale model with more terms or another link, or a bound on
-#' `sigma` with a searched quantile or slope, is proved a local maximum
-#' only, keeps a nonzero code, and warns (class `frmtmb_ald_local`). For
-#' a quantile regression, fix the quantile: `bf(y ~ x, quantile = 0.5)`.
+#' no parameter are searched one by one. A fit with a quantile model of
+#' more terms or another link, a quantile model beside a scale model, a
+#' bound on the quantile model, a scale model with more terms or another
+#' link, or a bound on `sigma` with a searched quantile or slope, is
+#' proved a local maximum only, keeps a nonzero code, and warns (class
+#' `frmtmb_ald_local`). For a quantile regression, fix the quantile:
+#' `bf(y ~ x, quantile = 0.5)`.
 #'
 #' @section Degrees of freedom that run off:
 #' `student()` estimates `nu` on the `logm1` link, which holds it above
@@ -10022,7 +10058,7 @@ as_frmtmb_family <- function(x) {
 #' | `mu` | the mean | a location near the mode |
 #' | dispersion | `nu` | `shape` |
 #' | mass of `y` proportional to | `lambda^y / (y!)^nu`, `lambda` set so the mean is `mu` | `(mu^y / y!)^shape` |
-#' | density | `RTMB::dcompois2()` | `RTMB::dcompois()` |
+#' | parameterization of | TMB's `dcompois2()` | TMB's `dcompois()` |
 #' | spelled | `compois()`, `family = "compois"` | `brmsfamily("com_poisson")`, `family = "com_poisson"`, a brms family object |
 #'
 #' - `compois()` is glmmTMB's `compois()`. glmmTMB reports the
@@ -10047,17 +10083,69 @@ as_frmtmb_family <- function(x) {
 #' only when `mu` and the dispersion each have an intercept and nothing
 #' else.
 #'
-#' Both densities read TMB's normalizing constant. Where the mode is
-#' above 100, the mode times the dispersion is above 200, and the
-#' dispersion is less than twice the mode, the constant is a Laplace
-#' approximation. There it is too large by up to `2e-6` on the log
-#' scale, and it jumps by that much where the mode passes 100. brms
-#' 2.24.0's constant is within `1.5e-10` of the exact sum, so a
-#' `com_poisson` log-likelihood in that region differs from brms's by up
-#' to `2e-6` per observation. Elsewhere the constant is a series that
-#' stops at 10000 terms on each side of the mode. That cuts a very
-#' broad distribution short: at a mode of 1 and a dispersion of `1e-4`
-#' the constant is `1.9e-4` too small.
+#' Both families compute the density, the CDF and the survivor as sums
+#' over the counts, to rounding error. Each sum starts at its largest
+#' term and stops where a geometric bound puts the rest below `2^-60` of
+#' that term, so it has no fixed number of terms. The CDF and the
+#' survivor are each summed over their own counts, so a small tail keeps
+#' its digits. In the mean form, the rate that puts the mean at `mu` is
+#' solved to the same precision. On a grid of 210 points over the plane
+#' of `mu` and the dispersion, against a 128-bit sum:
+#'
+#' - `brmsfamily("com_poisson")`: the log normalizing constant within
+#'   `1.4e-14`, relative, and the log mass, the log CDF and the log
+#'   survivor within `2.5e-12`;
+#' - `compois()`: the log mass, the log CDF and the log survivor within
+#'   `3.5e-11`, where the dispersion is large and the mean near a whole
+#'   number excepted (below).
+#'
+#' brms 2.24.0's normalizing constant is an asymptotic expansion where
+#' `mu * shape >= 200` and `mu / shape >= 50`. Its log mass is up to
+#' `1.1e-7` off, relative, at `mu` near `7.5e5` and a shape of 328,
+#' where frmtmb's is within `4.4e-12`, so a `com_poisson` log-likelihood
+#' agrees with brms's to brms's error.
+#'
+#' The price is time. R computes each sum on every evaluation, over about
+#' 20 standard deviations of the distribution per row, so the cost grows
+#' with the square root of the mean over the dispersion, and each row
+#' adds about 0.1 milliseconds of R work besides. Measured on 400 counts
+#' at a dispersion of 0.5 (fit times, against TMB's approximate constant
+#' that frmtmb used before, one fit at a time):
+#'
+#' - counts near 20 without random effects: 1.7 to 6.8 times as long
+#'   (`brmsfamily("com_poisson")` 1.8 to 6.8, `compois()` 1.7 to 2.6);
+#' - counts near 20 with a random intercept of 20 levels:
+#'   `brmsfamily("com_poisson")` 2.7 times as long, `compois()` half as
+#'   long;
+#' - a random intercept per observation, 500 or 1500 rows:
+#'   `brmsfamily("com_poisson")` 7.2 to 7.7 times, `compois()` 1.3
+#'   times;
+#' - counts near 150 at a dispersion of 3, where TMB's constant was a
+#'   Laplace approximation: 11 times (`compois()`) to 16 times
+#'   (`brmsfamily("com_poisson")`);
+#' - counts near 3000 without random effects: 0.6 to 2.2 times;
+#' - counts near 3000 with a random intercept of 20 levels: 36 times
+#'   (`compois()`, 4 seconds to 2.5 minutes) to 135 times
+#'   (`brmsfamily("com_poisson")`, 0.3 seconds to 43 seconds), because
+#'   the inner optimization evaluates the sums at every step.
+#'
+#' The log-likelihoods of these fits equal the earlier ones to `2e-9`,
+#' except where TMB's constant was a Laplace approximation (near 150 and
+#' near 3000), where they differ by its error: up to `1.8e-4` over 400
+#' rows. That difference is the correction, not a new error. A model
+#' with random effects has the Hessian sparsity it had with TMB's
+#' constant.
+#'
+#' A row whose sum would need more than `2^24` terms (at a mode of 1e4, a
+#' dispersion of `1e-7` is past it and `1e-6` is not, at 10 seconds a
+#' row for the fourth derivatives), or whose mode is above `1e9`, has a
+#' log-likelihood of `NaN`, with a warning that names the limit; counts
+#' of 1e9 or more are refused before a fit.
+#' Where the dispersion is large and the mean of `compois()` is near a
+#' whole number, the mean hardly changes with the rate, so the rate, and
+#' the mass of the counts away from the mean, are fixed only to the
+#' precision of the mean, and the derivatives in the mean, which divide by
+#' the variance, can overflow (a mean of 1 at a dispersion of 1000).
 #'
 #' @section Links:
 #' Every constructor takes `link` for the mean and a `link_<dpar>` for

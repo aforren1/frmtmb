@@ -88,7 +88,8 @@ quad_block_levels <- function(frame, bk) {
              min(rr[duplicated(rr)]), " reads several. A multi-membership ",
              "effect is a sum over levels, so the integral does not ",
              "factor by level. Fit with quadrature = FALSE, the Laplace ",
-             "approximation", call. = FALSE)
+             "approximation", call. = FALSE,
+             class = "frmtmb_quad_refused")
   }
   out <- integer(n)
   out[rr] <- ll
@@ -117,7 +118,8 @@ quad_nest_plan <- function(frame, depth) {
     frm_stop("quadrature = TRUE integrates nested blocks for one response, ",
              "and this model has ", length(spec$responses), " (",
              paste(names(spec$responses), collapse = ", "), "). Fit with ",
-             "quadrature = FALSE, the Laplace approximation", call. = FALSE)
+             "quadrature = FALSE, the Laplace approximation", call. = FALSE,
+             class = "frmtmb_quad_refused")
   }
   # the predictors each block enters, read off Z
   reads <- lapply(blocks, function(bk) {
@@ -150,7 +152,8 @@ quad_nest_plan <- function(frame, depth) {
              "row, one nested in the other, and this model has ",
              length(blocks), " blocks (", quote_labs(seq_along(blocks)),
              "): ", why, ". Fit with quadrature = FALSE, the Laplace ",
-             "approximation", call. = FALSE)
+             "approximation", call. = FALSE,
+             class = "frmtmb_quad_refused")
   }
   lev <- lapply(blocks, quad_block_levels, frame = frame)
   # inner levels per outer level, and the reverse, over the rows that
@@ -181,7 +184,8 @@ quad_nest_plan <- function(frame, depth) {
              g2, ". The integral over crossed effects does not factor into ",
              "one-dimensional integrals, one level inside another. Fit ",
              "with quadrature = FALSE, the Laplace approximation",
-             call. = FALSE)
+             call. = FALSE,
+             class = "frmtmb_quad_refused")
   }
   # A block on another predictor than its partner's, such as (1 | g) in
   # mu and in sigma, makes the width of one integrand change with the
@@ -196,7 +200,8 @@ quad_nest_plan <- function(frame, depth) {
              "scale, changes the width of the other effect's integrand ",
              "from node to node, and the rule then converges slowly. Fit ",
              "with quadrature = FALSE, the Laplace approximation",
-             call. = FALSE)
+             call. = FALSE,
+             class = "frmtmb_quad_refused")
   }
   outer <- 3L - inner
   bo <- blocks[[outer]]
@@ -207,7 +212,8 @@ quad_nest_plan <- function(frame, depth) {
                "effects, and `", block_term_as_written(bk), "` is a ",
                "Student-t block. Its effects are integrated exactly by ",
                "quadrature only as the one block of a row. Fit with ",
-               "quadrature = FALSE, the Laplace approximation", call. = FALSE)
+               "quadrature = FALSE, the Laplace approximation", call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
   }
   if (!is.null(frame[["map"]][["b"]])) {
@@ -215,7 +221,8 @@ quad_nest_plan <- function(frame, depth) {
              "random-effect coefficients are mapped: the rule is built per ",
              "level, and a map merges or fixes coefficients across levels. ",
              "Fit with quadrature = FALSE, the Laplace approximation",
-             call. = FALSE)
+             call. = FALSE,
+             class = "frmtmb_quad_refused")
   }
   rn <- names(spec$responses)[[1L]]
   fam <- spec$responses[[rn]]$family
@@ -224,7 +231,8 @@ quad_nest_plan <- function(frame, depth) {
              "densities, and the '", fam[["family"]], "' family supplies ",
              "one log-likelihood for the whole response. Fit with ",
              "quadrature = FALSE, the Laplace approximation", call. = FALSE,
-             package = frm_family_package(fam))
+             package = frm_family_package(fam),
+             class = "frmtmb_quad_refused")
   }
   n <- frame[["n_obs"]]
   for (lp in frame[["linpreds"]]) {
@@ -235,19 +243,22 @@ quad_nest_plan <- function(frame, depth) {
                "row once per node pair, and a body that reads a raw data ",
                "column would recycle it against the longer vector. Fit ",
                "with quadrature = FALSE, the Laplace approximation",
-               call. = FALSE)
+               call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
     if (length(lp[["cs"]] %||% list())) {
       frm_stop("quadrature = TRUE cannot integrate nested blocks with a ",
                "cs() term (", what, "): its threshold offsets are a matrix ",
                "per row, which the rule does not repeat per node. Fit with ",
-               "quadrature = FALSE, the Laplace approximation", call. = FALSE)
+               "quadrature = FALSE, the Laplace approximation", call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
     if (NROW(lp[["X"]]) != n) {
       frm_stop("quadrature = TRUE needs every predictor of nested blocks to ",
                "read all ", n, " rows, and ", what, " reads ",
                NROW(lp[["X"]]), ". Fit with quadrature = FALSE, the Laplace ",
-               "approximation", call. = FALSE)
+               "approximation", call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
   }
   lo <- lev[[outer]]
@@ -318,7 +329,8 @@ quad_nest_anchor <- function(lap_obj, plan, par) {
              format(max(abs(x[bad])), digits = 3), " against a diagonal of ",
              format(scale, digits = 3), "). The integral then does not ",
              "factor. Fit with quadrature = FALSE, the Laplace approximation",
-             call. = FALSE)
+             call. = FALSE,
+             class = "frmtmb_quad_refused")
   }
   # the outer level's marginal precision: its own, less what each of its
   # inner levels explains
@@ -332,7 +344,8 @@ quad_nest_anchor <- function(lap_obj, plan, par) {
              plan$labels[[2L]], " with a non-positive conditional ",
              "precision. The fit sits on a singular variance component; ",
              "fit with quadrature = FALSE, the Laplace approximation",
-             call. = FALSE)
+             call. = FALSE,
+             class = "frmtmb_quad_refused")
   }
   list(par = par, full = full, uhat = b[ia], vhat = b[ic],
        s = 1 / sqrt(pa), t = 1 / sqrt(hcc), r = hca / hcc)
@@ -616,7 +629,8 @@ quad_nest_verify <- function(qo, nll, template, par, map = NULL) {
                kj[[1L]], ", ", kj[[2L]], ": ", format(ours, digits = 10),
                " against ", format(theirs, digits = 10), "). Report this ",
                "model, and fit it with quadrature = FALSE meanwhile",
-               call. = FALSE)
+               call. = FALSE,
+               class = "frmtmb_quad_refused")
     }
   }
   invisible(NULL)
@@ -688,7 +702,8 @@ quad_nest_guard <- function(frame, plan, nodes, template, random, max_gb,
            ko, " x ", ki, ". Use fewer nodes (frmtmb_control(quad_nodes = ",
            ")), raise quad_max_gb if the machine has the memory, or fit ",
            "with quadrature = FALSE, the Laplace approximation",
-           call. = FALSE)
+           call. = FALSE,
+           class = "frmtmb_quad_refused")
 }
 
 #' A placeholder anchor for the guard's probe tapes: the tape's size does
@@ -966,7 +981,7 @@ quad_nest_check_bound <- function(frame, objective, nlp, template, par,
              "integrate the model. Use more nodes ",
              "(frmtmb_control(quad_nodes = )), or fit with quadrature = ",
              "FALSE, the Laplace approximation", call. = FALSE,
-             class = "frmtmb_quad_bound")
+             class = c("frmtmb_quad_bound", "frmtmb_quad_refused"))
   }
   invisible()
 }

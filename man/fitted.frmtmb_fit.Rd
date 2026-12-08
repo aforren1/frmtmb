@@ -195,16 +195,21 @@ One mean does not exist. A lognormal mean is \code{exp(mu + sigma^2 / 2)}, and
 when \code{sigma} reads a draw on its log link, the exact mean over the draw is
 infinite at any size of the draw, from its far tail. This holds for a
 lognormal component's \verb{sigma<k>} of a mixture and for a nonlinear
-parameter that a body for \code{sigma} reads. The estimate and \code{Est.Error} are
-then the 11-node Gauss-Hermite mean and sd, which reach 5.19 sds of the
-draw as a sampler's draws do, with one warning per call of class
-\code{frmtmb_mean_not_finite} that gives the largest change 9 nodes make. On a
-\code{sigma ~ (1 | g)} at sd 0.27 this reads 2.0897 against 2.0897 from 4e6
-draws; at a draw sd of 0.4 on \code{sigma}, no mean of draws is stable, and
-neither is this; where a node overflows the row reads \code{NaN}. The \code{Q}
+parameter that a body for \code{sigma} reads, and at any positive size of
+the draw, a group sd near 0 among them: at a fitted sd of 1.92e-5, where
+frmtmb 0.87.1 read the plug-in 1.93343, the mean is still infinite. The
+estimate and \code{Est.Error} of such a row are then \code{NA}, with one warning
+per call of class
+\code{frmtmb_mean_not_finite}. The mean of a sampler's draws is finite there,
+but it grows with their number: on a lognormal mixture where a sigma
+reads a draw of link sd 0.555, means of 4000 draws read 2.455 to 2.666
+over 20 seeds, and the 11-node Gauss-Hermite rule read 222685. The \code{Q}
 columns are the draw's quantiles. Any other mean whose rule does not
-settle as it grows from 21 or 41 nodes is read the same way, with a
-warning of class \code{frmtmb_mean_unsettled}.
+settle as it grows from 21 or 41 nodes reads the 11-node Gauss-Hermite
+mean and sd,
+which reach 5.19 sds of the draw as a sampler's draws do, with a warning
+of class \code{frmtmb_mean_unsettled}: such a mean can be finite, as the mean
+of a periodic body under a draw of large sd is.
 
 At a row whose \code{mi()} value left the objective, a reader's fit reads the
 value's mean. Under a nonlinear link this is below brms's average: a median

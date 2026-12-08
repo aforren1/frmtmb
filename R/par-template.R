@@ -348,10 +348,13 @@ nl_beta_positions <- function(frame) {
 #' design, then the bodies in dependency order. `NULL` for a body that
 #' reads a `ps()` block, which has no value before its closure exists.
 #' With `exprs`, a list of parts of `lp`'s body, the value of each part
-#' there instead (nl_pole_walls() reads the body's denominators).
+#' there instead (nl_pole_walls() reads the body's denominators). With
+#' `move = list(par, at, v)`, coefficient `at` of `par` takes the value
+#' `v[i]` on row i, so that one evaluation reads each row at its own value
+#' (nl_mono_walls() finds each row's wall that way).
 #'
 #' @noRd
-nl_body_at <- function(frame, lp, tpl, exprs = NULL) {
+nl_body_at <- function(frame, lp, tpl, exprs = NULL, move = NULL) {
   vals <- list()
   for (q in frame[["linpreds"]]) {
     if (!identical(q[["resp"]], lp[["resp"]])) next
@@ -372,6 +375,10 @@ nl_body_at <- function(frame, lp, tpl, exprs = NULL) {
         numeric(nrow(q[["X"]]))
       }
       if (!is.null(q[["offset"]])) eta <- eta + q[["offset"]]
+      k <- if (identical(q[["par"]], move$par)) match(move$at, q[["idx"]])
+      if (length(k) && !is.na(k)) {
+        eta <- eta + as.numeric(q[["X"]][, k]) * (move$v - b[k])
+      }
     }
     if (identical(q[["dpar"]], lp[["dpar"]])) return(as.numeric(eta))
     vals[[q[["dpar"]]]] <- q[["link"]]$linkinv(eta)
@@ -1604,7 +1611,8 @@ nl_fit_probed <- function(run, frame, start, prior) {
   }
   pr <- if (is.null(start)) nl_sign_probe(run, frame, fit)
   if (is.null(pr)) {
-    pe <- tryCatch(nl_pole_escape(run, frame, fit), error = keep_missing(NULL))
+    pe <- if (is.null(start)) nl_pole_escape_on(run, frame, fit) else
+      tryCatch(nl_pole_escape(run, frame, fit), error = keep_missing(NULL))
     if (is.null(pe$fit)) {
       say(held$c)
       nl_pole_refused_message(pe)
@@ -1653,9 +1661,7 @@ nl_fit_probed <- function(run, frame, start, prior) {
     ", optimizer return code ", format(pr$fit$opt$convergence), ", and frm() ",
     "returns that fit. Give `start` to choose your own",
     class = "frmtmb_nl_multistart")
-  pe <- if (pr$settled) {
-    tryCatch(nl_pole_escape(run, frame, pr$fit), error = keep_missing(NULL))
-  }
+  pe <- if (pr$settled) nl_pole_escape_on(run, frame, pr$fit)
   if (!is.null(pe$fit)) {
     nl_pole_message(pe)
     nl_pole_refused_message(pe)

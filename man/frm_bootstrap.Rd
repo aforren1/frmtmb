@@ -55,6 +55,11 @@ draws whose optimizer does not report convergence are kept but
 flagged.
 }
 \details{
+Each refit of a model with a \code{gp()} term reads the field again at its
+optimum (see \code{\link[=refit]{refit()}}). On simulated \code{bf(y ~ gp(x), sigma ~ z)}
+models the bootstrap took 1.9 to 3.8 times as long as warm refits
+alone, and on \code{gp(x, k = 12)} 1.4 to 1.6 times.
+
 There is no standard \code{bootstrap} generic to implement
 (\code{boot::boot} and \code{lme4::bootMer} are plain functions), hence the
 \code{frm_} prefix.
@@ -75,6 +80,20 @@ per-level counts are kept the same way.
 replicate that never reaches the top category fits one threshold
 fewer, at the same maximized log-likelihood. Write \code{thres(K)} there to
 pin it.
+}
+
+\section{Time}{
+
+Every replicate is a full refit, with the checks and searches of the
+fit. An \code{asym_laplace()} fit with an estimated quantile, a scale
+model \code{sigma ~ z} or a quantile model \code{quantile ~ z} searches for the
+highest maximum in every replicate (see \link{frmtmb-families}, "Quantile
+regression inference"), so each replicate is proved the highest
+maximum where the fit is, and costs the search: for \code{quantile ~ z},
+20 replicates of 200 rows took 17.5 to 17.6 s where a refit without
+the search took 0.4 s (none of those replicates proved), and 5
+replicates of 1000 rows 14.2 s against 0.3 s. On data where the
+search does not settle each replicate pays up to its work cap.
 }
 
 \examples{

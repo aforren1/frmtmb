@@ -608,11 +608,12 @@ A discrete response's bounds are read as brms 2.24.0 reads them:
 A censoring bound is the edge of a continuous-style window \verb{(lo, hi]},
 and only the truncation lower bound is inclusive. \code{trunc(lb = 0)}, or
 any \code{lb <= 0} on a count, is no truncation and is accepted, as it is
-in brms. Every bound must be a whole number: a fractional one would be
-read as its floor. An interval whose ends agree (\code{y2 == y}) is an
-event of probability zero and is refused, as on a continuous
-response; an exact observation is code 0. To score "6 or more",
-right censor at 5.
+in brms. \code{frm()} refuses a bound that is not a whole number. A
+fractional \code{trunc()} bound in \code{newdata} admits the counts inside it:
+\code{lb = 2.5} is \code{Y >= 3} and \code{ub = 6.5} is \code{Y <= 6}. An interval whose
+ends agree (\code{y2 == y}) is an event of probability zero and is refused,
+as on a continuous response; an exact observation is code 0. To score
+"6 or more", right censor at 5.
 
 Under \code{trunc()} a censored row is the event inside the window, on any
 response: right censoring at \code{y} is \verb{P(y < Y <= ub)} and left

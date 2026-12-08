@@ -50,6 +50,17 @@ row_aterms <- c("subset", "index")
 #' weights are core terms because the core acts on them, and a
 #' contributed term is not a route to that.
 #'
+#' A data term is a covariate of the density by default, like `vint()`:
+#' two fits of the same response under other values of it are two models
+#' of the same data, and `anova()` compares them. Give `observed = TRUE`
+#' when the term's values are part of the observation the density
+#' scores, as `dec()` is for a diffusion model: the density of a
+#' response time is then a density of the time and the boundary
+#' together. `anova()` then refuses two fits whose values of the term
+#' differ, or of which only one has the term, as it refuses other
+#' `cens()` or `weights()` values, because their likelihoods are of
+#' other data. brms's `loo_compare()` reads `dec()` in the same way.
+#'
 #' Registering a name twice replaces the earlier entry, so that
 #' reloading the contributing package is not an error. The eight core
 #' terms cannot be replaced.
@@ -123,6 +134,11 @@ row_aterms <- c("subset", "index")
 #' @param option Optional function `(family, call, env)` that makes the
 #'   term an option of the family rather than data (see the section "An
 #'   option of the family"). The default, `NULL`, is a data term.
+#' @param observed `TRUE` when the term's values are part of the
+#'   observation the density scores, so that `anova()` refuses fits
+#'   whose values of it differ; `FALSE` (the default) when they are a
+#'   covariate of the density. An option term carries no data and takes
+#'   `FALSE`.
 #' @return `NULL`, invisibly. Called for the registration.
 #' @seealso [frmtmb_family()] for `required_aterms`, which is how a
 #'   family says the term is not optional, [frmtmb_register_frame_check()]
@@ -168,7 +184,7 @@ row_aterms <- c("subset", "index")
 #' }
 #' @export
 frmtmb_register_aterm <- function(name, arity = 1L, coerce = as.numeric,
-                                  option = NULL) {
+                                  option = NULL, observed = FALSE) {
   if (!is.character(name) || length(name) != 1L || is.na(name) ||
       !nzchar(name) || !identical(name, make.names(name))) {
     frm_stop("frmtmb_register_aterm(name =) must be one syntactic name, ",
@@ -193,6 +209,15 @@ frmtmb_register_aterm <- function(name, arity = 1L, coerce = as.numeric,
              "(family, call, env) that returns the family, not ",
              arg_desc(option), call. = FALSE)
   }
+  if (!is.logical(observed) || length(observed) != 1L || is.na(observed)) {
+    frm_stop("frmtmb_register_aterm(observed =) must be TRUE or FALSE, ",
+             "not ", arg_desc(observed), call. = FALSE)
+  }
+  if (observed && !is.null(option)) {
+    frm_stop("frmtmb_register_aterm(): an option term carries no data, so ",
+             "it cannot be observed; give observed = FALSE or no option",
+             call. = FALSE)
+  }
   aterm_key_clash(name, as.integer(arity), option)
   # A registered term the compatibility table cannot describe is a gap
   # by construction: frm() would accept a term frm_compat() refuses to
@@ -208,7 +233,7 @@ frmtmb_register_aterm <- function(name, arity = 1L, coerce = as.numeric,
   compat_new_aterm_feature(name)
   frmtmb_aterm_registry$reg[[name]] <-
     list(name = name, arity = as.integer(arity), coerce = coerce,
-         option = option)
+         option = option, observed = observed)
   invisible(NULL)
 }
 
@@ -2918,8 +2943,8 @@ parse_one_response <- function(bform) {
       # formula AND a body to get here, and plus_bf() lets a later
       # lf() or nlf() replace the earlier definition
       # (bform_replace_pars()), so one name never keeps both, while a
-      # duplicate inside one bf() is refused as "Duplicated dpar
-      # formula". So the
+      # duplicate inside one bf(), or of a parameter a body defines,
+      # replaces the earlier one (bf_dots()). So the
       # only member `both` can hold is the location dpar injected above,
       # which the first branch takes. Measured on all four routes. Kept
       # as a guard rather than deleted, because the branch above would

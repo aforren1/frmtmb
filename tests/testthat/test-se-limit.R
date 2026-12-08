@@ -634,6 +634,47 @@ test_that("a row inside the data that the limit moves has no SE", {
   expect_true(all(is.finite(r$value[, "Est.Error"])))
 })
 
+test_that("a limit takes the SE of a dpar and a hypothesis it moves", {
+  # The fit of the test above. Over zi_x's level range zi at (1, 1) goes
+  # from about 0.9 to 0, and zi_Intercept + zi_x + zi_z to -Inf;
+  # fitted(dpar = "zi") and frm_linpred() kept SEs of 0.05 to 0.20 there
+  # and the hypothesis 2.37, from the derivative at the estimate alone
+  set.seed(31)
+  zA <- stats::runif(200)
+  yA <- ifelse(stats::runif(200) < stats::plogis(-9 + 18 * zA), 0L,
+               stats::rpois(200, 4))
+  xB <- stats::runif(100, 1, 2)
+  d <- data.frame(x = c(rep(0, 200), xB), z = c(zA, rep(0, 100)),
+                  y = c(yA, 1L + stats::rpois(100, 3)))
+  f <- limit_conds(frm(bf(y ~ 1, zi ~ x + z), data = d,
+                       family = zero_inflated_poisson()))$value
+  expect_identical(names(sdr_of(f)$se_lost), "zi_x")
+  why <- "move along a direction the fit does not"
+  far <- data.frame(x = c(1, 1, 1.5), z = c(1, 0.8, 0.9))
+  for (ty in c("response", "link")) {
+    r <- limit_conds(frm_linpred(f, newdata = far, dpar = "zi", type = ty,
+                                 se.fit = TRUE))
+    expect_true(all(is.nan(r$value$se.fit)))
+    expect_match(r$warnings, why, fixed = TRUE)
+  }
+  r <- limit_conds(stats::fitted(f, newdata = far, dpar = "zi"))
+  expect_true(all(is.nan(r$value[, "Est.Error"])))
+  expect_match(r$warnings, why, fixed = TRUE)
+  r <- limit_conds(hypothesis(f, "zi_Intercept + zi_x + zi_z = 0"))
+  expect_true(is.nan(r$value$hypothesis$Est.Error))
+  expect_match(r$warnings, why, fixed = TRUE)
+  # the absent case: a row at x = 0, which zi_x does not move, and a
+  # hypothesis that does not read zi_x keep their standard errors
+  r <- limit_conds(frm_linpred(f, newdata = data.frame(x = 0, z = 0.5),
+                               dpar = "zi", type = "response",
+                               se.fit = TRUE))
+  expect_length(r$warnings, 0L)
+  expect_true(is.finite(r$value$se.fit))
+  r <- limit_conds(hypothesis(f, "zi_Intercept + zi_z = 0"))
+  expect_length(r$warnings, 0L)
+  expect_true(is.finite(r$value$hypothesis$Est.Error))
+})
+
 test_that("a limit's noisy gradient does not hide the limit", {
   # A negbinomial shape on poisson data (seed 17)
   # stopped at log shape 23.2 with code 8 and a gradient of 1.35e-3 on

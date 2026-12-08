@@ -779,3 +779,27 @@ test_that("a shifted covariate leaves the REML logLik where it was", {
   l0 <- as.numeric(stats::logLik(f0))
   expect_lt(abs(as.numeric(stats::logLik(f1)) / l0 - 1), 1e-9)
 })
+
+test_that("a whitened REML fit keeps no whole joint covariance after vcov()", {
+  # vcov(), summary() and hypothesis() of such a fit read blocks of the
+  # joint covariance, whose dense factor the sdreport keeps. The whole
+  # product of that factor was memoized on the fit: 186 MB in its saveRDS()
+  # at 3508 joint parameters, against 50 MB without it, and 19.5 s to the
+  # first vcov() against 12.6
+  d <- reml_data(1, 5)
+  fit <- frm(y ~ x1 + x2 + x3 + x4 + x5 + (1 | g), data = d, REML = TRUE)
+  root <- sdr_joint_of(fit)$joint_root
+  expect_false(is.null(root))
+  V <- allow_warnings(vcov(fit, full = TRUE), "a product such as a' V a")
+  allow_warnings(summary(fit), "a product such as a' V a")
+  expect_null(fit$cache$Vinverse)
+  jw <- joint_cov_inverse(fit)
+  expect_s3_class(jw$V, "frm_joint_root")
+  # a block is the whole product's block, and the whole is the product
+  W <- tcrossprod(root)
+  dimnames(W) <- dimnames(joint_precision(fit))
+  expect_identical(as.matrix(jw$V), W)
+  jb <- which(rownames(W) == "beta")
+  expect_equal(jw$V[jb, jb, drop = FALSE], W[jb, jb, drop = FALSE],
+               tolerance = 1e-14)
+})

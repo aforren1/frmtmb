@@ -601,13 +601,24 @@ joint_cov_held <- function(fit) {
 #' (`V = root root'`), else solve_joint_precision() of the whole matrix
 #' with `root` NULL. Where the factor carries some rows only
 #' (joint_root_rows()), `V` is held sparse in the whitened coordinates
-#' (jcs_joint_cov()). Memoized in `fit$cache` with the `Q` it inverts:
-#' `root root'` is a dense joint-size product, 7.8 to 22 s at 3510 to
-#' 4510 joint parameters, and vcov(), hypothesis() and each predict()
-#' read it.
+#' (jcs_joint_cov()). Where the factor is whole, `V` is held as it
+#' (jc_root_held()), and a reader forms the block it reads. Otherwise
+#' memoized in `fit$cache` with the `Q` it inverts, since a reader asks
+#' for it more than once.
+#'
+#' The whole `root root'` is a dense joint-size product, 7.8 to 22 s at
+#' 3510 to 4510 joint parameters. Memoized, it went into every saveRDS()
+#' of the fit: a whitened REML fit with 3508 joint parameters saved to
+#' 186 MB after vcov(), against 50 MB held as its factor, and its first
+#' vcov() took 19.5 s against 12.6 s, since vcov() reads a few rows.
 #'
 #' @noRd
 joint_cov_inverse <- function(fit, Q = joint_precision(fit)) {
+  root <- tryCatch(sdr_joint_of(fit)$joint_root, error = keep_missing(NULL))
+  if (!is.null(root) && nrow(root) == nrow(Q) &&
+        !length(attr(root, "rows"))) {
+    return(list(V = jc_root_held(root, rownames(Q)), root = root))
+  }
   cache <- fit$cache
   hit <- if (is.environment(cache)) cache$Vinverse
   if (!is.null(hit) && identical(hit$Q, Q)) return(hit$out)
@@ -627,11 +638,54 @@ joint_cov_inverse_of <- function(fit, Q) {
       }
       return(list(V = V, root = root))
     }
-    V <- tcrossprod(root)
-    dimnames(V) <- dimnames(Q)
-    return(list(V = V, root = root))
+    return(list(V = jc_root_held(root, rownames(Q)), root = root))
+  }
+  # a centered fit without a dense factor: held sparse in its centered
+  # coordinates, with its factor's rows at the coefficients and the outer
+  # parameters (jcs_center_wanted(), jcs_root_rows()); the mapped `Q`
+  # inverted here is what centering avoids
+  if (is.null(root) && isTRUE(jcs_center_wanted(fit))) {
+    sp <- jcs_joint_cov(fit, white = FALSE, whole = TRUE, center = TRUE)
+    if (!is.null(sp)) return(list(V = sp$V, root = jcs_root_rows(sp)))
+    joint_reader_check(fit, sdr_joint_of(fit), Q)
   }
   list(V = solve_joint_precision(Q, fit$cache, fit), root = NULL)
+}
+
+#' A joint covariance held as its whole factor, `V = root root'`, with the
+#' joint precision's row names (joint_cov_inverse()). `[` forms the block
+#' it is asked for from the factor's rows, and as.matrix() the whole
+#' matrix, as tcrossprod() of the factor formed it before.
+#'
+#' @noRd
+jc_root_held <- function(root, names) {
+  structure(list(root = unname(root), names = names),
+            class = "frm_joint_root")
+}
+
+# A block of a joint covariance held as its factor: `V[i, j]` formed from
+# the factor's rows `i` and `j`, with the dimnames of the whole matrix.
+#' @export
+`[.frm_joint_root` <- function(x, i, j, ..., drop = TRUE) {
+  frm_check_dots(...)
+  R <- x[["root"]]
+  p <- nrow(R)
+  i <- if (missing(i)) seq_len(p) else seq_len(p)[i]
+  j <- if (missing(j)) seq_len(p) else seq_len(p)[j]
+  Ri <- R[i, , drop = FALSE]
+  out <- if (identical(i, j)) tcrossprod(Ri) else {
+    tcrossprod(Ri, R[j, , drop = FALSE])
+  }
+  nm <- x[["names"]]
+  dimnames(out) <- if (!is.null(nm)) list(nm[i], nm[j])
+  if (drop) drop(out) else out
+}
+
+# The whole matrix.
+#' @export
+as.matrix.frm_joint_root <- function(x, ...) {
+  frm_check_dots(...)
+  x[seq_len(nrow(x[["root"]])), seq_len(nrow(x[["root"]])), drop = FALSE]
 }
 
 #' A square factor `F` of `K K'` for a factor `K` with more columns than

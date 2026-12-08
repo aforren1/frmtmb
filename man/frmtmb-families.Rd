@@ -576,15 +576,31 @@ constant \code{quantile}, \code{frm()} searches the slope of \code{z} the same w
 on 40 simulated data sets of 200 rows with an estimated quantile, the
 first maximum reached was below the highest on 18, by up to 0.67, and
 the search took up to 1.2 s (6 to 7 s at 5000 rows; a work cap,
-\code{options(frmtmb.ald_scale_work = )}, stops it). Those fits get code 0 and no
+\code{options(frmtmb.ald_scale_work = )}, stops it). With a quantile model
+of one term on the logit link (\code{quantile ~ z}) and a constant
+\code{sigma}, \code{frm()} searches the model's two coefficients over the whole
+plane: on 40 simulated data sets of 200 rows, the first maximum
+reached was below the highest on 17, by up to 1.89, and the search
+took 0.83 to 1.3 s of CPU time (3.4 to 4.1 s at 1000 rows and 22 to
+25 s at 5000), and 0.96 to 5.69 s on skewed and heavy-tailed errors
+and an outlying \code{z}. Where the
+likelihood has no maximum (it still rises as the quantile of a
+response goes to 0 or 1 at every value of the term), the fit warns
+so and keeps the highest point the search found. The same work cap
+stops the search after 34.4 s at 200 rows and 53.6 s at 20000 rows,
+one fit at a time; the fit keeps the highest point found and warns
+that it is local. Each \code{\link[=frm_bootstrap]{frm_bootstrap()}}
+replicate pays the search again. Proved fits get code 0 and no
 convergence warning, also where a bound holds a parameter (the
 highest maximum inside the box), and \code{fit$opt$ald_cert} keeps the
 optimizer's own code. Several \code{asym_laplace()} responses that share
-no parameter are searched one by one. A fit with a \verb{quantile ~}
-model, a scale model with more terms or another link, or a bound on
-\code{sigma} with a searched quantile or slope, is proved a local maximum
-only, keeps a nonzero code, and warns (class \code{frmtmb_ald_local}). For
-a quantile regression, fix the quantile: \code{bf(y ~ x, quantile = 0.5)}.
+no parameter are searched one by one. A fit with a quantile model of
+more terms or another link, a quantile model beside a scale model, a
+bound on the quantile model, a scale model with more terms or another
+link, or a bound on \code{sigma} with a searched quantile or slope, is
+proved a local maximum only, keeps a nonzero code, and warns (class
+\code{frmtmb_ald_local}). For a quantile regression, fix the quantile:
+\code{bf(y ~ x, quantile = 0.5)}.
 }
 
 \section{Degrees of freedom that run off}{
@@ -706,7 +722,7 @@ a model with predictors on \code{mu} is a different model in each.\tabular{lll}{
    \code{mu} \tab the mean \tab a location near the mode \cr
    dispersion \tab \code{nu} \tab \code{shape} \cr
    mass of \code{y} proportional to \tab \verb{lambda^y / (y!)^nu}, \code{lambda} set so the mean is \code{mu} \tab \verb{(mu^y / y!)^shape} \cr
-   density \tab \code{RTMB::dcompois2()} \tab \code{RTMB::dcompois()} \cr
+   parameterization of \tab TMB's \code{dcompois2()} \tab TMB's \code{dcompois()} \cr
    spelled \tab \code{compois()}, \code{family = "compois"} \tab \code{brmsfamily("com_poisson")}, \code{family = "com_poisson"}, a brms family object \cr
 }
 
@@ -734,17 +750,71 @@ a brms model or its estimates. The two fits have the same maximum
 only when \code{mu} and the dispersion each have an intercept and nothing
 else.
 
-Both densities read TMB's normalizing constant. Where the mode is
-above 100, the mode times the dispersion is above 200, and the
-dispersion is less than twice the mode, the constant is a Laplace
-approximation. There it is too large by up to \code{2e-6} on the log
-scale, and it jumps by that much where the mode passes 100. brms
-2.24.0's constant is within \code{1.5e-10} of the exact sum, so a
-\code{com_poisson} log-likelihood in that region differs from brms's by up
-to \code{2e-6} per observation. Elsewhere the constant is a series that
-stops at 10000 terms on each side of the mode. That cuts a very
-broad distribution short: at a mode of 1 and a dispersion of \code{1e-4}
-the constant is \code{1.9e-4} too small.
+Both families compute the density, the CDF and the survivor as sums
+over the counts, to rounding error. Each sum starts at its largest
+term and stops where a geometric bound puts the rest below \code{2^-60} of
+that term, so it has no fixed number of terms. The CDF and the
+survivor are each summed over their own counts, so a small tail keeps
+its digits. In the mean form, the rate that puts the mean at \code{mu} is
+solved to the same precision. On a grid of 210 points over the plane
+of \code{mu} and the dispersion, against a 128-bit sum:
+\itemize{
+\item \code{brmsfamily("com_poisson")}: the log normalizing constant within
+\code{1.4e-14}, relative, and the log mass, the log CDF and the log
+survivor within \code{2.5e-12};
+\item \code{compois()}: the log mass, the log CDF and the log survivor within
+\code{3.5e-11}, where the dispersion is large and the mean near a whole
+number excepted (below).
+}
+
+brms 2.24.0's normalizing constant is an asymptotic expansion where
+\code{mu * shape >= 200} and \code{mu / shape >= 50}. Its log mass is up to
+\code{1.1e-7} off, relative, at \code{mu} near \code{7.5e5} and a shape of 328,
+where frmtmb's is within \code{4.4e-12}, so a \code{com_poisson} log-likelihood
+agrees with brms's to brms's error.
+
+The price is time. R computes each sum on every evaluation, over about
+20 standard deviations of the distribution per row, so the cost grows
+with the square root of the mean over the dispersion, and each row
+adds about 0.1 milliseconds of R work besides. Measured on 400 counts
+at a dispersion of 0.5 (fit times, against TMB's approximate constant
+that frmtmb used before, one fit at a time):
+\itemize{
+\item counts near 20 without random effects: 1.7 to 6.8 times as long
+(\code{brmsfamily("com_poisson")} 1.8 to 6.8, \code{compois()} 1.7 to 2.6);
+\item counts near 20 with a random intercept of 20 levels:
+\code{brmsfamily("com_poisson")} 2.7 times as long, \code{compois()} half as
+long;
+\item a random intercept per observation, 500 or 1500 rows:
+\code{brmsfamily("com_poisson")} 7.2 to 7.7 times, \code{compois()} 1.3
+times;
+\item counts near 150 at a dispersion of 3, where TMB's constant was a
+Laplace approximation: 11 times (\code{compois()}) to 16 times
+(\code{brmsfamily("com_poisson")});
+\item counts near 3000 without random effects: 0.6 to 2.2 times;
+\item counts near 3000 with a random intercept of 20 levels: 36 times
+(\code{compois()}, 4 seconds to 2.5 minutes) to 135 times
+(\code{brmsfamily("com_poisson")}, 0.3 seconds to 43 seconds), because
+the inner optimization evaluates the sums at every step.
+}
+
+The log-likelihoods of these fits equal the earlier ones to \code{2e-9},
+except where TMB's constant was a Laplace approximation (near 150 and
+near 3000), where they differ by its error: up to \code{1.8e-4} over 400
+rows. That difference is the correction, not a new error. A model
+with random effects has the Hessian sparsity it had with TMB's
+constant.
+
+A row whose sum would need more than \code{2^24} terms (at a mode of 1e4, a
+dispersion of \code{1e-7} is past it and \code{1e-6} is not, at 10 seconds a
+row for the fourth derivatives), or whose mode is above \code{1e9}, has a
+log-likelihood of \code{NaN}, with a warning that names the limit; counts
+of 1e9 or more are refused before a fit.
+Where the dispersion is large and the mean of \code{compois()} is near a
+whole number, the mean hardly changes with the rate, so the rate, and
+the mass of the counts away from the mean, are fixed only to the
+precision of the mean, and the derivatives in the mean, which divide by
+the variance, can overflow (a mean of 1 at a dispersion of 1000).
 }
 
 \section{Links}{

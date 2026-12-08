@@ -64,6 +64,34 @@ mwse_check <- function(fit, K, pred, k) {
   got
 }
 
+test_that("summary() gives the weights fitted()'s SE and interval", {
+  # theta1 and theta2 printed with Est.Error and both bounds NA, where
+  # brms reports them and vcov(full = TRUE) has the log odds' variance
+  for (K in 2:3) {
+    d <- mwse_data(K, if (K == 2) 1450 else 3)
+    fit <- frm(bf(y ~ 1), family = do.call(mixture, rep(list(gaussian()), K)),
+               data = d)
+    sp <- summary(fit)$spec_pars
+    expect_true(all(is.finite(as.matrix(sp[paste0("theta", seq_len(K)), ]))))
+    # fitted() names every weight but the reference one
+    for (k in seq_len(K - 1L)) {
+      row <- unlist(sp[paste0("theta", k), ])
+      got <- fitted(fit, dpar = paste0("theta", k))[1L, ]
+      # both are the delta method; summary's derivative is a central
+      # difference, about 1e-10 of the value
+      expect_lt(max(abs(row / got - 1)), 1e-6, label = paste(K, k))
+    }
+    if (K == 2L) {
+      # the reference weight is one minus the other, so its interval is
+      # the other's mirrored
+      r1 <- unlist(sp["theta1", ])
+      r2 <- unlist(sp["theta2", ])
+      expect_lt(max(abs(r2 / c(1 - r1[1L], r1[2L], 1 - r1[4L], 1 - r1[3L]) -
+                          1)), 1e-6)
+    }
+  }
+})
+
 test_that("a weight's SE is the full delta method, with a reference", {
   d2 <- mwse_data(2, 1450)
   f2 <- frm(bf(y ~ 1, theta2 ~ x), family = mixture(gaussian(), gaussian()),
@@ -122,5 +150,55 @@ test_that("without a prior a refcat = NA weight has the reference SE", {
       r <- fitted(f0, dpar = paste0("theta", k), newdata = mwse_nd)
       expect_lt(max(abs(g[, "Est.Error"] / r[, "Est.Error"] - 1)), 1e-3)
     }
+  }
+})
+
+test_that("a weight at a new level of a |p| term on two thetas reads both", {
+  skip_on_cran()
+  # the new level's effects on theta1 and theta2 are one correlated
+  # draw. Through 0.87.1 frm_linpred(se.fit) added their variances as
+  # independent, 2.1 to 5.3 times the delta method's at correlations of
+  # 0.68 to 0.93, and fitted() drew theta<k>'s effect alone: 0.426 where
+  # the draws on both thetas average 0.387
+  set.seed(1)
+  J <- 40
+  n <- 1200
+  g <- factor(sample(J, n, TRUE))
+  u <- matrix(stats::rnorm(2 * J), J) %*%
+    chol(matrix(c(1, 0.8, 0.8, 1), 2) * 0.64)
+  eta <- cbind(0.4 + u[g, 1], 0.2 + u[g, 2], 0)
+  P <- exp(eta) / rowSums(exp(eta))
+  k <- apply(P, 1, function(p) sample.int(3, 1L, prob = p))
+  d <- data.frame(g = g, y = stats::rnorm(n, c(-3, 0, 3)[k], 0.8))
+  fit <- frm(bf(y ~ 1, theta1 ~ 1 + (1 | p | g), theta2 ~ 1 + (1 | p | g)),
+             family = mixture(gaussian(), gaussian(), gaussian()), data = d)
+  vc <- VarCorr(fit)$g
+  sds <- vc$sd[, "Estimate"]
+  rho <- vc$cor[1, "Estimate", 2]
+  S <- diag(sds) %*% matrix(c(1, rho, rho, 1), 2) %*% diag(sds)
+  fe <- fixef(fit)[, "Estimate"]
+  nd <- data.frame(g = "new")
+  set.seed(2)
+  z <- matrix(stats::rnorm(2e6), ncol = 2) %*% chol(S)
+  for (kk in 1:2) {
+    dp <- paste0("theta", kk)
+    p0 <- vapply(1:2, function(j) {
+      as.numeric(frm_linpred(fit, newdata = nd, dpar = paste0("theta", j),
+                             type = "response", re_formula = NA))
+    }, 0)
+    gk <- p0[kk] * (as.numeric(kk == 1:2) - p0)
+    se_new <- frm_linpred(fit, newdata = nd, dpar = dp, type = "response",
+                          se.fit = TRUE, allow_new_levels = TRUE)$se.fit
+    se_pop <- frm_linpred(fit, newdata = nd, dpar = dp, type = "response",
+                          se.fit = TRUE, re_formula = NA)$se.fit
+    # the new level's share of the delta method's variance is g' S g
+    expect_lt(abs((se_new^2 - se_pop^2) / drop(t(gk) %*% S %*% gk) - 1),
+              1e-6)
+    w <- cbind(exp(fe["theta1_Intercept"] + z[, 1]),
+               exp(fe["theta2_Intercept"] + z[, 2]), 1)
+    w <- w[, kk] / rowSums(w)
+    f <- fitted(fit, newdata = nd, dpar = dp, allow_new_levels = TRUE)
+    expect_lt(abs(f[1, "Estimate"] - mean(w)),
+              5 * stats::sd(w) / sqrt(length(w)))
   }
 })

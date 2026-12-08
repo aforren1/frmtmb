@@ -219,13 +219,11 @@ ce_lp_vars <- function(lp, rsv = TRUE) {
     if (!rsv && isTRUE(lp[["rsv_lower"]])) v <- setdiff(v, "intercept")
     v
   }
-  # a factor-smooth's own grouping factor is not a predictor to display:
-  # the curve is drawn at the population level, which drops that term,
-  # so varying its levels would draw the same line several times. It
-  # stays plottable when the model also has it as a fixed effect, since
-  # the terms object above contributes it then.
+  # a factor-smooth's own grouping factor is a predictor to display, as
+  # in brms: re_formula = NA keeps every smooth, so each level draws its
+  # own curve
   for (si in lp[["smooths"]] %||% list()) {
-    v <- c(v, setdiff(si$sm$term, si$group_var %||% character(0)))
+    v <- c(v, si$sm$term)
   }
   for (m in lp[["mo"]] %||% list()) {
     v <- c(v, all.vars(m$expr), all.vars(m$mult_expr))
@@ -410,9 +408,10 @@ ce_star <- function(parts) {
 #' contributes its covariates, alone and in pairs (brms's `btnl`
 #' method); its parameters' own predictors are read by the caller.
 #'
-#' A factor-smooth's own grouping factor is left out: the term is a
-#' group-level term here, which a population-level curve drops, so
-#' varying the factor would draw the same line once per level.
+#' A factor-smooth's own grouping factor counts as any smooth variable
+#' does, so `s(x, g, bs = "fs")` gives `x`, `g` and `x:g`, as in brms:
+#' `re_formula = NA` keeps every smooth, so each level of `g` reads its
+#' own curve.
 #'
 #' @noRd
 ce_lp_effects <- function(lp, rspec) {
@@ -449,8 +448,7 @@ ce_lp_effects <- function(lp, rspec) {
   for (s in sp) out <- c(out, ce_star(s))
   for (si in lp[["smooths"]] %||% list()) {
     by <- si$sm$by %||% "NA"
-    parts <- c(setdiff(si$sm$term, si$group_var %||% character(0)),
-               if (!identical(by, "NA")) by)
+    parts <- c(si$sm$term, if (!identical(by, "NA")) by)
     out <- c(out, ce_star(parts))
   }
   for (vv in ce_gp_terms(lp)) out <- c(out, ce_star(vv))
@@ -1633,7 +1631,8 @@ ce_profile_eta_ci <- function(x, lp, nd, v1, n1, n2, prob,
 #' @param conditions Named list overriding reference values, e.g.
 #'   `list(x2 = 1, g = "b")`; or a data frame whose rows define
 #'   multiple condition sets (brms style), labeled by a `cond__`
-#'   column from its row names.
+#'   column from its row names. `NULL`, the default as in brms, sets
+#'   none.
 #' @param surface `TRUE` draws a two-variable effect `"x1:x2"` of two
 #'   numeric predictors as a surface: both vary over their range at
 #'   `resolution` values each, `effect2__` stays numeric, and `plot()`
@@ -1667,7 +1666,7 @@ ce_profile_eta_ci <- function(x, lp, nd, v1, n1, n2, prob,
 #'   `int_conditions = list(z = c(-1, 0, 1))` or
 #'   `list(z = function(v) quantile(v, c(0.1, 0.9)))`. Names on a
 #'   numeric vector become the moderator's `effect2__` labels. brms's
-#'   argument, with brms's meaning.
+#'   argument, with brms's meaning; `NULL`, the default, sets none.
 #' @param categorical Per-category display for a polytomous family:
 #'   `TRUE` (the default there) draws one curve per response category
 #'   and keys the effect `"x:cats__"`, as brms's `categorical = TRUE`
@@ -2577,6 +2576,8 @@ ce_me_band <- function(df, x, nd, re_formula, resp, dpar, anl, prob) {
   # coefficients': through a body the first order read 1.82 where the
   # draw's sd is 3.93
   df$se__ <- sqrt((as.numeric(cf) * mm$slope)^2 + mm$var)
+  # no standard error where the exact mean is infinite (fitted_me_moments())
+  if (any(mm$inf)) df$se__[mm$inf] <- NA_real_
   df$lower__ <- me_band_end(mm, cf, (1 - prob) / 2)
   df$upper__ <- me_band_end(mm, cf, 1 - (1 - prob) / 2)
   df
@@ -2716,12 +2717,12 @@ conditional_effects.frmtmb_fit <- function(x, effects = NULL, resp = NULL,
                                            ndraws = 400, boot = NULL,
                                            profile_points = 25,
                                            seed = NULL,
-                                           conditions = list(),
+                                           conditions = NULL,
                                            surface = FALSE,
                                            spaghetti = FALSE,
                                            select_points = 0, too_far = 0,
                                            data = NULL,
-                                           int_conditions = list(),
+                                           int_conditions = NULL,
                                            categorical = NULL, ...) {
   method <- ce_method(method)
   band <- frm_match_arg(band)
@@ -2743,6 +2744,9 @@ conditional_effects.frmtmb_fit <- function(x, effects = NULL, resp = NULL,
   check_flag(spaghetti, "spaghetti")
   ce_check_distance(select_points, "select_points")
   ce_check_distance(too_far, "too_far")
+  # brms's default for both is NULL, which a ported call may spell out
+  conditions <- conditions %||% list()
+  int_conditions <- int_conditions %||% list()
   check_named_list(conditions, "conditions", "conditions = list(z = 0)")
   check_named_list(int_conditions, "int_conditions",
                    "int_conditions = list(z = c(-1, 0, 1))")

@@ -1374,7 +1374,12 @@ compat_hand_rules_tbl <- function() {
         sub("[(][)]$", "", at), "' is not supported for family '", f,
         "'\". ", if (f == "bernoulli") {
           "Its CDF is read by residuals(type = \"osa\") alone."
-        } else "The family has no CDF."))
+        } else if (f == "xbeta") {
+          "Its CDF, brms's pxbeta(), is read by a censored mixture() component."
+        } else {
+          paste0("It has a CDF, brms's p", f, "(), as a slot of the family; ",
+                 "mixture() refuses this family, so no model reads it.")
+        }))
     }
   }
   for (at in c("cens()", "trunc()")) {
@@ -1425,7 +1430,7 @@ compat_hand_rules_tbl <- function() {
   r("trunc()", "weights()", "works", "")
   r("cens()", "se()", "untested", "")
   r("cens()", "mixture", "works",
-    "When every component has a CDF: a censored row is the mixture of the components' tails, as brms 2.24.0 writes it. Equal to its log_prob at the optimum. A group-level mixture(groups = ) refuses it.")
+    "When every component has a CDF: a censored row is the mixture of the components' tails, as brms 2.24.0 writes it. Equal to its log_prob at the optimum. A group-level mixture(groups = ) refuses it. With an xbeta() or ordbeta() component brms 2.24.0 has no model: its program calls xbeta_lcdf() or ordbeta_lcdf(), which it does not define, so it does not compile; frmtmb fits it from the component's CDF.")
   r("trunc()", "mixture", "refused",
     "Refused: brms 2.24.0 truncates each component and then mixes them, and frmtmb's density has no per-component window, so a CDF of the mixture would be another model.")
   r("cens()", "group:simplex", "refused",
@@ -1944,11 +1949,11 @@ compat_hand_rules_tbl <- function() {
   r("me()", "mixture", "untested",
     "A mixture fit with a me() term runs; nothing checks its estimates.")
   r("me()", "fitted", "works",
-    "In-sample, fitted() uses the latent modes (brms with save_pars(latent = TRUE)). On new data the estimate is the mean of the expected response over the N(x, sdx) draw brms makes there, by Gauss-Hermite on the response scale; Est.Error carries that draw's variance and the Q columns its quantiles. Beside a latent residual or a new level's effects the mean is over every draw at once, each moving the predictors that read it. A lognormal whose sigma reads the draw has an infinite exact mean: the 11-node quadrature mean, with a warning of class frmtmb_mean_not_finite. New data must hold sdx, as brms requires. A row with no noisy value or SD reads NA with a warning, where brms reads NaN and warns.")
+    "In-sample, fitted() uses the latent modes (brms with save_pars(latent = TRUE)). On new data the estimate is the mean of the expected response over the N(x, sdx) draw brms makes there, by Gauss-Hermite on the response scale; Est.Error carries that draw's variance and the Q columns its quantiles. Beside a latent residual or a new level's effects the mean is over every draw at once, each moving the predictors that read it. A lognormal whose sigma reads the draw has an infinite exact mean: Estimate and Est.Error are NA there, with a warning of class frmtmb_mean_not_finite. New data must hold sdx, as brms requires. A row with no noisy value or SD reads NA with a warning, where brms reads NaN and warns.")
   r("me()", "predict", "works",
     "In-sample, the latent modes. On new data each replicate draws the latent value from N(x, sdx), per row or per me(gr = ) level, as brms 2.24.0 does, under propagate_error = FALSE too. Two responses or two dpars read one latent value, a stated divergence: brms draws one per predictor against its own Stan program. New data must hold sdx. A row with no noisy value or SD reads NA with a warning, where brms reads NaN and warns.")
   r("me()", "marginaleffects", "conditional",
-    "The default vcov gives the warning of class frmtmb_interop_se_part. The standard error of a level holds no variance of a new row's latent value, which is in no coefficient: every row reads as new, and get_vcov() gets no rows. A test of a coefficient is right, and so is a slope or contrast on an identity link. frm_linpred(se.fit = TRUE) and fitted() carry the variance; vcov = FALSE gives the estimates alone.")
+    "The default vcov gives the warning of class frmtmb_interop_se_part. The standard error of a level holds no variance of a new row's latent value, which is in no coefficient: every row reads as new, and get_vcov() gets no rows. A test of a coefficient is right, and so is a slope or contrast on an identity link. frm_linpred(se.fit = TRUE) and fitted() carry the variance; vcov = FALSE gives the estimates alone. A response-scale call on a row whose mean is infinite (a lognormal whose sigma reads the draw) is refused with class frmtmb_interop_mean_na.")
   r("kind:covstruct", "marginaleffects", "works",
     "Verified against fitted(): get_coef() holds the group-level effects at their modes, and get_vcov() their joint covariance with the coefficients and the variance parameters, so the standard error of a level is fitted()'s Est.Error (crossed, nested, ||, mm(), |ID| across dpars, a zero-inflation dpar, mvbf, cumulative()), and an average, slope or contrast holds the same uncertainty. Under re_formula = NA they leave get_coef(), and hypotheses() on the fit itself, joint = TRUE among them, tests the coefficients alone. A grouping level the fit did not see, from predictions(), slopes() and comparisons() alike, and a fit with quadrature = TRUE or importance =, warn with class frmtmb_interop_se_part: no parameter holds that variance. A cluster sandwich (~ g) makes the outer part of the effects' variance robust; HC0 and HC1 are refused on a mixed fit.")
   r("s()", "marginaleffects", "works",
@@ -2164,15 +2169,15 @@ compat_hand_rules_tbl <- function() {
     "Refused, where brms builds it: the density has a kink in its mean, so the inner Hessian of a latent per row is zero or undefined and the Laplace approximation has no maximum. frm_sample() samples the model.")
   # check_ald_laplace(): the structures whose gaussian block covariance
   # a free scale multiplies, and the specials that build such a block
-  ald_note <- "frm() refuses it under the Laplace approximation when the term's random effects enter mu through the identity link, with no cens(), trunc(), mi() or me(), no random effect in sigma, quantile or zi, no Student-t block or other package's block in the same mu, and no prior on the term's scale: the log density is linear in mu on each side of its mode, so the data give the effects no curvature, and the approximation never falls as their standard deviation grows. frmtmb.sample::frm_sample() samples the model, and quadrature = TRUE integrates one grouping factor exactly. Otherwise it fits, with the convergence warnings that the kink gives."
+  ald_note <- "frm() refuses it under the Laplace approximation when the term's random effects enter mu through the identity link, with no cens(), trunc() or mi(), no me() value read anywhere but through a fixed slope of that mu, no random effect in sigma, quantile or zi, no Student-t block or other package's block in the same mu, and no prior on the term's scale: the log density is linear in mu on each side of its mode, so the data give the effects no curvature, and the approximation never falls as their standard deviation grows. frmtmb.sample::frm_sample() samples the model, and quadrature = TRUE integrates one grouping factor exactly. Otherwise it fits, with the convergence warnings that the kink gives."
   for (cv in c(ald_scaled_covstructs, "s()", "t2()")) {
     r(cv, "asym_laplace", "conditional", ald_note)
   }
   r("gp_pred()", "asym_laplace", "conditional",
-    paste("An approximate gp(k = ) is refused under the Laplace approximation as the structures are:", ald_note, "An exact gp() is not refused: its covariance scales as the others do, but its objective was not seen to rise all the way, because TMB's inner search fails at a large sd (as it does for (1 | g) there), so no profile confirms the proof yet."))
+    paste("An exact gp() and an approximate gp(k = ) are refused under the Laplace approximation as the structures are:", ald_note, "An exact gp() holds its field as standard normal factors that sdgp multiplies, so the proof is the same; TMB's own objective can fall at a large sdgp, where its inner search misses the mode, which is no evidence against the proof."))
   # quantile_elf(): a group-level term fits, but at a small smoothing
   # its Laplace objective can have local maxima (?quantile_elf)
-  elf_note <- "It fits under the Laplace approximation, because the log density has curvature in mu. But at a small smoothing the approximation is poor: its profile in the term's scale can have several local maxima, and a fit can stop on one with code 0 and no warning. See ?quantile_elf, section \"Group-level terms\": use smoothing = 1, and quadrature = TRUE where it applies."
+  elf_note <- "It fits. Unless the call sets quadrature, frm() integrates the term by quadrature where the rule can (scalar terms of one grouping factor or two nested ones), and otherwise, or with quadrature = FALSE, fits it under the Laplace approximation, which the log density's curvature in mu allows. At a small smoothing that approximation is poor: its profile in the term's scale can have several local maxima, and a fit can stop on one with code 0 and no warning. See ?quantile_elf, section \"Group-level terms\": on the Laplace approximation use smoothing = 1."
   for (cv in c("us", "diag", "homdiag", "cs", "toep", "homtoep", "homcs",
                "us_t", "diag_t", "s()", "t2()")) {
     r(cv, "quantile_elf", "conditional", elf_note)

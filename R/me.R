@@ -710,6 +710,12 @@ me_row_loads <- function(fit, rspec, newdata, use_re, anl, dpar = NULL) {
   fit[["me_no_extra"]] <- NULL
   sl <- latres_row_sd(fit, rn, dpar)
   dps <- if (is.null(dpar)) names(rspec$dpars) else dpar
+  # a mixing weight is a softmax over every theta, so each theta's draw
+  # moves it: with theta1's alone, a weight at a new level of a
+  # `(1 | p | g)` on two thetas read 0.426 where the draws on both read
+  # 0.387
+  hk <- if (!is.null(dpar)) dpar_report_hook(rspec$family, dpar, rspec)
+  if (isTRUE(hk[["softmax"]])) dps <- union(dpar, hk[["dpars"]])
   # a body reads its nonlinear parameters' draws: conditional_effects() asks
   # for mu alone, and its band missed a me() value in `a ~ me(x, sx)`
   dps <- me_body_parts(fit, rn, dps)
@@ -1077,23 +1083,49 @@ me_band_dir <- function(val, r, K = 41L) {
 }
 
 #' The warning that a new row's exact mean over its draws is infinite, said
-#' once per reader's call with the largest change two fewer nodes make.
+#' once per reader's call.
 #'
 #' @noRd
-me_warn_not_finite <- function(rn, moved) {
+me_warn_not_finite <- function(rn) {
   if (me_said(paste("not_finite", rn))) return(invisible(NULL))
   frm_warning("The exact expected response of '", rn, "' at a new row is ",
               "infinite: a lognormal's mean exp(mu + sigma^2 / 2) over a ",
               "normal draw on sigma (a me() value, a latent or a new level) ",
               "diverges in the draw's far tail. Estimate and Est.Error are ",
-              "the ", me_gh_div, "-node Gauss-Hermite mean and sd, which ",
-              "reach ", format(max(gh_std_normal(me_gh_div)$x), digits = 3),
-              " sds of the draw, as a sampler's draws do. On the rows of ",
-              "this call ", me_gh_div - 2L, " nodes move that mean by at ",
-              "most ", format(moved, digits = 2), " of itself: where that is ",
-              "not small, no mean of draws is stable either, and it grows ",
-              "with their number. The Q columns are the draw's quantiles",
+              "NA on those rows. A mean of a sampler's draws is finite, but ",
+              "it grows with their number and is not a mean of the model. ",
+              "The Q columns are the draw's quantiles",
               call. = FALSE, class = "frmtmb_mean_not_finite")
+}
+
+#' The rows of a new row's draws whose exact mean is infinite
+#' (me_mean_diverges()): those whose draws move a lognormal's `sigma`, or a
+#' parameter a body for it reads. A row whose draws do not reach it, as a
+#' level the fit saw beside a new one, keeps its mean.
+#'
+#' @noRd
+me_diverge_rows <- function(fit, rspec, loads, n) {
+  reach <- me_body_parts(fit, rspec$resp_name,
+                         me_lognormal_sigmas(rspec$family))
+  out <- rep(FALSE, n)
+  for (dj in loads$dirs) {
+    for (k in names(dj)) {
+      if (isTRUE(fit$frame[["linpreds"]][[k]][["dpar"]] %in% reach)) {
+        out <- out | rep_len(dj[[k]] != 0, n)
+      }
+    }
+  }
+  out
+}
+
+#' `x` (a vector, or a matrix with a row per new row) with the rows `rows`
+#' set to `NA`.
+#'
+#' @noRd
+me_na_rows <- function(x, rows) {
+  if (!any(rows)) return(x)
+  if (is.matrix(x)) x[rows, ] <- NA_real_ else x[rows] <- NA_real_
+  x
 }
 
 #' The warning of the net under the rule: a mean whose rule did not settle.
@@ -1113,29 +1145,6 @@ me_warn_unsettled <- function(rn, before, after) {
               "columns are the draw's quantiles",
               call. = FALSE,
               class = c("frmtmb_mean_unsettled", "frmtmb_mean_not_finite"))
-}
-
-#' The largest relative change of a mean between `K` and `K - 2` nodes over
-#' the rows whose value at the draws' mean is finite; `Inf` where the mean
-#' there is not finite, or the smaller rule's is not.
-#'
-#' @noRd
-me_rule_change <- function(val, r, K, m1, v0) {
-  if (any(is.finite(as.matrix(v0)) & !is.finite(as.matrix(m1)))) return(Inf)
-  me_change(me_gh_moments(val, r, K - 2L, second = FALSE)$m1, m1, v0)
-}
-
-#' The largest relative change from `m1` to `m2` over the rows whose value at
-#' the draws' mean is finite; `Inf` where either is not finite there.
-#'
-#' @noRd
-me_change <- function(m2, m1, v0) {
-  ok <- is.finite(as.matrix(v0))
-  m1 <- as.matrix(m1)
-  m2 <- as.matrix(m2)
-  if (any(ok & !(is.finite(m1) & is.finite(m2)))) return(Inf)
-  ch <- abs(m2 / m1 - 1)[ok & m1 != 0]
-  max(c(0, ch))
 }
 
 #' The relative change from `m1` to `m2` per row, over the cells of the row:
@@ -1169,7 +1178,7 @@ me_rows_take <- function(mo, mb, rows) {
   mo
 }
 
-# The net's bound on me_rule_change(): a hurdle mean on 21 nodes at a link
+# The net's bound on me_row_change(): a hurdle mean on 21 nodes at a link
 # sd of 3 settles to 1e-4, an exploding one by orders of magnitude.
 me_net_tol <- 1e-3
 

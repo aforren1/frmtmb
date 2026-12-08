@@ -39,6 +39,20 @@ test_that("surface = TRUE draws both predictors over their range", {
   expect_silent(plot(ce, ask = FALSE))
 })
 
+test_that("conditions = NULL and int_conditions = NULL are brms's defaults", {
+  # a ported call that spells brms's default out was refused: "must be a
+  # named list, e.g. conditions = list(z = 0), not NULL"
+  d <- ceo_data()
+  fit <- frm(bf(y ~ x * z), family = gaussian(), data = d)
+  expect_identical(
+    conditional_effects(fit, "x:z", conditions = NULL,
+                        int_conditions = NULL),
+    conditional_effects(fit, "x:z"))
+  # a partly named list is still refused
+  expect_error(conditional_effects(fit, "x", conditions = list(z = 0, 1)),
+               "`conditions` must be a named list", fixed = TRUE)
+})
+
 test_that("select_points keeps the observations near the held values", {
   d <- ceo_data()
   fit <- frm(bf(y ~ f + x + z), family = gaussian(), data = d)

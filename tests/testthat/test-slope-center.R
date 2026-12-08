@@ -406,15 +406,30 @@ test_that("a year over a few months keeps its group effects' SEs", {
   fpr <- frm(y ~ x + (1 + x | g), data = year_data(12, 1), REML = TRUE,
              prior = pr)
   expect_warning(fitted(fpr), class = "frmtmb_joint_lossy")
-  # above the dense factor's limit a reader inverts the mapped precision
-  # in the user's coordinates: at s = 0.03 its fitted() SEs were 2.4e-3
-  # off with no warning, and now it says so;
-  # at s = 3 it loses nothing that shows and stays quiet
-  withr::local_options(frmtmb.joint_root_max = 10L)
-  f3 <- frm(y ~ x + (1 + x | g), data = year_data(12, 0.03))
-  expect_warning(fitted(f3), class = "frmtmb_joint_lossy")
-  f4 <- frm(y ~ x + (1 + x | g), data = year_data(12, 3))
-  expect_no_warning(fitted(f4))
+  # the readers solve the centered precision sparse at any size. Above
+  # the dense factor's limit they inverted it in the user's coordinates,
+  # and the fitted() SEs were 1.5e-3 to 3.7e-2 off at s = 0.03 and 0.01,
+  # with the lossy warning; the probe of that inverse, a second dense
+  # inverse, is not taken
+  for (s in c(0.03, 3)) {
+    d <- year_data(12, s)
+    dz <- d
+    dz$x <- (d$x - mean(d$x)) / stats::sd(d$x)
+    fz3 <- frm(y ~ x + (1 + x | g), data = dz)
+    withr::with_options(list(frmtmb.joint_root_max = 10L), {
+      f3 <- frm(y ~ x + (1 + x | g), data = d)
+      expect_no_warning(e3 <- fitted(f3)[, "Est.Error"])
+      expect_true(jc_is_sparse(get_joint_cov(f3)), label = paste(s, "route"))
+    })
+    expect_null(f3$cache$joint_checked)
+    # 1.5e-3 off at s = 0.03 in the user's coordinates, 8.6e-11 here
+    expect_lt(max(abs(e3 / fitted(fz3)[, "Est.Error"] - 1)), 1e-6,
+              label = paste(s, "fitted SE above the limit"))
+  }
+  # below the limit the same route, with no dense factor kept
+  f5 <- frm(y ~ x + (1 + x | g), data = year_data(12, 0.03))
+  expect_true(jc_is_sparse(get_joint_cov(f5)))
+  expect_null(sdr_of(f5)$joint_root)
 })
 
 test_that("marginaleffects reads a centered fit's covariance where it can", {
@@ -460,4 +475,26 @@ test_that("marginaleffects reads a centered fit's covariance where it can", {
     expect_lt(abs(a$std.error * stats::sd(d$x) / b$std.error - 1), 1e-4,
               label = paste(info, "test of the slope"))
   }
+  # under REML the coefficients are integrated with the group effects, and
+  # the fit keeps no dense factor of their joint covariance: marginaleffects
+  # reads them from the centered precision
+  set.seed(11)
+  g <- factor(rep(1:20, each = 15))
+  z <- stats::rnorm(300)
+  eta <- 0.5 + stats::rnorm(20, 0, 0.5)[g] +
+    stats::rnorm(20, 0, 0.5)[g] * z + 0.3 * z
+  d <- data.frame(g = g, x = 2000 + 0.3 * z, y = eta + stats::rnorm(300))
+  dz <- d
+  dz$x <- (d$x - mean(d$x)) / stats::sd(d$x)
+  f <- frm(y ~ x + (1 + x | g), data = d, REML = TRUE)
+  fz <- frm(y ~ x + (1 + x | g), data = dz, REML = TRUE)
+  expect_null(sdr_joint_of(f)$joint_root)
+  expect_no_warning(a <- marginaleffects::predictions(f))
+  b <- marginaleffects::predictions(fz)
+  expect_lt(max(abs(a$std.error / b$std.error - 1)), 1e-4,
+            label = "REML predictions")
+  expect_no_warning(a <- marginaleffects::avg_predictions(f))
+  b <- marginaleffects::avg_predictions(fz)
+  expect_lt(abs(a$std.error / b$std.error - 1), 1e-4,
+            label = "REML average")
 })

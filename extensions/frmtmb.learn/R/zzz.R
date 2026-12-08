@@ -20,6 +20,15 @@
 #' @noRd
 ln_aterms <- c(reward = 2L, payoff = 4L, stage2 = 2L)
 
+#' The terms whose values are part of what the likelihood scores rather
+#' than a schedule it conditions on: `ts_par7()` scores the stage-two
+#' choice, so two fits under other `stage2()` values are fits of other
+#' data and `anova()` refuses them. `reward()` and `payoff()` are the
+#' task's schedule, covariates of the choices.
+#'
+#' @noRd
+ln_aterms_observed <- "stage2"
+
 #' Register each term once, and never over the top of another package.
 #'
 #' `frmtmb_register_aterm()` REPLACES an existing entry of the same
@@ -40,7 +49,8 @@ ln_register_aterms <- function() {
   known <- known[["key"]][known[["kind"]] == "aterm"]
   for (nm in names(ln_aterms)) {
     if (nm %in% known) next
-    frmtmb::frmtmb_register_aterm(nm, arity = ln_aterms[[nm]])
+    frmtmb::frmtmb_register_aterm(nm, arity = ln_aterms[[nm]],
+                                  observed = nm %in% ln_aterms_observed)
   }
   invisible(NULL)
 }

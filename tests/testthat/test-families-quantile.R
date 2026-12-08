@@ -315,7 +315,7 @@ test_that("with (1 | g) in mu the Laplace approximation has a maximum", {
     stats::rnorm(n)
   expect_no_warning(fit <- frm(bf(y ~ x + (1 | g), quantile = 0.5),
                                family = quantile_elf(smoothing = 0.5),
-                               data = d))
+                               data = d, quadrature = FALSE))
   expect_identical(fit$opt$convergence, 0L)
   par <- fit$opt$par
   it <- which(names(par) == "theta")[1L]
@@ -359,11 +359,13 @@ test_that("a stop on a tooth of the Laplace sawtooth is warned", {
   res <- list()
   for (k in 0:20) {
     d$y <- y0 * (1 + 2e-15 * k)
-    r <- fit_cl(frm(fo, family = quantile_elf(smoothing = 0.25), data = d))
+    r <- fit_cl(frm(fo, family = quantile_elf(smoothing = 0.25), data = d,
+                        quadrature = FALSE))
     res[[k + 1L]] <- list(ll = as.numeric(logLik(r$f)), cl = r$cl,
                           code = r$f$opt$convergence,
                           gain = r$f$opt$elf_scan$gain %||% 0)
-    r1 <- fit_cl(frm(fo, family = quantile_elf(smoothing = 1), data = d))
+    r1 <- fit_cl(frm(fo, family = quantile_elf(smoothing = 1), data = d,
+                         quadrature = FALSE))
     expect_length(r1$cl, 0L)
     expect_identical(r1$f$opt$convergence, 0L)
   }
@@ -383,7 +385,7 @@ test_that("a stop on a tooth of the Laplace sawtooth is warned", {
   # warning would not be shown
   d$y <- y0
   f <- allow_warnings(frm(fo, family = quantile_elf(smoothing = 0.25),
-                          data = d), "sawtooth")
+                          data = d, quadrature = FALSE), "sawtooth")
   expect_false(is.null(f$opt$elf_scan))
   r <- fit_cl(refit(f, y0))
   expect_null(r$f$opt$elf_scan)
@@ -404,7 +406,8 @@ test_that("a nonlinear fit that a refit replaced is scanned too", {
   f <- allow_warnings(
     allow_at_max(frm(bf(y ~ a + exp(lb) * x, a ~ 1 + (1 | g), lb ~ 1,
                         nl = TRUE, quantile = 0.9),
-                     family = quantile_elf(smoothing = 0.25), data = d)),
+                     family = quantile_elf(smoothing = 0.25), data = d,
+                     quadrature = FALSE)),
     c("sawtooth", "did not settle where that pattern's run stopped"))
   expect_true(isTRUE(f$cache$elf_scanned))
   if (!is.null(f$opt$elf_scan)) expect_identical(f$opt$convergence, 1L)
@@ -425,7 +428,8 @@ test_that("the sawtooth scan reads only points inside the bounds", {
     f <- withCallingHandlers(
       frm(bf(y ~ x + (1 | g), quantile = 0.5),
           family = quantile_elf(smoothing = h), data = d,
-          prior = set_prior("", class = "sd", ub = 0.85)),
+          prior = set_prior("", class = "sd", ub = 0.85),
+          quadrature = FALSE),
       warning = function(w) {
         msgs <<- c(msgs, conditionMessage(w))
         invokeRestart("muffleWarning")
@@ -455,4 +459,134 @@ test_that("weights above one with a row-level effect are refused", {
                                   quantile = 0.5),
                                family = quantile_elf(), data = d))
   expect_true(is.finite(as.numeric(logLik(fit))))
+})
+
+test_that("a fit does not depend on the units of the response", {
+  # sigma starts at the residual spread and the location is stepped in
+  # it: with y 1000 times larger and sigma started at 1, this fit
+  # stopped 6.7e-4 short and lost the intercept's standard error
+  set.seed(20261208)
+  n <- 100
+  d <- data.frame(x = stats::rnorm(n), g = factor(rep(1:20, each = 5)))
+  d$y <- 1 + 0.5 * d$x + stats::rnorm(20, 0, 0.7)[as.integer(d$g)] +
+    stats::rnorm(n)
+  fo <- bf(y ~ x + (1 | g), quantile = 0.5)
+  f1 <- frm(fo, family = quantile_elf(smoothing = 1), data = d,
+            quadrature = FALSE)
+  d$y <- d$y * 1e3
+  expect_no_warning(f3 <- frm(fo, family = quantile_elf(smoothing = 1),
+                              data = d, quadrature = FALSE))
+  l1 <- as.numeric(logLik(f1))
+  l3 <- as.numeric(logLik(f3)) + n * log(1e3)
+  expect_lte(abs(l3 - l1) / abs(l1), 1e-7)
+})
+
+test_that("a group-level term is integrated by quadrature", {
+  skip_on_cran()
+  # the tooth data: on the Laplace approximation the fit stopped on a
+  # tooth at smoothing 0.25, whose highest point is not the integrated
+  # likelihood's either; the route integrates each group by quadrature
+  set.seed(20261123)
+  n <- 80
+  d <- data.frame(x = stats::rnorm(n), g = factor(rep(seq_len(n / 4),
+                                                      each = 4)))
+  d$y <- 1 + 0.5 * d$x + stats::rnorm(n / 4, 0, 0.7)[as.integer(d$g)] +
+    stats::rnorm(n)
+  fo <- bf(y ~ x + (1 | g), quantile = 0.9)
+  expect_no_warning(f <- frm(fo, family = quantile_elf(smoothing = 0.25),
+                             data = d))
+  expect_true(isTRUE(f$quadrature))
+  expect_identical(f$opt$convergence, 0L)
+  # the logLik is the marginal: each group's integral at the estimate
+  par <- f$opt$par
+  sd <- exp(par[[which(names(par) == "theta")[1L]]])
+  dp <- eval_dpars(f, b = NULL)[[1L]]
+  mu0 <- dp$mu
+  sig <- rep_len(dp$sigma, n)
+  ex <- 0
+  for (k in levels(d$g)) {
+    rows <- which(d$g == k)
+    lg <- function(u) {
+      vapply(u, function(v) {
+        sum(elf_lpdf(d$y[rows], mu0[rows] + v, sig[rows], 0.9, 0.1, 0.25)) +
+          stats::dnorm(v, 0, sd, log = TRUE)
+      }, 0)
+    }
+    m <- stats::optimize(function(v) -lg(v), c(-20, 20), tol = 1e-12)
+    I <- stats::integrate(function(v) exp(lg(v) + m$objective),
+                          m$minimum - 15 * sd - 10, m$minimum + 15 * sd + 10,
+                          subdivisions = 5000L, rel.tol = 1e-11)$value
+    ex <- ex - m$objective + log(I)
+  }
+  ll <- as.numeric(logLik(f))
+  expect_lte(abs(ll - ex) / abs(ex), 1e-6)
+  # the guard's absent cases: the call asks for the Laplace
+  # approximation, or crossed terms, which the rule cannot integrate
+  f0 <- allow_warnings(frm(fo, family = quantile_elf(smoothing = 0.25),
+                           data = d, quadrature = FALSE), "sawtooth")
+  expect_false(isTRUE(f0$quadrature))
+  d$h <- factor(rep(1:4, length.out = n))
+  f2 <- allow_warnings(frm(bf(y ~ x + (1 | g) + (1 | h), quantile = 0.9),
+                           family = quantile_elf(smoothing = 1), data = d),
+                       c("sawtooth", "singular", "Boundary"))
+  expect_false(isTRUE(f2$quadrature))
+})
+
+test_that("a model the quadrature rule refuses keeps the Laplace route", {
+  skip_on_cran()
+  # the rule refuses multi-membership (it leaves those effects to the
+  # Laplace approximation) and a nested model past its memory limit; a
+  # default call fits them as quadrature = FALSE does, and only a call
+  # that asks for quadrature is refused
+  set.seed(20261207)
+  n <- 120
+  d <- data.frame(x = stats::rnorm(n), g = factor(rep(1:24, each = 5)),
+                  g2 = factor(sample(1:24, n, TRUE)),
+                  k = factor(rep(c("a", "b"), length.out = n)))
+  d$y <- 1 + 0.5 * d$x + stats::rnorm(24, 0, 0.7)[d$g] + stats::rnorm(n)
+  el <- quantile_elf(smoothing = 0.5)
+  fo <- bf(y ~ x + (1 | mm(g, g2)), quantile = 0.5)
+  f <- allow_warnings(frm(fo, family = el, data = d), "sawtooth")
+  expect_false(isTRUE(f$quadrature))
+  f0 <- allow_warnings(frm(fo, family = el, data = d, quadrature = FALSE),
+                       "sawtooth")
+  expect_identical(as.numeric(logLik(f)), as.numeric(logLik(f0)))
+  expect_error(frm(fo, family = el, data = d, quadrature = TRUE),
+               class = "frmtmb_quad_refused")
+  fo <- bf(y ~ x + (1 | g / k), quantile = 0.5)
+  ctl <- frmtmb_control(quad_max_gb = 1e-6)
+  f <- allow_warnings(frm(fo, family = el, data = d, control = ctl),
+                      c("sawtooth", "Boundary", "singular"))
+  expect_false(isTRUE(f$quadrature))
+  expect_error(frm(fo, family = el, data = d, control = ctl,
+                   quadrature = TRUE), class = "frmtmb_quad_refused")
+})
+
+test_that("an error on the quadrature route that is not a refusal propagates", {
+  # the default route falls back to the Laplace approximation on the
+  # rule's own refusals only: a defect on the quadrature path must not
+  # turn into a Laplace fit
+  set.seed(20261123)
+  n <- 80
+  d <- data.frame(x = stats::rnorm(n), g = factor(rep(seq_len(n / 4),
+                                                      each = 4)))
+  d$y <- 1 + 0.5 * d$x + stats::rnorm(n / 4, 0, 0.7)[as.integer(d$g)] +
+    stats::rnorm(n)
+  fo <- bf(y ~ x + (1 | g), quantile = 0.9)
+  el <- quantile_elf(smoothing = 1)
+  local({
+    local_mocked_bindings(quad_check_blocks = function(frame) {
+      stop("a defect on the quadrature path")
+    })
+    expect_error(frm(fo, family = el, data = d),
+                 "a defect on the quadrature path", fixed = TRUE)
+  })
+  # the guard's absent case: the same place raising a refusal falls back
+  local({
+    local_mocked_bindings(quad_check_blocks = function(frame) {
+      frm_stop("refused here", call. = FALSE, class = "frmtmb_quad_refused")
+    })
+    f <- frm(fo, family = el, data = d)
+    expect_false(isTRUE(f$quadrature))
+  })
 })

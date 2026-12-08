@@ -9,6 +9,11 @@
 #' draws whose optimizer does not report convergence are kept but
 #' flagged.
 #'
+#' Each refit of a model with a `gp()` term reads the field again at its
+#' optimum (see [refit()]). On simulated `bf(y ~ gp(x), sigma ~ z)`
+#' models the bootstrap took 1.9 to 3.8 times as long as warm refits
+#' alone, and on `gp(x, k = 12)` 1.4 to 1.6 times.
+#'
 #' There is no standard `bootstrap` generic to implement
 #' (`boot::boot` and `lme4::bootMer` are plain functions), hence the
 #' `frm_` prefix.
@@ -52,6 +57,18 @@
 #' replicate that never reaches the top category fits one threshold
 #' fewer, at the same maximized log-likelihood. Write `thres(K)` there to
 #' pin it.
+#'
+#' @section Time:
+#' Every replicate is a full refit, with the checks and searches of the
+#' fit. An `asym_laplace()` fit with an estimated quantile, a scale
+#' model `sigma ~ z` or a quantile model `quantile ~ z` searches for the
+#' highest maximum in every replicate (see [frmtmb-families], "Quantile
+#' regression inference"), so each replicate is proved the highest
+#' maximum where the fit is, and costs the search: for `quantile ~ z`,
+#' 20 replicates of 200 rows took 17.5 to 17.6 s where a refit without
+#' the search took 0.4 s (none of those replicates proved), and 5
+#' replicates of 1000 rows 14.2 s against 0.3 s. On data where the
+#' search does not settle each replicate pays up to its work cap.
 #'
 #' @return A `frmtmb_boot` object: `t0` (FUN at the original fit), `t`
 #'   (`nsim` x `length(t0)` matrix), and `converged`. `confint()` gives

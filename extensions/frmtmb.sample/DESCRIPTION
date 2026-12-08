@@ -1,6 +1,6 @@
 Package: frmtmb.sample
 Title: NUTS Sampling and Posterior Methods for 'frmtmb'
-Version: 0.31.0
+Version: 0.32.0
 Authors@R:
     person("Alex", "Forrence", email = "alex.forrence@gmail.com",
            role = c("aut", "cre"),
@@ -58,5 +58,5 @@ Suggests:
     withr
 VignetteBuilder: knitr
 Config/testthat/edition: 3
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2
 Config/Needs/website: pkgdown

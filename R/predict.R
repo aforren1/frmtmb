@@ -10,18 +10,23 @@
 #' latent residual it is held sparse (jcs_joint_cov()); where that route does
 #' not apply, `dense = FALSE` returns `NULL` instead of forming it dense. A
 #' REML fit on a whitened design above joint_root_limit() is held sparse
-#' too (jcs_white_wanted()).
+#' too (jcs_white_wanted()), and so is a fit with a centered random slope
+#' that keeps no dense factor or whose outer covariance was repaired
+#' (jcs_center_wanted()).
 #'
 #' @noRd
 get_joint_cov <- function(fit, dense = TRUE) {
   cache <- fit$cache
   if (!is.null(cache$Vjoint)) return(cache$Vjoint)
-  if (length(frame_latres(fit$frame)) || jcs_white_wanted(fit)) {
+  if (length(frame_latres(fit$frame)) || jcs_white_wanted(fit) ||
+        jcs_center_wanted(fit)) {
     # a latent per row makes V (n + p)^2 dense; held sparse, a reader pays
     # for the block it reads (R/joint-sparse.R)
     sp <- jcs_joint_cov(fit)
     if (!is.null(sp)) {
-      cache$Vjoint <- sp
+      # a centered fit is held here, not on the dense route below, and
+      # its exact alias of group terms is a lost direction all the same
+      cache$Vjoint <- jcs_alias_add(fit, sp)
       return(cache$Vjoint)
     }
   }
@@ -40,6 +45,10 @@ get_joint_cov <- function(fit, dense = TRUE) {
     }
   }
   Q <- joint_precision(fit)
+  # a centered fit is here with a dense factor, or where the sparse route
+  # in its centered coordinates failed; a reader that then inverts the
+  # mapped precision is measured (joint_reader_check())
+  if (!is.null(Q)) joint_reader_check(fit, sdr_joint_of(fit), Q)
   null <- NULL
   flat <- NULL
   units <- NULL
@@ -84,9 +93,51 @@ get_joint_cov <- function(fit, dense = TRUE) {
       jw <- joint_cov_inverse(fit, Q)
       V <- as.matrix(jw$V)
       root <- jw$root
+      sdr <- sdr_of(fit)
+      f <- setdiff(seq_len(nrow(Q)), fit$obj$env$random)
+      # the lost parameters, so that a prediction that reads one where
+      # this inverse is not finite says why: a REML fit that stopped
+      # with every outer parameter lost gave fitted() NaN in 900 of 900
+      # entries with no warning
+      if (length(f) == length(outer_par_names(fit))) {
+        lost_pos <- f[match(names(sdr$se_lost), outer_par_names(fit))]
+        lost_why <- se_lost_why(fit, sdr)
+      }
+      Vf <- sdr$cov_fixed_prop
+      if (!is.null(Vf)) {
+        # The check changed the outer covariance and joint_cov_repair()
+        # could not carry the change into the inner block, so this
+        # inverse still holds the Hessian the check replaced. The outer
+        # block is the check's; every inner row has no standard error
+        # (reason "repair"), where it gave sdreport()'s values under a
+        # warning that promised the check's
+        r <- fit$obj$env$random
+        V[r, ] <- NaN
+        V[, r] <- NaN
+        if (length(f) == NROW(Vf)) {
+          V[f, f] <- Vf
+        } else {
+          V[f, ] <- NaN
+          V[, f] <- NaN
+        }
+        root <- NULL
+        lost_why <- c(if (length(lost_why) == length(lost_pos)) lost_why else
+          rep(NA_character_, length(lost_pos)), rep("repair", length(r)))
+        lost_pos <- c(lost_pos, r)
+        # `repaired` below then says this is the check's covariance and not
+        # the joint precision's inverse, which joint_cov_held() serves to
+        # vcov() and summary(); the repair itself failed
+        rep <- list(repair_failed = TRUE)
+      }
     }
     rn <- rownames(Q)
   }
+  # an exact alias of group terms is a lost direction whatever the SE
+  # check found on this fit (re_alias_null())
+  al <- if (!is.null(Q)) {
+    tryCatch(re_alias_null(fit, Q), error = function(e) NULL)
+  }
+  null <- joint_null_add(null, al)
   # the reasons beside the positions, which the prediction warning reads
   # (se_pred_warn())
   lost_why <- if (length(lost_why) == length(lost_pos)) {
@@ -206,7 +257,8 @@ joint_cov_repair <- function(fit, Q, sdr) {
   V[f, f] <- Vf
   jb <- which(rownames(Q) == "beta")
   meta <- joint_cov_repair_meta(fit, sdr, p, r, f,
-                                Jb = J[match(jb, r), , drop = FALSE], jb = jb)
+                                Jb = J[match(jb, r), , drop = FALSE], jb = jb,
+                                J = J)
   # the factor of the covariance (se_reparam_cov()) carried into the
   # group effects as the propagated part is: V = Vrest + root root'
   root <- NULL
@@ -344,11 +396,13 @@ joint_cov_white_inner <- function(fit, sdr, r, f) {
 #' Under REML or `profile = TRUE` the coefficients are inner, and a lost
 #' direction of the outer parameters moves their mode by `J = -Qrr^-1 Qrf`:
 #' `Jb`, the rows of `J` at the coefficients' joint positions `jb`, in
-#' natural coordinates, lifts it there (joint_cov_lift()).
+#' natural coordinates, lifts it there (joint_cov_lift()). `J` whole, over
+#' every inner position `r`, lifts an alias of group terms into the group
+#' effects (joint_cov_lift_alias()).
 #'
 #' @noRd
 joint_cov_repair_meta <- function(fit, sdr, p, r, f, Jb = NULL,
-                                  jb = integer(0)) {
+                                  jb = integer(0), J = NULL) {
   null <- NULL
   if (NCOL(sdr$se_null)) {
     null <- matrix(0, p, NCOL(sdr$se_null))
@@ -373,6 +427,7 @@ joint_cov_repair_meta <- function(fit, sdr, p, r, f, Jb = NULL,
     }
   }
   lift <- joint_cov_lift(fit, sdr, null, flat, units, Jb, jb)
+  lift <- joint_cov_lift_alias(fit, sdr, lift, J, r)
   null <- lift$null
   flat <- lift$flat
   units <- lift$units
@@ -394,7 +449,8 @@ joint_cov_repair_meta <- function(fit, sdr, p, r, f, Jb = NULL,
 #' The coefficients are measured in the unit-diagonal metric
 #' of the joint precision, as the outer parameters are in that of their
 #' Hessian. The group effects keep their rows: they are held at their
-#' modes, as on an ML fit. `list(null, flat, units)`, unchanged where
+#' modes, as on an ML fit, except along an alias of group terms
+#' (joint_cov_lift_alias()). `list(null, flat, units)`, unchanged where
 #' there is nothing to lift.
 #'
 #' @noRd
@@ -424,6 +480,323 @@ joint_cov_lift <- function(fit, sdr, null, flat, units, Jb, jb) {
     if (length(flat$dscale)) flat$dscale[jb] <- sb
   }
   list(null = null, flat = flat, units = units)
+}
+
+#' The lost directions along which the group effects' modes move and no
+#' fitted linear predictor does, lifted into the group effects: an alias
+#' of group terms. With `(1 | g) + (1 | g2)` and g2 a relabeled g, only
+#' `sd_g^2 + sd_g2^2` is identified; along the lost split each level's
+#' `b_g` moved by 0.19 to 0.43 per unit and `b_g + b_g2` by at most
+#' 1.4e-14 (eight seeds, ML and REML). Held at their modes, as
+#' joint_cov_lift() holds the group effects, a prediction through
+#' `(1 | g)` alone kept a finite standard error of 0.29 to 0.40 for a
+#' split the data do not identify. Lifted, it reads NaN with the
+#' warning, and a prediction through both terms keeps its standard
+#' error. A direction that moves a fitted predictor is the likelihood's
+#' own lost direction, and its group effects stay held. `lift` is
+#' joint_cov_lift()'s result; `J` the move of every inner position `r`.
+#'
+#' @noRd
+joint_cov_lift_alias <- function(fit, sdr, lift, J, r) {
+  null <- lift$null
+  U <- sdr$se_null
+  pn <- names(fit$obj$env$par)
+  f <- setdiff(seq_along(pn), r)
+  if (!NCOL(null) || is.null(J) || nrow(J) != length(r) ||
+        NROW(U) != length(f) || ncol(J) != length(f) || !all(is.finite(J)) ||
+        isTRUE(fit$frame[["has_expand"]])) {
+    return(lift)
+  }
+  ib <- which(pn[r] == "b")
+  if (!length(ib)) return(lift)
+  # the move of every joint position along each lost direction: the outer
+  # ones by the direction itself, the inner ones by their modes
+  M <- matrix(0, length(pn), NCOL(U))
+  M[f, ] <- U
+  M[r, ] <- J %*% U
+  bnd <- se_null_boundary(fit, sdr)
+  if (length(bnd) == NCOL(M)) M[, bnd] <- 0
+  alias <- vapply(seq_len(NCOL(M)), function(k) {
+    joint_move_aliases(fit, M[, k])
+  }, NA)
+  if (!any(alias)) return(lift)
+  Mb <- M[r[ib], , drop = FALSE]
+  # an ML fit keeps its joint precision apart from the sdreport
+  Qn <- joint_precision(fit)
+  sb <- if (!is.null(Qn)) sqrt(abs(as.numeric(Matrix::diag(Qn))[r[ib]]))
+  if (length(sb) != length(ib) || !all(is.finite(sb) & sb > 0)) {
+    return(lift)
+  }
+  for (k in which(alias)) {
+    # a gp() field's rows are its own (gp_null_at_field())
+    free <- null[r[ib], k] == 0
+    null[r[ib][free], k] <- Mb[free, k]
+  }
+  lift$null <- null
+  # a flat subspace reads only the rows it has a scale for (jc_nonest());
+  # the units of the other columns' cosines stay as they were
+  if (!is.null(lift$flat)) lift$flat$scale[r[ib]] <- sb
+  lift
+}
+
+#' Whether a move `m` of every joint position (in `names(fit$obj$env$par)`
+#' order) moves the group effects and no fitted linear predictor, read
+#' on the fit's own designs: `max |X m_par + Z m_b| <= sqrt(eps) max
+#' |m_b|`. Along an alias of group terms the measured ratio is below
+#' 1e-13; FALSE where the positions do not line up with the template.
+#'
+#' @noRd
+joint_move_aliases <- function(fit, m) {
+  pn <- names(fit$obj$env$par)
+  est <- fit$estimates
+  # component `cp`'s move at the template's positions
+  comp_move <- function(cp) {
+    pos <- which(pn == cp)
+    v <- numeric(length(est[[cp]]))
+    idx <- seq_along(v)
+    if (identical(cp, "betad") && length(fit$frame[["betad_fixed_idx"]])) {
+      idx <- setdiff(idx, fit$frame[["betad_fixed_idx"]])
+    }
+    if (length(idx) != length(pos)) return(NULL)
+    v[idx] <- m[pos]
+    v
+  }
+  mb <- comp_move("b")
+  if (is.null(mb) || !any(mb != 0) || !all(is.finite(m))) return(FALSE)
+  me <- 0
+  # a re_formula view masks columns of Z (re_view())
+  for (lp in fit$frame[["linpreds_fit"]] %||% fit$frame[["linpreds"]]) {
+    e <- 0
+    if (!is.null(lp[["Z"]])) e <- lp_Z(fit, lp) %*% mb
+    if (!is.null(lp[["X"]]) && ncol(lp[["X"]]) && !is.null(lp[["par"]])) {
+      mp <- comp_move(lp[["par"]])
+      if (is.null(mp)) return(FALSE)
+      e <- e + patch_mo_cols(fit, lp, lp[["X"]]) %*% mp[lp[["idx"]]]
+    }
+    me <- max(me, abs(as.numeric(e)))
+  }
+  me <= sqrt(.Machine$double.eps) * max(abs(mb))
+}
+
+#' The directions of an exact alias of group terms, read off the design,
+#' as columns over the joint positions for `jc$null` (jc_nonest()), or
+#' NULL. Two blocks alias when their columns are the same columns of the
+#' design, level for level and component for component, as `(1 | g)` and
+#' `(1 | g2)` are with g2 a relabeled g: the likelihood then reads `G_1 +
+#' G_2` only, at every parameter value, so the split between them is
+#' never identified. The SE check finds the split from the Hessian on some
+#' fits and not on others: of eight seeds of that design, three passed
+#' its first tier with the split's curvature at 6.4e-7 to 2.7e-6 and a
+#' prediction through `(1 | g)` alone read a finite standard error of
+#' 0.57 to 1231 with no warning. A direction here changes `theta` within
+#' the two blocks so that `G_1 + G_2` does not move (the null space of
+#' its Jacobian, by central differences), and moves the inner positions
+#' by `J = -Qrr^-1 Qrf`; it is kept only where it moves both blocks and
+#' no fitted predictor (joint_move_aliases()). A near alias (one row of
+#' another level) has other columns and is not read. `Q` is the joint
+#' precision; a caller that holds `J` already (jcs_alias_add()) passes it
+#' instead. The names of the aliased terms go to
+#' `fit$cache$re_alias_terms` for the prediction warning.
+#'
+#' @noRd
+re_alias_null <- function(fit, Q, J = NULL) {
+  blocks <- fit$frame[["re_blocks_fit"]] %||% fit$frame[["re_blocks"]]
+  lps <- fit$frame[["linpreds_fit"]] %||% fit$frame[["linpreds"]]
+  th <- fit$estimates[["theta"]]
+  if (length(blocks) < 2L || !length(th) || (is.null(Q) && is.null(J)) ||
+        isTRUE(fit$frame[["has_expand"]])) {
+    return(NULL)
+  }
+  pn <- names(fit$obj$env$par)
+  r <- fit$obj$env$random
+  f <- setdiff(seq_along(pn), r)
+  thpos <- f[pn[f] == "theta"]
+  if (length(thpos) != length(th) ||
+        (!is.null(Q) && nrow(Q) != length(pn)) ||
+        (!is.null(J) && !identical(dim(J), c(length(r), length(f))))) {
+    return(NULL)
+  }
+  # each column of a block as a key: its predictor, rows and values
+  keys <- lapply(blocks, function(bk) {
+    if (bk[["covstruct"]] %in% c("smooth", "gp", "hsgp", "latres") ||
+          cs_levels_coupled(bk) || !identical(bk[["b_idx"]], bk[["c_idx"]])) {
+      return(NULL)
+    }
+    D <- bk[["dim"]]
+    nlev <- length(bk[["c_idx"]]) %/% D
+    comp_lp <- character(D)
+    for (cp in bk[["components"]]) {
+      comp_lp[cp[["offset"]] + seq_len(cp[["dim"]])] <- cp[["lp_key"]]
+    }
+    if (any(!nzchar(comp_lp))) return(NULL)
+    K <- matrix("", nlev, D)
+    for (cc in seq_len(D)) {
+      Z <- lps[[comp_lp[cc]]][["Z"]]
+      if (is.null(Z)) return(NULL)
+      cols <- bk[["c_idx"]][cc + (seq_len(nlev) - 1L) * D]
+      Zc <- methods::as(Z[, cols, drop = FALSE], "CsparseMatrix")
+      for (l in seq_len(nlev)) {
+        ix <- (Zc@p[l] + 1L):Zc@p[l + 1L]
+        if (Zc@p[l + 1L] <= Zc@p[l]) ix <- integer(0)
+        K[l, cc] <- paste(comp_lp[cc],
+                          paste(Zc@i[ix], sprintf("%.17g", Zc@x[ix]),
+                                collapse = ","))
+      }
+    }
+    K
+  })
+  out <- NULL
+  terms <- character(0)
+  for (a in seq_along(blocks)) {
+    for (b in seq_along(blocks)) {
+      if (b <= a) next
+      Ka <- keys[[a]]
+      Kb <- keys[[b]]
+      if (is.null(Ka) || is.null(Kb) || !identical(dim(Ka), dim(Kb)) ||
+            anyDuplicated(Ka[, 1L])) {
+        next
+      }
+      # the level and component matches, which must hold for every cell
+      lv <- NULL
+      for (c2 in seq_len(ncol(Kb))) {
+        m <- match(Ka[, 1L], Kb[, c2])
+        if (!anyNA(m) && !anyDuplicated(m)) {
+          lv <- m
+          break
+        }
+      }
+      if (is.null(lv)) next
+      cm <- vapply(seq_len(ncol(Ka)), function(cc) {
+        hit <- which(vapply(seq_len(ncol(Kb)), function(c2) {
+          identical(Ka[, cc], Kb[lv, c2])
+        }, NA))
+        if (length(hit)) hit[1L] else NA_integer_
+      }, 0L)
+      if (anyNA(cm) || anyDuplicated(cm)) next
+      U <- re_alias_dirs(fit, blocks[[a]], blocks[[b]], cm)
+      if (is.null(U)) next
+      M <- matrix(0, length(pn), ncol(U))
+      M[thpos, ] <- U
+      if (is.null(J)) {
+        J <- tryCatch(-as.matrix(Matrix::solve(Q[r, r, drop = FALSE],
+                                               Q[r, f, drop = FALSE])),
+                      error = function(e) NULL)
+      }
+      if (is.null(J) || !all(is.finite(J))) next
+      M[r, ] <- J %*% M[f, , drop = FALSE]
+      keep <- vapply(seq_len(ncol(M)), function(k) {
+        joint_move_aliases(fit, M[, k])
+      }, NA)
+      if (!any(keep)) next
+      out <- cbind(out, M[, keep, drop = FALSE])
+      terms <- c(terms, paste0(re_block_label(blocks[[a]]), " and ",
+                               re_block_label(blocks[[b]])))
+    }
+  }
+  if (is.null(out)) return(NULL)
+  if (is.environment(fit$cache)) fit$cache$re_alias_terms <- terms
+  out
+}
+
+#' `null` with the columns `al` added, each column's limit flag FALSE.
+#'
+#' @noRd
+joint_null_add <- function(null, al) {
+  if (is.null(al)) return(null)
+  lim <- attr(null, "limit")
+  null <- cbind(null, al)
+  if (length(lim)) attr(null, "limit") <- c(lim, rep(FALSE, ncol(al)))
+  null
+}
+
+#' The alias null of group terms (re_alias_null()) added to a joint
+#' covariance held sparse in centered coordinates (jcs_joint_cov()), as the
+#' dense route of get_joint_cov() adds it. Its inner positions move by the
+#' sparse route's own solve carried to the user's coordinates by the exact
+#' map, `J = K_rr J_c K_ff^-1`: a solve of the mapped precision in the
+#' user's coordinates is the near-singular step the centering avoids.
+#'
+#' @noRd
+jcs_alias_add <- function(fit, jc) {
+  S <- jc$V
+  if (!inherits(S, "frm_joint_sparse") || !isTRUE(S[["center"]]) ||
+        is.null(S[["M"]])) {
+    return(jc)
+  }
+  Ki <- sdr_joint_of(fit)$joint_center[["Ki"]]
+  if (is.null(Ki)) return(jc)
+  r <- S[["r"]]
+  f <- S[["f"]]
+  J <- tryCatch(as.matrix(S[["M"]][r, r, drop = FALSE] %*% S[["J"]]) %*%
+                  as.matrix(Ki[f, f, drop = FALSE]),
+                error = function(e) NULL)
+  al <- if (!is.null(J)) {
+    tryCatch(re_alias_null(fit, NULL, J = J), error = function(e) NULL)
+  }
+  jc$null <- joint_null_add(jc$null, al)
+  jc
+}
+
+#' A block's term as a formula writes it, for a message.
+#'
+#' @noRd
+re_block_label <- function(bk) {
+  lab <- bk[["term_label"]]
+  if (length(lab) == 1L && !is.na(lab) && nzchar(lab)) return(lab)
+  paste0("(... | ", bk[["group_name"]] %||% "?", ")")
+}
+
+#' The directions of `theta`, over all of it, along which `G_a + G_b`
+#' (block b's components in block a's order, `cm`) does not move and both
+#' blocks do: the null space of the Jacobian of `vec(G_a + G_b)` in the
+#' two blocks' parameters, by central differences of their covariances.
+#' NULL where there is none, as at a block whose sd is at 0, where the
+#' null direction moves that block alone.
+#'
+#' @noRd
+re_alias_dirs <- function(fit, bka, bkb, cm) {
+  th <- fit$estimates[["theta"]]
+  ia <- bka[["theta_idx"]]
+  ib <- bkb[["theta_idx"]]
+  idx <- c(ia, ib)
+  if (!length(ia) || !length(ib)) return(NULL)
+  vc <- function(bk, t) cs_entry(bk[["covstruct"]])$vcov(t, bk)
+  gsum <- function(t) {
+    tt <- th
+    tt[idx] <- t
+    Ga <- as.matrix(vc(bka, tt[ia]))
+    Gb <- as.matrix(vc(bkb, tt[ib]))
+    if (!identical(dim(Ga), dim(Gb))) return(NULL)
+    # block b's components in block a's order
+    as.vector(Ga + Gb[cm, cm, drop = FALSE])
+  }
+  g0 <- tryCatch(gsum(th[idx]), error = function(e) NULL)
+  if (is.null(g0)) return(NULL)
+  A <- tryCatch(vapply(seq_along(idx), function(k) {
+    h <- 1e-5 * max(1, abs(th[idx][k]))
+    up <- dn <- th[idx]
+    up[k] <- up[k] + h
+    dn[k] <- dn[k] - h
+    (gsum(up) - gsum(dn)) / (2 * h)
+  }, numeric(length(g0))), error = function(e) NULL)
+  if (is.null(A)) return(NULL)
+  A <- matrix(A, nrow = length(g0))
+  if (!all(is.finite(A))) return(NULL)
+  sv <- svd(A, nv = ncol(A))
+  d <- c(sv$d, rep(0, ncol(A) - length(sv$d)))
+  tol <- 1e-6 * max(d, 1e-300)
+  N <- sv$v[, d <= tol, drop = FALSE]
+  if (!ncol(N)) return(NULL)
+  na <- seq_along(ia)
+  both <- apply(N, 2L, function(u) {
+    s <- sqrt(sum(u^2))
+    sqrt(sum(u[na]^2)) > 1e-3 * s && sqrt(sum(u[-na]^2)) > 1e-3 * s
+  })
+  N <- N[, both, drop = FALSE]
+  if (!ncol(N)) return(NULL)
+  U <- matrix(0, length(th), ncol(N))
+  U[idx, ] <- N
+  U
 }
 
 #' The repaired outer covariance `Vf` (and its factor `Lf`, where there is
@@ -599,12 +972,10 @@ joint_precision <- function(fit) {
   # caller that replaces the sdreport is read, not a copy from before;
   # only the separate joint-precision sdreport an ML fit needs is kept
   Q <- sdr$jointPrecision
-  if (!is.null(Q)) {
-    # one taken on the centered tape and inverted by a reader in the
-    # user's coordinates is measured there (joint_reader_check())
-    joint_reader_check(fit, sdr, Q)
-    return(Q)
-  }
+  # one taken on the centered tape is inverted in the centered coordinates
+  # (jcs_center_wanted()); a reader that inverts it in the user's is
+  # measured where it does (joint_reader_check())
+  if (!is.null(Q)) return(Q)
   cache <- fit$cache
   if (!is.null(cache$Qjoint)) return(cache$Qjoint)
   if (!is.null(sdr_of(fit)$par.random) && length(sdr_of(fit)$par.random)) {
@@ -1086,8 +1457,9 @@ smooth_newdata_check <- function(si, newdata, allow_new_levels) {
 #' refuses it; mgcv stopped there with "subscript out of bounds" or
 #' "`by' variable must be same dimension as smooth arguments". A level
 #' that is only among a factor's levels is not used, and is dropped.
-#' The grouping factor of an `fs` or `re` smooth is left as it is:
-#' `smooth_newdata_check()` decides its new levels.
+#' The grouping factor of an `fs` or `re` smooth keeps its new levels:
+#' `smooth_newdata_check()` decides them. A character one becomes a
+#' factor with the fitted levels first.
 #'
 #' @noRd
 smooth_newdata_levels <- function(si, newdata, mf) {
@@ -1115,6 +1487,16 @@ smooth_newdata_levels <- function(si, newdata, mf) {
     x <- factor(as.character(x), levels = lev, ordered = is.ordered(old))
     if (length(d) == 2L) dim(x) <- d
     newdata[[v]] <- x
+  }
+  # a character grouping column stopped mgcv's PredictMat() as above;
+  # a level the fit did not see keeps a level of its own, which the fs
+  # basis reads as a zero row where allow_new_levels = TRUE let it in
+  gv <- si$group_var
+  if (!is.null(gv) && is.character(newdata[[gv]])) {
+    x <- newdata[[gv]]
+    lev <- as.character(si$group_levels %||% si$sm$flev %||%
+                          levels(mf[[gv]]))
+    newdata[[gv]] <- factor(x, levels = union(lev, unique(x[!is.na(x)])))
   }
   newdata
 }
@@ -3114,7 +3496,26 @@ frm_linpred <- function(object, newdata = NULL,
   # nor is a variance along a direction the Hessian lost
   se_eta[lb$se_nonest] <- NaN
   softmax <- !is.null(hook) && isTRUE(hook[["softmax"]])
-  if (!softmax) se_pred_warn(lb$se_nonest, fit = object)
+  # nor one of a row that a limit direction moves within its level range
+  # (jc_limit_extrap()), asked as fitted()'s expected response asks it:
+  # zi of a ZIP whose zi_x ran to its end kept standard errors of 0.05
+  # to 0.20 at new rows where zi goes from 0.9 to 0 over that range
+  lost <- lb$se_nonest
+  if (length(jc$limit_range) && is.null(hook)) {
+    lk <- dpar_response_link(rspec, lp, dpar)
+    resp_scale <- type == "response"
+    lim <- jc_limit_extrap(
+      jc, list(list(eta = eta, A = da$A, coef_pos = da$coef_pos)),
+      function(etas) if (resp_scale) lk$linkinv(etas[[1L]]) else etas[[1L]],
+      if (resp_scale) abs(lk$mu_eta(eta)) * se_eta else se_eta)
+    if (any(lim)) {
+      lost <- structure(lost | lim, nocurv = attr(lost, "nocurv"),
+                        size = attr(lost, "size"),
+                        repair = attr(lost, "repair"))
+      se_eta[lim] <- NaN
+    }
+  }
+  if (!softmax) se_pred_warn(lost, fit = object)
 
   out <- if (softmax) {
     list(fit = hook_val("value"),
@@ -3153,8 +3554,9 @@ frm_linpred <- function(object, newdata = NULL,
 #' the rule gave 0.759 to 1.19 where the reference-category fit of the
 #' same model gives 0.030 to 0.042. With a reference component and
 #' K = 3 it was 4 to 10 percent off.
-#' A non-coefficient variance (a new group level) is taken
-#' per predictor, as if the predictors' were independent.
+#' A non-coefficient variance (a new group level) is taken over the
+#' predictors jointly (extra_var_grad()), so a `|p|` block's correlation
+#' across two thetas is in it.
 #'
 #' @noRd
 softmax_dpar_se <- function(object, rspec, dpar, hook, ed, newdata,
@@ -3171,6 +3573,9 @@ softmax_dpar_se <- function(object, rspec, dpar, hook, ed, newdata,
   }
   pk <- wt(dpar)
   parts <- list()
+  evs <- list()
+  eds <- list()
+  grad <- list()
   for (dj in hook[["dpars"]]) {
     lpj <- object$frame[["linpreds"]][[linpred_key(rn, dj)]]
     if (is.null(lpj) || !is.null(lpj[["constant"]])) next
@@ -3180,19 +3585,20 @@ softmax_dpar_se <- function(object, rspec, dpar, hook, ed, newdata,
     daj <- lp_delta_A(object, lpj, edj, newdata, use_re, jc, has_rr, rrj)
     g <- pk * (as.numeric(identical(dj, dpar)) - wt(dj))
     parts[[dj]] <- list(A = as.matrix(daj$A) * g, pos = daj$coef_pos,
-                        extra = g^2 * lp_extra_var_vec(object, edj, use_re),
                         nonest = edj[["nonest"]] %||% rep(FALSE, n))
+    evs[[dj]] <- lp_extra_var(object, edj, use_re)
+    eds[[dj]] <- edj
+    grad[[dj]] <- g
   }
   upos <- sort(unique(unlist(lapply(parts, `[[`, "pos"))))
   A <- matrix(0, n, length(upos))
-  extra <- numeric(n)
+  extra <- extra_var_grad(evs, eds, grad, numeric(n))
   nonest <- rep(FALSE, n)
   for (pt in parts) {
     cols <- match(pt$pos, upos)
     for (cc in seq_along(cols)) {
       A[, cols[cc]] <- A[, cols[cc]] + pt$A[, cc]
     }
-    extra <- extra + pt$extra
     nonest <- nonest | pt$nonest
   }
   lb <- lp_basis_out(object, jc, ed[["eta"]], A, upos, extra, nonest)
@@ -4152,6 +4558,49 @@ extra_var_blocks <- function(nl, n, weights = NULL) {
   out
 }
 
+#' The variance that is not coefficient uncertainty of a function of
+#' several linear predictors, through its gradient `grad[[d]]` on each
+#' (one value per row): `evs[[d]]` is predictor `d`'s `lp_extra_var()`
+#' and `eds[[d]]` its design. A new level's block whose components sit in
+#' several predictors enters once, through the summed gradient over its
+#' own component space, so the within-block covariance across the
+#' predictors is kept: added per predictor, a `|p|` block's correlation
+#' was lost. One `me()` call is one latent whichever predictors read it,
+#' so its terms add before the square. Added to `out`, one per row.
+#'
+#' @noRd
+extra_var_grad <- function(evs, eds, grad, out) {
+  n <- length(out)
+  nl_all <- list()
+  nl_grad <- list()
+  for (dnm in names(evs)) {
+    for (nl in evs[[dnm]]$new_levels) {
+      nl_all[[length(nl_all) + 1L]] <- nl
+      nl_grad[[length(nl_grad) + 1L]] <- grad[[dnm]]
+    }
+  }
+  for (B in extra_var_blocks(nl_all, n, nl_grad)) {
+    Mr <- B$M[B$rows, , drop = FALSE]
+    out[B$rows] <- out[B$rows] + rowSums((Mr %*% B$S) * Mr)
+  }
+  for (dnm in names(evs)) {
+    for (gv in evs[[dnm]]$gp) out <- out + grad[[dnm]]^2 * gv
+  }
+  by_call <- list()
+  for (dnm in names(evs)) {
+    for (e in eds[[dnm]][["me_parts"]]) {
+      if (is.na(e$k)) {
+        out <- out + (grad[[dnm]] * e$g * e$sd)^2
+        next
+      }
+      key <- as.character(e$k)
+      by_call[[key]] <- (by_call[[key]] %||% 0) + grad[[dnm]] * e$g * e$sd
+    }
+  }
+  for (v in by_call) out <- out + v^2
+  out
+}
+
 #' Central-difference gradient of the expected response with respect to
 #' one dpar's linear predictor. Analytic gradients exist for the simple
 #' `mean_fn` forms, but the family set (and the truncated means) is wide
@@ -4288,40 +4737,7 @@ predict_mean_se <- function(object, rspec, newdata, use_re,
   attr(lost_dir, "nocurv") <- nocurv
   attr(lost_dir, "size") <- size_lost
 
-  # New grouping levels: a block whose components sit in several linear
-  # predictors enters once, through the summed gradient over its own
-  # component space, so the within-block cross-dpar covariance is kept.
-  nl_all <- list()
-  nl_grad <- list()
-  for (dnm in dnames) {
-    for (nl in evs[[dnm]]$new_levels) {
-      nl_all[[length(nl_all) + 1L]] <- nl
-      nl_grad[[length(nl_grad) + 1L]] <- grad[[dnm]]
-    }
-  }
-  for (B in extra_var_blocks(nl_all, n, nl_grad)) {
-    Mr <- B$M[B$rows, , drop = FALSE]
-    var_m[B$rows] <- var_m[B$rows] + rowSums((Mr %*% B$S) * Mr)
-  }
-  for (dnm in dnames) {
-    for (gv in evs[[dnm]]$gp) {
-      var_m <- var_m + grad[[dnm]]^2 * gv
-    }
-  }
-  # a new row's me() draw, through each predictor's gradient. One call is one
-  # latent whichever dpars read it, so they add before the square
-  by_call <- list()
-  for (dnm in dnames) {
-    for (e in eds[[dnm]][["me_parts"]]) {
-      if (is.na(e$k)) {
-        var_m <- var_m + (grad[[dnm]] * e$g * e$sd)^2
-        next
-      }
-      key <- as.character(e$k)
-      by_call[[key]] <- (by_call[[key]] %||% 0) + grad[[dnm]] * e$g * e$sd
-    }
-  }
-  for (v in by_call) var_m <- var_m + v^2
+  var_m <- extra_var_grad(evs, eds, grad, var_m)
 
   se_m <- sqrt(var_m)
   names(se_m) <- names(m)   # the one-predictor path labels both alike
@@ -4442,16 +4858,21 @@ napred <- function(fit, x) {
 #' when `sigma` reads a draw on its log link, the exact mean over the draw is
 #' infinite at any size of the draw, from its far tail. This holds for a
 #' lognormal component's `sigma<k>` of a mixture and for a nonlinear
-#' parameter that a body for `sigma` reads. The estimate and `Est.Error` are
-#' then the 11-node Gauss-Hermite mean and sd, which reach 5.19 sds of the
-#' draw as a sampler's draws do, with one warning per call of class
-#' `frmtmb_mean_not_finite` that gives the largest change 9 nodes make. On a
-#' `sigma ~ (1 | g)` at sd 0.27 this reads 2.0897 against 2.0897 from 4e6
-#' draws; at a draw sd of 0.4 on `sigma`, no mean of draws is stable, and
-#' neither is this; where a node overflows the row reads `NaN`. The `Q`
+#' parameter that a body for `sigma` reads, and at any positive size of
+#' the draw, a group sd near 0 among them: at a fitted sd of 1.92e-5, where
+#' frmtmb 0.87.1 read the plug-in 1.93343, the mean is still infinite. The
+#' estimate and `Est.Error` of such a row are then `NA`, with one warning
+#' per call of class
+#' `frmtmb_mean_not_finite`. The mean of a sampler's draws is finite there,
+#' but it grows with their number: on a lognormal mixture where a sigma
+#' reads a draw of link sd 0.555, means of 4000 draws read 2.455 to 2.666
+#' over 20 seeds, and the 11-node Gauss-Hermite rule read 222685. The `Q`
 #' columns are the draw's quantiles. Any other mean whose rule does not
-#' settle as it grows from 21 or 41 nodes is read the same way, with a
-#' warning of class `frmtmb_mean_unsettled`.
+#' settle as it grows from 21 or 41 nodes reads the 11-node Gauss-Hermite
+#' mean and sd,
+#' which reach 5.19 sds of the draw as a sampler's draws do, with a warning
+#' of class `frmtmb_mean_unsettled`: such a mean can be finite, as the mean
+#' of a periodic body under a draw of large sd is.
 #'
 #' At a row whose `mi()` value left the objective, a reader's fit reads the
 #' value's mean. Under a nonlinear link this is below brms's average: a median
@@ -4697,6 +5118,9 @@ fitted.frmtmb_fit <- function(object, newdata = NULL, re_formula = NULL,
   if (scale == "response") {
     out <- fitted_response_band(out, object, rs, rnm, dpar, se, probs, mm)
   }
+  # a row whose exact mean is infinite has no standard error either; its
+  # Q columns are the draw's quantiles (fitted_me_moments())
+  if (any(mm$inf)) out[mm$inf, "Est.Error"] <- NA_real_
   out
 }
 
@@ -4970,6 +5394,7 @@ fitted_me_moments <- function(object, newdata, re_formula, resp, dpar,
                 grad = drop(v0), s2 = loads$s2, val = val))
   }
   div <- me_mean_diverges(object, rspec, loads, dpar)
+  proved <- div
   K <- if (div) me_gh_div else me_gh_size[r]
   mo <- me_gh_moments(val, r, K, second = !mean_only)
   if (!div && r <= 2L) {
@@ -5005,10 +5430,18 @@ fitted_me_moments <- function(object, newdata, re_formula, resp, dpar,
                           max(c(0, me_row_change(lo9, m11$m1, v0)[open])))
       }
     }
-  } else if (div) {
-    me_warn_not_finite(rn, me_rule_change(val, r, K, mo$m1, v0))
   }
-  if (mean_only) return(list(mean = drop(mo$m1)))
+  # rows whose exact mean is infinite: no number is their mean, where the
+  # 11-node rule read 222685 on a lognormal mixture at a sigma link sd of
+  # 0.555 and means of 4000 draws read 2.455 to 2.666. The rule's moments
+  # stay in `var` for the band's share of the coefficients; `inf` marks
+  # the rows whose mean and standard error the readers report as NA
+  inf <- rep(FALSE, NROW(v0))
+  if (proved) {
+    me_warn_not_finite(rn)
+    inf <- me_diverge_rows(object, rspec, loads, NROW(v0))
+  }
+  if (mean_only) return(list(mean = drop(me_na_rows(mo$m1, inf)), inf = inf))
   if (r >= 3L && !div) me_rule_check(val, r, K, mo, rn)
   v <- pmax(mo$m2 - mo$m1^2, 0)
   h <- 1e-4
@@ -5018,8 +5451,9 @@ fitted_me_moments <- function(object, newdata, re_formula, resp, dpar,
               me_gh_moments(function(z) val(z, -h), r, ks, second = FALSE)$m1) /
     (2 * h)
   slope <- ifelse(abs(grad) > 0, gmean / grad, 1)
-  out <- list(mean = drop(mo$m1), var = drop(v), plug = drop(v0),
-              slope = drop(slope), grad = drop(grad), s2 = loads$s2, val = val)
+  out <- list(mean = drop(me_na_rows(mo$m1, inf)), var = drop(v),
+              plug = drop(v0), slope = drop(slope), grad = drop(grad),
+              s2 = loads$s2, val = val, inf = inf)
   if (r > 1L) {
     b <- me_band_dir(val, r, if (div) me_gh_div else 41L)
     out$val <- b$val
