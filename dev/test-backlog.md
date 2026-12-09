@@ -4886,6 +4886,67 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in design round d089 (2026-12-08)
+
+### From lane dcond
+
+- **MEDIUM. A cumulative REML fit with a centered random slope stops
+  0.066 nats short along its first threshold on every draw, with code 0
+  and no convergence warning; on 22 of 40 draws nothing at all is
+  said.** `yc ~ x1 + ... + x7 + (1 + v | g)`, `cumulative()`, REML, x
+  on [1, 2], v = 2000 + 3 z, 300 rows, 30 groups, seed 7, x moved by k
+  ulps (k = 0..39). The default fit stops at tau_raw_1 = 0.61. Along tau_raw_1 alone (the other outer
+  parameters held, the inner problem solved again at each point) the
+  objective falls by 0.0663 to its 1-D optimum near 9295; a refit from
+  there with `autoscale = FALSE` converges (code 0 on 40 of 40, max
+  |gradient| at most 1.24e-5) at 241.588413 on every draw, 0.0663 below
+  the default's 241.6547. That is 66 times grad_tol, and tau_raw_1 moves
+  by about 0.37 of its conditional sd (25462). What the user is told
+  depends on the draw: 14 of 40 get the SE check's "tau_raw_1: a step
+  along it raises the log-likelihood" (true), 4 get "the likelihood is
+  flat along it" (not true: the conditional sd is finite), and 22 get no
+  warning. x1..x7 lose their SEs on the 18 that warn. An optimizer stop
+  along a near-flat threshold, not an SE fault. `dev/dcond-axisgap2.R`
+  (log `dev/dcond-out/axisgap2.txt`, warning texts
+  `dev/dcond-out/axisgap2-msg.txt`); first seen by
+  `dev/dcond-axisgap-probe.R`, whose "1.422e-4" was a scan of steps of at
+  most 10 and understated the shortfall.
+- **MEDIUM. At the maximum, the same fit keeps a threshold SE that is
+  provably too small, in silence, or loses every coefficient's SE.**
+  This duplicates in part the 0.88.0 item "An unresolved row of a
+  centered fit's outer Hessian keeps a wrong standard error, or loses
+  it, in silence" and the comment at R/se-check.R:2695-2699 ("lost
+  'flat' on 11 of 20 draws or kept at 0.88 to 1.28 of its standard
+  error"), on a construction where the kept SE is far further off. The
+  model and draws of the item above, refitted at the maximum (start at
+  the 1-D optimum, `autoscale = FALSE`): the outer Hessian is taken in
+  outer_re_basis()'s centered coordinates on 40 of 40 draws; 19 lose
+  x1..x7 with a warning; 21 are silent with every SE, and their
+  tau_raw_1 SE is 1637 to 38611. The conditional sd of tau_raw_1 at the
+  maximum, from second differences of the objective at steps of 3000 and
+  1500 (both 25462), bounds a marginal SE from below
+  ((H^-1)_ii >= 1 / H_ii for a positive definite H), so 20 of the 21
+  silent SEs are too small by 4 to 16 times. The same refit with
+  outer_re_basis() replaced by NULL in the process (the Hessian then in
+  par_units) loses nothing and gives 25464 to 25466 on 40 of 40.
+  `dev/dcond-axisgap2.R`.
+- **LOW. On a fit the optimizer steps in a design basis, the
+  convergence check's trip wire fires at the maximum on every draw.**
+  poisson `y ~ x + (1 | g)`, x = 1e6 + z, 400 rows, seed 101, 20 ulp
+  draws: max |g x par_units| reads 1.15e-3 to 2.97 (above grad_tol on 20
+  of 20) where the optimizer's own coordinates (opt_coords()) read at
+  most 6.9e-6, so each fit pays for grad_verdict()'s headroom Hessian;
+  none warned. On route (b) (`y ~ x + (1 + x | g)`, x = 2000 + 3 z) the
+  check reads 3.3e-2 on 20 of 20. A cost, not a wrong verdict.
+  `dev/dcond-coords-probe.R`.
+- **LOW. `optimizer = "optim"` gets no `par_units`.** run_optimizer()
+  hands L-BFGS-B no `parscale`, while the convergence check, the outer
+  Hessian and newton_polish() read the units. Run on a gaussian
+  `y ~ x + (1 | g)` with x = 1e-4 z (autoscale units on): the objective
+  is within 1.4e-10 of nlminb's on 20 of 20 draws, so no effect is
+  measured yet; a case where it matters is not constructed.
+  `dev/dcond-coords-probe.R`.
+
 ## Filed at the 0.88.0 release (2026-12-07)
 
 ### From lane port224

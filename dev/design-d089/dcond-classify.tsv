@@ -1,0 +1,356 @@
+id	file	line	class
+frmtmb::ald_polish_rounds	R/ald-fixed.R	333	out: asym_laplace exact LP solution and quantile/scale search (a start/escape path, lane dstarts)
+frmtmb::ald_scale_dir	R/ald-fixed.R	706	out: asym_laplace exact LP solution and quantile/scale search (a start/escape path, lane dstarts)
+frmtmb::ald_scale_work	R/ald-fixed.R	1094	out: asym_laplace exact LP solution and quantile/scale search (a start/escape path, lane dstarts)
+frmtmb::ald_scale_coarse	R/ald-fixed.R	1101	out: asym_laplace exact LP solution and quantile/scale search (a start/escape path, lane dstarts)
+frmtmb::ald_scale_work_limit	R/ald-fixed.R	1107	out: asym_laplace exact LP solution and quantile/scale search (a start/escape path, lane dstarts)
+frmtmb::ald_scale_search	R/ald-fixed.R	1135	out: asym_laplace exact LP solution and quantile/scale search (a start/escape path, lane dstarts)
+frmtmb::ald_polish	R/ald-fixed.R	1458	out: asym_laplace exact LP solution and quantile/scale search (a start/escape path, lane dstarts)
+frmtmb::ald_scaled_covstructs	R/ald-laplace.R	21	out: asym_laplace exact LP solution and quantile/scale search (a start/escape path, lane dstarts)
+frmtmb::ald_scale_free_classes	R/ald-laplace.R	38	out: asym_laplace exact LP solution and quantile/scale search (a start/escape path, lane dstarts)
+frmtmb::latres_jacobian	R/autocor-latent.R	422	out: residual-correlation density whitening (the likelihood, not a coordinate change)
+frmtmb::latres_steps	R/autocor-latent.R	488	out: residual-correlation density whitening (the likelihood, not a coordinate change)
+frmtmb::latres_natural_coefs	R/autocor-latent.R	497	out: residual-correlation density whitening (the likelihood, not a coordinate change)
+frmtmb::latres_natural	R/autocor-latent.R	521	out: residual-correlation density whitening (the likelihood, not a coordinate change)
+frmtmb::autocor_seam_jacobian	R/autocor-loglik.R	154	out: residual-correlation density whitening (the likelihood, not a coordinate change)
+frmtmb::autocor_seam_check_jacobian	R/autocor-seam.R	647	out: residual-correlation density whitening (the likelihood, not a coordinate change)
+frmtmb::frmtmb_autocor_pars	R/autocor-seam.R	949	out: residual-correlation density whitening (the likelihood, not a coordinate change)
+frmtmb::fcor_whiten	R/autocor-seam.R	1207	out: residual-correlation density whitening (the likelihood, not a coordinate change)
+frmtmb::fcor_unwhiten	R/autocor-seam.R	1215	out: residual-correlation density whitening (the likelihood, not a coordinate change)
+frmtmb::fcor_jacobian	R/autocor-seam.R	1222	out: residual-correlation density whitening (the likelihood, not a coordinate change)
+frmtmb::autocor_natural	R/autocor.R	1120	out: residual-correlation density whitening (the likelihood, not a coordinate change)
+frmtmb::autocor_cond_fd_se	R/autocor.R	2199	piece C43
+frmtmb::autoscale_plan	R/autoscale.R	23	piece C01
+frmtmb::autoscale_plan_base	R/autoscale.R	83	piece C01
+frmtmb::autoscale_exact_core	R/autoscale.R	130	piece C01
+frmtmb::autoscale_skip_cs	R/autoscale.R	143	piece C01
+frmtmb::autoscale_block_cols	R/autoscale.R	179	piece C01
+frmtmb::autoscale_center_bulk	R/autoscale.R	248	piece C01
+frmtmb::autoscale_center_on	R/autoscale.R	270	piece C01
+frmtmb::autoscale_block_exact	R/autoscale.R	301	piece C01
+frmtmb::autoscale_plan_z	R/autoscale.R	355	piece C01
+frmtmb::autoscale_center_cs	R/autoscale.R	419	piece C01
+frmtmb::autoscale_center_block	R/autoscale.R	447	piece C01
+frmtmb::autoscale_theta_root	R/autoscale.R	481	piece C02
+frmtmb::autoscale_root_theta	R/autoscale.R	498	piece C02
+frmtmb::autoscale_note_unscaled	R/autoscale.R	533	piece C01
+frmtmb::autoscale_small_sd	R/autoscale.R	580	piece C01
+frmtmb::autoscale_slope_sd	R/autoscale.R	596	piece C01
+frmtmb::autoscale_slope_ratio	R/autoscale.R	625	piece C01
+frmtmb::autoscale_decide	R/autoscale.R	641	piece C01
+frmtmb::autoscale_frame	R/autoscale.R	676	piece C02
+frmtmb::autoscale_map	R/autoscale.R	716	piece C02
+frmtmb::autoscale_map_block	R/autoscale.R	776	piece C02
+frmtmb::autoscale_re_basis	R/autoscale.R	816	piece C17
+frmtmb::autoscale_block_maps	R/autoscale.R	855	piece C02
+frmtmb::outer_re_coords	R/autoscale.R	887	piece C17
+frmtmb::outer_re_hessian	R/autoscale.R	937	piece C17
+frmtmb::outer_re_basis	R/autoscale.R	1016	piece C17
+frmtmb::autoscale_prefit	R/autoscale.R	1053	piece C02
+frmtmb::autoscale_prefit_converged	R/autoscale.R	1125	piece C02
+frmtmb::autoscale_fit_sound	R/autoscale.R	1155	piece C02
+frmtmb::autoscale_fit_boundary	R/autoscale.R	1188	piece C02
+frmtmb::autoscale_prefit_verdict	R/autoscale.R	1237	piece C02
+frmtmb::autoscale_choose	R/autoscale.R	1293	piece C02
+frmtmb::autoscale_starts_plans	R/autoscale.R	1363	piece C03
+frmtmb::autoscale_starts	R/autoscale.R	1416	piece C03
+frmtmb::autoscale_capture	R/autoscale.R	1496	piece C02
+frmtmb::autoscale_centered_value	R/autoscale.R	1520	piece C16
+frmtmb::autoscale_reml_logdet	R/autoscale.R	1539	piece C02
+frmtmb::autoscale_sdreport	R/autoscale.R	1565	piece C20
+frmtmb::autoscale_units	R/autoscale.R	1670	piece C04
+frmtmb::smooth_fx_units	R/autoscale.R	1703	piece C05
+frmtmb::predictor_units	R/autoscale.R	1775	piece C07
+frmtmb::predictor_scale_response	R/autoscale.R	1881	piece C07
+frmtmb::predictor_design_kappa	R/autoscale.R	2006	piece C13
+frmtmb::lp_design_kappa	R/autoscale.R	2025	piece C13
+frmtmb::unit_theta_start	R/autoscale.R	2054	piece C32
+frmtmb::predictor_par_units	R/autoscale.R	2102	piece C07
+frmtmb::predictor_par_units_resp	R/autoscale.R	2136	piece C07
+frmtmb::predictor_inner_control	R/autoscale.R	2297	piece C08
+frmtmb::autoscale_route_b	R/autoscale.R	2344	piece C15
+frmtmb::autoscale_tape_noise	R/autoscale.R	2426	piece C15
+frmtmb::centered_tape	R/autoscale.R	2490	piece C16
+frmtmb::centered_tape0	R/autoscale.R	2506	piece C16
+frmtmb::centered_prior_hessian	R/autoscale.R	2609	piece C16
+frmtmb::prefit_jacobian	R/autoscale.R	2634	piece C15
+frmtmb::prefit_outer_hessian	R/autoscale.R	2653	piece C16
+frmtmb::fit_outer_gr	R/autoscale.R	2695	piece C15
+frmtmb::centered_joint	R/autoscale.R	2726	piece C19
+frmtmb::sdr_centered_joint	R/autoscale.R	2855	piece C19
+frmtmb::prefit_cov	R/autoscale.R	3046	piece C18
+frmtmb::prefit_cov_boundary	R/autoscale.R	3092	piece C18
+frmtmb::centered_cancellation	R/autoscale.R	3153	piece C19
+frmtmb::centered_mfx_refused	R/autoscale.R	3176	piece C19
+frmtmb::centered_cancellation_max	R/autoscale.R	3189	piece C19
+frmtmb::centered_root_lossy	R/autoscale.R	3205	piece C19
+frmtmb::root_lossy	R/autoscale.R	3231	piece C19
+frmtmb::brms_natural_rows	R/brms-names.R	330	out: model definition or brms-compatible reporting, not conditioning
+frmtmb::brms_basis_labels	R/brms-names.R	738	out: model definition or brms-compatible reporting, not conditioning
+frmtmb::fd_gradient_row	R/brms-shapes.R	336	piece C43
+frmtmb::fit_draw_space	R/brms-shapes.R	432	piece C44
+frmtmb::fit_fd_se	R/brms-shapes.R	555	piece C43
+frmtmb::fd_se_nonfinite_warn	R/brms-shapes.R	767	piece C43
+frmtmb::fd_null_exact	R/brms-shapes.R	794	piece C43
+frmtmb::fd_joint_cov	R/brms-shapes.R	822	piece C43
+frmtmb::fd_joint_root	R/brms-shapes.R	842	piece C43
+frmtmb::fd_root_step	R/brms-shapes.R	869	piece C43
+frmtmb::compat_hand_rules_tbl	R/compat.R	1078	consumer
+frmtmb::ce_band_scale	R/conditional-effects.R	606	out: model definition or brms-compatible reporting, not conditioning
+frmtmb::ce_pool_scale	R/conditional-effects.R	3215	out: model definition or brms-compatible reporting, not conditioning
+frmtmb::profile_run	R/confint.R	728	piece C45
+frmtmb::varcorr_trans_rows	R/confint.R	794	piece C43
+frmtmb::diagnose_predictor_scale	R/confint.R	1359	piece C46
+frmtmb::log_sd_theta_index	R/confint.R	1595	piece C36
+frmtmb::diagnose	R/confint.R	1779	piece C46
+frmtmb::ord_threshold_values	R/confint.R	3651	piece C37
+frmtmb::hyp_par_cov	R/confint.R	3673	piece C43
+frmtmb::hyp_fd_grad	R/confint.R	4295	piece C43
+frmtmb::us_chol_L	R/covstruct.R	67	piece C36
+frmtmb::us_chol_cor	R/covstruct.R	78	piece C36
+frmtmb::gp_chol_num	R/covstruct.R	1445	piece C36
+frmtmb::gp_natural	R/covstruct.R	1677	out: a model basis or a natural-scale report (prediction design), not a change of the fit's coordinates
+frmtmb::hsgp_basis	R/covstruct.R	1768	out: a model basis or a natural-scale report (prediction design), not a change of the fit's coordinates
+frmtmb::cor_spec_chol	R/covstruct.R	2053	piece C36
+frmtmb::covstruct_has_chol	R/covstruct.R	2135	piece C36
+frmtmb::cs_chol_cor	R/covstruct.R	2236	piece C36
+frmtmb::ar1_chol_cor	R/covstruct.R	2262	piece C36
+frmtmb::us_chol_scaled	R/covstruct.R	2284	piece C36
+frmtmb::ncp_scale_b	R/covstruct.R	2406	piece C41
+frmtmb::ncp_unscale_b	R/covstruct.R	2424	piece C41
+frmtmb::ncp_block_chol	R/covstruct.R	2443	piece C41
+frmtmb::cs_natural_rows	R/covstruct.R	2617	piece C43
+frmtmb::cs_natural_se	R/covstruct.R	2641	piece C43
+frmtmb::curve_one_basis	R/curve-cov.R	221	out: frm_curve()'s check of a prediction design at one grid, not the fit's coordinates
+frmtmb::cmp_kappa	R/families-compois.R	150	out: model definition or brms-compatible reporting, not conditioning
+frmtmb::frechet_log_scale	R/families-extreme.R	293	out: model definition or brms-compatible reporting, not conditioning
+frmtmb::gev_xi_slope	R/families-extreme.R	805	piece C43
+frmtmb::gev_scale_xi	R/families-extreme.R	1020	piece C38
+frmtmb::fam_reparam	R/families.R	2391	out: model definition or brms-compatible reporting, not conditioning
+frmtmb::reparam_slot	R/families.R	2424	out: model definition or brms-compatible reporting, not conditioning
+frmtmb::xbeta_kappa_se	R/families.R	3874	piece C43
+frmtmb::ord_tau_from_raw_ad	R/families.R	5594	piece C37
+frmtmb::ord_threshold_map	R/families.R	5888	piece C37
+frmtmb::ord_threshold_raw_map	R/families.R	5902	piece C37
+frmtmb::ord_raw_from_tau	R/families.R	5909	piece C37
+frmtmb::ord_tau_from_raw	R/families.R	5919	piece C37
+frmtmb::ord_threshold_arg	R/families.R	5961	out: model definition or brms-compatible reporting, not conditioning
+frmtmb::cat_logit_lpdf	R/families.R	8625	out: model definition or brms-compatible reporting, not conditioning
+frmtmb::open_end_coords	R/fit-open-ends.R	82	piece C12
+frmtmb::open_end_steps	R/fit-open-ends.R	410	piece C12
+frmtmb::prior_conflict_escape	R/fit-restart.R	48	consumer
+frmtmb::nl_limit_message	R/fit-restart.R	200	consumer
+frmtmb::nl_wall_steps	R/fit-restart.R	741	consumer
+frmtmb::nl_pole_escape	R/fit-restart.R	888	consumer
+frmtmb::smooth_sd_refit	R/fit-smooth-sd.R	52	piece C31
+frmtmb::smooth_sd_start	R/fit-smooth-sd.R	148	piece C31
+frmtmb::smooth_sd_retry	R/fit-smooth-sd.R	171	piece C31
+frmtmb::smooth_sd_theta	R/fit-smooth-sd.R	177	piece C31
+frmtmb::frm_refuse_threshold	R/fit.R	1223	out: model definition or brms-compatible reporting, not conditioning
+frmtmb::fit_assembled	R/fit.R	1392	consumer
+frmtmb::unfitted_object	R/fit.R	2323	consumer
+frmtmb::quad_fit	R/fit.R	2506	piece C34
+frmtmb::quad_settle	R/fit.R	2774	piece C34
+frmtmb::quad_reanchored_fn	R/fit.R	3023	piece C34
+frmtmb::optim_lbfgsb_reads	R/fit.R	4086	piece C14
+frmtmb::run_optimizer	R/fit.R	4095	piece C14
+frmtmb::fit_recovery_starts	R/fit.R	4203	consumer
+frmtmb::optimizer_from_best	R/fit.R	4282	consumer
+frmtmb::optimize_obj	R/fit.R	4332	piece C14
+frmtmb::opt_fn_scale	R/fit.R	4478	piece C11
+frmtmb::frame_weight_scale	R/fit.R	4496	piece C11
+frmtmb::opt_basis	R/fit.R	4540	piece C09
+frmtmb::opt_basis_kappa	R/fit.R	4592	piece C09
+frmtmb::opt_center	R/fit.R	4613	piece C09
+frmtmb::opt_center_far	R/fit.R	4637	piece C09
+frmtmb::opt_coords	R/fit.R	4668	piece C09
+frmtmb::opt_coords_warn	R/fit.R	4729	piece C09
+frmtmb::natural_finish	R/fit.R	4770	piece C09
+frmtmb::nl_basis_descent	R/fit.R	4809	piece C10
+frmtmb::restart_result	R/fit.R	4899	consumer
+frmtmb::escape_stationary	R/fit.R	5183	consumer
+frmtmb::sd_up_escape	R/fit.R	5670	piece C31
+frmtmb::quad_sd_up_escape	R/fit.R	5701	piece C31
+frmtmb::sd_up_start	R/fit.R	5725	piece C31
+frmtmb::obj_settle	R/fit.R	5815	consumer
+frmtmb::newton_polish	R/fit.R	5909	piece C28
+frmtmb::mo_search	R/fit.R	6224	consumer
+frmtmb::make_start	R/fit.R	6794	consumer
+frmtmb::bound_held_by_step	R/fit.R	7018	piece C29
+frmtmb::grad_headroom	R/fit.R	7085	piece C29
+frmtmb::conv_headroom	R/fit.R	7316	piece C29
+frmtmb::headroom_pulled_hessian	R/fit.R	7416	piece C26
+frmtmb::headroom_reparam_hessian	R/fit.R	7508	piece C29
+frmtmb::grad_verdict	R/fit.R	7647	piece C30
+frmtmb::check_convergence	R/fit.R	7741	piece C30
+frmtmb::mo_indicator_basis	R/frame.R	974	piece C39
+frmtmb::design_kappa_max	R/frame.R	1202	piece C13
+frmtmb::design_center	R/frame.R	1214	piece C13
+frmtmb::design_kappa_keep	R/frame.R	1262	piece C13
+frmtmb::loglik_rows_raw	R/frame.R	2408	out: raw data variables, not parameters
+frmtmb::frame_raw_vars	R/frame.R	3279	out: raw data variables, not parameters
+frmtmb::raw_rhs	R/frame.R	3381	out: raw data variables, not parameters
+frmtmb::gp_brms_natural	R/gp-by.R	445	out: a model basis or a natural-scale report (prediction design), not a change of the fit's coordinates
+frmtmb::gp_joint_steps	R/gp-start.R	829	consumer
+frmtmb::gp_marginal_polish	R/gp-start.R	859	piece C35
+frmtmb::gp_marginal_outer_gr	R/gp-start.R	921	piece C35
+frmtmb::gp_marginal_kappa_max	R/gp-start.R	980	piece C35
+frmtmb::gp_second_descent	R/gp-start.R	1392	consumer
+frmtmb::gp_hsgp_relin	R/gp-start.R	1857	consumer
+frmtmb::gp_chol_pd	R/gp-start.R	1972	piece C36
+frmtmb::gp_start_scan_units	R/gp-start.R	2075	piece C32
+frmtmb::gp_basis_white	R/gp-start.R	2138	out: a model basis or a natural-scale report (prediction design), not a change of the fit's coordinates
+frmtmb::gp_basis_white_frac	R/gp-start.R	2150	out: a model basis or a natural-scale report (prediction design), not a change of the fit's coordinates
+frmtmb::gp_basis_message	R/gp-start.R	2436	out: a model basis or a natural-scale report (prediction design), not a change of the fit's coordinates
+frmtmb::imp_outer_steps	R/importance.R	791	piece C32
+frmtmb::imp_prior_scales	R/importance.R	941	piece C32
+frmtmb::importance_fit	R/importance.R	1434	consumer
+frmtmb::insight_param_scale	R/insight.R	93	consumer
+frmtmb::link_inverse.frmtmb_fit	R/insight.R	277	out: a model basis or a natural-scale report (prediction design), not a change of the fit's coordinates
+frmtmb::mo_gap_cum_jacobian	R/interop.R	672	piece C39
+frmtmb::interop_joint_centered	R/interop.R	925	piece C19
+frmtmb::interop_centered	R/interop.R	1081	piece C19
+frmtmb::interop_centered0	R/interop.R	1096	piece C19
+frmtmb::interop_center_a0	R/interop.R	1166	piece C19
+frmtmb::interop_center_kappa_max	R/interop.R	1174	piece C19
+frmtmb::interop_centered_named	R/interop.R	1180	piece C19
+frmtmb::emm_basis.frmtmb_fit	R/interop.R	2719	out: a model basis or a natural-scale report (prediction design), not a change of the fit's coordinates
+frmtmb::emm_basis_design	R/interop.R	2783	out: a model basis or a natural-scale report (prediction design), not a change of the fit's coordinates
+frmtmb::emm_basis_grid	R/interop.R	2896	out: a model basis or a natural-scale report (prediction design), not a change of the fit's coordinates
+frmtmb::jcs_white_wanted	R/joint-sparse.R	56	piece C27
+frmtmb::jcs_center_wanted	R/joint-sparse.R	83	piece C19
+frmtmb::jcs_joint_cov	R/joint-sparse.R	119	piece C27
+frmtmb::jcs_fd_root	R/joint-sparse.R	671	piece C27
+frmtmb::chol_rows	R/me.R	843	piece C36
+frmtmb::me_keep_steps	R/me.R	1010	consumer
+frmtmb::par_se_beta_joint	R/methods-fit.R	77	piece C27
+frmtmb::summary_cor_pars_frame	R/methods-fit.R	713	out: model definition or brms-compatible reporting, not conditioning
+frmtmb::coef_threshold_signs	R/methods-fit.R	2302	out: model definition or brms-compatible reporting, not conditioning
+frmtmb::re_cov_ctx	R/methods-fit.R	2819	piece C27
+frmtmb::re_centered_exact	R/methods-fit.R	2931	piece C19
+frmtmb::mixture_starts	R/mixture-starts.R	72	consumer
+frmtmb::mixture_starts_units	R/mixture-starts.R	381	piece C32
+frmtmb::emm_basis.frmtmb_multiple	R/multiple.R	1670	out: a model basis or a natural-scale report (prediction design), not a change of the fit's coordinates
+frmtmb::mo_sphere_basis	R/objective.R	473	piece C39
+frmtmb::mo_coords	R/objective.R	489	piece C39
+frmtmb::nl_coef_curved	R/par-template.R	613	consumer
+frmtmb::nl_par_units	R/par-template.R	1097	piece C06
+frmtmb::nl_probe_scale	R/par-template.R	1322	piece C32
+frmtmb::nl_sign_probe	R/par-template.R	1408	consumer
+frmtmb::gp_field_draw_plan	R/predict-brms.R	3234	consumer
+frmtmb::gp_field_newton_steps	R/predict-brms.R	3417	consumer
+frmtmb::fd_eta_chain	R/predict-brms.R	3848	piece C43
+frmtmb::get_joint_cov	R/predict.R	18	piece C44
+frmtmb::joint_cov_white_inner	R/predict.R	340	piece C27
+frmtmb::joint_cov_repair_meta	R/predict.R	404	piece C44
+frmtmb::smooth_basis_at	R/predict.R	2095	out: a model basis or a natural-scale report (prediction design), not a change of the fit's coordinates
+frmtmb::rr_jacobians	R/predict.R	2235	out: a model basis or a natural-scale report (prediction design), not a change of the fit's coordinates
+frmtmb::dpars_natural	R/predict.R	2668	out: a model basis or a natural-scale report (prediction design), not a change of the fit's coordinates
+frmtmb::lp_basis_layer	R/predict.R	3772	out: a model basis or a natural-scale report (prediction design), not a change of the fit's coordinates
+frmtmb::lp_basis_layers	R/predict.R	3836	out: a model basis or a natural-scale report (prediction design), not a change of the fit's coordinates
+frmtmb::frm_lp_basis	R/predict.R	8526	out: a model basis or a natural-scale report (prediction design), not a change of the fit's coordinates
+frmtmb::lp_basis_out	R/predict.R	8618	out: a model basis or a natural-scale report (prediction design), not a change of the fit's coordinates
+frmtmb::lp_basis_nl	R/predict.R	8712	out: a model basis or a natural-scale report (prediction design), not a change of the fit's coordinates
+frmtmb::nl_basis_extra	R/predict.R	8886	out: a model basis or a natural-scale report (prediction design), not a change of the fit's coordinates
+frmtmb::lp_basis_nl_data	R/predict.R	8928	out: a model basis or a natural-scale report (prediction design), not a change of the fit's coordinates
+frmtmb::lp_center_offset	R/priors.R	5647	piece C40
+frmtmb::has_ordinal_thresholds	R/priors.R	5666	piece C40
+frmtmb::ordinal_center_offset	R/priors.R	5685	piece C40
+frmtmb::centered_bound_refusal	R/priors.R	5747	piece C40
+frmtmb::center_offset_material	R/priors.R	5768	piece C40
+frmtmb::natural_log_jacobian	R/priors.R	6077	piece C38
+frmtmb::quad_nest_fit	R/quadrature-nested.R	828	piece C34
+frmtmb::re_prior_units	R/sandwich.R	149	out: sandwich clustering units (independence sets), not scale
+frmtmb::cluster_scores_at	R/sandwich.R	376	piece C19
+frmtmb::fit_outer_hessian	R/se-check.R	45	piece C20
+frmtmb::outer_hessian_ad	R/se-check.R	124	piece C20
+frmtmb::fit_outer_hessian_at	R/se-check.R	139	piece C20
+frmtmb::outer_fd_steps	R/se-check.R	187	piece C20
+frmtmb::fd_hessian	R/se-check.R	262	piece C20
+frmtmb::cov_from_hessian	R/se-check.R	393	piece C22
+frmtmb::cov_from_hessian0	R/se-check.R	422	piece C22
+frmtmb::prefit_cov_gp_white	R/se-check.R	552	piece C18
+frmtmb::se_tier3_could_act	R/se-check.R	608	piece C22
+frmtmb::se_edge_sd	R/se-check.R	658	piece C26
+frmtmb::se_cor_inner_centered	R/se-check.R	806	piece C17
+frmtmb::se_edge_limit	R/se-check.R	1001	piece C25
+frmtmb::se_limit_units	R/se-check.R	1500	piece C25
+frmtmb::se_limit_curv	R/se-check.R	1576	piece C25
+frmtmb::se_tier3	R/se-check.R	1687	piece C22
+frmtmb::fd_hessian_noise	R/se-check.R	2155	piece C20
+frmtmb::se_curvature_real	R/se-check.R	2205	piece C24
+frmtmb::se_ridge_curvature	R/se-check.R	2246	piece C24
+frmtmb::se_obj_curv	R/se-check.R	2603	piece C24
+frmtmb::se_axis_remeasure	R/se-check.R	2682	piece C23
+frmtmb::se_axis_measure	R/se-check.R	2729	piece C23
+frmtmb::se_axis_mult	R/se-check.R	2872	piece C23
+frmtmb::se_axis_res	R/se-check.R	2881	piece C23
+frmtmb::se_axis_agree	R/se-check.R	2889	piece C23
+frmtmb::se_span_remeasure	R/se-check.R	2905	piece C24
+frmtmb::sdr_rescue_hessian	R/se-check.R	3165	piece C20
+frmtmb::se_range_steps	R/se-check.R	3449	piece C25
+frmtmb::se_sd_scale	R/se-check.R	4044	piece C31
+frmtmb::se_sd_on_y_scale	R/se-check.R	4125	piece C31
+frmtmb::se_row_curved	R/se-check.R	4241	piece C24
+frmtmb::se_boundary_stop	R/se-check.R	5480	piece C26
+frmtmb::se_boundary_stop_rest	R/se-check.R	5538	piece C26
+frmtmb::reparam_basis	R/se-reparam.R	73	piece C21
+frmtmb::reparam_lin_lp	R/se-reparam.R	196	piece C21
+frmtmb::reparam_cols	R/se-reparam.R	209	piece C21
+frmtmb::reparam_nl_jacobian	R/se-reparam.R	227	piece C10
+frmtmb::ord_shift	R/se-reparam.R	280	piece C21
+frmtmb::design_whitener	R/se-reparam.R	305	piece C21
+frmtmb::beta_whitener	R/se-reparam.R	358	piece C27
+frmtmb::beta_whiten_nll	R/se-reparam.R	398	piece C27
+frmtmb::beta_whiten_map	R/se-reparam.R	422	piece C27
+frmtmb::sdr_unwhiten	R/se-reparam.R	451	piece C27
+frmtmb::joint_whitener	R/se-reparam.R	512	piece C27
+frmtmb::reparam_hessian	R/se-reparam.R	729	piece C21
+frmtmb::reparam_hessian_refined	R/se-reparam.R	785	piece C21
+frmtmb::reparam_hessian_refined_at	R/se-reparam.R	820	piece C21
+frmtmb::se_reparam_refine	R/se-reparam.R	859	piece C21
+frmtmb::se_reparam_cov	R/se-reparam.R	912	piece C21
+frmtmb::se_reparam_defer	R/se-reparam.R	1010	piece C21
+frmtmb::hess_needs_reparam	R/se-reparam.R	1036	piece C21
+frmtmb::se_reparam_np	R/se-reparam.R	1063	piece C21
+frmtmb::newton_natural_np	R/se-reparam.R	1070	piece C21
+frmtmb::se_reparam_kappa	R/se-reparam.R	1081	piece C21
+frmtmb::se_reparam_floor	R/se-reparam.R	1090	piece C21
+frmtmb::se_reparam_load	R/se-reparam.R	1096	piece C21
+frmtmb::se_reparam_asym	R/se-reparam.R	1109	piece C21
+frmtmb::se_product_kappa	R/se-reparam.R	1201	piece C21
+frmtmb::check_natural_supported	R/simulate-new.R	159	out: a model basis or a natural-scale report (prediction design), not a change of the fit's coordinates
+frmtmb::apply_natural	R/simulate-new.R	186	out: a model basis or a natural-scale report (prediction design), not a change of the fit's coordinates
+frmtmb::aterm_raw_value	R/subset.R	43	out: raw data variables, not parameters
+frmtmb::thres_raw_len	R/thres.R	67	piece C37
+frmtmb::thres_center_slices	R/thres.R	245	piece C37
+frmtmb::thres_raw_from_tau	R/thres.R	264	piece C37
+frmtmb::natural_jacobian_power	R/weights-unbounded.R	805	piece C38
+frmtmb.coupling::cp_logit_edge	extensions/frmtmb.coupling/R/coupling.R	91	out: sampler priors and draw reports, coupling spectra, survival bases: model or report, not conditioning
+frmtmb.coupling::cp_taper_basis	extensions/frmtmb.coupling/R/cross-spectrum.R	589	out: sampler priors and draw reports, coupling spectra, survival bases: model or report, not conditioning
+frmtmb.eam::ddm_check_units	extensions/frmtmb.eam/R/ddm-shared.R	97	out: eam response-unit warning, report, and a clamped tanh in the density
+frmtmb.eam::ddm_scaled_logit	extensions/frmtmb.eam/R/ddm-shared.R	161	piece C38
+frmtmb.eam::ddm_ndt_scaler	extensions/frmtmb.eam/R/ddm-shared.R	302	piece C38
+frmtmb.eam::ddm_ndt_natural	extensions/frmtmb.eam/R/ddm-shared.R	345	out: eam response-unit warning, report, and a clamped tanh in the density
+frmtmb.eam::ddm_tanh_s	extensions/frmtmb.eam/R/wiener-rtcdf.R	392	out: eam response-unit warning, report, and a clamped tanh in the density
+frmtmb.latent::hmm_scale_vcov	extensions/frmtmb.latent/R/hmm-starts.R	44	piece C33
+frmtmb.latent::hmm_starts_scale	extensions/frmtmb.latent/R/hmm-starts.R	90	piece C33
+frmtmb.sample::draws_raw_array	extensions/frmtmb.sample/R/draws-brms.R	26	out: sampler priors and draw reports, coupling spectra, survival bases: model or report, not conditioning
+frmtmb.sample::draws_natural_cols	extensions/frmtmb.sample/R/draws-brms.R	113	out: sampler priors and draw reports, coupling spectra, survival bases: model or report, not conditioning
+frmtmb.sample::draws_to_natural	extensions/frmtmb.sample/R/draws-brms.R	540	out: sampler priors and draw reports, coupling spectra, survival bases: model or report, not conditioning
+frmtmb.sample::logscale_families	extensions/frmtmb.sample/R/sample.R	1444	out: sampler priors and draw reports, coupling spectra, survival bases: model or report, not conditioning
+frmtmb.sample::default_prior_scale	extensions/frmtmb.sample/R/sample.R	1462	out: sampler priors and draw reports, coupling spectra, survival bases: model or report, not conditioning
+frmtmb.sample::natural_dpar_prior	extensions/frmtmb.sample/R/sample.R	1516	out: sampler priors and draw reports, coupling spectra, survival bases: model or report, not conditioning
+frmtmb.sample::default_lscale_priors	extensions/frmtmb.sample/R/sample.R	1570	out: sampler priors and draw reports, coupling spectra, survival bases: model or report, not conditioning
+frmtmb.sample::brms_lscale_prior	extensions/frmtmb.sample/R/sample.R	1608	out: sampler priors and draw reports, coupling spectra, survival bases: model or report, not conditioning
+frmtmb.sample::brms_natural_bounds	extensions/frmtmb.sample/R/sample.R	1832	out: sampler priors and draw reports, coupling spectra, survival bases: model or report, not conditioning
+frmtmb.spatial::car_scale_factor	extensions/frmtmb.spatial/R/car.R	318	out: BYM2 scaling constant of the model (brms)
+frmtmb.spatial::car_center	extensions/frmtmb.spatial/R/car.R	394	piece C42
+frmtmb.spatial::car_center_jacobian	extensions/frmtmb.spatial/R/car.R	417	piece C42
+frmtmb.spatial::sar_whiten	extensions/frmtmb.spatial/R/sar.R	345	out: SAR density whitening and reporting
+frmtmb.spatial::sar_unwhiten	extensions/frmtmb.spatial/R/sar.R	365	out: SAR density whitening and reporting
+frmtmb.spatial::sar_jacobian	extensions/frmtmb.spatial/R/sar.R	382	out: SAR density whitening and reporting
+frmtmb.spatial::sar_natural	extensions/frmtmb.spatial/R/sar.R	423	out: SAR density whitening and reporting
+frmtmb.survival::bspline_basis	extensions/frmtmb.survival/R/cox-family.R	495	out: sampler priors and draw reports, coupling spectra, survival bases: model or report, not conditioning
+frmtmb.survival::sv_rp_basis	extensions/frmtmb.survival/R/rp-basis.R	141	out: sampler priors and draw reports, coupling spectra, survival bases: model or report, not conditioning
+frmtmb.survival::sv_rp_dbasis	extensions/frmtmb.survival/R/rp-basis.R	163	out: sampler priors and draw reports, coupling spectra, survival bases: model or report, not conditioning
