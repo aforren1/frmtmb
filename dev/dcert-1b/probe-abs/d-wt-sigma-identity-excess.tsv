@@ -1,0 +1,21 @@
+id	kind	k	status	fn_fit	h_sec	h_note	hdiag_min	hdiag_min_key	n_flat6	eig_abs_min
+d-wt-sigma-identity-excess	DEFECT	0	fit	-135.51193327971805	0.164006948471069	no finite H	NA	NA	NA	NA
+d-wt-sigma-identity-excess	DEFECT	1	fit	-134.02556104947917	0.210371971130371	no finite H	NA	NA	NA	NA
+d-wt-sigma-identity-excess	DEFECT	2	fit	-132.34481699717276	0.156174182891846	no finite H	NA	NA	NA	NA
+d-wt-sigma-identity-excess	DEFECT	3	fit	-131.04644056759912	0.229557991027832	no finite H	NA	NA	NA	NA
+d-wt-sigma-identity-excess	DEFECT	4	fit	-129.85050185728164	0.217557191848755	no finite H	NA	NA	NA	NA
+d-wt-sigma-identity-excess	DEFECT	5	fit	-128.8797651655259	0.192305088043213	no finite H	NA	NA	NA	NA
+d-wt-sigma-identity-excess	DEFECT	6	fit	-156.72348721348772	0.223351001739502	no finite H	NA	NA	NA	NA
+d-wt-sigma-identity-excess	DEFECT	7	fit	-144.07611180872868	0.21389102935791	no finite H	NA	NA	NA	NA
+d-wt-sigma-identity-excess	DEFECT	8	fit	-139.69229560494114	0.158517122268677	no finite H	NA	NA	NA	NA
+d-wt-sigma-identity-excess	DEFECT	9	fit	-136.23784949562946	0.187124967575073	no finite H	NA	NA	NA	NA
+d-wt-sigma-identity-excess	DEFECT	10	fit	-134.4169195921927	0.185566186904907	no finite H	NA	NA	NA	NA
+d-wt-sigma-identity-excess	DEFECT	11	fit	-132.82876577209026	0.225100994110107	no finite H	NA	NA	NA	NA
+d-wt-sigma-identity-excess	DEFECT	12	fit	-131.54924868412672	0.212816953659058	no finite H	NA	NA	NA	NA
+d-wt-sigma-identity-excess	DEFECT	13	fit	-130.20203236825819	0.202414035797119	no finite H	NA	NA	NA	NA
+d-wt-sigma-identity-excess	DEFECT	14	fit	-129.36665279959652	0.172398090362549	no finite H	NA	NA	NA	NA
+d-wt-sigma-identity-excess	DEFECT	15	fit	-128.32237199512656	0.224418878555298	no finite H	NA	NA	NA	NA
+d-wt-sigma-identity-excess	DEFECT	16	fit	-127.62719709387216	0.15235710144043	no finite H	NA	NA	NA	NA
+d-wt-sigma-identity-excess	DEFECT	17	fit	-152.16476810233848	0.287395000457764	no finite H	NA	NA	NA	NA
+d-wt-sigma-identity-excess	DEFECT	18	fit	-143.44408513917301	0.208946943283081	no finite H	NA	NA	NA	NA
+d-wt-sigma-identity-excess	DEFECT	19	fit	-138.48469632418528	0.18518590927124	no finite H	NA	NA	NA	NA

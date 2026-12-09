@@ -1,0 +1,200 @@
+id	kind	extension	family	link	family_tier	structures	structure_tiers	tier	nc	draws	wrong	silent	right	false_alarm	unscored
+c-acat-glm-a	CONTROL	core	acat	identity	T1			T1	FALSE	20	0	0	20	0	0
+c-ald50-glm-a	CONTROL	core	asym_laplace	identity	T3			T3	FALSE	20	0	0	20	0	0
+c-ald80-glm-a	CONTROL	core	asym_laplace	identity	T3			T3	FALSE	20	0	0	20	0	0
+c-bb-glm-a	CONTROL	core	beta_binomial	logit	T2			T2	FALSE	20	0	0	20	0	0
+c-bb-ri-a	CONTROL	core	beta_binomial	logit	T2	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-ber-crossed-a	CONTROL	core	bernoulli	logit	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-ber-crossed-b	CONTROL	core	bernoulli	logit	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-ber-glm-a	CONTROL	core	bernoulli	logit	T1			T1	FALSE	20	0	0	20	0	0
+c-ber-glm-b	CONTROL	core	bernoulli	logit	T1			T1	FALSE	20	0	0	20	0	0
+c-ber-ri-a	CONTROL	core	bernoulli	logit	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-ber-ri-b	CONTROL	core	bernoulli	logit	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-ber-rs-a	CONTROL	core	bernoulli	logit	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-ber-rs-b	CONTROL	core	bernoulli	logit	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-beta-glm-a	CONTROL	core	beta	logit	T2			T2	FALSE	20	0	0	20	0	0
+c-beta-glm-b	CONTROL	core	beta	logit	T2			T2	FALSE	20	0	0	20	0	0
+c-beta-ri-a	CONTROL	core	beta	logit	T2	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-beta-ri-b	CONTROL	core	beta	logit	T2	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-bin-glm-a	CONTROL	core	binomial	logit	T1			T1	FALSE	20	0	0	20	0	0
+c-bin-glm-b	CONTROL	core	binomial	logit	T1			T1	FALSE	20	0	0	20	0	0
+c-bin-ri-a	CONTROL	core	binomial	logit	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-bin-ri-b	CONTROL	core	binomial	logit	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-bin-rs-a	CONTROL	core	binomial	logit	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-bin-rs-b	CONTROL	core	binomial	logit	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-cat-glm-a	CONTROL	core	categorical	identity	T1			T1	FALSE	20	0	0	20	0	0
+c-cmp-glm-a	CONTROL	core	compois	log	T2			T2	FALSE	20	0	0	20	0	0
+c-cum-glm-a	CONTROL	core	cumulative	identity	T1			T1	FALSE	20	0	0	20	0	0
+c-cum-glm-b	CONTROL	core	cumulative	identity	T1			T1	FALSE	20	0	0	20	0	0
+c-cum-ri-a	CONTROL	core	cumulative	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-cum-ri-b	CONTROL	core	cumulative	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-cum-rs-a	CONTROL	core	cumulative	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-cum-rs-b	CONTROL	core	cumulative	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-exg-glm-a	CONTROL	core	exgaussian	identity	T2			T2	FALSE	20	0	0	20	0	0
+c-expo-glm-a	CONTROL	core	exponential	log	T1			T1	FALSE	20	0	0	20	0	0
+c-ext-coup-cw-band	CONTROL	frmtmb.coupling	cross_wishart	log	U	smooth (s(), t2(), ps()); random effects (Laplace); distributional submodel (dpar ~ x)	T2;T2;T2	U	FALSE	20	0	0	20	0	0
+c-ext-coup-cw-int	CONTROL	frmtmb.coupling	cross_wishart	log	U			U	FALSE	20	0	0	20	0	0
+c-ext-coup-cw-pairs	CONTROL	frmtmb.coupling	cross_wishart	log	U	random effects (Laplace); distributional submodel (dpar ~ x)	T2;T2	U	FALSE	20	0	0	20	0	0
+c-ext-coup-cw-re-reml	CONTROL	frmtmb.coupling	cross_wishart	log	U	REML or profile = TRUE; random effects (Laplace); bounds (lb, ub); distributional submodel (dpar ~ x)	T2;T2;same;T2	U	FALSE	20	0	0	20	0	0
+c-ext-coup-cw-re	CONTROL	frmtmb.coupling	cross_wishart	log	U	random effects (Laplace); bounds (lb, ub); distributional submodel (dpar ~ x)	T2;same;T2	U	FALSE	20	0	0	20	0	0
+c-ext-coup-cw-smooth	CONTROL	frmtmb.coupling	cross_wishart	log	U	smooth (s(), t2(), ps()); random effects (Laplace); distributional submodel (dpar ~ x)	T2;T2;T2	U	FALSE	20	0	0	20	0	0
+c-ext-eam-gng	CONTROL	frmtmb.eam	wiener_gng	identity	U			U	FALSE	20	0	0	20	0	0
+c-ext-eam-lba3	CONTROL	frmtmb.eam	lba	identity	U			U	FALSE	20	0	0	20	0	0
+c-ext-eam-rdm3	CONTROL	frmtmb.eam	rdm	log	U			U	FALSE	20	0	0	20	0	0
+c-ext-eam-wiener-cond	CONTROL	frmtmb.eam	wiener	identity	U	distributional submodel (dpar ~ x)	T2	U	FALSE	20	0	0	20	0	0
+c-ext-eam-wiener-re	CONTROL	frmtmb.eam	wiener	identity	U	random effects (Laplace)	T2	U	FALSE	20	0	0	20	0	0
+c-ext-eam-wiener	CONTROL	frmtmb.eam	wiener	identity	U			U	FALSE	20	0	0	20	0	0
+c-ext-lat-hmm-one	CONTROL	frmtmb.latent	hmm(2, gaussian)	identity	U			U	FALSE	20	0	0	20	0	0
+c-ext-lat-hmm-seq	CONTROL	frmtmb.latent	hmm(2, gaussian)	identity	U			U	FALSE	20	0	0	20	0	0
+c-ext-lat-lca-reg	CONTROL	frmtmb.latent	lca(K = 2)	identity	U			U	FALSE	20	0	0	20	0	0
+c-ext-lat-lca	CONTROL	frmtmb.latent	lca(K = 2)	identity	U			U	FALSE	20	0	0	20	0	0
+c-ext-lat-mvn-eii	CONTROL	frmtmb.latent	mixture_mvn(K = 2, D = 2, model = "EII")	identity	U	mi() or me()	T2	U	FALSE	20	0	0	20	0	0
+c-ext-lat-mvn-vvv	CONTROL	frmtmb.latent	mixture_mvn(K = 2, D = 2, model = "VVV")	identity	U	mi() or me()	T2	U	FALSE	20	0	0	20	0	0
+c-ext-learn-delta	CONTROL	frmtmb.learn	bandit2arm_delta	logit	U			U	FALSE	20	0	0	20	0	0
+c-ext-learn-prl	CONTROL	frmtmb.learn	prl_fictitious	logit	U			U	FALSE	20	0	0	20	0	0
+c-ext-learn-rev-re	CONTROL	frmtmb.learn	bandit2arm_delta	logit	U	random effects (Laplace)	T2	U	FALSE	20	0	0	20	0	0
+c-ext-learn-rev	CONTROL	frmtmb.learn	bandit2arm_delta	logit	U			U	FALSE	20	0	0	20	0	0
+c-ext-learn-rlddm	CONTROL	frmtmb.learn	rlddm	logit	U			U	FALSE	20	0	0	20	0	0
+c-ext-ode-lincmt-pool	CONTROL	frmtmb.ode	gaussian	identity	T1	nonlinear body (nlf, nl = TRUE); ODE body (frmtmb.ode)	T3;U	U	FALSE	20	0	0	20	0	0
+c-ext-ode-lincmt-re-reml	CONTROL	frmtmb.ode	gaussian	identity	T1	nonlinear body (nlf, nl = TRUE); REML or profile = TRUE; ODE body (frmtmb.ode); random effects (Laplace)	T3;T2;U;T2	U	FALSE	20	0	0	20	0	0
+c-ext-ode-lincmt-re	CONTROL	frmtmb.ode	gaussian	identity	T1	nonlinear body (nlf, nl = TRUE); ODE body (frmtmb.ode); random effects (Laplace)	T3;U;T2	U	FALSE	20	0	0	20	0	0
+c-ext-ode-ode-re	CONTROL	frmtmb.ode	gaussian	identity	T1	nonlinear body (nlf, nl = TRUE); ODE body (frmtmb.ode); random effects (Laplace)	T3;U;T2	U	FALSE	20	0	0	20	0	0
+c-ext-ode-theoph	CONTROL	frmtmb.ode	gaussian	identity	T1	nonlinear body (nlf, nl = TRUE); ODE body (frmtmb.ode); random effects (Laplace)	T3;U;T2	U	FALSE	20	0	0	20	0	0
+c-ext-sample-bern-ri	CONTROL	frmtmb.sample	bernoulli	logit	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-ext-sample-pois-ri	CONTROL	frmtmb.sample	poisson	log	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-ext-spat-car-escar-reml	CONTROL	frmtmb.spatial	gaussian	identity	T1	autocorrelation (ar, ma, arma, cosy, car, sar, fcor); REML or profile = TRUE; prior (MAP); random effects (Laplace)	T2;T2;same;T2	T2	FALSE	20	0	0	20	0	0
+c-ext-spat-car-escar	CONTROL	frmtmb.spatial	gaussian	identity	T1	autocorrelation (ar, ma, arma, cosy, car, sar, fcor); random effects (Laplace)	T2;T2	T2	FALSE	20	0	0	20	0	0
+c-ext-spat-car-icar	CONTROL	frmtmb.spatial	gaussian	identity	T1	autocorrelation (ar, ma, arma, cosy, car, sar, fcor); random effects (Laplace)	T2;T2	T2	FALSE	20	0	0	20	0	0
+c-ext-spat-car-pois	CONTROL	frmtmb.spatial	poisson	log	T1	autocorrelation (ar, ma, arma, cosy, car, sar, fcor); random effects (Laplace)	T2;T2	T2	FALSE	20	0	0	20	0	0
+c-ext-spat-sar-lag	CONTROL	frmtmb.spatial	gaussian	identity	T1	autocorrelation (ar, ma, arma, cosy, car, sar, fcor); random effects (Laplace)	T2;T2	T2	FALSE	20	0	0	20	0	0
+c-ext-spat-spde-1d	CONTROL	frmtmb.spatial	gaussian	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-ext-surv-cox-cens	CONTROL	frmtmb.survival	cox	log	T2			T2	FALSE	20	0	0	20	0	0
+c-ext-surv-cox-nocens	CONTROL	frmtmb.survival	cox	log	T2			T2	FALSE	20	0	0	20	0	0
+c-ext-surv-rp-bc-df3	CONTROL	frmtmb.survival	royston_parmar	identity	T2			T2	FALSE	20	0	0	20	0	0
+c-ext-surv-rp-frailty-reml	CONTROL	frmtmb.survival	royston_parmar	identity	T2	REML or profile = TRUE; random effects (Laplace)	T2;T2	T2	FALSE	20	0	0	20	0	0
+c-ext-surv-rp-frailty	CONTROL	frmtmb.survival	royston_parmar	identity	T2	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-ext-surv-rp-tvc	CONTROL	frmtmb.survival	royston_parmar	identity	T2	distributional submodel (dpar ~ x)	T2	T2	FALSE	20	0	0	20	0	0
+c-gam-glm-a	CONTROL	core	Gamma	log	T2			T2	FALSE	20	0	0	20	0	0
+c-gam-glm-b	CONTROL	core	Gamma	log	T2			T2	FALSE	20	0	0	20	0	0
+c-gam-ri-a	CONTROL	core	Gamma	log	T2	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-gam-ri-b	CONTROL	core	Gamma	log	T2	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-gam-rs-a	CONTROL	core	Gamma	log	T2	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-gam-rs-b	CONTROL	core	Gamma	log	T2	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-gau-crossed-a-reml	CONTROL	core	gaussian	identity	T1	REML or profile = TRUE; random effects (Laplace)	T2;T2	T2	FALSE	20	0	0	20	0	0
+c-gau-crossed-a	CONTROL	core	gaussian	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-gau-crossed-b	CONTROL	core	gaussian	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-gau-glm-a	CONTROL	core	gaussian	identity	T1			T1	FALSE	20	0	0	20	0	0
+c-gau-glm-b	CONTROL	core	gaussian	identity	T1			T1	FALSE	20	0	0	20	0	0
+c-gau-nested-a-reml	CONTROL	core	gaussian	identity	T1	REML or profile = TRUE; random effects (Laplace)	T2;T2	T2	FALSE	20	0	0	20	0	0
+c-gau-nested-a	CONTROL	core	gaussian	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-gau-nested-b	CONTROL	core	gaussian	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-gau-ri-a-reml	CONTROL	core	gaussian	identity	T1	REML or profile = TRUE; random effects (Laplace)	T2;T2	T2	FALSE	20	0	0	20	0	0
+c-gau-ri-a	CONTROL	core	gaussian	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-gau-ri-b	CONTROL	core	gaussian	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-gau-rs-a-reml	CONTROL	core	gaussian	identity	T1	REML or profile = TRUE; random effects (Laplace)	T2;T2	T2	FALSE	20	0	0	20	0	0
+c-gau-rs-a	CONTROL	core	gaussian	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-gau-rs-b	CONTROL	core	gaussian	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-gau-sleep-slope-reml	CONTROL	core	gaussian	identity	T1	REML or profile = TRUE; random effects (Laplace)	T2;T2	T2	FALSE	20	0	0	20	0	0
+c-gau-sleep-slope	CONTROL	core	gaussian	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-gau-smooth-a-reml	CONTROL	core	gaussian	identity	T1	smooth (s(), t2(), ps()); REML or profile = TRUE; random effects (Laplace)	T2;T2;T2	T2	FALSE	20	0	0	20	0	0
+c-gau-smooth-a	CONTROL	core	gaussian	identity	T1	smooth (s(), t2(), ps()); random effects (Laplace)	T2;T2	T2	FALSE	20	0	0	20	0	0
+c-gau-smooth-b	CONTROL	core	gaussian	identity	T1	smooth (s(), t2(), ps()); random effects (Laplace)	T2;T2	T2	FALSE	20	0	0	20	0	0
+c-gau-smoothri-a	CONTROL	core	gaussian	identity	T1	smooth (s(), t2(), ps()); random effects (Laplace)	T2;T2	T2	FALSE	20	0	0	20	0	0
+c-gau-smoothri-b	CONTROL	core	gaussian	identity	T1	smooth (s(), t2(), ps()); random effects (Laplace)	T2;T2	T2	FALSE	20	0	0	20	0	0
+c-gau-uncorr-a	CONTROL	core	gaussian	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-gau-uncorr-b	CONTROL	core	gaussian	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-gausig-glm-a	CONTROL	core	gaussian	identity	T1	distributional submodel (dpar ~ x)	T2	T2	FALSE	20	0	0	20	0	0
+c-gausig-ri-a-reml	CONTROL	core	gaussian	identity	T1	REML or profile = TRUE; random effects (Laplace); distributional submodel (dpar ~ x)	T2;T2;T2	T2	FALSE	20	0	0	20	0	0
+c-gausig-ri-a	CONTROL	core	gaussian	identity	T1	random effects (Laplace); distributional submodel (dpar ~ x)	T2;T2	T2	FALSE	20	0	0	20	0	0
+c-hup-glm-a	CONTROL	core	hurdle_poisson	log	T1			T1	FALSE	20	0	0	20	0	0
+c-hup-ri-a	CONTROL	core	hurdle_poisson	log	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-logn-glm-a	CONTROL	core	lognormal	identity	T1			T1	FALSE	20	0	0	20	0	0
+c-logn-ri-a	CONTROL	core	lognormal	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-mix-glm-a	CONTROL	core	mixture(gaussian, gaussian)	identity	U			U	FALSE	20	0	0	20	0	0
+c-nb-glm-a	CONTROL	core	negbinomial	log	T2			T2	FALSE	20	0	0	20	0	0
+c-nb-glm-b	CONTROL	core	negbinomial	log	T2			T2	FALSE	20	0	0	20	0	0
+c-nb-ri-a	CONTROL	core	negbinomial	log	T2	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-nb-ri-b	CONTROL	core	negbinomial	log	T2	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-nb-rs-a	CONTROL	core	negbinomial	log	T2	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-nb-rs-b	CONTROL	core	negbinomial	log	T2	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-ordb-glm-a	CONTROL	core	ordbeta	logit	T2			T2	FALSE	20	0	0	20	0	0
+c-poi-crossed-a	CONTROL	core	poisson	log	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-poi-crossed-b	CONTROL	core	poisson	log	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-poi-glm-a	CONTROL	core	poisson	log	T1			T1	FALSE	20	0	0	20	0	0
+c-poi-glm-b	CONTROL	core	poisson	log	T1			T1	FALSE	20	0	0	20	0	0
+c-poi-nested-a	CONTROL	core	poisson	log	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-poi-nested-b	CONTROL	core	poisson	log	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-poi-ri-a	CONTROL	core	poisson	log	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-poi-ri-b	CONTROL	core	poisson	log	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-poi-rs-a	CONTROL	core	poisson	log	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-poi-rs-b	CONTROL	core	poisson	log	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-poi-smooth-a	CONTROL	core	poisson	log	T1	smooth (s(), t2(), ps()); random effects (Laplace)	T2;T2	T2	FALSE	20	0	0	20	0	0
+c-poi-smooth-b	CONTROL	core	poisson	log	T1	smooth (s(), t2(), ps()); random effects (Laplace)	T2;T2	T2	FALSE	20	0	0	20	0	0
+c-real-cake-reml	CONTROL	core	gaussian	identity	T1	REML or profile = TRUE; random effects (Laplace)	T2;T2	T2	FALSE	20	0	0	20	0	0
+c-real-cbpp	CONTROL	core	binomial	logit	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-real-dyestuff-reml	CONTROL	core	gaussian	identity	T1	REML or profile = TRUE; random effects (Laplace)	T2;T2	T2	FALSE	20	0	0	20	0	0
+c-real-dyestuff	CONTROL	core	gaussian	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-real-epilepsy	CONTROL	core	poisson	log	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-real-grouse	CONTROL	core	poisson	log	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-real-inhaler	CONTROL	core	cumulative	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-real-orthodont	CONTROL	core	gaussian	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-real-pastes-reml	CONTROL	core	gaussian	identity	T1	REML or profile = TRUE; random effects (Laplace)	T2;T2	T2	FALSE	20	0	0	20	0	0
+c-real-penicillin-reml	CONTROL	core	gaussian	identity	T1	REML or profile = TRUE; random effects (Laplace)	T2;T2	T2	FALSE	20	0	0	20	0	0
+c-real-sleep-uncorr	CONTROL	core	gaussian	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-skew-glm-a	CONTROL	core	skew_normal	identity	T3			T3	FALSE	20	0	0	20	0	0
+c-skew-ri-a	CONTROL	core	skew_normal	identity	T3	random effects (Laplace)	T2	T3	FALSE	20	0	0	20	0	0
+c-srat-glm-a	CONTROL	core	sratio	identity	T1			T1	FALSE	20	0	0	20	0	0
+c-stu-glm-a	CONTROL	core	student	identity	T4			T4	FALSE	20	0	0	20	0	0
+c-stu-ri-a	CONTROL	core	student	identity	T4	random effects (Laplace)	T2	T4	FALSE	20	0	0	20	0	0
+c-weib-glm-a	CONTROL	core	weibull	log	T2			T2	FALSE	20	0	0	20	0	0
+c-weib-ri-a	CONTROL	core	weibull	log	T2	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	0	0
+c-zip-glm-a	CONTROL	core	zero_inflated_poisson	log	T4			T4	FALSE	20	0	0	20	0	0
+c-zip-ri-a	CONTROL	core	zero_inflated_poisson	log	T4	random effects (Laplace)	T2	T4	FALSE	20	0	0	20	0	0
+d-ald-qz-sigz	DEFECT	core	asym_laplace	identity	T3	distributional submodel (dpar ~ x)	T2	T3	FALSE	20	20	0	0	0	0
+d-alias-ri-reml	DEFECT	core	gaussian	identity	T1	REML or profile = TRUE; random effects (Laplace)	T2;T2	T2	FALSE	20	20	20	0	0	0
+d-alias-slope-cor	DEFECT	core	gaussian	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	0	0	20	20	0
+d-cs-slope-corlim	DEFECT	core	gaussian	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	20	0	0	0	0
+d-cum6-centered-se	DEFECT	core	cumulative	identity	T1	REML or profile = TRUE; random effects (Laplace); random slope on a column far from zero	T2;T2;T3	T3	FALSE	20	0	0	0	0	20
+d-ext-eam-wcens-rdm	DEFECT	frmtmb.eam	rdm	log	U	random effects (Laplace)	T2	U	FALSE	20	0	0	0	0	20
+d-ext-eam-wcens-wiener	DEFECT	frmtmb.eam	wiener	identity	U	random effects (Laplace)	T2	U	FALSE	20	0	0	0	0	20
+d-gau1e5-sdzero	DEFECT	core	gaussian	identity	T1	random effects (Laplace)	T2	T2	FALSE	5	5	0	0	0	0
+d-gp-by-step	DEFECT	core	gaussian	identity	T1	gp() exact; random effects (Laplace); distributional submodel (dpar ~ x)	T3;T2;T2	T3	FALSE	20	20	20	0	0	0
+d-gp-byiso-step	DEFECT	core	gaussian	identity	T1	gp() exact; random effects (Laplace)	T3;T2	T3	FALSE	20	20	20	0	0	0
+d-gp-hbypois	DEFECT	core	poisson	log	T1	gp() approximate (k =); random effects (Laplace)	T3;T2	T3	FALSE	20	20	20	0	0	0
+d-gp-hsgp-sigz	DEFECT	core	gaussian	identity	T1	gp() approximate (k =); random effects (Laplace); distributional submodel (dpar ~ x)	T3;T2;T2	T3	FALSE	20	20	20	0	0	0
+d-gp-zby-step	DEFECT	core	gaussian	identity	T1	gp() exact; random effects (Laplace)	T3;T2	T3	FALSE	20	20	20	0	0	0
+d-ill-poly8-bound	DEFECT	core	gaussian	identity	T1	prior (MAP); bounds (lb, ub)	same;same	T1	FALSE	20	20	0	0	0	0
+d-mix-cum-reslope	DEFECT	core	mixture(cumulative, cumulative)	identity	U	random effects (Laplace)	T2	U	FALSE	20	0	0	0	0	20
+d-nb-cens-start30	DEFECT	core	negbinomial	log	T2			T2	FALSE	20	20	0	0	0	0
+d-nb-cens-start40	DEFECT	core	negbinomial	log	T2			T2	FALSE	20	0	0	0	0	0
+d-nb-plateau-start25	DEFECT	core	negbinomial	log	T2			T2	FALSE	20	20	0	0	0	0
+d-nl-cumpow-s22	DEFECT	core	cumulative	identity	T1	nonlinear body (nlf, nl = TRUE)	T3	T3	FALSE	20	20	20	0	0	0
+d-nl-hill-step	DEFECT	core	gaussian	identity	T1	nonlinear body (nlf, nl = TRUE)	T3	T3	FALSE	20	20	20	0	0	0
+d-nl-hill3-probe-dense14	DEFECT	core	gaussian	identity	T1	nonlinear body (nlf, nl = TRUE); nonlinear body with poles	T3;T3	T3	FALSE	20	9	0	0	0	11
+d-nl-hill3-probe-hole19	DEFECT	core	gaussian	identity	T1	nonlinear body (nlf, nl = TRUE); nonlinear body with poles	T3;T3	T3	FALSE	20	9	0	11	0	0
+d-nl-loose-pole	DEFECT	core	gaussian	identity	T1	nonlinear body (nlf, nl = TRUE); nonlinear body with poles	T3;T3	T3	FALSE	20	20	20	0	0	0
+d-nl-pole-four	DEFECT	core	gaussian	identity	T1	nonlinear body (nlf, nl = TRUE); nonlinear body with poles	T3;T3	T3	FALSE	20	20	0	0	0	0
+d-nl-pole-ownside	DEFECT	core	gaussian	identity	T1	nonlinear body (nlf, nl = TRUE); nonlinear body with poles	T3;T3	T3	FALSE	20	18	0	2	0	0
+d-nl-pole-reslope	DEFECT	core	gaussian	identity	T1	nonlinear body (nlf, nl = TRUE); random effects (Laplace); nonlinear body with poles	T3;T2;T3	T3	FALSE	20	20	0	0	0	0
+d-nl-ridge-weakprior	DEFECT	core	gaussian	identity	T1	nonlinear body (nlf, nl = TRUE); random effects (Laplace); prior (MAP)	T3;T2;same	T3	FALSE	20	20	17	0	0	0
+d-ord-shift1e6-pow	DEFECT	core	cumulative	identity	T1			T1	FALSE	20	0	0	0	0	20
+d-ord-shift1e6-prod	DEFECT	core	cumulative	identity	T1			T1	FALSE	20	0	0	0	0	20
+d-prior-start-zero-density	DEFECT	core	gaussian	identity	T1	prior (MAP)	same	T1	FALSE	20	20	0	0	0	0
+d-sep-linear-prior	DEFECT	core	bernoulli	logit	T1	prior (MAP)	same	T1	FALSE	20	20	0	0	0	0
+d-slope-bnd-prop	DEFECT	core	gaussian	identity	T1	random effects (Laplace); random slope on a column far from zero	T2;T3	T3	FALSE	20	17	0	3	0	0
+d-slope-corclamp-short	DEFECT	core	gaussian	identity	T1	random effects (Laplace)	T2	T2	FALSE	20	20	0	0	0	0
+d-slope-facyear	DEFECT	core	gaussian	identity	T1	random effects (Laplace); random slope on a column far from zero	T2;T3	T3	FALSE	20	13	0	7	7	0
+d-slope-grby3-noscale	DEFECT	core	gaussian	identity	T1	random effects (Laplace); random slope on a column far from zero	T2;T3	T3	FALSE	20	0	0	0	0	20
+d-slope-grbyz	DEFECT	core	gaussian	identity	T1	random effects (Laplace); random slope on a column far from zero	T2;T3	T3	FALSE	20	19	0	1	1	0
+d-slope-prior	DEFECT	core	gaussian	identity	T1	random effects (Laplace); prior (MAP); random slope on a column far from zero	T2;same;T3	T3	FALSE	20	20	0	0	0	0
+d-slope-smooth-flat	DEFECT	core	gaussian	identity	T1	smooth (s(), t2(), ps()); random effects (Laplace); random slope on a column far from zero	T2;T2;T3	T3	FALSE	20	20	0	0	0	0
+d-slope-yz30	DEFECT	core	gaussian	identity	T1	random effects (Laplace); random slope on a column far from zero	T2;T3	T3	FALSE	20	20	0	0	0	0
+d-wt-reml-scale1e-3	DEFECT	core	gaussian	identity	T1	REML or profile = TRUE; random effects (Laplace)	T2;T2	T2	FALSE	20	0	0	0	0	0
+d-wt-sigma-identity-excess	DEFECT	core	gaussian	identity	T1	random effects (Laplace); prior (MAP); distributional submodel (dpar ~ x)	T2;same;T2	T2	FALSE	20	20	0	0	0	0
+n-ald-sigma-bound	NOREPRO	core	asym_laplace	identity	T3	prior (MAP); bounds (lb, ub)	same;same	T3	FALSE	20	0	0	20	20	0
+n-ar-cov-yrslope	NOREPRO	core	bernoulli	logit	T1	autocorrelation (ar, ma, arma, cosy, car, sar, fcor); random effects (Laplace); random slope on a column far from zero	T2;T2;T3	T3	FALSE	20	20	0	0	0	0
+n-nl-linbody-y1e6	NOREPRO	core	gaussian	identity	T1	nonlinear body (nlf, nl = TRUE)	T3	T3	FALSE	20	0	0	20	0	0
+n-nl-satexp-level	NOREPRO	core	gaussian	identity	T1	nonlinear body (nlf, nl = TRUE)	T3	T3	FALSE	20	0	0	20	0	0
+n-skewn-three-bodies	NOREPRO	core	skew_normal	identity	T3	nonlinear body (nlf, nl = TRUE)	T3	T3	FALSE	20	0	0	20	20	0
+n-slope-neg-reml	NOREPRO	core	gaussian	identity	T1	REML or profile = TRUE; random effects (Laplace); random slope on a column far from zero	T2;T2;T3	T3	FALSE	20	0	0	20	0	0
+n-slope-noint	NOREPRO	core	gaussian	identity	T1	random effects (Laplace); random slope on a column far from zero	T2;T3	T3	FALSE	20	0	0	20	0	0

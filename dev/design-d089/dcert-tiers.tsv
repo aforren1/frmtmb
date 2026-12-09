@@ -1,0 +1,164 @@
+kind	name	package	how	tier	reason
+family	gaussian	frmtmb	family_registry	T1	at its default link identity; by link in the family-link rows
+family	poisson	frmtmb	family_registry	T1	at its default link log; by link in the family-link rows
+family	binomial	frmtmb	family_registry	T1	at its default link logit; by link in the family-link rows
+family	Gamma	frmtmb	family_registry	T2	concave in beta for fixed shape (log link); joint not shown
+family	lognormal	frmtmb	family_registry	T1	at its default link identity; by link in the family-link rows
+family	student	frmtmb	family_registry	T4	t location likelihood can be multimodal; nu can run to the gaussian or the Cauchy limit (diagnose unbounded_dpar)
+family	negbinomial	frmtmb	family_registry	T2	concave in beta for fixed shape; shape may run to the poisson limit (limit certificate)
+family	nbinom2	frmtmb	family_registry	T2	as negbinomial
+family	negbinomial2	frmtmb	family_registry	T2	as negbinomial
+family	nbinom1	frmtmb	family_registry	T2	variance mean-linear; not shown
+family	beta	frmtmb	family_registry	T2	precision estimated; not shown
+family	Beta	frmtmb	family_registry	T2	as beta
+family	tweedie	frmtmb	family_registry	T2	power and dispersion estimated; series numerics
+family	compois	frmtmb	family_registry	T2	truncated sums; numerics limit (cmp_limit_warning)
+family	com_poisson	frmtmb	family_registry	T2	as compois
+family	zero_inflated_poisson	frmtmb	family_registry	T4	a two-component mixture: several maxima possible
+family	zero_inflated_negbinomial	frmtmb	family_registry	T4	as zero_inflated_poisson
+family	hurdle_poisson	frmtmb	family_registry	T1	at its default link log; by link in the family-link rows
+family	hurdle_negbinomial	frmtmb	family_registry	T2	as hurdle_poisson with a shape
+family	multinomial	frmtmb	family_registry	T1	at its default link logit; by link in the family-link rows
+family	dirichlet_multinomial	frmtmb	family_registry	T2	not shown
+family	cumulative	frmtmb	family_registry	T1	at its default link logit; by link in the family-link rows
+family	hurdle_cumulative	frmtmb	family_registry	T2	factorizes
+family	beta_binomial	frmtmb	family_registry	T2	precision may run to the binomial limit (limit certificate)
+family	zero_inflated_beta_binomial	frmtmb	family_registry	T4	as zero_inflated_poisson
+family	skew_normal	frmtmb	family_registry	T3	alpha = 0 is a stationary point; a stationary escape restarts off it
+family	inverse.gaussian	frmtmb	family_registry	T2	not shown
+family	exgaussian	frmtmb	family_registry	T2	not shown
+family	bernoulli	frmtmb	family_registry	T1	at its default link logit; by link in the family-link rows
+family	geometric	frmtmb	family_registry	T1	at its default link log; by link in the family-link rows
+family	exponential	frmtmb	family_registry	T1	at its default link log; by link in the family-link rows
+family	weibull	frmtmb	family_registry	T2	shape estimated; not shown
+family	shifted_lognormal	frmtmb	family_registry	T4	the shift is a nonregular edge (a threshold parameter)
+family	hurdle_gamma	frmtmb	family_registry	T2	factorizes; the Gamma part has a shape
+family	hurdle_lognormal	frmtmb	family_registry	T2	factorizes; the lognormal part has a sigma
+family	zero_inflated_binomial	frmtmb	family_registry	T4	as zero_inflated_poisson
+family	zero_inflated_beta	frmtmb	family_registry	T4	as zero_inflated_poisson
+family	zero_one_inflated_beta	frmtmb	family_registry	T2	zoi_beta_fit_check
+family	xbeta	frmtmb	family_registry	T2	kappa can be unplaced (xbeta_fit_check)
+family	ordbeta	frmtmb	family_registry	T2	cutpoints can have no maximum (ordbeta_fit_check)
+family	asym_laplace	frmtmb	family_registry	T3	exact LP solution and a proof of the maximum (ald_polish): global by ald_global_case() with a fixed quantile and a constant sigma (the T1 subclass row), else by a global search, else local only
+family	zero_inflated_asym_laplace	frmtmb	family_registry	T3	as asym_laplace plus a mixture weight
+family	huber	frmtmb	family_registry	T2	convex in beta for fixed sigma; joint not shown
+family	sratio	frmtmb	family_registry	T1	at its default link logit; by link in the family-link rows
+family	cratio	frmtmb	family_registry	T1	at its default link logit; by link in the family-link rows
+family	acat	frmtmb	family_registry	T1	at its default link logit; by link in the family-link rows
+family	von_mises	frmtmb	family_registry	T4	periodic location: several maxima
+family	categorical	frmtmb	family_registry	T1	at its default link logit; by link in the family-link rows
+family	dirichlet	frmtmb	family_registry	T2	not shown
+family	dirichlet2	frmtmb	family_registry	T2	not shown
+family	logistic_normal	frmtmb	family_registry	T2	not shown
+family	frechet	frmtmb	family_registry	T3	nu edge at 1 checked (frechet_fit_check)
+family	gen_extreme_value	frmtmb	family_registry	T3	xi below -0.5 nonregular, edge at -1 checked (gev_fit_check)
+family	discrete_weibull	frmtmb	family_registry	T2	not shown
+family	quantile_elf	frmtmb	family_registry	T3	Laplace sawtooth, scanned (elf_sawtooth_mark)
+family	mixture	frmtmb	export	T3	label symmetry; mixture starts (step starts, swaps) stated
+family	cross_wishart	frmtmb.coupling	export, no args	U	frmtmb.coupling
+family	gddm	frmtmb.eam	export, no args	U	frmtmb.eam
+family	wiener	frmtmb.eam	export, no args	U	frmtmb.eam: diffusion likelihood, no statement
+family	wiener_gng	frmtmb.eam	export, no args	U	frmtmb.eam
+family	cox	frmtmb.survival	export, no args	T2	frmtmb.survival: spline baseline on a simplex
+family	royston_parmar	frmtmb.survival	export, no args	T2	frmtmb.survival: hazard can be floored (rp checks)
+family	lba	frmtmb.eam	export, minimal args	U	frmtmb.eam
+family	rdm	frmtmb.eam	export, minimal args	U	frmtmb.eam
+family	hmm	frmtmb.latent	export, minimal args	T3	frmtmb.latent: label symmetry; hmm_starts() stated (its own relative-gradient verdict; refits' conditions muffled)
+family	lca	frmtmb.latent	export, minimal args	T3	frmtmb.latent: label symmetry; lca starts
+family	mixture_mvn	frmtmb.latent	export, minimal args	T4	frmtmb.latent: label symmetry
+family	rlddm	frmtmb.learn	export, minimal args	U	frmtmb.learn: learning model, non-convex in the learning rate
+family	bandit2arm_delta	frmtmb.learn	export, minimal args	U	frmtmb.learn
+family	bandit2arm_dual	frmtmb.learn	export, minimal args	U	frmtmb.learn
+family	bandit4arm2_kalman_filter	frmtmb.learn	export, minimal args	U	frmtmb.learn
+family	igt_orl	frmtmb.learn	export, minimal args	U	frmtmb.learn
+family	igt_pvl_delta	frmtmb.learn	export, minimal args	U	frmtmb.learn
+family	prl_fictitious	frmtmb.learn	export, minimal args	U	frmtmb.learn
+family	ts_par7	frmtmb.learn	export, minimal args	U	frmtmb.learn
+family	custom_family()	frmtmb	export	U	the user's likelihood: nothing can be said
+family-link	gaussian(link = "identity")	frmtmb	constructor accepted the link	T1	OLS and a closed-form sigma
+family-link	gaussian(link = "log")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for gaussian (OLS and a closed-form sigma)
+family-link	gaussian(link = "logit")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for gaussian (OLS and a closed-form sigma)
+family-link	gaussian(link = "probit")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for gaussian (OLS and a closed-form sigma)
+family-link	gaussian(link = "cloglog")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for gaussian (OLS and a closed-form sigma)
+family-link	gaussian(link = "cauchit")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for gaussian (OLS and a closed-form sigma)
+family-link	gaussian(link = "inverse")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for gaussian (OLS and a closed-form sigma)
+family-link	gaussian(link = "softplus")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for gaussian (OLS and a closed-form sigma)
+family-link	gaussian(link = "squareplus")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for gaussian (OLS and a closed-form sigma)
+family-link	gaussian(link = "probit_approx")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for gaussian (OLS and a closed-form sigma)
+family-link	lognormal(link = "identity")	frmtmb	constructor accepted the link	T1	a gaussian on log(y)
+family-link	lognormal(link = "inverse")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for lognormal (a gaussian on log(y))
+family-link	poisson(link = "identity")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for poisson (canonical log link: concave in eta)
+family-link	poisson(link = "log")	frmtmb	constructor accepted the link	T1	canonical log link: concave in eta
+family-link	poisson(link = "sqrt")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for poisson (canonical log link: concave in eta)
+family-link	poisson(link = "softplus")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for poisson (canonical log link: concave in eta)
+family-link	poisson(link = "squareplus")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for poisson (canonical log link: concave in eta)
+family-link	binomial(link = "identity")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for binomial (log-concave F and 1 - F: concave in eta (cauchit is not log-concave))
+family-link	binomial(link = "log")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for binomial (log-concave F and 1 - F: concave in eta (cauchit is not log-concave))
+family-link	binomial(link = "logit")	frmtmb	constructor accepted the link	T1	log-concave F and 1 - F: concave in eta (cauchit is not log-concave)
+family-link	binomial(link = "probit")	frmtmb	constructor accepted the link	T1	log-concave F and 1 - F: concave in eta (cauchit is not log-concave)
+family-link	binomial(link = "cloglog")	frmtmb	constructor accepted the link	T1	log-concave F and 1 - F: concave in eta (cauchit is not log-concave)
+family-link	binomial(link = "cauchit")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for binomial (log-concave F and 1 - F: concave in eta (cauchit is not log-concave))
+family-link	binomial(link = "probit_approx")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for binomial (log-concave F and 1 - F: concave in eta (cauchit is not log-concave))
+family-link	bernoulli(link = "identity")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for bernoulli (as binomial)
+family-link	bernoulli(link = "log")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for bernoulli (as binomial)
+family-link	bernoulli(link = "logit")	frmtmb	constructor accepted the link	T1	as binomial
+family-link	bernoulli(link = "probit")	frmtmb	constructor accepted the link	T1	as binomial
+family-link	bernoulli(link = "cloglog")	frmtmb	constructor accepted the link	T1	as binomial
+family-link	bernoulli(link = "cauchit")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for bernoulli (as binomial)
+family-link	bernoulli(link = "probit_approx")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for bernoulli (as binomial)
+family-link	exponential(link = "identity")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for exponential (log link: -eta - y exp(-eta) is concave)
+family-link	exponential(link = "log")	frmtmb	constructor accepted the link	T1	log link: -eta - y exp(-eta) is concave
+family-link	exponential(link = "inverse")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for exponential (log link: -eta - y exp(-eta) is concave)
+family-link	exponential(link = "softplus")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for exponential (log link: -eta - y exp(-eta) is concave)
+family-link	exponential(link = "squareplus")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for exponential (log link: -eta - y exp(-eta) is concave)
+family-link	geometric(link = "identity")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for geometric (log link: y eta - (y + 1) log(1 + exp(eta)) is concave)
+family-link	geometric(link = "log")	frmtmb	constructor accepted the link	T1	log link: y eta - (y + 1) log(1 + exp(eta)) is concave
+family-link	geometric(link = "sqrt")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for geometric (log link: y eta - (y + 1) log(1 + exp(eta)) is concave)
+family-link	geometric(link = "softplus")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for geometric (log link: y eta - (y + 1) log(1 + exp(eta)) is concave)
+family-link	geometric(link = "squareplus")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for geometric (log link: y eta - (y + 1) log(1 + exp(eta)) is concave)
+family-link	multinomial(link = "logit")	frmtmb	constructor accepted the link	T1	baseline-category logit: concave
+family-link	categorical(link = "logit")	frmtmb	constructor accepted the link	T1	baseline-category logit: concave
+family-link	cumulative(link = "logit")	frmtmb	constructor accepted the link	T1	log-concave latent density: concave in (beta, thresholds) (Pratt 1981); frmtmb's threshold coordinates are a reparameterization
+family-link	cumulative(link = "probit")	frmtmb	constructor accepted the link	T1	log-concave latent density: concave in (beta, thresholds) (Pratt 1981); frmtmb's threshold coordinates are a reparameterization
+family-link	cumulative(link = "cloglog")	frmtmb	constructor accepted the link	T1	log-concave latent density: concave in (beta, thresholds) (Pratt 1981); frmtmb's threshold coordinates are a reparameterization
+family-link	cumulative(link = "cauchit")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for cumulative (log-concave latent density: concave in (beta, thresholds) (Pratt 1981); frmtmb's threshold coordinates are a reparameterization)
+family-link	cumulative(link = "probit_approx")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for cumulative (log-concave latent density: concave in (beta, thresholds) (Pratt 1981); frmtmb's threshold coordinates are a reparameterization)
+family-link	sratio(link = "logit")	frmtmb	constructor accepted the link	T1	a sequence of binary GLMs with a log-concave link
+family-link	sratio(link = "probit")	frmtmb	constructor accepted the link	T1	a sequence of binary GLMs with a log-concave link
+family-link	sratio(link = "cloglog")	frmtmb	constructor accepted the link	T1	a sequence of binary GLMs with a log-concave link
+family-link	sratio(link = "cauchit")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for sratio (a sequence of binary GLMs with a log-concave link)
+family-link	sratio(link = "probit_approx")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for sratio (a sequence of binary GLMs with a log-concave link)
+family-link	cratio(link = "logit")	frmtmb	constructor accepted the link	T1	as sratio
+family-link	cratio(link = "probit")	frmtmb	constructor accepted the link	T1	as sratio
+family-link	cratio(link = "cloglog")	frmtmb	constructor accepted the link	T1	as sratio
+family-link	cratio(link = "cauchit")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for cratio (as sratio)
+family-link	cratio(link = "probit_approx")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for cratio (as sratio)
+family-link	acat(link = "logit")	frmtmb	constructor accepted the link	T1	adjacent-category logit: concave
+family-link	acat(link = "probit")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for acat (adjacent-category logit: concave)
+family-link	acat(link = "cloglog")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for acat (adjacent-category logit: concave)
+family-link	acat(link = "cauchit")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for acat (adjacent-category logit: concave)
+family-link	acat(link = "probit_approx")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for acat (adjacent-category logit: concave)
+family-link	hurdle_poisson(link = "identity")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for hurdle_poisson (factorizes: a logit for hu and a zero-truncated poisson, an exponential family in log(mu); both parts concave (a reading; link of mu only))
+family-link	hurdle_poisson(link = "log")	frmtmb	constructor accepted the link	T1	factorizes: a logit for hu and a zero-truncated poisson, an exponential family in log(mu); both parts concave (a reading; link of mu only)
+family-link	hurdle_poisson(link = "sqrt")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for hurdle_poisson (factorizes: a logit for hu and a zero-truncated poisson, an exponential family in log(mu); both parts concave (a reading; link of mu only))
+family-link	hurdle_poisson(link = "softplus")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for hurdle_poisson (factorizes: a logit for hu and a zero-truncated poisson, an exponential family in log(mu); both parts concave (a reading; link of mu only))
+family-link	hurdle_poisson(link = "squareplus")	frmtmb	constructor accepted the link	T2	link outside the theorem cited for hurdle_poisson (factorizes: a logit for hu and a zero-truncated poisson, an exponential family in log(mu); both parts concave (a reading; link of mu only))
+subclass	asym_laplace, fixed quantile and constant sigma	frmtmb		T1	the package proves the maximum global: concave in a reparameterization (ald_global_case(), R/ald-fixed.R)
+structure	random effects (Laplace)			T2	no concavity theorem for the marginal; local tests and boundary certificates
+structure	random effects, quadrature = TRUE			T2	an exact marginal for scalar blocks; nested rule settled and checked (quad_* classes)
+structure	random effects, importance =			NC	Monte Carlo objective: no gradient criterion applies (check_convergence() skips it); ESS and round-cap warnings only. Not T4: the axis is the convergence criterion, not several maxima
+structure	REML or profile = TRUE			T2	integrated beta; as random effects
+structure	distributional submodel (dpar ~ x)			T2	joint concavity lost in general; limit certificate for family parameters
+structure	nonlinear body (nlf, nl = TRUE)			T3	several maxima; sign-pattern multistart from the default start (1 of 89 measured short with no warning, per ?frm)
+structure	nonlinear body with poles			T3	pole gaps searched (nl_pole_* classes)
+structure	mo() term			T3	each sign of the scale has its own maximum; mo_search refits
+structure	gp() exact			T3	marginal grid starts compared at the stop (gp_ok); 1 of 744 measured short with no warning (per ?frm)
+structure	gp() approximate (k =)			T3	white-limit ridge; gp_basis verdicts
+structure	autocorrelation (ar, ma, arma, cosy, car, sar, fcor)			T2	stationarity region; no statement of uniqueness
+structure	latent residual (autocor on a non-gaussian family)			T2	Laplace bias rule (latres_laplace)
+structure	mi() or me()			T2	Laplace over missing values; mi_laplace check
+structure	random slope on a column far from zero			T3	several maxima; three starts under autoscale (frmtmb_autoscale_starts)
+structure	prior (MAP)			same	a log-concave prior keeps a T1 pair T1; MAP otherwise
+structure	bounds (lb, ub)			same	a KKT point; bound-held parameters excluded from the verdict
+structure	ODE body (frmtmb.ode)			U	solver failures per group; no statement
+structure	smooth (s(), t2(), ps())			T2	penalized; smoothing parameters as variance components

@@ -1,0 +1,21 @@
+id	kind	k	status	fn_fit	h_sec	h_note	hdiag_min	hdiag_min_key	n_flat6	eig_abs_min
+d-prior-start-zero-density	DEFECT	0	fit	Inf	0.000464200973510742	no finite H	NA	NA	NA	NA
+d-prior-start-zero-density	DEFECT	1	fit	Inf	0.00413799285888672	no finite H	NA	NA	NA	NA
+d-prior-start-zero-density	DEFECT	2	fit	Inf	0.000301122665405273	no finite H	NA	NA	NA	NA
+d-prior-start-zero-density	DEFECT	3	fit	Inf	0.00030517578125	no finite H	NA	NA	NA	NA
+d-prior-start-zero-density	DEFECT	4	fit	Inf	0.0002899169921875	no finite H	NA	NA	NA	NA
+d-prior-start-zero-density	DEFECT	5	fit	Inf	0.000307083129882812	no finite H	NA	NA	NA	NA
+d-prior-start-zero-density	DEFECT	6	fit	Inf	0.00029301643371582	no finite H	NA	NA	NA	NA
+d-prior-start-zero-density	DEFECT	7	fit	Inf	0.000312089920043945	no finite H	NA	NA	NA	NA
+d-prior-start-zero-density	DEFECT	8	fit	Inf	0.000285148620605469	no finite H	NA	NA	NA	NA
+d-prior-start-zero-density	DEFECT	9	fit	Inf	0.000271797180175781	no finite H	NA	NA	NA	NA
+d-prior-start-zero-density	DEFECT	10	fit	Inf	0.00029301643371582	no finite H	NA	NA	NA	NA
+d-prior-start-zero-density	DEFECT	11	fit	Inf	0.000272989273071289	no finite H	NA	NA	NA	NA
+d-prior-start-zero-density	DEFECT	12	fit	Inf	0.00030207633972168	no finite H	NA	NA	NA	NA
+d-prior-start-zero-density	DEFECT	13	fit	Inf	0.000288009643554688	no finite H	NA	NA	NA	NA
+d-prior-start-zero-density	DEFECT	14	fit	Inf	0.000293970108032227	no finite H	NA	NA	NA	NA
+d-prior-start-zero-density	DEFECT	15	fit	Inf	0.000278949737548828	no finite H	NA	NA	NA	NA
+d-prior-start-zero-density	DEFECT	16	fit	Inf	0.000308036804199219	no finite H	NA	NA	NA	NA
+d-prior-start-zero-density	DEFECT	17	fit	Inf	0.000277996063232422	no finite H	NA	NA	NA	NA
+d-prior-start-zero-density	DEFECT	18	fit	Inf	0.000287771224975586	no finite H	NA	NA	NA	NA
+d-prior-start-zero-density	DEFECT	19	fit	Inf	0.000301122665405273	no finite H	NA	NA	NA	NA

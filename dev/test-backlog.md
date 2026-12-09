@@ -4886,6 +4886,105 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in design round d089 (2026-12-08)
+
+### From lane dcert
+
+The three MEDIUM items are runs (punch round 1,
+`dev/dcert-repro.R`, `dev/dcert-repro-hmm.R`, logs
+`dev/dcert-out/repro.log`, `dev/dcert-out/repro-hmm.log`; the first two
+reproduce the review's `dev/dcert-rev-seexpl*.R` with own data). The four
+LOW items are readings of the code and the help pages at bb39de74
+(`dev/dcert-findings.md`, sections 3 and 4). The phase 1b item below is
+a run on lane dcorpus's corpus (`dev/dcert-probe.R`, findings 6.1).
+
+- MEDIUM. **A "Boundary fit" message certifies gp() fits that are short
+  of their maximum, and is their only signal.** On the corpus cases
+  `d-gp-hbypois` (short by 1.62) and `d-gp-hsgp-sigz` (short by 35.5)
+  every draw (20 of 20 each, baseline-088) raised no warning and only
+  the messages `frmtmb_gp_basis` / `frmtmb_gp_white`, whose text opens
+  "Boundary fit: the approximate gp() term ... is at the white limit of
+  its basis" and says the field's SEs are NaN because the likelihood
+  stays level there. The reference maximum lies elsewhere, so the
+  message tells the user that a short fit is a boundary fit.
+  `gp_basis_message()` turns the message into a warning only when
+  `check_convergence()` doubted the stop (`gp_stop_doubted()`), and here
+  it did not. On d-gp-hbypois the stop is not a strict maximum:
+  `theta_2` has an absolute curvature of 9.6e-7 and a +4 step, polished,
+  reaches the reference basin (phase 1b review, coordinate probe).
+  Three jittered starts (sd 3) found the higher point on 12 and 17 of
+  the 20 draws.
+
+- MEDIUM. **A non-zero optimizer code next to separation silences the
+  SE check for every parameter.** `fit_assembled()` sets
+  `se_explained = "convergence"` from ANY entry of
+  `check_convergence()`'s warnings (R/fit.R:2228-2231), and separation
+  with a non-zero code returns its message there (R/fit.R:7777-7779);
+  `se_check()` then reports nothing. A bernoulli GLMM with a separating
+  indicator and a group sd at 0 (seed 2028, 400 rows, 20 groups): the
+  default run (code 0) gives `frmtmb_separation` and
+  `frmtmb_boundary_fit` on 20 of 20 ulp draws; the same nlminb run
+  reported with code 9 gives `frmtmb_separation` only on 20 of 20,
+  objective 191.631376466 both ways. The boundary verdict is on a
+  parameter the separation does not name. `separation_check()`'s
+  roxygen records code 9 under OpenBLAS on a separated fit, so the loss
+  can depend on the platform (the run forces the code; OpenBLAS not
+  run). The importance-rounds, "Hessian is not positive definite" and
+  sawtooth warnings set the same flag (reading).
+- MEDIUM. **A family fit check or the nonlinear flat message removes
+  every lost-SE verdict, not only its own parameters.**
+  `se_explained_pars()` returns `family = TRUE` for these, and
+  `se_report()` then drops every lost parameter but a bound-held one
+  (R/se-check.R:3629-3632). `y ~ a + b + c * x`, `a ~ 1 + (1 | g)`,
+  no group effect (seed 79, 240 rows, 15 groups): the unclassed alias
+  warning and no boundary message on 20 of 20 ulp draws, although the
+  analysis lost `boundary`; without the alias, `frmtmb_boundary_fit` on
+  20 of 20. Objective 101.1147038 both ways.
+- MEDIUM. **frmtmb.latent's `hmm_starts()` muffles its refits'
+  conditions and calls a refit "converged" that `frm()` warns on (shown at
+  `frmtmb_control(grad_tol = 1e-9)` only).** It
+  refits under `suppressWarnings(suppressMessages())`
+  (R/hmm-starts.R:422) and judges each refit by its own relative test
+  on the raw gradient (`max|grad| / max(|logLik|, 1) <= grad_tol`,
+  lines 433-441), not by `check_convergence()`. On probe D4 of
+  `test-hmm-starts.R` with `frmtmb_control(grad_tol = 1e-9)` and seed
+  4101, refits 5 and 6, listed "converged", each raise
+  `frmtmb_conv_gradient` when run alone from the same start (the same
+  log-likelihoods as the table); the `hmm_starts()` call raises
+  nothing. The fit returned as `$best` loses its own conditions the
+  same way (there refit 1, which is clean). `?hmm_starts` says
+  neither.
+
+- LOW. **`?frm` says the SE check always runs at the fit.** The `se`
+  argument reads "Either way the fit builds the Hessian at the optimum
+  and warns when a parameter has no standard error". On a mixed model
+  above `se_check_at_fit()`'s work rule (more than 10 outer parameters
+  and `4 * np > 0.25 * evals`) the build and the warning wait for the
+  first SE use, as `?frmtmb_control` (`check_se`) and the diagnostics
+  vignette say.
+- LOW. **The main fit-correctness warnings carry no class of their
+  own.** The lost-SE warning (`re_check_act()`), the "Hessian is not
+  positive definite" and importance-rounds warnings of
+  `check_convergence()`, `warn_nonfinite_cov()`,
+  `solve_joint_precision()`, the nonlinear flat-direction warning and
+  eight family fit checks are `frmtmb_warning` only, so a caller cannot
+  catch or silence one of them by class, while the boundary message
+  and the convergence warnings have classes. 161 unclassed warning and
+  message sites in all (`dev/design-d089/dcert-unclassed.tsv`).
+- LOW. **`diagnose()`'s "No convergence problems detected" and
+  `frm()`'s verdict can disagree.** The line needs code 0, so a fit
+  that `frm()` called converged at the maximum
+  (`frmtmb_converged_at_max`, nlminb code 1) never prints it; the line
+  also ignores `extreme_theta` (R/confint.R:2089). (Amended in punch
+  round 1: `flat` was listed too, but it is computed only when `pdHess`
+  is FALSE or an SE is not finite, R/confint.R:1867, which already
+  withholds the line.)
+- LOW. **The diagnostics vignette reads `frm_allfit()` agreement as
+  evidence.** Step 4 says optimizers that agree "usually" mean a flat
+  ridge and "not a wrong answer"; `?frm` says `frm_allfit()` cannot
+  show a higher maximum, since it starts every optimizer from one
+  point. No code measures the vignette's claim.
+
 ## Filed at the 0.88.0 release (2026-12-07)
 
 ### From lane port224

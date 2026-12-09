@@ -1,0 +1,6 @@
+id	kind	k	status	fn_fit	h_sec	h_note	hdiag_min	hdiag_min_key	n_flat6	eig_abs_min
+c-ext-ode-lincmt-pool	CONTROL	0	fit	47.110195526367391	7.70092010498047e-05	NA	96.0000080589686	betad:sigma_(Intercept)	0	30.2721575484398
+c-ext-ode-lincmt-pool	CONTROL	1	fit	47.110195526367491	0.00341606140136719	NA	96.0000080589686	betad:sigma_(Intercept)	0	30.2721575484399
+c-ext-ode-lincmt-pool	CONTROL	2	fit	47.110195526367598	6.58035278320312e-05	NA	96.0000080589685	betad:sigma_(Intercept)	0	30.2721575484402
+c-ext-ode-lincmt-pool	CONTROL	3	fit	47.110195526367683	6.69956207275391e-05	NA	96.0000080589686	betad:sigma_(Intercept)	0	30.2721575484399
+c-ext-ode-lincmt-pool	CONTROL	4	fit	47.110195526367747	6.60419464111328e-05	NA	96.0000080589685	betad:sigma_(Intercept)	0	30.2721575484398

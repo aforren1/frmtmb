@@ -1,0 +1,6 @@
+id	kind	k	status	fn_fit	h_sec	h_note	hdiag_min	hdiag_min_key	n_flat6	eig_abs_min
+c-ext-coup-cw-pairs	CONTROL	0	fit	8963.7015260074531	0.071929931640625	NA	5.31923944370941	betad:coh_(Intercept)	0	5.30639924943596
+c-ext-coup-cw-pairs	CONTROL	1	fit	8963.7015259957625	0.0741291046142578	NA	5.3190608620812	betad:coh_(Intercept)	0	5.30623371723373
+c-ext-coup-cw-pairs	CONTROL	2	fit	8963.7015260083717	0.0604150295257568	NA	5.31923409383093	betad:coh_(Intercept)	0	5.30639896810747
+c-ext-coup-cw-pairs	CONTROL	3	fit	8963.7015260018161	0.060438871383667	NA	5.31914917442247	betad:coh_(Intercept)	0	5.30631255051664
+c-ext-coup-cw-pairs	CONTROL	4	fit	8963.7015260144708	0.0660500526428223	NA	5.31853493330624	betad:coh_(Intercept)	0	5.30577318368459

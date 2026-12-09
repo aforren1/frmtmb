@@ -1,0 +1,24 @@
+class	fired_defect_wrong	fired_short	fired_se_wrong	fired_defect_right	fired_control	fired_norepro	fired_refused	fired_excluded	defect_cases_wrong	control_cases	defect_case_ids	group	scope
+frmtmb_ald_local	20/570 (0.035; 0.022-0.054)	20	0	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	20	0	0	1	0	d-ald-qz-sigz	local optimum	fit
+frmtmb_ald_no_se	20/570 (0.035; 0.022-0.054)	20	0	0/44 (0.000; 0.000-0.080)	40/3020 (0.013; 0.009-0.018)	20	0	0	1	2	d-ald-qz-sigz	SE	fit
+frmtmb_autoscale_starts	8/570 (0.014; 0.006-0.027)	7	1	1/44 (0.023; 0.001-0.120)	0/3020 (0.000; 0.000-0.001)	0	0	2	2	0	d-slope-bnd-prop;d-slope-prior	local optimum	fit
+frmtmb_boundary_fit	21/570 (0.037; 0.023-0.056)	19	2	4/44 (0.091; 0.025-0.217)	120/3020 (0.040; 0.033-0.047)	40	0	20	2	6	d-cs-slope-corlim;d-slope-grbyz	boundary	fit
+frmtmb_conv_code	136/570 (0.239; 0.204-0.276)	74	62	26/44 (0.591; 0.432-0.737)	0/3020 (0.000; 0.000-0.001)	20	0	100	9	0	d-cs-slope-corlim;d-gau1e5-sdzero;d-nl-pole-four;d-nl-pole-reslope;d-slope-bnd-prop;d-slope-facyear;d-slope-prior;d-slope-smooth-flat;d-wt-sigma-identity-excess	convergence	fit
+frmtmb_conv_gradient	173/570 (0.304; 0.266-0.343)	103	70	18/44 (0.409; 0.263-0.568)	0/3020 (0.000; 0.000-0.001)	20	0	91	11	0	d-cs-slope-corlim;d-gau1e5-sdzero;d-ill-poly8-bound;d-nl-pole-four;d-nl-pole-reslope;d-nl-ridge-weakprior;d-slope-bnd-prop;d-slope-facyear;d-slope-prior;d-slope-smooth-flat;d-wt-sigma-identity-excess	convergence	fit
+frmtmb_conv_gradient_nonfinite	20/570 (0.035; 0.022-0.054)	20	0	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	0	0	0	1	0	d-prior-start-zero-density	convergence	fit
+frmtmb_converged_at_max	0/570 (0.000; 0.000-0.006)	0	0	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	0	0	1	0	0		convergence	fit
+frmtmb_fit_error	0/570 (0.000; 0.000-0.006)	0	0	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	0	40	0	0	0		fit failure	fit
+frmtmb_gp_basis	40/570 (0.070; 0.051-0.094)	40	0	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	0	0	0	2	0	d-gp-hbypois;d-gp-hsgp-sigz	boundary	fit
+frmtmb_gp_white	20/570 (0.035; 0.022-0.054)	20	0	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	0	0	0	1	0	d-gp-hbypois	boundary	fit
+frmtmb_ill_design	20/570 (0.035; 0.022-0.054)	20	0	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	0	0	0	1	0	d-ill-poly8-bound	conditioning	fit
+frmtmb_latres_laplace	0/570 (0.000; 0.000-0.006)	0	0	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	20	0	0	0	0		approximation	approx
+frmtmb_nl_multistart	18/570 (0.032; 0.019-0.049)	18	0	10/44 (0.227; 0.115-0.378)	0/3020 (0.000; 0.000-0.001)	40	0	11	2	0	d-nl-hill3-probe-dense14;d-nl-hill3-probe-hole19	local optimum	fit
+frmtmb_nl_multistart_unsettled	18/570 (0.032; 0.019-0.049)	18	0	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	0	0	0	2	0	d-nl-hill3-probe-dense14;d-nl-hill3-probe-hole19	convergence	fit
+frmtmb_nl_pole_refused	20/570 (0.035; 0.022-0.054)	20	0	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	0	0	0	2	0	d-nl-pole-four;d-nl-pole-reslope	local optimum	fit
+frmtmb_nl_pole_start	9/570 (0.016; 0.007-0.030)	9	0	13/44 (0.295; 0.168-0.452)	0/3020 (0.000; 0.000-0.001)	0	0	11	1	0	d-nl-pole-reslope	local optimum	fit
+frmtmb_nl_restart	38/570 (0.067; 0.048-0.090)	38	0	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	0	0	0	2	0	d-nl-cumpow-s22;d-nl-pole-ownside	local optimum	fit
+frmtmb_ord_unplaced	0/570 (0.000; 0.000-0.006)	0	0	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	0	0	18	0	0		boundary	fit
+frmtmb_prior_unbounded	20/570 (0.035; 0.022-0.054)	20	0	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	0	0	0	1	0	d-prior-start-zero-density	argument	input
+frmtmb_separation	20/570 (0.035; 0.022-0.054)	0	20	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	0	0	0	1	0	d-sep-linear-prior	separation	fit
+frmtmb_warning	139/570 (0.244; 0.209-0.281)	137	2	9/44 (0.205; 0.098-0.353)	0/3020 (0.000; 0.000-0.001)	20	0	40	8	0	d-cs-slope-corlim;d-nb-cens-start30;d-nb-plateau-start25;d-nl-pole-ownside;d-slope-corclamp-short;d-slope-grbyz;d-slope-yz30;d-wt-sigma-identity-excess	unclassed (generic)	
+simpleWarning	0/570 (0.000; 0.000-0.006)	0	0	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	0	20	0	0	0		not a frmtmb class	

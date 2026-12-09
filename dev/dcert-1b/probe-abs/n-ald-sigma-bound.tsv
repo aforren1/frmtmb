@@ -1,0 +1,6 @@
+id	kind	k	status	fn_fit	h_sec	h_note	hdiag_min	hdiag_min_key	n_flat6	eig_abs_min
+n-ald-sigma-bound	NOREPRO	0	fit	125.85570349689665	7.91549682617188e-05	NA	0	beta:(Intercept)	2	-35.4508223625278
+n-ald-sigma-bound	NOREPRO	1	fit	125.85570349689685	0.00397014617919922	NA	0	beta:(Intercept)	2	-35.4508223625254
+n-ald-sigma-bound	NOREPRO	2	fit	125.85570349689711	5.79357147216797e-05	NA	0	beta:(Intercept)	2	-35.4508223625256
+n-ald-sigma-bound	NOREPRO	3	fit	125.85570349689746	5.98430633544922e-05	NA	0	beta:(Intercept)	2	-36.5997647357103
+n-ald-sigma-bound	NOREPRO	4	fit	125.85570349689762	6.69956207275391e-05	NA	0	beta:(Intercept)	2	-36.5997647357103

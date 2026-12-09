@@ -1,0 +1,6 @@
+id	kind	k	status	fn_fit	h_sec	h_note	hdiag_min	hdiag_min_key	n_flat6	eig_abs_min
+c-ext-learn-rev	CONTROL	0	fit	210.03908280639155	0.000288009643554688	NA	15.5009453029348	beta:alpha_after_reversalafter	0	4.60063374855864
+c-ext-learn-rev	CONTROL	1	fit	210.03908280639152	0.00437498092651367	NA	15.5009453029348	beta:alpha_after_reversalafter	0	4.60063374855862
+c-ext-learn-rev	CONTROL	2	fit	210.03908280639149	0.000267982482910156	NA	15.5009453029348	beta:alpha_after_reversalafter	0	4.60063374855862
+c-ext-learn-rev	CONTROL	3	fit	210.03908280639152	0.000264167785644531	NA	15.5009453029348	beta:alpha_after_reversalafter	0	4.60063374855862
+c-ext-learn-rev	CONTROL	4	fit	210.03908280639155	0.00027012825012207	NA	15.5009453029347	beta:alpha_after_reversalafter	0	4.60063374855858
