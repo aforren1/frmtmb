@@ -1,0 +1,55 @@
+group	path	lines_with_helpers	ran	ran_cases	acted	act_cases	ctl_sec	decide_runs	decide_effects	fate	round	reason
+G1	frmtmb.latent::hmm_warn_symmetric_start	21	40	2			0			KEEP		cold start; not a search
+G1	make_start	217	3965	199			6.71			KEEP		the cold start is the center of the start box (dstarts 8.5)
+G1	nl_domain_start	69	3965	199			3.15			KEEP		cold start
+G1	prior_nl_starts	15	3965	199			0.17			KEEP		cold start
+G1	prior_start_inside	26	3965	199			0.15			KEEP		cold start
+G1	start_ls_plan	108	3965	199			0.84			KEEP		cold start
+G1	unit_theta_start	26	3965	199			0.45			KEEP		cold start
+G10	fit_end_checks	44	3925	197			0.51			KEEP		family checks; no corpus case of the Frechet or GEV class
+G10	frechet_ridge_gain	70	0	0			0			KEEP		no Frechet case
+G10	gev_xi_slope	58	0	0			0			KEEP		no GEV case
+G10	gp_end_warn	22	3925	197			202			FOLD	R1	its warning becomes a certificate reason
+G10	mi_laplace_note	74	3925	197			0.15			KEEP		approximation note
+G10	mixture_ord_degenerate_check	98	20	1			0			KEEP		ran on 1 case
+G10	nl_flat_message	110	3925	197	0	0	15.7			FOLD	R1	its alias warning becomes frmtmb_cert_undetermined; its blanket SE drop (se_explained = nl_flat) is replaced by a per-parameter one (dcert MEDIUM)
+G10	nl_limit_message	109	241	14	0	0	17.8			FOLD	R1	its class becomes a certificate reason
+G2	autoscale_choose	72	20	1			0			KEEP		autoscale decides 4 cases and its ablation makes 2 short (dcond ablate)
+G2	autoscale_prefit	214	625	32			67.1			KEEP		as autoscale_choose
+G2	autoscale_route_b	229	160	8	23	2	0.34	6	changes=1 decides=5	KEEP		decides 2 cases (SE outcomes)
+G2	autoscale_starts	103	625	32	18	5	113	10	decides=1 gains=5 loses=1 none=3	RETIRE-IF	R3	decides 1 case (d-slope-grbyz), which T16 reaches on 5 of 5 draws; filed MEDIUM warning-count clause; its design cases are not in the corpus
+G3	fit_recovery_starts	115	41	3	1	1	0	1	none=1	KEEP		acted on 1 draw; no evidence either way
+G3	open_end_rescue	208	3925	197	0	0	0.65			KEEP		class present, trigger not met
+G3	optimizer_from_best	25	41	3	1	1	0	1	none=1	KEEP		acted on 1 draw
+G4	natural_finish	23	121	7	1	1	0	1	none=1	KEEP		acted on 1 draw
+G4	newton_polish	235	3925	197	39	2	8.95	6	gains=3 none=3	KEEP		gains on 3 of 6 decide runs
+G4	nl_basis_descent	44	3905	196	80	4	4.9	12	gains=3 hurts=3 none=6	KEEP		gains on 3 of 12 decide runs
+G4	optimize_obj	186	3965	199			378			KEEP		the optimizer
+G5	escape_stationary	465	3925	197	0	0	0.25			KEEP-FIX	R1	class present, trigger not met; the HIGH nested-quadrature item (logLik above the maximum) is fixed by re-anchoring after it moves
+G5	mo_search	181	3925	197	0	0	0.22			KEEP		no mo() case in the corpus
+G5	nl_fit_off_saddle	259	340	17			181	41	hurts=3 none=38	KEEP		no decide; triggers the nl_pole_escape interaction (dstarts 8.4)
+G5	prior_conflict_escape	84	3725	187	0	0	0.09			KEEP		class present, trigger not met
+G5	quad_sd_up_escape	17	0	0	0	0	0			KEEP		no quadrature case
+G5	sd_up_escape	61	3925	197	40	2	2.79	6	hurts=3 loses=3	KEEP		no decide of its own (dstarts 8.4)
+G5	smooth_sd_refit	82	3925	197	0	0	91			RETIRE-IF	R2	0 acts in 3925 calls, 91 of 743 control seconds; the only corpus-supported candidate (dstarts 8.4); retire after a corpus case of its design (d3b80d43) passes without it
+G6	frm_allfit	106	0	0			0			KEEP		user-invoked; not run by the corpus
+G6	frmtmb.latent::hmm_starts	313	0	0			0			KEEP-FIX	R1	user-invoked; its refits' conditions are muffled (dcert MEDIUM); its verdict becomes the certificate's
+G6	mixture_starts	502	3925	197	0	0	0.25			KEEP		class present, trigger not met
+G6	nl_sign_probe	321	220	11	79	4	0	12	decides=6 hurts=1 loses=1 none=4	KEEP		decides 2 cases
+G7	ald_polish	992	3925	197	80	4	0.13	8	changes=2 none=6	KEEP		the global proof of the T1 subclass
+G7	elf_sawtooth_mark	132	3925	197	0	0	0.24			KEEP		no quantile_elf case
+G7	elf_scan_late	15	340	17	0	0	201			KEEP		no quantile_elf case
+G7	gp_second_descent	64	3925	197	20	1	0.1	3	gains=3	RETIRE-IF	R3	gains on 3 decide runs, all on cases that stay short; retired with gp_start_scan
+G7	gp_start_scan	900	3965	199	100	5	0.31	15	gains=6 hurts=3 none=6	RETIRE-IF	R3	acts on 100 draws of 5 gp cases, every one still short; its start makes d-gp-hbypois short; T16 reaches 4 of 5 gp cases on 5 of 5 draws; the corpus has no gp control
+G7	nl_pole_escape	789	322	17	33	4	0.03	11	decides=5 gains=6	KEEP		decides 2 cases; H_16 does not reach d-nl-pole-four, -ownside or -loose-pole
+G7	nl_pole_escape_on	23	202	11	33	4	0			KEEP		as nl_pole_escape
+G8	elf_quad_attempt	33	0	0	0	0	0			KEEP		no quadrature case
+G8	importance_fit	339	0	0			0			KEEP		no importance case
+G8	quad_fit	237	0	0			0			KEEP		no quadrature case
+G8	quad_nest_fit	243	0	0			0			KEEP-FIX	R1	no quadrature case in the corpus; the HIGH item rests on dstarts's own runs
+G8	quad_settle	167	0	0	0	0	0			KEEP		no quadrature case
+G9	check_convergence	549	3925	197	149	17	15			FOLD	R1	its local verdicts become the certificate's local part; its classes are renamed (class table)
+G9	check_map_unbounded	33	3925	197			0.09			KEEP		no act recorded
+G9	conv_headroom	114	486	28			0.42			FOLD	R1	part of the local verdict
+G9	nonfinite_not_converged	14	3925	197	0	0	0.19			KEEP		class present, trigger not met
+G9	run_optimizer	82	3965	199			370			KEEP		the optimizer call

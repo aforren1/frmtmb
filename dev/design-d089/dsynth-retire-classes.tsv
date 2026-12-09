@@ -1,0 +1,95 @@
+class	kind	group	scope	fate	reason	fired_defect_wrong	fired_defect_right	fired_control	new_kind	type_change
+frmtmb_gp_laplace	warning	approximation	approx	KEEP	approximation; the corpus does not score it				warning	FALSE
+frmtmb_latres_laplace	warning	approximation	approx	KEEP	approximation	0/570 (0.000; 0.000-0.006)	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	warning	FALSE
+frmtmb_mi_laplace_error	error,warning	approximation	approx	KEEP	approximation				error,warning	FALSE
+frmtmb_quad_bound	error	approximation	approx	KEEP	approximation refusal; no quadrature case				error	FALSE
+frmtmb_quad_kinked	error	approximation	approx	KEEP	approximation refusal; no quadrature case				error	FALSE
+frmtmb_quad_refused	error	approximation	input	KEEP	out of the certificate's scope (input)				error	FALSE
+frmtmb_quad_unanchored	warning	approximation	approx	KEEP	approximation				warning	FALSE
+frmtmb_autocor_se_latent	error	argument	input	KEEP	out of the certificate's scope (input)				error	FALSE
+frmtmb_eam_contaminant_range_error	error	argument	input	KEEP	out of the certificate's scope (input)				error	FALSE
+frmtmb_new_levels	error	argument	postfit	KEEP	out of the certificate's scope (postfit)				error	FALSE
+frmtmb_prior_unbounded	warning	argument	input	KEEP	out of the certificate's scope (input)	20/570 (0.035; 0.022-0.054)	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	warning	FALSE
+frmtmb_ranef_condvar	error	argument	input	KEEP	out of the certificate's scope (input)				error	FALSE
+frmtmb_gp_nugget	warning	boundary	fit	KEEP	boundary note; no corpus firing				warning	FALSE
+frmtmb_prior_unbounded_local	warning	boundary	fit	KEEP	no corpus firing				warning	FALSE
+frmtmb_ill_design	warning	conditioning	fit	KEEP	fired on 20 wrong draws, 0 right (dcert 6.3)	20/570 (0.035; 0.022-0.054)	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	warning	FALSE
+frmtmb_quad_runoff	warning	convergence	fit	KEEP	no quadrature case in the corpus				warning	FALSE
+frmtmb_quad_unsettled	warning	convergence	approx	KEEP	no quadrature case in the corpus				warning	FALSE
+frmtmb_autocor_dense_fallback	warning	cost	cost	KEEP	out of the certificate's scope (cost)				warning	FALSE
+frmtmb_latres_dense	error	cost	cost	KEEP	out of the certificate's scope (cost)				error	FALSE
+frmtmb_latres_se_skipped	message	cost	cost	KEEP	out of the certificate's scope (cost)				message	FALSE
+frmtmb_ranef_dense	warning	cost	cost	KEEP	out of the certificate's scope (cost)				warning	FALSE
+frmtmb_autocor_gap	message	data	input	KEEP	out of the certificate's scope (input)				message	FALSE
+frmtmb_eam_units_warning	warning	data	input	KEEP	out of the certificate's scope (input)				warning	FALSE
+frmtmb_me_missing	warning	data	postfit	KEEP	out of the certificate's scope (postfit)				warning	FALSE
+frmtmb_autocor_jacobian_unchecked	warning	extension API	api	KEEP	out of the certificate's scope (api)				warning	FALSE
+frmtmb_cdf_slot_renamed	error	extension API	api	KEEP	out of the certificate's scope (api)				error	FALSE
+frmtmb_extension_missing	error	extension API	api	KEEP	out of the certificate's scope (api)				error	FALSE
+frmtmb_ald_no_laplace	error	family range	input	KEEP	out of the certificate's scope (input)				error	FALSE
+frmtmb_autoscale_prefit_error	error	fit failure	fit	KEEP	refused level				error	FALSE
+frmtmb_discrete_loglik	warning	fit failure	fit	KEEP	fit failure				warning	FALSE
+frmtmb_fit_error	error	fit failure	fit	KEEP	refused level	0/570 (0.000; 0.000-0.006)	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	error	FALSE
+frmtmb_design_capped	warning	identifiability	input	KEEP	out of the certificate's scope (input)				warning	FALSE
+frmtmb_loglik_infinite	warning	post-fit	postfit	KEEP	out of the certificate's scope (postfit)				warning	FALSE
+frmtmb_loglik_inner_prior	error	post-fit	postfit	KEEP	out of the certificate's scope (postfit)				error	FALSE
+frmtmb_loglik_not_finite	error	post-fit	postfit	KEEP	out of the certificate's scope (postfit)				error	FALSE
+frmtmb_osa_nonfinite	warning	post-fit	postfit	KEEP	out of the certificate's scope (postfit)				warning	FALSE
+frmtmb_osa_quadrature	error	post-fit	postfit	KEEP	out of the certificate's scope (postfit)				error	FALSE
+frmtmb_osa_weight	warning	post-fit	postfit	KEEP	out of the certificate's scope (postfit)				warning	FALSE
+frmtmb_prior_ic	error	post-fit	postfit	KEEP	out of the certificate's scope (postfit)				error	FALSE
+frmtmb_quad_nested_unsupported	error	post-fit	postfit	KEEP	out of the certificate's scope (postfit)				error	FALSE
+frmtmb_draw_dims	warning	prediction	postfit	KEEP	out of the certificate's scope (postfit)				warning	FALSE
+frmtmb_draw_held	message	prediction	postfit	KEEP	out of the certificate's scope (postfit)				message	FALSE
+frmtmb_draw_narrowed	message	prediction	postfit	KEEP	out of the certificate's scope (postfit)				message	FALSE
+frmtmb_draw_pareto	warning	prediction	postfit	KEEP	out of the certificate's scope (postfit)				warning	FALSE
+frmtmb_draw_reweighted	message	prediction	postfit	KEEP	out of the certificate's scope (postfit)				message	FALSE
+frmtmb_draw_rule	warning	prediction	postfit	KEEP	out of the certificate's scope (postfit)				warning	FALSE
+frmtmb_draw_wide_tail	warning	prediction	postfit	KEEP	out of the certificate's scope (postfit)				warning	FALSE
+frmtmb_interop_mean_na	error	prediction	postfit	KEEP	out of the certificate's scope (postfit)				error	FALSE
+frmtmb_interop_se_part	warning	prediction	postfit	KEEP	out of the certificate's scope (postfit)				warning	FALSE
+frmtmb_mean_not_finite	warning	prediction	postfit	KEEP	out of the certificate's scope (postfit)				warning	FALSE
+frmtmb_mean_unsettled	warning	prediction	postfit	KEEP	out of the certificate's scope (postfit)				warning	FALSE
+frmtmb_modes_conditional_se	warning	prediction	postfit	KEEP	out of the certificate's scope (postfit)				warning	FALSE
+frmtmb_modes_no_condsd	warning	prediction	postfit	KEEP	out of the certificate's scope (postfit)				warning	FALSE
+frmtmb_nl_new_level	error,warning	prediction	postfit	KEEP	out of the certificate's scope (postfit)				error,warning	FALSE
+frmtmb_predict_na	warning	prediction	postfit	KEEP	out of the certificate's scope (postfit)				warning	FALSE
+frmtmb_ps_span_warning	warning	prediction	postfit	KEEP	out of the certificate's scope (postfit)				warning	FALSE
+frmtmb_se_lost_prediction	warning	prediction	postfit	KEEP	out of the certificate's scope (postfit)				warning	FALSE
+frmtmb_ald_profile	warning	SE	postfit	KEEP	out of the certificate's scope (postfit)				warning	FALSE
+frmtmb_cov_products	warning	SE	postfit	KEEP	out of the certificate's scope (postfit)				warning	FALSE
+frmtmb_frechet_nu_edge	warning	family range	fit	KEEP-SUB	family edge; subclass of frmtmb_cert_edge; no corpus case				warning	FALSE
+frmtmb_frechet_nu_near_edge	message	family range	fit	KEEP-SUB	as frmtmb_frechet_nu_edge				message	FALSE
+frmtmb_gev_xi_edge	warning	family range	fit	KEEP-SUB	as frmtmb_frechet_nu_edge				warning	FALSE
+frmtmb_gev_xi_near_edge	message	family range	fit	KEEP-SUB	as frmtmb_frechet_nu_edge				message	FALSE
+frmtmb_gev_xi_nonregular	message	family range	fit	KEEP-SUB	as frmtmb_frechet_nu_edge				message	FALSE
+frmtmb_latres_dispersion	warning	limit	fit	KEEP-SUB	subclass of frmtmb_cert_edge				warning	FALSE
+frmtmb_ald_no_se	error,warning	SE	fit	KEEP-SUB	policy class of every asym_laplace fit; subclass of frmtmb_cert_edge	20/570 (0.035; 0.022-0.054)	0/44 (0.000; 0.000-0.080)	40/3020 (0.013; 0.009-0.018)	error,warning	FALSE
+frmtmb_boundary_fit	message	boundary	fit	RENAME-frmtmb_cert_edge	grouped sd at 0; keeps its class under check_se = stop	21/570 (0.037; 0.023-0.056)	4/44 (0.091; 0.025-0.217)	120/3020 (0.040; 0.033-0.047)	message	FALSE
+frmtmb_gp_basis	message,warning	boundary	fit	RENAME-frmtmb_cert_edge	message form only when the starts agree (dcert MEDIUM: certifies short gp fits); warning form to frmtmb_cert_short	40/570 (0.070; 0.051-0.094)	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	message,warning	FALSE
+frmtmb_gp_white	message,warning	boundary	fit	RENAME-frmtmb_cert_edge	as frmtmb_gp_basis	20/570 (0.035; 0.022-0.054)	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	message,warning	FALSE
+frmtmb_limit_fit	message	limit	fit	RENAME-frmtmb_cert_edge	coefficient at the end of its range				message	FALSE
+frmtmb_separation	warning	separation	fit	RENAME-frmtmb_cert_edge	maximum at infinity, raised as a warning as in 0.88.0; not under a proper prior on the coefficient (dsynth SE run, d-sep-linear-prior)	20/570 (0.035; 0.022-0.054)	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	warning	FALSE
+frmtmb_autoscale_starts	message	local optimum	fit	RENAME-frmtmb_cert_moved	another start's point reported	8/570 (0.014; 0.006-0.027)	1/44 (0.023; 0.001-0.120)	0/3020 (0.000; 0.000-0.001)	message	FALSE
+frmtmb_mixture_step_start	message	local optimum	fit	RENAME-frmtmb_cert_moved	another start's point reported				message	FALSE
+frmtmb_mixture_swap	message	local optimum	fit	RENAME-frmtmb_cert_moved	another start's point reported				message	FALSE
+frmtmb_nl_multistart	message	local optimum	fit	RENAME-frmtmb_cert_moved	another start's point reported	18/570 (0.032; 0.019-0.049)	10/44 (0.227; 0.115-0.378)	0/3020 (0.000; 0.000-0.001)	message	FALSE
+frmtmb_nl_pole_start	message	local optimum	fit	RENAME-frmtmb_cert_moved	another start's point reported	9/570 (0.016; 0.007-0.030)	13/44 (0.295; 0.168-0.452)	0/3020 (0.000; 0.000-0.001)	message	FALSE
+frmtmb_nl_restart	message	local optimum	fit	RENAME-frmtmb_cert_moved	another start's point reported	38/570 (0.067; 0.048-0.090)	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	message	FALSE
+frmtmb_prior_multistart	message	local optimum	fit	RENAME-frmtmb_cert_moved	another start's point reported				message	FALSE
+frmtmb_ord_unplaced	warning	boundary	fit	RENAME-frmtmb_cert_se	SE reason	0/570 (0.000; 0.000-0.006)	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	warning	FALSE
+frmtmb_joint_lossy	warning	SE	fit	RENAME-frmtmb_cert_se	SE reason				warning	FALSE
+frmtmb_conv_code	warning	convergence	fit	RENAME-frmtmb_cert_short	local verdict	136/570 (0.239; 0.204-0.276)	26/44 (0.591; 0.432-0.737)	0/3020 (0.000; 0.000-0.001)	warning	FALSE
+frmtmb_conv_gradient	warning	convergence	fit	RENAME-frmtmb_cert_short	local verdict	173/570 (0.304; 0.266-0.343)	18/44 (0.409; 0.263-0.568)	0/3020 (0.000; 0.000-0.001)	warning	FALSE
+frmtmb_conv_gradient_nonfinite	warning	convergence	fit	RENAME-frmtmb_cert_short	local verdict	20/570 (0.035; 0.022-0.054)	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	warning	FALSE
+frmtmb_nl_multistart_unsettled	warning	convergence	fit	RENAME-frmtmb_cert_short	starts disagree	18/570 (0.032; 0.019-0.049)	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	warning	FALSE
+frmtmb_ald_local	warning	local optimum	fit	RENAME-frmtmb_cert_short	proved local only	20/570 (0.035; 0.022-0.054)	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	warning	FALSE
+frmtmb_laplace_sawtooth	warning	local optimum	fit	RENAME-frmtmb_cert_short	a higher point on the sawtooth; no corpus case				warning	FALSE
+frmtmb_nl_local	message	local optimum	fit	RENAME-frmtmb_cert_short	proved local only				warning	TRUE
+frmtmb_nl_pole	warning	local optimum	fit	RENAME-frmtmb_cert_short	stop at a pole				warning	FALSE
+frmtmb_nl_pole_carried	warning	local optimum	fit	RENAME-frmtmb_cert_short	pole carried				warning	FALSE
+frmtmb_nl_pole_refused	message	local optimum	fit	RENAME-frmtmb_cert_short	escape refused	20/570 (0.035; 0.022-0.054)	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	warning	TRUE
+frmtmb_nl_pole_wall	warning	local optimum	fit	RENAME-frmtmb_cert_short	stop at a pole wall				warning	FALSE
+frmtmb_nl_saddle	warning	local optimum	fit	RENAME-frmtmb_cert_short	stop at a saddle				warning	FALSE
+frmtmb_nl_limit	warning	identifiability	fit	RENAME-frmtmb_cert_undetermined	a direction the data do not determine				warning	FALSE
+frmtmb_converged_at_max	message	convergence	fit	RENAME-none	a stop measured at the maximum is certified; no condition	0/570 (0.000; 0.000-0.006)	0/44 (0.000; 0.000-0.080)	0/3020 (0.000; 0.000-0.001)	none	TRUE
