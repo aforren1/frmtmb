@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+d-nl-hill3-probe-hole19	beta:a_(Intercept)	 0.90992919403313866	NA	FALSE
+d-nl-hill3-probe-hole19	beta:e_(Intercept)	 2.02126592468478705	NA	FALSE
+d-nl-hill3-probe-hole19	betad:sigma_(Intercept)	-1.63957997074090978	NA	FALSE

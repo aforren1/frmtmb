@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+d-nl-pole-ownside	beta:a_(Intercept)	 0.99898352219935949	NA	FALSE
+d-nl-pole-ownside	beta:b_(Intercept)	 5.99929770496179504	NA	FALSE
+d-nl-pole-ownside	betad:sigma_(Intercept)	-2.99674509062811856	NA	FALSE

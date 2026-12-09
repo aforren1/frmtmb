@@ -1,0 +1,8 @@
+id	key	p	shift_diff	at_limit
+c-ext-surv-rp-tvc	beta:(Intercept)	-3.82133875888611962	NA	FALSE
+c-ext-surv-rp-tvc	beta:groupMedium	 1.46670604236397772	NA	FALSE
+c-ext-surv-rp-tvc	beta:groupPoor	 2.57336724157565788	NA	FALSE
+c-ext-surv-rp-tvc	betad:gamma1_(Intercept)	 3.47425394055793157	NA	FALSE
+c-ext-surv-rp-tvc	betad:gamma1_groupMedium	-0.42342899168372106	NA	FALSE
+c-ext-surv-rp-tvc	betad:gamma1_groupPoor	-0.70128754629218071	NA	FALSE
+c-ext-surv-rp-tvc	betad:gamma2_(Intercept)	 0.24703531082260288	NA	FALSE

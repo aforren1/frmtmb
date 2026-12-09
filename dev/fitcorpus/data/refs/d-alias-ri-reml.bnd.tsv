@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+d-alias-ri-reml	betad:sigma_(Intercept)	-0.63214316506113910	NA	FALSE
+d-alias-ri-reml	theta:theta_1	-0.72366059267871641	NA	FALSE
+d-alias-ri-reml	theta:theta_2	-0.72366059267871563	NA	FALSE

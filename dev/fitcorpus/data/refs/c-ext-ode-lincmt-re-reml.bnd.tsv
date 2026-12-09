@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-ext-ode-lincmt-re-reml	betad:sigma_(Intercept)	-1.2800464897445976	NA	FALSE
+c-ext-ode-lincmt-re-reml	theta:theta_1	-1.0977468649788116	NA	FALSE
+c-ext-ode-lincmt-re-reml	theta:theta_2	-2.1739237218951288	NA	FALSE

@@ -1,0 +1,6 @@
+id	key	outer	p_ref	p_ref_t	se_ref
+d-nl-cumpow-s22	beta:a_(Intercept)	TRUE	NA	NA	NA
+d-nl-cumpow-s22	beta:b_(Intercept)	TRUE	NA	NA	NA
+d-nl-cumpow-s22	tau_raw:tau_raw_1	TRUE	NA	NA	NA
+d-nl-cumpow-s22	tau_raw:tau_raw_2	TRUE	NA	NA	NA
+d-nl-cumpow-s22	tau_raw:tau_raw_3	TRUE	NA	NA	NA

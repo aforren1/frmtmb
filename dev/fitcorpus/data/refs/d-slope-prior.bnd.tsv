@@ -1,0 +1,7 @@
+id	key	p	shift_diff	at_limit
+d-slope-prior	beta:(Intercept)	-2.1957894491273912e+01	NA	FALSE
+d-slope-prior	beta:x	 1.1239363253502584e-02	NA	FALSE
+d-slope-prior	betad:sigma_(Intercept)	 1.6369207679719288e-02	NA	FALSE
+d-slope-prior	theta:theta_1	 1.0019599854532405e+01	368.21021348477	FALSE
+d-slope-prior	theta:theta_2	 2.4186848949053443e+00	NA	FALSE
+d-slope-prior	theta:theta_3	-4.4279791735883235e+04	-5.20489118116529e-06	TRUE

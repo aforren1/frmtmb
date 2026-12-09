@@ -1,0 +1,10 @@
+id	key	p	shift_diff	at_limit
+d-gp-byiso-step	beta:(Intercept)	-0.0022974657427967523	NA	FALSE
+d-gp-byiso-step	beta:gb	 0.0728107419990682431	NA	FALSE
+d-gp-byiso-step	betad:sigma_(Intercept)	-2.0919284632007024705	NA	FALSE
+d-gp-byiso-step	theta:theta_1	-0.1129049742278516594	NA	FALSE
+d-gp-byiso-step	theta:theta_2	 0.2648244870159898179	NA	FALSE
+d-gp-byiso-step	theta:theta_3	 0.5803960442755859983	NA	FALSE
+d-gp-byiso-step	theta:theta_4	-0.0993663436953277635	NA	FALSE
+d-gp-byiso-step	theta:theta_5	-1.4130552125191409019	NA	FALSE
+d-gp-byiso-step	theta:theta_6	11.8294970743487919407	-2.12674677868563e-08	TRUE

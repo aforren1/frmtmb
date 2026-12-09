@@ -1,0 +1,11 @@
+id	key	p	shift_diff	at_limit
+d-slope-facyear	beta:(Intercept)	   0.573359777012977356	NA	FALSE
+d-slope-facyear	beta:trt	   0.143375001913891437	NA	FALSE
+d-slope-facyear	beta:x	   0.217825179637499478	NA	FALSE
+d-slope-facyear	betad:sigma_(Intercept)	   0.077128279788507531	NA	FALSE
+d-slope-facyear	theta:theta_1	  -1.044098886111766156	NA	FALSE
+d-slope-facyear	theta:theta_2	  -0.711909215004359996	NA	FALSE
+d-slope-facyear	theta:theta_3	  -1.031351531935015275	NA	FALSE
+d-slope-facyear	theta:theta_4	   0.829946362607951738	NA	FALSE
+d-slope-facyear	theta:theta_5	  68.826748698627014278	0.00068140053440402	TRUE
+d-slope-facyear	theta:theta_6	-427.910235643160945074	1.73339649336413e-05	TRUE

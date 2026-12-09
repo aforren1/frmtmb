@@ -1,0 +1,6 @@
+id	key	p	shift_diff	at_limit
+c-gau-nested-b	beta:(Intercept)	  0.39932464431737452	NA	FALSE
+c-gau-nested-b	beta:x	  0.57091090718500959	NA	FALSE
+c-gau-nested-b	betad:sigma_(Intercept)	 -0.28725808746497694	NA	FALSE
+c-gau-nested-b	theta:theta_1	 -0.51241227152712543	NA	FALSE
+c-gau-nested-b	theta:theta_2	-10.31933812424055574	-2.03307592983037e-08	TRUE

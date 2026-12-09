@@ -1,0 +1,6 @@
+id	key	p	shift_diff	at_limit
+d-ord-shift1e6-pow	beta:w1	-4.9123149503536057e+05	NA	FALSE
+d-ord-shift1e6-pow	beta:I(w1^2)	 2.4561589564901434e-01	NA	FALSE
+d-ord-shift1e6-pow	tau_raw:tau_raw_1	-2.4561559938671320e+11	NA	FALSE
+d-ord-shift1e6-pow	tau_raw:tau_raw_2	-3.8666108356964379e-01	NA	FALSE
+d-ord-shift1e6-pow	tau_raw:tau_raw_3	-5.1216200319900852e-02	NA	FALSE

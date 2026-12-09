@@ -1,0 +1,5 @@
+id	key	p_ref	p_ref_t	p_fit	se_ref	se_fn	se_indep	outer	se_use
+d-nl-hill-step	twin:Emax	10.000459317005	10.000459317005	NA	NA	NA	NA	TRUE	NA
+d-nl-hill-step	twin:log_EC50	1.7003756126618	1.7003756126618	NA	NA	NA	NA	TRUE	NA
+d-nl-hill-step	twin:log_h	6.18919315248157	6.18919315248157	NA	NA	NA	NA	TRUE	NA
+d-nl-hill-step	twin:log_sigma	-0.661328380517944	-0.661328380517944	NA	NA	NA	NA	TRUE	NA

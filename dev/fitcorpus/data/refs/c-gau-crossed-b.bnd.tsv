@@ -1,0 +1,6 @@
+id	key	p	shift_diff	at_limit
+c-gau-crossed-b	beta:(Intercept)	 0.50348259262286843	NA	FALSE
+c-gau-crossed-b	beta:x	 0.51479458987296689	NA	FALSE
+c-gau-crossed-b	betad:sigma_(Intercept)	-0.17603565193283735	NA	FALSE
+c-gau-crossed-b	theta:theta_1	-0.21134752003989504	NA	FALSE
+c-gau-crossed-b	theta:theta_2	-1.64813099406439645	NA	FALSE

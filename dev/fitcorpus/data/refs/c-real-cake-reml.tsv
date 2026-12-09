@@ -1,0 +1,7 @@
+id	key	p_ref	p_ref_t	p_fit	se_ref	se_fn	se_indep	outer	at_bound	box_lo	box_hi	se_use
+c-real-cake-reml	betad:sigma_(Intercept)	1.5152459946862613	1.5152459946862613	1.5152459946862613	0.0472455592527238	0.0472455592527037	                  NA	TRUE	FALSE	0.51524599468626131	3.0422460153116351	0.047245559252723800
+c-real-cake-reml	theta:theta_1	1.8664196704344336	1.8664196704344336	1.8664196704344336	0.118182491984553	0.118182491984881	0.118182483515583775	TRUE	FALSE	0.86641967043443358	3.0794415416798357	0.118182491984552995
+c-real-cake-reml	beta:(Intercept)	                NA	                NA	                NA	3.67894601746036	3.67894601746036	3.678946009443051945	FALSE	NA	                 NA	                NA	3.678946017460360096
+c-real-cake-reml	beta:recipeB	                NA	                NA	                NA	2.45625334856972	2.45625334856972	2.456253314814325517	FALSE	NA	                 NA	                NA	2.456253348569719996
+c-real-cake-reml	beta:recipeC	                NA	                NA	                NA	2.45625334856972	2.45625334856972	2.456253314814325517	FALSE	NA	                 NA	                NA	2.456253348569719996
+c-real-cake-reml	beta:temp	                NA	                NA	                NA	0.0162157743749781	0.0162157743749781	0.016215774393418737	FALSE	NA	                 NA	                NA	0.016215774374978099

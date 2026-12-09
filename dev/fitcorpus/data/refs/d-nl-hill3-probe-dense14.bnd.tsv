@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+d-nl-hill3-probe-dense14	beta:a_(Intercept)	 1.0258265598852030	NA	FALSE
+d-nl-hill3-probe-dense14	beta:e_(Intercept)	 1.9999320597095320	NA	FALSE
+d-nl-hill3-probe-dense14	betad:sigma_(Intercept)	-1.5278842732689517	NA	FALSE

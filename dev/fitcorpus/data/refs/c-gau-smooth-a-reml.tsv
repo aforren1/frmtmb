@@ -1,0 +1,5 @@
+id	key	p_ref	p_ref_t	p_fit	se_ref	se_fn	se_indep	outer	at_bound	box_lo	box_hi	se_use
+c-gau-smooth-a-reml	betad:sigma_(Intercept)	-0.2645079271621420	-0.2645079271621420	-0.2645079271621420	0.0510565355507928	0.051056535541579	NA	TRUE	FALSE	-1.2645079271621420	1.1125766969249167	0.051056535550792800
+c-gau-smooth-a-reml	theta:theta_1	 1.4848947894715683	 1.4848947894715683	 1.4848947894715683	0.385234449773556	0.385234449748449	NA	TRUE	FALSE	-1.9261722032351658	3.4110669927067341	0.385234449773555976
+c-gau-smooth-a-reml	beta:(Intercept)	                 NA	                 NA	                 NA	0.0542763543291195	0.0542763543291195	NA	FALSE	NA	                 NA	                NA	0.054276354329119501
+c-gau-smooth-a-reml	beta:s(x).fx1	                 NA	                 NA	                 NA	6.13376123706044	6.13376123693874	NA	FALSE	NA	                 NA	                NA	6.133761237060440408

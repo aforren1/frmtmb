@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+d-nb-cens-start30	beta:(Intercept)	1.18236434338144947	NA	FALSE
+d-nb-cens-start30	beta:x	0.55777387617289398	NA	FALSE
+d-nb-cens-start30	betad:shape_(Intercept)	1.60644316252276509	NA	FALSE

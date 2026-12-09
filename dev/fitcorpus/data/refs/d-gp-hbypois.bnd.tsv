@@ -1,0 +1,9 @@
+id	key	p	shift_diff	at_limit
+d-gp-hbypois	beta:(Intercept)	  1.025878159605737583	NA	FALSE
+d-gp-hbypois	beta:gb	 -0.011797822221561937	NA	FALSE
+d-gp-hbypois	theta:theta_1	 -1.210874580540908463	NA	FALSE
+d-gp-hbypois	theta:theta_2	  0.246926630453780022	NA	FALSE
+d-gp-hbypois	theta:theta_3	 -0.625142518185714868	NA	FALSE
+d-gp-hbypois	theta:theta_4	  0.358224556476374023	NA	FALSE
+d-gp-hbypois	theta:theta_5	  3.169876206280056508	NA	FALSE
+d-gp-hbypois	theta:theta_6	-10.061979186240558093	11.6454250315344	FALSE

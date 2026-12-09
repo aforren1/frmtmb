@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+d-nb-plateau-start25	beta:(Intercept)	0.99299819289058988	NA	FALSE
+d-nb-plateau-start25	beta:x	0.30158596746190486	NA	FALSE
+d-nb-plateau-start25	betad:shape_(Intercept)	0.76132790205954237	NA	FALSE

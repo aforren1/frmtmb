@@ -1,0 +1,6 @@
+id	key	p	shift_diff	at_limit
+c-ext-spat-spde-1d	beta:(Intercept)	 0.41877608438903696	NA	FALSE
+c-ext-spat-spde-1d	beta:x	 0.40904190960881914	NA	FALSE
+c-ext-spat-spde-1d	betad:sigma_(Intercept)	-1.43477566548252522	NA	FALSE
+c-ext-spat-spde-1d	theta:theta_1	 0.34297201189642001	NA	FALSE
+c-ext-spat-spde-1d	theta:theta_2	-0.42250331209342312	NA	FALSE

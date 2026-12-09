@@ -1,0 +1,11 @@
+id	key	p	shift_diff	at_limit
+d-ill-poly8-bound	beta:(Intercept)	-3.1961971548137382e+04	NA	FALSE
+d-ill-poly8-bound	beta:x1	 1.8260933278790460e+05	NA	FALSE
+d-ill-poly8-bound	beta:x2	-4.5209901802951167e+05	NA	FALSE
+d-ill-poly8-bound	beta:x3	 6.3366739383516053e+05	NA	FALSE
+d-ill-poly8-bound	beta:x4	-5.5009433239488490e+05	NA	FALSE
+d-ill-poly8-bound	beta:x5	 3.0295479533903999e+05	NA	FALSE
+d-ill-poly8-bound	beta:x6	-1.0339725306218666e+05	NA	FALSE
+d-ill-poly8-bound	beta:x7	 2.0000704271240800e+04	NA	FALSE
+d-ill-poly8-bound	beta:x8	-1.6793373174129579e+03	NA	FALSE
+d-ill-poly8-bound	betad:sigma_(Intercept)	-1.6540030125318848e+00	NA	FALSE

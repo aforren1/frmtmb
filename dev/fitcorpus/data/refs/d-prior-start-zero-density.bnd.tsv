@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+d-prior-start-zero-density	beta:(Intercept)	 1.0637735240050465446	NA	FALSE
+d-prior-start-zero-density	beta:z	 0.0068220794882909762	NA	FALSE
+d-prior-start-zero-density	betad:sigma_(Intercept)	-0.3634474690111806350	NA	FALSE

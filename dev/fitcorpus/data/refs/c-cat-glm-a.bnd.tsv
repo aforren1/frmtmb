@@ -1,0 +1,5 @@
+id	key	p	shift_diff	at_limit
+c-cat-glm-a	beta:mu2_(Intercept)	 0.052179337457681552	NA	FALSE
+c-cat-glm-a	beta:mu2_x	 0.507851427882708317	NA	FALSE
+c-cat-glm-a	beta:mu3_(Intercept)	-0.601525453926684661	NA	FALSE
+c-cat-glm-a	beta:mu3_x	-0.711077706674407839	NA	FALSE

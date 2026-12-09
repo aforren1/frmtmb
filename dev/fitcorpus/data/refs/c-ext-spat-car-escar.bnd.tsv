@@ -1,0 +1,5 @@
+id	key	p	shift_diff	at_limit
+c-ext-spat-car-escar	beta:(Intercept)	 1.27745918403296699	NA	FALSE
+c-ext-spat-car-escar	betad:sigma_(Intercept)	-0.67615501313231652	NA	FALSE
+c-ext-spat-car-escar	theta:theta_1	 0.10567959196181585	NA	FALSE
+c-ext-spat-car-escar	theta:theta_2	 2.96855118119552763	NA	FALSE

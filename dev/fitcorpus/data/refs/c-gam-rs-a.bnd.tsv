@@ -1,0 +1,7 @@
+id	key	p	shift_diff	at_limit
+c-gam-rs-a	beta:(Intercept)	 0.20183384700585316	NA	FALSE
+c-gam-rs-a	beta:x	 0.47767101387130756	NA	FALSE
+c-gam-rs-a	betad:shape_(Intercept)	 1.47747834728869099	NA	FALSE
+c-gam-rs-a	theta:theta_1	-0.73216844589358276	NA	FALSE
+c-gam-rs-a	theta:theta_2	-1.34142622977090720	NA	FALSE
+c-gam-rs-a	theta:theta_3	 0.27923797029907077	NA	FALSE

@@ -1,0 +1,5 @@
+id	key	p	shift_diff	at_limit
+c-gau-smooth-b	beta:(Intercept)	 0.42611467154513016	NA	FALSE
+c-gau-smooth-b	beta:s(x).fx1	10.19421806388278995	NA	FALSE
+c-gau-smooth-b	betad:sigma_(Intercept)	-0.17028218352830263	NA	FALSE
+c-gau-smooth-b	theta:theta_1	 1.17164928816721270	NA	FALSE

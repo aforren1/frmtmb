@@ -1,0 +1,6 @@
+id	key	p	shift_diff	at_limit
+c-ordb-glm-a	beta:(Intercept)	 0.30313586762340078	NA	FALSE
+c-ordb-glm-a	beta:x	 0.47895895287342805	NA	FALSE
+c-ordb-glm-a	betad:phi_(Intercept)	 1.73769667002684880	NA	FALSE
+c-ordb-glm-a	betad:xi_(Intercept)	-4.42346894138091518	NA	FALSE
+c-ordb-glm-a	betad:kappa_(Intercept)	 2.31201523070782544	NA	FALSE

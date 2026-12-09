@@ -1,0 +1,5 @@
+id	key	p	shift_diff	at_limit
+c-weib-ri-a	beta:(Intercept)	 0.40292757886339919	NA	FALSE
+c-weib-ri-a	beta:x	 0.46662395182517846	NA	FALSE
+c-weib-ri-a	betad:shape_(Intercept)	 0.71033928348593323	NA	FALSE
+c-weib-ri-a	theta:theta_1	-0.78263584308892131	NA	FALSE

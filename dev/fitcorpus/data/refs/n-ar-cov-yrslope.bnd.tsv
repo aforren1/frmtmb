@@ -1,0 +1,8 @@
+id	key	p	shift_diff	at_limit
+n-ar-cov-yrslope	beta:(Intercept)	   0.32483000096524683	NA	FALSE
+n-ar-cov-yrslope	beta:x	   0.40067832311477825	NA	FALSE
+n-ar-cov-yrslope	theta:theta_1	  -0.28244226021758406	NA	FALSE
+n-ar-cov-yrslope	theta:theta_2	  -2.17350557753679174	NA	FALSE
+n-ar-cov-yrslope	theta:theta_3	 476.02540601954569865	-2.00373051484348e-09	TRUE
+n-ar-cov-yrslope	theta:theta_4	-198.34273248974247394	5.30917532159947e-11	TRUE
+n-ar-cov-yrslope	theta:theta_5	   8.01924824870591557	5.2409632189665e-11	TRUE

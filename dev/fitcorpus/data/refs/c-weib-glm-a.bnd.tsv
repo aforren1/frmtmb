@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-weib-glm-a	beta:(Intercept)	0.31732615305963197	NA	FALSE
+c-weib-glm-a	beta:x	0.44806445569167280	NA	FALSE
+c-weib-glm-a	betad:shape_(Intercept)	0.68941345471423687	NA	FALSE

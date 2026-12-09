@@ -1,0 +1,5 @@
+id	key	p	shift_diff	at_limit
+n-slope-neg-reml	betad:sigma_(Intercept)	   0.051048673663823228	NA	FALSE
+n-slope-neg-reml	theta:theta_1	  -0.480891313710375634	NA	FALSE
+n-slope-neg-reml	theta:theta_2	  -1.306695724396568892	NA	FALSE
+n-slope-neg-reml	theta:theta_3	-663.646856597034343395	-6.9159796112217e-08	TRUE

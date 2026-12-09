@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-zip-glm-a	beta:(Intercept)	 0.41161697017005228	NA	FALSE
+c-zip-glm-a	beta:x	 0.44263173101003411	NA	FALSE
+c-zip-glm-a	betad:zi_(Intercept)	-0.99530883717153362	NA	FALSE

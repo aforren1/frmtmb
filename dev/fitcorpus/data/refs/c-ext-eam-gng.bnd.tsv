@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-ext-eam-gng	beta:(Intercept)	0.89228413050209154	NA	FALSE
+c-ext-eam-gng	betad:bs_(Intercept)	0.34170399642014809	NA	FALSE
+c-ext-eam-gng	betad:ndt_(Intercept)	1.70613940321959201	NA	FALSE

@@ -1,0 +1,7 @@
+id	key	p	shift_diff	at_limit
+d-ald-qz-sigz	beta:(Intercept)	 1.090008292156008141	NA	FALSE
+d-ald-qz-sigz	beta:x	 0.423441442063133722	NA	FALSE
+d-ald-qz-sigz	betad:sigma_(Intercept)	-1.007169296960959803	NA	FALSE
+d-ald-qz-sigz	betad:sigma_z	 0.037217957342756229	NA	FALSE
+d-ald-qz-sigz	betad:quantile_(Intercept)	 0.210018624606319870	NA	FALSE
+d-ald-qz-sigz	betad:quantile_z	 0.047588883104483497	NA	FALSE

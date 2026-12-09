@@ -1,0 +1,5 @@
+id	key	p	shift_diff	at_limit
+n-slope-noint	beta:(Intercept)	 0.617436398870630399	NA	FALSE
+n-slope-noint	beta:x	-0.019705462880619782	NA	FALSE
+n-slope-noint	betad:sigma_(Intercept)	 0.171096105756120276	NA	FALSE
+n-slope-noint	theta:theta_1	-3.749415102769514174	NA	FALSE

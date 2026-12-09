@@ -1,0 +1,7 @@
+id	key	p	shift_diff	at_limit
+d-cs-slope-corlim	beta:(Intercept)	 0.92976074002155640	NA	FALSE
+d-cs-slope-corlim	beta:x	 2.13630972616309389	NA	FALSE
+d-cs-slope-corlim	betad:sigma_(Intercept)	 0.02192744514587357	NA	FALSE
+d-cs-slope-corlim	theta:theta_1	-0.92100844937457715	NA	FALSE
+d-cs-slope-corlim	theta:theta_2	-0.67593103520090392	NA	FALSE
+d-cs-slope-corlim	theta:theta_3	17.23988933468450213	-2.09974621157016e-06	TRUE

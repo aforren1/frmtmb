@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-gam-glm-a	beta:(Intercept)	0.28618340807951037	NA	FALSE
+c-gam-glm-a	beta:x	0.51745662045181029	NA	FALSE
+c-gam-glm-a	betad:shape_(Intercept)	1.34449220657145174	NA	FALSE

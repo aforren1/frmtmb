@@ -1,0 +1,10 @@
+id	key	p	shift_diff	at_limit
+c-ext-lat-lca	beta:theta1_(Intercept)	-0.91358254315972476	NA	FALSE
+c-ext-lat-lca	pi1:pi1_1	-3.35086803100583097	NA	FALSE
+c-ext-lat-lca	pi1:pi1_2	 1.46999203584166094	NA	FALSE
+c-ext-lat-lca	pi2:pi2_1	-1.67517794164414258	NA	FALSE
+c-ext-lat-lca	pi2:pi2_2	 1.14558919552154048	NA	FALSE
+c-ext-lat-lca	pi3:pi3_1	-1.37502943227413588	NA	FALSE
+c-ext-lat-lca	pi3:pi3_2	 0.95612803549419179	NA	FALSE
+c-ext-lat-lca	pi4:pi4_1	-2.98712611260340744	NA	FALSE
+c-ext-lat-lca	pi4:pi4_2	 1.76701296906738503	NA	FALSE

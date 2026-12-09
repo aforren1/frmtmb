@@ -1,0 +1,5 @@
+id	key	p_ref	p_ref_t	p_fit	se_ref	se_fn	se_indep	outer	at_bound	box_lo	box_hi	se_use
+n-ald-sigma-bound	beta:(Intercept)	-0.390122260451081	-0.390122260451081	-0.390122260451081	               Inf	0.019416500219533599	NA	TRUE	FALSE	-3.39012226045108	3.32079179105889	NA
+n-ald-sigma-bound	beta:x	0.828209474079314	0.828209474079314	0.828209474079314	               Inf	0.022296643920908514	NA	TRUE	FALSE	-2.23754248642287	3.82820947407931	NA
+n-ald-sigma-bound	betad:sigma_(Intercept)	-1.8059	-1.8059	-1.8059	                NA	                  NA	NA	TRUE	TRUE	-1.8059	1.80341879546645	NA
+n-ald-sigma-bound	betad:quantile_(Intercept)	-1.50115365054729	-1.50115365054729	-1.50115365054729	0.1089591788912813	0.112188702809356722	NA	TRUE	FALSE	-4.50115365054729	3	NA

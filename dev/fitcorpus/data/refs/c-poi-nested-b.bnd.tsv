@@ -1,0 +1,5 @@
+id	key	p	shift_diff	at_limit
+c-poi-nested-b	beta:(Intercept)	 0.40090114088144618	NA	FALSE
+c-poi-nested-b	beta:x	 0.41548492778474977	NA	FALSE
+c-poi-nested-b	theta:theta_1	-0.56083181156690998	NA	FALSE
+c-poi-nested-b	theta:theta_2	-1.06016355714405064	NA	FALSE

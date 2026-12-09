@@ -1,0 +1,86 @@
+key6	line_at_build	decision	detail
+logitnormal sd misses the transition at	2426	not-a-case	not a fit or outer SE item: a post-fit function's value, 4.4e-16 (negligible)
+a bound outside 0 1 through	8207	not-a-case	cannot be built: latent, no frm() path reaches it (triage-087 part A)
+where the sparse whole inverse route	7092	not-a-case	cannot be built: not constructed by lane cumse (cumse-findings.md:231)
+log pbeta ad tie blend third	1605	not-a-case	objective digits far below gap_short (2.4e-5 at phi 2e4), not a stop
+near empty mixture component s slope	8672	not-a-case	not a fit or outer SE item: predict() draws
+extension floors outside a support still	8282	not-a-case	not a fit or outer SE item: an exact post-fit reader's floors
+non local limit test runs on	7917	not-a-case	not a fit or outer SE item: prediction-route SEs
+tmb s whitened hessian keeps the	7043	not-a-case	SE error 3.6e-7, far below se_rel; not scorable
+vcov full true of a whitened	7052	not-a-case	SE error 3.8e-6 to 1.9e-5, far below se_rel; not scorable
+one block rule s anchor error	8005	not-a-case	the quadrature rule's integration error (1.19e-3 logLik), not where the fit stops; a reference on fit$obj cannot see it
+three callers that build their own	8188	not-a-case	cannot be built: latent (no fit reaches it)
+nb rising errors on an na	7505	not-a-case	cannot be built: no package path reaches it
+frmtmb survival no rstpm2 style penalty	987	not-a-case	not a fit or outer SE item: the shape of a fitted hazard
+frm sample chain 1 starts exactly	2671	not-a-case	not a fit or outer SE item: frm_sample() chains
+lba and rdm posteriors do not	3339	not-a-case	not a fit or outer SE item: sampler mixing
+extension families wiener rdm outside the	3780	case	d-ext-eam-wcens-wiener;d-ext-eam-wcens-rdm (added in punch round 1 of the review)
+ordinal family with products or powers	9726	considered	merged: d-ord-shift1e6-prod;d-ord-shift1e6-pow
+nested quadrature an unsettled fit carries	9760	considered	helper a: not a fit item (a log-likelihood integration error)
+fitted under a draw on a	9769	not-a-case	not a fit or outer SE item: fitted() under a draw
+the first order laplace correction s	9853	not-a-case	not a fit or outer SE item: a feature (fit the Laplace correction)
+impsamp bundle crossed factors under importance	9874	considered	helper a: the nlfix bundle (n-nl-linbody-y1e6) and the impsamp bundle are not fit stops the corpus scores (importance objectives)
+asym laplace random effect refusal leaves	7274	not-a-case	not a fit or outer SE item: a refusal of models with no proof (parity)
+residuals type osa errors on right	7547	not-a-case	not a fit or outer SE item: residuals() errors
+slope column just under the autoscale	6537	considered	helper b: closed for the default by lane slopes2; its autoscale = FALSE part is d-slope-grby3-noscale
+sd up escape s kept path	6631	not-a-case	cannot be built: reasoned, not constructed on a real fit (triage-087 part B)
+smooth sd refit retry start clamped	6929	not-a-case	cannot be built: reasoned, not constructed on a real fit (triage-087 part B)
+nl wall rises refuses a gap	6786	not-a-case	cannot be built: reasoned, not observed (triage-087 part B)
+dense gap of a large fit	6797	not-a-case	cannot be built: not seen failing (triage-087 part B)
+se axis remeasure s checks prove	6453	not-a-case	cannot be built: a mock (triage-087 part B)
+skew normal with latent ar t	6580	not-a-case	the Laplace approximation's accuracy against an exact marginal, which a reference on fit$obj cannot see
+quadrature fits whose rule escape does	6892	considered	helper a: cannot be scored (quadanchor; the rule is re-anchored in the fit)
+near a wall the rule reads	6900	considered	helper a: cannot be scored (quadanchor); the review's item 16 says it could be scored on the final fit$obj$fn (gradient 9.1e-3, 1.81e-3 from a restart); not built in this round
+a restart wholly past where rules	6912	considered	helper a: cannot be scored (quadanchor)
+predict under reml or profile keeps	6216	not-a-case	not a fit or outer SE item: predict() draws
+com poisson normalizing constant is rtmb	5630	not-a-case	objective digits below gap_short (1.94e-6), not a stop
+anova s same data check ignores	6036	not-a-case	not a fit or outer SE item: anova()
+pooled anova of two frm multiple	6044	not-a-case	not a fit or outer SE item: anova()
+rtmb s com poisson series stops	5640	not-a-case	objective digits below gap_short (1.94e-4), not a stop
+com poisson upper tail window capped	5644	not-a-case	objective digits and cost, not a stop
+direction law cuts prsp 10 s	6143	not-a-case	not a fit or outer SE item: the draw law
+boot band at an observed poisson	6074	not-a-case	not a fit or outer SE item: a bootstrap band
+narrowed new level covers 0 871	6180	not-a-case	not a fit or outer SE item: the draw law's coverage
+student quantile output takes qt 2	5960	not-a-case	not a fit or outer SE item: a quantile output (2e-11, as brms)
+unit interval families read 1 mu	5699	not-a-case	exact on the fitted objective (triage-087 part C, NARROWED); the post-fit doubles paths only
+log sum exp log diff exp	5618	not-a-case	a tape value at an infinite argument; no fit constructed that stops on it
+softit category one ulp wide in	5668	not-a-case	a tape value far outside the double range (as brms); no fit stops on it
+cauchit category below the double range	5675	not-a-case	a tape value past 2e154 (as brms); no fit stops on it
+predict on a refcat na fit	5768	not-a-case	not a fit or outer SE item: predict()
+a count s trunc bound that	4986	not-a-case	already fixed (CLOSED, lane port224)
+the count cdf slots are wrong	4997	not-a-case	not a fit or outer SE item: the count CDF slots at a non-integer argument
+brms 2 24 0 s two	5005	not-a-case	not a fit or outer SE item: test classification
+an xbeta fit warns under openblas	5013	not-a-case	cannot be built here: OpenBLAS with LAPACK only (this machine runs R's reference LAPACK)
+the com poisson sums cost about	5023	not-a-case	not a fit or outer SE item: cost
+the beta families densities lose digits	5077	not-a-case	objective digits below gap_short (about 1e-10 at phi 1e6), not a stop
+0 87 1 s log dbeta	5095	not-a-case	objective NaN at a subnormal z; no fit constructed that stops on it
+frmtmb sample rhat and neff ratio	5101	not-a-case	already fixed (CLOSED, lane parity4)
+frmtmb sample test pp output r	5104	not-a-case	already fixed (CLOSED, lane parity4)
+dirichlet loses digits with phi on	5107	not-a-case	objective digits below gap_short, not a stop
+lbeta ad returns nan where one	5114	not-a-case	a NaN below 1e-308; no fit constructed that stops on it
+gp x by g scale false	5121	not-a-case	a refusal by name where brms fits (parity), not a fit stop
+the quantile model s search of	5143	not-a-case	not a fit or outer SE item: cost
+quadrature true on quantile elf is	5157	not-a-case	the quadrature rule's accuracy (1.1e-3 logLik), not where the fit stops
+a quantile elf fit with an	5169	not-a-case	not a fit or outer SE item: cost
+route b does not take a	5242	considered	helper b: CLOSED (lane routeb); the rest refiled under lane routeb and built as d-slope-bnd-prop
+a fit whose sdreport keeps a	5262	not-a-case	not a fit or outer SE item: memory
+predict s draws of the group	5267	not-a-case	not a fit or outer SE item: predict() draws
+the default s starts cost a	5283	not-a-case	not a fit or outer SE item: cost
+a body with log of a	5298	not-a-case	not a fit or outer SE item: a leaked warning
+the walls of an affine denominator	5315	not-a-case	already fixed (CLOSED, lane nlpole2)
+the refits of the carried check	5321	not-a-case	already fixed (CLOSED, lane nlpole2)
+predict on two exact gp fields	5356	not-a-case	not a fit or outer SE item: predict() draws
+on a log link field predict	5372	not-a-case	not a fit or outer SE item: predict() draws
+one joint draw of a gp	5396	not-a-case	not a fit or outer SE item: memory
+fitted dpar theta k at a	5414	not-a-case	already fixed (CLOSED, lane silent3)
+fitted s q columns of a	5421	not-a-case	not a fit or outer SE item: fitted()
+fitted s q97 5 on mixture	5429	not-a-case	not a fit or outer SE item: fitted()
+predict on a mixture with a	5436	not-a-case	not a fit or outer SE item: predict() refusal
+the alias lift of lost directions	5441	not-a-case	not a fit or outer SE item: the group effects' SEs (inner parameters, not scored)
+pooled anova of a mids fit	5451	not-a-case	already fixed (CLOSED, lane silent3)
+predict s draws at a row	5463	not-a-case	not a fit or outer SE item: predict() draws
+diagnose says every other standard error	5473	not-a-case	not a fit or outer SE item: diagnose() text
+fitted shows na not nan for	5479	not-a-case	not a fit or outer SE item: fitted() display
+one se the re measure makes	5535	not-a-case	already fixed (CLOSED at the 0.88.0 release)
+test xbeta zibb hurdle cum r	5543	not-a-case	not a fit or outer SE item: a test
+nlfix bundle beta binomial simulate at	9874	considered	helper a: the nlfix bundle's fit-stop part is n-nl-linbody-y1e6; the rest are not fit or SE items

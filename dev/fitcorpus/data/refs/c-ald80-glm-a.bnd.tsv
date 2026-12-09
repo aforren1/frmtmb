@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-ald80-glm-a	beta:(Intercept)	 1.41828618612002488	NA	FALSE
+c-ald80-glm-a	beta:x	 0.49229952363016821	NA	FALSE
+c-ald80-glm-a	betad:sigma_(Intercept)	-0.96629932409241126	NA	FALSE

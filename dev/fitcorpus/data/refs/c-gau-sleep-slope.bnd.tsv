@@ -1,0 +1,7 @@
+id	key	p	shift_diff	at_limit
+c-gau-sleep-slope	beta:(Intercept)	251.405104853814947319	NA	FALSE
+c-gau-sleep-slope	beta:Days	 10.467285840637694960	NA	FALSE
+c-gau-sleep-slope	betad:sigma_(Intercept)	  3.242272819924074678	NA	FALSE
+c-gau-sleep-slope	theta:theta_1	  3.168868552980277364	NA	FALSE
+c-gau-sleep-slope	theta:theta_2	  1.743414563854726929	NA	FALSE
+c-gau-sleep-slope	theta:theta_3	  0.081590593006152914	NA	FALSE

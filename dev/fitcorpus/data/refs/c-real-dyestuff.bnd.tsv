@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-real-dyestuff	beta:(Intercept)	1527.5000000000604814	NA	FALSE
+c-real-dyestuff	betad:sigma_(Intercept)	   3.9021767547818760	NA	FALSE
+c-real-dyestuff	theta:theta_1	   3.6179295676668102	NA	FALSE

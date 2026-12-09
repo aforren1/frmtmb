@@ -1,0 +1,11 @@
+id	key	p_ref	p_ref_t	p_fit	se_ref	se_fn	se_indep	outer	at_bound	box_lo	box_hi	se_use
+d-ill-poly8-bound	beta:(Intercept)	-31961.9715481374	-31961.9715481374	94081.0484700405	                 Inf	                  Inf	NA	TRUE	FALSE	-3.69995182518696	94084.0484700405	                 Inf
+d-ill-poly8-bound	beta:x1	182609.332787905	182609.332787905	10.7624711839191	                 Inf	                  Inf	NA	TRUE	FALSE	-3	13.7624711839191	                 Inf
+d-ill-poly8-bound	beta:x2	-452099.018029512	-452099.018029512	2.17065092062312	                 Inf	                  Inf	NA	TRUE	FALSE	-3	5.17065092062312	                 Inf
+d-ill-poly8-bound	beta:x3	633667.393835161	633667.393835161	1.33370708861574	                 Inf	                  Inf	NA	TRUE	FALSE	-3	4.33370708861574	                 Inf
+d-ill-poly8-bound	beta:x4	-550094.332394885	-550094.332394885	0.738625798268353	                 Inf	                  Inf	NA	TRUE	FALSE	-3	3.73862579826835	                 Inf
+d-ill-poly8-bound	beta:x5	302954.79533904	302954.79533904	0.388343752244834	                 Inf	                  Inf	NA	TRUE	FALSE	-3	3.38834375224483	                 Inf
+d-ill-poly8-bound	beta:x6	-103397.253062187	-103397.253062187	0.198240499615331	0.255057956176965694	0.0060690884405130621	NA	TRUE	FALSE	-3	3.19824049961533	                  NA
+d-ill-poly8-bound	beta:x7	20000.7042712408	20000.7042712408	0.0993925660448859	0.111527812087023004	0.0111914341790772150	NA	TRUE	FALSE	-3	3.09939256604489	                  NA
+d-ill-poly8-bound	beta:x8	-1679.33731741296	-1679.33731741296	-1679.33731741296	                  NA	                   NA	NA	TRUE	TRUE	-1682.33731741296	-1679.33731741296	                  NA
+d-ill-poly8-bound	betad:sigma_(Intercept)	-1.65400301253188	-1.65400301253188	11.5662021917266	0.049999866226334504	0.0499998670235205570	NA	TRUE	FALSE	-4.04113500133311	14.5662021917266	0.049999866226334504

@@ -1,0 +1,9 @@
+id	key	p	shift_diff	at_limit
+c-ext-coup-cw-re	beta:(Intercept)	 0.0397084093049499473	NA	FALSE
+c-ext-coup-cw-re	betad:pow2_(Intercept)	 0.5369650287003370215	NA	FALSE
+c-ext-coup-cw-re	betad:coh_(Intercept)	-0.2054769051304029259	NA	FALSE
+c-ext-coup-cw-re	betad:phase_(Intercept)	 0.6635779379234233444	NA	FALSE
+c-ext-coup-cw-re	theta:theta_1	-0.4344990208563435097	NA	FALSE
+c-ext-coup-cw-re	theta:theta_2	-0.4595105443520408062	NA	FALSE
+c-ext-coup-cw-re	theta:theta_3	-1.4425980817346271134	NA	FALSE
+c-ext-coup-cw-re	theta:theta_4	-0.0064431995862454291	NA	FALSE

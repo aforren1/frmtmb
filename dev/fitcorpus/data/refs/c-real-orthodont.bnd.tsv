@@ -1,0 +1,7 @@
+id	key	p	shift_diff	at_limit
+c-real-orthodont	beta:(Intercept)	24.02314737289160718	NA	FALSE
+c-real-orthodont	beta:age	 1.48310152797410910	NA	FALSE
+c-real-orthodont	betad:sigma_(Intercept)	 0.27005757598925223	NA	FALSE
+c-real-orthodont	theta:theta_1	 0.73746872215555792	NA	FALSE
+c-real-orthodont	theta:theta_2	-0.72809557488817667	NA	FALSE
+c-real-orthodont	theta:theta_3	 0.60969616337604826	NA	FALSE

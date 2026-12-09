@@ -1,0 +1,5 @@
+id	key	p	shift_diff	at_limit
+c-ext-eam-wiener-re	beta:(Intercept)	 1.14398435567185430	NA	FALSE
+c-ext-eam-wiener-re	betad:bs_(Intercept)	 0.32636484620679457	NA	FALSE
+c-ext-eam-wiener-re	betad:ndt_(Intercept)	 1.96424396594803352	NA	FALSE
+c-ext-eam-wiener-re	theta:theta_1	-0.35453581602473683	NA	FALSE

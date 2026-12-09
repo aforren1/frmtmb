@@ -1,0 +1,9 @@
+id	key	p	shift_diff	at_limit
+d-slope-smooth-flat	beta:(Intercept)	 0.5808950398114081093	NA	FALSE
+d-slope-smooth-flat	beta:x	 0.2422386904146138498	NA	FALSE
+d-slope-smooth-flat	beta:s(w).fx1	 0.0073939941567058255	NA	FALSE
+d-slope-smooth-flat	betad:sigma_(Intercept)	 0.0651648215534452596	NA	FALSE
+d-slope-smooth-flat	theta:theta_1	-0.8230196788847934375	NA	FALSE
+d-slope-smooth-flat	theta:theta_2	-0.9023269463488242659	NA	FALSE
+d-slope-smooth-flat	theta:theta_3	 0.6644063369438173439	NA	FALSE
+d-slope-smooth-flat	theta:theta_4	-9.4785249742226636016	-4.23475512434379e-08	TRUE

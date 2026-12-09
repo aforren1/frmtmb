@@ -1,0 +1,7 @@
+id	key	p	shift_diff	at_limit
+c-ext-ode-ode-re	beta:lka_(Intercept)	-0.20145833053576059	NA	FALSE
+c-ext-ode-ode-re	beta:lke_(Intercept)	-1.74372477084557587	NA	FALSE
+c-ext-ode-ode-re	beta:lV_(Intercept)	 2.29843931548562397	NA	FALSE
+c-ext-ode-ode-re	betad:sigma_(Intercept)	-1.29375895101074279	NA	FALSE
+c-ext-ode-ode-re	theta:theta_1	-1.19079749541341640	NA	FALSE
+c-ext-ode-ode-re	theta:theta_2	-2.27636979539663464	NA	FALSE

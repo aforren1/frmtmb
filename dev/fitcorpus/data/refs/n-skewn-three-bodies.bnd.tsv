@@ -1,0 +1,8 @@
+id	key	p	shift_diff	at_limit
+n-skewn-three-bodies	beta:b1_(Intercept)	-1.32156697742648133	NA	FALSE
+n-skewn-three-bodies	beta:b2_(Intercept)	-0.76357672030325474	NA	FALSE
+n-skewn-three-bodies	betad:s0_(Intercept)	 0.41666141273612461	NA	FALSE
+n-skewn-three-bodies	betad:s1_(Intercept)	 0.32322156677202113	NA	FALSE
+n-skewn-three-bodies	betad:s2_(Intercept)	 0.36194750071441878	NA	FALSE
+n-skewn-three-bodies	betad:a1_(Intercept)	 2.41038466418055997	NA	FALSE
+n-skewn-three-bodies	betad:a2_(Intercept)	 2.41038466418056085	NA	FALSE

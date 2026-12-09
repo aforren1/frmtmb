@@ -1,0 +1,6 @@
+id	key	p	shift_diff	at_limit
+c-real-sleep-uncorr	beta:(Intercept)	251.4051047273528923	NA	FALSE
+c-real-sleep-uncorr	beta:Days	 10.4672859110546028	NA	FALSE
+c-real-sleep-uncorr	betad:sigma_(Intercept)	  3.2408773850630919	NA	FALSE
+c-real-sleep-uncorr	theta:theta_1	  3.1851644655692932	NA	FALSE
+c-real-sleep-uncorr	theta:theta_2	  1.7577559295196865	NA	FALSE

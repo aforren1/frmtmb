@@ -1,0 +1,7 @@
+id	key	p	shift_diff	at_limit
+c-ext-surv-rp-bc-df3	beta:(Intercept)	-2.74679928054780920	NA	FALSE
+c-ext-surv-rp-bc-df3	beta:groupMedium	 0.83423912620869123	NA	FALSE
+c-ext-surv-rp-bc-df3	beta:groupPoor	 1.61174589514814204	NA	FALSE
+c-ext-surv-rp-bc-df3	betad:gamma1_(Intercept)	 3.46876652648053074	NA	FALSE
+c-ext-surv-rp-bc-df3	betad:gamma2_(Intercept)	 0.56799554437516164	NA	FALSE
+c-ext-surv-rp-bc-df3	betad:gamma3_(Intercept)	-0.35771807031633879	NA	FALSE

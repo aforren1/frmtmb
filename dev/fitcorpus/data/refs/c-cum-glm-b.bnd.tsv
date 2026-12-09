@@ -1,0 +1,5 @@
+id	key	p	shift_diff	at_limit
+c-cum-glm-b	beta:x	 0.39950538755350584	NA	FALSE
+c-cum-glm-b	tau_raw:tau_raw_1	-0.62464393026939247	NA	FALSE
+c-cum-glm-b	tau_raw:tau_raw_2	-0.12677721416506027	NA	FALSE
+c-cum-glm-b	tau_raw:tau_raw_3	 0.12634959874460319	NA	FALSE

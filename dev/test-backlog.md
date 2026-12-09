@@ -4886,6 +4886,109 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in design round d089 (2026-12-08)
+
+### From lane dcorpus
+
+- **MEDIUM. The Hill body on step data: the tape is NaN at the maximum,
+  and the fit stops 0.719 short in silence.** Restates the 0.83.0 item
+  "LOW. The Hill body on step data stops 1.8e-3 short at code 0 in". On
+  its construction (n 1000, seed 1, start (10, 5, 2); corpus case
+  `d-nl-hill-step`) the maximum is at h 487.456, objective 757.6098566
+  (the same likelihood written Emax * plogis(h (log x - log EC50)): 300
+  polished starts, 28 reached; frm() on that body from there stays at
+  757.6098566, code 0; `dev/dcorpus-rev-hill2.R`, the review of lane
+  dcorpus). The package's body `Emax * x^h / (EC50^h + x^h)` overflows
+  for h above 308, so its tape is NaN at the maximum and no start or
+  escape of the package can reach it; the fit (758.3288) is 0.719 above
+  it with no warning. A draft of this entry said the model has no
+  maximum; that was wrong (the profile had been read only to the
+  overflow). Fix candidates: write `x^h / (EC50^h + x^h)` as
+  `plogis(h (log x - log EC50))` when the body is parsed, or warn when a
+  power's tape goes non-finite beside a finite likelihood.
+- **MEDIUM. The cumulative `a * xp^b` fit of seed 22 has no maximum, and
+  the fit returns a stop in silence.** Restates the 0.83.0 item "LOW.
+  Cumulative `a * xp^b` seed 22 of the review's fresh rows stops". On the
+  hand-written cumulative logit with the body exp(lc) (xp / xp_(4))^b
+  (corpus case `d-nl-cumpow-s22`), the profile falls as b goes down:
+  408.3554 at b -10, 406.9315 at -40, 406.5097 at -320; its limit (the
+  three lowest rows at eta +Inf) is 406.5097161, not attained, 1.87 below
+  the fit's 408.3803. The item's best start (407.3511) was a point on the
+  descent. The 0.88.0 baseline returns the fit on 20 of 20 draws with no
+  warning (SHORT-SILENT).
+- **LOW. Gaussian REML with weights summing below the number of
+  coefficients has no maximum; frm() refuses it with an optimizer
+  message.** Restates the 0.86.0 item "LOW. Gaussian REML with constant
+  weights times 1e-3 stops with". The weighted REML criterion is
+  -(W / 2) log sigma^2 + (p / 2) log sigma^2 + terms bounded in sigma,
+  with W the sum of the weights (0.96 on the construction, corpus case
+  `d-wt-reml-scale1e-3`) and p = 2 coefficients integrated: with W < p it
+  rises without bound in sigma (a multi-start ran to log sigma 369.6,
+  still rising). The refusal is right on 20 of 20 draws
+  (WRONG-REFUSED-RIGHTLY); its text ("NA/NaN gradient evaluation") does
+  not say why. A check of W against p before the fit would say it.
+- **MEDIUM. The Laplace objective of a frmtmb.learn random-effect fit
+  takes different values at the same point and has spurious dips.** On
+  `bf(choice | reward(pay1, pay2) ~ after_reversal + (1 | id), tau ~ 1)`,
+  family `bandit2arm_delta(subject = id, trial = trial)`, at seed 4
+  of the reversal design (lane dcorpus helper c, scripts
+  `dev/dcorpus-c-revre.R`, log `dev/dcorpus-c-revre.log`), a multi-start
+  on `fit$obj$fn` ended at 607.63 against the fit's 610.37 with a
+  gradient of 1.5e8 and negative curvature; `fn` at that point read
+  609.585 on one call and 609.598 on a later one, and moving one
+  coordinate by 1e-4 changed it by up to 1.2. A 40-node Gauss-Hermite
+  marginal gives 612.48 there and 610.19 at the fit, so the fit is right
+  and the dip is the inner problem's, not the model's. Any start or
+  restart machinery that compares objective values on this tape can be
+  misled. The corpus case moved to seed 7, where the objective is
+  regular. Not traced.
+- **LOW. The same frmtmb.learn model at seed 6 stops with false
+  convergence and a largest gradient of 9.2e8 (warned).** Same design
+  (`dev/dcorpus-c-seeds-learn-rev-re.log`); not built as a corpus case
+  and not measured against a reference.
+
+- **MEDIUM. `fit$obj$fn` reads far below the likelihood at extreme
+  parameters, on three model classes.** Found by the review of lane
+  dcorpus (500 starts in p_ref +- 6, `dev/dcorpus-rev-beat.R`) and
+  reproduced by the lane (`dev/dcorpus-tape.sh`, logs
+  `dev/dcorpus-tape-*.log`), each against an exact likelihood that equals
+  the tape at the reference point:
+  `d-cs-slope-corlim` (gaussian, `cs()` slope, correlation at its limit):
+  tape -8263.358715 where the dense gaussian marginal reads 1054.271133;
+  the tape is also NaN for theta_2 at -100 and below, where the marginal
+  is 611.433431. `c-ext-eam-rdm3` (frmtmb.eam `rdm(3)`): as the third
+  drift goes to 0 the tape falls to -71.914986 where a hand racing
+  diffusion likelihood reads -54.122456 (v3 = exp(-40)); the survivor
+  divides by 2 v. `d-nl-pole-reslope` (a pole body with a centered random
+  slope): the centered tape reads -6736.761653 where the exact gaussian
+  marginal reads 591.262416, and the user's tape is NaN there. A start,
+  escape or restart that compares objective values can take such a
+  point as a higher maximum. A fourth, `c-ext-spat-car-pois` (the review
+  found -8.7e63 under a poisson CAR, which no poisson likelihood can
+  reach), is not reproduced: at the 5-digit point the review recorded the
+  tape is NaN (`dev/dcorpus-tape-carpois.log`); it needs the unrounded
+  point.
+- **LOW. The slopes2 item "A random slope in a block with no intercept
+  stops at a lower maximum with no warning" does not reproduce, and
+  compared two models.** On its construction the default equals
+  `autoscale = FALSE`, the x/sd twin and lme4 ML within 6.5e-8 on seeds 1
+  to 20; the item's "best of four" (`dev/slopes2-ms.R` at 4fef9949)
+  includes the column centered on its mean and on its median, which for
+  `(0 + x | g)` is another model (it differs both ways, -0.755 to +0.489,
+  and equals lme4 on the same twin). Evidence: corpus case
+  `n-slope-noint`, the review's `dev/dcorpus-rev-probe-noint.log`. Not
+  closed here; the record of design round d089 asks for its closure.
+
+- **LOW. "The covariance machinery is not bound-aware" (backlog line
+  1356 at bb39de74) is fixed on 0.88.0.** That item says the
+  unconstrained Hessian at a constrained optimum can be indefinite. The
+  review of lane dcorpus ran it on 0.88.0 (`dev/dcorpus-rev2-bound.R`,
+  log `dev/dcorpus-rev2-bound.log`): with the slope held at an upper bound
+  of 0.1, 0.5 and 1, the bound-held slope's SE is NaN and the intercept
+  and log sigma SEs equal the free-set exact values (0.116988, 0.098623,
+  0.078009 and 0.040825), with a warning. The old item is stale; not
+  closed here.
+
 ## Filed at the 0.88.0 release (2026-12-07)
 
 ### From lane port224

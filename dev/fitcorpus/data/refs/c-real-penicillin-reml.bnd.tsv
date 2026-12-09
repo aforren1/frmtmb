@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-real-penicillin-reml	betad:sigma_(Intercept)	-0.59797675161793828	NA	FALSE
+c-real-penicillin-reml	theta:theta_1	-0.16640370992312312	NA	FALSE
+c-real-penicillin-reml	theta:theta_2	 0.65832711631659191	NA	FALSE
