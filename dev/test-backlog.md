@@ -4886,6 +4886,99 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in design round d089 (2026-12-08)
+
+### From lane dstarts
+
+Code at bb39de74. The first three items are shown by runs; the three
+LOW items are readings of the code, hypotheses until a run reaches them.
+
+- MEDIUM. **autoscale_starts() keeps a default fit 2.27 below another
+  start because the default warned once.** Its rule (R/autoscale.R:
+  1454-1460) takes a candidate only when it is better by grad_tol AND
+  has at least as many warnings as the default (outside the three
+  convergence classes, `n_old`) or has none and passes
+  autoscale_fit_sound(). Run (`dev/dstarts-1b-grbyz.R`, log
+  `dev/dstarts-1b-grbyz.log`; corpus case d-slope-grbyz, draws 0 to 2):
+  the default route ends at -logLik 467.5305264 with one
+  `frmtmb_warning` (n_old = 1); the two centered starts end at
+  465.2594413 and 465.2594400, 2.2711 better, with 0 warnings and
+  autoscale_fit_sound() FALSE, so both are rejected and the fit reports
+  the lower maximum (SHORT-WARNED, gap 2.271, 3 of 3 draws). With
+  sd_up_escape switched off the default ends at 468.2356481 with 0
+  warnings (n_old = 0), both candidates pass, and the fit reaches the
+  reference (CORRECT-QUIET, 3 of 3). So one warning on the default
+  decides between two maxima 2.27 apart. Found with the reviewer's
+  trace of the same case (`dev/dstarts-rev-1b-grbyz.R`).
+
+- HIGH. **A nested-quadrature fit that escape_stationary() moves reports
+  a log-likelihood above the maximum, and says the stop is fine.** On
+  the nested route fit_assembled() runs escape_stationary() and
+  mo_search() on the frozen nested tape (R/fit.R:1937-1951), and the
+  re-anchoring after a moved estimate runs only when `is.null(qnest)`
+  (R/fit.R:1953); the one-block route re-anchors (`qf$settle`). Runs
+  (`dev/dstarts-nest.R`, log `dev/dstarts-nest.log`): skew_normal,
+  `y ~ x + (1 | ga/gb)`, 12 x 2 groups, 96 rows, `quadrature = TRUE`, a
+  `start` with alpha = 0 (the family's declared stationary point), data
+  seeds 20261209 to 20261213. The reference is an independent integral
+  (stats::integrate over each ga and ga:gb effect with brms's
+  skew-normal density, which gives frmtmb's logLik to 0 on a fit
+  without random effects, `dev/dstarts-nest-probe.R`; at the escaped
+  point of seed 20261209 it moves by 3e-5 as alpha alone goes from 1e3
+  to 1e6, `dev/dstarts-nest-check.R`). On 4 of 5 seeds the nested route
+  made 0 anchor rounds, the escape took alpha to 2.2e6 to 2.3e7 (code
+  1), and the fit reports -logLik 141.264, 146.121, 147.562, 153.620
+  where the integral at that point is 143.192, 147.378, 150.701,
+  155.157: the reported logLik is 1.26 to 3.14 too high, and 1.24 to
+  2.65 above the best true value found (at the default-start fit's
+  point or the escaped one). On 3 of the 4 the convergence warning is
+  `frmtmb_conv_code` saying "a Newton step from the stop gains" 4.2e-5
+  to 7.3e-4 "within grad_tol" (seed 20261210 also reports 5 of 6
+  standard errors lost); on seed 20261209 no warning is raised
+  (the reviewer's log, `dev/dstarts-rev-nest.log`, shows the message
+  that the stop is treated as converged). Seed 20261212: alpha moved
+  to 7.97 and the report is right to 4.3e-4. 20 ulp draws
+  (y * (1 + 2e-15 k)) of seed 20261209: 20 of 20 escaped (alpha 2.4e5
+  to 8.8e7) and reported a logLik 1.843 to 1.844 above the true
+  maximum; of seed 20261212: 0 of 20. The reviewer's run of the same
+  fits re-anchored the nested rule at the escaped point and read 222 to
+  275, so the rule breaks there; the integral says the escaped point
+  itself is 0.02 to 0.49 worse than the best point found on three seeds
+  and 0.04 better on seed 20261213. The default-start nested fits of
+  the same data take 35 to 95 s and warn `frmtmb_quad_unsettled` and
+  `frmtmb_conv_gradient` on 4 of 5 seeds. HIGH by main's decision: the
+  reported objective is above the maximum and the message reassures.
+- MEDIUM. **The quantile_elf() automatic quadrature route stops on a rule
+  breakdown instead of falling back to Laplace.**
+  elf_quad_attempt() turns only class `frmtmb_quad_refused` into the
+  Laplace fallback (R/families-quantile.R:723) and re-raises any other
+  error. quad_fit()'s breakdown error carries `frmtmb_quad_kinked` or no
+  class of its own (R/fit.R:2608-2611). The mechanism is shown by a
+  forced breakdown (review of 2026-12-09, `dev/dstarts-rev-elfquad.R`,
+  log `dev/dstarts-rev-elfquad.log`): with every `attempt()` of
+  quad_fit() made to return NULL, frm() on a quantile_elf() model stops
+  with class `frmtmb_error` only, while `quadrature = FALSE` fits the
+  same data (logLik -115.4860181). No natural breakdown was found: 0 of
+  48 automatic-route fits (smoothing 0.25, 0.05, 0.01 x group sd 0.7, 0
+  x 8 seeds) broke down. The package's fuzz harness lists the breakdown
+  as a known safe refusal (`FUZZ_KNOWN_REFUSAL` "quad-breakdown",
+  tests/testthat/helper-fuzz.R), which the missing class contradicts.
+- LOW. **The kept runs of mixture_starts() and ald_polish() skip the
+  stop checks every other kept run gets (by reading).**
+  check_map_unbounded() and nonfinite_not_converged() run on the first
+  stop, the quadrature sd restart, smooth_sd_refit() and sd_up_escape()
+  (R/fit.R:2035-2036, 2089-2090, 2109-2110, 2128), but not on the run
+  mixture_starts() keeps (R/fit.R:2155-2163) or the point ald_polish()
+  returns (R/fit.R:2177-2185).
+- LOW. **Dead branch in mixture_starts_pick() (by reading).** Its first
+  line returns the default when `tier[1L] == 1L && sticky`
+  (R/mixture-starts.R:303). The only caller passes `sticky = travel`
+  (R/mixture-starts.R:217) and calls it only when `run_jit`, which needs
+  `!travel` (R/mixture-starts.R:178). So `sticky` is always FALSE there.
+- LOW. **nl_restart_round() takes `saddle_floor` and never reads it (by
+  reading).** R/par-template.R:809; its caller passes it at
+  R/par-template.R:934. The roxygen above it describes a use.
+
 ## Filed at the 0.88.0 release (2026-12-07)
 
 ### From lane port224

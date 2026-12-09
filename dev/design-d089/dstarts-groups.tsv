@@ -1,0 +1,11 @@
+group	mechanism	paths	helpers	lines	classes	members
+G1	cold start from the data	7	4	482	0	frmtmb.latent::hmm_warn_symmetric_start, make_start, nl_domain_start, prior_nl_starts, prior_start_inside, start_ls_plan, unit_theta_start
+G2	warm start through a change of scale	4	12	618	6	autoscale_choose, autoscale_prefit, autoscale_route_b, autoscale_starts
+G3	recovery after an optimizer failure	3	6	348	1	fit_recovery_starts, open_end_rescue, optimizer_from_best
+G4	same-point restart, second descent, Newton polish	4	4	488	0	natural_finish, newton_polish, nl_basis_descent, optimize_obj
+G5	directional escape (stationary point, boundary)	7	12	1149	2	escape_stationary, mo_search, nl_fit_off_saddle, prior_conflict_escape, quad_sd_up_escape, sd_up_escape, smooth_sd_refit
+G6	dispersed multi-start	4	25	1242	13	frmtmb.latent::hmm_starts, frm_allfit, mixture_starts, nl_sign_probe
+G7	family-specific global search	7	46	2915	8	ald_polish, elf_sawtooth_mark, elf_scan_late, gp_second_descent, gp_start_scan, nl_pole_escape, nl_pole_escape_on
+G8	integration-rule re-anchoring	5	11	1019	4	elf_quad_attempt, importance_fit, quad_fit, quad_nest_fit, quad_settle
+G9	stop acceptance	5	9	792	3	check_convergence, check_map_unbounded, conv_headroom, nonfinite_not_converged, run_optimizer
+G10	fit-end probe that reports only	8	2	585	7	fit_end_checks, frechet_ridge_gain, gev_xi_slope, gp_end_warn, mi_laplace_note, mixture_ord_degenerate_check, nl_flat_message, nl_limit_message
