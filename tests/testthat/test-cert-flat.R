@@ -424,7 +424,7 @@ test_that("a gp() verdict holds the blocks it judged, not its label's", {
 test_that("a degenerate mixture component's record holds its parameters", {
   skip_on_cran()
   # component 1 ends a step function of x (doubling its latent distances
-  # changes the log-likelihood by 3.4e-6), which the ord_unplaced verdict
+  # changes the log-likelihood by 3.4e-6), which the component verdict
   # names; its slope and thresholds run off along that direction, so the
   # flat test holds them and does not name it again, and they have no
   # standard error. Components 2 and 3 each have one threshold no row is
@@ -448,11 +448,18 @@ test_that("a degenerate mixture component's record holds its parameters", {
       frm(bf(y ~ x), family = mixture(cumulative("probit"),
                                       sratio("cloglog"), acat()), data = dk)))
     rs <- fit$cert$reasons
-    expect_true("ord_unplaced" %in% names(rs), info = k)
-    expect_true("mu1_x" %in% rs$ord_unplaced$pars, info = k)
+    # the far threshold of components 2 and 3 is the run-off kind
+    # (ord_degenerate) or the unplaced kind (ord_unplaced) by which side
+    # of the cut its nearest latent distance falls, and that moves with
+    # the platform's rounding (some ulp draws on the ubuntu and macOS
+    # runners); both are the SE level and hold the same parameters
+    why <- intersect(c("ord_unplaced", "ord_degenerate"), names(rs))
+    expect_length(why, 1L)
+    held <- rs[[why[1L]]]$pars
+    expect_true("mu1_x" %in% held, info = paste(k))
     expect_null(rs$flat)
     placed <- c("tau_raw2_1", "tau_raw2_2", "tau_raw3_2", "tau_raw3_3")
-    expect_setequal(rs$ord_unplaced$pars,
+    expect_setequal(held,
                     c("mu1_x", "tau_raw1_1", "tau_raw1_2", "tau_raw1_3",
                       "tau_raw2_3", "tau_raw3_1"))
     on <- cf_ns$outer_par_names(fit)
@@ -507,7 +514,10 @@ test_that("a degenerate mixture component is an SE verdict under every check_se"
     expect_length(deg, 1L)
     expect_s3_class(deg[[1L]], "frmtmb_cert_se")
     rs <- fit$cert$reasons
-    why <- if (cs == "ignore") "ord_degenerate" else "ord_unplaced"
+    # with no standard errors there is no unplaced kind; otherwise the
+    # far threshold's kind moves with rounding (the test above)
+    why <- if (cs == "ignore") "ord_degenerate" else
+      intersect(c("ord_unplaced", "ord_degenerate"), names(rs))[1L]
     expect_true(why %in% names(rs), info = cs)
     expect_true("mu1_x" %in% rs[[why]]$pars, info = cs)
     fe <- suppressWarnings(fixef(fit))

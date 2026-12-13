@@ -101,6 +101,7 @@ test_that("a family's warning leaves a stop short to its convergence warning", {
   y0 <- rg(60, 0, 1, -0.8)
   fam <- gen_extreme_value(link_xi = "identity")
   both <- 0L
+  kept <- 0L
   for (k in 0:19) {
     d <- data.frame(y = y0 * (1 + 2e-15 * k))
     got <- prec_conds(frm(y ~ 1, family = fam, data = d))
@@ -108,12 +109,23 @@ test_that("a family's warning leaves a stop short to its convergence warning", {
     edge <- prec_said(got$w, "gev_xi_edge")
     if (conv) {
       expect_identical(got$value$cache$se_explained, "convergence")
-      expect_true(is.finite(fixef(got$value)[1L, "Est.Error"]))
+      # the stop's own inverse Hessian is not a covariance on some
+      # roundings (every variance not positive on one draw of the ubuntu
+      # runners), and then no standard error is shown, by that reason and
+      # not a verdict's
+      se <- fixef(got$value)[1L, "Est.Error"]
+      if (is.finite(se)) {
+        kept <- kept + 1L
+      } else {
+        expect_identical(unname(sdr_of(got$value)$se_lost["(Intercept)"]),
+                         "nocurv", info = paste(k))
+      }
     }
     both <- both + (conv && edge)
   }
   # the case is there on the draws, not only in principle
   expect_gt(both, 0L)
+  expect_gt(kept, 0L)
 })
 
 test_that("a verdict explains only the parameters it records", {

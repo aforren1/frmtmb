@@ -1,3 +1,14 @@
+# frmtmb 0.89.1
+
+* In an ordinal mixture, a component with a threshold that no row is
+  near no longer takes its other thresholds out of the flat-direction
+  test. The verdict (reason "ord_degenerate") holds only the far
+  threshold, but it marked all of the component's parameters as
+  explained, so the test did not read the thresholds that the data
+  place. Which of "ord_degenerate" and "ord_unplaced" a fit gets can
+  change with the platform's rounding, so the fault showed on some
+  platforms and not on others.
+
 # frmtmb 0.89.0
 
 ## The certificate of a fit

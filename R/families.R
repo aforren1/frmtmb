@@ -7920,11 +7920,6 @@ mixture_ord_degenerate_check <- function(fit, resp, only = NULL) {
     }
     c(if (lp) se_lp_pars(fit, resp, paste0(c("mu", "disc"), k)), th)
   }
-  # explained, unless a threshold named by its standard error leaves the
-  # check's own list standing (the class below)
-  if (!any(unplaced) && !any(nose & !bad)) {
-    se_explain(fit, unlist(lapply(which(bad), comp_pars)))
-  }
   # what the verdict's directions are: a step function runs off in its
   # slopes and thresholds together; the other endings move only the
   # thresholds they name, and the placed ones keep their reading (two
@@ -7941,6 +7936,12 @@ mixture_ord_degenerate_check <- function(fit, resp, only = NULL) {
             if (unplaced[i]) which(each[[i]] > mixture_ord_se_cut))
     comp_pars(i, FALSE, unique(at))
   }))
+  # explained, unless a threshold named by its standard error leaves the
+  # check's own list standing (the class below). What is explained is
+  # what the record holds: whole components took the placed thresholds
+  # of a run-off component out of the flat test's reading, on the ulp
+  # draws where its far threshold fell past the run-off cut
+  if (!any(unplaced) && !any(nose & !bad)) se_explain(fit, held)
   # a step function's estimates run off, and the warning says their
   # standard errors mean nothing: vcov() and summary() show none, with
   # that reason, as every verdict that says a standard error does not
