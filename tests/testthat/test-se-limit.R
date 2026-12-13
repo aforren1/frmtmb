@@ -85,7 +85,7 @@ test_that("a negbinomial shape at its poisson limit is a boundary fit", {
   r <- limit_conds(frm(y ~ x, family = negbinomial(), data = d))
   expect_length(r$warnings, 0L)
   expect_length(r$messages, 1L)
-  expect_s3_class(r$messages[[1L]], "frmtmb_boundary_fit")
+  expect_s3_class(r$messages[[1L]], "frmtmb_cert_edge")
   expect_match(conditionMessage(r$messages[[1L]]),
                "shape_(Intercept) is at the end of its range", fixed = TRUE)
   se <- limit_se(r$value)
@@ -113,7 +113,7 @@ test_that("a negbinomial shape at its poisson limit is a boundary fit", {
     expect_match(ri$warnings, "Optimizer did not report convergence: ",
                  fixed = TRUE)
     expect_match(ri$warnings, "false convergence (8)", fixed = TRUE)
-    expect_match(ri$warnings, "so the estimates are at the maximum",
+    expect_match(ri$warnings, "judged as for a converged fit",
                  fixed = TRUE)
     expect_equal(unname(ri$value$opt$par[1:2] / r$value$opt$par[1:2]),
                  c(1, 1), tolerance = 1e-6)
@@ -147,7 +147,7 @@ test_that("a mixture precision at the binomial limit is a boundary fit", {
                                     betad = c(log(c(15, 15)), 0))))
   expect_length(r$warnings, 0L)
   expect_length(r$messages, 1L)
-  expect_s3_class(r$messages[[1L]], "frmtmb_boundary_fit")
+  expect_s3_class(r$messages[[1L]], "frmtmb_cert_edge")
   expect_match(conditionMessage(r$messages[[1L]]),
                "phi2_(Intercept) is at the end of its range", fixed = TRUE)
   se <- limit_se(r$value)
@@ -258,10 +258,10 @@ test_that("a family limit on a nonlinear fit still triggers the restart", {
   d <- data.frame(x, z, w, y)
   r <- limit_conds(frm(bf(y ~ a * w^b, a ~ gp(x), b ~ 1, nl = TRUE),
                        data = d, family = student()))
-  cls <- vapply(r$messages, function(m) class(m)[1L], "")
-  expect_true("frmtmb_nl_restart" %in% cls)
+  cls <- unlist(lapply(r$messages, cond_names))
+  expect_true("nl_restart" %in% cls)
   # the replaced fit's limit message is not released
-  expect_false("frmtmb_limit_fit" %in% cls)
+  expect_false("limit" %in% cls)
   expect_gt(as.numeric(stats::logLik(r$value)), 0)
 })
 
@@ -339,7 +339,7 @@ test_that("a probability intercept or one group at its limit stays quiet", {
                        data = d))
   expect_length(r$warnings, 0L)
   expect_length(r$messages, 1L)
-  expect_s3_class(r$messages[[1L]], "frmtmb_boundary_fit")
+  expect_s3_class(r$messages[[1L]], "frmtmb_cert_edge")
   expect_true(is.nan(limit_se(r$value)[["zi_(Intercept)"]]))
   set.seed(2)
   d <- data.frame(g = factor(rep(c("a", "b"), each = 200)))
@@ -687,7 +687,8 @@ test_that("a limit's noisy gradient does not hide the limit", {
   r <- limit_conds(frm(y ~ x, family = negbinomial(), data = d))
   expect_length(r$warnings, 0L)
   expect_length(r$messages, 1L)
-  expect_s3_class(r$messages[[1L]], "frmtmb_limit_fit")
+  expect_s3_class(r$messages[[1L]], "frmtmb_cert_edge")
+  expect_identical(cert_reason(r$messages[[1L]]), "limit")
   expect_identical(unname(sdr_of(r$value)$se_lost), "limit")
   g <- stats::glm(y ~ x, family = stats::poisson(), data = d)
   expect_equal(unname(limit_se(r$value)[1:2] / sqrt(diag(stats::vcov(g)))),

@@ -50,11 +50,12 @@
 #' limit of the basis, the fit is a boundary fit: `sdgp` and the length scales
 #' have no standard error, `summary()` says why, `hypothesis()` reports the
 #' product (for example `"2 * log(sdgp_gpx) + log(lscale_gpx) = 0"`), and
-#' `frm()` tells it with a message of class `frmtmb_gp_basis` and
-#' `frmtmb_boundary_fit`, which `frmtmb_control(check_se = )` governs. Where it
-#' does not stay level, as under a prior on `lscale` or at a stop on the way to
-#' the limit, `frm()` warns with class `frmtmb_gp_basis`, and the standard
-#' errors that remain read the prior or the stop, not the field. The fitted
+#' `frm()` tells it with a message of class `frmtmb_cert_edge` (see
+#' [`frmtmb-certificate`]), which `frmtmb_control(check_se = )` governs. Where
+#' it does not stay level, `frm()` warns: with class `frmtmb_cert_short` at a
+#' stop on the way to the limit, and with class `frmtmb_cert_undetermined`
+#' under a prior on `lscale`. The standard errors that remain read the prior
+#' or the stop, not the field. The fitted
 #' field and its predictions hold in both cases; only its
 #' smoothness is not read. A modest `k` ends there often: `sin(x)` on 0 to 10
 #' at `k = 10` reads its highest log-likelihood at that limit. Short of that
@@ -69,10 +70,9 @@
 #' of them by more than 0.05, and the likelihood stays level from there to a
 #' length scale of 0, the field is an independent effect per position with
 #' standard deviation `sdgp`. The length scale then has no standard error, and
-#' `frm()` tells it with a message of class `frmtmb_gp_white`,
-#' `frmtmb_gp_basis` and `frmtmb_boundary_fit`. Where the likelihood still
-#' rises toward a longer length scale, the fit stopped short of its maximum,
-#' and `frm()` warns with class `frmtmb_gp_white`.
+#' `frm()` tells it with a message of class `frmtmb_cert_edge`. Where the
+#' likelihood still rises toward a longer length scale, the fit stopped short
+#' of its maximum, and `frm()` warns with class `frmtmb_cert_short`.
 #'
 #' Beside a predictor of another parameter, as in `bf(y ~ gp(x), sigma ~ z)`,
 #' the likelihood can have maxima that differ in the length scale and in that
@@ -158,8 +158,7 @@
 #'   in the Gaussian Process Hyperparameters section of [summary()]. This page
 #'   itself documents the term and returns nothing.
 #' @name frmtmb-gp
-#' @aliases frmtmb_gp_nugget frmtmb_gp_laplace frmtmb_gp_basis
-#' @aliases frmtmb_gp_white
+#' @aliases frmtmb_gp_nugget frmtmb_gp_laplace
 #' @seealso [frm()], [frmtmb_control()], `vignette("brms-migration")`
 #' @examples
 #' set.seed(1)

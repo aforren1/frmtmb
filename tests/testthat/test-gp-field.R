@@ -109,7 +109,8 @@ test_that("a field under its basis's spacing says so, and only there", {
   fit <- allow_warnings(withCallingHandlers(
     frm(bf(y ~ a * exp(b * z), a ~ gp(x, k = 20), b ~ 1, nl = TRUE),
         data = d, family = gaussian()),
-    frmtmb_gp_basis = function(cnd) {
+    frmtmb_cert = function(cnd) {
+      if (!cert_has_reason(cnd, gp_reasons)) return()
       said <<- said + 1L
       if (inherits(cnd, "message")) invokeRestart("muffleMessage")
     }), "spacing its basis resolves")

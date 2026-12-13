@@ -1284,7 +1284,7 @@ autoscale_prefit_verdict <- function(pre, control, vb = 0L) {
 #' 9.6 to 14.5 units short, and the seeded fit is a clean optimum. A
 #' separated fit is never sound, so it keeps the plain fit and its
 #' warning. The reported fit's own warnings and messages are replayed, and
-#' only those: a message such as the restart's `frmtmb_prior_multistart`
+#' only those: a message such as the restart's `frmtmb_cert_moved`
 #' reports a point of the fit it came from. The seeded fit says where the
 #' model's start came from, as the plain fit does (fit_assembled()). Only
 #' a questionable pre-fit pays for the two extra fits.
@@ -1325,9 +1325,9 @@ autoscale_choose <- function(run, control, template, vb = 0L) {
   # the plain fit's warnings that it did not reach its own maximum are not
   # counted for it: they say it stopped short, which the lower objective
   # of the seeded fit already says
-  n_plain <- sum(!vapply(plain$warnings, inherits, NA,
-                         what = c("frmtmb_conv_code", "frmtmb_conv_gradient",
-                                  "frmtmb_conv_gradient_nonfinite")))
+  n_plain <- sum(!vapply(plain$warnings, cert_has_reason, NA,
+                         reasons = c("code", "gradient",
+                                     "gradient_nonfinite")))
   pick_seeded <- if (!is.na(tp) || !is.na(ts)) {
     !is.na(ts) && (is.na(tp) || ts < tp ||
                      (ts == tp && obj(seeded) < obj(plain) - tol))
@@ -1410,7 +1410,7 @@ autoscale_starts_plans <- function(frame, control, REML, quadrature, n_imp,
 #' pre-fit centered on the mean where it does not, and the fit from the
 #' pre-fit centered on the median. Where another start is kept, the gap
 #' is a proof that the default's route stopped short, and a message says
-#' so (class `frmtmb_autoscale_starts`).
+#' so (class `frmtmb_cert_moved`).
 #'
 #' @noRd
 autoscale_starts <- function(run, prefit, control, st, vb = 0L) {
@@ -1448,9 +1448,8 @@ autoscale_starts <- function(run, prefit, control, st, vb = 0L) {
     if (is.na(v)) Inf else v
   }
   tol <- control[["grad_tol"]] %||% 1e-3
-  n_old <- sum(!vapply(old$warnings, inherits, NA,
-                       what = c("frmtmb_conv_code", "frmtmb_conv_gradient",
-                                "frmtmb_conv_gradient_nonfinite")))
+  n_old <- sum(!vapply(old$warnings, cert_has_reason, NA,
+                       reasons = c("code", "gradient", "gradient_nonfinite")))
   ok <- vapply(cand, function(r) {
     !r$error && (old$error || (obj(r) < obj(old) - tol &&
       (length(r$warnings) >= n_old ||
@@ -1469,11 +1468,11 @@ autoscale_starts <- function(run, prefit, control, st, vb = 0L) {
     from <- c(raw = "in the model's own coordinates",
               mean = "centered on the mean of the slope's column",
               median = "centered on the median of the slope's column")
-    frm_message("The fit from the start ", from[[who]], " reached a ",
+    cert_say("The fit from the start ", from[[who]], " reached a ",
                 "maximum ", format(obj(old) - obj(chosen), digits = 3),
                 " log-likelihood units above the default's own start, so ",
                 "the likelihood has more than one maximum here; the higher ",
-                "one is reported", class = "frmtmb_autoscale_starts")
+                "one is reported", cert = "autoscale_starts")
   }
   # timed, as every stage line after the opening one is
   if (vb) {
@@ -2507,9 +2506,9 @@ centered_tape0 <- function(fit) {
   # REML and `profile` integrate or profile beta, and the centered tape
   # does so over the centered beta: the same model, the REML criterion up
   # to the constant log |det A| of beta's linear map. A box bounds the
-  # optimizer and not the objective. Without the tape, REML fits warned
-  # frmtmb_joint_lossy at fitted() SE errors of 1.8e-10 at a slope ratio
-  # of 7
+  # optimizer and not the objective. Without the tape, REML fits gave the
+  # lossy joint covariance warning at fitted() SE errors of 1.8e-10 at a
+  # slope ratio of 7
   if (is.null(outer_re_basis(fit)) || isTRUE(fit$quadrature) ||
         !is.null(fit$importance)) {
     return(NULL)
@@ -3268,7 +3267,7 @@ joint_probe_rows_of <- function(fit, names) {
 #' with no warning. Said by its
 #' readers (joint_precision(), ranef() and coef()) and not by
 #' sdreport, so that summary() and vcov(), which do not read it, stay
-#' quiet. Once per fit, class `frmtmb_joint_lossy`. ranef() and coef() of
+#' quiet. Once per fit, class `frmtmb_cert_se`. ranef() and coef() of
 #' a centered fit with nothing repaired read the centered joint and keep
 #' their digits (re_centered_exact()), so the message names them only
 #' where they read the lossy joint: at x = 2000 + 0.1 z the check's loss
@@ -3287,13 +3286,12 @@ joint_lossy_warn <- function(fit) {
     paste("in-sample predictions with the group effects, the Est.Error",
           "of ranef() and coef()")
   }
-  frm_warning("The joint covariance of this fit's group effects is taken ",
+  cert_say("The joint covariance of this fit's group effects is taken ",
               "in the units of a random slope's column far from zero, ",
               "where it is near singular, so the standard errors that ",
               "read it (", readers, ") can lose digits. ",
               "Center the column before the fit; without importance ",
               "sampling or a prior on an integrated coefficient they are ",
-              "taken in centered coordinates",
-              call. = FALSE, class = "frmtmb_joint_lossy")
+              "taken in centered coordinates", cert = "joint_lossy")
   invisible(NULL)
 }

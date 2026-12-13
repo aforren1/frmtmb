@@ -626,7 +626,8 @@ test_that("a fit that is not on a saddle comes back as it was", {
     frm(bf(y ~ a + b^2 * x, a + b ~ 1, nl = TRUE), family = gaussian(),
         data = dn, start = list(beta = c("a_(Intercept)" = 1,
                                          "b_(Intercept)" = 0)))),
-    allowed = c("Standard errors", "not identified"))
+    # a local maximum is a warning: the point may not be the highest
+    allowed = c("Standard errors", "not identified", "local maximum along"))
   expect_length(nl_saddle_find(fn)$saddle, 0L)
   expect_length(nl_saddle_find(fn)$local, 1L)
   # a body that cannot vary at all: `a` is the model
@@ -657,7 +658,7 @@ test_that("a point no restart leaves is a warning that names the body", {
       invokeRestart("muffleWarning")
     })
   expect_s3_class(fit, "frmtmb_fit")
-  named <- Filter(function(w) inherits(w, "frmtmb_nl_saddle"), got)
+  named <- Filter(function(w) cert_has_reason(w, "nl_saddle"), got)
   expect_length(named, 1L)
   msg <- conditionMessage(named[[1L]])
   expect_match(msg, "b1 * exp(b2 * x)", fixed = TRUE)
@@ -809,10 +810,18 @@ test_that("the ridge pass reads the stop warnings by class", {
     structure(class = c(cl, "frmtmb_warning", "warning", "condition"),
               list(message = msg, call = NULL))
   }
-  for (cl in c("frmtmb_conv_code", "frmtmb_conv_gradient",
-               "frmtmb_conv_gradient_nonfinite")) {
-    expect_true(nl_stop_warning(list(w("frmtmb_warning"), w(cl))))
+  # a verdict of the certificate, by its reason
+  wr <- function(reason) {
+    cnd <- w(c("frmtmb_cert_short", "frmtmb_cert"))
+    cnd$cert <- list(level = "short", reasons = list(list(
+      level = "short", reason = reason, pars = character(0),
+      text = "reworded", kind = "warning", subclass = NULL)))
+    cnd
   }
+  for (r in c("code", "gradient", "gradient_nonfinite")) {
+    expect_true(nl_stop_warning(list(w("frmtmb_warning"), wr(r))))
+  }
+  expect_false(nl_stop_warning(list(wr("nl_saddle"))))
   # the absent case: a standard-error verdict, and the old text with no class
   expect_false(nl_stop_warning(list(
     w("frmtmb_warning", "Standard errors are not available for 2 of 7"),
@@ -828,10 +837,10 @@ test_that("the ridge pass reads the stop warnings by class", {
     frm(y ~ x + (1 | g), data = d,
         control = frmtmb_control(optCtrl = list(iter.max = 1L))),
     warning = function(cn) {
-      cls[[length(cls) + 1L]] <<- class(cn)
+      cls[[length(cls) + 1L]] <<- cond_names(cn)
       invokeRestart("muffleWarning")
     })
-  for (cl in c("frmtmb_conv_code", "frmtmb_conv_gradient")) {
+  for (cl in c("code", "gradient")) {
     expect_true(any(vapply(cls, function(k) cl %in% k, NA)))
   }
 })
@@ -855,7 +864,7 @@ test_that("a body with no effect in the data gets a warning, not a stop", {
   expect_s3_class(fit, "frmtmb_fit")
   lin <- as.numeric(logLik(frm(y ~ x, data = d)))
   expect_lt(abs(as.numeric(logLik(fit)) - lin) / abs(lin), 1e-6)
-  msgs <- vapply(Filter(function(w) inherits(w, "frmtmb_nl_saddle"), got),
+  msgs <- vapply(Filter(function(w) cert_has_reason(w, "nl_saddle"), got),
                  conditionMessage, "")
   expect_length(msgs, 1L)
   expect_match(msgs, "a + b1 * b2 * x", fixed = TRUE)
@@ -886,11 +895,11 @@ test_that("a sharp true maximum is kept, however little a step leaves it", {
   # a default start need not reach it, but it warns if it does not
   if (abs(as.numeric(logLik(fit)) - lin) / abs(lin) > 1e-6) {
     expect_warning(suppressMessages(frm(body, data = d)),
-                   class = "frmtmb_nl_saddle")
+                   class = "frmtmb_cert_short")
   }
 })
 
-test_that("a constant body at a local maximum is said in a message", {
+test_that("a constant body at a local maximum is said in a warning", {
   set.seed(11005)
   n <- 300
   d <- data.frame(x = round(rnorm(n), 3))
@@ -904,6 +913,14 @@ test_that("a constant body at a local maximum is said in a message", {
       message = function(m) {
         msgs[[length(msgs) + 1L]] <<- m
         invokeRestart("muffleMessage")
+      },
+      # the local maximum is a verdict that the point may not be the
+      # highest, a warning of the certificate's "short" level
+      frmtmb_cert_short = function(w) {
+        if (cert_has_reason(w, "nl_local")) {
+          msgs[[length(msgs) + 1L]] <<- w
+          invokeRestart("muffleWarning")
+        }
       })
     list(fit = fit, msgs = msgs)
   }
@@ -912,15 +929,16 @@ test_that("a constant body at a local maximum is said in a message", {
   # (test-nl-start.R), so the message is read with the probe off
   off <- withr::with_options(list(frmtmb.nl_sign_probe = FALSE), fit_msgs())
   expect_lt(abs(as.numeric(logLik(off$fit)) - only) / abs(only), 1e-8)
-  named <- Filter(function(m) inherits(m, "frmtmb_nl_local"), off$msgs)
+  named <- Filter(function(m) cert_has_reason(m, "nl_local"), off$msgs)
   expect_length(named, 1L)
+  expect_s3_class(named[[1L]], "warning")
   expect_match(conditionMessage(named[[1L]]), "local maximum", fixed = TRUE)
   expect_match(conditionMessage(named[[1L]]), "thresholds-only", fixed = TRUE)
   # with the probe the fit is higher, and no message calls it the point
   on <- fit_msgs()
   expect_gt(as.numeric(logLik(on$fit)) - only, 1e-3 * abs(only))
-  expect_false(any(vapply(on$msgs, inherits, NA, "frmtmb_nl_local")))
-  expect_true(any(vapply(on$msgs, inherits, NA, "frmtmb_nl_multistart")))
+  expect_false(any(vapply(on$msgs, cert_has_reason, NA, "nl_local")))
+  expect_true(any(vapply(on$msgs, cert_has_reason, NA, "nl_multistart")))
 })
 
 test_that("iter.max = 0 reads the objective at the start", {

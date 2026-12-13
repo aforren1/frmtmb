@@ -6599,7 +6599,7 @@ mixture_mu_start <- function(y, aterms, p, bounded) {
 #' components are of different families (`mixture(cumulative(),
 #' sratio())`) is also refitted once with the components' parameters
 #' swapped between the families, and keeps that fit when it is higher
-#' and passes the degenerate test (message class `frmtmb_mixture_swap`);
+#' and passes the degenerate test (message class `frmtmb_cert_moved`);
 #' see `starts` in [frmtmb_control()]. The fit warns when a component ends
 #' at such a point: when doubling all its latent distances (or, with
 #' `cs()`, one threshold's)
@@ -7893,23 +7893,24 @@ mixture_ord_degenerate_check <- function(fit, resp, only = NULL) {
     paste0("None of ", n_starts, " jittered starts reached a maximum ",
            "without a step function. ")
   }
-  frm_warning(fam[["family"]], ": ", paste(what, collapse = "; "),
-              " ended at a degenerate boundary. Maximum likelihood for ",
-              "an ordinal mixture often has its supremum there, so its ",
-              "estimates run off and their standard errors mean ",
-              "nothing. ", lead,
-              if (n_starts == 0) "hold" else "Hold",
-              " the component with priors, as brms does (class ",
-              "Intercept and b with dpar = \"mu<k>\"), or use fewer ",
-              "components", call. = FALSE,
-              # a threshold this check names by its standard error leaves
-              # the standard-error check's own list of lost parameters
-              # standing, which can name more; so does a
-              # component it passes whose threshold that check lost,
-              # which no warning named
-              class = if (any(unplaced) || any(nose & !bad)) {
-                "frmtmb_ord_unplaced"
-              })
+  msg <- paste0(fam[["family"]], ": ", paste(what, collapse = "; "),
+                " ended at a degenerate boundary. Maximum likelihood for ",
+                "an ordinal mixture often has its supremum there, so its ",
+                "estimates run off and their standard errors mean ",
+                "nothing. ", lead,
+                if (n_starts == 0) "hold" else "Hold",
+                " the component with priors, as brms does (class ",
+                "Intercept and b with dpar = \"mu<k>\"), or use fewer ",
+                "components")
+  # a threshold this check names by its standard error leaves the
+  # standard-error check's own list of lost parameters standing, which can
+  # name more; so does a component it passes whose threshold that check
+  # lost, which no warning named: a verdict of the certificate's SE level
+  if (any(unplaced) || any(nose & !bad)) {
+    cert_signal(msg, "ord_unplaced")
+  } else {
+    frm_warning(msg, call. = FALSE)
+  }
   invisible(NULL)
 }
 
@@ -9937,7 +9938,7 @@ as_frmtmb_family <- function(x) {
 #' bound on the quantile model, a scale model with more terms or another
 #' link, or a bound on `sigma` with a searched quantile or slope, is
 #' proved a local maximum only, keeps a nonzero code, and warns (class
-#' `frmtmb_ald_local`). For a quantile regression, fix the quantile:
+#' `frmtmb_cert_short`). For a quantile regression, fix the quantile:
 #' `bf(y ~ x, quantile = 0.5)`.
 #'
 #' @section Degrees of freedom that run off:

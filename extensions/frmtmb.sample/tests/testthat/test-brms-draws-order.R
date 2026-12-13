@@ -131,7 +131,7 @@ test_that("print() lists the parameters in variables() order", {
   # both sub-GPs end at their basis's white limit, a boundary message
   fit <- withCallingHandlers(
     suppressWarnings(frm(y ~ gp(x, by = f, k = 5), data = d)),
-    frmtmb_gp_basis = function(m) {
+    frmtmb_cert_edge = function(m) {
       if (inherits(m, "message")) invokeRestart("muffleMessage")
     })
   tpl <- fit$frame[["par_template"]]

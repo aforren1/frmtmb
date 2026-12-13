@@ -1,3 +1,88 @@
+# frmtmb (development version)
+
+## The certificate of a fit
+
+* Every fit that `frm()` returns carries a certificate, `fit$cert`: its
+  level ("certified", "edge", "short", "undetermined" or "se"), the reasons
+  with the parameters each names, the scope of "certified" for the model's
+  tier, and the number of every check (the optimizer's code, the gradient,
+  the gain of a Newton step, the standard-error check and the flat-direction
+  test). `summary()` and `print()` give the level in one line, and
+  `diagnose()` prints the whole certificate in place of "No convergence
+  problems detected", which it printed only at code 0. See
+  `?frmtmb-certificate`.
+* BREAKING: a fit's verdicts are said once, at the end of the fit, one
+  condition per level, each of class `frmtmb_cert_<level>` and
+  `frmtmb_cert`. The 27 classes they replace are gone from the class vector:
+  `frmtmb_conv_code`, `frmtmb_conv_gradient`,
+  `frmtmb_conv_gradient_nonfinite`, `frmtmb_nl_multistart_unsettled`,
+  `frmtmb_ald_local`, `frmtmb_laplace_sawtooth`, `frmtmb_nl_local`,
+  `frmtmb_nl_pole`, `frmtmb_nl_pole_carried`, `frmtmb_nl_pole_refused`,
+  `frmtmb_nl_pole_wall` and `frmtmb_nl_saddle` are `frmtmb_cert_short`;
+  `frmtmb_nl_limit` is `frmtmb_cert_undetermined`; `frmtmb_ord_unplaced`
+  and `frmtmb_joint_lossy` are `frmtmb_cert_se`; `frmtmb_boundary_fit`,
+  `frmtmb_limit_fit`, `frmtmb_separation` and the message forms of
+  `frmtmb_gp_basis` and `frmtmb_gp_white` are `frmtmb_cert_edge` (their
+  warning forms are `frmtmb_cert_short` for a field short of its maximum,
+  and `frmtmb_cert_undetermined` for an approximate field that a prior on
+  `lscale` holds, where the data do not determine `sdgp` and the length
+  scales apart);
+  `frmtmb_autoscale_starts`, `frmtmb_mixture_step_start`,
+  `frmtmb_mixture_swap`, `frmtmb_nl_multistart`, `frmtmb_nl_pole_start`,
+  `frmtmb_nl_restart` and `frmtmb_prior_multistart` are `frmtmb_cert_moved`.
+  Code that catches an old class must catch the new one.
+* BREAKING: `frmtmb_ald_no_se`, `frmtmb_frechet_nu_edge`,
+  `frmtmb_frechet_nu_near_edge`, `frmtmb_gev_xi_edge`,
+  `frmtmb_gev_xi_near_edge`, `frmtmb_gev_xi_nonregular` and
+  `frmtmb_latres_dispersion` keep their names, in front of
+  `frmtmb_cert_edge`.
+* BREAKING: `frmtmb_converged_at_max` is gone. A stop with any non-zero
+  optimizer code that is measured at the maximum is certified and says
+  nothing, as "false convergence (8)" was told before: a Newton step from
+  it gains at most 2e-5 (and at most `grad_tol`) counting the directions
+  too flat for the quadratic model, nothing else warned, and every
+  standard error is finite. It warned "Optimizer did not report
+  convergence" for every other code, such as an evaluation cap reached at
+  the maximum. The certificate's evidence records the measurement
+  (`at_max`). A stop that is not measured there keeps its warning, which
+  gives the Newton gain and no longer says that the estimates are at the
+  maximum.
+* BREAKING: the warning that standard errors are lost, "Hessian is not
+  positive definite" and the warning of a standard-error check that could
+  not build its Hessian are `frmtmb_cert_se`; the nonlinear warning that
+  coefficients are not identified is `frmtmb_cert_undetermined`; the
+  warning that an importance correction used all its rounds is
+  `frmtmb_cert_short`. Each had no class of its own.
+* "Hessian is not positive definite" no longer stops the standard-error
+  check from reporting on the fit: it is a verdict on the standard errors,
+  not on the stop. Only a verdict that the stop is short of the maximum
+  leaves the standard errors to the stop's own warning.
+* BREAKING: the message that a nonlinear body stops at a local maximum
+  where it is constant, and the message that a higher fit in a gap between
+  poles was refused, are warnings: each says that the point may not be the
+  maximum.
+* BREAKING: an edge verdict (a variance component at zero, a family
+  parameter at its limit, separation, a `gp()` field at its white limit)
+  on a fit that is not certified is not said on its own: the warning of
+  the level that is not certified names the edge parameters and gives the
+  edge's text after a sentence that says it does not certify the fit. A
+  short `gp()` fit with a field at its white limit got the message
+  "Boundary fit: ...", which read as a verdict on the fit. An edge verdict
+  with a class of its own (`frmtmb_ald_no_se`, the Frechet and generalized
+  extreme value edges, `frmtmb_latres_dispersion`) that is folded this way
+  loses that class: its parameters and text are in the other level's
+  warning, and `fit$cert$reasons` keeps it.
+* Under `frmtmb_control(check_se = "stop")` the error of an edge or SE
+  verdict keeps its class (`frmtmb_cert_edge`, `frmtmb_cert_se`). It was a
+  `frmtmb_error` with no class of its own for a variance component at
+  zero, a family limit and a `gp()` white limit.
+* A fit whose optimizer stopped with a non-zero code next to separation
+  had no standard-error verdict at all: the separation explains the code,
+  and the check now reads the other parameters, as at code 0. On a
+  bernoulli GLMM with a separating indicator and a group standard
+  deviation at zero, a code-9 stop said the separation alone on 20 of 20
+  data draws; it now also says the boundary of the group.
+
 # frmtmb 0.88.0
 
 ## Families

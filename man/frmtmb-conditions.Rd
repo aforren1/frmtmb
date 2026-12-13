@@ -75,9 +75,10 @@ matching message text:\tabular{ll}{
 
 A few have one more class that says what happened, in front of these. For
 example, \code{\link[=frm]{frm()}} warns with class \code{frmtmb_gp_nugget} when the noise reaches
-the nugget of an exact \code{gp()} term (see \code{\link{frmtmb-gp}}), and tells a boundary fit
-with class
-\code{frmtmb_boundary_fit} (see \code{\link[=frmtmb_control]{frmtmb_control()}}).
+the nugget of an exact \code{gp()} term (see \code{\link{frmtmb-gp}}). The verdicts of a
+fit's certificate have the classes of its levels, such as
+\code{frmtmb_cert_edge} for a boundary fit and \code{frmtmb_cert_short} for a fit
+that may have stopped short of its maximum (see \code{\link{frmtmb-certificate}}).
 
 A condition that an extension package raises has one more class in
 front, made from the package name with each dot changed to an

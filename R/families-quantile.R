@@ -190,7 +190,7 @@
 #' along each group sd inside the bounds, with the other parameters
 #' held, and re-optimized at two points (and two more where that line
 #' has more than one local maximum). A higher point gives a warning
-#' (class `frmtmb_laplace_sawtooth`) and code 1. On the designs below it
+#' (class `frmtmb_cert_short`) and code 1. On the designs below it
 #' warned on 8 of the 10 fits that a profile showed short at
 #' `smoothing = 0.1`, 2 of 3 at `0.25` and 1 of 1 at `0.5`, and every
 #' warning names a point higher than the fit. The fits it misses still
@@ -677,8 +677,7 @@ elf_scan_late <- function(fit, control) {
   opt <- elf_sawtooth_mark(fit, control, fit$cache$bounds)
   if (!is.null(opt$elf_scan)) {
     fit$opt <- opt
-    frm_warning(opt$elf_scan$message, call. = FALSE,
-                class = "frmtmb_laplace_sawtooth")
+    cert_signal(opt$elf_scan$message, "laplace_sawtooth")
   }
   fit
 }

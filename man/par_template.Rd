@@ -120,7 +120,7 @@ moves the curve's argument by about 3 (\code{b2} near 1e-3 in
 \code{b1 * exp(b2 * x)} with \code{x} in the thousands), and one the body is linear
 in where it moves the body by about two of the response's units, each
 only where that is far from 1, else at 1. A message (class
-\code{frmtmb_nl_multistart}) says so when that point is higher than the first
+\code{frmtmb_cert_moved}) says so when that point is higher than the first
 fit by more than 0.01. \code{b1 * exp(b2 * x)} under \code{\link[=bernoulli]{bernoulli()}} on one data
 set reads -193.4967 from the default start alone and -189.999 with the
 patterns. This makes a fit 1.2 to 2.8 times as slow with two or three such

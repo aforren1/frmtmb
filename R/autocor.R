@@ -425,7 +425,7 @@
 #' determined: the standard error of log `sderr` is above 1, or the row's own is
 #' not finite. `ar[1]` at 0.9992 on 2000 rows has a small standard error, and
 #' reports it. At a limit the fit says so with a message of class
-#' `frmtmb_boundary_fit`, [summary()] gives `NA` for `Est.Error` and the
+#' `frmtmb_cert_edge`, [summary()] gives `NA` for `Est.Error` and the
 #' interval, and [diagnose()] lists the limit. At `ar[1] = 1` with `sderr = 0`
 #' the data read as `cosy()` or `(1 | group)`, and only the marginal sd is
 #' known. At `ar[1] = -1` they read as one size per group whose sign alternates

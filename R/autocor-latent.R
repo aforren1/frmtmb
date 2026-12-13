@@ -1546,12 +1546,12 @@ latres_disp_report <- function(fit) {
     for (d in disp[[r]]) {
       big <- suppressWarnings(max(log(dp[[d]]), na.rm = TRUE))
       if (!is.finite(big) || big < latres_disp_box - 0.01) next
-      frm_warning(
+      cert_say(
         "The dispersion `", d, "` beside ", lab, " ran to log(", d, ") = ",
         format(big, digits = 3), ": the latent leaves the rows nothing to ask ",
         "of it, and from a log of about 25 the objective is rounding, so it is ",
-        "held. Its value is a limit and not an estimate", call. = FALSE,
-        class = "frmtmb_latres_dispersion")
+        "held. Its value is a limit and not an estimate",
+        cert = "latres_dispersion", pars = d)
     }
   }
   invisible(NULL)

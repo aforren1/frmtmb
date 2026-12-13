@@ -73,11 +73,26 @@ test_that("a restart back on the point does not veto an abandoned one", {
     if (is.null(st$stall)) st$stall <- r
     r
   })
-  fit <- allow_warnings(
+  # the escape's code 1 is said where the stop is not measured to be the
+  # maximum, and is certified with no condition where it is (a non-zero
+  # code at a measured maximum); either way the verdict and the level agree
+  said <- 0L
+  fit <- withCallingHandlers(
     frm(bf(y ~ 1), family = skew_normal(), data = dd,
         start = list(betad = c(0, 0))),
-    allowed = "Optimizer did not report convergence",
-    require = "Optimizer did not report convergence")
+    warning = function(w) {
+      if (grepl("Optimizer did not report convergence", conditionMessage(w),
+                fixed = TRUE)) {
+        said <<- said + 1L
+        invokeRestart("muffleWarning")
+      }
+    })
+  if (said > 0L) {
+    expect_identical(fit$cert$level, "short")
+  } else {
+    expect_true(fit$cert$evidence$at_max)
+    expect_false("code" %in% names(fit$cert$reasons))
+  }
   # the stall was on the point, and the escape left it
   expect_lt(abs(alpha_of(st$stall$par)), 0.05)
   expect_gt(abs(alpha_of(fit$opt$par)), 1)

@@ -206,7 +206,7 @@ test_that("merging across dpars of one response takes the same path", {
              sigma ~ 1 + (1 | q | gr(id, cov = A))) + gaussian(),
           data = d$wide, data2 = list(A = d$A),
           control = frmtmb_control(check_olre = "ignore")),
-      frmtmb_boundary_fit = function(m) said <<- c(said, "boundary"),
+      frmtmb_cert_edge = function(m) said <<- c(said, "boundary"),
       warning = function(w) said <<- c(said, conditionMessage(w))),
     "Optimizer did not report convergence: singular convergence"))
   expect_length(said, 1L)

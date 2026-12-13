@@ -56,7 +56,7 @@ test_that("a prior far from the data's slope reaches the higher mode", {
     # 0.81.0 stopped at the data's mode, about 470 below, at code 0
     expect_gte(ll, ll_body - 1e-8 * abs(ll_body))
     expect_lt(abs(fixef(fit)["x", "Estimate"]), 1e4)
-    expect_true(has_class(got$conds, "frmtmb_prior_multistart"))
+    expect_true(has_reason(got$conds, "prior_multistart"))
   }
 })
 
@@ -74,20 +74,20 @@ test_that("a prior on the centered intercept far from the data moves it", {
   ll <- as.numeric(logLik_penalized(got$value))
   ll_ref <- as.numeric(logLik_penalized(ref))
   expect_gte(ll, ll_ref - 1e-8 * abs(ll_ref))
-  expect_true(has_class(got$conds, "frmtmb_prior_multistart"))
+  expect_true(has_reason(got$conds, "prior_multistart"))
 })
 
 test_that("a prior the estimate agrees with takes no restart", {
   d <- conflict_data(6201)
   # the slope 5e4 is 0.05 prior scales from the prior's location
   got <- fit_conds(frm(yl ~ x, data = d, prior = conflict_prior(1e6)))
-  expect_false(has_class(got$conds, "frmtmb_prior_multistart"))
+  expect_false(has_reason(got$conds, "prior_multistart"))
   expect_gt(fixef(got$value)["x", "Estimate"], 4e4)
   # a given start is kept as given
   st <- list(beta = c(1e6, 5e4))
   got2 <- fit_conds(frm(yl ~ x, data = d, prior = conflict_prior(1000),
                         start = st))
-  expect_false(has_class(got2$conds, "frmtmb_prior_multistart"))
+  expect_false(has_reason(got2$conds, "prior_multistart"))
   expect_gt(fixef(got2$value)["x", "Estimate"], 4e4)
 })
 
@@ -103,7 +103,7 @@ test_that("the restart runs on a cold start with a free scale only", {
   # a refit is handed the fit's mode, as influence() and the bootstraps are
   rf <- fit_conds(refit(fit, d$yl * (1 + 1e-12)))
   expect_identical(calls, 0L)
-  expect_false(has_class(rf$conds, "frmtmb_prior_multistart"))
+  expect_false(has_reason(rf$conds, "prior_multistart"))
   # a bernoulli likelihood has no dispersion to inflate: one mode, and the
   # restart is not run (a logistic GLMM paid twice its fit for it)
   set.seed(5)
@@ -112,7 +112,7 @@ test_that("the restart runs on a cold start with a free scale only", {
   fb <- fit_conds(frm(y ~ x, family = bernoulli(), data = db,
                       prior = set_prior("normal(0, 0.1)", class = "b")))
   expect_identical(calls, 1L)
-  expect_false(has_class(fb$conds, "frmtmb_prior_multistart"))
+  expect_false(has_reason(fb$conds, "prior_multistart"))
   f <- fb$value
   # the slope is shrunk but still far from 0 in prior scales
   expect_gt(abs(fixef(f)["x", "Estimate"]) / 0.1, prior_conflict_z)
@@ -129,7 +129,7 @@ test_that("a zero-inflation probability is not a dispersion: no restart", {
   got <- fit_conds(frm(y ~ x, family = zero_inflated_poisson(), data = d,
                        prior = pr))
   f <- got$value
-  expect_false(has_class(got$conds, "frmtmb_prior_multistart"))
+  expect_false(has_reason(got$conds, "prior_multistart"))
   # the slope is in conflict, and zi is the only distributional parameter
   expect_gt(abs(fixef(f)["x", "Estimate"]) / 0.05, prior_conflict_z)
   runs <- 0L
@@ -152,7 +152,7 @@ test_that("a conflicting prior under a one-mode likelihood keeps the fit", {
   # log-concave likelihood under a normal prior has one mode
   got <- fit_conds(frm(y ~ x, family = poisson(), data = d,
                        prior = set_prior("normal(0, 0.01)", class = "b")))
-  expect_false(has_class(got$conds, "frmtmb_prior_multistart"))
+  expect_false(has_reason(got$conds, "prior_multistart"))
   ref <- fit_conds(frm(y ~ x, family = poisson(), data = d,
                        prior = set_prior("normal(0, 0.01)", class = "b"),
                        start = list(beta = unname(got$value$opt$par))))$value
@@ -198,7 +198,7 @@ test_that("a body on a ridge to its linear limit says so", {
   # and the check itself finds the ridge from either
   expect_true(any(vapply(got$conds, inherits, NA, "warning")))
   expect_false(is.null(nl_limit_message(fit)))
-  if (has_class(got$conds, "frmtmb_nl_limit")) {
+  if (has_reason(got$conds, "nl_limit")) {
     lin <- frm(y ~ 0 + xp, family = bernoulli(), data = d)
     ll_lin <- as.numeric(logLik(lin))
     # at the limit: the linear model's value to grad_tol
@@ -208,14 +208,14 @@ test_that("a body on a ridge to its linear limit says so", {
   # past the far end of the poles runs from the ridge and must not keep a
   # run that followed the ridge on: from the second stop it ended at K
   # -229, beyond walls from -5 to -0.1, not a maximum
-  expect_false(has_class(got$conds, "frmtmb_nl_pole_start"))
+  expect_false(has_reason(got$conds, "nl_pole_start"))
   for (k in 1:4) {
     dk <- d
     dk$xp <- dk$xp * (1 + 2e-15 * k)
     gk <- fit_conds(frm(mm_body, family = bernoulli(), data = dk),
                     allowed = ridge_warn)
     expect_true(any(vapply(gk$conds, inherits, NA, "warning")))
-    expect_false(has_class(gk$conds, "frmtmb_nl_pole_start"))
+    expect_false(has_reason(gk$conds, "nl_pole_start"))
     expect_false(is.null(nl_limit_message(gk$value)))
   }
 })
@@ -224,13 +224,13 @@ test_that("an identified body, or a coefficient near 0, gives no limit", {
   # no warning is allowed: any would reach testthat
   d <- mm_data(55, "gaussian")
   got <- fit_conds(frm(mm_body, data = d))
-  expect_false(has_class(got$conds, "frmtmb_nl_limit"))
+  expect_false(has_reason(got$conds, "nl_limit"))
   set.seed(3)
   d2 <- data.frame(x = rnorm(300))
   d2$y <- 2 + rnorm(300, 0, 0.5)
   got2 <- fit_conds(frm(bf(y ~ b1 * exp(b2 * x), b1 + b2 ~ 1, nl = TRUE),
                         data = d2))
-  expect_false(has_class(got2$conds, "frmtmb_nl_limit"))
+  expect_false(has_reason(got2$conds, "nl_limit"))
 })
 
 test_that("a ridge that bends is read after a step across it", {
@@ -269,7 +269,7 @@ test_that("a fit between the poles of its body is taken beyond them", {
     tol <- ref$control$grad_tol
     got <- fit_conds(frm(fm, family = binomial(), data = d))
     fit <- got$value
-    expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
+    expect_true(has_reason(got$conds, "nl_pole_start"))
     expect_lt(abs(as.numeric(logLik(fit)) - as.numeric(logLik(ref))), tol)
     expect_lt(fit$estimates$beta[[2L]], -max(d$xp))
     # every rounding of the covariate a few ulps apart
@@ -292,7 +292,7 @@ test_that("a given start between the poles keeps its fit, with a warning", {
                        start = list(beta = c(-2, -2.5))),
                    allowed = "A start beyond the poles")
   fit <- got$value
-  expect_true(has_class(got$conds, "frmtmb_nl_pole"))
+  expect_true(has_reason(got$conds, "nl_pole"))
   K <- fit$estimates$beta[[2L]]
   expect_true(K > -max(d$xp) && K < -min(d$xp))
 })
@@ -303,7 +303,7 @@ test_that("a body clear of its poles takes no start beyond them", {
   d <- mm_data(55, "gaussian")
   got <- fit_conds(frm(mm_body, data = d))
   fit <- got$value
-  expect_false(has_class(got$conds, "frmtmb_nl_pole_start"))
+  expect_false(has_reason(got$conds, "nl_pole_start"))
   lp <- Filter(function(q) !is.null(q$nl_body), fit$frame$linpreds)[[1L]]
   wl <- nl_pole_walls(fit$frame, lp, fit$estimates, "beta", 2L,
                       nl_denoms(lp$nl_body))
@@ -357,7 +357,7 @@ test_that("a fit clear of its poles is started in a hole of the data", {
     tol <- ref$control$grad_tol
     got <- fit_conds(frm(band_body, data = d))
     fit <- got$value
-    expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
+    expect_true(has_reason(got$conds, "nl_pole_start"))
     expect_lt(abs(as.numeric(logLik(fit)) - as.numeric(logLik(ref))), tol)
     b <- fit$estimates$beta[[2L]]
     expect_true(b > -min(d$x[d$x > 2]) && b < -max(d$x[d$x < 2]))
@@ -369,7 +369,7 @@ test_that("a fit clear of its poles is started in a hole of the data", {
     dk <- d
     dk$y <- dk$y * (1 + 2e-15 * k)
     gk <- fit_conds(frm(band_body, data = dk))
-    expect_true(has_class(gk$conds, "frmtmb_nl_pole_start"))
+    expect_true(has_reason(gk$conds, "nl_pole_start"))
     expect_lt(as.numeric(logLik(ref)) - as.numeric(logLik(gk$value)),
               ref$control$grad_tol)
   }
@@ -381,7 +381,7 @@ test_that("a given start clear of the poles warns of the hole", {
                        start = list(beta = c(-0.5, 0.4))),
                    allowed = "a gap that the rows' poles leave")
   fit <- got$value
-  expect_true(has_class(got$conds, "frmtmb_nl_pole"))
+  expect_true(has_reason(got$conds, "nl_pole"))
   # the caller's start is kept: the fit is still clear of the poles
   expect_gt(fit$estimates$beta[[2L]], -min(d$x))
 })
@@ -399,7 +399,7 @@ test_that("a hole whose start is worse, or no hole, keeps the fit", {
     d <- band_data(seed, inv = 0.5)
     got <- fit_conds(frm(band_body, data = d))
     fit <- got$value
-    expect_false(has_class(got$conds, "frmtmb_nl_pole_start"))
+    expect_false(has_reason(got$conds, "nl_pole_start"))
     expect_gt(fit$estimates$beta[[2L]], -min(d$x))
     wl <- band_walls(fit)
     expect_length(wl, 1L)
@@ -411,7 +411,7 @@ test_that("a hole whose start is worse, or no hole, keeps the fit", {
     d2 <- data.frame(x = runif(400, 0, 4))
     d2$y <- 1 / (d2$x + 0.5) + rnorm(400, 0, 0.2)
     got2 <- fit_conds(frm(band_body, data = d2))
-    expect_false(has_class(got2$conds, "frmtmb_nl_pole_start"))
+    expect_false(has_reason(got2$conds, "nl_pole_start"))
     wl2 <- band_walls(got2$value)
     expect_length(wl2, 1L)
     expect_null(wl2[[1L]]$holes)
@@ -420,7 +420,7 @@ test_that("a hole whose start is worse, or no hole, keeps the fit", {
   d <- band_data(1)
   off <- fit_conds(frm(band_body, data = d,
                        control = frmtmb_control(nl_starts = FALSE)))
-  expect_false(has_class(off$conds, "frmtmb_nl_pole_start"))
+  expect_false(has_reason(off$conds, "nl_pole_start"))
   expect_gt(off$value$estimates$beta[[2L]], -min(d$x))
   # and from that fit, with the switch on, the hole start wins, so the
   # recorder above can see a refit
@@ -466,10 +466,10 @@ test_that("a hole run that rises without end is not kept", {
     d$y <- as.integer(d$x > 2)
     got <- fit_conds(frm(band_body, family = bernoulli(), data = d),
                      allowed = stop_warn)
-    expect_false(has_class(got$conds, "frmtmb_nl_pole_start"))
+    expect_false(has_reason(got$conds, "nl_pole_start"))
     expect_true(any(vapply(got$conds, inherits, NA, "warning")))
     # the refused fit is higher, so frm() says why it is not returned
-    expect_true(has_class(got$conds, "frmtmb_nl_pole_refused"))
+    expect_true(has_reason(got$conds, "nl_pole_refused"))
   }
 })
 
@@ -488,8 +488,8 @@ test_that("a hole run starts the rest of the model at the default start", {
     off <- suppressMessages(frm(band_body, data = d, family = student(),
                                 control = frmtmb_control(nl_starts = FALSE)))
     got <- fit_conds(frm(band_body, data = d, family = student()))
-    expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
-    expect_false(has_class(got$conds, "frmtmb_boundary_fit"))
+    expect_true(has_reason(got$conds, "nl_pole_start"))
+    expect_false(has_reason(got$conds, c("boundary", "limit", "gp_basis", "gp_white")))
     # within a millionth of the gap the hole start closes (481 to 521)
     gap <- as.numeric(logLik(ref)) - as.numeric(logLik(off))
     expect_lt(abs(as.numeric(logLik(got$value)) - as.numeric(logLik(ref))),
@@ -507,9 +507,9 @@ test_that("a kept hole fit says its own boundary message", {
                        start = list(beta = c(1, -2)),
                        control = frmtmb_control(nl_starts = FALSE)))
   got <- fit_conds(frm(band_body, data = d, family = student()))
-  expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
-  expect_true(has_class(ref$conds, "frmtmb_boundary_fit"))
-  expect_true(has_class(got$conds, "frmtmb_boundary_fit"))
+  expect_true(has_reason(got$conds, "nl_pole_start"))
+  expect_true(has_reason(ref$conds, c("boundary", "limit", "gp_basis", "gp_white")))
+  expect_true(has_reason(got$conds, c("boundary", "limit", "gp_basis", "gp_white")))
 })
 
 test_that("a hole fit is kept where the data place its pole loosely", {
@@ -536,8 +536,8 @@ test_that("a hole fit is kept where the data place its pole loosely", {
   # top row's share of the gain warned here, naming a row 11.3 median gaps
   # from the pole
   got <- fit_conds(frm(band_body, data = d))
-  expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
-  expect_false(has_class(got$conds, "frmtmb_nl_pole_carried"))
+  expect_true(has_reason(got$conds, "nl_pole_start"))
+  expect_false(has_reason(got$conds, "nl_pole_carried"))
   b <- got$value$estimates$beta[[2L]]
   expect_true(b > -min(d$x[d$x > 2]) && b < -max(d$x[d$x < 2]))
   expect_gt(as.numeric(logLik(got$value)), as.numeric(logLik(off)))
@@ -573,15 +573,15 @@ test_that("a pole between adjacent rows of dense data is reached", {
   for (seed in 1:3) {
     d <- dense_data(seed)
     got <- fit_conds(frm(band_body, data = d))
-    expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
+    expect_true(has_reason(got$conds, "nl_pole_start"))
     expect_true(reaches(d, c(1, -2), got$value))
     # between the walls of the two rows beside x = 2
     b <- got$value$estimates$beta[[2L]]
     expect_true(b > -min(d$x[d$x > 2]) && b < -max(d$x[d$x < 2]))
-    # a stop at "false convergence (8)" says that it is the maximum (it
+    # a stop at "false convergence (8)" is measured to be the maximum (it
     # gave only its code)
     if (!identical(as.integer(got$value$opt$convergence), 0L)) {
-      expect_true(has_class(got$conds, "frmtmb_converged_at_max"))
+      expect_true(got$value$cert$evidence$at_max)
     }
   }
   # every rounding of the response a few ulps apart
@@ -590,7 +590,7 @@ test_that("a pole between adjacent rows of dense data is reached", {
     dk <- d
     dk$y <- dk$y * (1 + 2e-15 * k)
     gk <- fit_conds(frm(band_body, data = dk))
-    expect_true(has_class(gk$conds, "frmtmb_nl_pole_start"))
+    expect_true(has_reason(gk$conds, "nl_pole_start"))
     expect_true(reaches(dk, c(1, -2), gk$value))
   }
 })
@@ -607,7 +607,7 @@ test_that("a maximum with its pole near a row's wall is kept", {
     set.seed(seed + 700)
     d$y <- 1 / (d$x - p) + rnorm(nrow(d), 0, 0.2)
     got <- fit_conds(frm(band_body, data = d))
-    expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
+    expect_true(has_reason(got$conds, "nl_pole_start"))
     expect_true(reaches(d, c(1, -p), got$value))
   }
 })
@@ -616,7 +616,7 @@ test_that("a maximum with its pole near a row's wall is kept", {
 # message names the gap)?
 gap_start_kept <- function(conds) {
   any(vapply(conds, function(cnd) {
-    inherits(cnd, "frmtmb_nl_pole_start") &&
+    cert_has_reason(cnd, "nl_pole_start") &&
       grepl("a gap that the rows' poles leave", conditionMessage(cnd),
             fixed = TRUE)
   }, NA))
@@ -642,7 +642,7 @@ test_that("a gap run that ends against a row's pole is not kept", {
   expect_false(gap_start_kept(got$conds))
   # the supremum on the wall is above the fit returned, so the maximum
   # likelihood estimate does not exist
-  expect_true(has_class(got$conds, "frmtmb_nl_pole_wall"))
+  expect_true(has_reason(got$conds, "nl_pole_wall"))
   b <- got$value$estimates$beta[[2L]]
   expect_true(b > -min(d$x) || b < -max(d$x))
 })
@@ -670,22 +670,22 @@ test_that("a supremum on a row's pole above the fit returned warns", {
   got <- fit_conds(frm(bf(y | trials(n) ~ a / (x + b), a + b ~ 1,
                           nl = TRUE), family = binomial(), data = d),
                    allowed = wall_txt)
-  expect_true(has_class(got$conds, "frmtmb_nl_pole_wall"))
+  expect_true(has_reason(got$conds, "nl_pole_wall"))
   # the start past the other end finds a maximum beyond the rows,
   # -1217.94; no gap run is kept
   expect_false(gap_start_kept(got$conds))
   d <- binnear_data(5, 1)
   got <- fit_conds(frm(band_body, family = bernoulli(), data = d),
                    allowed = wall_txt)
-  expect_true(has_class(got$conds, "frmtmb_nl_pole_wall"))
-  expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
+  expect_true(has_reason(got$conds, "nl_pole_wall"))
+  expect_true(has_reason(got$conds, "nl_pole_start"))
   # where the gap has its maximum near the row, no warning: seed 1 (no
   # warning is allowed, so any would reach testthat)
   d <- binnear_data(1, 20)
   got <- fit_conds(frm(bf(y | trials(n) ~ a / (x + b), a + b ~ 1,
                           nl = TRUE), family = binomial(), data = d))
-  expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
-  expect_false(has_class(got$conds, "frmtmb_nl_pole_wall"))
+  expect_true(has_reason(got$conds, "nl_pole_start"))
+  expect_false(has_reason(got$conds, "nl_pole_wall"))
 })
 
 test_that("a body spelled a / (x + b)^2 has its poles read", {
@@ -706,7 +706,7 @@ test_that("a body spelled a / (x + b)^2 has its poles read", {
                 "Large maximum absolute gradient",
                 "The data do not determine the coefficients")))
   got <- fit_conds(frm(body2, data = d))
-  expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
+  expect_true(has_reason(got$conds, "nl_pole_start"))
   # within a millionth of the gap the restart closes
   gap <- as.numeric(logLik(ref)) - as.numeric(logLik(off))
   expect_gt(gap, 0)
@@ -732,14 +732,14 @@ test_that("a prior that gives the objective a maximum is not separation", {
     got <- fit_conds(frm(band_body, data = d, family = bernoulli(),
                          prior = pr, start = list(beta = c(1, -2))),
                      allowed = if (s != 2L) conv else character())
-    expect_false(has_class(got$conds, "frmtmb_separation"))
+    expect_false(has_reason(got$conds, "separation"))
     if (s == 2L) {
       expect_identical(as.integer(got$value$opt$convergence), 0L)
       se <- suppressWarnings(fixef(got$value))[, "Est.Error"]
       expect_true(all(is.finite(se)))
     } else {
       # the optimizer's own verdict stays
-      expect_true(has_class(got$conds, "frmtmb_conv_code"))
+      expect_true(has_reason(got$conds, "code"))
     }
   }
   # cauchy(0, 1) on a, seed 4: the objective along a falls from 18.90 at
@@ -754,8 +754,8 @@ test_that("a prior that gives the objective a maximum is not separation", {
   got <- fit_conds(frm(band_body, data = d, family = bernoulli(),
                        prior = prc, start = list(beta = c(1, -2))),
                    allowed = conv)
-  expect_false(has_class(got$conds, "frmtmb_separation"))
-  expect_true(has_class(got$conds, "frmtmb_conv_code"))
+  expect_false(has_reason(got$conds, "separation"))
+  expect_true(has_reason(got$conds, "code"))
 })
 
 test_that("a maximum rises toward each wall, and a point beside it does not", {
@@ -834,7 +834,7 @@ test_that("a nonlinear body that separates the outcomes says so", {
     got <- fit_conds(frm(band_body, family = bernoulli(), data = d,
                          start = list(beta = c(1221, -2.01))),
                      allowed = "The data separate the outcomes")
-    expect_true(has_class(got$conds, "frmtmb_separation"))
+    expect_true(has_reason(got$conds, "separation"))
     se <- suppressWarnings(fixef(got$value))[, "Est.Error"]
     expect_false(any(is.finite(se)))
   }
@@ -866,9 +866,9 @@ test_that("a pole maximum that one row carries is kept, with a warning", {
   o <- outl(101, 8)
   got <- fit_conds(frm(cab, data = o$d),
                    allowed = "is carried by one row")
-  expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
-  expect_true(has_class(got$conds, "frmtmb_nl_pole_carried"))
-  w <- Filter(function(cnd) inherits(cnd, "frmtmb_nl_pole_carried"),
+  expect_true(has_reason(got$conds, "nl_pole_start"))
+  expect_true(has_reason(got$conds, "nl_pole_carried"))
+  w <- Filter(function(cnd) cert_has_reason(cnd, "nl_pole_carried"),
               got$conds)[[1L]]
   expect_match(conditionMessage(w), paste0("(", o$k, ")"), fixed = TRUE)
   # the moved row's wall borders the pole's gap, so the text says that
@@ -882,13 +882,13 @@ test_that("a pole maximum that one row carries is kept, with a warning", {
   # a row moved by 4 (20 sd) makes no jump: no start, no warning (none is
   # allowed, so any would reach testthat)
   got3 <- fit_conds(frm(cab, data = outl(103, 4)$d))
-  expect_false(has_class(got3$conds, "frmtmb_nl_pole_start"))
+  expect_false(has_reason(got3$conds, "nl_pole_start"))
   # a pole that many rows support does not warn: the dense data, where the
   # two rows nearest the pole carry at most 0.11 of the gain
   d <- dense_data(2)
   got4 <- fit_conds(frm(band_body, data = d))
-  expect_true(has_class(got4$conds, "frmtmb_nl_pole_start"))
-  expect_false(has_class(got4$conds, "frmtmb_nl_pole_carried"))
+  expect_true(has_reason(got4$conds, "nl_pole_start"))
+  expect_false(has_reason(got4$conds, "nl_pole_carried"))
 })
 
 test_that("t2 noise: a pole on one row warns, from the rows' contributions", {
@@ -900,7 +900,7 @@ test_that("t2 noise: a pole on one row warns, from the rows' contributions", {
   x <- runif(1000, 0, 4)
   d <- data.frame(x = x, y = 2 + 0.5 / (x + 0.5) + 0.2 * rt(1000, 2))
   got <- fit_conds(frm(cab, data = d), allowed = "is carried by one row")
-  expect_true(has_class(got$conds, "frmtmb_nl_pole_carried"))
+  expect_true(has_reason(got$conds, "nl_pole_carried"))
   # the rows' contributions the rule reads sum to the fit's
   # log-likelihood, and the refit without a row can only gain on it
   ll <- nl_row_loglik(got$value, "y")
@@ -927,8 +927,8 @@ test_that("two outlying rows side by side warn, and name both rows", {
     y[k] <- y[k] + 8
     got <- fit_conds(frm(cab, data = data.frame(x = x, y = y)),
                      allowed = "is carried by two rows")
-    expect_true(has_class(got$conds, "frmtmb_nl_pole_carried"))
-    w <- Filter(function(cnd) inherits(cnd, "frmtmb_nl_pole_carried"),
+    expect_true(has_reason(got$conds, "nl_pole_carried"))
+    w <- Filter(function(cnd) cert_has_reason(cnd, "nl_pole_carried"),
                 got$conds)
     msg <- conditionMessage(w[[1L]])
     hit <- regmatches(msg, regexpr("[(][0-9]+ and [0-9]+[)]", msg))
@@ -962,12 +962,12 @@ test_that("a pole row the gap does not border still warns (t2 seed 11)", {
   x <- runif(1000, 0, 4)
   d <- data.frame(x = x, y = 2 + 0.5 / (x + 0.5) + 0.2 * rt(1000, 2))
   got <- fit_conds(frm(cab, data = d), allowed = "is carried by one row")
-  expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
-  expect_true(has_class(got$conds, "frmtmb_nl_pole_carried"))
+  expect_true(has_reason(got$conds, "nl_pole_start"))
+  expect_true(has_reason(got$conds, "nl_pole_carried"))
   # the text says what was measured, and not that the pole fits the row:
   # that row's wall does not border the pole's gap (user decision of
   # 2026-11-30)
-  w <- Filter(function(cnd) inherits(cnd, "frmtmb_nl_pole_carried"),
+  w <- Filter(function(cnd) cert_has_reason(cnd, "nl_pole_carried"),
               got$conds)[[1L]]
   msg <- conditionMessage(w)
   expect_match(msg, "flips the choice between the two starts", fixed = TRUE)
@@ -987,8 +987,8 @@ test_that("refits that meet do not call a true pole carried", {
   x <- runif(15, 0, 4)
   d <- data.frame(x = x, y = 1 / (x - 2) + rnorm(15, 0, 1))
   got <- fit_conds(frm(ab, data = d))
-  expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
-  expect_false(has_class(got$conds, "frmtmb_nl_pole_carried"))
+  expect_true(has_reason(got$conds, "nl_pole_start"))
+  expect_false(has_reason(got$conds, "nl_pole_carried"))
   expect_lt(abs(got$value$estimates$beta[[2L]] + 2), 0.01)
 })
 
@@ -1046,8 +1046,8 @@ test_that("a denominator affine in exp(b), log(b) or b^3 is read", {
   for (x in list(c("exp", 1, 0.3), c("log", 2, 0.3), c("cube", 2, 0.3),
                  c("log", 4, 0))) {
     d <- mono_data(as.integer(x[2]), x[1], as.numeric(x[3]))
-    got <- fit_conds(allow_at_max(frm(mono_body[[x[1]]], data = d)))
-    expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
+    got <- fit_conds(frm(mono_body[[x[1]]], data = d))
+    expect_true(has_reason(got$conds, "nl_pole_start"))
     expect_true(mono_reaches(d, x[1], got$value))
   }
   # each wall of exp(b) - x is log(x), to the rounding of the denominator
@@ -1065,8 +1065,8 @@ test_that("a denominator affine in exp(b), log(b) or b^3 is read", {
   for (k in 1:4) {
     dk <- d
     dk$y <- dk$y * (1 + 2e-15 * k)
-    gk <- fit_conds(allow_at_max(frm(mono_body$exp, data = dk)))
-    expect_true(has_class(gk$conds, "frmtmb_nl_pole_start"))
+    gk <- fit_conds(frm(mono_body$exp, data = dk))
+    expect_true(has_reason(gk$conds, "nl_pole_start"))
     expect_true(mono_reaches(dk, "exp", gk$value))
   }
 })
@@ -1134,9 +1134,9 @@ test_that("a fit on a ridge beyond a band is restarted past its other end", {
     d <- data.frame(xp = xp, nt = 10L)
     d$y <- rbinom(200, 10, plogis(-0.5 * xp / (-6 + xp)))
     got <- fit_conds(frm(fm, family = binomial(), data = d))
-    expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
+    expect_true(has_reason(got$conds, "nl_pole_start"))
     msg <- conditionMessage(Filter(function(cnd) {
-      inherits(cnd, "frmtmb_nl_pole_start")
+      cert_has_reason(cnd, "nl_pole_start")
     }, got$conds)[[1L]])
     expect_match(msg, "beyond the other end of the poles", fixed = TRUE)
     ctl <- frmtmb_control(nl_starts = FALSE)
@@ -1161,7 +1161,7 @@ test_that("a fit on a ridge beyond a band is restarted past its other end", {
   d <- data.frame(x = runif(50, 0, 1))
   d$y <- 0.5 * d$x + rnorm(50, 0, 0.2)
   got <- fit_conds(frm(fg, data = d))
-  expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
+  expect_true(has_reason(got$conds, "nl_pole_start"))
   ctl <- frmtmb_control(nl_starts = FALSE)
   ref <- frm(fg, data = d, control = ctl, start = list(beta = c(-0.6, -1.9)))
   ridge <- suppressMessages(allow_warnings(
@@ -1190,7 +1190,7 @@ test_that("two poles in one body are each moved to their gap", {
     d <- data.frame(x = x, y = 1 / ((x - 1) * (x - 3)) +
                       rnorm(length(x), 0, 0.2))
     got <- fit_conds(frm(ab, data = d))
-    expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
+    expect_true(has_reason(got$conds, "nl_pole_start"))
     ref <- frm(ab, data = d, control = ctl,
                start = list(beta = c(1, -1, -3)))
     off <- suppressMessages(allow_warnings(
@@ -1223,7 +1223,7 @@ test_that("a fit beyond a band is restarted past its other end on any ridge", {
   d <- data.frame(x = runif(200, 0.1, 5))
   d$y <- 1 / (6 - d$x) + rnorm(200, 0, 0.05)
   got <- fit_conds(frm(fs, data = d))
-  expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
+  expect_true(has_reason(got$conds, "nl_pole_start"))
   ref <- frm(fs, data = d, control = ctl, start = list(beta = c(1, asinh(6))))
   off <- suppressMessages(allow_warnings(frm(fs, data = d, control = ctl),
                                          allowed = allowed))
@@ -1241,7 +1241,7 @@ test_that("a fit beyond a band is restarted past its other end on any ridge", {
   d <- data.frame(x = runif(100, 0, 1))
   d$y <- -0.1 + 0.5 * d$x + rnorm(100, 0, 0.1)
   got <- fit_conds(frm(fc, data = d, prior = pr), allowed = allowed)
-  expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
+  expect_true(has_reason(got$conds, "nl_pole_start"))
   ref <- suppressMessages(allow_warnings(
     frm(fc, data = d, prior = pr, control = ctl,
         start = list(beta = c(0, -1, -3))), allowed = allowed))
@@ -1275,7 +1275,7 @@ test_that("a far run that stops on a ridge is not kept", {
   expect_true(nl_far_at_max(list(fit = top, held = list())))
   # the default fit is that maximum, and above the ridge
   got <- fit_conds(frm(fg, data = d))
-  expect_true(has_class(got$conds, "frmtmb_nl_pole_start"))
+  expect_true(has_reason(got$conds, "nl_pole_start"))
   gap <- as.numeric(logLik(top)) - as.numeric(logLik(ridge))
   expect_gt(gap, 0)
   expect_lt(abs(as.numeric(logLik(got$value)) - as.numeric(logLik(top))),

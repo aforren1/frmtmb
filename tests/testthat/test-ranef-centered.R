@@ -26,12 +26,12 @@ centered_pair <- function(d) {
   dz$x <- (d$x - m) / sx
   w <- character(0)
   fd <- withCallingHandlers(
-    allow_at_max(frm(y ~ x + (1 + x | g), data = d)),
+    frm(y ~ x + (1 + x | g), data = d),
     warning = function(cnd) {
       w <<- c(w, conditionMessage(cnd))
       invokeRestart("muffleWarning")
     })
-  fz <- allow_at_max(frm(y ~ x + (1 + x | g), data = dz))
+  fz <- frm(y ~ x + (1 + x | g), data = dz)
   jc <- get_joint_cov(fz)
   bj <- which(jc$names == "b")
   fb <- which(jc$names == "beta")
@@ -125,7 +125,7 @@ test_that("a centered joint that cannot be read exactly is not route sparse", {
   # ranef() kept its digits.
   d <- centered_year(1, 1)
   for (how in c("K", "Qc")) {
-    fd <- allow_at_max(frm(y ~ x + (1 + x | g), data = d))
+    fd <- frm(y ~ x + (1 + x | g), data = d)
     sdr <- sdr_joint_of(fd)
     expect_true(re_centered_exact(fd, sdr), label = how)
     if (how == "K") {

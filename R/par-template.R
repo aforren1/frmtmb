@@ -113,7 +113,7 @@ new_par_template <- function(tpl, frame, fitted) {
 #' `b1 * exp(b2 * x)` with `x` in the thousands), and one the body is linear
 #' in where it moves the body by about two of the response's units, each
 #' only where that is far from 1, else at 1. A message (class
-#' `frmtmb_nl_multistart`) says so when that point is higher than the first
+#' `frmtmb_cert_moved`) says so when that point is higher than the first
 #' fit by more than 0.01. `b1 * exp(b2 * x)` under [bernoulli()] on one data
 #' set reads -193.4967 from the default start alone and -189.999 with the
 #' patterns. This makes a fit 1.2 to 2.8 times as slow with two or three such
@@ -764,7 +764,7 @@ nl_ll_pair <- function(a, b) {
 
 #' Do these held warnings report a flat direction in the standard errors?
 #' A family parameter at the end of its range is one too (its message,
-#' class `frmtmb_limit_fit`, is held beside the warnings): a student()
+#' the certificate's edge reason "limit", is held beside the warnings): a student()
 #' `nu` that the default start ran to exp(22.7) on a `pow_a` body with
 #' gp() stopped at a log-likelihood of -4.95, and the restart reaches
 #' 55.67 (sweep case `pow_a_student_n120_s2`).
@@ -772,7 +772,7 @@ nl_ll_pair <- function(a, b) {
 #' @noRd
 nl_flat_warning <- function(held) {
   any(vapply(held, function(w) {
-    inherits(w, "frmtmb_limit_fit") ||
+    cert_has_reason(w, "limit") ||
       grepl("Standard errors are not available|are not identified",
             conditionMessage(w))
   }, NA))
@@ -780,15 +780,14 @@ nl_flat_warning <- function(held) {
 
 #' Do these held warnings say the stop may not be the maximum: the optimizer's
 #' code, a gradient left at the stop, or a gradient that is not finite there
-#' (check_convergence())? By class, so a reworded message cannot turn the
-#' ridge pass off. "Hessian is not positive definite" is a standard-error
-#' verdict and is left out.
+#' (check_convergence())? By the certificate's reason, so a reworded
+#' message cannot turn the ridge pass off. "Hessian is not positive
+#' definite" is a standard-error verdict and is left out.
 #'
 #' @noRd
 nl_stop_warning <- function(held) {
   any(vapply(held, function(w) {
-    inherits(w, c("frmtmb_conv_code", "frmtmb_conv_gradient",
-                  "frmtmb_conv_gradient_nonfinite"))
+    cert_has_reason(w, c("code", "gradient", "gradient_nonfinite"))
   }, NA))
 }
 
@@ -872,10 +871,14 @@ nl_fit_off_saddle <- function(run, frame, start, prior) {
   }
   # and so is a gp() field's white-limit message (gp_basis_message()):
   # a restart that replaces this fit says its own
-  hold_gp <- function(m) if (inherits(m, "message")) hold_limit(m)
+  hold_edge <- function(m) {
+    if (inherits(m, "message") &&
+          cert_has_reason(m, c("limit", "gp_basis", "gp_white"))) {
+      hold_limit(m)
+    }
+  }
   fit <- tryCatch(withCallingHandlers(run(start, TRUE), warning = hold,
-                                      frmtmb_limit_fit = hold_limit,
-                                      frmtmb_gp_basis = hold_gp),
+                                      frmtmb_cert_edge = hold_edge),
                   error = function(e) {
                     release()
                     stop(e)
@@ -970,7 +973,7 @@ nl_fit_off_saddle <- function(run, frame, start, prior) {
   if (!is.null(best)) {
     wd <- nl_bodies_words(first)
     ll <- nl_ll_pair(ll0, best_ll)
-    frm_message(
+    cert_say(
       if (length(nl_saddle_named(first, fit))) {
         paste0("The fit stopped where ", wd$noun, " ", wd$is, " constant ",
                "across the rows, ", llw, " ", ll[1L], ", so frm() ")
@@ -981,7 +984,7 @@ nl_fit_off_saddle <- function(run, frame, start, prior) {
       "restarted from moved coefficients and reached a higher point, ",
       llw, " ", ll[2L], ", optimizer return code ",
       format(best$opt$convergence), ". Give `start` to choose your own",
-      class = "frmtmb_nl_restart")
+      cert = "nl_restart")
     nl_local_message(frame, best, look$local)
     for (w in best_held) warning(w)
     if (length(left)) nl_saddle_warning(frame, left, best_ll, llw)
@@ -1031,14 +1034,13 @@ nl_saddle_named <- function(bodies, fit) {
 nl_saddle_warning <- function(frame, bodies, ll, llw = "log-likelihood") {
   w <- nl_bodies_words(bodies)
   seen <- unique(unlist(lapply(bodies, function(b) b$seen)))
-  frm_warning(
+  cert_say(
     "The fit stops where ", w$noun, " ", w$is, " constant across the rows, ",
     "which is ", nl_model_words(frame, bodies), ": ", llw, " ",
     format(ll, digits = 7), ". Moved starts of ",
     paste0("'", seen, "'", collapse = ", "), " reached nothing higher, so the ",
     "data may simply have no effect there. A `start` in a region where the ",
-    "body varies can test it",
-    call. = FALSE, class = "frmtmb_nl_saddle")
+    "body varies can test it", cert = "nl_saddle")
 }
 
 #' The message for a constant body that the curvature calls a local maximum:
@@ -1054,13 +1056,12 @@ nl_local_message <- function(frame, fit, bodies) {
   # the fixed effects, which sits inside the integral
   llw <- if (fit_penalized(fit)) "penalized log-likelihood" else
     "log-likelihood"
-  frm_message(
+  cert_say(
     "The fit stops where ", w$noun, " ", w$is, " constant across the rows, ",
     "which is ", nl_model_words(frame, bodies), ": ", llw, " ",
     format(as.numeric(logLik_penalized(fit)), digits = 7), ". The point is a ",
     "local maximum along ", w$its, " coefficients. A `start` elsewhere can ",
-    "test for a higher one",
-    class = "frmtmb_nl_local")
+    "test for a higher one", cert = "nl_local")
   invisible(NULL)
 }
 
@@ -1603,11 +1604,15 @@ nl_fit_probed <- function(run, frame, start, prior) {
   # a fit that nothing warned about is asked whether it is on a ridge
   # along which its coefficients are not determined
   limit <- function(f, said) {
-    if (any(vapply(said, inherits, NA, "warning"))) return(invisible())
-    msg <- tryCatch(nl_limit_message(f), error = keep_missing(NULL))
-    if (!is.null(msg)) {
-      frm_warning(msg, call. = FALSE, class = "frmtmb_nl_limit")
+    # a local maximum's verdict was a message before the certificate made
+    # it a warning, and it does not mark the fit as warned about here
+    if (any(vapply(said, function(w) {
+      inherits(w, "warning") && !cert_has_reason(w, "nl_local")
+    }, NA))) {
+      return(invisible())
     }
+    msg <- tryCatch(nl_limit_message(f), error = keep_missing(NULL))
+    if (!is.null(msg)) cert_signal(msg, "nl_limit")
   }
   pr <- if (is.null(start)) nl_sign_probe(run, frame, fit)
   if (is.null(pr)) {
@@ -1632,8 +1637,9 @@ nl_fit_probed <- function(run, frame, start, prior) {
     # said nu was at its limit, 19.7, beside a returned fit with log nu
     # 0.95
     say(Filter(function(cnd) {
-      !inherits(cnd, c("warning", "frmtmb_nl_local", "frmtmb_nl_restart",
-                       "frmtmb_boundary_fit", "frmtmb_gp_basis"))
+      !inherits(cnd, "warning") &&
+        !cert_has_reason(cnd, c("nl_local", "nl_restart", "boundary",
+                                "limit", "gp_basis", "gp_white"))
     }, held$c))
     nl_pole_message(pe)
     nl_pole_refused_message(pe)
@@ -1646,21 +1652,22 @@ nl_fit_probed <- function(run, frame, start, prior) {
   # what the first fit's stop was, or a restart it kept, is no longer the
   # answer
   say(Filter(function(cnd) {
-    !inherits(cnd, c("warning", "frmtmb_nl_local", "frmtmb_nl_restart",
-                     "frmtmb_gp_basis"))
+    !inherits(cnd, "warning") &&
+      !cert_has_reason(cnd, c("nl_local", "nl_restart", "gp_basis",
+                              "gp_white"))
   }, held$c))
   ll <- nl_ll_pair(pr$ll0, pr$ll1)
   # the values are what the fits maximized, which under a prior with a
   # density is not logLik()
   llw <- if (fit_penalized(pr$fit)) "penalized log-likelihood" else
     "log-likelihood"
-  frm_message(
+  cert_say(
     "The fit of the nonlinear model from its default start reached ",
     llw, " ", ll[1L], ". Of ", pr$n, " starts with the signs of the ",
     "body's coefficients varied, the best reached ", llw, " ", ll[2L],
     ", optimizer return code ", format(pr$fit$opt$convergence), ", and frm() ",
     "returns that fit. Give `start` to choose your own",
-    class = "frmtmb_nl_multistart")
+    cert = "nl_multistart")
   pe <- if (pr$settled) nl_pole_escape_on(run, frame, pr$fit)
   if (!is.null(pe$fit)) {
     nl_pole_message(pe)
@@ -1676,13 +1683,13 @@ nl_fit_probed <- function(run, frame, start, prior) {
   say(pr$held)
   if (!pr$settled) {
     lt <- nl_ll_pair(pr$ll_tape, pr$ll1)
-    frm_warning(
+    cert_say(
       "The refit from the best start pattern did not settle where that ",
       "pattern's run stopped: it ended at ", llw, " ", lt[2L],
       ", optimizer return code ", format(pr$fit$opt$convergence),
       ", against ", lt[1L], " on the first fit's objective. The fit may ",
       "not be at a maximum; a `start` near the estimates can test it",
-      call. = FALSE, class = "frmtmb_nl_multistart_unsettled")
+      cert = "nl_multistart_unsettled")
   } else {
     limit(pr$fit, pr$held)
   }

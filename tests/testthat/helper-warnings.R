@@ -35,26 +35,43 @@ allow_warnings <- function(expr, allowed, require = character()) {
   invisible(val)
 }
 
-# Evaluate `expr`, muffling the message of class frmtmb_converged_at_max
-# (nlminb's "false convergence (8)" at a measured maximum) and nothing
-# else, for a test whose fit may stop there on some rounding and whose
-# point is something else.
-allow_at_max <- function(expr) {
-  withCallingHandlers(expr, frmtmb_converged_at_max = function(m) {
-    invokeRestart("muffleMessage")
-  })
+# Whether one of `conds` is a verdict of the certificate with one of
+# `reasons` (the reasons of R/cert.R's cert_reasons), for a test whose
+# point is one reason of a level.
+has_reason <- function(conds, reasons) {
+  any(vapply(conds, cert_has_reason, NA, reasons = reasons))
 }
 
+# The names of a condition for a test: its certificate reasons, or its
+# first class for a condition that is not the certificate's.
+cond_names <- function(cnd) {
+  r <- cert_reason(cnd)
+  if (length(r)) r else class(cnd)[1L]
+}
+
+# The edge reasons a boundary message of the standard-error check, a
+# family limit or a gp() white limit carries.
+edge_message_reasons <- c("boundary", "limit", "gp_basis", "gp_white")
+
+# The certificate's reasons of a gp() field at or under the white limit of
+# its basis or its positions: the edge messages, the warnings of a field
+# short of its maximum, and of one a prior on lscale holds
+gp_reasons <- c("gp_basis", "gp_white", "gp_basis_short", "gp_white_short",
+                "gp_basis_undetermined")
+
 # Evaluate `expr`, muffling the boundary (singular) fit message of the
-# standard-error check (class frmtmb_boundary_fit) and nothing else, for
-# a test whose data happen to put a variance component at zero and whose
-# point is some other condition. `require = TRUE` asserts the message
-# was given.
+# standard-error check (class frmtmb_cert_edge, a message) and nothing
+# else, for a test whose data happen to put a variance component at zero
+# and whose point is some other condition. `require = TRUE` asserts the
+# message was given.
 allow_boundary <- function(expr, require = FALSE) {
   seen <- 0L
-  val <- withCallingHandlers(expr, frmtmb_boundary_fit = function(m) {
-    seen <<- seen + 1L
-    invokeRestart("muffleMessage")
+  val <- withCallingHandlers(expr, frmtmb_cert_edge = function(m) {
+    if (inherits(m, "message") &&
+          cert_has_reason(m, edge_message_reasons)) {
+      seen <<- seen + 1L
+      invokeRestart("muffleMessage")
+    }
   })
   if (require) {
     testthat::expect_gt(seen, 0L)
@@ -62,14 +79,17 @@ allow_boundary <- function(expr, require = FALSE) {
   invisible(val)
 }
 
-# Evaluate `expr`, muffling the message of class frmtmb_gp_basis (an
-# approximate gp() field at the white limit of its basis, a boundary fit)
-# and nothing else, for a test whose field ends there and whose point is
-# something else. Narrower than allow_boundary(), which would also hide
-# a singular fit's message. The warning of that class is left to
-# allow_warnings().
+# Evaluate `expr`, muffling the edge message of a gp() field at the white
+# limit (an approximate gp() at the limit of its basis, an exact one below
+# its positions' distances, a boundary fit) and nothing else, for a test
+# whose field ends there and whose point is something else. Narrower than
+# allow_boundary(), which would also hide a singular fit's message. The
+# warning of a field short of its maximum is left to allow_warnings().
 allow_gp_basis <- function(expr) {
-  withCallingHandlers(expr, frmtmb_gp_basis = function(m) {
-    if (inherits(m, "message")) invokeRestart("muffleMessage")
+  withCallingHandlers(expr, frmtmb_cert_edge = function(m) {
+    if (inherits(m, "message") &&
+          cert_has_reason(m, c("gp_basis", "gp_white"))) {
+      invokeRestart("muffleMessage")
+    }
   })
 }

@@ -257,7 +257,7 @@ test_that("diagnose() works on a fit with no random effects", {
   expect_type(diagnose(frm(y ~ x, data = d, family = gaussian()),
                        quiet = TRUE), "list")
   expect_output(diagnose(frm(y ~ x, data = d, family = gaussian())),
-                "No convergence problems detected")
+                "Certificate: Certified (global", fixed = TRUE)
 })
 
 # --- simulate() return types [glmmTMB test-simulate.R; lme4#737] ------

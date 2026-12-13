@@ -399,7 +399,7 @@ response's scale, is at a limit only if the fit's numbers say that end is not
 determined: the standard error of log \code{sderr} is above 1, or the row's own is
 not finite. \code{ar[1]} at 0.9992 on 2000 rows has a small standard error, and
 reports it. At a limit the fit says so with a message of class
-\code{frmtmb_boundary_fit}, \code{\link[=summary]{summary()}} gives \code{NA} for \code{Est.Error} and the
+\code{frmtmb_cert_edge}, \code{\link[=summary]{summary()}} gives \code{NA} for \code{Est.Error} and the
 interval, and \code{\link[=diagnose]{diagnose()}} lists the limit. At \code{ar[1] = 1} with \code{sderr = 0}
 the data read as \code{cosy()} or \code{(1 | group)}, and only the marginal sd is
 known. At \code{ar[1] = -1} they read as one size per group whose sign alternates

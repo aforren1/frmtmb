@@ -194,8 +194,8 @@ test_that("vcov_cluster() runs on an ordinal fit with disc held at 1", {
 # keeps: its jittered starts may pass over a higher step function and
 # say so in a message (mixture_starts()), which this keeps quiet.
 otn_frm <- function(...) {
-  withCallingHandlers(frm(...), frmtmb_mixture_step_start = function(m) {
-    invokeRestart("muffleMessage")
+  withCallingHandlers(frm(...), frmtmb_cert_moved = function(m) {
+    if (cert_has_reason(m, "mixture_step_start")) invokeRestart("muffleMessage")
   })
 }
 

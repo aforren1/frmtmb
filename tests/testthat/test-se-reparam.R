@@ -229,7 +229,7 @@ test_that("a covariate far from zero reaches lm()'s maximum and SEs", {
   # whether nlminb itself calls the stop converged is rounding's choice;
   # either way the warning, if any, says the stop is the maximum
   fit <- allow_warnings(frm(y ~ x, data = d),
-                        "so the estimates are at the maximum")
+                        "judged as for a converged fit")
   lmf <- stats::lm(y ~ x, data = d)
   ll <- as.numeric(stats::logLik(lmf))
   expect_lt(abs(as.numeric(stats::logLik(fit)) / ll - 1), 1e-8)
@@ -316,7 +316,7 @@ test_that("marginaleffects gets NaN on every fit held as a factor", {
   d$y <- stats::rbinom(n, d$N, stats::plogis(eta))
   fit <- allow_warnings(frm(y | trials(N) ~ u + u2 + z + w, data = d,
                             family = binomial()),
-                        "so the estimates are at the maximum")
+                        "judged as for a converged fit")
   root <- sdr_of(fit)$cov_fixed_root
   expect_false(is.null(root))
   expect_false(isTRUE(attr(root, "lossy")))

@@ -371,7 +371,8 @@ test_that("simulate() draws from the fitted category distribution", {
     withCallingHandlers(
       frm(bf(y | thres(gr = g) ~ x),
           family = mixture(cumulative(), sratio()), data = d),
-      frmtmb_mixture_step_start = function(m) {
+      frmtmb_cert_moved = function(m) {
+        if (!cert_has_reason(m, "mixture_step_start")) return()
         said <<- c(said, conditionMessage(m))
         invokeRestart("muffleMessage")
       },

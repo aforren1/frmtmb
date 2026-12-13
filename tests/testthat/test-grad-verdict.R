@@ -195,7 +195,7 @@ imp_clean <- function(seed, ng, per, nd, grad_tol = 1e-3) {
        d = suppressWarnings(diagnose(f, quiet = TRUE)))
 }
 
-test_that("an importance fit under grad_tol still prints the clean line", {
+test_that("an importance fit under grad_tol is certified with no criterion", {
   r <- imp_clean(9503, ng = 20, per = 50, nd = 2000L)
   skip_if(is.null(r$fit$importance),
           "the importance correction did not run")
@@ -210,17 +210,25 @@ test_that("an importance fit under grad_tol still prints the clean line", {
   expect_null(r$d$separation)
   expect_null(r$d$unbounded_dpar)
   expect_null(r$d$predictor_scale)
-  expect_true(any(grepl("No convergence problems detected", r$out,
+  # the certificate replaced the clean line; on this tier no convergence
+  # criterion applies, and it says so
+  expect_identical(r$d$cert$level, "certified")
+  expect_identical(r$d$cert$scope$tier, "NC")
+  expect_true(any(grepl("Certificate: Certified (none", r$out,
                         fixed = TRUE)))
 })
 
-test_that("an importance fit over grad_tol does not print the clean line", {
+test_that("an importance fit over grad_tol is not judged by its gradient", {
   # the ABSENT case of the same guard, so it cannot pass by printing the
   # line unconditionally either
   # A fit whose gradient comes out over the default tolerance is no longer
   # something a draw count produces, so the tolerance is what moves.
   r <- imp_clean(9501, ng = 25, per = 40, nd = 500L, grad_tol = 1e-9)
   expect_gt(r$d$max_grad, r$fit$control$grad_tol)
+  # a Monte Carlo objective's gradient is no criterion: the certificate
+  # says that none applies, and no gradient verdict is among its reasons
+  expect_identical(r$d$cert$scope$means, "none")
+  expect_false("gradient" %in% names(r$d$cert$reasons))
   expect_false(any(grepl("No convergence problems detected", r$out,
                          fixed = TRUE)))
 })

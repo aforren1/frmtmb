@@ -2420,7 +2420,7 @@ gp_white_ridge_dirs <- function(bk) {
 
 #' The conditions for approximate gp() terms whose length scale ran under
 #' the basis's spacing (gp_basis_white()): a list of up to two
-#' `list(text, class, message)`. Terms that gp_white_ridge() proves at the
+#' `list(text, cert, pars, message)`, `cert` the certificate's reason. Terms that gp_white_ridge() proves at the
 #' white limit get a message, as a boundary fit: their sdgp and length
 #' scales have no standard error there, and the summary says why. The
 #' others keep the warning: under a prior on lscale, or at a stop on the
@@ -2496,7 +2496,7 @@ gp_basis_message <- function(fit) {
         },
         " The fitted field and its predictions hold. To read the ",
         "smoothness, raise k, or fit the exact gp() without k"),
-      class = c("frmtmb_gp_basis", "frmtmb_boundary_fit"), message = TRUE)
+      cert = "gp_basis", pars = h, message = TRUE)
   }
   if (any(!flat)) {
     sh <- hits[!flat & short]
@@ -2516,7 +2516,11 @@ gp_basis_message <- function(fit) {
           "The fitted field and its predictions hold. "
         },
         "To read the smoothness, raise k, or fit the exact gp() without k"),
-      class = "frmtmb_gp_basis", message = FALSE)
+      # short where the likelihood still rises for some term; otherwise
+      # the field holds and only the split of sdgp and the length scales
+      # is not determined
+      cert = if (length(sh)) "gp_basis_short" else "gp_basis_undetermined",
+      pars = hits[!flat], message = FALSE)
   }
   out
 }
@@ -2710,7 +2714,10 @@ gp_end_warn <- function(fit) {
     # a field proved at its white limit is a boundary fit, which
     # `check_se` governs as it does the standard-error check's own
     if (isTRUE(gm$message)) {
-      se_boundary_act(fit$control$check_se, gm$text, class = gm$class)
+      se_boundary_act(fit$control$check_se, gm$text, cert = gm$cert,
+                      pars = gm$pars)
+    } else if (!is.null(gm$cert)) {
+      cert_signal(gm$text, gm$cert, pars = gm$pars)
     } else {
       frm_warning(gm$text, call. = FALSE, class = gm$class)
     }
@@ -2746,13 +2753,13 @@ gp_end_messages <- function(fit) {
 #' @noRd
 gp_stop_doubted <- function(fit) {
   cc <- fit$cache$conv_classes %||% character(0)
-  any(startsWith(cc, "frmtmb_conv_") |
-        cc %in% c("frmtmb_separation", "frmtmb_laplace_sawtooth"))
+  any(cc %in% c("code", "gradient", "gradient_nonfinite", "separation",
+                "laplace_sawtooth"))
 }
 
 #' The conditions for exact gp() terms whose length scales ran below the
 #' distances between their positions (gp_exact_white()): a list of up to
-#' two `list(text, class, message)`. A term at its white limit gets a
+#' two `list(text, cert, pars, message)`. A term at its white limit gets a
 #' message, as a boundary fit, and its length scales have no standard
 #' error; one that stopped on the way there, short of a maximum at a
 #' longer length scale, gets a warning. A doubted stop (a convergence
@@ -2790,10 +2797,9 @@ gp_exact_white_message <- function(fit) {
         "and the length scale has no standard error (NaN in summary(), ",
         "vcov() and confint()). The fitted field at the positions holds; ",
         "between them it falls back to its mean"),
-      # frmtmb_gp_basis: the class a nonlinear fit's restart holds for the
-      # fit it keeps (nl_fit_probed())
-      class = c("frmtmb_gp_white", "frmtmb_gp_basis", "frmtmb_boundary_fit"),
-      message = TRUE)
+      # a reason a nonlinear fit's restart holds for the fit it keeps
+      # (nl_fit_probed())
+      cert = "gp_white", pars = white, message = TRUE)
   }
   if (length(short)) {
     out[[length(out) + 1L]] <- list(
@@ -2802,7 +2808,7 @@ gp_exact_white_message <- function(fit) {
         "the distances between its positions, but the likelihood still ",
         "rises toward longer length scales, so the fit stopped short of ",
         "its maximum: refit from a longer length scale (start =)"),
-      class = c("frmtmb_gp_white", "frmtmb_gp_basis"), message = FALSE)
+      cert = "gp_white_short", pars = short, message = FALSE)
   }
   out
 }

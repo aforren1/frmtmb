@@ -350,7 +350,7 @@ test_that("a quadrature sd at zero is a boundary fit, as under Laplace", {
   fq <- withCallingHandlers(
     frm(y ~ x + (1 | g), family = bernoulli(), data = d2,
         quadrature = TRUE),
-    frmtmb_boundary_fit = function(m) {
+    frmtmb_cert_edge = function(m) {
       bm <<- bm + 1L
       invokeRestart("muffleMessage")
     })
@@ -377,7 +377,7 @@ test_that("a quadrature sd stuck near zero is restarted from a larger sd", {
   f1 <- withCallingHandlers(
     frm(fo, family = skew_normal(), data = dd, quadrature = TRUE,
         start = bad),
-    frmtmb_boundary_fit = function(m) {
+    frmtmb_cert_edge = function(m) {
       bm <<- bm + 1L
       invokeRestart("muffleMessage")
     })

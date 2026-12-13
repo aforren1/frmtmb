@@ -431,7 +431,7 @@ test_that("the re-anchoring loop does not cycle, and says when it stops", {
   expect_true(isTRUE(fq$quad_nested$settled) ||
                 "frmtmb_quad_unsettled" %in% seen)
   # every other warning here is a convergence warning of the package
-  # (frmtmb_conv_code and frmtmb_conv_gradient are frmtmb_warning too)
+  # (the certificate's frmtmb_cert_short is a frmtmb_warning too)
   expect_true(all(seen %in% c("frmtmb_quad_unsettled", "frmtmb_warning")))
   if (!isTRUE(fq$quad_nested$settled)) {
     # the warning gives the rule's own error at the estimate, against a

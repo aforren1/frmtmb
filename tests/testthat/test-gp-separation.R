@@ -27,16 +27,16 @@ test_that("a separated fit gets no boundary message for its field", {
       withCallingHandlers(
         frm(y ~ g + gp(x, k = 5), family = bernoulli(), data = gps_row(s)),
         message = function(m) {
-          msgs <<- c(msgs, class(m)[1L])
+          msgs <<- c(msgs, cond_names(m))
           invokeRestart("muffleMessage")
         },
-        warning = function(w) warned <<- c(warned, class(w)[1L])),
+        warning = function(w) warned <<- c(warned, cond_names(w))),
       c("The data separate the outcomes", "spacing its basis resolves"),
       require = c("The data separate the outcomes",
                   "spacing its basis resolves"))
-    expect_true("frmtmb_separation" %in% warned)
-    expect_true("frmtmb_gp_basis" %in% warned)
-    expect_false("frmtmb_gp_basis" %in% msgs)
-    expect_true("frmtmb_separation" %in% fit$cache$conv_classes)
+    expect_true("separation" %in% warned)
+    expect_true(any(gp_reasons %in% warned))
+    expect_false(any(gp_reasons %in% msgs))
+    expect_true("separation" %in% fit$cache$conv_classes)
   }
 })

@@ -56,11 +56,11 @@ year_data <- function(seed, s, family = "gaussian") {
 }
 
 # Every warning of `expr`. nlminb stops some of these fits at the maximum
-# with "false convergence (8)", which the fit then says in a message of
-# its own class (allow_at_max()); a warning there is a failure.
+# with "false convergence (8)", which the fit then measures and says
+# nothing of; a warning there is a failure.
 conditions_of <- function(expr) {
   w <- character(0)
-  fit <- withCallingHandlers(allow_at_max(expr), warning = function(cnd) {
+  fit <- withCallingHandlers(expr, warning = function(cnd) {
     w <<- c(w, conditionMessage(cnd))
     invokeRestart("muffleWarning")
   })
@@ -217,7 +217,7 @@ test_that("a correlation far out in a year's units is not an edge", {
   # parameter at -1047, past the clamp; in the centered coordinates it
   # is inside it, so se_cor_inner_centered() names it
   d <- year_data(2, 3)
-  f <- allow_at_max(frm(y ~ 1 + (1 + x | g), data = d))
+  f <- frm(y ~ 1 + (1 + x | g), data = d)
   j <- which(names(f$opt$par) == "theta")[3]
   expect_gt(abs(f$opt$par[[j]]), se_cor_clamp_theta())
   # on 0.84.0 the check called it flat and lost its standard error
@@ -370,7 +370,7 @@ test_that("a year slope proportional to its intercept is a boundary fit", {
   expect_identical(got$warnings, character(0))
   expect_length(tw$messages, 1L)
   expect_match(tw$messages,
-               paste("^frmtmb_boundary_fit Boundary [(]singular[)] fit:",
+               paste("^frmtmb_cert_edge Boundary [(]singular[)] fit:",
                      "cor_g__Intercept__x is at the limit"))
   expect_identical(got$messages, tw$messages)
   expect_identical(sdr_of(f)$se_lost, sdr_of(fz)$se_lost)
@@ -462,7 +462,7 @@ test_that("the starts of a boundary fit are compared on the centered tape", {
   expect_identical(starts(fake(99.99, NA))$opt$objective, 100)
   # truly better: kept, and said
   expect_message(kept <- starts(fake(99.99, 99.99)),
-                 class = "frmtmb_autoscale_starts")
+                 class = "frmtmb_cert_moved")
   expect_identical(kept$opt$objective, 99.99)
 })
 
@@ -544,7 +544,7 @@ test_that("a year over a few months keeps its group effects' SEs", {
   # readers say that they read the user's tape
   fpr <- frm(y ~ x + (1 + x | g), data = year_data(12, 1), REML = TRUE,
              prior = pr)
-  expect_warning(fitted(fpr), class = "frmtmb_joint_lossy")
+  expect_warning(fitted(fpr), class = "frmtmb_cert_se")
   # the readers solve the centered precision sparse at any size. Above
   # the dense factor's limit they inverted it in the user's coordinates,
   # and the fitted() SEs were 1.5e-3 to 3.7e-2 off at s = 0.03 and 0.01,

@@ -41,7 +41,7 @@ test_that("the autoscale choice replays the messages of the fit it keeps", {
   fake <- function(tag, tier, objective) {
     function() {
       frm_message("start of the ", tag, " fit",
-                  class = "frmtmb_prior_multistart")
+                  class = "frmtmb_cert_moved")
       list(opt = list(objective = objective,
                       mixture_starts = c(tier = tier)))
     }
@@ -88,7 +88,7 @@ test_that("both candidates of the autoscale choice take the cold start", {
   expect_identical(calls, 2L)
   expect_identical(seen, c(TRUE, TRUE))
   # the restart's message is said at most once, by the fit returned
-  n <- sum(vapply(got$conds, inherits, NA, "frmtmb_prior_multistart"))
+  n <- sum(vapply(got$conds, cert_has_reason, NA, "prior_multistart"))
   expect_lte(n, 1L)
   expect_identical(n > 0L, !is.null(got$value$opt$prior_escape))
   # a refit is handed the fit's mode: no search runs
@@ -112,12 +112,12 @@ test_that("a mixture start that wins takes the restart's message with it", {
   })
   got <- cs_conds(frm(yl ~ x, data = d, prior = cs_prior()))
   expect_null(got$value$opt$prior_escape)
-  expect_false(cs_has(got$conds, "frmtmb_prior_multistart"))
+  expect_false(has_reason(got$conds, "prior_multistart"))
   # and with no start winning the restart reports its own point
   local_mocked_bindings(mixture_starts = function(...) NULL)
   got <- cs_conds(frm(yl ~ x, data = d, prior = cs_prior()))
   expect_false(is.null(got$value$opt$prior_escape))
-  expect_true(cs_has(got$conds, "frmtmb_prior_multistart"))
+  expect_true(has_reason(got$conds, "prior_multistart"))
 })
 
 # data with y near 1e6 and a
@@ -165,7 +165,7 @@ test_that("an escape after the restart keeps the restart's message", {
     got <- cs_conds(fits[[nm]](), allowed = ".")
     # the message and the record go together whether the restart won or
     # not; on these data it wins
-    expect_identical(cs_has(got$conds, "frmtmb_prior_multistart"), won,
+    expect_identical(has_reason(got$conds, "prior_multistart"), won,
                      info = nm)
     expect_identical(!is.null(got$value$opt$prior_escape), won, info = nm)
     expect_true(won, info = nm)

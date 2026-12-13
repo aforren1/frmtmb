@@ -23,6 +23,9 @@ fe_has <- function(conds, cls) {
 # a fixed piece of its text, and any other fails the test
 fe_only <- function(r, allowed) {
   ok <- vapply(r$warnings, function(x) {
+    # a verdict of the certificate by its reasons, each one named
+    rs <- cert_reason(x)
+    if (length(rs) && all(rs %in% allowed)) return(TRUE)
     any(vapply(allowed, function(a) {
       inherits(x, a) || grepl(a, conditionMessage(x), fixed = TRUE)
     }, NA))
@@ -167,7 +170,7 @@ test_that("a cs() ordinal mixture at its crossing wall names the wall", {
   # category 1.4e-14 wide, and no warning named it
   r <- fit_cs(mk(3))
   expect_true(wall(r))
-  fe_only(r, c(brms_cs, "frmtmb_conv_code", "frmtmb_conv_gradient",
+  fe_only(r, c(brms_cs, "code", "gradient",
                "cs() effect has closed a category"))
   # the guard absent: seed 4 converges, its narrowest category 0.509;
   # its component 2 is a step function, which the same warning names
@@ -190,8 +193,8 @@ test_that("negbinomial and negbinomial2 both name the poisson limit", {
   r1 <- fe_conds(frm(y ~ x, family = negbinomial(), data = d))
   r2 <- fe_conds(frm(y ~ x, family = brmsfamily("negbinomial2"), data = d))
   for (r in list(r1, r2)) {
-    expect_true(fe_has(r$messages, "frmtmb_limit_fit") ||
-                  fe_has(r$messages, "frmtmb_boundary_fit"))
+    expect_true(has_reason(r$messages, "limit") ||
+                  has_reason(r$messages, c("boundary", "limit", "gp_basis", "gp_white")))
     fe_only(r, character(0))
   }
   l1 <- as.numeric(logLik(r1$value))
@@ -210,8 +213,8 @@ test_that("a negbinomial fit started far along its poisson limit stops there", {
   d$y <- stats::rpois(200, exp(1 + 0.4 * d$x))
   r <- fe_conds(frm(y ~ x, family = negbinomial(), data = d,
                     start = list(betad = 30)))
-  expect_true(fe_has(r$messages, "frmtmb_limit_fit") ||
-                fe_has(r$messages, "frmtmb_boundary_fit"))
+  expect_true(has_reason(r$messages, "limit") ||
+                has_reason(r$messages, c("boundary", "limit", "gp_basis", "gp_white")))
   fe_only(r, character(0))
   r <- fe_conds(frm(y ~ x, family = negbinomial(), data = d,
                     start = list(betad = 30),

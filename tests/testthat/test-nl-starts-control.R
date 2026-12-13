@@ -13,12 +13,10 @@ nls_conds <- function(expr, allowed = character()) {
     }), allowed = allowed)
   list(value = val, conds = got)
 }
-nls_has <- function(conds, cls) {
-  any(vapply(conds, function(cnd) inherits(cnd, cls), NA))
-}
-# the classes of a restart's message or warning
-nls_restart <- c("frmtmb_nl_multistart", "frmtmb_nl_multistart_unsettled",
-                 "frmtmb_nl_pole_start", "frmtmb_nl_pole")
+nls_has <- function(conds, cls) has_reason(conds, cls)
+# the certificate's reasons of a restart's message or warning
+nls_restart <- c("nl_multistart", "nl_multistart_unsettled",
+                 "nl_pole_start", "nl_pole")
 # the warnings a stop on a ridge or between poles can give
 nls_ridge <- c("The data do not determine the coefficients",
                "Standard errors are not available")
@@ -59,7 +57,7 @@ test_that("nl_starts = FALSE keeps the fit between the poles; TRUE leaves", {
                          control = frmtmb_control(nl_starts = FALSE)),
                      allowed = nls_ridge)
     tol <- on$value$control$grad_tol
-    expect_true(nls_has(on$conds, "frmtmb_nl_pole_start"))
+    expect_true(has_reason(on$conds, "nl_pole_start"))
     expect_lt(on$value$estimates$beta[[2L]], -max(d$xp))
     expect_false(nls_has(off$conds, nls_restart))
     expect_gt(off$value$estimates$beta[[2L]], -max(d$xp))
@@ -72,7 +70,7 @@ test_that("nl_starts = FALSE keeps a given start's fit without the check", {
   skip_on_cran()
   # bernoulli seed 55 from K -2.5 stops at a pole inside the data; with
   # the restarts on, the run beyond the poles says that this is not the
-  # maximum (frmtmb_nl_pole); with them off nothing is run or said
+  # maximum (reason nl_pole); with them off nothing is run or said
   d <- nls_mm(55, "bernoulli")
   body <- bf(y ~ Vm * xp / (K + xp), Vm + K ~ 1, nl = TRUE)
   st <- list(beta = c(-2, -2.5))
@@ -81,7 +79,7 @@ test_that("nl_starts = FALSE keeps a given start's fit without the check", {
   off <- nls_conds(frm(body, family = bernoulli(), data = d, start = st,
                        control = frmtmb_control(nl_starts = FALSE)),
                    allowed = nls_ridge)
-  expect_true(nls_has(on$conds, "frmtmb_nl_pole"))
+  expect_true(has_reason(on$conds, "nl_pole"))
   expect_false(nls_has(off$conds, nls_restart))
   # the given start's fit is kept either way
   expect_identical(on$value$opt$par, off$value$opt$par)
@@ -105,7 +103,7 @@ test_that("nl_starts = FALSE switches off the sign probe", {
                    allowed = stop8)
   opt <- withr::with_options(list(frmtmb.nl_sign_probe = FALSE),
     nls_conds(frm(body, data = d), allowed = stop8))
-  expect_true(nls_has(on$conds, "frmtmb_nl_multistart"))
+  expect_true(has_reason(on$conds, "nl_multistart"))
   expect_false(nls_has(off$conds, nls_restart))
   ll_on <- as.numeric(logLik(on$value))
   expect_gt(ll_on - as.numeric(logLik(off$value)), 1e-3 * abs(ll_on))

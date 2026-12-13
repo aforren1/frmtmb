@@ -3514,7 +3514,7 @@ se_check <- function(fit, control) {
       re_check_act(act, paste0("The standard errors could not be ",
                                "computed: building the Hessian at the ",
                                "optimum failed (", conditionMessage(an),
-                               ")"))
+                               ")"), cert = "se_failed")
       return(invisible(NULL))
     }
     if (is.null(an)) {
@@ -3647,20 +3647,24 @@ se_report <- function(fit, lost, act) {
   # fit, the same split check_re_structure() makes
   said <- bnd & se_par_grouped(fit, names(lost)) &
     !latres_limit_par(fit, names(lost))
-  if (any(said)) se_boundary_act(act, se_boundary_message(fit, lost[said]))
+  if (any(said)) {
+    se_boundary_act(act, se_boundary_message(fit, lost[said]),
+                    pars = names(lost)[said])
+  }
   # family parameters at the end of their range, which leave nothing
   # undetermined, are the family's limiting case: a boundary fit too
   quiet <- lost == "limit" & se_limit_quiet(fit, lost)
   # a subclass of its own, which the nonlinear restart reads as the flat
   # direction it is (nl_flat_warning())
   if (any(quiet)) {
-    se_boundary_act(act, se_limit_message(fit, lost[quiet]),
-                    class = c("frmtmb_limit_fit", "frmtmb_boundary_fit"))
+    se_boundary_act(act, se_limit_message(fit, lost[quiet]), cert = "limit",
+                    pars = names(lost)[quiet])
   }
   if (any(!bnd & !quiet)) {
     re_check_act(act, latres_par_text(fit, se_lost_message(fit,
                                                            lost[!bnd &
-                                                                  !quiet])))
+                                                                  !quiet])),
+                 cert = "lost_se", pars = names(lost)[!bnd & !quiet])
   }
   invisible(NULL)
 }
@@ -3783,11 +3787,14 @@ se_par_grouped <- function(fit, nms) {
 #' "ignore" is silent and "stop" stops.
 #'
 #' @noRd
-se_boundary_act <- function(what, msg, class = "frmtmb_boundary_fit") {
+se_boundary_act <- function(what, msg, cert = "boundary",
+                            pars = character(0)) {
+  # an edge of the certificate (R/cert.R), whose class an error under
+  # "stop" keeps
   switch(what %||% "warning",
          ignore = invisible(NULL),
-         stop = frm_stop(msg, call. = FALSE),
-         frm_message(msg, class = class))
+         stop = cert_signal(msg, cert, pars = pars, kind = "error"),
+         cert_signal(msg, cert, pars = pars))
 }
 
 #' The covariance parameters at the edge of their parameter space: a
@@ -4346,7 +4353,12 @@ se_deferred_report <- function(fit, sdr) {
   act <- if (is.environment(fit$cache)) fit$cache$se_deferred
   if (is.null(act) || se_muffled_inside()) return(invisible(NULL))
   fit$cache$se_deferred <- NULL
-  se_report(fit, sdr$se_lost, act)
+  # what it says joins the certificate (fit_cert())
+  withCallingHandlers(se_report(fit, sdr$se_lost, act),
+                      frmtmb_cert = function(cnd) {
+                        fit$cache$cert_late <- c(fit$cache$cert_late,
+                                                 cnd$cert$reasons)
+                      })
   # a family check that reads the covariance waited with it
   fit_end_deferred_checks(fit)
 }

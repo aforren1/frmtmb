@@ -4,8 +4,6 @@
 \alias{frmtmb-gp}
 \alias{frmtmb_gp_nugget}
 \alias{frmtmb_gp_laplace}
-\alias{frmtmb_gp_basis}
-\alias{frmtmb_gp_white}
 \title{Exact Gaussian processes and their nugget}
 \value{
 \code{gp()} is a formula term, not a free-standing function: \code{bf()}
@@ -69,11 +67,12 @@ likelihood stays level from the estimate to a length scale of 0, the white
 limit of the basis, the fit is a boundary fit: \code{sdgp} and the length scales
 have no standard error, \code{summary()} says why, \code{hypothesis()} reports the
 product (for example \code{"2 * log(sdgp_gpx) + log(lscale_gpx) = 0"}), and
-\code{frm()} tells it with a message of class \code{frmtmb_gp_basis} and
-\code{frmtmb_boundary_fit}, which \code{frmtmb_control(check_se = )} governs. Where it
-does not stay level, as under a prior on \code{lscale} or at a stop on the way to
-the limit, \code{frm()} warns with class \code{frmtmb_gp_basis}, and the standard
-errors that remain read the prior or the stop, not the field. The fitted
+\code{frm()} tells it with a message of class \code{frmtmb_cert_edge} (see
+\code{\link{frmtmb-certificate}}), which \code{frmtmb_control(check_se = )} governs. Where
+it does not stay level, \code{frm()} warns: with class \code{frmtmb_cert_short} at a
+stop on the way to the limit, and with class \code{frmtmb_cert_undetermined}
+under a prior on \code{lscale}. The standard errors that remain read the prior
+or the stop, not the field. The fitted
 field and its predictions hold in both cases; only its
 smoothness is not read. A modest \code{k} ends there often: \code{sin(x)} on 0 to 10
 at \code{k = 10} reads its highest log-likelihood at that limit. Short of that
@@ -88,10 +87,9 @@ below the distances between its positions that the kernel correlates no two
 of them by more than 0.05, and the likelihood stays level from there to a
 length scale of 0, the field is an independent effect per position with
 standard deviation \code{sdgp}. The length scale then has no standard error, and
-\code{frm()} tells it with a message of class \code{frmtmb_gp_white},
-\code{frmtmb_gp_basis} and \code{frmtmb_boundary_fit}. Where the likelihood still
-rises toward a longer length scale, the fit stopped short of its maximum,
-and \code{frm()} warns with class \code{frmtmb_gp_white}.
+\code{frm()} tells it with a message of class \code{frmtmb_cert_edge}. Where the
+likelihood still rises toward a longer length scale, the fit stopped short
+of its maximum, and \code{frm()} warns with class \code{frmtmb_cert_short}.
 
 Beside a predictor of another parameter, as in \code{bf(y ~ gp(x), sigma ~ z)},
 the likelihood can have maxima that differ in the length scale and in that

@@ -111,11 +111,11 @@ start at the best of a few length scales read from the objective. A
 \code{theta} here replaces all of this, and a \code{beta} or \code{betad} replaces
 only itself.
 
-None of this can be certain. A marginal can have more than one maximum. On
-744 rows of curves no test had seen, the fit stopped more than 0.001
-short of the maximum on 1, the worst 0.56, with no warning, where 0.78.0
-read 40 and 62 short on the two tables of 192. A fit from other
-\code{start} values is how to check one that matters.
+None of this can be certain. A marginal can have more than one maximum,
+and a model with a \code{gp()} term is of tier T3, where "certified" means
+that the local checks passed, not that the point is the highest (see
+\code{\link{frmtmb-certificate}}). A fit from other \code{start} values is how to
+check one that matters.
 
 A component is read by NAME when its vector has names, so
 \code{start = list(beta = c("(Intercept)" = 5000))} moves that one
@@ -132,10 +132,15 @@ sign pattern of the body's coefficients and returns the highest point
 \code{options(frmtmb.nl_sign_probe = FALSE)} skips that; a located prior
 places the start and does not skip it. The point a pattern reaches can
 itself be a second maximum: the fit then converges with no warning and
-is still below the highest one, as on 1 of 89 such fits measured (1.84
-short, where the default start alone stopped 2.29 short with a warning).
-A \code{start} elsewhere, or a located prior, can show a higher maximum;
-\code{\link[=frm_allfit]{frm_allfit()}} cannot, as it starts every optimizer from one point.}
+is still below the highest one. A nonlinear body, a \code{gp()} term or a
+random slope puts a model in tier T3 (see \code{\link{frmtmb-certificate}}). On
+the package's corpus of fits whose maximum is known, 23 cases of
+tier T3 were built to fail; 21 of them stop short of the maximum or
+report a wrong standard error on some data draw, and 9 do so on some
+draw with no warning: most of those are a \code{gp()} term or a nonlinear
+body at a lower maximum. A \code{start} elsewhere, or a located prior, can
+show a higher maximum; \code{\link[=frm_allfit]{frm_allfit()}} cannot, as it starts every
+optimizer from one point.}
 
 \item{control}{A list from \code{\link[=frmtmb_control]{frmtmb_control()}}.}
 
@@ -144,9 +149,14 @@ A \code{start} elsewhere, or a located prior, can show a higher maximum;
 (\code{summary}, \code{vcov}, \code{confint}, \code{frm_linpred(se.fit = TRUE)}), which cuts
 roughly a quarter off fit time in fit-and-predict or bootstrap
 loops. The deferred report is cached, so nothing is computed twice.
-Either way the fit builds the Hessian at the optimum and warns when
-a parameter has no standard error; see \code{check_se} in
-\code{\link[=frmtmb_control]{frmtmb_control()}}.}
+Either way the fit judges the standard errors at the optimum, with
+one warning that names every parameter without one, at the fit or,
+on a mixed model whose check would cost more than a quarter of the
+optimizer's evaluations, at the first use of a standard error (see
+\code{check_se} in \code{\link[=frmtmb_control]{frmtmb_control()}}). A fit that stops short of its
+maximum (the certificate's level "not certified: short", see
+\code{\link{frmtmb-certificate}}) is not judged: its warning says so, and it
+keeps \code{\link[RTMB:sdreport]{RTMB::sdreport()}}'s standard errors, those of the stop.}
 
 \item{na.action}{How to handle missing values, as in \code{\link[stats:lm]{stats::lm()}}
 (default \link[stats:na.omit]{stats::na.omit}). Rows dropped for missingness are

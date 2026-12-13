@@ -101,11 +101,11 @@
 #'   `theta` here replaces all of this, and a `beta` or `betad` replaces
 #'   only itself.
 #'
-#'   None of this can be certain. A marginal can have more than one maximum. On
-#'   744 rows of curves no test had seen, the fit stopped more than 0.001
-#'   short of the maximum on 1, the worst 0.56, with no warning, where 0.78.0
-#'   read 40 and 62 short on the two tables of 192. A fit from other
-#'   `start` values is how to check one that matters.
+#'   None of this can be certain. A marginal can have more than one maximum,
+#'   and a model with a `gp()` term is of tier T3, where "certified" means
+#'   that the local checks passed, not that the point is the highest (see
+#'   [`frmtmb-certificate`]). A fit from other `start` values is how to
+#'   check one that matters.
 #'
 #'   A component is read by NAME when its vector has names, so
 #'   `start = list(beta = c("(Intercept)" = 5000))` moves that one
@@ -122,19 +122,29 @@
 #'   `options(frmtmb.nl_sign_probe = FALSE)` skips that; a located prior
 #'   places the start and does not skip it. The point a pattern reaches can
 #'   itself be a second maximum: the fit then converges with no warning and
-#'   is still below the highest one, as on 1 of 89 such fits measured (1.84
-#'   short, where the default start alone stopped 2.29 short with a warning).
-#'   A `start` elsewhere, or a located prior, can show a higher maximum;
-#'   [frm_allfit()] cannot, as it starts every optimizer from one point.
+#'   is still below the highest one. A nonlinear body, a `gp()` term or a
+#'   random slope puts a model in tier T3 (see [`frmtmb-certificate`]). On
+#'   the package's corpus of fits whose maximum is known, 23 cases of
+#'   tier T3 were built to fail; 21 of them stop short of the maximum or
+#'   report a wrong standard error on some data draw, and 9 do so on some
+#'   draw with no warning: most of those are a `gp()` term or a nonlinear
+#'   body at a lower maximum. A `start` elsewhere, or a located prior, can
+#'   show a higher maximum; [frm_allfit()] cannot, as it starts every
+#'   optimizer from one point.
 #' @param control A list from [frmtmb_control()].
 #' @param se If `TRUE`, run [RTMB::sdreport()] at fit time. The default
 #'   (`FALSE`) defers it until standard errors are first needed
 #'   (`summary`, `vcov`, `confint`, `frm_linpred(se.fit = TRUE)`), which cuts
 #'   roughly a quarter off fit time in fit-and-predict or bootstrap
 #'   loops. The deferred report is cached, so nothing is computed twice.
-#'   Either way the fit builds the Hessian at the optimum and warns when
-#'   a parameter has no standard error; see `check_se` in
-#'   [frmtmb_control()].
+#'   Either way the fit judges the standard errors at the optimum, with
+#'   one warning that names every parameter without one, at the fit or,
+#'   on a mixed model whose check would cost more than a quarter of the
+#'   optimizer's evaluations, at the first use of a standard error (see
+#'   `check_se` in [frmtmb_control()]). A fit that stops short of its
+#'   maximum (the certificate's level "not certified: short", see
+#'   [`frmtmb-certificate`]) is not judged: its warning says so, and it
+#'   keeps [RTMB::sdreport()]'s standard errors, those of the stop.
 #' @param na.action How to handle missing values, as in [stats::lm()]
 #'   (default [stats::na.omit]). Rows dropped for missingness are
 #'   reported in a message; wrap the call in `suppressMessages()` to
@@ -915,15 +925,22 @@
 #'   `predict()` can refuse rows of `newdata` that are not estimable. A
 #'   cheap sparse singular-value screen gates the dense check so that the
 #'   sparse and dense backends drop the same columns.
-#' @srrstats {RE3.0} Models that fail to converge raise warnings: a
-#'   nonzero optimizer status (with the optimizer's own message and, for
-#'   a nonlinear model, a hint that `start` was not set), a maximum
-#'   absolute gradient above `grad_tol` that a Newton step confirms is
-#'   worth more than `grad_tol` in log likelihood, and, on a fit that
-#'   raised neither, one warning that names every parameter without a
-#'   standard error and why (`check_se` in [frmtmb_control()]). Under
-#'   `se = TRUE`, a Hessian that is not positive definite while every
-#'   standard error is finite also warns.
+#' @srrstats {RE3.0} Every fit carries a certificate, `fit$cert` (see
+#'   [`frmtmb-certificate`]), and a fit that is not certified raises one
+#'   warning per level: "short" (a nonzero optimizer status with the
+#'   optimizer's own message and, for a nonlinear model, a hint that
+#'   `start` was not set; a maximum absolute gradient above `grad_tol`
+#'   that a Newton step confirms is worth more than `grad_tol` in log
+#'   likelihood; a search that did not settle), "undetermined" (a
+#'   direction the data do not determine), and "SE" (one warning that
+#'   names every parameter without a standard error and why, `check_se`
+#'   in [frmtmb_control()]; under `se = TRUE`, a Hessian that is not
+#'   positive definite while every standard error is finite). What
+#'   "certified" means depends on the model's tier: a theorem's unique
+#'   maximum and the local checks for a generalized linear model of tier
+#'   T1, the local checks for tiers T2, T3 and U. A fit whose projected
+#'   gradient stays below `grad_tol` is not measured further, and on tier
+#'   T3 a higher maximum elsewhere is not looked for by every model class.
 #' @srrstats {RE3.1} Those diagnostics are `warning()` conditions, so
 #'   `suppressWarnings()` silences them, and the returned object still
 #'   carries enough to identify the failure: `fit$opt$convergence` and
@@ -1186,15 +1203,28 @@ frm <- function(formula, data, family = NULL, REML = FALSE, start = NULL,
                     control)
     }
   }
-  fit <- if (quad_auto) elf_quad_attempt(fit_of) else fit_of()
-  if (is.null(fit)) {
-    # the rule refused the model: the Laplace fit a call with
-    # quadrature = FALSE makes, with its checks
-    quadrature <- FALSE
-    check_weights_unbounded(spec, frame, prior)
-    check_ald_laplace(spec, frame, prior, exact = importance > 0)
-    fit <- fit_of()
+  # the verdicts of the fit are taken as they come and said once, at its
+  # end, one condition per level of its certificate (R/cert.R)
+  col <- cert_collect({
+    fit <- if (quad_auto) elf_quad_attempt(fit_of) else fit_of()
+    if (is.null(fit)) {
+      # the rule refused the model: the Laplace fit a call with
+      # quadrature = FALSE makes, with its checks
+      quadrature <- FALSE
+      check_weights_unbounded(spec, frame, prior)
+      check_ald_laplace(spec, frame, prior, exact = importance > 0)
+      fit <- fit_of()
+    }
+    fit
+  })
+  fit <- col$value
+  recs <- col$records
+  if (inherits(fit, "frmtmb_fit") && !is.null(fit$opt)) {
+    cb <- cert_build(fit, recs)
+    fit[["cert"]] <- cb$cert
+    recs <- cb$records
   }
+  cert_emit(recs)
   # update() refits with these values: the stored call names them as the
   # user wrote them, and a name local to a function that made the fit is
   # gone where update() is called, or names another object there
@@ -2198,7 +2228,7 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
   if (announce_start && is.null(imp) && is.null(integrate)) {
     flat_msg <- nl_flat_message(obj, opt, frame, fit)
     if (!is.null(flat_msg)) {
-      frm_warning(flat_msg, call. = FALSE)
+      cert_signal(flat_msg, "nl_flat", pars = attr(flat_msg, "pars"))
       # explains every lost parameter but a bound-held one (se_report())
       fit$cache$se_explained <- "nl_flat"
     }
@@ -2225,7 +2255,10 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
   # sdr_rescue_hessian())
   # (not where the standard errors are refused by name, which the
   # check says whatever the stop: ald_se_lost())
-  if (length(chk$warnings) &&
+  # Only a verdict that the stop is short does this: separation, whose
+  # run toward infinity explains the code, is an edge, and the curvature
+  # verdict is about the standard errors themselves
+  if (isTRUE(chk$short > 0L) &&
         !(isTRUE(chk$at_max) && length(chk$warnings) == 1L) &&
         !length(ald_se_lost(fit))) {
     fit$cache$se_explained <- "convergence"
@@ -3257,6 +3290,10 @@ sdr_of <- function(fit) {
 #'   engages at a spread of 1e-3 (see `autoscale`), and `diagnose()`
 #'   reports badly scaled columns whether or not the gradient noticed.
 #'
+#'   Such a fit is certified by its local checks: `fit$cert$scope` names
+#'   the checks that ran, and no check compares several starts around the
+#'   default one (see [`frmtmb-certificate`]).
+#'
 #'   Lower it for a stricter fit and a stricter warning; both readings
 #'   move together. `diagnose()` reports every number the verdict used.
 #' @param profile Experimental: move the primary (`beta`) coefficients
@@ -3348,7 +3385,7 @@ sdr_of <- function(fit) {
 #'   stopped on 29 of 40 seeds below the best of the fits from these
 #'   starts, by up to 35.2 units, 28 of them with no warning. Another
 #'   start's fit is kept only where it is higher by more than `grad_tol`;
-#'   a message of class `frmtmb_autoscale_starts` then gives the gap.
+#'   a message of class `frmtmb_cert_moved` then gives the gap.
 #'   This costs a median of 3.0 times the single fit's time, at the same
 #'   memory. Over fits of 0.05 seconds or more it costs at worst 5.7 times
 #'   (gaussian, poisson and REML fits, one or two slopes, 200 to 5000 rows,
@@ -3445,7 +3482,7 @@ sdr_of <- function(fit) {
 #'   (a group standard deviation at zero, a correlation or mixing
 #'   parameter at its limit) is reported as lme4 reports a singular fit,
 #'   with a message, "Boundary (singular) fit", of class
-#'   `frmtmb_boundary_fit`; `"stop"` makes it an error too. When the
+#'   `frmtmb_cert_edge`; `"stop"` makes it an error too. When the
 #'   optimizer stops with a non-zero code there (nlminb's "singular
 #'   convergence") but the gradient is within `grad_tol` and every lost
 #'   parameter is at its edge, the fit gets this message and not the
@@ -3454,8 +3491,8 @@ sdr_of <- function(fit) {
 #'   without a message, as mgcv reports a smoothing parameter at
 #'   infinity. The exception is an approximate `gp(k = )` at the white
 #'   limit of its basis, where `sdgp` and the length scales are not apart
-#'   determined: it gets a message of class `frmtmb_gp_basis` and
-#'   `frmtmb_boundary_fit` (see [`frmtmb-gp`]).
+#'   determined: it gets a message of class `frmtmb_cert_edge` (see
+#'   [`frmtmb-gp`]).
 #' @param importance_seed Seed for the standard normal draws of
 #'   `frm(importance =)`. The draws are taken from a private random
 #'   stream, so the fit neither reads nor disturbs the session's random
@@ -3563,7 +3600,7 @@ sdr_of <- function(fit) {
 #'     is kept as it is.
 #'   * When a start reached a step function above the point returned,
 #'     [frm()] says so in a message of class
-#'     `frmtmb_mixture_step_start`, not a warning: the point returned is
+#'     `frmtmb_cert_moved`, not a warning: the point returned is
 #'     the better answer. `logLik()` and the information criteria are
 #'     those of the point returned.
 #'
@@ -3578,7 +3615,7 @@ sdr_of <- function(fit) {
 #'   parameter moved by a normal draw with standard deviation 0.1, check
 #'   it, and the best of these ends without a degenerate component is
 #'   returned. [frm()] says so in a message of class
-#'   `frmtmb_mixture_swap`. A swapped start at which the objective equals
+#'   `frmtmb_cert_moved`. A swapped start at which the objective equals
 #'   the fit's, to rounding, is the same model, and no refit runs: two
 #'   components of one family, link and terms with the same priors
 #'   (`mixture(cumulative(), cumulative())`), or `sratio()` and `cratio()`
@@ -3630,18 +3667,18 @@ sdr_of <- function(fit) {
 #' @param nl_starts Whether a fit with a nonlinear body runs the sign
 #'   probe and the pole restart. The sign probe, from the default start
 #'   only, fits from each sign pattern of the body's coefficients (message
-#'   class `frmtmb_nl_multistart`). The pole restart fits from beyond a
+#'   class `frmtmb_cert_moved`). The pole restart fits from beyond a
 #'   pole of the body that holds the fit, and from inside gaps of the data
 #'   where a pole of the body can sit between rows: gaps much wider than
 #'   the gaps around them, and gaps across which the response of a body of
 #'   the mean jumps much further than around them, at most two of each
 #'   kind for each coefficient and denominator (message class
-#'   `frmtmb_nl_pole_start`; from a `start` of your own, a warning of class
-#'   `frmtmb_nl_pole` that the point is not the maximum). A pole between
+#'   `frmtmb_cert_moved`; from a `start` of your own, a warning of class
+#'   `frmtmb_cert_short` that the point is not the maximum). A pole between
 #'   two rows whose responses differ by no more than the noise does not
 #'   start a run, so such a maximum is not sought; an outlying row can
 #'   start one, and the maximum found can then fit that row alone: frm()
-#'   keeps it, and a warning of class `frmtmb_nl_pole_carried` names the
+#'   keeps it, and a warning of class `frmtmb_cert_short` names the
 #'   one or two rows that carry its gain: with them left out, the choice
 #'   between the two starts flips or is left open, as far as the refits
 #'   without them reached. For a named row whose wall borders the gap the
@@ -3657,16 +3694,16 @@ sdr_of <- function(fit) {
 #'   carry is flagged only where leaving out one or two of them flips the
 #'   choice: with three adjacent rows moved by 40 noise sd under
 #'   `c + a / (x + b)`, one fit of three kept the pole with only the
-#'   `frmtmb_nl_pole_start` message, and one warned, naming two of the
+#'   `frmtmb_cert_moved` message, and one warned, naming two of the
 #'   rows. Give `start` in a gap to fit from there. Where a run from a
 #'   gap rises
 #'   toward the pole of a row, the likelihood has no maximum there, and
-#'   a warning of class `frmtmb_nl_pole_wall` says so. `TRUE` (default)
+#'   a warning of class `frmtmb_cert_short` says so. `TRUE` (default)
 #'   runs both. `FALSE` turns off the sign probe and the pole restart. A
 #'   fit can still restart from a saddle point (message class
-#'   `frmtmb_nl_restart`); this switch does not change that, nor the
+#'   `frmtmb_cert_moved`); this switch does not change that, nor the
 #'   warning that a fit is on a ridge to a limit of its body
-#'   (`frmtmb_nl_limit`).
+#'   (`frmtmb_cert_undetermined`).
 #' @param smooth_sd_refit Whether a fit with a smooth (`s()`, `t2()`,
 #'   `ps()`) runs the optimizer again from where it stopped, once for
 #'   each smooth's standard deviation, with that sd moved across its
@@ -3850,7 +3887,15 @@ frmtmb_control <- function(optimizer = "nlminb",
 #' `[lme4 lmerControl checks]`
 #'
 #' @noRd
-re_check_act <- function(what, msg) {
+re_check_act <- function(what, msg, cert = NULL, pars = character(0)) {
+  # the standard-error check's own verdicts are the certificate's
+  # (R/cert.R), and keep its class under "stop"
+  if (!is.null(cert)) {
+    return(switch(what %||% "warning",
+                  ignore = invisible(NULL),
+                  stop = cert_signal(msg, cert, pars = pars, kind = "error"),
+                  cert_signal(msg, cert, pars = pars)))
+  }
   switch(what %||% "warning",
          ignore = invisible(NULL),
          stop = frm_stop(msg, call. = FALSE),
@@ -6530,18 +6575,22 @@ nl_flat_message <- function(obj, opt, frame, fit = NULL) {
   # nonlinear parameter '' ...")
   if (!length(load)) return(NULL)
   pars <- unique(sub("_.*$", "", load))
-  paste0("The coefficients ", paste(load, collapse = ", "),
-         " of the nonlinear parameter", if (length(pars) > 1L) "s", " ",
-         paste0("'", pars, "'", collapse = ", "), " are not identified: ",
-         "at the optimum the likelihood is flat along a combination of ",
-         "them (its curvature there is below ", format(nl_flat_tol),
-         " of the largest), so the estimates are one point of many and ",
-         "their standard errors are not finite. Two parameters that ",
-         "enter only through their sum or difference while their ",
-         "formulas share terms do this (a + b with a ~ 1 + x and ",
-         "b ~ 1 + x). Drop the shared terms from all but one formula, or ",
-         "put a prior on one parameter's coefficients, which then alone ",
-         "sets the split")
+  msg <- paste0(
+    "The coefficients ", paste(load, collapse = ", "),
+    " of the nonlinear parameter", if (length(pars) > 1L) "s", " ",
+    paste0("'", pars, "'", collapse = ", "), " are not identified: ",
+    "at the optimum the likelihood is flat along a combination of ",
+    "them (its curvature there is below ", format(nl_flat_tol),
+    " of the largest), so the estimates are one point of many and ",
+    "their standard errors are not finite. Two parameters that ",
+    "enter only through their sum or difference while their ",
+    "formulas share terms do this (a + b with a ~ 1 + x and ",
+    "b ~ 1 + x). Drop the shared terms from all but one formula, or ",
+    "put a prior on one parameter's coefficients, which then alone ",
+    "sets the split")
+  # the outer names of the coefficients it names, which the
+  # standard-error check then does not warn about again (se_explain())
+  structure(msg, pars = onames[match(load, labels)])
 }
 
 #' @noRd
@@ -7555,9 +7604,12 @@ newton_room <- function(H, g, tol) {
   structure(0.5 * sum(gs[!flat]^2 / e$values[!flat]), flat_bound = sum(fb))
 }
 
-#' The Newton gain at or below which a "false convergence (8)" stop is
+#' The Newton gain at or below which a stop with a non-zero code is
 #' reported as converged at the maximum (check_convergence()), when
-#' every standard error is finite and nothing else warned.
+#' every standard error is finite and nothing else warned. The bound was
+#' measured on nlminb's "false convergence (8)"; the user decided on
+#' 2026-12-10 that any code measured at the maximum this way is
+#' certified, as that one was.
 #'
 #' The gain is the shortfall: on code-8 stops forced short (nlminb's
 #' `xf.tol` made coarse) it matched the distance below the default fit to
@@ -7608,12 +7660,18 @@ conv_headroom_clause <- function(room, tol) {
                   "it is the maximum could not be measured; the standard ",
                   "errors are those of the stop"))
   }
+  # The warning is raised only where the stop is not certified (a stop
+  # measured at the maximum says nothing), so it never claims the
+  # maximum: it says what was measured
   if (room <= tol) {
     return(paste0(". A Newton step from the stop gains ",
                   format(room, digits = 3), " in log-likelihood, within ",
                   "frmtmb_control(grad_tol = ", format(tol, digits = 3),
-                  "), so the estimates are at the maximum and their ",
-                  "standard errors are judged as for a converged fit"))
+                  "), so the standard errors are judged as for a ",
+                  "converged fit; the stop is not measured to be the ",
+                  "maximum, which needs a gain of at most ",
+                  format(min(conv_at_max_tol, tol), digits = 3),
+                  ", no other verdict and every standard error finite"))
   }
   paste0(". A Newton step from the stop would still gain ",
          format(room, digits = 3), " in log-likelihood, so the estimates ",
@@ -7742,10 +7800,12 @@ check_convergence <- function(fit, control) {
   # collected first, warned second, so the verbose summary line can
   # report how many diagnostics the fit raised
   msgs <- character(0)
+  # the parameters a verdict names, by its reason
+  pars <- list()
   # whether a stop nlminb did not call converged was measured to be the
   # maximum (below)
   at_max <- FALSE
-  # a "false convergence (8)" stop measured to be the maximum to
+  # a stop with a non-zero code measured to be the maximum to
   # conv_at_max_tol, and its warning, held until the other verdicts are in
   max_8 <- FALSE
   code_msg <- NULL
@@ -7770,13 +7830,17 @@ check_convergence <- function(fit, control) {
         fit$cache$sdr <- sdr_sep_lost(fit, fit$cache$sdr, sep$named)
       }
     }
-    frm_warning(sep$message, call. = FALSE, class = "frmtmb_separation")
+    # an edge of the certificate: the code it explains does not make the
+    # stop short, so the standard-error check still reads the other
+    # parameters (a group sd at 0 beside it)
+    cert_signal(sep$message, "separation", pars = sep$named)
     # a run toward infinity is no maximum for the gp() condition to certify
     if (is.environment(fit$cache)) {
-      fit$cache$conv_classes <- "frmtmb_separation"
+      fit$cache$conv_classes <- "separation"
     }
     if (!isTRUE(fit$opt$convergence == 0)) {
-      return(invisible(list(grad = NA_real_, warnings = sep$message)))
+      return(invisible(list(grad = NA_real_, warnings = sep$message,
+                            short = FALSE)))
     }
   }
   gvec <- if (!length(fit$opt$par)) NULL else {
@@ -7789,6 +7853,8 @@ check_convergence <- function(fit, control) {
   g <- if (is.null(gvec)) NA_real_ else {
     max(abs(gvec * (fit$par_units %||% 1)))
   }
+  # the certificate's evidence (cert_evidence())
+  if (is.environment(fit$cache)) fit$cache$conv_grad <- g
   # nlminb stops with "singular convergence (7)" where a variance
   # component runs to its boundary: on y ~ x + (1 + x | g) with no slope
   # variance, 69 of 100 seeds, every one singular for lme4, at its
@@ -7826,7 +7892,7 @@ check_convergence <- function(fit, control) {
   # only a local maximum says so in a warning of its own
   ald_ok <- isTRUE(fit$opt$ald_cert$ok)
   if (ald_ok && !isTRUE(fit$opt$ald_cert$global)) {
-    msgs <- c(msgs, frmtmb_ald_local = ald_local_message(fit))
+    msgs <- c(msgs, ald_local = ald_local_message(fit))
   }
   if (is.null(sep) && !ald_ok && !bstop &&
         (fit$opt$convergence != 0 || isTRUE(g > control$grad_tol)) &&
@@ -7844,6 +7910,7 @@ check_convergence <- function(fit, control) {
     # and not on the other. The standard-error check runs on
     # every fit (se_check()); this says which kind of point it judged
     room <- if (is.null(fit$importance)) conv_headroom(fit, gvec)
+    if (is.environment(fit$cache)) fit$cache$conv_room <- room
     at_max <- isTRUE(is.finite(room) && room <= control$grad_tol)
     # the warm start of an exact gp() knows the marginal's maximum, which is another
     # route to one number. A Newton step alone does not see a ridge: of 73 fits at
@@ -7867,20 +7934,21 @@ check_convergence <- function(fit, control) {
           ald_conv_clause(fit) %||%
             conv_headroom_clause(room, control$grad_tol)
         })
-      # nlminb's "false convergence (8)" at a measured maximum is a
-      # message, decided below once the gradient verdict is in. Not on an
-      # exact gp(), whose Newton step does not see the marginal's ridge
-      # (gp_ok above is that model's proof). What the directions too flat
-      # for the quadratic model could hold counts against the bound too
-      # (newton_room(), `flat_bound`)
+      # any non-zero code at a measured maximum is certified, decided
+      # below once the gradient verdict is in: the code is the optimizer's
+      # stopping rule (a cap on evaluations, a relative-change test), and
+      # what the fit asks is where it stopped. Not on an exact gp(), whose
+      # Newton step does not see the marginal's ridge (gp_ok above is that
+      # model's proof). What the directions too flat for the quadratic
+      # model could hold counts against the bound too (newton_room(),
+      # `flat_bound`)
       max_8 <- at_max && is.null(fit$importance) &&
-        grepl("false convergence", fit$opt$message %||% "", fixed = TRUE) &&
         isTRUE(room + (attr(room, "flat_bound") %||% 0) <=
                  min(conv_at_max_tol, control$grad_tol)) &&
         !any(vapply(fit$frame[["re_blocks"]] %||% list(), function(bk) {
           identical(bk[["covstruct"]], "gp")
         }, NA))
-      if (!max_8) msgs <- c(msgs, frmtmb_conv_code = code_msg)
+      if (!max_8) msgs <- c(msgs, code = code_msg)
     }
   }
   if (!is.null(fit$importance)) {
@@ -7894,7 +7962,7 @@ check_convergence <- function(fit, control) {
     # the Monte Carlo standard error; the gradient stays visible in
     # `fit$importance$grad`.
     if (isTRUE(fit$importance$capped)) {
-      msgs <- c(msgs, paste0(
+      msgs <- c(msgs, importance_rounds = paste0(
         "The importance correction used all ",
         fit$importance$rounds, " of its rounds and ",
         "the estimates were still moving by ",
@@ -7916,7 +7984,8 @@ check_convergence <- function(fit, control) {
     # grad_verdict().
     v <- grad_verdict(fit, gvec, control)
     if (isTRUE(v$warn)) {
-      msgs <- c(msgs, frmtmb_conv_gradient = grad_warning_msg(v))
+      msgs <- c(msgs, gradient = grad_warning_msg(v))
+      pars[["gradient"]] <- v$proj_par[!is.na(v$proj_par)]
     }
   } else if (is.null(sep) && !is.null(gvec) && length(gvec) &&
                any(!is.finite(gvec))) {
@@ -7926,7 +7995,8 @@ check_convergence <- function(fit, control) {
     # X-convergence on a three-component ordinal mixture whose probit
     # component saturated, gradient Inf).
     bad <- names(fit$opt$par)[!is.finite(gvec)]
-    msgs <- c(msgs, frmtmb_conv_gradient_nonfinite = paste0(
+    pars[["gradient_nonfinite"]] <- unique(bad)
+    msgs <- c(msgs, gradient_nonfinite = paste0(
       "The gradient at the reported optimum is not finite (",
       paste(unique(bad), collapse = ", "), "), so convergence could not ",
       "be checked: the objective's derivative is undefined there, which ",
@@ -7942,51 +8012,48 @@ check_convergence <- function(fit, control) {
   if (!is.null(sdr) && isFALSE(sdr$pdHess) && !length(sdr$se_lost)) {
     # "overparameterized" is one of two causes and the wrong one when a
     # direction is flat; flat_par_note() names the parameters when it is
-    msgs <- c(msgs, paste0("Hessian is not positive definite; standard ",
+    msgs <- c(msgs, hessian_not_pd = paste0(
+      "Hessian is not positive definite; standard ",
                            "errors are unreliable. The model may be ",
                            "overparameterized", flat_par_note(fit)))
   }
-  # nlminb's "false convergence (8)" also fires at the maximum. Where a
-  # Newton step from the stop gains at most conv_at_max_tol, nothing else
-  # here warned, and every standard error is finite, the stop is the
-  # maximum by every measure the fit has, and it is said in a message of
-  # its own class, as lme4 says a singular fit. Otherwise the warning
-  # stays: a curvature that is unusable, a standard error lost (a
+  # An optimizer's code also fires at the maximum (nlminb's "false
+  # convergence (8)", an evaluation cap reached there). Where a Newton
+  # step from the stop gains at most conv_at_max_tol, nothing else here
+  # warned, and every standard error is finite, the stop is the maximum by
+  # every measure the fit has: it is certified and says nothing, and the
+  # certificate's evidence keeps the measurement (`at_max`). Otherwise the
+  # warning stays: a curvature that is unusable, a standard error lost (a
   # boundary, a flat direction) or another verdict means the stop is not
   # known to be an interior maximum
   if (max_8) {
     if (!length(msgs) && conv_se_all_finite(fit, control)) {
-      frm_message("The optimizer stopped with \"", fit$opt$message,
-                  "\" at the maximum: a Newton step from the stop gains ",
-                  format(as.numeric(room), digits = 3),
-                  " in log-likelihood (at most ",
-                  format(min(conv_at_max_tol, control$grad_tol),
-                         digits = 3),
-                  ") and every standard error is finite, so the fit is ",
-                  "treated as converged",
-                  class = "frmtmb_converged_at_max")
+      if (is.environment(fit$cache)) fit$cache$conv_at_max <- TRUE
     } else {
-      msgs <- c(frmtmb_conv_code = code_msg, msgs)
+      msgs <- c(code = code_msg, msgs)
     }
   }
   # a quantile_elf() fit on a local maximum of its Laplace sawtooth, which
   # code 0 and a small gradient do not see; found by
   # elf_sawtooth_mark() on the user's own call only
   if (is.null(sep) && !is.null(fit$opt$elf_scan)) {
-    msgs <- c(msgs, frmtmb_laplace_sawtooth = fit$opt$elf_scan$message)
+    msgs <- c(msgs, laplace_sawtooth = fit$opt$elf_scan$message)
   }
   # kept for the end-of-fit gp() condition, which a doubted stop turns
   # back into a warning (gp_basis_message())
   if (is.environment(fit$cache)) {
-    fit$cache$conv_classes <- c(if (!is.null(sep)) "frmtmb_separation",
+    fit$cache$conv_classes <- c(if (!is.null(sep)) "separation",
                                 names(msgs))
   }
-  # the stop warnings carry a class, which nl_stop_warning() reads
+  # every verdict here is short of the maximum but the curvature one,
+  # which is about the standard errors; the reason is what
+  # nl_stop_warning() reads
+  lv <- ifelse(names(msgs) == "hessian_not_pd", "se", "short")
   for (i in seq_along(msgs)) {
-    cl <- names(msgs)[i]
-    frm_warning(msgs[[i]], call. = FALSE,
-                class = if (isTRUE(nzchar(cl))) cl)
+    cert_signal(msgs[[i]], names(msgs)[i],
+                pars = pars[[names(msgs)[i]]])
   }
   invisible(list(grad = g, warnings = unname(msgs),
+                 short = sum(lv == "short"),
                  at_max = at_max || ald_ok))
 }

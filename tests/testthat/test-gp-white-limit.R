@@ -1,5 +1,6 @@
 # An approximate gp() whose length scale ran under the spacing its basis
-# resolves (frmtmb_gp_basis). Where the likelihood stays level from there to
+# resolves (frmtmb_cert_edge, reason gp_basis). Where the likelihood stays
+# level from there to
 # a length scale of 0, the white limit, sdgp and the length scales lie on a
 # flat ridge (only sdgp^2 times their product is determined): a boundary
 # fit, told by a message. Where it does not (a prior on lscale, a stop on
@@ -16,11 +17,12 @@ gpw_data <- function(row) {
   data.frame(x = x, y = f + 0.3 * stats::rnorm(60))
 }
 
-# The fit, with the frmtmb_gp_basis condition it gave (a message is
+# The fit, with the gp() white-limit condition it gave (a message is
 # muffled; a warning is not, so that one nobody expected escapes).
 gpw_fit <- function(...) {
   got <- list()
-  fit <- withCallingHandlers(frm(...), frmtmb_gp_basis = function(cnd) {
+  fit <- withCallingHandlers(frm(...), frmtmb_cert = function(cnd) {
+    if (!cert_has_reason(cnd, gp_reasons)) return()
     got[[length(got) + 1L]] <<- cnd
     if (inherits(cnd, "message")) invokeRestart("muffleMessage")
   })
@@ -41,7 +43,7 @@ test_that("a field proved at its basis's white limit is a boundary fit", {
   expect_length(r$basis, 1L)
   cnd <- r$basis[[1L]]
   expect_s3_class(cnd, "message")
-  expect_s3_class(cnd, "frmtmb_boundary_fit")
+  expect_s3_class(cnd, "frmtmb_cert_edge")
   expect_match(conditionMessage(cnd), "white limit of its basis",
                fixed = TRUE)
   # sdgp and lscale have no standard error, and the summary says why; the
@@ -190,22 +192,24 @@ test_that("a white field at a doubted stop keeps the warning", {
   d <- data.frame(x, z, y)
   seen <- character(0)
   basis <- list()
-  allowed <- c("frmtmb_conv_code", "frmtmb_conv_gradient",
-               "frmtmb_conv_gradient_nonfinite", "frmtmb_gp_basis")
+  conv <- c("code", "gradient", "gradient_nonfinite")
+  allowed <- c(conv, gp_reasons)
   fit <- withCallingHandlers(
     frm(bf(y ~ a * (1 - exp(-b * z)), a ~ gp(x, k = 20), b ~ 1, nl = TRUE),
         data = d, family = gaussian()),
-    frmtmb_gp_basis = function(cnd) basis[[length(basis) + 1L]] <<- cnd,
+    frmtmb_cert = function(cnd) {
+      if (cert_has_reason(cnd, gp_reasons)) basis[[length(basis) + 1L]] <<- cnd
+    },
     warning = function(w) {
-      if (class(w)[1L] %in% allowed) {
-        seen <<- c(seen, class(w)[1L])
+      if (length(cert_reason(w)) && all(cert_reason(w) %in% allowed)) {
+        seen <<- c(seen, cert_reason(w))
         invokeRestart("muffleWarning")
       }
     },
     message = function(m) invokeRestart("muffleMessage"))
   expect_s3_class(fit, "frmtmb_fit")
   # on a rounding without a convergence warning either condition is right
-  if (any(startsWith(seen, "frmtmb_conv_"))) {
+  if (any(seen %in% conv)) {
     expect_gt(length(basis), 0L)
     expect_true(all(vapply(basis, inherits, NA, "warning")))
   }

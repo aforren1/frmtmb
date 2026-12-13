@@ -82,7 +82,7 @@ test_that("diagnose reports a clean fit as clean", {
   expect_true(d$pdHess)
   expect_lt(d$max_grad, 1e-2)
   expect_length(d$bad_se, 0)
-  expect_output(diagnose(fit_ca$full), "No convergence problems")
+  expect_output(diagnose(fit_ca$full), "Certificate: Certified")
 })
 
 # --- anova() and nesting (the habit-model finding) --------------------

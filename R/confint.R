@@ -631,7 +631,7 @@ confint.frmtmb_fit <- function(object, parm = NULL, level = 0.95,
     frm_stop("confint(method = '", method, "') gives no interval for ",
              paste(kink, collapse = ", "), ": ",
              ald_se_why(object, length(kink) == 1L), call. = FALSE,
-             class = "frmtmb_ald_no_se")
+             class = cert_reason_class("ald_no_se"))
   }
   # the location of an asym_laplace() response on a fit the refusal by
   # name does not reach (a random effect): the same working likelihood,
@@ -643,7 +643,7 @@ confint.frmtmb_fit <- function(object, parm = NULL, level = 0.95,
              "location coefficients ",
              paste(kink, collapse = ", "), ": ",
              ald_profile_why(unique(kn[kink])), call. = FALSE,
-             class = "frmtmb_ald_no_se")
+             class = cert_reason_class("ald_no_se"))
   }
   ci <- matrix(NA_real_, length(idx), 3,
                dimnames = list(nm[idx], c("lwr", "upr", "est")))
@@ -1874,6 +1874,9 @@ diagnose <- function(fit, quiet = FALSE) {
     predictor_scale = diagnose_predictor_scale(fit),
     singular = diagnose_singular(fit)
   )
+  # after the standard errors above, so that a check that waited for them
+  # has said its verdict
+  out$cert <- fit_cert(fit)
   if (!quiet) {
     cat("Optimizer convergence code:", out$convergence,
         if (!is.null(out$message)) paste0("(", out$message, ")"), "\n")
@@ -2112,7 +2115,13 @@ diagnose <- function(fit, quiet = FALSE) {
          } else {
            !isTRUE(gv$warn)
          })
-    if (clean) cat("No convergence problems detected\n")
+    # the certificate is the fit's verdict, with every check's number; a
+    # fit frm() did not make (an internal refit) has none
+    if (!is.null(out$cert)) {
+      print(out$cert)
+    } else if (clean) {
+      cat("No convergence problems detected\n")
+    }
   }
   invisible(out)
 }
