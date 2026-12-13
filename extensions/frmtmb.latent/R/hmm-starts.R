@@ -12,8 +12,8 @@
 # multistart that reports the spread of its STARTING values says
 # nothing; a multistart that quietly drops the refits that did not
 # converge reports a spread that is tight because the disagreeing runs
-# were removed. So the summary carries three counts (converged, not
-# converged, errored) and TWO spreads: over the converged optima, which
+# were removed. So the summary carries four counts (converged, warned,
+# not converged, errored) and TWO spreads: over the converged optima, which
 # is the number to quote, and over every refit that finished at all,
 # which is what says whether dropping any of them mattered.
 #
@@ -120,8 +120,8 @@ hmm_starts_scale <- function(fit) {
 #' How much better one log-likelihood has to be than another before
 #' this function will call it a DIFFERENT optimum.
 #'
-#' There are three places that ask that question: whether a refit
-#' displaces `$best`, whether the printed summary says the original
+#' There are three places that ask that question: which fits are
+#' candidates for `$best`, whether the printed summary says the original
 #' found a local optimum, and how `hmm_starts_modes()` merges. They used
 #' to answer it three ways, and two of the three carried no tolerance at
 #' all, so on six of six unimodal fits the summary announced a local
@@ -201,6 +201,133 @@ hmm_starts_relist <- function(fit, v) {
   st
 }
 
+#' Evaluate one refit and hold back the warnings and messages it raises.
+#'
+#' They are held, not dropped: a refit is a call of frm(), and what frm()
+#' says about a fit is the package's verdict on it. Muffling them hid a
+#' convergence warning on a refit this function then counted as
+#' converged. They are raised again once, after the last refit, by
+#' `hmm_starts_reraise()`. An error ends the refit and is returned as
+#' the value, as before.
+#'
+#' @noRd
+hmm_starts_capture <- function(cl, env) {
+  box <- new.env(parent = emptyenv())
+  box$got <- list()
+  hold <- function(x) box$got[[length(box$got) + 1L]] <- x
+  value <- tryCatch(
+    withCallingHandlers(
+      eval(cl, env),
+      # held only when it can be muffled here: a condition signalled
+      # without the restart has already reached the caller's handlers,
+      # and holding it too would raise it twice
+      warning = function(w) {
+        if (!is.null(findRestart("muffleWarning"))) {
+          hold(w)
+          invokeRestart("muffleWarning")
+        }
+      },
+      message = function(m) {
+        if (!is.null(findRestart("muffleMessage"))) {
+          hold(m)
+          invokeRestart("muffleMessage")
+        }
+      }),
+    error = function(e) e)
+  list(value = value, conditions = box$got)
+}
+
+#' Raise the refits' warnings and messages again, ONE condition per class.
+#'
+#' WHY ONE PER CLASS AND NOT ONE PER REFIT. The refits are the same model
+#' from nearby starts, so they tend to raise the same condition: a
+#' message every frm() call of the model raises comes back once per
+#' refit, and a tolerance the model sits near trips on several. One
+#' condition per refit would repeat one text `n` times, and past ten
+#' warnings R prints only their count. One summary condition carrying
+#' every class would make one object answer to classes that belong to
+#' different conditions. So each distinct class vector is raised once,
+#' with the classes unchanged, the first refit's message, and the
+#' indexes of every refit that raised it in its `refits` field, the
+#' originals in `conditions`.
+#'
+#' @noRd
+hmm_starts_reraise <- function(held, n, best_i, call) {
+  idx <- rep(seq_along(held), lengths(held))
+  cnds <- unlist(held, recursive = FALSE)
+  if (!length(cnds)) return(invisible(NULL))
+  key <- vapply(cnds, function(x) paste(class(x), collapse = "/"), "")
+  for (k in unique(key)) {
+    pick <- which(key == k)
+    refits <- unique(idx[pick])
+    cnd <- cnds[[pick[1L]]]
+    is_warn <- inherits(cnd, "warning")
+    who <- if (length(refits) == 1L) {
+      paste0("refit ", refits)
+    } else {
+      paste0("refits ", paste(refits[-length(refits)], collapse = ", "),
+             " and ", refits[length(refits)])
+    }
+    txt <- paste0(
+      "hmm_starts(): ", who, " of ", n, " raised this ",
+      if (is_warn) "warning" else "message", ". ",
+      if (!is.na(best_i) && best_i %in% refits) {
+        paste0("Refit ", best_i, " is the fit returned as `$best`",
+               if (is_warn) {
+                 ", because no fit without a warning reached its optimum"
+               }, ". ")
+      },
+      "Refit ", refits[1L], " said: ",
+      sub("\n$", "", conditionMessage(cnd)))
+    cnd$message <- if (is_warn) txt else paste0(txt, "\n")
+    cnd$call <- call
+    cnd$refits <- refits
+    cnd$conditions <- cnds[pick]
+    # package = "frmtmb" adds no class of this package in front, so the
+    # condition reaches the caller with the classes the refit gave it;
+    # only a base R condition gains frmtmb_warning or frmtmb_message,
+    # which every condition this package raises carries
+    if (is_warn) {
+      frm_warning(cnd, package = "frmtmb")
+    } else {
+      frm_message(cnd, package = "frmtmb")
+    }
+  }
+  invisible(NULL)
+}
+
+#' Which row of the table is `$best`, as a rule on the table alone.
+#'
+#' `top` is the highest log-likelihood among the original (row 1) and
+#' the rows that pass the gradient test (`pass`), and the candidates are
+#' those rows within `mode_tol` of it. The original is chosen when it is
+#' a candidate; else the candidate of highest log-likelihood that raised
+#' no warning; else the candidate of highest log-likelihood. Ties go to
+#' the earlier row.
+#'
+#' WHY AFTER THE LOOP, ON THE WHOLE TABLE. A rule applied refit by refit
+#' depends on the order of the refits, and at the scale of `mode_tol` it
+#' can let an unwarned refit just inside the threshold displace a higher
+#' warned one, and so return a fit more than `mode_tol` below the top.
+#' On the whole table the choice is the same in every order, it is always
+#' within `mode_tol` of the top, and a warned row is chosen only when no
+#' unwarned row is a candidate.
+#'
+#' @noRd
+hmm_starts_pick <- function(ll, warned, pass, mode_tol) {
+  pass <- pass & is.finite(ll)
+  if (!any(pass)) return(1L)
+  top <- max(ll[pass])
+  cand <- pass & ll >= top - mode_tol
+  if (cand[1L]) return(1L)
+  cand[1L] <- FALSE
+  for (w in c(FALSE, TRUE)) {
+    k <- which(cand & warned == w)
+    if (length(k)) return(k[which.max(ll[k])])
+  }
+  1L
+}
+
 #' Refits of an `hmm()` model from jittered starting values
 #'
 #' A hidden Markov likelihood has more than one mode, and no convergence
@@ -212,26 +339,45 @@ hmm_starts_relist <- function(fit, v) {
 #'
 #' @section What the numbers mean:
 #' \describe{
-#'   \item{the spread}{The range of the log-likelihood over the refits
-#'     that CONVERGED. A second spread is printed over every refit that
-#'     finished, converged or not, because a summary that silently drops
-#'     the runs that disagreed reports a spread that is tight for the
-#'     wrong reason.}
+#'   \item{the spread}{The range of the log-likelihood over the original
+#'     and the refits that pass the gradient test, converged or warned. A
+#'     second spread is printed over every refit that finished, converged
+#'     or not, because a summary that silently drops the runs that
+#'     disagreed reports a spread that is tight for the wrong reason.}
 #'   \item{converged}{A refit counts as converged when it returns
-#'     without error and its largest absolute gradient, divided by the
-#'     absolute log-likelihood it reached, is at most `grad_tol`. The
-#'     ratio rather than the gradient itself is what is tested, because
-#'     on a long chain the objective's own magnitude sets the scale the
-#'     optimizer stops at.}
+#'     without error, its own [frmtmb::frm()] call raises no warning, and
+#'     its largest absolute gradient, divided by the absolute
+#'     log-likelihood it reached, is at most `grad_tol`. The ratio rather
+#'     than the gradient itself is what is tested, because on a long
+#'     chain the objective's own magnitude sets the scale the optimizer
+#'     stops at.}
+#'   \item{warned}{A refit that passes the gradient test but on which
+#'     [frmtmb::frm()] raised a warning, such as a convergence warning at
+#'     a tighter `grad_tol` of [frmtmb::frmtmb_control()]. It is in both
+#'     spreads and in the modes. A message, such as a variance at its
+#'     boundary, does not make a refit warned.}
 #'   \item{the modes}{Refits whose log-likelihoods agree to within
 #'     `grad_tol^2` times the original fit's log-likelihood are counted
 #'     as the same optimum. Two modes with a wide gap between them is
 #'     the finding; one mode found `n` times is the reassurance.}
+#'   \item{`$best`}{Chosen after the last refit, from the whole table.
+#'     The top is the highest log-likelihood among the original and the
+#'     refits that pass the gradient test, and the candidates are those
+#'     fits within the mode threshold of the top. `$best` is the original
+#'     when the original is a candidate. Otherwise it is the candidate
+#'     refit of highest log-likelihood among those without a warning,
+#'     and when every candidate refit is warned, the warned candidate of
+#'     highest log-likelihood. Ties go to the earlier refit. So the
+#'     choice does not depend on the order of the refits. A warned
+#'     `$best` keeps the status "warned", and its warning, raised again,
+#'     says that it is the returned fit. The original is a candidate
+#'     whatever it raised, because its own call raised that and
+#'     `hmm_starts()` does not see it.}
 #' }
 #'
-#' That last threshold is returned as `$mode_tol`, and the same value
-#' decides all three questions this function answers: whether a refit
-#' displaces `$best`, whether the summary says the original found a
+#' The mode threshold is returned as `$mode_tol`, and the same value
+#' decides all three questions this function answers: which fits are
+#' candidates for `$best`, whether the summary says the original found a
 #' local optimum, and how the modes are merged. **It moves as the SQUARE
 #' of `grad_tol`**, so loosening the convergence test by a factor of 100
 #' loosens the merge threshold by 10 000. That is deliberate and it has
@@ -240,6 +386,34 @@ hmm_starts_relist <- function(fit, v) {
 #' 0.086, where the threshold has grown past the gap itself. The default
 #' of 1e-3 puts the threshold at about 1e-03 log-likelihood units on a
 #' fit of -1096, which is seven orders of magnitude below that gap.
+#'
+#' @section What the refits raise:
+#' Each refit is a call of [frmtmb::frm()]. The warnings and messages
+#' of that call reach the caller of `hmm_starts()` with the classes that
+#' the refit gave them. A base R warning or message also gets
+#' `frmtmb_warning` or `frmtmb_message` as its first class, so the
+#' `conditions` column of `$table` (below) shows its base class, such as
+#' `simpleWarning`, where the raised condition starts with
+#' `frmtmb_warning`. `hmm_starts()` raises them after the last refit,
+#' one condition per class. When several refits raise the same class,
+#' the condition comes once. Its text names those refits and then gives
+#' the text of the first one. Its field `refits` holds their indexes,
+#' and its field `conditions` holds the condition of each refit. Thus a
+#' handler for a class such as `frmtmb_conv_gradient` in
+#' `withCallingHandlers()` sees the condition as it does for one fit.
+#' The `conditions` column of `$table` gives the most specific class of
+#' each condition per refit, and `$conditions` holds all of them in
+#' refit order.
+#'
+#' To keep the result, handle these warnings with `withCallingHandlers()`
+#' or `suppressWarnings()`, not `tryCatch()`. A `tryCatch()` handler for
+#' a warning, or `options(warn = 2)`, ends the call at the first warning
+#' and returns no result, as it does for [frmtmb::frm()].
+#'
+#' A refit that errored reached no fit: its error and the conditions it
+#' raised before the error are in `$conditions` and the table, and none
+#' of them is raised again. The original fit's own conditions were
+#' raised by its own call and are not repeated.
 #'
 #' @section What it costs, and what `n` to use:
 #' A refit is a whole fit: the frame, the tape and the optimization
@@ -296,15 +470,21 @@ hmm_starts_relist <- function(fit, v) {
 #'   tapes; `n` of them at a realistic size is gigabytes, which is why
 #'   the default discards all but the best.
 #' @return An object of class `frmtmb_hmm_starts`:
-#'   `$best` (the highest-likelihood fit, which is the original when no
-#'   refit beat it, and whose own `call` carries the winning start by
-#'   value so that re-evaluating it reproduces the fit), `$table` (one
-#'   row per start: `logLik`, `grad_rel`, `status`, `seconds`, and the
+#'   `$best` (the fit chosen by the rule above, which is the original
+#'   when no refit that passes the gradient test beat it, and whose own
+#'   `call` carries the winning start by
+#'   value so that re-evaluating it reproduces the fit), `$best_start`
+#'   (its `start` in `$table`, 0 for the original), `$table` (one
+#'   row per start: `logLik`, `grad_rel`, `status`, `seconds`, the
 #'   `fn_evals` / `gr_evals` the optimizer took, which is a cost measure
-#'   that does not move with the machine's load), `$spread` and
+#'   that does not move with the machine's load, and `conditions`, which
+#'   is `NA` for the original), `$spread` and
 #'   `$spread_all` (`NA` when only one fit is in the set, since a
 #'   comparison that was never made is not a spread of zero), `$modes`,
-#'   `$mode_tol` (the one threshold above), and the counts. Each
+#'   `$mode_tol` (the one threshold above), `$conditions` (a list with
+#'   one element per refit, each a list of the conditions it raised),
+#'   and the counts `n_converged`, `n_not_converged`, `n_warned` and
+#'   `n_error`. Each
 #'   `logLik` is the value the refit maximized,
 #'   [frmtmb::logLik_penalized()]: under a prior that holds the log
 #'   prior, and without one it is `logLik()`.
@@ -407,10 +587,27 @@ hmm_starts <- function(fit, n = 8L, jitter = 2, seed = NULL,
     start = 0L, logLik = ll0, grad_rel = g0 / max(abs(ll0), 1),
     status = "original", seconds = NA_real_,
     fn_evals = ev0[1L], gr_evals = ev0[2L],
+    # the original's own conditions were raised by its own frm() call,
+    # which this function did not see
+    conditions = NA_character_,
     stringsAsFactors = FALSE)
   best <- fit
   best_st <- NULL
+  best_i <- NA_integer_
+  # the highest refit of each kind that passes the gradient test: only
+  # these two can be what hmm_starts_pick() chooses, so only their fits
+  # are kept through the loop
+  tops <- list(clean = NULL, warned = NULL)
   kept <- list()
+  # what each refit raised: `held` is raised again, `said` is returned
+  # and also holds the error that ended a refit. A refit that errored
+  # reached no fit, so what it raised on the way is kept in `said` only
+  held <- vector("list", n)
+  said <- vector("list", n)
+  # the most specific class of each condition, for the table
+  cls_of <- function(x) {
+    paste(vapply(x, function(z) class(z)[1L], ""), collapse = ", ")
+  }
 
   for (i in seq_len(n)) {
     v <- as.numeric(par) + stats::rnorm(length(par), 0, jitter * sc$s)
@@ -419,14 +616,19 @@ hmm_starts <- function(fit, n = 8L, jitter = 2, seed = NULL,
     cli <- quote(stats::update(.hmm_starts_fit, start = .hmm_starts_start,
                                se = FALSE))
     t0 <- Sys.time()
-    f <- tryCatch(suppressWarnings(suppressMessages(eval(cli, env))),
-                  error = function(e) e)
+    run <- hmm_starts_capture(cli, env)
+    f <- run$value
+    held[[i]] <- run$conditions
+    said[[i]] <- run$conditions
     secs <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
     if (inherits(f, "error")) {
+      held[i] <- list(list())
+      said[[i]] <- c(run$conditions, list(f))
       rows <- rbind(rows, data.frame(
         start = i, logLik = NA_real_, grad_rel = NA_real_,
         status = "error", seconds = secs,
         fn_evals = NA_real_, gr_evals = NA_real_,
+        conditions = cls_of(said[[i]]),
         stringsAsFactors = FALSE))
       next
     }
@@ -434,19 +636,44 @@ hmm_starts <- function(fit, n = 8L, jitter = 2, seed = NULL,
     gi <- max(abs(drop(f[["obj"]][["gr"]](f[["opt"]][["par"]]))))
     rel <- gi / max(abs(lli), 1)
     conv <- is.finite(lli) && is.finite(rel) && rel <= grad_tol
+    # frm()'s own verdict on the refit; it decides between fits at one
+    # optimum, never against a better one
+    warned <- any(vapply(run$conditions, inherits, NA, "warning"))
     evi <- hmm_starts_evals(f)
     rows <- rbind(rows, data.frame(
       start = i, logLik = lli, grad_rel = rel,
-      status = if (conv) "converged" else "not converged",
+      status = if (!conv) {
+        "not converged"
+      } else if (warned) {
+        "warned"
+      } else {
+        "converged"
+      },
       seconds = secs, fn_evals = evi[1L], gr_evals = evi[2L],
+      conditions = cls_of(run$conditions),
       stringsAsFactors = FALSE))
     if (keep) kept[[length(kept) + 1L]] <- f
-    bl <- as.numeric(frmtmb::logLik_penalized(best))
-    if (conv && is.finite(lli) && lli > bl + mode_tol) {
-      best <- f
-      best_st <- st
+    if (conv) {
+      kind <- if (warned) "warned" else "clean"
+      if (is.null(tops[[kind]]) || lli > tops[[kind]]$ll) {
+        tops[[kind]] <- list(fit = f, st = st, i = i, ll = lli)
+      }
     }
   }
+  pick <- hmm_starts_pick(
+    rows$logLik, rows$status == "warned",
+    rows$status %in% c("original", "converged", "warned"), mode_tol)
+  if (pick > 1L) {
+    top <- tops[[if (rows$status[pick] == "warned") "warned" else "clean"]]
+    if (is.null(top) || !identical(top$i, rows$start[pick])) {
+      frm_stop("hmm_starts(): internal error, the refit chosen as `$best` ",
+               "was not kept", call. = FALSE)
+    }
+    best <- top$fit
+    best_st <- top$st
+    best_i <- top$i
+  }
+  hmm_starts_reraise(held, n, best_i, sys.call())
 
   if (!is.null(best_st)) {
     # the returned fit's own call has to reproduce the returned fit, so
@@ -465,7 +692,8 @@ hmm_starts <- function(fit, n = 8L, jitter = 2, seed = NULL,
   # exactly the guard that fails open.
   original_converged <- is.finite(rows$grad_rel[1L]) &&
     rows$grad_rel[1L] <= grad_tol
-  conv_ll <- rows$logLik[rows$status %in% c("original", "converged")]
+  conv_ll <- rows$logLik[rows$status %in% c("original", "converged",
+                                             "warned")]
   fin_ll <- rows$logLik[rows$status != "error"]
   modes <- hmm_starts_modes(conv_ll, mode_tol)
   # A spread over ONE value is not a spread of zero, it is a comparison
@@ -476,6 +704,7 @@ hmm_starts <- function(fit, n = 8L, jitter = 2, seed = NULL,
   spread_of <- function(v) if (length(v) > 1L) diff(range(v)) else NA_real_
   structure(
     list(best = best,
+         best_start = if (is.na(best_i)) 0L else best_i,
          table = rows,
          spread = spread_of(conv_ll),
          spread_all = spread_of(fin_ll),
@@ -485,7 +714,9 @@ hmm_starts <- function(fit, n = 8L, jitter = 2, seed = NULL,
          scale_how = sc$how,
          n_converged = sum(rows$status == "converged"),
          n_not_converged = sum(rows$status == "not converged"),
+         n_warned = sum(rows$status == "warned"),
          n_error = sum(rows$status == "error"),
+         conditions = said,
          original_logLik = ll0,
          original_converged = original_converged,
          fits = if (keep) kept else NULL),
@@ -531,6 +762,11 @@ print.frmtmb_hmm_starts <- function(x, digits = 10, ...) {
         " (max|grad| / |logLik| above ", format(x[["grad_tol"]]),
         "), and OUT of the converged spread below\n", sep = "")
   }
+  if (isTRUE(x[["n_warned"]] > 0L)) {
+    cat("  warned         ", x[["n_warned"]],
+        " (frm() raised a warning on the refit), and IN both spreads",
+        " below\n", sep = "")
+  }
   if (x[["n_error"]]) {
     cat("  errored        ", x[["n_error"]],
         ", reaching no optimum at all, and out of BOTH spreads\n",
@@ -539,6 +775,12 @@ print.frmtmb_hmm_starts <- function(x, digits = 10, ...) {
   bll <- as.numeric(frmtmb::logLik_penalized(x[["best"]]))
   cat("\n  best logLik    ", format(bll, digits = digits), "\n",
       sep = "")
+  bs <- x[["best_start"]]
+  if (isTRUE(bs > 0L) &&
+      identical(x[["table"]]$status[x[["table"]]$start == bs], "warned")) {
+    cat("  `$best` is refit ", bs, ", which frm() warned on: no refit",
+        " without a warning reached its optimum\n", sep = "")
+  }
   cat("  original       ", format(x[["original_logLik"]],
                                   digits = digits), sep = "")
   gap <- bll - x[["original_logLik"]]
@@ -559,14 +801,14 @@ print.frmtmb_hmm_starts <- function(x, digits = 10, ...) {
         ").\n  It stays in both spreads below, as the point they are",
         " measured from.\n", sep = "")
   }
-  nc <- sum(x[["table"]]$status %in% c("original", "converged"))
+  nc <- sum(x[["table"]]$status %in% c("original", "converged", "warned"))
   nf <- sum(x[["table"]]$status != "error")
   fmt_spread <- function(v, n) {
     if (n < 2L) "not measurable, only one fit is in this set" else
       format(v, digits = digits)
   }
   cat("\n  logLik spread, the original and the ", nc - 1L,
-      " converged refits: ", fmt_spread(x[["spread"]], nc),
+      " converged or warned refits: ", fmt_spread(x[["spread"]], nc),
       "\n", sep = "")
   cat("  logLik spread, every one of the ", nf,
       " that finished    : ", fmt_spread(x[["spread_all"]], nf),
@@ -575,7 +817,8 @@ print.frmtmb_hmm_starts <- function(x, digits = 10, ...) {
   # "among the converged" would be wrong when the incumbent itself
   # failed the test: it is in this set either way, and the line above
   # has already said so
-  cat("\n  distinct optima among the original and the converged: ",
+  cat("\n  distinct optima among the original and the converged or",
+      " warned: ",
       nrow(m), "\n", sep = "")
   if (nrow(m)) {
     print(data.frame(logLik = format(m$logLik, digits = digits),

@@ -106,7 +106,7 @@ test_that("hmm_starts() escapes it and reports the two optima", {
   # and the surface really has more than one optimum, found by the run
   expect_gte(nrow(ms$modes), 2L)
   # the reported spread is the spread of the OPTIMA, not of the starts
-  keep <- ms$table$status %in% c("original", "converged")
+  keep <- ms$table$status %in% c("original", "converged", "warned")
   expect_equal(ms$spread, diff(range(ms$table$logLik[keep])))
   expect_equal(ms$spread, llb - ll0)
   expect_gte(ms$spread_all, ms$spread)
@@ -130,12 +130,13 @@ test_that("a refit that does not converge is counted and never wins", {
   ms <- suppressWarnings(hmm_starts(fit, n = 4, jitter = 2, seed = 7L))
 
   expect_gt(ms$n_not_converged, 0L)
-  expect_identical(ms$n_not_converged + ms$n_converged + ms$n_error,
+  expect_identical(ms$n_not_converged + ms$n_converged + ms$n_warned +
+                     ms$n_error,
                    as.integer(ms$n))
   # the converged spread is taken over the converged rows only, and a
   # spread over ONE value is NA rather than 0: a comparison that was
   # never made must not print the same as perfect agreement
-  keep <- ms$table$status %in% c("original", "converged")
+  keep <- ms$table$status %in% c("original", "converged", "warned")
   if (sum(keep) > 1L) {
     expect_equal(ms$spread, diff(range(ms$table$logLik[keep])))
   } else {
@@ -157,6 +158,280 @@ test_that("a refit that does not converge is counted and never wins", {
   expect_false(ms$original_converged)
   expect_match(paste(utils::capture.output(print(ms)), collapse = " "),
                "ORIGINAL fit does not meet that test")
+})
+
+## ---- what the refits raise -----------------------------------------
+
+test_that("a refit's warning reaches the caller with its class", {
+  skip_on_cran()
+  # frm()'s own gradient tolerance far below where any fit of this model
+  # stops, so frm() warns on the original and on every refit, while
+  # hmm_starts()'s own gradient test still passes them. Over 20 ulp
+  # draws of the response, so no assertion rests on one rounding.
+  dd0 <- small_data()
+  ctl <- frmtmb_control(grad_tol = 1e-12)
+  grad_txt <- "Large maximum absolute gradient"
+  for (k in 0:19) {
+    dd <- dd0
+    dd$y <- dd$y * (1 + 2e-15 * k)
+    fit <- allow_warnings(
+      frm(bf(y ~ 1), family = hmm(K = 2, gaussian(), time = t, group = id),
+          data = dd, control = ctl),
+      grad_txt, require = grad_txt)
+    got <- list()
+    ms <- allow_warnings(
+      withCallingHandlers(
+        hmm_starts(fit, n = 3, jitter = 1, seed = 11L),
+        frmtmb_conv_gradient = function(w) got[[length(got) + 1L]] <<- w),
+      "hmm_starts(): refit", require = "hmm_starts(): refit")
+    info <- paste("ulp draw", k)
+    # one condition for the class, however many refits raised it, with
+    # the classes the refit's own frm() call gave it
+    expect_length(got, 1L)
+    w <- got[[1L]]
+    expect_identical(class(w), class(w$conditions[[1L]]), info = info)
+    # it names exactly the refits whose own conditions hold that class
+    held <- which(vapply(ms$conditions, function(L) {
+      any(vapply(L, inherits, NA, "frmtmb_conv_gradient"))
+    }, NA))
+    expect_identical(as.integer(w$refits), held, info = info)
+    expect_length(w$conditions, length(held))
+    expect_identical(ms$table$conditions[1L + held],
+                     rep("frmtmb_conv_gradient", length(held)), info = info)
+    # a refit frm() warned on is never listed converged
+    st <- ms$table$status[1L + held]
+    expect_true(all(st %in% c("warned", "not converged")), info = info)
+    expect_identical(ms$n_warned, sum(ms$table$status == "warned"))
+  }
+})
+
+test_that("the best optimum is returned when only a warned refit reached it", {
+  skip_on_cran()
+  # probe D4 at frm()'s gradient tolerance of 1e-9: from seed 2, refit 2
+  # reaches the better optimum and frm() warns on it, and no fit without
+  # a warning reaches it. A rule that never returns a warned refit gives
+  # back the cold start's local optimum here, the answer this function
+  # exists to escape. The invariant is asserted on every ulp draw; that
+  # the case arises is counted.
+  dd0 <- d4_data()
+  ctl <- frmtmb_control(grad_tol = 1e-9)
+  grad_txt <- "Large maximum absolute gradient"
+  n_warned_best <- 0L
+  for (k in 0:19) {
+    dd <- dd0
+    dd$y <- dd$y * (1 + 2e-15 * k)
+    fit <- allow_warnings(frm(d4_form(), family = d4_fam(), data = dd,
+                              control = ctl), grad_txt)
+    got <- list()
+    ms <- allow_warnings(
+      withCallingHandlers(
+        hmm_starts(fit, n = 2, jitter = 2, seed = 2L),
+        frmtmb_conv_gradient = function(w) got[[length(got) + 1L]] <<- w),
+      "hmm_starts(): refit")
+    info <- paste("ulp draw", k)
+    tb <- ms$table
+    # likelihood first: the returned fit is at the best optimum among the
+    # original and every refit that passes the gradient test
+    pass <- tb$status %in% c("original", "converged", "warned")
+    top <- max(tb$logLik[pass])
+    bll <- as.numeric(frmtmb::logLik_penalized(ms$best))
+    expect_gte(bll, top - ms$mode_tol, label = info)
+    expect_identical(bll, tb$logLik[1L + ms$best_start], info = info)
+    near <- pass & tb$logLik >= top - ms$mode_tol
+    if (!near[1L] && !any(near & tb$status == "converged")) {
+      # only warned refits reached it: one is returned, still "warned",
+      # and its warning says that it is the returned fit
+      n_warned_best <- n_warned_best + 1L
+      expect_identical(tb$status[1L + ms$best_start], "warned", info = info)
+      named <- Filter(function(w) ms$best_start %in% w$refits, got)
+      expect_length(named, 1L)
+      expect_match(conditionMessage(named[[1L]]),
+                   paste0("Refit ", ms$best_start,
+                          " is the fit returned as `$best`"),
+                   fixed = TRUE, info = info)
+    }
+  }
+  expect_gt(n_warned_best, 0L)
+})
+
+test_that("$best is chosen from the whole table by one rule", {
+  # the rule alone, on tables built here: row 1 is the original, and the
+  # threshold is 1, so the cases sit at the scale where a rule applied
+  # refit by refit goes wrong
+  pick <- getFromNamespace("hmm_starts_pick", "frmtmb.latent")
+  all4 <- rep(TRUE, 4L)
+  # at one optimum, the refit without a warning is taken, before or
+  # after a warned one, even when the warned one is a little higher
+  expect_identical(pick(c(0, 1.5, 1.5, 0), c(FALSE, TRUE, FALSE, FALSE),
+                        all4, 1), 3L)
+  expect_identical(pick(c(0, 1.5, 1.2, 0), c(FALSE, TRUE, FALSE, FALSE),
+                        all4, 1), 3L)
+  expect_identical(pick(c(0, 1.2, 1.5, 0), c(FALSE, FALSE, TRUE, FALSE),
+                        all4, 1), 2L)
+  # a warned refit is taken when it alone is at the top, and the highest
+  # warned one when every candidate is warned
+  expect_identical(pick(c(0, 1.5, 0.4, 0), c(FALSE, TRUE, FALSE, FALSE),
+                        all4, 1), 2L)
+  expect_identical(pick(c(0, 1.05, 1.5, 0.4), c(FALSE, TRUE, TRUE, FALSE),
+                        all4, 1), 3L)
+  # the original whenever it is within the threshold of the top
+  expect_identical(pick(c(0, 0.9, 1, 0), c(FALSE, FALSE, FALSE, FALSE),
+                        all4, 1), 1L)
+  expect_identical(pick(c(0, 1, 0, 0), c(FALSE, TRUE, FALSE, FALSE),
+                        all4, 1), 1L)
+  # a row that fails the gradient test, or did not finish, is never a
+  # candidate, however high
+  expect_identical(pick(c(0, 5, NA, 0), rep(FALSE, 4L),
+                        c(TRUE, FALSE, FALSE, TRUE), 1), 1L)
+  # ties go to the earlier refit
+  expect_identical(pick(c(0, 2, 2, 2), rep(FALSE, 4L), all4, 1), 2L)
+
+  # every table of three refits on a grid of log-likelihoods about one
+  # threshold apart, each refit warned or not, in every order
+  vals <- c(0, 0.4, 0.6, 0.9, 1.05, 1.3, 1.5, 1.95, 2.2)
+  g <- expand.grid(a = vals, b = vals, c = vals, wa = c(FALSE, TRUE),
+                   wb = c(FALSE, TRUE), wc = c(FALSE, TRUE))
+  perms <- list(1:3, c(1, 3, 2), c(2, 1, 3), c(2, 3, 1), c(3, 1, 2),
+                c(3, 2, 1))
+  bad <- c(top = 0L, original = 0L, warned = 0L, order = 0L)
+  for (r in seq_len(nrow(g))) {
+    ll <- c(g$a[r], g$b[r], g$c[r])
+    w <- c(g$wa[r], g$wb[r], g$wc[r])
+    b <- pick(c(0, ll), c(FALSE, w), all4, 1)
+    bll <- c(0, ll)[b]
+    top <- max(c(0, ll))
+    # within the threshold of the top
+    bad["top"] <- bad["top"] + (bll < top - 1)
+    # the original exactly when the original is a candidate
+    bad["original"] <- bad["original"] + ((b == 1L) != (top <= 1))
+    # a warned refit only when no unwarned refit is a candidate
+    bad["warned"] <- bad["warned"] +
+      (b > 1L && w[b - 1L] && any(!w & ll >= top - 1))
+    # the same log-likelihood and warning in every order
+    out <- vapply(perms, function(pm) {
+      bb <- pick(c(0, ll[pm]), c(FALSE, w[pm]), all4, 1)
+      paste(c(0, ll[pm])[bb], c(FALSE, w[pm])[bb])
+    }, "")
+    bad["order"] <- bad["order"] + (length(unique(out)) > 1L)
+  }
+  expect_identical(nrow(g), 5832L)
+  expect_identical(bad, c(top = 0L, original = 0L, warned = 0L, order = 0L))
+})
+
+test_that("refits that raise nothing make the call raise nothing", {
+  skip_on_cran()
+  # the control: the same model and starts at frm()'s default tolerance
+  dd0 <- small_data()
+  for (k in 0:19) {
+    dd <- dd0
+    dd$y <- dd$y * (1 + 2e-15 * k)
+    fit <- frm(bf(y ~ 1),
+               family = hmm(K = 2, gaussian(), time = t, group = id),
+               data = dd)
+    expect_no_condition(
+      ms <- hmm_starts(fit, n = 3, jitter = 1, seed = 11L))
+    expect_identical(ms$table$conditions[-1L], rep("", 3L))
+    expect_identical(lengths(ms$conditions), rep(0L, 3L))
+    expect_identical(ms$n_warned, 0L)
+  }
+})
+
+test_that("the refits' conditions are raised once per class", {
+  # the grouping alone, on conditions built here, so every branch is
+  # reached without a fit: two refits share a warning class, one refit
+  # raises a message, and that refit is the one returned
+  reraise <- getFromNamespace("hmm_starts_reraise", "frmtmb.latent")
+  mk_w <- function(msg, cls) {
+    structure(class = c(cls, "frmtmb_warning", "warning", "condition"),
+              list(message = msg, call = NULL))
+  }
+  mk_m <- function(msg, cls) {
+    structure(class = c(cls, "frmtmb_message", "message", "condition"),
+              list(message = paste0(msg, "\n"), call = NULL))
+  }
+  held <- list(
+    list(mk_w("gradient one", "frmtmb_conv_gradient")),
+    list(),
+    list(mk_w("gradient three", "frmtmb_conv_gradient"),
+         mk_m("boundary three", "frmtmb_boundary_fit")),
+    list(simpleWarning("base four")))
+  ws <- list()
+  ms <- list()
+  withCallingHandlers(
+    reraise(held, n = 4L, best_i = 3L, call = quote(hmm_starts(fit))),
+    warning = function(w) {
+      ws[[length(ws) + 1L]] <<- w
+      invokeRestart("muffleWarning")
+    },
+    message = function(m) {
+      ms[[length(ms) + 1L]] <<- m
+      invokeRestart("muffleMessage")
+    })
+  expect_length(ws, 2L)
+  expect_length(ms, 1L)
+  g <- ws[[1L]]
+  expect_identical(class(g), c("frmtmb_conv_gradient", "frmtmb_warning",
+                               "warning", "condition"))
+  expect_identical(g$refits, c(1L, 3L))
+  expect_length(g$conditions, 2L)
+  expect_identical(conditionMessage(g$conditions[[2L]]), "gradient three")
+  expect_match(conditionMessage(g), "refits 1 and 3 of 4 raised this warning",
+               fixed = TRUE)
+  expect_match(conditionMessage(g), "Refit 1 said: gradient one",
+               fixed = TRUE)
+  # refit 3 is returned although it warned, and its warning says so
+  expect_match(conditionMessage(g),
+               paste0("Refit 3 is the fit returned as `$best`, because no ",
+                      "fit without a warning reached its optimum."),
+               fixed = TRUE)
+  expect_identical(g$call, quote(hmm_starts(fit)))
+  # a base R warning keeps its classes and gains the package's first
+  b <- ws[[2L]]
+  expect_identical(class(b), c("frmtmb_warning", "simpleWarning",
+                               "warning", "condition"))
+  expect_identical(b$refits, 4L)
+  expect_no_match(conditionMessage(b), "returned as", fixed = TRUE)
+  # a message of the returned refit says so, and ends as a message does
+  m <- ms[[1L]]
+  expect_s3_class(m, "frmtmb_boundary_fit")
+  expect_identical(m$refits, 3L)
+  expect_match(conditionMessage(m),
+               "Refit 3 is the fit returned as `$best`.", fixed = TRUE)
+  expect_match(conditionMessage(m), "boundary three\n$")
+  # nothing held, nothing raised
+  expect_no_condition(reraise(list(list(), list()), n = 2L,
+                              best_i = NA_integer_, call = NULL))
+})
+
+test_that("a refit's condition with no muffle restart is not held", {
+  # signalled without the restart, it has reached the caller's handlers
+  # already; holding it as well would raise it a second time. The
+  # `skip` restart only lets this handler stop the signal, so that
+  # nothing reaches testthat's own handler
+  capture <- getFromNamespace("hmm_starts_capture", "frmtmb.latent")
+  seen <- character()
+  run <- withCallingHandlers(
+    capture(quote({
+      withRestarts(signalCondition(simpleWarning("signalled")),
+                   skip = function() NULL)
+      withRestarts(signalCondition(simpleMessage("signalled message\n")),
+                   skip = function() NULL)
+      frm_warning("raised", call. = FALSE)
+      frm_message("raised message")
+      1
+    }), environment()),
+    warning = function(w) {
+      seen <<- c(seen, conditionMessage(w))
+      invokeRestart("skip")
+    },
+    message = function(m) {
+      seen <<- c(seen, conditionMessage(m))
+      invokeRestart("skip")
+    })
+  expect_identical(seen, c("signalled", "signalled message\n"))
+  expect_identical(vapply(run$conditions, conditionMessage, ""),
+                   c("raised", "raised message\n"))
+  expect_identical(run$value, 1)
 })
 
 test_that("a unimodal fit is not told it found a local optimum", {
@@ -259,8 +534,11 @@ test_that("a refit that errors is counted and is in neither spread", {
              family = hmm(K = 2, gaussian(), time = t, group = id),
              data = dd)
   # a start hundreds of standard errors away puts sigma at exp(huge)
-  # and the objective is not finite there
-  ms <- suppressWarnings(hmm_starts(fit, n = 4, jitter = 1e4, seed = 3L))
+  # and the objective is not finite there; a refit that finishes from
+  # there can end with a parameter at the end of its range, whose
+  # message the call now raises
+  ms <- suppressWarnings(allow_boundary(
+    hmm_starts(fit, n = 4, jitter = 1e4, seed = 3L)))
   skip_if(ms$n_error == 0L,
           "no refit errored at this jitter; nothing to assert here")
   expect_identical(nrow(ms$table), as.integer(ms$n) + 1L)
