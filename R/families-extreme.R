@@ -409,15 +409,19 @@ frechet_fit_check <- function(fit, resp) {
     tryCatch(frechet_ridge_gain(fit, resp, lp), error = function(e) NULL)
   }
   if (is.null(gain) || !is.finite(gain)) {
-    frm_message("frechet: nu ", of, "reaches 1 + ", at,
+    cert_say("frechet: nu ", of, "reaches 1 + ", at,
                 if (length(unique(nu)) > 1L) " on some rows", ", within ",
                 "1e-3 of the edge at nu = 1, where the mean, mu, is ",
                 "infinite. Check whether the fit stopped on that edge",
-                class = "frmtmb_frechet_nu_near_edge")
+                cert = "frechet_nu_near_edge",
+                pars = se_lp_pars(fit, resp, "nu"))
     return(invisible(NULL))
   }
   if (gain < 0) return(invisible(NULL))
-  frm_warning("frechet: nu ", of, "ran to 1 + ", at, ", the edge at ",
+  # the verdict names the coefficients whose standard errors it drops
+  mn <- se_lp_pars(fit, resp, c("mu", "nu"))
+  se_explain(fit, mn)
+  cert_say("frechet: nu ", of, "ran to 1 + ", at, ", the edge at ",
               "nu = 1, and the likelihood does not fall toward it (it ",
               "changes by ", format(gain, digits = 3), " closer to the ",
               "edge, mu moved to hold the scale): the edge, not a maximum, ",
@@ -425,7 +429,7 @@ frechet_fit_check <- function(fit, resp) {
               "nu = 1, so mu and nu run to the edge together, and neither ",
               "has a standard error there. A tail too heavy for a Frechet ",
               "with a finite mean is the usual cause",
-              call. = FALSE, class = "frmtmb_frechet_nu_edge")
+              cert = "frechet_nu_edge", pars = mn)
   invisible(NULL)
 }
 
@@ -770,14 +774,20 @@ gev_fit_check <- function(fit, resp) {
     return(invisible(NULL))
   }
   dll <- if (!dpar_has_predictor(fit$spec, lp)) gev_xi_slope(fit, lp)
+  # the edge is the support's end, mu - sigma / xi, so a warning below
+  # is about the coefficients of all three
+  ex <- se_lp_pars(fit, resp, c("mu", "sigma", "xi"))
+  if (is.null(dll) || !is.finite(dll) || abs(dll) > 0.1) {
+    se_explain(fit, ex)
+  }
   if (is.null(dll) || !is.finite(dll)) {
-    frm_warning("gen_extreme_value: xi ", of, "reaches ", at, ", within ",
+    cert_say("gen_extreme_value: xi ", of, "reaches ", at, ", within ",
                 "1e-3 of the edge at -1. Below -1 the likelihood has no ",
                 "maximum, and near it the standard errors do not have ",
                 "their usual meaning. Check whether the fit stopped on ",
-                "that edge", call. = FALSE, class = "frmtmb_gev_xi_edge")
+                "that edge", cert = "gev_xi_edge", pars = ex)
   } else if (abs(dll) > 0.1) {
-    frm_warning("gen_extreme_value: xi ", of, "ran to ", at, ", the edge ",
+    cert_say("gen_extreme_value: xi ", of, "ran to ", at, ", the edge ",
                 "at -1, and the likelihood is not stationary in xi there ",
                 "(d logLik / d xi = ", format(dll, digits = 3), "): the ",
                 "edge, not a maximum, stopped the fit. Below -1 ",
@@ -786,13 +796,14 @@ gev_fit_check <- function(fit, resp) {
                 "not have their usual meaning. A ",
                 "shorter upper tail than the GEV allows is the usual ",
                 "cause; compare the fit with a bounded family",
-                call. = FALSE, class = "frmtmb_gev_xi_edge")
+                cert = "gev_xi_edge", pars = ex)
   } else {
-    frm_message("gen_extreme_value: xi ", of, "is ", at, ", within 1e-3 ",
+    cert_say("gen_extreme_value: xi ", of, "is ", at, ", within 1e-3 ",
                 "of -1, at a maximum (d logLik / d xi = ",
                 format(dll, digits = 3), "). Below -0.5 the maximum is ",
                 "not regular, so the standard errors do not have their ",
-                "usual meaning", class = "frmtmb_gev_xi_near_edge")
+                "usual meaning", cert = "gev_xi_near_edge",
+                pars = se_lp_pars(fit, resp, "xi"))
   }
   invisible(NULL)
 }
@@ -833,7 +844,7 @@ gev_xi_nonregular <- function(fit, resp, of, at, rows) {
     nm <- tryCatch(lp_outer_names(fit, lp), error = keep_missing(NULL))
   }
   parm <- if (length(nm)) nm[1L] else "<parameter>"
-  frm_message("gen_extreme_value: xi ", of,
+  cert_say("gen_extreme_value: xi ", of,
               if (rows) "reaches " else "is ", at,
               if (rows) " on some rows", ", below -0.5. There the ",
               "maximum of the likelihood is not regular (Smith, 1985): ",
@@ -841,7 +852,8 @@ gev_xi_nonregular <- function(fit, resp, of, at, rows) {
               "asymptotically normal, so a Wald interval does not have its ",
               "usual coverage. A profile interval does not use them: ",
               "confint(fit, parm = \"", parm, "\", method = \"profile\")",
-              class = "frmtmb_gev_xi_nonregular")
+              cert = "gev_xi_nonregular",
+              pars = se_lp_pars(fit, resp, "xi"))
 }
 
 #' The names `confint()` reads for the coefficients of linear predictor

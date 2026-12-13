@@ -1,0 +1,8 @@
+id	key	p	shift_diff	at_limit
+c-mix-glm-a	beta:mu1_(Intercept)	-2.11889246252150887	NA	FALSE
+c-mix-glm-a	beta:mu1_x	 0.50938997611832471	NA	FALSE
+c-mix-glm-a	beta:mu2_(Intercept)	 1.93518776435387307	NA	FALSE
+c-mix-glm-a	beta:mu2_x	 0.53592654208419410	NA	FALSE
+c-mix-glm-a	betad:sigma1_(Intercept)	-0.34118122156590802	NA	FALSE
+c-mix-glm-a	betad:sigma2_(Intercept)	-0.42085535686559766	NA	FALSE
+c-mix-glm-a	betad:theta1_(Intercept)	-0.15733300737960881	NA	FALSE

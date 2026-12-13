@@ -1,3 +1,302 @@
+# frmtmb 0.89.0
+
+## The certificate of a fit
+
+* Every fit that `frm()` returns carries a certificate, `fit$cert`. It is a
+  verdict on whether the reported point is the maximum and whether its
+  standard errors hold. Its `level` has one of five values:
+  - "certified": no condition;
+  - "edge" (`frmtmb_cert_edge`, printed "Certified, edge"): a parameter is
+    at an edge of its range, such as a variance component at zero;
+  - "short" (`frmtmb_cert_short`): the point may not be the maximum;
+  - "undetermined" (`frmtmb_cert_undetermined`): the data do not
+    determine a combination of the named parameters;
+  - "se" (`frmtmb_cert_se`): a standard error is lost or not to be
+    trusted.
+
+  The last three are not certified, and each is a warning. A refusal is
+  an error and returns no fit. A message of class `frmtmb_cert_moved`
+  says that a search found a higher point than the first fit.
+  `fit$cert` also holds the reasons, each with the parameters it names,
+  and the scope of "certified" for the model's tier. It also holds the
+  number of every check: the optimizer's code, the gradient, the gain of
+  a Newton step, the standard-error check and the flat-direction test.
+  `summary()` and `print()` give the level in one line. `diagnose()`
+  prints the whole certificate. Before, it printed "No convergence
+  problems detected", and only at code 0. See `?frmtmb-certificate`.
+* BREAKING: a fit's verdicts are said once, at the end of the fit, one
+  condition per level. Each condition has the classes
+  `frmtmb_cert_<level>` and `frmtmb_cert`. The 27 classes they replace
+  are gone from the class vector. Code that catches an old class must
+  catch the new one:
+  - `frmtmb_cert_short`: `frmtmb_conv_code`, `frmtmb_conv_gradient`,
+    `frmtmb_conv_gradient_nonfinite`, `frmtmb_nl_multistart_unsettled`,
+    `frmtmb_ald_local`, `frmtmb_laplace_sawtooth`, `frmtmb_nl_local`,
+    `frmtmb_nl_pole`, `frmtmb_nl_pole_carried`, `frmtmb_nl_pole_refused`,
+    `frmtmb_nl_pole_wall` and `frmtmb_nl_saddle`;
+  - `frmtmb_cert_undetermined`: `frmtmb_nl_limit`;
+  - `frmtmb_cert_se`: `frmtmb_ord_unplaced` and `frmtmb_joint_lossy`;
+  - `frmtmb_cert_edge`: `frmtmb_boundary_fit`, `frmtmb_limit_fit`,
+    `frmtmb_separation` and the message forms of `frmtmb_gp_basis` and
+    `frmtmb_gp_white`. Their warning forms have other classes. A field
+    short of its maximum is `frmtmb_cert_short`. An approximate field
+    that a prior on `lscale` holds is `frmtmb_cert_undetermined`: the
+    data do not determine `sdgp` and the length scales apart;
+  - `frmtmb_cert_moved`: `frmtmb_autoscale_starts`,
+    `frmtmb_mixture_step_start`, `frmtmb_mixture_swap`,
+    `frmtmb_nl_multistart`, `frmtmb_nl_pole_start`, `frmtmb_nl_restart`
+    and `frmtmb_prior_multistart`.
+* BREAKING: `frmtmb_ald_no_se`, `frmtmb_frechet_nu_edge`,
+  `frmtmb_frechet_nu_near_edge`, `frmtmb_gev_xi_edge`,
+  `frmtmb_gev_xi_near_edge`, `frmtmb_gev_xi_nonregular` and
+  `frmtmb_latres_dispersion` keep their names, in front of
+  `frmtmb_cert_edge`.
+* BREAKING: `frmtmb_converged_at_max` is gone. A stop with any non-zero
+  optimizer code is now certified and says nothing when it is measured
+  at the maximum. "False convergence (8)" was treated this way before. A
+  stop is measured at the maximum when three things are true:
+  - a Newton step from it gains at most 2e-5, and at most `grad_tol`,
+    counting the directions too flat for the quadratic model;
+  - nothing else warned;
+  - every standard error is finite.
+
+  Before, every other code warned "Optimizer did not report
+  convergence", for example an evaluation cap reached at the maximum.
+  The certificate's evidence records the measurement (`at_max`). A stop
+  that is not measured there keeps its warning. That warning gives the
+  Newton gain and no longer says that the estimates are at the maximum.
+* BREAKING: these warnings had no class of their own and now have one:
+  - `frmtmb_cert_se`: the warning that standard errors are lost,
+    "Hessian is not positive definite", and the warning of a
+    standard-error check that could not build its Hessian;
+  - `frmtmb_cert_undetermined`: the nonlinear warning that coefficients
+    are not identified;
+  - `frmtmb_cert_short`: the warning that an importance correction used
+    all its rounds.
+* BREAKING: two messages are now warnings. One says that a nonlinear
+  body stops at a local maximum where it is constant. The other says
+  that a higher fit in a gap between poles was refused. Each says that
+  the point may not be the maximum.
+* BREAKING: an edge verdict on a fit that is not certified is not said
+  on its own. Edge verdicts are a variance component at zero, a family
+  parameter at its limit, separation, and a `gp()` field at its white
+  limit. The warning of the level that is not certified names the edge
+  parameters. After a sentence that says the edge does not certify the
+  fit, it gives the edge's text.
+  - A `gp()` fit can stop short with a field at its white limit. Where a
+    check says it is short, it no longer gets the message "Boundary fit:
+    ...", which read as a verdict on the fit. Where no check doubts the
+    stop, it still gets the message.
+  - Some edge verdicts have a class of their own: `frmtmb_ald_no_se`,
+    the Frechet and generalized extreme value edges, and
+    `frmtmb_latres_dispersion`. Such a verdict loses that class when it
+    is folded this way. Its parameters and text are in the other level's
+    warning, and `fit$cert$reasons` keeps it.
+* BREAKING: the certificate tests every fit with outer parameters for a
+  flat direction at the reported point. A fit that 0.88.0 returned with
+  no warning and finite standard errors can now warn "undetermined".
+  - The test reads the outer Hessian at unit diagonal. It uses automatic
+    differentiation without random effects, else a Richardson Jacobian
+    of the gradient.
+  - It calls the point undetermined when the smallest eigenvalue over
+    the largest is in [-1e-6, 1e-6). It names the parameters that load on
+    that direction, and their standard errors are `NaN`.
+  - The other parameters take the inverse of the Hessian with that
+    direction removed. So a parameter that loads on the direction a
+    little does not take its variance.
+  - Where the Hessian read this way is too asymmetric to trust (above
+    1e-3 at unit diagonal), the test does not run. The certificate then
+    reads as it does for an indefinite Hessian.
+  - The test costs time on every fit. With it, `frm()` takes about 1.29
+    times as long as in 0.88.0, summed over 151 models that the data
+    determine well (median 1.19). The test is nearly all of that time.
+* The flat-direction test does not call an identified but
+  ill-conditioned fit undetermined. A fit can read flat in its
+  parameters' own coordinates. It is then read again in the coordinates
+  where its designs are well conditioned: orthogonal columns, a
+  nonlinear body's Jacobian, a random slope centered. It is not flat
+  where that reading is at or above the threshold. A direction is also
+  not flat where the standard-error check's own reading of the Hessian
+  has no eigenvalue that small. So a covariate far from zero, a raw
+  polynomial and a design singular below double precision keep their
+  standard errors and are certified. The second reading's differences
+  can be too asymmetric to trust, as for a nonlinear body beside a raw
+  polynomial. There the first reading stands, and the fit can read
+  undetermined.
+* A direction has one verdict. The flat-direction test does not name a
+  parameter that another verdict names, and it reads the parameters that
+  remain with those held. The other verdicts are:
+  - a variance at zero, a `gp()` field at its basis's white limit, a
+    family parameter at its edge, and a separation;
+  - a standard error that the standard-error check lost;
+  - a nonlinear alias, and a degenerate component of an ordinal mixture.
+
+  A `gp()` verdict holds the sd and length scales of the blocks it
+  judged, and no other block. Two blocks on different responses, dpars
+  or nlpars can have the same label. A degenerate component's verdict
+  holds what its directions move. For a step function, that is its mu,
+  disc and thresholds. For the other endings, it is only the thresholds
+  they name. The standard-error check can wait for the first
+  standard-error use. If the test then reads a flat direction, the check
+  runs first, so a variance at zero that it names is held too. The
+  check's report then comes at the fit. `check_se = "ignore"` skips the
+  test, as it skips the standard-error check.
+* BREAKING: a degenerate component of an ordinal mixture is a verdict of
+  the certificate's SE level on every path and under every `check_se`
+  setting. It is "ord_unplaced" where a threshold's standard error names
+  it, and "ord_degenerate" otherwise. The second was a plain warning with
+  no record. So a fit under `check_se = "ignore"` read "certified" while
+  it warned that its estimates run off. A verdict of a fit-end check
+  that waits for the first standard-error use now joins the certificate
+  there, as the standard-error check's own report does.
+* BREAKING: some warnings say that an estimate does not exist, runs off,
+  or has a standard error that means nothing. Each is now a verdict of
+  the certificate. Before, these fits read "certified" beside the
+  warning. The warning text stays, and a class it had stays in front.
+  - Level SE:
+    - `ordbeta()` with no exact 0 or 1;
+    - `zero_one_inflated_beta()` with no 0 or no 1;
+    - `xbeta()` whose `kappa` the data do not place;
+    - an ordinal `disc` intercept;
+    - the three ordinal mixtures whose components the data do not tell
+      apart;
+    - `thres()` thresholds that bound only categories no row takes;
+    - an observation-level random effect beside a free residual sd.
+  - Level edge: a scalar group term whose factor has one level.
+  - Level short:
+    - a quadrature rule that did not settle (`frmtmb_quad_unsettled`),
+      could not be taped at the estimate (`frmtmb_quad_unanchored`), or
+      ran off (`frmtmb_quad_runoff`);
+    - a MAP fit at a local mode of a posterior that has no maximum
+      (`frmtmb_prior_unbounded_local`);
+    - a MAP fit stopped at the end of an infinite-density prior's
+      support, where the posterior was not shown to rise without bound;
+    - a `royston_parmar()` fit in frmtmb.survival whose objective is a
+      floor at the estimate.
+  - `frm_warning()` takes `cert` and `pars`, so that the `fit_check` of
+    an extension's family can give such a verdict.
+  - Fewer warnings: the observation-level and one-level verdicts are now
+    given only where the parameters are confounded. An observation-level
+    random effect warns only on a gaussian or lognormal response with an
+    identity link. Its `sigma` must also be constant within cells of its
+    factors: an intercept, factors or their interactions, with no term
+    of its own. The weights and the offset of `sigma` must not differ
+    inside a cell. A one-level group term warns only where the fixed
+    design holds its column (an intercept, or a factor coded without
+    one).
+    Elsewhere both are estimated, and the fit can be certified.
+* When the flat-direction test fails with an error, `fit$cert$evidence`
+  keeps the error, and `diagnose()` prints it.
+* BREAKING: "Hessian is not positive definite" no longer stops the
+  standard-error check from reporting on the fit. It is a verdict on the
+  standard errors, not on the stop. So a fit can now get a
+  standard-error warning that it did not get before. Only a verdict that
+  the stop is short of the maximum leaves the standard errors to the
+  stop's own warning.
+* BREAKING: under `frmtmb_control(check_se = "stop")` the error of an
+  edge or SE verdict keeps its class (`frmtmb_cert_edge`,
+  `frmtmb_cert_se`). It was a `frmtmb_error` with no class of its own
+  for a variance component at zero, a family limit and a `gp()` white
+  limit.
+* BREAKING: a fit whose optimizer stopped with a non-zero code next to
+  separation had no standard-error verdict at all. The separation
+  explains the code, and the check now reads the other parameters, as at
+  code 0. Their standard errors are now the check's, not the stop's, so
+  one that the check loses is NaN. Take a bernoulli GLMM with a
+  separating indicator and a group standard deviation at zero. On 20 of
+  20 data draws, a code-9 stop said only the separation. It now also
+  says the boundary of the group.
+
+## Standard errors
+
+* BREAKING: an ordinal mixture component can be a step function of its
+  predictors. Its parameters (its mu, disc and thresholds) now have no
+  standard error. `vcov()`, `fixef()`, `summary()` and `confint()` show
+  NaN, and `summary()` gives the reason. The fit-end warning already said
+  that these standard errors mean nothing. On one fit they were finite,
+  from 1.75e5 to 7.28e135 with the reference BLAS and from 1.64e4 to
+  3.78e4 with OpenBLAS.
+* BREAKING: with the reference BLAS, a threshold whose standard error the
+  standard-error check lost showed a standard error of 0. `vcov()`,
+  `fixef()` and `summary()` showed 0, and its interval had zero width.
+  OpenBLAS showed NaN. Such a row is now NaN with every BLAS.
+* BREAKING: a warning about some parameters now stands in for the
+  standard-error warning of those parameters only. Before, some warnings
+  each stood in for every lost standard error but one that a bound
+  holds:
+  - the fit-end warnings of `zero_one_inflated_beta()` (coi),
+    `ordbeta()`, `xbeta()`, `frechet()` and `gen_extreme_value()`;
+  - the warnings of the `thres()` thresholds and of the ordinal
+    families' `disc` and mixtures;
+  - the nonlinear warning that coefficients are not identified.
+
+  A group standard deviation at 0 beside them then lost its boundary
+  verdict. That happened on `y ~ a + b + c * x` with `a ~ 1 + (1 | g)`
+  and no group effect, on 20 of 20 draws. A `post$fit_check` hook of
+  another package names no parameters, so its warning now stands in for
+  none.
+* BREAKING: the separation verdict is about the objective the fit
+  maximized. It no longer fires where a proper, bounded prior gives that
+  objective a maximum along the separating direction. The prior must be
+  on a coefficient that the direction moves. Every density does this
+  except `flat` and a gamma or beta prior with a shape below 1. Such a
+  gamma or beta density is infinite at an end of its support. Take a
+  `bernoulli()` fit of `y ~ z` with `y = z > 0` and `normal(0, 2)` on the
+  slope. It now keeps its standard errors, which are those of the
+  penalized logistic Hessian. Without a prior, or with priors only on
+  coefficients that the direction does not move, the separation edge
+  stays.
+* BREAKING: a prior can hold a separating direction too weakly for its
+  curvature to be measured at the estimates. The standard-error check
+  then finds no curvature on a coefficient that the direction moves.
+  Such a fit (`normal(0, 1e5)` or wider on that slope) is now
+  "undetermined", with the reason "separation_held". A warning of class
+  `frmtmb_cert_undetermined` says that only the prior holds those
+  coefficients. The standard errors of every coefficient that the
+  direction moves are dropped. Keeping the intercept's gave one 89
+  percent too small at `normal(0, 1e7)`. It is not an edge, because the
+  objective has a maximum there. The code, gradient and Newton checks of
+  the stop still run beside it.
+* BREAKING: a family's fit-end warning no longer turns off the rule for
+  a fit that stopped short of its maximum. When a fit is short, its
+  standard errors are those of the stop, and they are not checked again.
+  A family warning on the same fit used to remove that rule. The
+  standard-error check then dropped every standard error, with no reason
+  of its own. For `gen_extreme_value(link_xi = "identity")` with xi at
+  its edge, the intercept's standard error was NaN. Now it is 0.109, the
+  stop's, under the short verdict.
+
+## Quadrature
+
+* BREAKING: a `quadrature = TRUE` fit over two nested blocks can sit on
+  a stationary point of its family. An example is a skew normal started
+  at `alpha = 0`. Such a fit now moves off that point on the Laplace
+  objective before the nested rule is anchored. A fit over one block
+  already did this. A restart after the rule's loop is kept only where
+  the rule anchored at its end gains. The loop then goes on from there.
+  - Before, the restart ran on the rule frozen at the stationary point.
+    Far from that point, the frozen rule read the likelihood too high,
+    and the fit reported that reading.
+  - On a skew normal over `(1 | ga/gb)`, the restart stopped at `alpha`
+    2.2e6 to 2.3e7 on 4 of 5 data sets. The reported log-likelihood was
+    1.26 to 3.14 above the marginal likelihood at that point. It was 1.11
+    to 2.56 above the highest marginal likelihood found, and one data set
+    gave no warning.
+
+  The reported log-likelihood is now always the rule anchored at the
+  reported estimate. The warning that the rule did not settle is raised
+  once, after the restarts.
+* A `quadrature = TRUE` fit at its maximum no longer warns
+  `frmtmb_quad_unsettled` only because of an optimizer failure code.
+  That warning says that the estimate is not the maximum. `nlminb()` can
+  stop at "false convergence" at a true maximum. The rule taped at the
+  estimate is now settled when a Newton step on it would gain less than
+  1e-5 in log-likelihood. It stays unsettled when its Hessian is not
+  positive definite. Take a skew normal with a group sd restarted off
+  zero. With TMB 1.9.27 the step would gain 3.2e-7, and the fit warned.
+  On 15 runaway fits, the step would gain 5.3e8 or more, or the Hessian
+  was not positive definite. They still warn.
+
 # frmtmb 0.88.0
 
 ## Families

@@ -1,0 +1,6 @@
+id	key	p	shift_diff	at_limit
+c-bin-rs-a	beta:(Intercept)	 0.23982066869712651	NA	FALSE
+c-bin-rs-a	beta:x	 0.51558233407767118	NA	FALSE
+c-bin-rs-a	theta:theta_1	-0.66631981777774196	NA	FALSE
+c-bin-rs-a	theta:theta_2	-1.19744764799583359	NA	FALSE
+c-bin-rs-a	theta:theta_3	 0.51535289539772844	NA	FALSE

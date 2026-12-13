@@ -24,27 +24,27 @@ oms_fit <- function(d, fam, ..., f = bf(y ~ x + z)) {
   w <- list()
   s <- list()
   sw <- list()
-  step_cls <- "frmtmb_mixture_step_start"
-  swap_cls <- "frmtmb_mixture_swap"
+  step_cls <- "mixture_step_start"
+  swap_cls <- "mixture_swap"
   fit <- withCallingHandlers(frm(f, family = fam, data = d, ...),
                              warning = function(cnd) {
                                w[[length(w) + 1L]] <<- cnd
                                invokeRestart("muffleWarning")
                              },
                              message = function(cnd) {
-                               if (inherits(cnd, step_cls)) {
+                               if (cert_has_reason(cnd, step_cls)) {
                                  s[[length(s) + 1L]] <<- cnd
                                  invokeRestart("muffleMessage")
                                }
-                               if (inherits(cnd, swap_cls)) {
+                               if (cert_has_reason(cnd, swap_cls)) {
                                  sw[[length(sw) + 1L]] <<- cnd
                                  invokeRestart("muffleMessage")
                                }
                              })
   # the step-start finding and a kept swap are messages (the user's
   # decisions of 2026-11-13 and 2026-11-17), never warnings
-  expect_false(any(vapply(w, inherits, NA, step_cls)))
-  expect_false(any(vapply(w, inherits, NA, swap_cls)))
+  expect_false(any(vapply(w, cert_has_reason, NA, step_cls)))
+  expect_false(any(vapply(w, cert_has_reason, NA, swap_cls)))
   list(fit = fit, warnings = w, steps = s, swaps = sw,
        msgs = vapply(w, conditionMessage, ""))
 }
@@ -204,7 +204,8 @@ test_that("the step-start finding is a message, not a warning", {
                         invokeRestart("muffleWarning")
                       })
   expect_null(w)
-  expect_s3_class(got, "frmtmb_mixture_step_start")
+  expect_s3_class(got, "frmtmb_cert_moved")
+  expect_identical(cert_reason(got), "mixture_step_start")
   expect_s3_class(got, "message")
   expect_identical(conditionMessage(got), "a step function was higher\n")
 })
@@ -831,7 +832,8 @@ test_that("a kept swap is a message, not a warning", {
                         invokeRestart("muffleWarning")
                       })
   expect_null(w)
-  expect_s3_class(got, "frmtmb_mixture_swap")
+  expect_s3_class(got, "frmtmb_cert_moved")
+  expect_identical(cert_reason(got), "mixture_swap")
   expect_s3_class(got, "message")
 })
 

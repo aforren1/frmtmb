@@ -1,0 +1,7 @@
+id	key	p	shift_diff	at_limit
+c-real-epilepsy	beta:(Intercept)	 1.776429481809856048	NA	FALSE
+c-real-epilepsy	beta:zAge	 0.093685640232592918	NA	FALSE
+c-real-epilepsy	beta:zBase	 0.700639302785059037	NA	FALSE
+c-real-epilepsy	beta:Trt1	-0.262894609659847400	NA	FALSE
+c-real-epilepsy	beta:zBase:Trt1	 0.048333551857163697	NA	FALSE
+c-real-epilepsy	theta:theta_1	-0.627738938544786795	NA	FALSE

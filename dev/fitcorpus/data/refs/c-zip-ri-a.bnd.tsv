@@ -1,0 +1,5 @@
+id	key	p	shift_diff	at_limit
+c-zip-ri-a	beta:(Intercept)	 0.15660968020261731	NA	FALSE
+c-zip-ri-a	beta:x	 0.50258073496764566	NA	FALSE
+c-zip-ri-a	betad:zi_(Intercept)	-2.00753737681038524	NA	FALSE
+c-zip-ri-a	theta:theta_1	-0.64934138800203078	NA	FALSE

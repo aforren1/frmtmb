@@ -149,8 +149,8 @@ re_lp_cmc <- function(fit, lp_key) {
 #' Until 0.65.0 a smooth indexed by a grouping factor was listed as
 #' content a formula cannot name, and a partial formula beside one was
 #' refused. That refusal was a decision of 0.63.0 whose reason, that
-#' `NA` dropped the smooth, stopped being true at 0.65.0, and the user
-#' lifted it on 2026-09-29. The
+#' `NA` dropped the smooth, stopped being true at 0.65.0, so it was
+#' lifted. The
 #' refusal's other stated case, a `car()` or `spde()` field, was never
 #' reachable: both have always carried a bar.
 #'

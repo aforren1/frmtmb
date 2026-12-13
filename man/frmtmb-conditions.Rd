@@ -18,7 +18,9 @@ frm_warning(
   noBreaks. = FALSE,
   domain = NULL,
   class = NULL,
-  package = NULL
+  package = NULL,
+  cert = NULL,
+  pars = character(0)
 )
 
 frm_message(..., domain = NULL, appendLF = TRUE, class = NULL, package = NULL)
@@ -48,6 +50,11 @@ the warning prints at once, as in \code{\link[=warning]{warning()}}.}
 \item{noBreaks.}{Ignored. It is accepted so that a call to
 \code{\link[=warning]{warning()}} can use the same arguments.}
 
+\item{cert}{\code{NULL}, or the reason of a verdict of the certificate.}
+
+\item{pars}{With \code{cert}, the names of the outer parameters the verdict
+is about.}
+
 \item{appendLF}{Logical. If \code{TRUE}, a newline is added to the message,
 as in \code{\link[=message]{message()}}.}
 
@@ -75,9 +82,10 @@ matching message text:\tabular{ll}{
 
 A few have one more class that says what happened, in front of these. For
 example, \code{\link[=frm]{frm()}} warns with class \code{frmtmb_gp_nugget} when the noise reaches
-the nugget of an exact \code{gp()} term (see \code{\link{frmtmb-gp}}), and tells a boundary fit
-with class
-\code{frmtmb_boundary_fit} (see \code{\link[=frmtmb_control]{frmtmb_control()}}).
+the nugget of an exact \code{gp()} term (see \code{\link{frmtmb-gp}}). The verdicts of a
+fit's certificate have the classes of its levels, such as
+\code{frmtmb_cert_edge} for a boundary fit and \code{frmtmb_cert_short} for a fit
+that may have stopped short of its maximum (see \code{\link{frmtmb-certificate}}).
 
 A condition that an extension package raises has one more class in
 front, made from the package name with each dot changed to an
@@ -158,6 +166,16 @@ calling function. Use it where one package raises a refusal that
 another package wrote. \code{package = "frmtmb"} gives no subclass.
 \code{frm_family_package()} gives the package that built a family, the
 value to use for a refusal about that family.
+
+\code{cert} makes a warning a verdict of the fit's certificate (see
+\code{\link{frmtmb-certificate}}), for a family's \code{post$fit_check} that says the
+estimate is not the maximum or that standard errors mean nothing.
+\code{cert} names a reason that frmtmb's table of reasons holds, which
+gives the level, and \code{pars} names the outer parameters the verdict is
+about. Inside \code{\link[=frm]{frm()}} the verdict is said once, at the end of the fit,
+and \code{fit$cert} records it. Its classes are those of its level, not
+\code{class} and not the subclass of the extension. A plain warning from
+\code{fit_check} leaves the fit "certified".
 
 \code{frm_match_arg()} does what \code{\link[=match.arg]{match.arg()}} does, and a value that
 matches no choice is a \code{frmtmb_error} that names the argument, the

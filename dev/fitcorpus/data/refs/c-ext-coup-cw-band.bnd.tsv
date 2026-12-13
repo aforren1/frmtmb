@@ -1,0 +1,10 @@
+id	key	p	shift_diff	at_limit
+c-ext-coup-cw-band	beta:(Intercept)	  0.367174410165630516	NA	FALSE
+c-ext-coup-cw-band	beta:s(freq).fx1	-16.722702210645241649	NA	FALSE
+c-ext-coup-cw-band	betad:pow2_(Intercept)	  1.756448926323993520	NA	FALSE
+c-ext-coup-cw-band	betad:pow2_s(freq).fx1	-12.964303350430947503	NA	FALSE
+c-ext-coup-cw-band	betad:coh_(Intercept)	 -0.604378710648112327	NA	FALSE
+c-ext-coup-cw-band	betad:coh_bandhigh	 -2.381478471596207402	NA	FALSE
+c-ext-coup-cw-band	betad:phase_(Intercept)	  0.033667772892035742	NA	FALSE
+c-ext-coup-cw-band	theta:theta_1	  1.265473831532309523	NA	FALSE
+c-ext-coup-cw-band	theta:theta_2	  1.248632240732201470	NA	FALSE

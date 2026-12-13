@@ -28,8 +28,7 @@
 # parameters (predict_b_drawer()). brms's draws carry the posterior of
 # each seen level's effect, and holding them at their modes made the
 # interval at a known level narrow: 0.9445 and 0.9336 out of sample on
-# two designs. The user decided on
-# 2026-09-22 to match brms.
+# two designs. Drawing them gives brms's intervals.
 
 #' Arguments `predict()` carried before it became brms's, and the brms
 #' arguments it cannot answer.
@@ -719,8 +718,8 @@ ord_response_has_cs <- function(object, rspec) {
 #' Under `cs()` on a family that keeps its thresholds ordered, a
 #' replicate is `NA` where its parameter draw crosses two of the row's
 #' thresholds; elsewhere the proportions are over the replicates that do
-#' not cross, and the call warns once with how many were dropped (the
-#' user's decision of 2026-10-06).
+#' not cross, and the call warns once with how many were dropped, so
+#' that a proportion over fewer replicates is not read as one over all.
 #'
 #' @noRd
 predict_category_props <- function(object, rspec, d, cross = NULL) {

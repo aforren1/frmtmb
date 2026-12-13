@@ -438,7 +438,10 @@ summary.frmtmb_fit <- function(object, priors = FALSE, prob = 0.95,
                            vapply(fx, function(lp) {
                              coef_block_key(object, lp)
                            }, character(1)))
-         })),
+         }),
+         # last, so that a standard-error check that waited for this
+         # summary has said its verdict (fit_cert())
+         cert = cert_line(fit_cert(object))),
     class = "summary.frmtmb_fit"
   )
 }
@@ -993,6 +996,7 @@ print.summary.frmtmb_fit <- function(x, ...) {
   if (!is.null(x$importance)) {
     cat(imp_report_line(x$importance), "\n")
   }
+  if (!is.null(x$cert)) cat("  Certificate:", x$cert, "\n")
   if (length(x$random)) {
     cat("\nMultilevel Hyperparameters:\n")
     for (g in names(x$random)) {

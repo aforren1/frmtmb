@@ -140,8 +140,8 @@ term's part added to \code{mu} at each threshold. Under \code{thres(gr = )} a
 row reads its level's thresholds and is \code{NA} past them. As in brms
 it is ignored when \code{dpar} or \code{nlpar} is given, under
 \code{transform = TRUE}, and on a family that is not ordinal.
-\code{hurdle_cumulative()} is refused, a divergence the user decided on
-2026-10-06: brms returns the hurdle probability beside the
+\code{hurdle_cumulative()} is refused, where frmtmb does not follow
+brms: brms returns the hurdle probability beside the
 threshold predictors times \code{1 - hu} there, which is the linear
 predictor of nothing. An ordinal mixture is refused, in brms's
 words: "'incl_thres' is not supported for mixture models."}

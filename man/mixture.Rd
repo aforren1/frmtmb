@@ -117,7 +117,7 @@ from 10 jittered starts as well and keeps the best converged point
 without a step function; no fit runs them by default. A mixture whose
 components are of different families (\code{mixture(cumulative(), sratio())}) is also refitted once with the components' parameters
 swapped between the families, and keeps that fit when it is higher
-and passes the degenerate test (message class \code{frmtmb_mixture_swap});
+and passes the degenerate test (message class \code{frmtmb_cert_moved});
 see \code{starts} in \code{\link[=frmtmb_control]{frmtmb_control()}}. The fit warns when a component ends
 at such a point: when doubling all its latent distances (or, with
 \code{cs()}, one threshold's)

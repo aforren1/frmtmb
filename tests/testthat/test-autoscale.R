@@ -552,7 +552,7 @@ test_that("a slope stopped at its start is not called at zero", {
       conds <<- c(conds, paste(class(w)[1], conditionMessage(w)))
       invokeRestart("muffleWarning")
     })
-  expect_false(any(grepl("frmtmb_boundary_fit", conds, fixed = TRUE)))
+  expect_false(any(grepl("frmtmb_cert_edge", conds, fixed = TRUE)))
   expect_false(any(grepl("is at zero", conds, fixed = TRUE)))
   expect_true(any(grepl("stopped short of the maximum", conds,
                         fixed = TRUE)))
@@ -581,7 +581,7 @@ test_that("a slope column far from 0 against its spread engages the default", {
   # at the maximum; the Hessian is now taken in the
   # centered coordinates (outer_re_basis()), and no warning is allowed.
   # nlminb may still stop there with code 8, which is then a message
-  allow_at_max({
+  {
     for (cs in list(list(2000, 3, 2, y ~ 1 + (1 + x | g)),
                     list(2000, 3, 2, y ~ x + (1 + x | g)),
                     list(5, 0.1, 1, y ~ 1 + (1 + x | g)),
@@ -635,7 +635,7 @@ test_that("a slope column far from 0 against its spread engages the default", {
                     fitted(fz, newdata = nz)[, "Estimate"]), 1e-4,
                 label = paste(info, "new data"))
     }
-  })
+  }
 })
 
 test_that("a slope column near its spread's scale leaves the fit alone", {
@@ -730,7 +730,7 @@ test_that("a random slope's fit is the best of its starts", {
         w <<- c(w, conditionMessage(c))
         invokeRestart("muffleWarning")
       }, message = function(c) {
-        if (inherits(c, "frmtmb_autoscale_starts")) m <<- c(m, "starts")
+        if (cert_has_reason(c, "autoscale_starts")) m <<- c(m, "starts")
         invokeRestart("muffleMessage")
       })
     expect_length(w, 0L)
@@ -748,7 +748,7 @@ test_that("a random slope's fit is the best of its starts", {
   m <- character(0)
   fd <- withCallingHandlers(frm(y ~ x + (1 + x | g), data = d),
     message = function(c) {
-      if (inherits(c, "frmtmb_autoscale_starts")) m <<- c(m, "starts")
+      if (cert_has_reason(c, "autoscale_starts")) m <<- c(m, "starts")
       invokeRestart("muffleMessage")
     })
   ff <- suppressMessages(frm(y ~ x + (1 + x | g), data = d,
@@ -813,7 +813,7 @@ test_that("a correlation run out at a short stop is not called a boundary", {
         warns <<- c(warns, conditionMessage(w))
         invokeRestart("muffleWarning")
       })
-    expect_false(any(grepl("frmtmb_boundary_fit", msgs, fixed = TRUE)),
+    expect_false(any(grepl("frmtmb_cert_edge", msgs, fixed = TRUE)),
                  label = info)
     expect_gt(length(warns), 0L, label = info)
     lost <- sdr_of(f)$se_lost
@@ -850,7 +850,7 @@ test_that("a correlation at its limit keeps the boundary message", {
     expect_gt(abs(f$opt$par[[j]]), se_cor_clamp_theta())
     expect_identical(se_cor_gain_back(f, j), 0)
     expect_identical(sdr_of(f)$se_lost, c(theta_3 = "boundary"))
-    expect_true(any(grepl("frmtmb_boundary_fit", conds, fixed = TRUE)))
+    expect_true(any(grepl("frmtmb_cert_edge", conds, fixed = TRUE)))
     expect_false(any(grepl("stopped short", conds, fixed = TRUE)))
   }
 })

@@ -1,0 +1,6 @@
+id	kind	k	status	fn_fit	h_sec	h_note	hdiag_min	hdiag_min_key	n_flat6	eig_abs_min
+c-ext-coup-cw-smooth	CONTROL	0	fit	1790.4834585099491	0.389142036437988	NA	2.05037925620159	betad:coh_s(freq).fx1	0	1.72840716878014
+c-ext-coup-cw-smooth	CONTROL	1	fit	1790.4834585099504	0.314476013183594	NA	2.05037925601001	betad:coh_s(freq).fx1	0	1.7284071683181
+c-ext-coup-cw-smooth	CONTROL	2	fit	1790.4834585099511	0.381790161132812	NA	2.05037925628294	betad:coh_s(freq).fx1	0	1.72840716881035
+c-ext-coup-cw-smooth	CONTROL	3	fit	1790.4834585099507	0.308663129806519	NA	2.05037925609869	betad:coh_s(freq).fx1	0	1.72840716860477
+c-ext-coup-cw-smooth	CONTROL	4	fit	1790.4834585099516	0.32284688949585	NA	2.05037925601344	betad:coh_s(freq).fx1	0	1.72840716867336

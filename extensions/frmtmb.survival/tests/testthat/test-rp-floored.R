@@ -466,3 +466,26 @@ test_that("a fit with neither is silent", {
   expect_identical(o$value[["max_survival_rise"]], 0)
 })
 
+
+test_that("a floored fit is a short verdict of the certificate", {
+  # the fit-end warning that the objective is a floor at the estimate:
+  # as a plain warning it left the fit "certified". A start where the
+  # spline falls, with no iteration, puts the estimate there
+  fam <- royston_parmar(df = 3)
+  d <- sv_far_censored()
+  fit <- suppressWarnings(
+    frmtmb::frm(frmtmb::bf(t | cens(censored) ~ grp), family = fam,
+                data = d))
+  st <- fit$estimates
+  st$betad[] <- st$betad - 3
+  bad <- suppressWarnings(
+    frmtmb::frm(frmtmb::bf(t | cens(censored) ~ grp), family = fam,
+                data = d, start = st,
+                control = frmtmb::frmtmb_control(optCtrl = list(iter.max = 0))))
+  expect_gt(rp_floored(bad, action = "report")$n_nonmonotone, 0L)
+  expect_identical(bad$cert$level, "short")
+  expect_true("rp_floored" %in% names(bad$cert$reasons))
+  expect_length(bad$cert$reasons$rp_floored$pars, 0L)
+  expect_match(bad$cert$reasons$rp_floored$text, "floored pseudo-likelihood",
+               fixed = TRUE)
+})

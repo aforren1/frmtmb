@@ -132,7 +132,10 @@ nothing else can: \code{logLik()} reads the optimizer's own value, so a
 family whose likelihood is floored or degenerate in some region had
 no way to report it. Warn from it rather than stopping; a hook that
 throws is caught, reported as a warning naming the family, and the
-fit is returned regardless.
+fit is returned regardless. A warning that says the estimate is not
+the maximum, or that a standard error means nothing, is a verdict of
+the fit's certificate: give it with \code{frm_warning(cert = )} (see
+\code{\link[=frm_warning]{frm_warning()}}), or the fit reads "certified".
 
 \code{post$curve_check(fit, resp)} is the refusal that \code{fit_check} is
 not. \code{\link[=frm_curve]{frm_curve()}}, \code{\link[=frm_curve_deriv]{frm_curve_deriv()}} and \code{\link[=frm_curve_feature]{frm_curve_feature()}}

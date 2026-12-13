@@ -1,0 +1,6 @@
+id	key	p	shift_diff	at_limit
+c-ext-surv-rp-frailty	beta:(Intercept)	-1.733025256919606072	NA	FALSE
+c-ext-surv-rp-frailty	beta:trt	 0.580922054760397155	NA	FALSE
+c-ext-surv-rp-frailty	betad:gamma1_(Intercept)	 1.536459580374032630	NA	FALSE
+c-ext-surv-rp-frailty	betad:gamma2_(Intercept)	 0.036184460058915506	NA	FALSE
+c-ext-surv-rp-frailty	theta:theta_1	-0.660387500292119900	NA	FALSE

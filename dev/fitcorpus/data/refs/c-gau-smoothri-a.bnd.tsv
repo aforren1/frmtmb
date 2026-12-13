@@ -1,0 +1,6 @@
+id	key	p	shift_diff	at_limit
+c-gau-smoothri-a	beta:(Intercept)	 0.43418125192814189	NA	FALSE
+c-gau-smoothri-a	beta:s(x).fx1	 7.23959389402044806	NA	FALSE
+c-gau-smoothri-a	betad:sigma_(Intercept)	-0.11414973467256528	NA	FALSE
+c-gau-smoothri-a	theta:theta_1	-1.13875142039418908	NA	FALSE
+c-gau-smoothri-a	theta:theta_2	 0.98911583133789605	NA	FALSE

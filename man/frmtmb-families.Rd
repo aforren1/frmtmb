@@ -599,7 +599,7 @@ more terms or another link, a quantile model beside a scale model, a
 bound on the quantile model, a scale model with more terms or another
 link, or a bound on \code{sigma} with a searched quantile or slope, is
 proved a local maximum only, keeps a nonzero code, and warns (class
-\code{frmtmb_ald_local}). For a quantile regression, fix the quantile:
+\code{frmtmb_cert_short}). For a quantile regression, fix the quantile:
 \code{bf(y ~ x, quantile = 0.5)}.
 }
 

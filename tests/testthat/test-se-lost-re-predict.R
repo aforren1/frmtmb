@@ -100,13 +100,16 @@ test_that("a prediction through one of two aliased group terms has no SE", {
   # lost the split (seeds 1, 3, 5, 6, 8), and 0.57 to 1231, with no
   # warning, where its first tier passed it (seeds 2, 4 and 7, and REML
   # seed 1). The alias is read from the design, so every seed is NaN. A
-  # prediction through both terms is identified.
+  # prediction through both terms is identified. Where the SE check's
+  # first tier passes the split, the certificate's flat-direction test
+  # says the two sds are not determined
   for (reml in c(FALSE, TRUE)) {
     for (seed in if (reml) c(1, 2) else 1:8) {
       d <- alias_data(seed)
       fit <- allow_warnings(frm(y ~ x + (1 | g) + (1 | g2), data = d,
                                 REML = reml),
-                            "Standard errors are not available")
+                            c("Standard errors are not available",
+                              "the data do not determine a combination"))
       nd <- d[1:4, ]
       one <- lost_warnings(fitted(fit, newdata = nd, re_formula = ~ (1 | g)))
       both <- lost_warnings(fitted(fit, newdata = nd))

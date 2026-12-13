@@ -1,0 +1,3 @@
+id	key	p	shift_diff	at_limit
+c-ext-learn-delta	beta:alpha_(Intercept)	-0.6021218462569653	NA	FALSE
+c-ext-learn-delta	betad:tau_(Intercept)	 1.1888027810876942	NA	FALSE

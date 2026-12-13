@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-gausig-ri-a-reml	betad:sigma_(Intercept)	-0.25185225545057094	NA	FALSE
+c-gausig-ri-a-reml	betad:sigma_z	 0.36631712703487146	NA	FALSE
+c-gausig-ri-a-reml	theta:theta_1	-0.57487462971431846	NA	FALSE

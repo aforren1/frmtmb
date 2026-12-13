@@ -540,10 +540,15 @@ test_that("a gap fit that lost another direction warns in get_vcov()", {
   # it, the stop is the maximum (a gain of 5.7e-11), the correlation is
   # a boundary, and the directions the data determine keep their
   # covariance
-  fit <- allow_boundary(allow_warnings(
+  # the correlation at its edge is said on its own on a certified fit,
+  # and inside the warning of a fit that is not
+  reasons <- character()
+  fit <- allow_boundary(allow_warnings(withCallingHandlers(
     frm(y ~ mo(x) + z + (mo(x) | g), data = d),
+    frmtmb_cert = function(m) reasons <<- c(reasons, cert_reason(m))),
     c("Optimizer did not report convergence",
-      "Standard errors are not available")), require = TRUE)
+      "Standard errors are not available")))
+  expect_true("boundary" %in% reasons)
   V <- allow_warnings(marginaleffects::get_vcov(fit), mfx_se_part)
   expect_true(all(is.finite(V[c(cf, "zeta1_cum1"), c(cf, "zeta1_cum1")])))
 })

@@ -2420,9 +2420,12 @@ gp_white_ridge_dirs <- function(bk) {
 
 #' The conditions for approximate gp() terms whose length scale ran under
 #' the basis's spacing (gp_basis_white()): a list of up to two
-#' `list(text, class, message)`. Terms that gp_white_ridge() proves at the
-#' white limit get a message, as a boundary fit: their sdgp and length
-#' scales have no standard error there, and the summary says why. The
+#' `list(text, cert, pars, held, message)`, `cert` the certificate's reason,
+#' `held` the outer names of the judged blocks' sd and length scales
+#' (gp_block_outer()).
+#' Terms that gp_white_ridge() proves at the white limit get a message,
+#' as a boundary fit: their sdgp and length scales have no standard
+#' error there, and the summary says why. The
 #' others keep the warning: under a prior on lscale, or at a stop on the
 #' way to the limit, their standard errors stay and read the prior or the
 #' stop, not the field; at a stop in the white plateau short of a maximum
@@ -2435,6 +2438,7 @@ gp_white_ridge_dirs <- function(bk) {
 #' @noRd
 gp_basis_message <- function(fit) {
   hits <- character(0)
+  held <- list()
   flat <- logical(0)
   short <- logical(0)
   prod <- character(0)
@@ -2460,6 +2464,7 @@ gp_basis_message <- function(fit) {
       if (max(abs(fld)) <= 1e-6 * max(abs(eta))) next
     }
     hits <- c(hits, bk[["group_name"]] %||% bk[["term_label"]])
+    held <- c(held, list(gp_block_outer(fit, bk)))
     wr <- tryCatch(gp_white_ridge(fit, bk), error = function(e) FALSE)
     # a stop the convergence check doubts is not a boundary fit, whatever
     # the ridge does with the rest held there (an nl body's coefficient at
@@ -2496,7 +2501,8 @@ gp_basis_message <- function(fit) {
         },
         " The fitted field and its predictions hold. To read the ",
         "smoothness, raise k, or fit the exact gp() without k"),
-      class = c("frmtmb_gp_basis", "frmtmb_boundary_fit"), message = TRUE)
+      cert = "gp_basis", pars = h, held = unlist(held[flat]),
+      message = TRUE)
   }
   if (any(!flat)) {
     sh <- hits[!flat & short]
@@ -2516,9 +2522,26 @@ gp_basis_message <- function(fit) {
           "The fitted field and its predictions hold. "
         },
         "To read the smoothness, raise k, or fit the exact gp() without k"),
-      class = "frmtmb_gp_basis", message = FALSE)
+      # short where the likelihood still rises for some term; otherwise
+      # the field holds and only the split of sdgp and the length scales
+      # is not determined
+      cert = if (length(sh)) "gp_basis_short" else "gp_basis_undetermined",
+      pars = hits[!flat], held = unlist(held[!flat]), message = FALSE)
   }
   out
+}
+
+#' The outer names (`theta_k`) of a gp() block's sd and length scales:
+#' what a verdict on the block holds from the flat-direction test. The
+#' label the verdict prints does not tell apart two blocks of one label
+#' on different responses, dpars or nlpars.
+#'
+#' @noRd
+gp_block_outer <- function(fit, bk) {
+  om <- outer_par_map(fit)
+  thn <- om$names[om$comp == "theta"]
+  ti <- bk[["theta_idx"]]
+  thn[ti[ti >= 1L & ti <= length(thn)]]
 }
 
 #' The hypothesis() string of the quantity a white block's data determine,
@@ -2710,7 +2733,10 @@ gp_end_warn <- function(fit) {
     # a field proved at its white limit is a boundary fit, which
     # `check_se` governs as it does the standard-error check's own
     if (isTRUE(gm$message)) {
-      se_boundary_act(fit$control$check_se, gm$text, class = gm$class)
+      se_boundary_act(fit$control$check_se, gm$text, cert = gm$cert,
+                      pars = gm$pars, held = gm$held)
+    } else if (!is.null(gm$cert)) {
+      cert_signal(gm$text, gm$cert, pars = gm$pars, held = gm$held)
     } else {
       frm_warning(gm$text, call. = FALSE, class = gm$class)
     }
@@ -2739,20 +2765,22 @@ gp_end_messages <- function(fit) {
 }
 
 #' Whether check_convergence() doubted the stop (`fit$cache$conv_classes`):
-#' a convergence warning, separation, whose estimates run toward infinity,
+#' a convergence warning, separation, whose estimates run toward infinity
+#' or are held only by a prior where the likelihood is flat,
 #' or a quantile_elf() fit on a local maximum of its Laplace sawtooth. None
 #' of these is a maximum the gp() white-limit conditions can certify.
 #'
 #' @noRd
 gp_stop_doubted <- function(fit) {
   cc <- fit$cache$conv_classes %||% character(0)
-  any(startsWith(cc, "frmtmb_conv_") |
-        cc %in% c("frmtmb_separation", "frmtmb_laplace_sawtooth"))
+  any(cc %in% c("code", "gradient", "gradient_nonfinite", "separation",
+                "separation_held", "laplace_sawtooth"))
 }
 
 #' The conditions for exact gp() terms whose length scales ran below the
 #' distances between their positions (gp_exact_white()): a list of up to
-#' two `list(text, class, message)`. A term at its white limit gets a
+#' two `list(text, cert, pars, held, message)`, `held` as in
+#' gp_basis_message(). A term at its white limit gets a
 #' message, as a boundary fit, and its length scales have no standard
 #' error; one that stopped on the way there, short of a maximum at a
 #' longer length scale, gets a warning. A doubted stop (a convergence
@@ -2766,12 +2794,20 @@ gp_exact_white_message <- function(fit) {
   }
   white <- character(0)
   short <- character(0)
+  held_w <- character(0)
+  held_s <- character(0)
   for (bk in fit$frame[["re_blocks"]] %||% list()) {
     if (!identical(bk[["covstruct"]], "gp")) next
     v <- gp_exact_white(fit, bk)
     nm <- bk[["group_name"]] %||% bk[["term_label"]]
-    if (isTRUE(v)) white <- c(white, nm)
-    if (isTRUE(attr(v, "short"))) short <- c(short, nm)
+    if (isTRUE(v)) {
+      white <- c(white, nm)
+      held_w <- c(held_w, gp_block_outer(fit, bk))
+    }
+    if (isTRUE(attr(v, "short"))) {
+      short <- c(short, nm)
+      held_s <- c(held_s, gp_block_outer(fit, bk))
+    }
   }
   terms <- function(h) {
     paste0(if (length(h) > 1L) "terms " else "term ",
@@ -2790,10 +2826,9 @@ gp_exact_white_message <- function(fit) {
         "and the length scale has no standard error (NaN in summary(), ",
         "vcov() and confint()). The fitted field at the positions holds; ",
         "between them it falls back to its mean"),
-      # frmtmb_gp_basis: the class a nonlinear fit's restart holds for the
-      # fit it keeps (nl_fit_probed())
-      class = c("frmtmb_gp_white", "frmtmb_gp_basis", "frmtmb_boundary_fit"),
-      message = TRUE)
+      # a reason a nonlinear fit's restart holds for the fit it keeps
+      # (nl_fit_probed())
+      cert = "gp_white", pars = white, held = held_w, message = TRUE)
   }
   if (length(short)) {
     out[[length(out) + 1L]] <- list(
@@ -2802,7 +2837,8 @@ gp_exact_white_message <- function(fit) {
         "the distances between its positions, but the likelihood still ",
         "rises toward longer length scales, so the fit stopped short of ",
         "its maximum: refit from a longer length scale (start =)"),
-      class = c("frmtmb_gp_white", "frmtmb_gp_basis"), message = FALSE)
+      cert = "gp_white_short", pars = short, held = held_s,
+      message = FALSE)
   }
   out
 }

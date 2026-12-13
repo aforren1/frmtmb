@@ -898,3 +898,35 @@ test_that("the compatibility registry lists the three families", {
   expect_identical(frm_compat("hurdle_cumulative", "fitted")$status,
                    "conditional")
 })
+
+test_that("an end the data do not place is a verdict of the certificate", {
+  # zero_one_inflated_beta() with no 0 or 1, or with 0s and no 1, and
+  # xbeta() whose kappa ran to 0: each warning holds its parameters from
+  # the standard-error check and the flat test, and as a plain warning
+  # left the fit "certified"
+  set.seed(3)
+  x <- rnorm(200)
+  d <- data.frame(y = stats::plogis(0.3 + 0.5 * x + rnorm(200, 0, 0.8)),
+                  x = x)
+  rs <- function(fit) {
+    expect_identical(fit$cert$level, "se")
+    fit$cert$reasons
+  }
+  r <- rs(suppressWarnings(frm(y ~ x, data = d,
+                               family = zero_one_inflated_beta())))
+  expect_identical(names(r), "zoi_coi")
+  expect_setequal(r$zoi_coi$pars, c("(Intercept)", "x", "phi_(Intercept)",
+                                    "zoi_(Intercept)", "coi_(Intercept)"))
+  d$y[1:25] <- 0
+  r <- rs(suppressWarnings(frm(y ~ x, data = d,
+                               family = zero_one_inflated_beta())))
+  expect_identical(names(r), "zoi_coi")
+  expect_identical(r$zoi_coi$pars, "coi_(Intercept)")
+  set.seed(31)
+  x <- rnorm(300)
+  mu <- stats::plogis(0.2 + 0.5 * x)
+  d <- data.frame(x = x, y = stats::rbeta(300, mu * 5, (1 - mu) * 5))
+  r <- rs(suppressWarnings(frm(bf(y ~ x), family = xbeta(), data = d)))
+  expect_identical(names(r), "xbeta_kappa")
+  expect_identical(r$xbeta_kappa$pars, "kappa_(Intercept)")
+})

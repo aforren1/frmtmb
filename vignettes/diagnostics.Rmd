@@ -28,10 +28,30 @@ fit <- frm(bf(y ~ x + (1 | g)) + poisson(), data = dd)
 
 ## Did the optimizer converge?
 
+Every fit carries a certificate, `fit$cert`, which `summary()` and
+`print()` give in one line. Its level is "certified", "certified,
+edge" (a parameter at the edge of its range, such as a variance
+component at zero), or one of three verdicts that the fit is not
+certified, each a warning of its own class: "short" (the point may not
+be the maximum), "undetermined" (the data do not determine a
+combination of parameters) and "SE" (a standard error is lost or not
+to be trusted). `?frmtmb-certificate` lists them.
+
+What "certified" means depends on the model. On a generalized linear
+model of a family and link with one maximum by a theorem (tier T1) it
+means the global maximum. On every other model it means that the local
+checks passed: the optimizer's code, the gradient, a Newton step from
+the stop, the standard-error check and the flat-direction test. A local
+check does not look for another maximum elsewhere. A nonlinear body, a
+`gp()` term, a `mo()` term, a random slope or a family with several
+maxima (tier T3) can have one, and only some of those model classes
+run a search of their own; `fit$cert$scope` says which checks ran.
+
 `diagnose()` reports the convergence code, the largest gradient
 component at the optimum, whether the Hessian is positive definite,
-and covariance parameters near a boundary (a variance component
-collapsing to zero is the common case):
+covariance parameters near a boundary (a variance component
+collapsing to zero is the common case), and the certificate with every
+number its checks read:
 
 ```{r}
 diagnose(fit)
@@ -89,10 +109,13 @@ it does not fix the warning.
    `optCtrl = list(iter.max = 5000, eval.max = 5000)` lifts the
    iteration caps for slow problems.
 4. **Compare optimizers.** `frm_allfit(fit)` refits with nlminb,
-   optim, bobyqa, and nloptr and tabulates log-likelihoods. All
-   optimizers agreeing on the log-likelihood to several decimals
-   while one warns usually means a flat ridge near the optimum, not a
-   wrong answer; disagreement means the warning is real.
+   optim, bobyqa, and nloptr and tabulates log-likelihoods. It starts
+   every optimizer from one point (by default the estimates), so
+   optimizers that agree show that the stop is a local maximum to the
+   precision they reach, not that it is the highest one: no check here
+   compares fits from other starts. Disagreement means the warning is
+   real. To look for a higher maximum, refit from other values with
+   `start =`.
 5. **Look at the profile.** `plot(profile(fit, "theta_1"))` shows
    whether the flagged parameter sits in a flat valley (benign) or on
    a slope (not converged).
@@ -105,9 +128,12 @@ it does not fix the warning.
 7. **Judge marginal cases by the log-likelihood, not the gradient.**
    Read the second number in the warning, which `diagnose()` also
    prints. It is what a Newton step would gain, and it is measured on
-   the scale answers live on: below `1e-3` nothing you report can
-   move, and a warning at `1e-3` to `1e-2` is worth a look but rarely
-   worth a refit. A large one is real, whatever the gradient reads: a
+   the scale answers live on: below `1e-3` the step moves the
+   estimates by at most about `0.045` standard errors, and a warning at
+   `1e-3` to `1e-2` is worth a look but rarely worth a refit. The gain
+   is local: it says how far the stop is from the maximum it is near,
+   not whether another maximum is higher (`fit$cert$scope` says what the
+   certificate checked). A large one is real, whatever the gradient reads: a
    near-collinear design can warn with a gradient of `5e-3` and half
    a log-likelihood unit left, which no restart recovers.
    `frmtmb_control(grad_tol = )` tunes both readings together, and
@@ -233,7 +259,7 @@ effects, `frm()` says so in a warning of its own (class
 `frmtmb_ald_no_se`), every reader shows `NaN` with that reason, and
 the fit ends at the exact quantile regression solution. It gives no
 convergence warning where that solution is proved the highest maximum
-of the likelihood, and a warning of class `frmtmb_ald_local` where it
+of the likelihood, and a warning of class `frmtmb_cert_short` where it
 is proved a local one only (see `?frmtmb-families`, "Quantile
 regression inference").
 

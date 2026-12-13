@@ -1,0 +1,12 @@
+id	key	p	shift_diff	at_limit
+d-slope-grby3-noscale	beta:(Intercept)	 0.91102759289581969337	NA	FALSE
+d-slope-grby3-noscale	betad:sigma_(Intercept)	 0.00013867023212165886	NA	FALSE
+d-slope-grby3-noscale	theta:theta_1	-0.78618653280066796984	NA	FALSE
+d-slope-grby3-noscale	theta:theta_2	-0.54712948953015749787	NA	FALSE
+d-slope-grby3-noscale	theta:theta_3	 0.77801961072883651926	NA	FALSE
+d-slope-grby3-noscale	theta:theta_4	-0.76315240423728181174	NA	FALSE
+d-slope-grby3-noscale	theta:theta_5	-0.84113154548943447342	NA	FALSE
+d-slope-grby3-noscale	theta:theta_6	-0.17582247477242451961	NA	FALSE
+d-slope-grby3-noscale	theta:theta_7	-0.02816565926990690499	NA	FALSE
+d-slope-grby3-noscale	theta:theta_8	 0.09506268060114182739	NA	FALSE
+d-slope-grby3-noscale	theta:theta_9	 0.86180640571678135409	NA	FALSE

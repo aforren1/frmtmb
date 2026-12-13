@@ -43,12 +43,12 @@ test_that("a body whose maximum has both signs negative is reached", {
     # 0.79.1 stopped at the linear limit, about 70 below, at code 0
     expect_gte(ll, ll_ref - 1e-8 * abs(ll_ref))
     expect_lt(fit$estimates$beta[["b2_(Intercept)"]], 0)
-    expect_true(has_class(got$conds, "frmtmb_nl_multistart"))
+    expect_true(has_reason(got$conds, "nl_multistart"))
     # the stop it left warned on seed 201 (false convergence); that
     # warning, and the message of the restart it kept, belong to a fit
     # frm() does not return
     expect_false(any(vapply(got$conds, inherits, NA, "warning")))
-    expect_false(has_class(got$conds, "frmtmb_nl_restart"))
+    expect_false(has_reason(got$conds, "nl_restart"))
   }
 })
 
@@ -104,7 +104,7 @@ test_that("a coefficient on a wide covariate starts at the body's scale", {
   ll_ref <- as.numeric(logLik(ref))
   # both stop at code 1 on this flat likelihood, a few 1e-3 apart
   expect_gte(ll, ll_ref - 1e-5 * abs(ll_ref))
-  expect_true(has_class(got$conds, "frmtmb_nl_multistart"))
+  expect_true(has_reason(got$conds, "nl_multistart"))
 })
 
 test_that("a prior's curvature enters a coefficient's unit", {
@@ -134,7 +134,7 @@ test_that("the probe leaves a random-effect fit's objective where it was", {
   on <- caught(frm(fm, data = d))
   off <- withr::with_options(list(frmtmb.nl_sign_probe = FALSE),
                              caught(frm(fm, data = d)))
-  expect_false(has_class(on$conds, "frmtmb_nl_multistart"))
+  expect_false(has_reason(on$conds, "nl_multistart"))
   a <- on$value
   b <- off$value
   # the best point is what sdreport() and every later reader evaluate at;
@@ -151,7 +151,7 @@ test_that("a start the caller gives is not probed", {
   d <- sat_data(101)
   got <- caught(frm(sat_body, data = d, start = list(beta = c(
     "b1_(Intercept)" = 2, "b2_(Intercept)" = 0.5))))
-  expect_false(has_class(got$conds, "frmtmb_nl_multistart"))
+  expect_false(has_reason(got$conds, "nl_multistart"))
   expect_gt(got$value$estimates$beta[["b2_(Intercept)"]], 0)
 })
 
@@ -160,7 +160,7 @@ test_that("the option turns the probe off, and the fit is then short", {
   on <- caught(frm(sat_body, data = d))$value
   off <- withr::with_options(list(frmtmb.nl_sign_probe = FALSE),
                              caught(frm(sat_body, data = d)))
-  expect_false(has_class(off$conds, "frmtmb_nl_multistart"))
+  expect_false(has_reason(off$conds, "nl_multistart"))
   ll_on <- as.numeric(logLik(on))
   # short by far more than any rounding: 71 log-likelihood units on 0.79.1
   expect_gt(ll_on - as.numeric(logLik(off$value)), 1e-3 * abs(ll_on))
@@ -185,7 +185,7 @@ test_that("a fit the probe cannot improve is the fit with the probe off", {
   off <- withr::with_options(list(frmtmb.nl_sign_probe = FALSE),
                              caught(frm(body, data = d)))
   expect_identical(n_on - calls, 4L)
-  expect_false(has_class(on$conds, "frmtmb_nl_multistart"))
+  expect_false(has_reason(on$conds, "nl_multistart"))
   expect_identical(on$value$opt$par, off$value$opt$par)
   expect_identical(as.numeric(logLik(on$value)),
                    as.numeric(logLik(off$value)))
@@ -202,7 +202,7 @@ test_that("a body every coefficient enters as an added term is not probed", {
   d$y <- 1 + 0.5 * d$x + rnorm(n)
   body <- bf(y ~ a + b * x, a + b ~ 1, nl = TRUE)
   got <- caught(frm(body, data = d))
-  expect_false(has_class(got$conds, "frmtmb_nl_multistart"))
+  expect_false(has_reason(got$conds, "nl_multistart"))
   lin <- as.numeric(logLik(frm(y ~ x, data = d)))
   expect_equal(as.numeric(logLik(got$value)), lin, tolerance = 1e-8)
   frame <- got$value$frame
@@ -298,7 +298,7 @@ test_that("a curve's coefficient is sized before the one that scales it", {
     "b1_(Intercept)" = -1.5, "b2_(Intercept)" = -6000))))$value
   ll_ref <- as.numeric(logLik(ref))
   expect_gte(as.numeric(logLik(got$value)), ll_ref - 1e-8 * abs(ll_ref))
-  expect_true(has_class(got$conds, "frmtmb_nl_multistart"))
+  expect_true(has_reason(got$conds, "nl_multistart"))
 })
 
 test_that("a curve's coefficient on a covariate near 1e-6 fits as at 1", {
@@ -335,8 +335,8 @@ test_that("a refit that did not settle is not returned silently", {
          settled = FALSE, ll_tape = ll + 1)
   })
   got <- caught(frm(sat_body, data = d))
-  expect_true(has_class(got$conds, "frmtmb_nl_multistart_unsettled"))
-  expect_true(has_class(got$conds, "frmtmb_nl_multistart"))
+  expect_true(has_reason(got$conds, "nl_multistart_unsettled"))
+  expect_true(has_reason(got$conds, "nl_multistart"))
 })
 
 test_that("the sign probe runs without a basis whitened at the first stop", {
@@ -366,7 +366,7 @@ test_that("the sign probe runs without a basis whitened at the first stop", {
   l_off <- as.numeric(logLik(off))
   l_on <- as.numeric(logLik(on$value))
   expect_gt(l_on - l_off, 1e-3 * abs(l_off))
-  expect_true(has_class(on$conds, "frmtmb_nl_multistart"))
+  expect_true(has_reason(on$conds, "nl_multistart"))
 })
 
 test_that("a probe winner on a ridge is not made silent by a second descent", {
@@ -410,7 +410,7 @@ test_that("the multistart message names the penalized value under a prior", {
   d$y <- 3 * (1 - exp(-1.2 * d$x)) + rnorm(200, 0, 0.3)
   said <- function(got) {
     m <- Filter(function(cnd) {
-      inherits(cnd, c("frmtmb_nl_multistart", "frmtmb_nl_restart"))
+      cert_has_reason(cnd, c("nl_multistart", "nl_restart"))
     }, got$conds)
     vapply(m, conditionMessage, "")
   }

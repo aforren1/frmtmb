@@ -1,0 +1,2 @@
+id	kind	no_max	settled	value_settled	se_settled	se_scored	short_floor	why	seconds	frmtmb
+d-wt-sigma-identity-excess	DEFECT	TRUE	TRUE	TRUE	TRUE	FALSE	0		1	0.88.0

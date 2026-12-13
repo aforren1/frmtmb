@@ -3095,6 +3095,105 @@ sdr_sep_lost <- function(fit, sdr, named) {
   sdr
 }
 
+#' The parameters the certificate's flat-direction verdict names
+#' (cert_flat_lose()) lose their standard errors, as the verdict says:
+#' NaN in what vcov() and summary() show, reason "flat" (or that of
+#' another verdict that took this path, `se_flat_why`), and the flat
+#' directions `N` (natural units, one column each; unit columns where
+#' none is given) join the directions a prediction must not move along.
+#' Unlike a separated coefficient, the parameters are not held in what
+#' predictions read: the data determine every combination off those
+#' directions, so a prediction that does not move along them keeps its
+#' standard error. Two aliased group terms: a prediction through both
+#' keeps it, one through either alone has none.
+#'
+#' The parameters not otherwise lost take the inverse of `H` (the Hessian
+#' the verdict read, natural units) with the directions `N` removed, the
+#' pseudo-inverse the standard-error check's tier 3 builds over the
+#' directions it keeps. The full inverse gave a parameter that loads on
+#' the flat direction below the naming cut that direction's variance: on
+#' a nonlinear ridge whose group sd moves with it, 15.77 for the sd's
+#' log against 0.305 without the two flat directions. Where `H` or the
+#' reduced matrix is not usable, the covariance stays as it was.
+#'
+#' @noRd
+sdr_flat_lost <- function(fit, sdr, named, N = NULL, H = NULL) {
+  V0 <- sdr$cov.fixed
+  nm <- outer_par_names(fit)
+  np <- length(nm)
+  j <- match(named, nm)
+  j <- j[!is.na(j)]
+  if (!length(j) || np != NROW(V0)) return(sdr)
+  lost <- sdr$se_lost %||% stats::setNames(character(0), character(0))
+  # the reason of the verdict that named it (cert_flat_lose()): a
+  # curvature reason the Hessian gave a parameter that verdict names is
+  # its doing, as a separation's is (sdr_sep_lost()). The check lost two
+  # of a step-function component's thresholds "flat" on half the ulp
+  # draws of one fit, and the others with the component's reason
+  why_of <- function(n) {
+    w <- unname(fit$cache$se_flat_why[n] %||% rep(NA, length(n)))
+    w[is.na(w)] <- "flat"
+    w
+  }
+  re <- names(lost) %in% named & lost %in% c("nocurv", "flat", "limit") &
+    why_of(names(lost)) != "flat"
+  if (any(re)) {
+    lost[re] <- why_of(names(lost)[re])
+    sdr$se_lost <- lost
+  }
+  j <- setdiff(j, match(names(lost), nm))
+  if (!length(j)) return(sdr)
+  if (!is.matrix(N) || NROW(N) != np) N <- diag(1, np)[, j, drop = FALSE]
+  dn <- dimnames(V0)
+  prop <- sdr$cov_fixed_prop %||% V0
+  shown <- V0
+  keep <- setdiff(seq_len(np), match(names(lost), nm))
+  kc <- flat_kept_cov(H, N, keep)
+  if (!is.null(kc)) {
+    shown[keep, keep] <- kc$V
+    prop[keep, keep] <- kc$V
+    if (!is.null(sdr$cov_fixed_root)) {
+      root <- matrix(0, np, NCOL(kc$root), dimnames = list(rownames(V0),
+                                                           NULL))
+      root[keep, ] <- kc$root
+      sdr$cov_fixed_root <- root
+    }
+  }
+  shown[j, ] <- NaN
+  shown[, j] <- NaN
+  sdr$cov_fixed_raw <- sdr$cov_fixed_raw %||% V0
+  sdr$cov_fixed_prop <- prop
+  sdr$cov.fixed <- shown
+  dimnames(sdr$cov.fixed) <- dimnames(sdr$cov_fixed_prop) <- dn
+  sdr$se_lost <- c(lost, stats::setNames(why_of(nm[j]), nm[j]))
+  sdr$se_null <- cbind(sdr$se_null %||% matrix(0, np, 0L), N)
+  sdr
+}
+
+#' The inverse of `H[keep, keep]` with the directions `N[keep, ]` removed:
+#' `W (W' H W)^-1 W'`, `W` the complement of `N` in the coordinates at
+#' unit diagonal (taken back to natural units), and its factor
+#' `W R^-1` (`W' H W = R' R`). NULL where `H` is missing, not finite, or
+#' the reduced matrix does not factor.
+#'
+#' @noRd
+flat_kept_cov <- function(H, N, keep) {
+  if (!is.matrix(H) || NROW(H) != NROW(N) || !length(keep)) return(NULL)
+  Hk <- H[keep, keep, drop = FALSE]
+  Nk <- N[keep, , drop = FALSE]
+  if (!all(is.finite(Hk)) || !all(is.finite(Nk))) return(NULL)
+  D <- sqrt(abs(diag(Hk)))
+  if (!all(D > 0)) return(NULL)
+  m <- qr(Nk * D)$rank
+  if (m >= length(keep)) return(NULL)
+  Q <- qr.Q(qr(Nk * D), complete = TRUE)
+  W <- Q[, (m + 1L):length(keep), drop = FALSE] / D
+  R <- tryCatch(chol(crossprod(W, Hk %*% W)), error = function(e) NULL)
+  if (is.null(R)) return(NULL)
+  root <- W %*% backsolve(R, diag(NCOL(W)))
+  list(V = tcrossprod(root), root = root)
+}
+
 #' Put the covariance of `cov_from_hessian()` into an sdreport, and
 #' record which standard errors are lost and the directions they span.
 #'
@@ -3116,6 +3215,11 @@ sdr_rescue <- function(fit, sdr, H = NULL) {
   sdr <- sdr_rescue_hessian(fit, sdr, H)
   sep <- if (is.environment(fit$cache)) fit$cache$se_sep_named
   if (length(sep)) sdr <- sdr_sep_lost(fit, sdr, sep)
+  fl <- if (is.environment(fit$cache)) fit$cache$se_flat_named
+  if (length(fl)) {
+    sdr <- sdr_flat_lost(fit, sdr, fl, fit$cache$se_flat_null,
+                         fit$cache$se_flat_hess)
+  }
   # asym_laplace() without random effects: refused by name wherever the
   # fit stopped
   ald_sdr_refuse(fit, sdr)
@@ -3514,7 +3618,7 @@ se_check <- function(fit, control) {
       re_check_act(act, paste0("The standard errors could not be ",
                                "computed: building the Hessian at the ",
                                "optimum failed (", conditionMessage(an),
-                               ")"))
+                               ")"), cert = "se_failed")
       return(invisible(NULL))
     }
     if (is.null(an)) {
@@ -3627,9 +3731,7 @@ se_report <- function(fit, lost, act) {
   # vcov() would otherwise say it again
   fit$cache$warned_nonfinite_cov <- TRUE
   ex <- se_explained_pars(fit)
-  # a family's own verdict is about identification, so it explains every
-  # lost parameter but one a bound holds, which it does not mention
-  lost <- lost[!names(lost) %in% ex$pars & !(ex$family & lost != "bound")]
+  lost <- lost[!names(lost) %in% ex$pars]
   # a latent block at its limit is said by latres_limit_report(), whose
   # message names those parameters and says their Est.Error is NA: a
   # bernoulli ar(cov = TRUE) fit with sderr at 0.0015 and ar[1] at 1, a
@@ -3647,20 +3749,24 @@ se_report <- function(fit, lost, act) {
   # fit, the same split check_re_structure() makes
   said <- bnd & se_par_grouped(fit, names(lost)) &
     !latres_limit_par(fit, names(lost))
-  if (any(said)) se_boundary_act(act, se_boundary_message(fit, lost[said]))
+  if (any(said)) {
+    se_boundary_act(act, se_boundary_message(fit, lost[said]),
+                    pars = names(lost)[said])
+  }
   # family parameters at the end of their range, which leave nothing
   # undetermined, are the family's limiting case: a boundary fit too
   quiet <- lost == "limit" & se_limit_quiet(fit, lost)
   # a subclass of its own, which the nonlinear restart reads as the flat
   # direction it is (nl_flat_warning())
   if (any(quiet)) {
-    se_boundary_act(act, se_limit_message(fit, lost[quiet]),
-                    class = c("frmtmb_limit_fit", "frmtmb_boundary_fit"))
+    se_boundary_act(act, se_limit_message(fit, lost[quiet]), cert = "limit",
+                    pars = names(lost)[quiet])
   }
   if (any(!bnd & !quiet)) {
     re_check_act(act, latres_par_text(fit, se_lost_message(fit,
                                                            lost[!bnd &
-                                                                  !quiet])))
+                                                                  !quiet])),
+                 cert = "lost_se", pars = names(lost)[!bnd & !quiet])
   }
   invisible(NULL)
 }
@@ -3783,11 +3889,15 @@ se_par_grouped <- function(fit, nms) {
 #' "ignore" is silent and "stop" stops.
 #'
 #' @noRd
-se_boundary_act <- function(what, msg, class = "frmtmb_boundary_fit") {
+se_boundary_act <- function(what, msg, cert = "boundary",
+                            pars = character(0), held = character(0)) {
+  # an edge of the certificate (R/cert.R), whose class an error under
+  # "stop" keeps
   switch(what %||% "warning",
          ignore = invisible(NULL),
-         stop = frm_stop(msg, call. = FALSE),
-         frm_message(msg, class = class))
+         stop = cert_signal(msg, cert, pars = pars, kind = "error",
+                            held = held),
+         cert_signal(msg, cert, pars = pars, held = held))
 }
 
 #' The covariance parameters at the edge of their parameter space: a
@@ -4346,7 +4456,12 @@ se_deferred_report <- function(fit, sdr) {
   act <- if (is.environment(fit$cache)) fit$cache$se_deferred
   if (is.null(act) || se_muffled_inside()) return(invisible(NULL))
   fit$cache$se_deferred <- NULL
-  se_report(fit, sdr$se_lost, act)
+  # what it says joins the certificate (fit_cert())
+  withCallingHandlers(se_report(fit, sdr$se_lost, act),
+                      frmtmb_cert = function(cnd) {
+                        fit$cache$cert_late <- c(fit$cache$cert_late,
+                                                 cnd$cert$reasons)
+                      })
   # a family check that reads the covariance waited with it
   fit_end_deferred_checks(fit)
 }
@@ -4385,31 +4500,36 @@ se_flush_deferred <- function(fit) {
   invisible(NULL)
 }
 
-#' What other checks have already explained: `list(family, pars)`.
+#' What other checks have already explained: `list(pars)`.
 #'
 #' Precedence is per parameter. An earlier warning explains the
-#' parameters it is about and no others:
+#' parameters it is about and no others, so a verdict on one parameter
+#' does not hide another verdict on the same fit:
 #'
 #' - the structural checks that run before the fit name theirs, and
 #'   record them as the frame attribute `se_explained` only when they
 #'   warned, not under "ignore": a grouping factor with one level
 #'   explains that term's standard deviation, an observation-level
-#'   effect its standard deviation and the residual sd (`pars`);
-#' - a family's fit-end check (fit_end_checks()) cannot name outer
-#'   parameters, and what it reports is identification, so it explains
-#'   every lost parameter except one a bound holds (`family`);
+#'   effect its standard deviation and the residual sd;
+#' - a family's fit-end check (fit_end_checks()) and the nonlinear
+#'   flat-direction warning (nl_flat_message()) record the parameters
+#'   their warning is about (se_explain()); a warning that names none
+#'   explains none. Explaining every lost parameter instead hid the
+#'   boundary message of a group sd at 0 beside the nonlinear alias of
+#'   `y ~ a + b + c * x`, `a ~ 1 + (1 | g)`, on 20 of 20 ulp draws;
 #' - the separation warning of check_convergence() explains the
-#'   coefficients it names (`pars`);
+#'   coefficients it names;
 #' - the convergence verdict explains the whole fit, and se_check()
 #'   returns before asking.
 #'
 #' @noRd
 se_explained_pars <- function(fit) {
-  fam <- !is.null(fit$cache$se_explained)
+  # the parameters a fit-end verdict named (se_explain())
+  named <- fit$cache$se_explained_named %||% character(0)
   # the coefficients check_convergence() named in its separation warning
-  sep <- fit$cache$se_explained_sep %||% character(0)
+  sep <- c(fit$cache$se_explained_sep %||% character(0), named)
   ent <- attr(fit$frame, "se_explained")
-  if (!length(ent)) return(list(family = fam, pars = sep))
+  if (!length(ent)) return(list(pars = sep))
   om <- outer_par_map(fit)
   th <- om$names[om$comp == "theta"]
   bd <- names(fit$frame[["par_template"]][["betad"]])
@@ -4423,7 +4543,49 @@ se_explained_pars <- function(fit) {
       }
     }
   }
-  list(family = fam, pars = c(out[!is.na(out)], sep))
+  list(pars = c(out[!is.na(out)], sep))
+}
+
+#' Record the outer parameters a fit-end verdict names (se_explained_pars()),
+#' just before it warns. `pars` are outer parameter names (se_lp_pars(),
+#' outer_par_names() for a verdict on every standard error).
+#'
+#' @noRd
+se_explain <- function(fit, pars) {
+  if (is.environment(fit$cache) && length(pars)) {
+    fit$cache$se_explained_named <- unique(c(fit$cache$se_explained_named,
+                                             pars))
+  }
+  invisible(NULL)
+}
+
+#' The outer names of the coefficients of response `resp`'s linear
+#' predictors for `dpars` (or of `lp` itself, columns `cols`). A held
+#' or nonlinear predictor contributes none of its own.
+#'
+#' @noRd
+se_lp_pars <- function(fit, resp = NULL, dpars = character(0), lp = NULL,
+                       cols = NULL) {
+  lps <- if (!is.null(lp)) list(lp) else {
+    lapply(dpars, function(dp) fit$frame[["linpreds"]][[linpred_key(resp, dp)]])
+  }
+  om <- outer_par_map(fit)
+  out <- character(0)
+  for (q in lps) {
+    if (is.null(q) || !is.null(q[["constant"]]) || is.null(q[["par"]])) next
+    cp <- q[["par"]]
+    idx <- q[["idx"]]
+    if (!is.null(cols)) idx <- idx[cols]
+    pos <- seq_along(fit$frame[["par_template"]][[cp]])
+    if (identical(cp, "betad")) {
+      pos <- setdiff(pos, fit$frame[["betad_fixed_idx"]])
+    }
+    nm <- om$names[om$comp == cp]
+    if (length(nm) != length(pos)) next
+    hit <- nm[match(idx, pos)]
+    out <- c(out, hit[!is.na(hit)])
+  }
+  unique(out)
 }
 
 #' A flat mean coefficient of a binomial-type fit that has run far out
@@ -4494,9 +4656,20 @@ se_relabel <- function(fit, lost) {
 #' size of its estimates, so a large but finite effect is not a false
 #' alarm. brglm2's detect_separation() decides the same question with a
 #' linear program; this asks it only along the direction the fit took.
+#' The claim is about the objective the fit maximized, so a direction
+#' that a proper prior's density moves is no certificate: the prior
+#' gives the objective a maximum along it (sep_prior_free()).
 #'
-#' Returns `NULL` or `list(message, pars)`, `pars` the outer names of the
-#' coefficients `d` loads on.
+#' A separation that only a proper prior holds (sep_held()) is a
+#' different verdict: the objective has a maximum, but the likelihood is
+#' flat to rounding where it is, so the data do not determine those
+#' coefficients. Its hits are returned apart, with their own text.
+#'
+#' Returns `NULL` or `list(message, pars, named, held)`: `message`,
+#' `pars` (the outer names of every coefficient of a predictor with a
+#' hit) and `named` (those `d` loads on) for the hits no prior holds,
+#' `NULL` where every hit is held; `held` the same three for the held
+#' hits, or `NULL`.
 #'
 #' @noRd
 separation_check <- function(fit) {
@@ -4523,6 +4696,10 @@ separation_check <- function(fit) {
       next
     }
     h <- tryCatch(sep_certificate(fit, lp, rspec), error = keep_missing(NULL))
+    if (is.null(h)) {
+      h <- tryCatch(sep_held(fit, lp, rspec, om, pb),
+                    error = keep_missing(NULL))
+    }
     if (is.null(h)) next
     # every coefficient of this predictor: the separated observations
     # carry no curvature, so a standard error any of them loses is lost
@@ -4543,24 +4720,87 @@ separation_check <- function(fit) {
     hits[[length(hits) + 1L]] <- h
   }
   if (!length(hits)) return(NULL)
+  held <- vapply(hits, function(h) isTRUE(h$held), NA)
+  stopped <- if (!isTRUE(fit$opt$convergence == 0)) {
+    paste0(" (", fit$opt$message, ")")
+  }
+  out <- sep_verdict(hits[!held], stopped, held = FALSE)
+  out$held <- sep_verdict(hits[held], stopped, held = TRUE)
+  out
+}
+
+#' The text and names of separation_check()'s hits of one kind: those no
+#' prior holds (`held = FALSE`), whose maximum is at infinity, or those
+#' only a prior holds. `NULL` for no hits.
+#'
+#' @noRd
+sep_verdict <- function(hits, stopped, held) {
+  if (!length(hits)) return(NULL)
   complete <- all(vapply(hits, `[[`, NA, "complete"))
   moved <- sum(vapply(hits, `[[`, 0L, "moved"))
-  msg <- paste0(
+  lead <- paste0(
     "The data separate the outcomes (", if (complete) "complete" else
       "quasi-complete", " separation): along a combination of ",
     paste(vapply(hits, `[[`, "", "label"), collapse = "; "), " every ",
-    "observation that moves (", moved, ") moves toward its own outcome, ",
-    "so the likelihood rises without end and the maximum likelihood ",
-    "estimates do not exist. The reported values are where the optimizer ",
-    "stopped",
-    if (!isTRUE(fit$opt$convergence == 0)) {
-      paste0(" (", fit$opt$message, ")")
-    },
-    ", and these coefficients have no standard error. Remove or merge ",
-    "the separating predictor, or set a prior on it (set_prior()) to ",
-    "keep it finite")
+    "observation that moves (", moved, ") moves toward its own outcome")
+  msg <- if (held) {
+    paste0(lead, ". Only the prior on these coefficients gives the ",
+           "penalized objective a maximum that way, and the likelihood is ",
+           "flat to rounding where it holds them: the standard-error check ",
+           "finds no curvature along it. The reported values are where ",
+           "the optimizer stopped", stopped, ", and these coefficients have ",
+           "no standard error. Set a narrower prior on them, or remove or ",
+           "merge the separating predictor")
+  } else {
+    paste0(lead, ", so the likelihood rises without end and the maximum ",
+           "likelihood estimates do not exist. The reported values are ",
+           "where the optimizer stopped", stopped, ", and these ",
+           "coefficients have no standard error. Remove or merge the ",
+           "separating predictor, or set a prior on it (set_prior()) to ",
+           "keep it finite")
+  }
   list(message = msg, pars = unique(unlist(lapply(hits, `[[`, "pars"))),
        named = unique(unlist(lapply(hits, `[[`, "named"))))
+}
+
+#' A separation that only a prior holds, too weakly to measure: the
+#' certificate of sep_certificate() for one linear predictor, flagged
+#' `held`, or `NULL`.
+#'
+#' A proper prior on a coefficient the separating direction moves gives
+#' the objective a maximum along it (sep_prior_free()), so the data's
+#' certificate alone is no verdict. But the further out that maximum,
+#' the less of its curvature is left: the likelihood is flat to rounding
+#' there, and the prior's curvature, `1 / s^2` under `normal(0, s)`, is
+#' all there is. When the standard-error check finds no curvature
+#' (lost as "flat", "limit" or "nocurv") on a coefficient the data's
+#' direction moves, the covariance of every coefficient it moves rests
+#' on that unmeasured direction. `normal(0, s)` on the slope of `y ~ z`,
+#' `y = z > 0`, 100 rows: at s = 1e3 and 1e4 the fit is at its maximum
+#' and its standard errors are right to 3e-5; from 1e5 the check lost
+#' the slope as "limit" and kept the intercept's, 89 percent low at
+#' 1e7 and 99 percent at 1e8, under a warning that said the other
+#' standard errors were kept. Those fits get the separation verdict
+#' instead, which names the coefficients and drops their standard
+#' errors. Not under `check_se = "ignore"`, which asks for no analysis.
+#'
+#' @noRd
+sep_held <- function(fit, lp, rspec, om, pb) {
+  if (identical(fit$control$check_se, "ignore") ||
+        is.null(sep_prior_free(fit, lp, rep(1, length(lp[["idx"]]))))) {
+    return(NULL)
+  }
+  h <- sep_certificate(fit, lp, rspec, prior = FALSE)
+  if (is.null(h)) return(NULL)
+  pos <- pb[lp[["idx"]]]
+  moved <- om$names[pos[h$cols][!is.na(pos[h$cols])]]
+  an <- se_fit_analysis(fit, force = TRUE)
+  lost <- an$lost
+  if (!any(names(lost)[lost %in% c("flat", "limit", "nocurv")] %in% moved)) {
+    return(NULL)
+  }
+  h$held <- TRUE
+  h
 }
 
 #' How many coefficients the separation warning names before it gives
@@ -4718,8 +4958,11 @@ sep_certificate_nl <- function(fit, lp, rspec) {
 #'   outside the holding set); above `sep_p_max` columns single columns
 #'   are tried instead (sep_column_cert()).
 #'
+#' `prior = FALSE` reads the data alone, ignoring the priors
+#' (sep_held()).
+#'
 #' @noRd
-sep_certificate <- function(fit, lp, rspec) {
+sep_certificate <- function(fit, lp, rspec, prior = TRUE) {
   rn <- rspec$resp_name %||% lp[["resp"]]
   y <- fit$frame[["y"]][[rn]]
   X <- patch_mo_cols(fit, lp, lp[["X"]])
@@ -4769,37 +5012,180 @@ sep_certificate <- function(fit, lp, rspec) {
     list(cols = which(dd > 1e-6 * max(dd)), moved = sum(mv),
          complete = all(mv))
   }
+  # a candidate is sought only among the directions no prior stops
+  # (sep_prior_free())
+  pf <- if (prior) sep_prior_free(fit, lp, sc)
+  if (isTRUE(pf$none)) return(NULL)
   bs <- beta * sc
-  out <- verify(bs, if (all(use)) xb else xb[use])
+  out <- if (is.null(pf)) {
+    verify(bs, if (all(use)) xb else xb[use])
+  } else {
+    verify(pf$proj(bs))
+  }
   if (!is.null(out)) return(out)
   if (all(s == 0 | tail > 1e-3)) return(NULL)
-  if (ncol(Xu) > sep_p_max) return(sep_column_cert(Xu, s))
+  if (ncol(Xu) > sep_p_max) {
+    return(sep_column_cert(Xu, s, skip = pf$touched))
+  }
   # tighter thresholds keep more observations in the holding set; the
   # certificate is exact at any of them, so trying several only widens
   # what is found
   for (tau in c(1e-3, 1e-6, 1e-9)) {
     hold <- s == 0 | tail > tau
     if (all(hold)) next
-    N <- sep_null_space(Xu[hold, , drop = FALSE], sc)
+    N <- sep_null_space(Xu[hold, , drop = FALSE], sc, pf$G0)
     if (!NCOL(N)) next
     cand <- cbind(N %*% crossprod(N, bs), N, -N)
     for (k in seq_len(NCOL(cand))) {
-      out <- verify(cand[, k])
+      out <- verify(if (is.null(pf)) cand[, k] else pf$proj(cand[, k]))
       if (!is.null(out)) return(out)
     }
   }
   NULL
 }
 
+#' The directions of one predictor's coefficients that no prior stops,
+#' for sep_certificate(), on the unit-column scale `sc`: `NULL` where no
+#' prior reads them, `list(none = TRUE)` where every direction is
+#' stopped, else `list(proj, touched, G0)`.
+#'
+#' Along a separating direction `d` the log-likelihood rises to a
+#' finite limit and no further: each observation `d` moves has a log
+#' mass below 0 that rises toward 0, and the others do not change. A
+#' prior adds the log density of each argument it reads, `u_k + t v_k`
+#' (`v_k` the entry's linear map of `d`; a centered Intercept's argument
+#' moves with every coefficient its offset names). Where some `v_k` is
+#' not 0 and the density is proper with a log density bounded above
+#' (sep_prior_stops()), the run to infinity along `d` ends: that log
+#' density goes to minus infinity as `t` grows or as it nears the end of
+#' a support that ends there, or the support's box holds the
+#' coefficient, while the likelihood stays below its limit. So the run
+#' to infinity along `d` that separation claims does not happen, and
+#' `d` proves nothing. Where every `v_k` is 0 the prior is
+#' constant along `d`, the objective rises without end as the
+#' likelihood does, and `d` is a certificate. The candidates are
+#' therefore the directions with `v = 0` for every proper entry:
+#' `proj()` projects a candidate onto them (`NULL` when nothing is
+#' left), `touched` are the columns some such entry reads (the
+#' single-column search skips them) and `G0` adds those constraints to
+#' sep_null_space(). `normal(0, 2)` on the slope of `y ~ z`, y = 1 for
+#' z > 0: the penalized fit converges with finite standard errors, and
+#' the check that ignored the prior warned and dropped them.
+#'
+#' @noRd
+sep_prior_free <- function(fit, lp, sc) {
+  ent <- tryCatch(fit_prior_entries(fit), error = keep_missing(NULL))
+  ent <- Filter(sep_prior_stops, ent %||% list())
+  if (!length(ent)) return(NULL)
+  idx <- lp[["idx"]]
+  p <- length(idx)
+  par <- lp[["par"]]
+  held <- integer(0)
+  rows <- list()
+  for (e in ent) {
+    # the argument of the density is the coefficient (when the entry is
+    # on this predictor) plus its offset's combination of coefficients
+    ow <- numeric(p)
+    o <- e[["offset"]]
+    if (!is.null(o) && identical(o[["comp"]], par)) {
+      jo <- match(o[["idx"]], idx)
+      wv <- rep_len(o[["w"]] %||% 1, length(jo))
+      ok <- !is.na(jo)
+      for (i in which(ok)) ow[jo[i]] <- ow[jo[i]] + wv[i]
+    }
+    own <- if (identical(e[["comp"]], par)) {
+      match(e[["idx"]], idx)
+    } else NA_integer_
+    for (j in own) {
+      a <- ow
+      if (!is.na(j)) a[j] <- a[j] + 1
+      nz <- which(a != 0)
+      if (length(nz) == 1L) {
+        held <- c(held, nz)
+      } else if (length(nz)) {
+        rows[[length(rows) + 1L]] <- a
+      }
+    }
+  }
+  held <- unique(held)
+  if (!length(held) && !length(rows)) return(NULL)
+  free <- setdiff(seq_len(p), held)
+  touched <- held
+  Q <- NULL
+  if (length(rows) && length(free)) {
+    A <- do.call(rbind, rows)[, free, drop = FALSE]
+    touched <- c(touched, free[colSums(abs(A)) > 0])
+    A <- sweep(A, 2L, sc[free], "/")
+    nr <- sqrt(rowSums(A^2))
+    A <- A[nr > 0, , drop = FALSE] / nr[nr > 0]
+    if (nrow(A)) {
+      q <- qr(t(A))
+      Q <- qr.Q(q)[, seq_len(q$rank), drop = FALSE]
+    }
+  }
+  if (length(free) - NCOL(Q) <= 0L) return(list(none = TRUE))
+  proj <- function(d) {
+    v <- d[free]
+    if (!is.null(Q)) v <- v - as.numeric(Q %*% crossprod(Q, v))
+    x <- numeric(p)
+    x[free] <- v
+    # a candidate that lay in the stopped directions leaves rounding
+    if (!(sqrt(sum(x^2)) > 1e-8 * sqrt(sum(d^2)))) return(NULL)
+    x
+  }
+  G0 <- NULL
+  if (p <= sep_p_max) {
+    G0 <- matrix(0, p, p)
+    diag(G0)[held] <- 1
+    if (!is.null(Q)) G0[free, free] <- G0[free, free] + tcrossprod(Q)
+  }
+  list(none = FALSE, proj = proj, touched = sort(unique(touched)), G0 = G0)
+}
+
+#' Does a resolved prior entry stop a separation (sep_prior_free())?
+#' A proper density on a coefficient's own scale whose log density is
+#' bounded above does: the objective then has a finite maximum along the
+#' direction. `flat`, the improper one, is constant and does not; a
+#' density read through a change of variables is not one a mean
+#' coefficient carries. Nor does a density infinite at an end of its
+#' support (prior_end_density(): gamma with shape below 1, beta with
+#' either shape below 1): the objective has no maximum there either.
+#' `gamma(0.5, 1)` on a separating slope stopped quietly at a local mode,
+#' 6.19, where the objective is unbounded as the slope nears 0; such a
+#' prior gets the separation verdict, as before.
+#'
+#' @noRd
+sep_prior_stops <- function(e) {
+  d <- e[["dist"]]
+  identical(e[["scale"]] %||% "internal", "internal") &&
+    isTRUE((d[["kind"]] %||% "") %in% sep_prior_kinds) &&
+    !identical(prior_end_density(d, 1L), "infinite") &&
+    !identical(prior_end_density(d, 2L), "infinite")
+}
+
+#' The proper prior densities sep_prior_stops() reads.
+#'
+#' @noRd
+sep_prior_kinds <- c("normal", "t", "logistic", "exponential", "gamma",
+                     "inv_gamma", "lognormal", "uniform", "beta")
+
 #' Single columns as certificates, for a design too wide to decompose:
 #' a column whose nonzero rows all move toward their own outcome under
 #' +e_j or -e_j (a level of a factor whose rows are all 0, or all 1) is
 #' separation by the definition, checked in O(nnz). On a 2050-level
 #' factor with `sparse_x = TRUE` and 39 levels of all 0 nothing was named.
-#' Every certified column is named.
+#' Every certified column is named. A column in `skip` (one a prior
+#' stops, sep_prior_free()) is not a candidate.
 #'
 #' @noRd
-sep_column_cert <- function(X, s) {
+sep_column_cert <- function(X, s, skip = NULL) {
+  if (length(skip)) {
+    keep_j <- setdiff(seq_len(ncol(X)), skip)
+    if (!length(keep_j)) return(NULL)
+    out <- sep_column_cert(X[, keep_j, drop = FALSE], s)
+    if (!is.null(out)) out$cols <- keep_j[out$cols]
+    return(out)
+  }
   if (inherits(X, "sparseMatrix")) {
     Xd <- methods::as(X, "CsparseMatrix")
     j <- rep.int(seq_len(ncol(Xd)), diff(Xd@p))
@@ -4837,13 +5223,15 @@ sep_p_max <- 2000L
 #' cross product, which a sparse `A` gives without being made dense.
 #' The cut, 1e-10 of the largest eigenvalue (a singular value of 1e-5
 #' of the largest), errs toward too many directions, which the caller's
-#' verification on every row makes harmless.
+#' verification on every row makes harmless. `G0`, on the same scale,
+#' adds directions to exclude (a prior's, sep_prior_free()).
 #'
 #' @noRd
-sep_null_space <- function(A, sc) {
+sep_null_space <- function(A, sc, G0 = NULL) {
   p <- ncol(A)
-  if (!nrow(A)) return(diag(1, p))
-  G <- as.matrix(Matrix::crossprod(A)) / outer(sc, sc)
+  if (!nrow(A) && is.null(G0)) return(diag(1, p))
+  G <- if (nrow(A)) as.matrix(Matrix::crossprod(A)) / outer(sc, sc) else 0
+  if (!is.null(G0)) G <- G + G0
   e <- eigen((G + t(G)) / 2, symmetric = TRUE)
   keep <- e$values <= 1e-10 * max(e$values, 0)
   e$vectors[, keep, drop = FALSE]
@@ -4960,6 +5348,13 @@ se_lost_clauses <- function(fit, lost) {
                             "the estimates run",
                           " off toward infinity and the optimizer stopped ",
                           "where its tolerances did"),
+      degenerate = paste0("a component of the ordinal mixture is a step ",
+                          "function of its predictors, a degenerate ",
+                          "boundary where its slopes and thresholds run ",
+                          "off, so ", if (one) "this estimate" else
+                            "these estimates", " and ",
+                          if (one) "its standard error" else
+                            "their standard errors", " mean nothing"),
       # "or too nearly flat": a curved ridge the profile bends along
       # slightly is named on a corrected curvature, not on zero
       flat = paste0("the likelihood is flat along ", it, ", or too nearly ",
@@ -5012,7 +5407,8 @@ se_lost_clauses <- function(fit, lost) {
   out <- character(0)
   for (r in c("bound", "limit_end", "limit_rise", "limit_sep", "limit_sep1",
               "limit_sepother", "limit_undefined", "boundary", "gpwhite",
-              "separation", "short", "flat", "illcond", "concave",
+              "separation", "degenerate", "short", "flat", "illcond",
+              "concave",
               "shortcor",
               "kinkre",
               "nonfinite", "nocurv", ald_se_reason)) {

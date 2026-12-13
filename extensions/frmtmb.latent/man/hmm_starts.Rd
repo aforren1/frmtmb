@@ -35,15 +35,21 @@ the default discards all but the best.}
 }
 \value{
 An object of class \code{frmtmb_hmm_starts}:
-\verb{$best} (the highest-likelihood fit, which is the original when no
-refit beat it, and whose own \code{call} carries the winning start by
-value so that re-evaluating it reproduces the fit), \verb{$table} (one
-row per start: \code{logLik}, \code{grad_rel}, \code{status}, \code{seconds}, and the
+\verb{$best} (the fit chosen by the rule above, which is the original
+when no refit that passes the gradient test beat it, and whose own
+\code{call} carries the winning start by
+value so that re-evaluating it reproduces the fit), \verb{$best_start}
+(its \code{start} in \verb{$table}, 0 for the original), \verb{$table} (one
+row per start: \code{logLik}, \code{grad_rel}, \code{status}, \code{seconds}, the
 \code{fn_evals} / \code{gr_evals} the optimizer took, which is a cost measure
-that does not move with the machine's load), \verb{$spread} and
+that does not move with the machine's load, and \code{conditions}, which
+is \code{NA} for the original), \verb{$spread} and
 \verb{$spread_all} (\code{NA} when only one fit is in the set, since a
 comparison that was never made is not a spread of zero), \verb{$modes},
-\verb{$mode_tol} (the one threshold above), and the counts. Each
+\verb{$mode_tol} (the one threshold above), \verb{$conditions} (a list with
+one element per refit, each a list of the conditions it raised),
+and the counts \code{n_converged}, \code{n_not_converged}, \code{n_warned} and
+\code{n_error}. Each
 \code{logLik} is the value the refit maximized,
 \code{\link[frmtmb:logLik_penalized]{frmtmb::logLik_penalized()}}: under a prior that holds the log
 prior, and without one it is \code{logLik()}.
@@ -59,26 +65,45 @@ optimizer converged to the answer" stop being the same sentence.
 \section{What the numbers mean}{
 
 \describe{
-\item{the spread}{The range of the log-likelihood over the refits
-that CONVERGED. A second spread is printed over every refit that
-finished, converged or not, because a summary that silently drops
-the runs that disagreed reports a spread that is tight for the
-wrong reason.}
+\item{the spread}{The range of the log-likelihood over the original
+and the refits that pass the gradient test, converged or warned. A
+second spread is printed over every refit that finished, converged
+or not, because a summary that silently drops the runs that
+disagreed reports a spread that is tight for the wrong reason.}
 \item{converged}{A refit counts as converged when it returns
-without error and its largest absolute gradient, divided by the
-absolute log-likelihood it reached, is at most \code{grad_tol}. The
-ratio rather than the gradient itself is what is tested, because
-on a long chain the objective's own magnitude sets the scale the
-optimizer stops at.}
+without error, its certificate (\code{fit$cert}, see
+\link[frmtmb:frmtmb-certificate]{frmtmb::frmtmb-certificate}) is "certified" or "certified, edge",
+and its largest absolute gradient, divided by the absolute
+log-likelihood it reached, is at most \code{grad_tol}. The ratio rather
+than the gradient itself is what is tested, because on a long
+chain the objective's own magnitude sets the scale the optimizer
+stops at.}
+\item{warned}{A refit that passes the gradient test but whose
+certificate is not "certified", such as a stop that is short at a
+tighter \code{grad_tol} of \code{\link[frmtmb:frmtmb_control]{frmtmb::frmtmb_control()}}. It is in both
+spreads and in the modes. A parameter at an edge of its range,
+such as a variance at its boundary, does not make a refit warned.}
 \item{the modes}{Refits whose log-likelihoods agree to within
 \code{grad_tol^2} times the original fit's log-likelihood are counted
 as the same optimum. Two modes with a wide gap between them is
 the finding; one mode found \code{n} times is the reassurance.}
+\item{\verb{$best}}{Chosen after the last refit, from the whole table.
+The top is the highest log-likelihood among the original and the
+refits that pass the gradient test, and the candidates are those
+fits within the mode threshold of the top. \verb{$best} is the original
+when the original is a candidate and its certificate is
+"certified" or "certified, edge". Otherwise it is the candidate
+refit of highest log-likelihood among those not warned; when every
+candidate refit is warned, the original if it is a candidate, and
+else the warned candidate of highest log-likelihood. Ties go to the
+earlier refit. So the choice does not depend on the order of the
+refits. A warned \verb{$best} keeps the status "warned", and its
+warning, raised again, says that it is the returned fit.}
 }
 
-That last threshold is returned as \verb{$mode_tol}, and the same value
-decides all three questions this function answers: whether a refit
-displaces \verb{$best}, whether the summary says the original found a
+The mode threshold is returned as \verb{$mode_tol}, and the same value
+decides all three questions this function answers: which fits are
+candidates for \verb{$best}, whether the summary says the original found a
 local optimum, and how the modes are merged. \strong{It moves as the SQUARE
 of \code{grad_tol}}, so loosening the convergence test by a factor of 100
 loosens the merge threshold by 10 000. That is deliberate and it has
@@ -87,6 +112,38 @@ detection survives every \code{grad_tol} up to about 0.08 and is gone at
 0.086, where the threshold has grown past the gap itself. The default
 of 1e-3 puts the threshold at about 1e-03 log-likelihood units on a
 fit of -1096, which is seven orders of magnitude below that gap.
+}
+
+\section{What the refits raise}{
+
+Each refit is a call of \code{\link[frmtmb:frm]{frmtmb::frm()}}. The warnings and messages
+of that call reach the caller of \code{hmm_starts()} with the classes that
+the refit gave them. A base R warning or message also gets
+\code{frmtmb_warning} or \code{frmtmb_message} as its first class, so the
+\code{conditions} column of \verb{$table} (below) shows its base class, such as
+\code{simpleWarning}, where the raised condition starts with
+\code{frmtmb_warning}. \code{hmm_starts()} raises them after the last refit,
+one condition per class, and for a condition of the certificate one
+per class and reasons (a stop short by its code and one short by its
+gradient are two). When several refits raise the same, the condition
+comes once. Its text names those refits and then gives the text of
+the first one. Its field \code{refits} holds their indexes, and its field
+\code{conditions} holds the condition of each refit. Thus a handler for a
+class such as \code{frmtmb_cert_short} in \code{withCallingHandlers()} sees the
+condition as it does for one fit.
+The \code{conditions} column of \verb{$table} gives the most specific class of
+each condition per refit, and \verb{$conditions} holds all of them in
+refit order.
+
+To keep the result, handle these warnings with \code{withCallingHandlers()}
+or \code{suppressWarnings()}, not \code{tryCatch()}. A \code{tryCatch()} handler for
+a warning, or \code{options(warn = 2)}, ends the call at the first warning
+and returns no result, as it does for \code{\link[frmtmb:frm]{frmtmb::frm()}}.
+
+A refit that errored reached no fit: its error and the conditions it
+raised before the error are in \verb{$conditions} and the table, and none
+of them is raised again. The original fit's own conditions were
+raised by its own call and are not repeated.
 }
 
 \section{What it costs, and what \code{n} to use}{

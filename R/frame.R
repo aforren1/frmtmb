@@ -1070,8 +1070,8 @@ check_cs_identified <- function(X, cs_info, lp_key, mo_info = list()) {
   # term that the population-level design alone already absorbs is a
   # different and PRE-EXISTING problem, which nothing reports today -
   # `yo ~ mo(m) + m` fits with a negative covariance eigenvalue (-6441)
-  # and 6 of 6 non-finite standard errors, in silence. Filed in
-  # the backlog; refusing it here would be a change about mo()
+  # and 6 of 6 non-finite standard errors, in silence. It is not
+  # refused here: that would be a change about mo()
   # rather than about cs().
   bz <- rnk(cbind(M, Z))
   for (mi in mo_info) {
@@ -3314,8 +3314,8 @@ frame_raw_vars <- function(mf, data, rhs, env = NULL) {
   rows <- match(rownames(mf), rn_data)
   if (anyNA(rows)) return(NULL)
   pick <- function(x) if (is.null(dim(x))) x[rows] else x[rows, , drop = FALSE]
-  # a predictor keeps R's lookup in the formula environment (user
-  # decision of 2026-09-30), so a variable found there, one value per
+  # a predictor keeps R's lookup in the formula environment, as lm()
+  # does, so a variable found there, one value per
   # row of the data, is a raw variable as a column is; a function or a
   # constant of another length is not
   out <- list()

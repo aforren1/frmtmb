@@ -42,7 +42,7 @@
 #' where the caller chose another optimizer or an earlier stop
 #' (optctrl_stops_earlier()), as for sd_up_escape(). A quadrature fit
 #' has no smooth. `frmtmb_control(smooth_sd_refit = FALSE)` turns it off
-#' in fit_assembled() (user decision of 2026-11-24).
+#' in fit_assembled().
 #'
 #' Returns the better optimum, with the objective's state left at it and
 #' `smooth_sd_refit` holding the gain and the sds whose runs were kept,

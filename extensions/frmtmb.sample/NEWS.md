@@ -1,3 +1,10 @@
+# frmtmb.sample 0.32.1
+
+Needs frmtmb 0.89.0: the tests catch the condition classes of the
+certificate of a fit (`frmtmb_cert_edge`), which replace the classes
+they caught before. The package's behavior is unchanged: only code
+comments and the wording of `?posterior_epred` changed.
+
 # frmtmb.sample 0.32.0
 
 * BREAKING: `rhat()` and `neff_ratio()` refuse an argument they do not

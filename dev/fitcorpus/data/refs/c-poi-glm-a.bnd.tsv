@@ -1,0 +1,3 @@
+id	key	p	shift_diff	at_limit
+c-poi-glm-a	beta:(Intercept)	0.32914543075417241	NA	FALSE
+c-poi-glm-a	beta:x	0.41765604179735855	NA	FALSE

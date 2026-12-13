@@ -27,7 +27,7 @@ layout_data <- function(n = 120, seed = 20261111) {
   d
 }
 
-quiet_fit <- function(expr) suppressMessages(allow_at_max(expr))
+quiet_fit <- function(expr) suppressMessages(expr)
 
 test_that("variables() of a distributional fit is in brms's order", {
   d <- layout_data()

@@ -1,0 +1,5 @@
+id	key	p	shift_diff	at_limit
+n-ald-sigma-bound	beta:(Intercept)	-0.39012226045108078	NA	FALSE
+n-ald-sigma-bound	beta:x	 0.82820947407931389	NA	FALSE
+n-ald-sigma-bound	betad:sigma_(Intercept)	-1.80590000000000006	NA	FALSE
+n-ald-sigma-bound	betad:quantile_(Intercept)	-1.50115365054728733	NA	FALSE

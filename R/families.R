@@ -66,7 +66,10 @@
 #'   family whose likelihood is floored or degenerate in some region had
 #'   no way to report it. Warn from it rather than stopping; a hook that
 #'   throws is caught, reported as a warning naming the family, and the
-#'   fit is returned regardless.
+#'   fit is returned regardless. A warning that says the estimate is not
+#'   the maximum, or that a standard error means nothing, is a verdict of
+#'   the fit's certificate: give it with `frm_warning(cert = )` (see
+#'   [frm_warning()]), or the fit reads "certified".
 #'
 #'   `post$curve_check(fit, resp)` is the refusal that `fit_check` is
 #'   not. [frm_curve()], [frm_curve_deriv()] and [frm_curve_feature()]
@@ -3702,9 +3705,16 @@ zoi_beta_fit_check <- function(fit, resp) {
            if (n0 > 0L) "y" else "1 - y", ", or hold coi at a value ",
            "with bf(coi = )")
   }
-  frm_warning("zero_one_inflated_beta: the response ",
-              if (length(fit$spec$responses) > 1L) paste0(resp, " "),
-              what, call. = FALSE)
+  pars <- if (n0 + n1 == 0L) outer_par_names(fit) else {
+    se_lp_pars(fit, resp, "coi")
+  }
+  se_explain(fit, pars)
+  # a verdict of the certificate: the warning holds these parameters
+  # from the standard-error check and the flat-direction test, so as a
+  # plain warning it left the fit "certified"
+  cert_say("zero_one_inflated_beta: the response ",
+           if (length(fit$spec$responses) > 1L) paste0(resp, " "),
+           what, cert = "zoi_coi", pars = pars)
   invisible(NULL)
 }
 
@@ -3857,12 +3867,16 @@ xbeta_fit_check <- function(fit, resp) {
     }
   }
   if (is.null(why)) return(invisible(NULL))
-  frm_warning("xbeta: the response ",
-              if (length(fit$spec$responses) > 1L) paste0(resp, " "),
-              "has no exact 0 or 1, so only the interior shape places ",
-              "kappa, and this fit does not place it: ", why, ". Its ",
-              "standard error is not usable. Compare with Beta(), or ",
-              "hold kappa at a value with bf(kappa = )", call. = FALSE)
+  pars <- se_lp_pars(fit, lp = lp)
+  se_explain(fit, pars)
+  # a record, not a plain warning: see zoi_beta_fit_check()
+  cert_say("xbeta: the response ",
+           if (length(fit$spec$responses) > 1L) paste0(resp, " "),
+           "has no exact 0 or 1, so only the interior shape places ",
+           "kappa, and this fit does not place it: ", why, ". Its ",
+           "standard error is not usable. Compare with Beta(), or ",
+           "hold kappa at a value with bf(kappa = )",
+           cert = "xbeta_kappa", pars = pars)
   invisible(NULL)
 }
 
@@ -5746,31 +5760,37 @@ ord_fit_check <- function(fit, resp, k = NULL) {
          any(lpm[["idx"]] %in% e$idx))
   }, NA))
   dnm <- paste0("disc", sfx)
-  frm_warning(fam[["family"]], ": ", dnm, " has an intercept",
-              if (spans) {
-                paste0(" (its columns, ",
-                       paste(colnames(lp[["X"]])[j], collapse = ", "),
-                       ", add up to one)")
-              },
-              ", which the ",
-              "likelihood cannot tell apart from the scale of the ",
-              "thresholds, so ",
-              if (pinned) {
-                paste0("only the priors on the thresholds or on the ",
-                       "coefficients of mu", sfx, " place it. ")
-              } else {
-                paste0("it, the thresholds and the coefficients of mu",
-                       sfx, " have no usable standard error. ")
-              },
-              if (spans) {
-                paste0("Leave out one of those columns, or hold them with ",
-                       "a prior on class = \"b\", dpar = \"", dnm, "\"")
-              } else {
-                paste0("Write ", dnm, " ~ 0 + ..., or hold the intercept ",
-                       "with a prior, as brms does with its default ",
-                       "set_prior(\"normal(0, 1)\", class = \"Intercept\", ",
-                       "dpar = \"", dnm, "\")")
-              }, call. = FALSE)
+  om <- outer_par_map(fit)
+  pars <- c(se_lp_pars(fit, lp = lp, cols = j), if (!pinned) {
+    c(om$names[om$comp == tau_nm], se_lp_pars(fit, lp = lpm))
+  })
+  se_explain(fit, pars)
+  # a record, not a plain warning: see zoi_beta_fit_check()
+  cert_say(fam[["family"]], ": ", dnm, " has an intercept",
+           if (spans) {
+             paste0(" (its columns, ",
+                    paste(colnames(lp[["X"]])[j], collapse = ", "),
+                    ", add up to one)")
+           },
+           ", which the ",
+           "likelihood cannot tell apart from the scale of the ",
+           "thresholds, so ",
+           if (pinned) {
+             paste0("only the priors on the thresholds or on the ",
+                    "coefficients of mu", sfx, " place it. ")
+           } else {
+             paste0("it, the thresholds and the coefficients of mu",
+                    sfx, " have no usable standard error. ")
+           },
+           if (spans) {
+             paste0("Leave out one of those columns, or hold them with ",
+                    "a prior on class = \"b\", dpar = \"", dnm, "\"")
+           } else {
+             paste0("Write ", dnm, " ~ 0 + ..., or hold the intercept ",
+                    "with a prior, as brms does with its default ",
+                    "set_prior(\"normal(0, 1)\", class = \"Intercept\", ",
+                    "dpar = \"", dnm, "\")")
+           }, cert = "ord_disc_intercept", pars = pars)
   invisible(NULL)
 }
 
@@ -6599,7 +6619,7 @@ mixture_mu_start <- function(y, aterms, p, bounded) {
 #' components are of different families (`mixture(cumulative(),
 #' sratio())`) is also refitted once with the components' parameters
 #' swapped between the families, and keeps that fit when it is higher
-#' and passes the degenerate test (message class `frmtmb_mixture_swap`);
+#' and passes the degenerate test (message class `frmtmb_cert_moved`);
 #' see `starts` in [frmtmb_control()]. The fit warns when a component ends
 #' at such a point: when doubling all its latent distances (or, with
 #' `cs()`, one threshold's)
@@ -7658,15 +7678,19 @@ mixture_ord_ident_check <- function(fit, resp, fam, mx) {
     np <- length(fit$opt$par)
     n_held <- mixture_ord_n_held(fit, held)
     if (np - n_held > n_id) {
-      frm_warning(fam[["family"]], ": no distributional parameter has a ",
-                  "predictor, so every row has the same category ",
-                  "distribution", if (length(nth) > 1L) " in its group",
-                  ", and the likelihood sees its ", n_id,
-                  " free proportions through ", np, " parameters",
-                  if (n_held) paste0(", ", n_held, " of them held by a ",
-                                     "prior"),
-                  ". The components are not identified; give them ",
-                  "predictors, or priors", call. = FALSE)
+      se_explain(fit, outer_par_names(fit))
+      # each of the three is a record, not a plain warning: see
+      # zoi_beta_fit_check()
+      cert_say(fam[["family"]], ": no distributional parameter has a ",
+               "predictor, so every row has the same category ",
+               "distribution", if (length(nth) > 1L) " in its group",
+               ", and the likelihood sees its ", n_id,
+               " free proportions through ", np, " parameters",
+               if (n_held) paste0(", ", n_held, " of them held by a ",
+                                  "prior"),
+               ". The components are not identified; give them ",
+               "predictors, or priors", cert = "ord_mix_unidentified",
+               pars = outer_par_names(fit))
     }
     return(invisible(NULL))
   }
@@ -7684,14 +7708,17 @@ mixture_ord_ident_check <- function(fit, resp, fam, mx) {
         all(vapply(hu, function(d) one_number(lp_of(d)), NA)) &&
         all(vapply(thetas, function(d) one_number(lp_of(d)), NA)) &&
         n_free - n_hold > K) {
-    frm_warning(fam[["family"]], ": with ", paste(hu, collapse = ", "),
-                " and the mixing weights each a single number, the ",
-                "likelihood sees only P(Y = 0) and each component's ",
-                "share of the rows above it, ", K, " numbers for ",
-                n_free, " parameters, so hu and theta have no ",
-                "usable standard error. Give an hu<k> a predictor, hold ",
-                "them with priors, as brms does with beta(1, 1), or use ",
-                "one hurdle_cumulative() component", call. = FALSE)
+    pars <- se_lp_pars(fit, resp, c(hu, thetas))
+    se_explain(fit, pars)
+    cert_say(fam[["family"]], ": with ", paste(hu, collapse = ", "),
+             " and the mixing weights each a single number, the ",
+             "likelihood sees only P(Y = 0) and each component's ",
+             "share of the rows above it, ", K, " numbers for ",
+             n_free, " parameters, so hu and theta have no ",
+             "usable standard error. Give an hu<k> a predictor, hold ",
+             "them with priors, as brms does with beta(1, 1), or use ",
+             "one hurdle_cumulative() component", cert = "ord_mix_hurdle",
+             pars = pars)
   }
   # shared thresholds and no mu predictor make the components one
   # distribution only when they ARE one: the same family, link and
@@ -7709,12 +7736,14 @@ mixture_ord_ident_check <- function(fit, resp, fam, mx) {
     same(function(cp) cp[["threshold"]] %||% "flexible")
   if (isTRUE(mx$shared) && no_mu && !isTRUE(fam[["extra_cat"]]) &&
         identical_comps) {
-    frm_warning(fam[["family"]], ": order = \"mu\" shares the thresholds, ",
-                "and no mu<k> has a predictor, so the components are one ",
-                "distribution and the mixing weights are not in the ",
-                "likelihood. Give the mu<k> predictors, or use order = ",
-                "\"none\", where each component has thresholds of its own",
-                call. = FALSE)
+    pars <- se_lp_pars(fit, resp, thetas)
+    se_explain(fit, pars)
+    cert_say(fam[["family"]], ": order = \"mu\" shares the thresholds, ",
+             "and no mu<k> has a predictor, so the components are one ",
+             "distribution and the mixing weights are not in the ",
+             "likelihood. Give the mu<k> predictors, or use order = ",
+             "\"none\", where each component has thresholds of its own",
+             cert = "ord_mix_order_mu", pars = pars)
   }
   invisible(NULL)
 }
@@ -7872,6 +7901,53 @@ mixture_ord_degenerate_check <- function(fit, resp, only = NULL) {
                "where the category's probability would be negative")
       }), collapse = "; "), ")")
   }, "")
+  # the named components' mu and disc, and their thresholds: all of
+  # them, or those at the positions `at` of the threshold vector
+  comp_pars <- function(i, lp = TRUE, at = NULL) {
+    k <- dg$component[i]
+    lpk <- fit$frame[["linpreds"]][[linpred_key(resp, paste0("mu", k))]]
+    ob <- if (!is.null(lpk)) ord_lp_block(fit$frame, fit$spec, lpk)
+    om <- outer_par_map(fit)
+    th <- if (!is.null(ob$comp)) om$names[om$comp == ob$comp]
+    # where the family has one raw parameter per threshold, the raw
+    # parameter at the threshold's position carries its direction (for
+    # cumulative, raw j > 1 is the log gap below threshold j, which is the
+    # direction of a threshold run off upward); otherwise each moves them
+    # all
+    if (!is.null(at) && length(th) == length(as.numeric(
+      ord_threshold_values(ob$fam, fit$estimates[[ob$comp]])))) {
+      th <- th[at[at >= 1L & at <= length(th)]]
+    }
+    c(if (lp) se_lp_pars(fit, resp, paste0(c("mu", "disc"), k)), th)
+  }
+  # explained, unless a threshold named by its standard error leaves the
+  # check's own list standing (the class below)
+  if (!any(unplaced) && !any(nose & !bad)) {
+    se_explain(fit, unlist(lapply(which(bad), comp_pars)))
+  }
+  # what the verdict's directions are: a step function runs off in its
+  # slopes and thresholds together; the other endings move only the
+  # thresholds they name, and the placed ones keep their reading (two
+  # run-off thresholds held all six of two components, whose four placed
+  # ones have standard errors of 0.43 to 1.07)
+  ends <- attr(dg, "ends")
+  each <- attr(se, "each")
+  held <- unlist(lapply(which(bad), function(i) {
+    if (step[i]) return(comp_pars(i))
+    e <- ends[[i]]
+    at <- c(if (runoff[i]) e$far,
+            if (isTRUE(dg$collapsed[i])) e$collapsed,
+            if (shut[i]) e$closed,
+            if (unplaced[i]) which(each[[i]] > mixture_ord_se_cut))
+    comp_pars(i, FALSE, unique(at))
+  }))
+  # a step function's estimates run off, and the warning says their
+  # standard errors mean nothing: vcov() and summary() show none, with
+  # that reason, as every verdict that says a standard error does not
+  # exist does. Finite values there were 1.75e5 to 7.28e135 on the
+  # reference BLAS and 1.64e4 to 3.78e4 on OpenBLAS for one fit
+  st <- unlist(lapply(which(step & bad), comp_pars))
+  if (length(st)) cert_flat_lose(fit, st, why = "degenerate")
   ms <- fit$opt[["mixture_starts"]]
   n_starts <- if (is.null(ms)) 0 else ms[["starts"]]
   # no fit runs jittered starts by default (they cost 5 to
@@ -7893,23 +7969,27 @@ mixture_ord_degenerate_check <- function(fit, resp, only = NULL) {
     paste0("None of ", n_starts, " jittered starts reached a maximum ",
            "without a step function. ")
   }
-  frm_warning(fam[["family"]], ": ", paste(what, collapse = "; "),
-              " ended at a degenerate boundary. Maximum likelihood for ",
-              "an ordinal mixture often has its supremum there, so its ",
-              "estimates run off and their standard errors mean ",
-              "nothing. ", lead,
-              if (n_starts == 0) "hold" else "Hold",
-              " the component with priors, as brms does (class ",
-              "Intercept and b with dpar = \"mu<k>\"), or use fewer ",
-              "components", call. = FALSE,
-              # a threshold this check names by its standard error leaves
-              # the standard-error check's own list of lost parameters
-              # standing, which can name more; so does a
-              # component it passes whose threshold that check lost,
-              # which no warning named
-              class = if (any(unplaced) || any(nose & !bad)) {
-                "frmtmb_ord_unplaced"
-              })
+  msg <- paste0(fam[["family"]], ": ", paste(what, collapse = "; "),
+                " ended at a degenerate boundary. Maximum likelihood for ",
+                "an ordinal mixture often has its supremum there, so its ",
+                "estimates run off and their standard errors mean ",
+                "nothing. ", lead,
+                if (n_starts == 0) "hold" else "Hold",
+                " the component with priors, as brms does (class ",
+                "Intercept and b with dpar = \"mu<k>\"), or use fewer ",
+                "components")
+  # a threshold this check names by its standard error leaves the
+  # standard-error check's own list of lost parameters standing, which can
+  # name more; so does a component it passes whose threshold that check
+  # lost, which no warning named. Either way the verdict is a record of
+  # the certificate's SE level, which names the parameters its directions
+  # move, so that the flat-direction test (cert_flat_check()) does not
+  # name one a second time. A plain warning left no record: under
+  # check_se = "ignore", with no standard errors to read, a step-function
+  # component that said its estimates run off read "certified"
+  cert_signal(msg, if (any(unplaced) || any(nose & !bad)) {
+    "ord_unplaced"
+  } else "ord_degenerate", pars = held)
   invisible(NULL)
 }
 
@@ -7927,7 +8007,9 @@ mixture_ord_degenerate_check <- function(fit, resp, only = NULL) {
 #' Attribute `lost`:
 #' per component, whether the check lost the standard error of one of
 #' its raw threshold parameters, whose covariance entries are then no
-#' standard error.
+#' standard error. Attribute `each`: per component, each threshold's
+#' standard error on the same scale (NA where the data place none), so
+#' that a verdict names the threshold above the cut.
 #'
 #' `lost_inf = TRUE`, as `mixture_ord_start_class()` asks: a threshold
 #' the data place that moves with such a parameter reads `Inf`. Read as
@@ -7949,6 +8031,7 @@ mixture_ord_thres_se <- function(fit, resp, force = FALSE,
   K <- rspec$family[["mix"]][["ord"]]$K
   out <- rep(NA_real_, K)
   lost_k <- rep(FALSE, K)
+  each <- vector("list", K)
   attr(out, "lost") <- lost_k
   if (identical(fit$control$check_se, "ignore")) return(out)
   sdr <- fit$cache$sdr
@@ -8001,12 +8084,16 @@ mixture_ord_thres_se <- function(fit, resp, force = FALSE,
     if (lost_inf && length(lost_raw)) {
       v[rowSums(abs(J[, lost_raw, drop = FALSE])) > 0] <- Inf
     }
+    disc <- stats::median(as.numeric(dp[[paste0("disc", k)]] %||% 1))
+    ek <- rep(NA_real_, nth)
+    ek[keep] <- sqrt(pmax(v, 0) * wm) * disc
+    each[[k]] <- ek
     v <- v[!is.na(v)]
     if (!length(v)) next
-    disc <- stats::median(as.numeric(dp[[paste0("disc", k)]] %||% 1))
     out[k] <- sqrt(max(v, 0) * wm) * disc
   }
   attr(out, "lost") <- lost_k
+  attr(out, "each") <- each
   out
 }
 
@@ -8110,6 +8197,12 @@ mixture_ord_start_class <- function(fit, resp) {
 #'   any row gives the category.
 #' - `weight`: the component's mixing weight, averaged over the rows.
 #'
+#' Attribute `ends`: per component, the positions in its threshold
+#' vector that each ending names, `far` (no row within 50), `collapsed`
+#' (both of a tied pair) and `closed` (the two that bound the closed
+#' category), so that a verdict holds those thresholds and not the
+#' placed ones.
+#'
 #' @noRd
 mixture_ord_degeneracy <- function(fit, resp) {
   rspec <- fit$spec$responses[[resp]]
@@ -8140,6 +8233,7 @@ mixture_ord_degeneracy <- function(fit, resp) {
   }
   ll0 <- ll_at(dp)
   out <- NULL
+  ends <- list()
   for (k in seq_len(mx$K)) {
     lp <- fit$frame[["linpreds"]][[linpred_key(resp, paste0("mu", k))]]
     ob <- ord_lp_block(fit$frame, fit$spec, lp)
@@ -8158,6 +8252,10 @@ mixture_ord_degeneracy <- function(fit, resp) {
     collapsed <- FALSE
     closed <- Inf
     closed_row <- NA_integer_
+    # the thresholds each ending names, by position in tau
+    end_far <- integer(0)
+    end_coll <- integer(0)
+    end_closed <- integer(0)
     # a threshold that bounds only categories no row takes (thres(x = )
     # above the data) runs off whatever the component does, and
     # thres_fit_check() already says so: it is left out here, or every
@@ -8171,11 +8269,13 @@ mixture_ord_degeneracy <- function(fit, resp) {
       # the same double up to rounding: a twin of the same likelihood
       # 1e-15 apart passed where the tied point warned (cum_cum,
       # seed 5)
-      if (ob$ordered && length(tg) > 1L &&
-            any(diff(tg) <= 8 * .Machine$double.eps *
-                  pmax(1, abs(tg[-1L])) &
-                  keep[-1L] & keep[-length(keep)])) {
+      tie <- if (ob$ordered && length(tg) > 1L) {
+        which(diff(tg) <= 8 * .Machine$double.eps * pmax(1, abs(tg[-1L])) &
+                keep[-1L] & keep[-length(keep)])
+      }
+      if (length(tie)) {
         collapsed <- TRUE
+        end_coll <- c(end_coll, jg[c(tie, tie + 1L)])
       }
       r <- which(gi == g)
       if (!length(r) || !any(keep)) next
@@ -8192,6 +8292,8 @@ mixture_ord_degeneracy <- function(fit, resp) {
           if (any(!is.na(gap)) && min(gap, na.rm = TRUE) < closed) {
             closed <- min(gap, na.rm = TRUE)
             closed_row <- r[mid][which.min(gap)]
+            oc <- own[mid][which.min(gap)]
+            end_closed <- jg[c(oc - 1L, oc)]
           }
         }
       }
@@ -8199,10 +8301,12 @@ mixture_ord_degeneracy <- function(fit, resp) {
       reach <- max(reach, A, na.rm = TRUE)
       # an all-NaN column has no closest row, and min() of nothing
       # warns
-      near <- max(near, vapply(seq_len(ncol(A)), function(j) {
+      nj <- vapply(seq_len(ncol(A)), function(j) {
         v <- A[, j][!is.na(A[, j])]
         if (length(v)) min(v) else 0
-      }, 0))
+      }, 0)
+      near <- max(near, nj)
+      end_far <- c(end_far, jg[keep][nj > 50])
     }
     # every latent distance of the component doubled at once
     d2 <- dp
@@ -8246,7 +8350,10 @@ mixture_ord_degeneracy <- function(fit, resp) {
                                  closed = closed, closed_row = closed_row,
                                  weight = mean(exp(rep(lpi[[k]],
                                                        length.out = n)))))
+    ends[[k]] <- list(far = unique(end_far), collapsed = unique(end_coll),
+                      closed = end_closed)
   }
+  attr(out, "ends") <- ends
   out
 }
 
@@ -9937,7 +10044,7 @@ as_frmtmb_family <- function(x) {
 #' bound on the quantile model, a scale model with more terms or another
 #' link, or a bound on `sigma` with a searched quantile or slope, is
 #' proved a local maximum only, keeps a nonzero code, and warns (class
-#' `frmtmb_ald_local`). For a quantile regression, fix the quantile:
+#' `frmtmb_cert_short`). For a quantile regression, fix the quantile:
 #' `bf(y ~ x, quantile = 0.5)`.
 #'
 #' @section Degrees of freedom that run off:

@@ -21,7 +21,7 @@ test_that("a non-finite gradient at the optimum warns, naming it", {
   }
   expect_warning(frmtmb:::check_convergence(bad, fit$control),
                  "The gradient at the reported optimum is not finite (beta)",
-                 fixed = TRUE)
+                 fixed = TRUE, class = "frmtmb_cert_short")
   bad$obj$gr <- function(p) {
     g <- g0(p)
     g[1] <- NaN
@@ -70,7 +70,8 @@ test_that("a three-component mixture at an infinite gradient ends finite", {
     withCallingHandlers(
       frm(bf(y ~ x), family = mixture(cumulative("probit"),
                                       sratio("cloglog"), acat()), data = d),
-      frmtmb_mixture_step_start = function(m) {
+      frmtmb_cert_moved = function(m) {
+        if (!cert_has_reason(m, "mixture_step_start")) return()
         said <<- c(said, conditionMessage(m))
         invokeRestart("muffleMessage")
       },

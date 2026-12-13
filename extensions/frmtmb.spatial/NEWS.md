@@ -1,3 +1,9 @@
+# frmtmb.spatial 0.5.3
+
+Needs frmtmb 0.89.0: the tests catch the condition classes of the
+certificate of a fit (`frmtmb_cert_edge`), which replace the classes
+they caught before. The package code is unchanged.
+
 # frmtmb.spatial 0.5.2
 
 * The help of `sar()` names brms 2.24.0, whose `sar()` it describes;

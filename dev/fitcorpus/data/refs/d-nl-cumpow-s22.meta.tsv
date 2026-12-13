@@ -1,0 +1,2 @@
+id	kind	no_max	settled	value_settled	se_settled	se_scored	short_floor	why	seconds	frmtmb
+d-nl-cumpow-s22	DEFECT	TRUE	TRUE	TRUE	TRUE	FALSE	0		0.4	0.88.0

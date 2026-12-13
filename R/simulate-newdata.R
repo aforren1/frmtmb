@@ -42,8 +42,7 @@
 #' `y ~ s(x, g, bs = "fs")` with 1.741 times sigma against 1.000 now.
 #'
 #' `frm_bootstrap()` reads this plan too. It used to redraw the smooths
-#' under `NA` as well (user decision, 2026-09-24), which the user
-#' withdrew on 2026-09-29: a smooth is a term of the formula under any
+#' under `NA` as well, and no longer does: a smooth is a term of the formula under any
 #' `re_formula`, in a bootstrap as much as in a prediction.
 #'
 #' @noRd

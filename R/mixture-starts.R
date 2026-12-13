@@ -36,7 +36,7 @@
 #'   brms's posterior mode is near the proper
 #'   point, not at it.
 #' - When a step function is above the point returned by more than
-#'   `grad_tol`, a message of class `frmtmb_mixture_step_start` says so.
+#'   `grad_tol`, a message of class `frmtmb_cert_moved` says so.
 #'
 #' A default at a flat boundary runs no jittered starts. A default the
 #' optimizer did not call converged runs none either, unless it is a step
@@ -52,9 +52,8 @@
 #' mean case weight; with them, it is one more candidate of the pick. A
 #' kept run returns the best proper end of its check
 #' (`mixture_swap_settle()`), and is said in a message of class
-#' `frmtmb_mixture_swap`. The default
-#' runs no jittered starts (the user's decision of
-#' 2026-11-17): with random effects they cost a median 18 times the fit,
+#' `frmtmb_cert_moved`. The default
+#' runs no jittered starts: with random effects they cost a median 18 times the fit,
 #' without 5.6 to 7.1 times. With the swap, the silent shortfalls of 320
 #' fits with random effects fell from 19 to 3, no fit moved down, and the
 #' fit cost a median 2.0 to 3.8 times the fit without it on mixtures of
@@ -323,9 +322,9 @@ mixture_starts_pick <- function(obj_v, tier, tol, converged = TRUE,
 mixture_starts_sd <- 0.5
 
 #' The number of jittered starts: `starts` when it is a number, and none
-#' under the default (`NULL`), on any fit. The default ran 10 on a fit
-#' from scratch without random effects until the user's decision of
-#' 2026-11-17: they cost 5.6 to 7.1 times the fit there
+#' under the default (`NULL`), on any fit. The default runs none on a
+#' fit from scratch without random effects too: they cost 5.6 to 7.1
+#' times the fit there
 #' and a median 18 times with random effects, and a uniform default
 #' keeps the cost the same for every model form. A number runs that many
 #' on every fit, a refit's warm-started one too.
@@ -439,24 +438,25 @@ mixture_starts_warn <- function(fit, deg, ll_deg, ll_kept, n, n_swaps,
     "frmtmb_control(starts = 0) turns the starts off"))
 }
 
-#' How the step-start finding reaches the caller: a message, by the
-#' user's decision of 2026-11-13. The point returned is the better
+#' How the step-start finding reaches the caller: a message. The point
+#' returned is the better
 #' answer, so nothing
-#' about it calls for a warning; the class stays for a handler.
+#' about it calls for a warning; the certificate's class
+#' `frmtmb_cert_moved` stays for a handler.
 #'
 #' @noRd
 mixture_starts_signal <- function(msg) {
-  frm_message(msg, class = "frmtmb_mixture_step_start")
+  cert_signal(msg, "mixture_step_start")
 }
 
-#' How a kept swap reaches the caller: a message of class
-#' `frmtmb_mixture_swap`, as the step-start finding is one. The point
+#' How a kept swap reaches the caller: a message of the certificate
+#' (`frmtmb_cert_moved`), as the step-start finding is one. The point
 #' returned is the better answer, a higher maximum that passes the
 #' degenerate test, so nothing about it calls for a warning.
 #'
 #' @noRd
 mixture_swap_signal <- function(msg) {
-  frm_message(msg, class = "frmtmb_mixture_swap")
+  cert_signal(msg, "mixture_swap")
 }
 
 #' The point a kept swap returns: the best of its optimum `o` and four

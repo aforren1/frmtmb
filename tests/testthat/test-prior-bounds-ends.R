@@ -305,8 +305,11 @@ test_that("a refusal at an infinite-density end needs the objective to fall", {
   expect_identical(r$open_end_stop, "b (gamma(0.5, 1), lb = 0)")
   expect_identical(r$convergence, 1L)
   expect_lt(unname(r$par), 1e-300)
-  expect_warning(frmtmb:::check_map_unbounded(r, bnd),
-                 "not shown to rise without bound", fixed = TRUE)
+  w <- expect_warning(frmtmb:::check_map_unbounded(r, bnd),
+                      "not shown to rise without bound", fixed = TRUE)
+  # a verdict of the certificate: the code 1 alone may not warn
+  expect_s3_class(w, "frmtmb_cert_short")
+  expect_identical(cert_reason(w), "open_end_stop")
 })
 
 test_that("a stop on a bound at an infinite objective is not converged", {

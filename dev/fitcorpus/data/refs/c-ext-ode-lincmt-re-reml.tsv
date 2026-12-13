@@ -1,0 +1,7 @@
+id	key	p_ref	p_ref_t	p_fit	se_ref	se_fn	se_indep	outer	at_bound	box_lo	box_hi	se_use
+c-ext-ode-lincmt-re-reml	betad:sigma_(Intercept)	-1.2800464897445976	-1.2800464897445976	-1.2800464897445976	0.119385873830611	0.119385873860974	NA	TRUE	FALSE	-2.2800464897445973	1.5770386593804890	0.119385873830611000
+c-ext-ode-lincmt-re-reml	theta:theta_1	-1.0977468649788116	-1.0977468649788116	-1.0977468649788116	0.325824169878993	0.325824169873307	NA	TRUE	FALSE	-2.7268673527362797	1.6291204877574683	0.325824169878992986
+c-ext-ode-lincmt-re-reml	theta:theta_2	-2.1739237218951288	-2.1739237218951288	-2.1739237218951288	0.361159259817188	0.361159261004654	NA	TRUE	FALSE	-3.9797201422119755	1.8057964203168466	0.361159259817187994
+c-ext-ode-lincmt-re-reml	beta:lka_(Intercept)	                 NA	                 NA	                 NA	0.146785025473315	0.146785025473397	NA	FALSE	NA	                 NA	                NA	0.146785025473315012
+c-ext-ode-lincmt-re-reml	beta:lke_(Intercept)	                 NA	                 NA	                 NA	0.0691957523793782	0.0691957523795339	NA	FALSE	NA	                 NA	                NA	0.069195752379378195
+c-ext-ode-lincmt-re-reml	beta:lV_(Intercept)	                 NA	                 NA	                 NA	0.0343874202870988	0.0343874202872608	NA	FALSE	NA	                 NA	                NA	0.034387420287098798

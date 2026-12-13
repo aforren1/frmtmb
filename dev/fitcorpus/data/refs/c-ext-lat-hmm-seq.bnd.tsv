@@ -1,0 +1,7 @@
+id	key	p	shift_diff	at_limit
+c-ext-lat-hmm-seq	beta:mu1_(Intercept)	-0.015726970464555394	NA	FALSE
+c-ext-lat-hmm-seq	beta:mu2_(Intercept)	 3.053871474184717716	NA	FALSE
+c-ext-lat-hmm-seq	betad:sigma1_(Intercept)	-0.583406303301388207	NA	FALSE
+c-ext-lat-hmm-seq	betad:sigma2_(Intercept)	-0.555047893736310693	NA	FALSE
+c-ext-lat-hmm-seq	betad:tr12_(Intercept)	-2.274023520671047738	NA	FALSE
+c-ext-lat-hmm-seq	betad:tr22_(Intercept)	 1.117463615077019856	NA	FALSE

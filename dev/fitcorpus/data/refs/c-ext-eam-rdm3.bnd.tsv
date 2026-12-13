@@ -1,0 +1,7 @@
+id	key	p	shift_diff	at_limit
+c-ext-eam-rdm3	beta:v1_(Intercept)	 1.054442546478570719	NA	FALSE
+c-ext-eam-rdm3	beta:v2_(Intercept)	 0.545844412376192412	NA	FALSE
+c-ext-eam-rdm3	beta:v3_(Intercept)	-0.096676553468024673	NA	FALSE
+c-ext-eam-rdm3	betad:A_(Intercept)	-0.892281815305364767	NA	FALSE
+c-ext-eam-rdm3	betad:k_(Intercept)	-0.753266256901907738	NA	FALSE
+c-ext-eam-rdm3	betad:ndt_(Intercept)	 2.203432959203881936	NA	FALSE

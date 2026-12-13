@@ -270,7 +270,8 @@ ald_se_why <- function(fit, one) {
          paste(ald_se_routes, collapse = "; or "))
 }
 
-#' The fit-time refusal, one condition of class `frmtmb_ald_no_se`,
+#' The fit-time refusal, one condition of class `frmtmb_ald_no_se` (an
+#' edge of the certificate),
 #' under `frmtmb_control(check_se = )`: a warning by default, an error
 #' under "stop", nothing under "ignore".
 #'
@@ -294,10 +295,8 @@ ald_se_report <- function(fit, lost, act) {
                          } else "a local maximum of the likelihood")
                 },
                 "; summary() and diagnose() list them")
-  if (identical(act, "stop")) {
-    frm_stop(msg, call. = FALSE, class = "frmtmb_ald_no_se")
-  }
-  frm_warning(msg, call. = FALSE, class = "frmtmb_ald_no_se")
+  cert_signal(msg, "ald_no_se", pars = names(lost),
+              kind = if (identical(act, "stop")) "error")
 }
 
 #' The clause a convergence warning of a refused fit ends with, in place
@@ -1695,7 +1694,7 @@ ald_polish <- function(fit, bounds) {
 }
 
 #' The warning of a fit proved only a local maximum, class
-#' `frmtmb_ald_local`: why the proof is local, and the remedy.
+#' `frmtmb_cert_short`: why the proof is local, and the remedy.
 #'
 #' @noRd
 ald_local_message <- function(fit) {

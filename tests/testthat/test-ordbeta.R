@@ -299,10 +299,12 @@ test_that("a mixture of two ordered betas fits", {
   # the second component takes few or no rows at 0 and 1, so its
   # cutpoints run out along a flat direction; whether the SE check calls
   # that direction flat is the platform's rounding (it does under
-  # OpenBLAS 0.3.26 and 0.3.32, not under R's reference BLAS)
+  # OpenBLAS 0.3.26 and 0.3.32, not under R's reference BLAS), and the
+  # certificate's flat-direction test may say it instead
   fit <- allow_warnings(
     frm(bf(y ~ x), family = mixture(ordbeta, ordbeta), data = dd),
-    "Standard errors are not available for")
+    c("Standard errors are not available for",
+      "the data do not determine a combination"))
   expect_true(is.finite(as.numeric(logLik(fit))))
   # each component has its own cutpoints, named as brms names them
   sp <- rownames(summary(fit)$spec_pars)
@@ -472,4 +474,20 @@ test_that("a prior with a density on kappa silences the no-1 warning", {
                                        coef = "x")),
                  "has no exact 1, so kappa runs to Inf",
                  require = "has no exact 1, so kappa runs to Inf")
+})
+
+test_that("a cutpoint run off is a verdict of the certificate", {
+  # the warning holds kappa from the standard-error check and the flat
+  # test; as a plain warning it left the fit "certified"
+  set.seed(3)
+  x <- rnorm(200)
+  y <- stats::plogis(0.3 + 0.5 * x + rnorm(200, 0, 0.8))
+  y[1:20] <- 0
+  fit <- suppressWarnings(frm(y ~ x, data = data.frame(y = y, x = x),
+                              family = ordbeta()))
+  expect_identical(fit$cert$level, "se")
+  expect_identical(names(fit$cert$reasons), "ordbeta_no_max")
+  expect_identical(fit$cert$reasons$ordbeta_no_max$pars, "kappa_(Intercept)")
+  expect_match(fit$cert$reasons$ordbeta_no_max$text, "has no exact 1",
+               fixed = TRUE)
 })

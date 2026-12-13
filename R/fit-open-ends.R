@@ -16,7 +16,7 @@
 #' stays closed: the trust-region rounds of `quad_settle()`, the rounds
 #' of a nested quadrature fit (`quad_nest_fit()`) and `mo_search()`.
 #' Each starts from a converged point, so none is a stop on such an end
-#' that 0.82.0 did not have (filed in the backlog).
+#' that 0.82.0 did not have.
 #'
 #' @noRd
 open_end_flags <- function(bounds, open, shim) {
@@ -463,23 +463,28 @@ open_end_finish <- function(obj, opt, optimizer, fn, gr, cs, control,
 check_map_unbounded <- function(opt, bounds) {
   l <- opt$open_local
   if (length(l)) {
-    frm_warning("The posterior is unbounded toward the end of a prior's ",
-                "support where its density is infinite: ",
-                paste(l, collapse = "; "), ". The log posterior at the ",
-                "nearest value past that end, the other parameters held ",
-                "at the fit, is above the fit's, so the point reported is ",
-                "a local mode and no maximum exists. Move the bound inside ",
-                "the support, or use a density that is finite there",
-                call. = FALSE, class = "frmtmb_prior_unbounded_local")
+    # a verdict of the certificate's short level, of the class it had: as
+    # a plain warning it left a fit with no maximum "certified"
+    cert_say("The posterior is unbounded toward the end of a prior's ",
+             "support where its density is infinite: ",
+             paste(l, collapse = "; "), ". The log posterior at the ",
+             "nearest value past that end, the other parameters held ",
+             "at the fit, is above the fit's, so the point reported is ",
+             "a local mode and no maximum exists. Move the bound inside ",
+             "the support, or use a density that is finite there",
+             cert = "prior_unbounded_local")
   }
   s <- opt$open_end_stop
   if (length(s)) {
-    frm_warning("The fit stopped at the end of the support of a prior ",
-                "whose density is infinite there: ",
-                paste(s, collapse = "; "), ". The log posterior was not ",
-                "shown to rise without bound toward that end, so the ",
-                "point reported is the best one found, not a proven ",
-                "maximum (code 1)", call. = FALSE)
+    # a verdict of the short level: the code 1 it sets does not warn at a
+    # stop whose Newton step gains nothing, so a plain warning could leave
+    # the fit "certified"
+    cert_say("The fit stopped at the end of the support of a prior ",
+             "whose density is infinite there: ",
+             paste(s, collapse = "; "), ". The log posterior was not ",
+             "shown to rise without bound toward that end, so the ",
+             "point reported is the best one found, not a proven ",
+             "maximum (code 1)", cert = "open_end_stop")
   }
   u <- opt$open_unbounded
   if (!length(u)) return(invisible(opt))

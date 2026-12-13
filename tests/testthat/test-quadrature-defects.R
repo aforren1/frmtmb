@@ -350,7 +350,7 @@ test_that("a quadrature sd at zero is a boundary fit, as under Laplace", {
   fq <- withCallingHandlers(
     frm(y ~ x + (1 | g), family = bernoulli(), data = d2,
         quadrature = TRUE),
-    frmtmb_boundary_fit = function(m) {
+    frmtmb_cert_edge = function(m) {
       bm <<- bm + 1L
       invokeRestart("muffleMessage")
     })
@@ -377,7 +377,7 @@ test_that("a quadrature sd stuck near zero is restarted from a larger sd", {
   f1 <- withCallingHandlers(
     frm(fo, family = skew_normal(), data = dd, quadrature = TRUE,
         start = bad),
-    frmtmb_boundary_fit = function(m) {
+    frmtmb_cert_edge = function(m) {
       bm <<- bm + 1L
       invokeRestart("muffleMessage")
     })
@@ -425,4 +425,24 @@ test_that("a coefficient run off under quadrature loses its SE as under Laplace"
                             data = d0, quadrature = TRUE))
   expect_length(r$warnings, 0L)
   expect_true(all(is.finite(diag(sdr_of(r$value)$cov.fixed))))
+})
+
+test_that("a rule that does not settle is a short verdict of the certificate", {
+  skip_on_cran()
+  # the fit of the test above: as a plain warning the unsettled rule left
+  # the fit "certified" unless the gradient check also fired
+  set.seed(20261111)
+  n <- 80
+  d <- data.frame(obs = factor(seq_len(n)), x = rnorm(n))
+  d$y <- 1 + 0.5 * d$x + rnorm(n)
+  d$y[c(5, 17, 33)] <- NA
+  d$w <- 1.5
+  fit <- suppressWarnings(
+    frm(bf(y | weights(w) + mi() ~ x + (1 | obs)), family = gaussian(),
+        data = d, quadrature = TRUE))
+  expect_identical(fit$cert$level, "short")
+  expect_true("quad_unsettled" %in% names(fit$cert$reasons))
+  expect_length(fit$cert$reasons$quad_unsettled$pars, 0L)
+  expect_match(fit$cert$reasons$quad_unsettled$text,
+               "did not settle the Gauss-Kronrod rule", fixed = TRUE)
 })

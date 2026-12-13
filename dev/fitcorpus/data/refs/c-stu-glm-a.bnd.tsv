@@ -1,0 +1,5 @@
+id	key	p	shift_diff	at_limit
+c-stu-glm-a	beta:(Intercept)	 0.37378180585987786	NA	FALSE
+c-stu-glm-a	beta:x	 0.51968771226143673	NA	FALSE
+c-stu-glm-a	betad:sigma_(Intercept)	-0.31455862352532066	NA	FALSE
+c-stu-glm-a	betad:nu_(Intercept)	 1.92633208105448284	NA	FALSE

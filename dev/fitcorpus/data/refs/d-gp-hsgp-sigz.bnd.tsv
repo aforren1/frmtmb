@@ -1,0 +1,8 @@
+id	key	p	shift_diff	at_limit
+d-gp-hsgp-sigz	beta:(Intercept)	  0.17417756529247339	NA	FALSE
+d-gp-hsgp-sigz	betad:sigma_(Intercept)	 -3.08636142633440969	NA	FALSE
+d-gp-hsgp-sigz	betad:sigma_z	  0.43584985118266750	NA	FALSE
+d-gp-hsgp-sigz	theta:theta_1	 -0.29881739352515885	NA	FALSE
+d-gp-hsgp-sigz	theta:theta_2	 -1.47968834100761915	NA	FALSE
+d-gp-hsgp-sigz	theta:theta_3	  5.25387649152702885	35.9199514295307	FALSE
+d-gp-hsgp-sigz	theta:theta_4	-14.94149460421767550	264.270786399914	FALSE

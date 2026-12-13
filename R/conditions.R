@@ -28,9 +28,10 @@
 #'
 #' A few have one more class that says what happened, in front of these. For
 #' example, [frm()] warns with class `frmtmb_gp_nugget` when the noise reaches
-#' the nugget of an exact `gp()` term (see [`frmtmb-gp`]), and tells a boundary fit
-#' with class
-#' `frmtmb_boundary_fit` (see [frmtmb_control()]).
+#' the nugget of an exact `gp()` term (see [`frmtmb-gp`]). The verdicts of a
+#' fit's certificate have the classes of its levels, such as
+#' `frmtmb_cert_edge` for a boundary fit and `frmtmb_cert_short` for a fit
+#' that may have stopped short of its maximum (see [`frmtmb-certificate`]).
 #'
 #' A condition that an extension package raises has one more class in
 #' front, made from the package name with each dot changed to an
@@ -111,6 +112,16 @@
 #' `frm_family_package()` gives the package that built a family, the
 #' value to use for a refusal about that family.
 #'
+#' `cert` makes a warning a verdict of the fit's certificate (see
+#' [`frmtmb-certificate`]), for a family's `post$fit_check` that says the
+#' estimate is not the maximum or that standard errors mean nothing.
+#' `cert` names a reason that frmtmb's table of reasons holds, which
+#' gives the level, and `pars` names the outer parameters the verdict is
+#' about. Inside [frm()] the verdict is said once, at the end of the fit,
+#' and `fit$cert` records it. Its classes are those of its level, not
+#' `class` and not the subclass of the extension. A plain warning from
+#' `fit_check` leaves the fit "certified".
+#'
 #' `frm_match_arg()` does what [match.arg()] does, and a value that
 #' matches no choice is a `frmtmb_error` that names the argument, the
 #' value and the choices. The subclass is that of the function that
@@ -144,6 +155,9 @@
 #'   classes that frmtmb adds.
 #' @param package `NULL`, or the name of the package whose subclass the
 #'   condition gets.
+#' @param cert `NULL`, or the reason of a verdict of the certificate.
+#' @param pars With `cert`, the names of the outer parameters the verdict
+#'   is about.
 #' @param arg,choices,several.ok As in [match.arg()].
 #' @param family A family object from [frmtmb_family()] or
 #'   [frmtmb_structure()].
@@ -255,7 +269,14 @@ frm_stop <- function(..., call. = TRUE, domain = NULL, class = NULL,
 #' @export
 frm_warning <- function(..., call. = TRUE, immediate. = FALSE,
                         noBreaks. = FALSE, domain = NULL, class = NULL,
-                        package = NULL) {
+                        package = NULL, cert = NULL,
+                        pars = character(0)) {
+  # an extension cannot reach cert_signal(), so its fit_check gives its
+  # verdict here
+  if (!is.null(cert)) {
+    return(invisible(cert_signal(.makeMessage(..., domain = domain), cert,
+                                 pars = pars)))
+  }
   args <- list(...)
   cnd <- if (frm_is_condition_arg(args)) {
     frm_reclass(args[[1L]], "warning", class, parent.frame(), package)

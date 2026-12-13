@@ -1,0 +1,6 @@
+id	key	p	shift_diff	at_limit
+d-slope-bnd-prop	beta:(Intercept)	   0.176185899102338644	NA	FALSE
+d-slope-bnd-prop	betad:sigma_(Intercept)	  -0.020807270578039338	NA	FALSE
+d-slope-bnd-prop	theta:theta_1	  -0.517931868793153893	NA	FALSE
+d-slope-bnd-prop	theta:theta_2	  -0.999586506975743805	NA	FALSE
+d-slope-bnd-prop	theta:theta_3	2835.296778490836459241	3.09557890432188e-09	TRUE

@@ -1,0 +1,5 @@
+id	key	p	shift_diff	at_limit
+c-skew-glm-a	beta:(Intercept)	 0.29762272930534051	NA	FALSE
+c-skew-glm-a	beta:x	 0.46016755151992844	NA	FALSE
+c-skew-glm-a	betad:sigma_(Intercept)	-0.13381804606763734	NA	FALSE
+c-skew-glm-a	betad:alpha_(Intercept)	 1.78238957935174813	NA	FALSE

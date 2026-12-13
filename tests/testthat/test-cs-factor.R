@@ -330,10 +330,14 @@ test_that("mo() beside cs() on the same predictor is refused", {
   expect_no_error(frm(bf(yo ~ cs(m)) + sratio(), data = d))
   expect_no_error(frm(bf(yo ~ mo(m) + cs(x)) + sratio(), data = d))
   expect_no_error(frm(bf(yo ~ mo(m) + cs(f)) + sratio(), data = d))
-  # a COARSENING of m: cs(mc) spans only 2 of m's 4 values, so the
-  # monotonic shape is still identified
+  # a COARSENING of m: cs(mc) spans only 2 of m's 4 values, so the refusal
+  # does not fire. The middle monotonic step is still aliased: it shifts
+  # every threshold for m >= 3 alike, which the category-specific effect
+  # of mc spans, so the certificate's flat-direction test may name it
   d$mc <- factor(ifelse(as.integer(d$m) <= 2L, "lo", "hi"))
-  expect_no_error(frm(bf(yo ~ mo(m) + cs(mc)) + sratio(), data = d))
+  expect_no_error(allow_warnings(
+    frm(bf(yo ~ mo(m) + cs(mc)) + sratio(), data = d),
+    "the data do not determine a combination"))
   # mo(m):z is z times a function of m; cs(m) cannot absorb it, so the
   # INTERACTION survives and the message says which spelling to use.
   # `mo(m) * z` expands to the main effect plus the interaction, and it is

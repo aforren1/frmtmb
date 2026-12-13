@@ -229,7 +229,7 @@ test_that("a covariate far from zero reaches lm()'s maximum and SEs", {
   # whether nlminb itself calls the stop converged is rounding's choice;
   # either way the warning, if any, says the stop is the maximum
   fit <- allow_warnings(frm(y ~ x, data = d),
-                        "so the estimates are at the maximum")
+                        "judged as for a converged fit")
   lmf <- stats::lm(y ~ x, data = d)
   ll <- as.numeric(stats::logLik(lmf))
   expect_lt(abs(as.numeric(stats::logLik(fit)) / ll - 1), 1e-8)
@@ -316,7 +316,7 @@ test_that("marginaleffects gets NaN on every fit held as a factor", {
   d$y <- stats::rbinom(n, d$N, stats::plogis(eta))
   fit <- allow_warnings(frm(y | trials(N) ~ u + u2 + z + w, data = d,
                             family = binomial()),
-                        "so the estimates are at the maximum")
+                        "judged as for a converged fit")
   root <- sdr_of(fit)$cov_fixed_root
   expect_false(is.null(root))
   expect_false(isTRUE(attr(root, "lossy")))
@@ -555,8 +555,15 @@ test_that("a nearly unidentified nonlinear body is refused by the guard", {
   # the Hessian in them is asymmetric by 6.6e-3 of its largest entry
   # (at most 1.7e-5 on fits the route should take). Taken anyway, its
   # covariance was 9.1e-2 from the exact one on the scale of the
-  # correlation, silently; refused, the fit keeps 0.71.0's, 5.9e-4 off
-  fit <- reparam_aexp_fit(2, 0.05)$fit
+  # correlation, silently; refused, the fit keeps 0.71.0's, 5.9e-4 off.
+  # The certificate's flat-direction test calls this identified fit
+  # undetermined: in the coefficients' own coordinates it reads 6.1e-14
+  # of the largest curvature, and the design's coordinates, where it is
+  # well conditioned, are refused for the same asymmetry. The SEs the
+  # check keeps agree with the objective's own curvature along those
+  # directions, so the warning is the test's limit, not the fit's
+  fit <- allow_warnings(reparam_aexp_fit(2, 0.05),
+                        "the data do not determine a combination")$fit
   expect_null(sdr_of(fit)$cov_fixed_root)
   p <- fit$opt$par
   M <- frmtmb:::reparam_basis(fit$frame, names(p), est = fit$estimates)

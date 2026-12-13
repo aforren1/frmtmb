@@ -1,0 +1,8 @@
+id	key	p	shift_diff	at_limit
+d-ext-eam-wcens-rdm	beta:v1_(Intercept)	11.08642059659097079	NA	FALSE
+d-ext-eam-wcens-rdm	beta:v2_(Intercept)	11.08636322223422077	NA	FALSE
+d-ext-eam-wcens-rdm	betad:A_(Intercept)	-2.98115955809544397	NA	FALSE
+d-ext-eam-wcens-rdm	betad:k_(Intercept)	 9.49524348140205277	NA	FALSE
+d-ext-eam-wcens-rdm	betad:ndt_(Intercept)	 4.29869559793348710	NA	FALSE
+d-ext-eam-wcens-rdm	theta:theta_1	 0.12192359796712758	NA	FALSE
+d-ext-eam-wcens-rdm	theta:theta_2	 0.27880390166834862	NA	FALSE

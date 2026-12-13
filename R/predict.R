@@ -5667,8 +5667,8 @@ fitted_point_se <- function(object, newdata, re_formula, scale, resp, dpar,
       allow_new_levels = allow_new_levels, se.fit = TRUE)$se.fit,
       warning = function(w) {
         if (!inherits(w, c("frmtmb_modes_conditional_se",
-                           "frmtmb_se_lost_prediction",
-                           "frmtmb_joint_lossy"))) {
+                           "frmtmb_se_lost_prediction")) &&
+              !cert_has_reason(w, "joint_lossy")) {
           invokeRestart("muffleWarning")
         }
       }),
@@ -5687,8 +5687,8 @@ fitted_point_se <- function(object, newdata, re_formula, scale, resp, dpar,
                 allow_new_levels = allow_new_levels, se.fit = TRUE),
     warning = function(w) {
       if (!inherits(w, c("frmtmb_modes_conditional_se",
-                         "frmtmb_se_lost_prediction",
-                         "frmtmb_joint_lossy"))) {
+                         "frmtmb_se_lost_prediction")) &&
+            !cert_has_reason(w, "joint_lossy")) {
         invokeRestart("muffleWarning")
       }
     }),

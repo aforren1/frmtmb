@@ -477,8 +477,11 @@ test_that("each response of a multivariate model is checked on its rows", {
                   family = G, data = dw)
   expect_true(is.finite(as.numeric(logLik(r$fit))))
   expect_identical(r$fit$opt$convergence, 0L)
-  expect_true(all(grepl(olre, r$warns, fixed = TRUE)))
-  expect_length(r$msgs, 0L)
+  # weights that differ identify the sd and sigma, so no observation-level
+  # warning; these data put both sds at 0, an edge the boundary message says
+  expect_length(r$warns, 0L)
+  expect_identical(r$fit$cert$level, "edge")
+  expect_true(all(grepl("Boundary (singular) fit", r$msgs, fixed = TRUE)))
 })
 
 test_that("a censored row costs nothing under Laplace when a mean brings

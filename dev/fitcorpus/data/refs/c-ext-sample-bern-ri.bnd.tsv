@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-ext-sample-bern-ri	beta:(Intercept)	0.139785279853478772	NA	FALSE
+c-ext-sample-bern-ri	beta:x	0.303401076029394201	NA	FALSE
+c-ext-sample-bern-ri	theta:theta_1	0.098596971401992306	NA	FALSE

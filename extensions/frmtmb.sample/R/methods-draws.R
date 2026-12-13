@@ -180,8 +180,7 @@ draws_cell_skip <- function(v, skip) {
 #' brms has no counterpart: its sampler always visits the group-level
 #' coefficients. laplace = TRUE samples an approximate posterior whose
 #' use is checking the approximation, so the refusal points at sampling
-#' without it rather than filling the values in (the user's decision,
-#' 2026-09-29).
+#' without it rather than filling the values in.
 #'
 #' @noRd
 draws_laplace_probe <- function(x, what, at, at_na = NULL, skip = NULL) {
@@ -984,8 +983,8 @@ hypothesis.frmtmb_draws <- function(x, hypothesis, class = "b", group = "",
 #'   row reads its level's thresholds and is `NA` past them. As in brms
 #'   it is ignored when `dpar` or `nlpar` is given, under
 #'   `transform = TRUE`, and on a family that is not ordinal.
-#'   `hurdle_cumulative()` is refused, a divergence the user decided on
-#'   2026-10-06: brms returns the hurdle probability beside the
+#'   `hurdle_cumulative()` is refused, where frmtmb does not follow
+#'   brms: brms returns the hurdle probability beside the
 #'   threshold predictors times `1 - hu` there, which is the linear
 #'   predictor of nothing. An ordinal mixture is refused, in brms's
 #'   words: "'incl_thres' is not supported for mixture models."
@@ -3894,8 +3893,8 @@ restructure.frmtmb_draws <- function(x, ...) {
 # brms's deprecated draws accessors.
 #
 # These three were refused as "the deprecated brms spelling". brms keeps
-# all three LIVE, with a deprecation warning, and the user's rule of
-# 2026-09-15 is that frmtmb.sample matches brms. A refusal is not a
+# all three LIVE, with a deprecation warning, and frmtmb.sample matches
+# brms so that a ported script runs. A refusal is not a
 # deprecation warning: a ported script stops at it. So each one now
 # does what brms's does and warns the way brms's warns.
 

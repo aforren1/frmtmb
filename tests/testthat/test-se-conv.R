@@ -41,7 +41,9 @@ test_that("a stop at the maximum nlminb did not call converged is judged", {
   expect_false(r$value$opt$convergence == 0L)
   w <- grep(conv_phrase, r$warnings, fixed = TRUE, value = TRUE)
   expect_length(w, 1L)
-  expect_match(w, "so the estimates are at the maximum", fixed = TRUE)
+  expect_match(w, "standard errors are judged as for a converged fit",
+               fixed = TRUE)
+  expect_no_match(w, "at the maximum", fixed = TRUE)
   # judged as the converged fit is: the same lost set, and the same
   # message for it (the nonlinear alias's own), beside the convergence
   # warning and no second one in other words
@@ -69,8 +71,7 @@ test_that("a stop short of the maximum says so and keeps its SEs", {
   expect_false(r$value$opt$convergence == 0L)
   w <- grep(conv_phrase, r$warnings, fixed = TRUE, value = TRUE)
   expect_length(w, 1L)
-  expect_false(grepl("so the estimates are at the maximum", w,
-                     fixed = TRUE))
+  expect_false(grepl("judged as for a converged fit", w, fixed = TRUE))
   expect_true(grepl("short of the maximum", w, fixed = TRUE) ||
                 grepl("curvature at the stop is unusable", w, fixed = TRUE))
   # sdreport()'s covariance, not repaired or judged
@@ -107,7 +108,7 @@ conv_classes <- function(expr) {
   list(value = v, warnings = w, messages = m)
 }
 
-test_that("false convergence (8) at the maximum is a message of its class", {
+test_that("false convergence (8) at the maximum is certified, quietly", {
   # Up to 0.80.0 it warned "Optimizer did not report convergence" on
   # every such fit, including 109 code-8 stops of a battery
   # that are all at the maximum (Newton gains 2.4e-11 to 9.9e-6)
@@ -117,36 +118,36 @@ test_that("false convergence (8) at the maximum is a message of its class", {
   r <- conv_classes(frm(y ~ x, data = d, family = poisson(),
                         control = frmtmb_control(optimizer = conv_fake8())))
   expect_identical(r$value$opt$convergence, 1L)
+  # a stop measured at the maximum is certified and says nothing; the
+  # certificate keeps the measurement
   expect_length(r$warnings, 0L)
-  at <- Filter(function(x) inherits(x, "frmtmb_converged_at_max"),
-               r$messages)
-  expect_length(at, 1L)
-  expect_match(conditionMessage(at[[1L]]), "false convergence (8)",
+  expect_length(r$messages, 0L)
+  expect_identical(r$value$cert$level, "certified")
+  expect_true(r$value$cert$evidence$at_max)
+  expect_match(r$value$cert$evidence$message, "false convergence (8)",
                fixed = TRUE)
   expect_true(all(is.finite(sqrt(diag(vcov(r$value))))))
   # the guard's absent cases: a stop short of the maximum keeps the
-  # warning (its class is frmtmb_conv_code) and gives no message
+  # warning (frmtmb_cert_short, reason "code") and is not at the maximum
   s <- conv_classes(frm(y ~ x, data = d, family = poisson(),
                         start = list(beta = c(-3, 3)),
                         control = frmtmb_control(optimizer = conv_fake8(1L),
                                                  restarts = 0)))
-  expect_true(any(vapply(s$warnings, inherits, NA, "frmtmb_conv_code")))
-  expect_false(any(vapply(s$messages, inherits, NA,
-                          "frmtmb_converged_at_max")))
+  expect_true(any(vapply(s$warnings, cert_has_reason, NA, "code")))
+  expect_false(s$value$cert$evidence$at_max)
   # at the maximum with a standard error lost (the alias a + b) it is
   # not known to be an interior maximum, and the warning stays
   da <- conv_alias_data()
   a <- conv_classes(frm(conv_alias_bf, data = da,
                         control = frmtmb_control(optimizer = conv_fake8())))
   expect_true(length(sdr_of(a$value)$se_lost) > 0L)
-  expect_true(any(vapply(a$warnings, inherits, NA, "frmtmb_conv_code")))
-  expect_false(any(vapply(a$messages, inherits, NA,
-                          "frmtmb_converged_at_max")))
+  expect_true(any(vapply(a$warnings, cert_has_reason, NA, "code")))
+  expect_false(a$value$cert$evidence$at_max)
   # and so it does where the standard errors are not asked about
   q <- conv_classes(frm(y ~ x, data = d, family = poisson(),
                         control = frmtmb_control(optimizer = conv_fake8(),
                                                  check_se = "ignore")))
-  expect_true(any(vapply(q$warnings, inherits, NA, "frmtmb_conv_code")))
+  expect_true(any(vapply(q$warnings, cert_has_reason, NA, "code")))
 })
 
 test_that("an alias under a prior is not taken as flat", {
@@ -161,7 +162,11 @@ test_that("an alias under a prior is not taken as flat", {
   d$y <- 1 + 0.5 * d$x + sin(d$x) + stats::rnorm(200, 0, 0.5)
   pr <- set_prior("normal(0, 1e4)", class = "b", coef = "x") +
     set_prior("normal(0, 1e4)", class = "b", coef = "s(x).fx1")
-  ref <- frm(bf(y ~ x + s(x)), data = d, prior = pr)
+  # only the prior holds the alias, so at the maximum the likelihood is
+  # flat to rounding along it: the certificate's flat-direction test may
+  # call it undetermined, as it does a separation only a prior holds
+  ref <- allow_warnings(frm(bf(y ~ x + s(x)), data = d, prior = pr),
+                        "the data do not determine a combination")
   v <- frmtmb:::se_design_null(ref)[, 1]
   step_off <- function(code) {
     function(par, fn, gr, lower, upper, control) {
@@ -178,13 +183,12 @@ test_that("an alias under a prior is not taken as flat", {
                           control = frmtmb_control(optimizer = step_off(code),
                                                    restarts = 0)))
     expect_gt(r$value$opt$objective - ref$opt$objective, 0.1)
-    expect_false(any(vapply(r$messages, inherits, NA,
-                            "frmtmb_converged_at_max")))
+    expect_false(r$value$cert$evidence$at_max)
     wm <- vapply(r$warnings, conditionMessage, "")
-    expect_false(any(grepl("so the estimates are at the maximum", wm,
+    expect_false(any(grepl("judged as for a converged fit", wm,
                            fixed = TRUE)), info = paste("code", code))
-    expect_true(any(vapply(r$warnings, inherits, NA,
-                           c("frmtmb_conv_gradient", "frmtmb_conv_code"))),
+    expect_true(any(vapply(r$warnings, cert_has_reason, NA,
+                           c("gradient", "code"))),
                 info = paste("code", code))
   }
 })
@@ -224,11 +228,10 @@ test_that("a stop short on a curved valley is not called the maximum", {
                           optimizer = conv_bfgs(40, fake8 = TRUE),
                           restarts = 0)))
   expect_gt(r$value$opt$objective - ref1$opt$objective, 10 * tol)
-  expect_false(any(vapply(r$messages, inherits, NA,
-                          "frmtmb_converged_at_max")))
+  expect_false(r$value$cert$evidence$at_max)
   wm <- vapply(r$warnings, conditionMessage, "")
-  expect_true(any(vapply(r$warnings, inherits, NA, "frmtmb_conv_code")))
-  expect_false(any(grepl("so the estimates are at the maximum", wm,
+  expect_true(any(vapply(r$warnings, cert_has_reason, NA, "code")))
+  expect_false(any(grepl("judged as for a converged fit", wm,
                          fixed = TRUE)))
   d2 <- conv_valley(100, 2)
   ref2 <- frm(conv_valley_bf, data = d2)
@@ -239,10 +242,10 @@ test_that("a stop short on a curved valley is not called the maximum", {
   # maximum has nothing to report)
   if (r$value$opt$objective - ref2$opt$objective > 10 * tol) {
     wm <- vapply(r$warnings, conditionMessage, "")
-    expect_false(any(grepl("so the estimates are at the maximum", wm,
+    expect_false(any(grepl("judged as for a converged fit", wm,
                            fixed = TRUE)))
-    expect_true(any(vapply(r$warnings, inherits, NA,
-                           c("frmtmb_conv_gradient", "frmtmb_conv_code"))))
+    expect_true(any(vapply(r$warnings, cert_has_reason, NA,
+                           c("gradient", "code"))))
   }
 })
 
@@ -269,8 +272,13 @@ test_that("a stop at a correlation's limit is measured as the maximum", {
   wm <- vapply(r$warnings, conditionMessage, "")
   expect_false(any(grepl("Large maximum absolute gradient", wm)))
   expect_false(any(grepl("short of the maximum|curvature at the stop", wm)))
-  bnd <- Filter(function(x) inherits(x, "frmtmb_boundary_fit"), r$messages)
+  # the boundary is an edge, and the code's warning and the alias's lost
+  # standard errors are verdicts that the fit is not certified, whose
+  # first warning names the edge in place of the edge's own message
+  bnd <- Filter(function(x) cert_has_reason(x, "boundary"),
+                c(r$warnings, r$messages))
   expect_length(bnd, 1L)
+  expect_s3_class(bnd[[1L]], "warning")
   expect_match(conditionMessage(bnd[[1L]]), "cor_visit__Intercept__Trt1",
                fixed = TRUE)
   lost <- sdr_of(fit)$se_lost
@@ -325,6 +333,6 @@ test_that("an sd held near zero short of its maximum is not at the maximum", {
   w <- grep(conv_phrase, r$warnings, fixed = TRUE, value = TRUE)
   expect_length(w, 1L)
   expect_match(w, "short of the maximum", fixed = TRUE)
-  expect_false(any(grepl("so the estimates are at the maximum",
-                         r$warnings, fixed = TRUE)))
+  expect_false(any(grepl("judged as for a converged fit", r$warnings,
+                         fixed = TRUE)))
 })

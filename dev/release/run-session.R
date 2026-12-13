@@ -41,7 +41,7 @@
 local({
 # The same libraries as run-tests.R: FRMTMB_RELLIB ahead of the release
 # library, for a lane's build. Change LIB in both files at a release.
-LIB <- "C:/Users/adf44/source/r/rellib-r28"
+LIB <- "C:/Users/adf44/source/r/rellib-r30"
 .libPaths(c(if (nzchar(Sys.getenv("FRMTMB_RELLIB"))) {
   # several libraries separated by ";", as in run-tests.R
   strsplit(Sys.getenv("FRMTMB_RELLIB"), ";", fixed = TRUE)[[1L]]

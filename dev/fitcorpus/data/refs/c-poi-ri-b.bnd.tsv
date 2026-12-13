@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-poi-ri-b	beta:(Intercept)	 0.31572037984141488	NA	FALSE
+c-poi-ri-b	beta:x	 0.47218596929896200	NA	FALSE
+c-poi-ri-b	theta:theta_1	-0.79994108639405681	NA	FALSE

@@ -403,14 +403,17 @@ test_that("a boundary correlation reports NA bounds, not a clamp", {
   for (cs in cases) {
     bmsg <- 0L
     st <- if (!is.null(cs$t0)) list(theta = c(0, 0, cs$t0))
-    fit <- withCallingHandlers(suppressWarnings(
+    # the boundary is an edge of the certificate: its own message on a
+    # certified fit, part of the warning of one that is not, so it is
+    # counted in either
+    fit <- suppressWarnings(withCallingHandlers(
       frm(mvbf(bf(y1 ~ x + (1 | q | id)) + gaussian(),
                bf(y2 ~ x + (1 | q | id)) + gaussian()), data = cs$d,
-          start = st)
-    ), frmtmb_boundary_fit = function(m) {
-      bmsg <<- bmsg + 1L
-      invokeRestart("muffleMessage")
-    })
+          start = st),
+      frmtmb_cert = function(m) {
+        if (cert_has_reason(m, "boundary")) bmsg <<- bmsg + 1L
+        if (inherits(m, "message")) invokeRestart("muffleMessage")
+      }))
     expect_equal(fit$frame$re_blocks[[1]]$dim, 2L)
 
     # the boundary is said once: by the fit's message, which names the

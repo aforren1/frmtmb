@@ -1,0 +1,3 @@
+id	key	p	shift_diff	at_limit
+d-sep-linear-prior	beta:(Intercept)	-0.045827159821199254	NA	FALSE
+d-sep-linear-prior	beta:z	 5.498880022801501788	NA	FALSE

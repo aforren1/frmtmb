@@ -1,0 +1,6 @@
+id	key	p	shift_diff	at_limit
+c-real-cbpp	beta:(Intercept)	-1.39853462066158318	NA	FALSE
+c-real-cbpp	beta:period2	-0.99232713002568362	NA	FALSE
+c-real-cbpp	beta:period3	-1.12867535719849088	NA	FALSE
+c-real-cbpp	beta:period4	-1.58030649869258499	NA	FALSE
+c-real-cbpp	theta:theta_1	-0.44275501572967335	NA	FALSE

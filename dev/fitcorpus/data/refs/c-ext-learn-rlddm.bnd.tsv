@@ -1,0 +1,6 @@
+id	key	p	shift_diff	at_limit
+c-ext-learn-rlddm	beta:alpha_(Intercept)	-0.129884897770153135	NA	FALSE
+c-ext-learn-rlddm	betad:drift_(Intercept)	 3.003391603942894061	NA	FALSE
+c-ext-learn-rlddm	betad:bs_(Intercept)	 0.403278857200558505	NA	FALSE
+c-ext-learn-rlddm	betad:ndt_(Intercept)	 1.303545866278061238	NA	FALSE
+c-ext-learn-rlddm	betad:bias_(Intercept)	 0.056943293622790978	NA	FALSE

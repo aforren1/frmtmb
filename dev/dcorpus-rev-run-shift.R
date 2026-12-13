@@ -1,0 +1,255 @@
+# Fits every case of a subset on a library over its ulp draws and writes
+# one row per case and draw.
+#   Rscript dev/fitcorpus/run.R <library> <out-dir> [subset] [trace]
+# Run from the worktree root. <subset>: all (default), quick, DEFECT,
+# CONTROL, or ids separated by commas. [trace]: 1 (default) traces the
+# functions fc_trace_pattern matches; 0 does not.
+# Each case writes <out-dir>/rows/<id>.tsv; at the end the rows of every
+# case in <out-dir>/rows are bound into <out-dir>/results.tsv, so shards
+# run in separate processes (dev/fitcorpus/run-all.sh) merge the same way.
+a <- commandArgs(TRUE)
+lib <- a[1]
+out <- a[2]
+subset <- if (length(a) >= 3) a[3] else "all"
+traced <- if (length(a) >= 4) a[4] != "0" else TRUE
+source("dev/fitcorpus/lib.R")
+fc_setup(lib)
+cases <- fc_load_cases(subset)
+# reviewer: ulp draws k + 20 (draws 20 to 39), FC_SHIFT
+for (nm in names(cases)) local({ o <- cases[[nm]]$ulp; cases[[nm]]$ulp <<- function(d, k) o(d, k + 20L) })
+dir.create(file.path(out, "rows"), showWarnings = FALSE, recursive = TRUE)
+refdir <- file.path(fc_root(), "data", "refs")
+
+read_ref <- function(id) {
+  mf <- file.path(refdir, paste0(id, ".meta.tsv"))
+  tf <- file.path(refdir, paste0(id, ".tsv"))
+  if (!file.exists(mf) || !file.exists(tf)) return(NULL)
+  meta <- fc_read_tsv(mf)
+  tab <- fc_read_tsv(tf)
+  list(meta = meta, tab = tab)
+}
+
+# one draw of one case
+run_draw <- function(cs, k, ref) {
+  d <- fc_draw_data(cs, k)
+  invisible(gc(reset = TRUE))
+  if (traced) fc_trace_reset()
+  t0 <- as.numeric(Sys.time())
+  cap <- fc_capture(cs$fit(d))
+  fit_sec <- as.numeric(Sys.time()) - t0
+  trace_sec <- if (traced) fc_trace_env$outer_time else NA_real_
+  trace_calls <- if (traced) fc_trace_summary() else ""
+  fit <- cap$value
+  row <- list(id = cs$id, kind = cs$kind, k = k, fit_sec = fit_sec,
+              trace_sec = trace_sec)
+  if (inherits(fit, "error")) {
+    row$status <- if (inherits(fit, "frmtmb_error")) "refused" else "error"
+    row$err_class <- fc_cond_class(fit)
+    row$err_msg <- substr(conditionMessage(fit), 1, 200)
+    row$wcls <- paste(unique(cap$wcls), collapse = ";")
+    row$mcls <- paste(unique(cap$mcls), collapse = ";")
+    row$warned <- length(cap$wcls) > 0
+  } else {
+    row$status <- "fit"
+    t1 <- as.numeric(Sys.time())
+    # the standard errors as the user first meets them: summary() (a
+    # check that waited for the first SE use reports here)
+    cap2 <- fc_capture({
+      s <- summary(fit)
+      fc_pkg_se(fit)
+    })
+    post_sec <- as.numeric(Sys.time()) - t1
+    se_pkg <- if (inherits(cap2$value, "error")) NULL else cap2$value
+    capd <- fc_capture(diagnose(fit, quiet = TRUE))
+    dg <- capd$value
+    wc <- c(cap$wcls, cap2$wcls)
+    row$warned <- length(wc) > 0
+    row$wcls <- paste(unique(wc), collapse = ";")
+    row$mcls <- paste(unique(c(cap$mcls, cap2$mcls)), collapse = ";")
+    row$post_sec <- post_sec
+    row$post_error <- if (inherits(cap2$value, "error"))
+      substr(conditionMessage(cap2$value), 1, 200) else ""
+    row$conv <- fit$opt$convergence
+    row$conv_msg <- substr(as.character(fit$opt$message %||% ""), 1, 80)
+    row$diag <- if (inherits(dg, "error")) {
+      paste("ERROR", substr(conditionMessage(dg), 1, 80))
+    } else {
+      sprintf("conv=%s;gproj=%.3g;headroom=%.3g;pd=%s;bad_se=%d;flat=%d;sep=%d",
+              format(dg$convergence), dg$grad_proj %||% NA,
+              dg$grad_headroom %||% NA, dg$pdHess, length(dg$bad_se),
+              length(dg$flat), length(dg$separation))
+    }
+    row$diag_wcls <- paste(unique(capd$wcls), collapse = ";")
+    keys <- fc_outer_keys(fit)
+    p_fit <- as.numeric(fit$opt$par)
+    fn <- fc_safe_fn(fit$obj)
+    row$fn_fit <- fn(p_fit)
+    if (!is.null(ref) && !isTRUE(ref$meta$no_max)) {
+      tab <- ref$tab
+      ro <- tab[tab$outer, ]
+      if (identical(ro$key, keys)) {
+        p_ref <- as.numeric(ro$p_ref)
+        row$fn_ref_k <- fn(p_ref)
+        row$gap <- row$fn_fit - row$fn_ref_k
+        row$gap_user <- row$gap
+        if (identical(ref$meta$tape, "centered")) {
+          # the gap on the centered tape of this draw's fit, where the
+          # values keep their digits (fc_centered())
+          cen <- fc_centered(fit)
+          if (is.null(cen)) {
+            row$gap <- NA_real_
+            row$ref_note <- "no centered tape"
+          } else {
+            fc_c <- fc_safe_fn(cen$obj)
+            row$gap <- fc_c(cen$pc) - fc_c(as.numeric(ro$p_ref_t))
+          }
+        }
+        # the SEs settle.R chose (se_use), else route A's
+        se_col <- if (!is.null(tab$se_use)) tab$se_use else tab$se_ref
+        se_ref <- stats::setNames(suppressWarnings(as.numeric(se_col)),
+                                  tab$key)
+        sr <- se_ref[keys]
+        ok <- is.finite(sr) & sr > 0
+        row$par_gap <- if (any(ok)) max(abs(p_fit[ok] - p_ref[ok]) / sr[ok]) else
+          NA_real_
+        if (!is.null(se_pkg)) {
+          kk <- intersect(names(se_pkg), names(se_ref))
+          sp0 <- se_pkg[kk]
+          # an SE beyond se_inf reads as infinite here too (fc_se_eff())
+          sp <- fc_se_eff(sp0, stats::setNames(p_fit, keys)[kk])
+          row$se_huge <- paste(kk[is.finite(sp0) & !is.finite(sp)],
+                               collapse = ";")
+          sf <- se_ref[kk]
+          lost <- !is.finite(sp)
+          both <- is.finite(sp) & is.finite(sf) & sf > 0
+          row$se_rel <- if (any(both)) max(abs(sp[both] / sf[both] - 1)) else
+            NA_real_
+          row$se_worst <- if (any(both)) kk[both][which.max(abs(sp[both] /
+            sf[both] - 1))] else ""
+          row$se_lost <- paste(kk[lost], collapse = ";")
+          row$se_lost_wrong <- paste(kk[lost & is.finite(sf)], collapse = ";")
+          row$se_finite_wrong <- paste(kk[!lost & is.infinite(sf)],
+                                       collapse = ";")
+          row$se_lost_right <- sum(lost & is.infinite(sf))
+        }
+      } else {
+        row$ref_note <- "parameter layout differs from the reference"
+      }
+    }
+    if (k == 0) {
+      # the core cost on the first draw: the same call's unfitted
+      # objective, one nlminb run from its start and TMB's sdreport,
+      # with none of the package's starts, escapes or checks
+      tb <- as.numeric(Sys.time())
+      cb <- fc_capture(cs$fit(d, dry_run = "objective"))
+      tape_sec <- as.numeric(Sys.time()) - tb
+      if (!inherits(cb$value, "error") && !is.null(cb$value$obj)) {
+        ob <- cb$value$obj
+        tb <- as.numeric(Sys.time())
+        op <- tryCatch(suppressWarnings(stats::nlminb(ob$par, ob$fn, ob$gr,
+          control = list(iter.max = 1000, eval.max = 1000))),
+          error = function(e) NULL)
+        opt_sec <- as.numeric(Sys.time()) - tb
+        tb <- as.numeric(Sys.time())
+        if (!is.null(op)) tryCatch(suppressWarnings(RTMB::sdreport(ob,
+          par.fixed = op$par)), error = function(e) NULL)
+        sdr_sec <- as.numeric(Sys.time()) - tb
+        row$core_sec <- tape_sec + opt_sec + sdr_sec
+        if (!is.null(op) && !is.null(row$fn_ref_k)) {
+          row$bare_gap <- fc_safe_fn(ob)(op$par) - row$fn_ref_k
+        }
+      }
+    }
+  }
+  row$trace_calls <- trace_calls
+  row$r_heap_mb <- sum(gc()[, 6])
+  row$peak_wset_mb <- fc_peak_mb()
+  row
+}
+
+cols <- c("id", "kind", "k", "status", "outcome", "gap", "gap_user",
+          "par_gap", "se_rel",
+          "se_worst", "se_lost", "se_lost_wrong", "se_finite_wrong",
+          "se_lost_right", "se_huge", "warned", "wcls", "mcls", "err_class", "err_msg",
+          "conv", "conv_msg", "diag", "diag_wcls", "fn_fit", "fn_ref_k",
+          "ref_settled", "value_settled", "se_settled", "se_scored",
+          "short_floor", "ref_beaten", "ref_note", "fit_sec", "post_sec",
+          "trace_sec", "trace_share", "core_sec", "bare_gap", "r_heap_mb",
+          "peak_wset_mb",
+          "post_error", "trace_calls", "mechanism", "family_group",
+          "extension", "re", "method", "frmtmb")
+
+# the extensions the cases attach are loaded first, so their functions
+# are traced too
+for (p in unique(unlist(lapply(cases, `[[`, "packages")))) {
+  suppressPackageStartupMessages(library(p, character.only = TRUE))
+}
+if (traced) {
+  tr <- fc_trace_install()
+  cat("traced", length(tr), "functions\n")
+  writeLines(tr, file.path(out, "traced-functions.txt"))
+}
+
+for (cs in cases) {
+  for (p in cs$packages) suppressPackageStartupMessages(
+    library(p, character.only = TRUE))
+  ref <- read_ref(cs$id)
+  tcase <- as.numeric(Sys.time())
+  nd <- cs$draws
+  # FC_MAX_DRAWS caps the draws of a check run (case authoring); unset
+  # in the baseline
+  md <- suppressWarnings(as.integer(Sys.getenv("FC_MAX_DRAWS", "")))
+  if (!is.na(md)) nd <- min(nd, md)
+  rows <- lapply(seq_len(nd) - 1L, function(k) {
+    r <- tryCatch(run_draw(cs, k, ref), error = function(e) {
+      list(id = cs$id, kind = cs$kind, k = k, status = "error",
+           err_class = "harness", err_msg = substr(conditionMessage(e), 1,
+                                                   200))
+    })
+    r$ref_settled <- if (is.null(ref)) NA else isTRUE(ref$meta$settled)
+    r$no_max <- if (is.null(ref)) NA else isTRUE(ref$meta$no_max)
+    r$value_settled <- if (is.null(ref)) NA else
+      isTRUE(ref$meta$value_settled)
+    r$se_settled <- if (is.null(ref)) NA else isTRUE(ref$meta$se_settled)
+    r$se_scored <- if (is.null(ref)) NA else !isFALSE(ref$meta$se_scored)
+    r$short_floor <- if (is.null(ref)) NA else
+      as.numeric(ref$meta$short_floor %||% 0)
+    r
+  })
+  df <- do.call(rbind, lapply(rows, function(r) {
+    r$outcome <- fc_classify(r)
+    r$ref_beaten <- is.finite(r$gap %||% NA) && r$gap < -fc_thr$ref_beaten
+    r$trace_share <- if (is.finite(r$trace_sec %||% NA) &&
+                         is.finite(r$fit_sec %||% NA) && r$fit_sec > 0)
+      r$trace_sec / r$fit_sec else NA_real_
+    r$mechanism <- cs$mechanism %||% ""
+    r$family_group <- cs$family_group %||% ""
+    r$extension <- cs$extension %||% ""
+    r$re <- cs$re %||% ""
+    r$method <- cs$method %||% ""
+    r$frmtmb <- as.character(utils::packageVersion("frmtmb"))
+    x <- lapply(cols, function(cn) {
+      v <- r[[cn]]
+      if (is.null(v) || !length(v)) NA else v[1]
+    })
+    names(x) <- cols
+    as.data.frame(x, stringsAsFactors = FALSE)
+  }))
+  for (j in c("gap", "gap_user", "fn_fit", "fn_ref_k")) {
+    df[[j]] <- fc_num(df[[j]])
+  }
+  fc_write_tsv(df, file.path(out, "rows", paste0(cs$id, ".tsv")))
+  tab <- table(df$outcome)
+  cat(sprintf("%-40s %5.1f s  %s\n", cs$id, as.numeric(Sys.time()) - tcase,
+              paste(names(tab), tab, sep = "=", collapse = " ")))
+}
+
+# bind every case's rows in the out-dir
+fs <- list.files(file.path(out, "rows"), "[.]tsv$", full.names = TRUE)
+all <- do.call(rbind, lapply(fs, function(f) {
+  x <- fc_read_tsv(f)
+  x[] <- lapply(x, as.character)
+  x
+}))
+fc_write_tsv(all, file.path(out, "results.tsv"))
+cat("RUN DONE", length(cases), "cases;", nrow(all), "rows in results.tsv\n")

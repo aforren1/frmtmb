@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+n-nl-satexp-level	beta:b1_(Intercept)	-0.73239215406915137	NA	FALSE
+n-nl-satexp-level	beta:b2_(Intercept)	-1.11954077714995170	NA	FALSE
+n-nl-satexp-level	betad:sigma_(Intercept)	 0.34929951034881429	NA	FALSE

@@ -1,0 +1,6 @@
+id	key	outer	p_ref	p_ref_t	se_ref
+d-wt-sigma-identity-excess	beta:(Intercept)	TRUE	NA	NA	NA
+d-wt-sigma-identity-excess	beta:x	TRUE	NA	NA	NA
+d-wt-sigma-identity-excess	betad:sigma_(Intercept)	TRUE	NA	NA	NA
+d-wt-sigma-identity-excess	betad:sigma_facb	TRUE	NA	NA	NA
+d-wt-sigma-identity-excess	theta:theta_1	TRUE	NA	NA	NA

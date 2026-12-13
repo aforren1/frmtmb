@@ -227,13 +227,15 @@ hmm_tr_init <- function(i, j) {
 #' -1096.09575602 where the optimum is -1087.99646521: **8.099
 #' log-likelihood units below it**, with `convergence == 0`, a positive
 #' definite Hessian, no non-finite standard error, a largest gradient
-#' of 7.00028e-04 (6.4e-07 of the log-likelihood), and `diagnose()`
-#' printing "No convergence problems detected". That last clause is
-#' true of this fit by a factor of 1.43: `diagnose()`'s clean verdict
-#' needs `max|grad|` under 1e-3 ABSOLUTE, and a construction whose
-#' gradient landed just the other side of that would get a warning
-#' instead. What is 8.099 units wrong here is the answer, not the
-#' gradient, and no threshold on a gradient can see that. The optimum is confirmed
+#' of 7.00028e-04 (6.4e-07 of the log-likelihood), and a certificate,
+#' `fit$cert`, that reads "Certified" with the scope "local"
+#' (`diagnose()` prints it). That verdict is true of this fit, by a
+#' factor of 1.43: the largest gradient is under `grad_tol` (1e-3 by
+#' default) and the point passed the local checks, and a construction
+#' whose gradient landed just the other side of that would read "short"
+#' instead. "Local" says that no check looked for another maximum. What
+#' is 8.099 units wrong here is the answer, not the gradient, and no
+#' threshold on a gradient can see that. The optimum is confirmed
 #' independently by a hand-rolled `MakeADFun(random =)` and by hmmTMB
 #' to the last digit, and a reproduction against this family agrees.
 #'

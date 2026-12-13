@@ -1,0 +1,7 @@
+id	key	p	shift_diff	at_limit
+d-nl-ridge-weakprior	beta:c0_(Intercept)	-3.42807455708858644	NA	FALSE
+d-nl-ridge-weakprior	beta:c0_x	 0.24027222290454087	NA	FALSE
+d-nl-ridge-weakprior	beta:a_(Intercept)	 2.24299017171766124	NA	FALSE
+d-nl-ridge-weakprior	beta:k_(Intercept)	 0.78271960019602072	NA	FALSE
+d-nl-ridge-weakprior	betad:sigma_(Intercept)	-1.16730608304249861	NA	FALSE
+d-nl-ridge-weakprior	theta:theta_1	-3.07763385245608356	NA	FALSE

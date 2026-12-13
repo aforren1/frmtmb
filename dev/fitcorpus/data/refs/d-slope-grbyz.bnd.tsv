@@ -1,0 +1,9 @@
+id	key	p	shift_diff	at_limit
+d-slope-grbyz	beta:(Intercept)	   0.56146618513018620	NA	FALSE
+d-slope-grbyz	betad:sigma_(Intercept)	   0.09109457541806458	NA	FALSE
+d-slope-grbyz	theta:theta_1	  -0.46152455114997426	NA	FALSE
+d-slope-grbyz	theta:theta_2	  -8.89155185143957638	0.711356507664846	FALSE
+d-slope-grbyz	theta:theta_3	  -1.35909879875538420	NA	FALSE
+d-slope-grbyz	theta:theta_4	  -0.47038548224172216	NA	FALSE
+d-slope-grbyz	theta:theta_5	  -8.25859632348598360	4.55025708610384	FALSE
+d-slope-grbyz	theta:theta_6	-657.39367143864910759	-5.50487584405346e-08	TRUE

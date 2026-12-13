@@ -566,7 +566,7 @@ test_that("a censored Gamma at shape 1e5 reaches the independent maximum", {
   # test is about, so it asserts that and reads the maximum itself
   fit <- allow_warnings(
     frm(y | cens(cc) ~ x, family = Gamma(link = "log"), data = d),
-    allowed = "so the estimates are at the maximum")
+    allowed = "judged as for a converged fit")
   nll <- function(p) {
     mu <- exp(p[1] + p[2] * d$x)
     sh <- exp(p[3])

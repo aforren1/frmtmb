@@ -135,6 +135,9 @@ test_that("a rule that cannot be taped at the estimate warns by name", {
       invokeRestart("muffleWarning")
     })
   expect_s3_class(w, "frmtmb_quad_unanchored")
+  # a short verdict of the certificate, which keeps its class
+  expect_s3_class(w, "frmtmb_cert_short")
+  expect_identical(cert_reason(w), "quad_unanchored")
   expect_match(conditionMessage(w), "anchored 3 away", fixed = TRUE)
   expect_identical(r$obj, obj)
   expect_identical(r$opt$objective, 10)

@@ -12,13 +12,69 @@ releases, 2026-09-30 at the 0.67.0 release, 2026-10-06 at the
 0.80.0 release, 2026-11-10 at the 0.81.0 release, 2026-11-12 at the
 0.82.0 release, 2026-11-14 at the 0.83.0 release, 2026-11-18 at the
 0.84.0 release, 2026-12-01 at the 0.85.0 release, 2026-12-01 at
-the 0.86.0 release, 2026-12-05 at the 0.87.0 release and 2026-12-07 at the 0.88.0
-release. Read this, then
+the 0.86.0 release, 2026-12-05 at the 0.87.0 release, 2026-12-07 at the 0.88.0 release
+and 2026-12-11 at the 0.89.0 release. Read this, then
 `dev/extension-gaps-plan.md`, then `dev/organizer-rules.md` and
 `dev/lane-rules.md`. Read `dev/machine-library.md` BEFORE you run
-anything: the library has been lost NINE times, the ninth on
-2026-11-29 at a restart, with no known cause; the file records each
-loss and its restore.
+anything: the library has been lost TEN times, the tenth on
+2026-12-10 at a Windows Update restart, with no known cause; the file
+records each loss and its restore.
+
+## The 0.89.0 release: design round d089 and round R1, consolidated 2026-12-10 to 2026-12-11
+
+`dev/round-20261209.md` is the record, and `dev/rel089-log.md` the
+consolidator's running log. Design round d089 (five dev-only commits:
+dcorpus, dstarts, dcert, dcond, dsynth) wrote the fit corpus
+`dev/fitcorpus/` and the design `dev/design-certification.md`; round R1
+(flat, hmmst, nestq, cert, sedrop) implemented its first round: the
+certificate `fit$cert`, the `frmtmb_cert_<level>` classes (27 renames, 1
+removal), the flat test, per-parameter SE drops, separation under a proper
+prior (`separation_held`), nested-quadrature escapes, and hmm_starts()'s
+refit conditions. The flat test failed 87 expectations on the merged build;
+a follow-up fix on the merged tree ("one direction, one verdict") is in the
+release commit, its why in a marked section of the message.
+
+R1's silent-draw targets are NOT met: 160 of 197 (limit 120), 8 of 41 cases
+(6), 40 on [JOIN] (30). The user shipped 0.89.0 below them on 2026-12-11.
+Controls 0 of 3020 warned. Cost, frm() on the 151 [JOIN] controls
+against 0.88.0's (interleaved rounds, minimum of 5), final build:
+summed 1.289, median 1.186, largest 1.88. On 2026-12-10, on the same
+151 models: 1.312, 1.204 and 1.91, the flat test alone 1.311. The
+survey's headline stays 89.3 with 0 verdict changes; the ported
+suite's ledgers flip 0 rows.
+
+Versions: frmtmb **0.89.0**; frmtmb.latent 0.9.0, frmtmb.sample 0.32.1,
+frmtmb.spatial 0.5.3, frmtmb.survival 0.6.0, each needing frmtmb 0.89.0. The
+library is `C:/Users/adf44/source/r/rellib-r30`; `rellib-r29` keeps bb39de74.
+
+### What to know next time
+
+- Scan the whole suite on the FINAL build of any follow-up fix. The flat
+  fix's last change was checked on 25 focus files; the release tiers then
+  found three more files whose flat warnings escape, and OpenBLAS
+  failures in test-cert.R and test-se-reparam.R.
+- The machine restarts for Windows Update without warning, and the restart
+  hollows the user library (the tenth loss, `dev/machine-library.md`). A
+  driver that dies at a restart must be restarted by phase; a restore takes
+  CRAN's current binaries, so brms 2.24.0 comes from
+  `dev/brms-suite/brms_2.24.0.tar.gz`. Two test results moved with the
+  restored library alone (test-stan-control.R, test-quadrature-defects.R);
+  run the old build beside the new one to tell such a move from the
+  release.
+- Corpus baselines depend on the library build. The CRAN RTMB 2.0 binary
+  that the restore of 2026-12-11 installed (built against TMB 1.9.27's
+  headers) moved 11 ulp draws in four correlated-slope cases against
+  `baseline-088.tsv`, which an RTMB built against TMB 1.9.25's headers
+  gave; 0.88.0 moves the same 11 (`dev/rel089-log.md`, 'Corpus: "worse:
+  11" is the library'). Record the RTMB and TMB builds (version, the TMB
+  headers, the build date) with each corpus run, and rerun the baseline
+  after a library change before reading "worse".
+- A survey run straight after a library restore pays about 36 s of first-run
+  cost on 82 pairs; time one pair again before reading the cost.
+- A new help topic needs a line in `_pkgdown.yml`; check_pkgdown() catches
+  it, and the docs phase fails without it.
+- The corpus scores an edge raised as a message as silent.
+
 
 ## The 0.88.0 round, opened 2026-12-05, consolidated 2026-12-06 to 2026-12-07
 

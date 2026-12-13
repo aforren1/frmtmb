@@ -1,0 +1,12 @@
+id	key	p	shift_diff	at_limit
+c-ext-lat-mvn-vvv	beta:mu1d1_(Intercept)	 0.08342249788030260682	NA	FALSE
+c-ext-lat-mvn-vvv	beta:mu1d2_(Intercept)	 0.13395431768017587726	NA	FALSE
+c-ext-lat-mvn-vvv	beta:mu2d1_(Intercept)	 4.11113992167950748069	NA	FALSE
+c-ext-lat-mvn-vvv	beta:mu2d2_(Intercept)	 4.11395763323040242199	NA	FALSE
+c-ext-lat-mvn-vvv	betad:theta1_(Intercept)	 0.00089927271148675558	NA	FALSE
+c-ext-lat-mvn-vvv	sigmaraw1:sigmaraw1_1	-0.09485466263572144008	NA	FALSE
+c-ext-lat-mvn-vvv	sigmaraw1:sigmaraw1_2	-0.24368306462985300787	NA	FALSE
+c-ext-lat-mvn-vvv	sigmaraw1:sigmaraw1_3	 0.05207111741554904666	NA	FALSE
+c-ext-lat-mvn-vvv	sigmaraw2:sigmaraw2_1	-0.05809872369574108769	NA	FALSE
+c-ext-lat-mvn-vvv	sigmaraw2:sigmaraw2_2	-0.14252552819780153759	NA	FALSE
+c-ext-lat-mvn-vvv	sigmaraw2:sigmaraw2_3	-0.00044710072912236142	NA	FALSE

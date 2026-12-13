@@ -17,9 +17,9 @@ gpn_fit <- function(fo, d) {
   warned <- character(0)
   fit <- allow_gp_basis(allow_warnings(
     withCallingHandlers(frm(fo, data = d, family = gaussian()),
-      warning = function(w) warned <<- c(warned, class(w)[1L])),
+      warning = function(w) warned <<- c(warned, cond_names(w))),
     "spacing its basis resolves"))
-  expect_true(all(warned == "frmtmb_gp_basis"))
+  expect_true(all(warned %in% gp_reasons))
   fit
 }
 

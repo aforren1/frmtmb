@@ -147,14 +147,14 @@ prior_conflict_message <- function(opt) {
   pe <- opt$prior_escape
   if (is.null(pe)) return(invisible(NULL))
   ll <- nl_ll_pair(-pe$from, -pe$to)
-  frm_message(
+  cert_say(
     "The fit from the default start reached penalized log-likelihood ",
     ll[1L], ", with ", paste(unique(pe$names), collapse = ", "),
     " more than ", prior_conflict_z, " prior scales from the prior's ",
     "location. A start at that location reached ", ll[2L], ", and frm() ",
     "returns that fit: the prior and the data disagree, and the posterior ",
     "has more than one mode. Give `start` to choose your own",
-    class = "frmtmb_prior_multistart")
+    cert = "prior_multistart")
   invisible(NULL)
 }
 
@@ -1119,8 +1119,8 @@ nl_pole_escape <- function(run, frame, fit, base = fit) {
         next
       }
     }
-    # whether the gain over the fit it beat rests on one or two rows (the
-    # user's decision of 2026-11-24: keep such a maximum, and say so)
+    # whether the gain over the fit it beat rests on one or two rows: such
+    # a maximum is kept, since it is the maximum, and the warning says so
     carried <- if (identical(ck$kind, "hole")) {
       tryCatch(nl_pole_carried(base, r$fit, ck$lp[["resp"]], ck, frame),
                error = function(e) NULL)
@@ -1136,7 +1136,7 @@ nl_pole_escape <- function(run, frame, fit, base = fit) {
 
 #' Is the refit `r` (nl_refit_held()) of a run from past the far end of a
 #' band a maximum: an optimizer code of 0, or a code the fit-end check
-#' found at the maximum (`frmtmb_converged_at_max`); at a coefficient on
+#' found at the maximum (`fit$cache$conv_at_max`); at a coefficient on
 #' a bound of the optimizer's box, a gradient that points out of the box;
 #' and no standard error lost in the standard-error check's analysis
 #' (se_fit_analysis()), for any reason?
@@ -1157,7 +1157,9 @@ nl_pole_escape <- function(run, frame, fit, base = fit) {
 #' @noRd
 nl_far_at_max <- function(r) {
   fit <- r$fit
-  at_max <- any(vapply(r$held, inherits, NA, "frmtmb_converged_at_max"))
+  # a stop with any non-zero code that check_convergence() measured at
+  # the maximum is as good as code 0 here
+  at_max <- isTRUE(fit$cache$conv_at_max)
   if (!identical(as.integer(fit$opt$convergence), 0L) && !at_max) {
     return(FALSE)
   }
@@ -1503,12 +1505,12 @@ nl_pole_message <- function(pe) {
                         nl_ll_pair(prev, s$ll1)[2L])
     prev <- s$ll1
   }
-  frm_message(
+  cert_say(
     "The fit of the nonlinear model reached ", llw, " ", ll[1L],
     nl_pole_where(pe, steps[[1L]]), " ", paste(went, collapse = ""),
     ", optimizer return code ", format(pe$fit$opt$convergence),
     ", and frm() returns that fit. Give `start` to choose your own",
-    class = "frmtmb_nl_pole_start")
+    cert = "nl_pole_start")
   invisible(NULL)
 }
 
@@ -1586,13 +1588,13 @@ nl_pole_warning <- function(pe, fit) {
   ll <- nl_ll_pair(pe$ll0, pe$ll1)
   llw <- if (fit_penalized(fit)) "penalized log-likelihood" else
     "log-likelihood"
-  frm_warning(
+  cert_say(
     "The fit from the given start reached ", llw, " ", ll[1L],
     nl_pole_where(pe), " ", nl_pole_from(pe), " reached ", ll[2L],
     ", so the fit is not at the maximum. Give a `start` ",
     if (identical(pe$where$kind, "hole")) "in that gap" else
       "on the other side of the poles",
-    call. = FALSE, class = "frmtmb_nl_pole")
+    cert = "nl_pole")
   invisible(NULL)
 }
 
@@ -1613,11 +1615,9 @@ nl_refit_held <- function(run, st) {
                           invokeRestart("muffleWarning")
                         },
                         message = function(m) {
-                          # and the verdict that a "false convergence (8)"
-                          # stop is the maximum: a kept pole fit at code 1
-                          # gave its code with no word why
-                          if (inherits(m, c("frmtmb_boundary_fit",
-                                            "frmtmb_converged_at_max"))) {
+                          if (cert_has_reason(m, c("boundary", "limit",
+                                                   "gp_basis",
+                                                   "gp_white"))) {
                             held$w[[length(held$w) + 1L]] <- m
                           }
                           invokeRestart("muffleMessage")
@@ -1635,7 +1635,7 @@ nl_pole_refused_message <- function(pe) {
   rf <- pe$refused
   if (is.null(rf)) return(invisible(NULL))
   ll <- nl_ll_pair(rf$ll0, rf$ll1)
-  frm_message(
+  cert_say(
     "A start with ", rf$name, " between ", signif(rf$lo, 4), " and ",
     signif(rf$hi, 4), ", a gap that the rows' poles leave, reached ",
     "log-likelihood ", ll[2L], " against ", ll[1L], ", but frm() does not ",
@@ -1644,7 +1644,7 @@ nl_pole_refused_message <- function(pe) {
     signif(rf$span, 3), ", so the data do not place the pole (on data ",
     "the gap separates, the likelihood rises without end). Give `start` ",
     "in that gap to see the fit",
-    class = "frmtmb_nl_pole_refused")
+    cert = "nl_pole_refused")
   invisible(NULL)
 }
 
@@ -1655,10 +1655,10 @@ nl_pole_refused_message <- function(pe) {
 #' Under `c + a / (x + b)` with one row moved by 40 noise sd, the start
 #' from that row's jump reached the maximum that puts the pole beside it,
 #' 176 above the smooth fit, with `a` 2.5e-5 and its standard error 4.9e-5.
-#' The user chose on 2026-11-24 to
-#' keep such a maximum and to warn, and on 2026-11-30 to keep the warning
-#' on a weak pole whose gain is at the level of the noise, where the
-#' choice is as fragile as it says, but to say only what is measured: the
+#' Such a maximum is kept, since it is the maximum, with a warning. The
+#' warning is given on a weak pole whose gain is at the level of the
+#' noise too, where the choice is as fragile as it says, but it says only
+#' what is measured: the
 #' text says that the pole sits where it fits a row, a spike, only for a
 #' row that borders the pole's gap and that the kept fit gains on
 #' (nl_rows_beside()). The lead is that of
@@ -1680,7 +1680,7 @@ nl_pole_carried_warning <- function(pe) {
   }
   one <- length(cr$rows) == 1L
   by <- length(cr$beside) == 1L
-  frm_warning(
+  cert_say(
     "The fit's gain over the fit without a pole in that gap, ",
     signif(cr$gain, 4), " in log-likelihood, is carried by ",
     if (one) "one row" else "two rows", " (",
@@ -1705,7 +1705,7 @@ nl_pole_carried_warning <- function(pe) {
     },
     ". Check ", if (one) "the row" else "the rows",
     ", or give `start` to fit from elsewhere",
-    call. = FALSE, class = "frmtmb_nl_pole_carried")
+    cert = "nl_pole_carried")
   invisible(NULL)
 }
 
@@ -1729,7 +1729,7 @@ nl_pole_wall_warning <- function(pe, ll_ret) {
     return(invisible(NULL))
   }
   ll <- nl_ll_pair(ll_ret, wl$ll1)
-  frm_warning(
+  cert_say(
     "The likelihood has no maximum where the fit can go: a start with ",
     wl$name, " between ", signif(wl$lo, 4), " and ", signif(wl$hi, 4),
     ", a gap that the rows' poles leave, reached log-likelihood ", ll[2L],
@@ -1740,6 +1740,6 @@ nl_pole_wall_warning <- function(pe, ll_ret) {
     "exist. The fit returned is a local maximum below it. Remove or merge ",
     "the row the pole sits on, set a prior that keeps ", wl$name,
     " off it, or give `start` in that gap to see the fit",
-    call. = FALSE, class = "frmtmb_nl_pole_wall")
+    cert = "nl_pole_wall")
   invisible(NULL)
 }

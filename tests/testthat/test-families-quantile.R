@@ -347,7 +347,7 @@ test_that("a stop on a tooth of the Laplace sawtooth is warned", {
   fit_cl <- function(expr) {
     cl <- character(0)
     f <- withCallingHandlers(expr, warning = function(w) {
-      cl <<- c(cl, class(w)[1L])
+      cl <<- c(cl, cond_names(w))
       invokeRestart("muffleWarning")
     })
     list(f = f, cl = cl)
@@ -373,7 +373,7 @@ test_that("a stop on a tooth of the Laplace sawtooth is warned", {
   for (k in seq_along(res)) {
     x <- res[[k]]
     if (length(x$cl)) {
-      expect_identical(x$cl, "frmtmb_laplace_sawtooth", info = paste(k))
+      expect_identical(x$cl, "laplace_sawtooth", info = paste(k))
       expect_identical(x$code, 1L, info = paste(k))
     } else {
       expect_gte(x$ll, top - 1e-8 * abs(top), label = paste(k))
@@ -389,7 +389,7 @@ test_that("a stop on a tooth of the Laplace sawtooth is warned", {
   expect_false(is.null(f$opt$elf_scan))
   r <- fit_cl(refit(f, y0))
   expect_null(r$f$opt$elf_scan)
-  expect_false("frmtmb_laplace_sawtooth" %in% r$cl)
+  expect_false("laplace_sawtooth" %in% r$cl)
 })
 
 test_that("a nonlinear fit that a refit replaced is scanned too", {
@@ -404,10 +404,10 @@ test_that("a nonlinear fit that a refit replaced is scanned too", {
   u <- stats::rnorm(n / 4, 0, 0.7)[as.integer(d$g)]
   d$y <- 1 + 0.5 * d$x + u + stats::rnorm(n)
   f <- allow_warnings(
-    allow_at_max(frm(bf(y ~ a + exp(lb) * x, a ~ 1 + (1 | g), lb ~ 1,
+    frm(bf(y ~ a + exp(lb) * x, a ~ 1 + (1 | g), lb ~ 1,
                         nl = TRUE, quantile = 0.9),
                      family = quantile_elf(smoothing = 0.25), data = d,
-                     quadrature = FALSE)),
+                     quadrature = FALSE),
     c("sawtooth", "did not settle where that pattern's run stopped"))
   expect_true(isTRUE(f$cache$elf_scanned))
   if (!is.null(f$opt$elf_scan)) expect_identical(f$opt$convergence, 1L)

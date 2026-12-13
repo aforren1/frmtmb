@@ -319,7 +319,7 @@ rp_floored <- function(object, action = c("error", "report"),
   # non-positive slope makes logLik() a pseudo-likelihood, which
   # refuses. A CENSORED row there is scored exactly too, and the rise it
   # marks is usually extrapolation past a group's last event: that
-  # warns, with its size (user decision, 2026-09-24; flexsurv draws the
+  # warns, with its size, rather than refusing (flexsurv draws the
   # same line, silently).
   if (length(mono_rows)) frm_stop(sv_rp_refusal(out, f), call. = FALSE)
   if (length(rise_rows)) frm_warning(sv_rp_rise_text(out), call. = FALSE)

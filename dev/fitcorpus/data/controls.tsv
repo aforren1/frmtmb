@@ -1,0 +1,97 @@
+id	family	family_group	structure	variant	method	seed	formula	independent_route
+c-gau-glm-a	gaussian()	gaussian	glm	a	ML	1001	bf(y ~ x)	TRUE
+c-gau-glm-b	gaussian()	gaussian	glm	b	ML	1002	bf(y ~ x)	TRUE
+c-gau-ri-a	gaussian()	gaussian	ri	a	ML	1003	bf(y ~ x + (1 | g))	TRUE
+c-gau-ri-b	gaussian()	gaussian	ri	b	ML	1004	bf(y ~ x + (1 | g))	TRUE
+c-gau-rs-a	gaussian()	gaussian	rs	a	ML	1005	bf(y ~ x + (x | g))	TRUE
+c-gau-rs-b	gaussian()	gaussian	rs	b	ML	1006	bf(y ~ x + (x | g))	TRUE
+c-gau-uncorr-a	gaussian()	gaussian	uncorr	a	ML	1007	bf(y ~ x + (x || g))	TRUE
+c-gau-uncorr-b	gaussian()	gaussian	uncorr	b	ML	1008	bf(y ~ x + (x || g))	TRUE
+c-gau-crossed-a	gaussian()	gaussian	crossed	a	ML	1009	bf(y ~ x + (1 | g) + (1 | h))	TRUE
+c-gau-crossed-b	gaussian()	gaussian	crossed	b	ML	1010	bf(y ~ x + (1 | g) + (1 | h))	TRUE
+c-gau-nested-a	gaussian()	gaussian	nested	a	ML	1011	bf(y ~ x + (1 | g / h))	TRUE
+c-gau-nested-b	gaussian()	gaussian	nested	b	ML	1012	bf(y ~ x + (1 | g / h))	TRUE
+c-gau-smooth-a	gaussian()	gaussian	smooth	a	ML	1013	bf(y ~ s(x))	FALSE
+c-gau-smooth-b	gaussian()	gaussian	smooth	b	ML	1014	bf(y ~ s(x))	FALSE
+c-gau-smoothri-a	gaussian()	gaussian	smooth_ri	a	ML	1015	bf(y ~ s(x) + (1 | g))	FALSE
+c-gau-smoothri-b	gaussian()	gaussian	smooth_ri	b	ML	1016	bf(y ~ s(x) + (1 | g))	FALSE
+c-gausig-glm-a	gaussian()	gaussian	glm	a	ML	1017	bf(y ~ x, sigma ~ z)	TRUE
+c-gausig-ri-a	gaussian()	gaussian	ri	a	ML	1018	bf(y ~ x + (1 | g), sigma ~ z)	TRUE
+c-poi-glm-a	poisson()	count	glm	a	ML	1019	bf(y ~ x)	TRUE
+c-poi-glm-b	poisson()	count	glm	b	ML	1020	bf(y ~ x)	TRUE
+c-poi-ri-a	poisson()	count	ri	a	ML	1021	bf(y ~ x + (1 | g))	TRUE
+c-poi-ri-b	poisson()	count	ri	b	ML	1022	bf(y ~ x + (1 | g))	TRUE
+c-poi-rs-a	poisson()	count	rs	a	ML	1023	bf(y ~ x + (x | g))	TRUE
+c-poi-rs-b	poisson()	count	rs	b	ML	1024	bf(y ~ x + (x | g))	TRUE
+c-poi-crossed-a	poisson()	count	crossed	a	ML	1025	bf(y ~ x + (1 | g) + (1 | h))	TRUE
+c-poi-crossed-b	poisson()	count	crossed	b	ML	1026	bf(y ~ x + (1 | g) + (1 | h))	TRUE
+c-poi-nested-a	poisson()	count	nested	a	ML	1027	bf(y ~ x + (1 | g / h))	TRUE
+c-poi-nested-b	poisson()	count	nested	b	ML	1028	bf(y ~ x + (1 | g / h))	TRUE
+c-poi-smooth-a	poisson()	count	smooth	a	ML	1029	bf(y ~ s(x))	FALSE
+c-poi-smooth-b	poisson()	count	smooth	b	ML	1030	bf(y ~ s(x))	FALSE
+c-ber-glm-a	bernoulli()	binary	glm	a	ML	1031	bf(y ~ x)	TRUE
+c-ber-glm-b	bernoulli()	binary	glm	b	ML	1032	bf(y ~ x)	TRUE
+c-ber-ri-a	bernoulli()	binary	ri	a	ML	1033	bf(y ~ x + (1 | g))	TRUE
+c-ber-ri-b	bernoulli()	binary	ri	b	ML	1034	bf(y ~ x + (1 | g))	TRUE
+c-ber-rs-a	bernoulli()	binary	rs	a	ML	1035	bf(y ~ x + (x | g))	TRUE
+c-ber-rs-b	bernoulli()	binary	rs	b	ML	1036	bf(y ~ x + (x | g))	TRUE
+c-ber-crossed-a	bernoulli()	binary	crossed	a	ML	1037	bf(y ~ x + (1 | g) + (1 | h))	TRUE
+c-ber-crossed-b	bernoulli()	binary	crossed	b	ML	1038	bf(y ~ x + (1 | g) + (1 | h))	TRUE
+c-bin-glm-a	binomial()	binary	glm	a	ML	1039	bf(y | trials(tr) ~ x)	TRUE
+c-bin-glm-b	binomial()	binary	glm	b	ML	1040	bf(y | trials(tr) ~ x)	TRUE
+c-bin-ri-a	binomial()	binary	ri	a	ML	1041	bf(y | trials(tr) ~ x + (1 | g))	TRUE
+c-bin-ri-b	binomial()	binary	ri	b	ML	1042	bf(y | trials(tr) ~ x + (1 | g))	TRUE
+c-bin-rs-a	binomial()	binary	rs	a	ML	1043	bf(y | trials(tr) ~ x + (x | g))	TRUE
+c-bin-rs-b	binomial()	binary	rs	b	ML	1044	bf(y | trials(tr) ~ x + (x | g))	TRUE
+c-nb-glm-a	negbinomial()	count	glm	a	ML	1045	bf(y ~ x)	TRUE
+c-nb-glm-b	negbinomial()	count	glm	b	ML	1046	bf(y ~ x)	TRUE
+c-nb-ri-a	negbinomial()	count	ri	a	ML	1047	bf(y ~ x + (1 | g))	TRUE
+c-nb-ri-b	negbinomial()	count	ri	b	ML	1048	bf(y ~ x + (1 | g))	TRUE
+c-nb-rs-a	negbinomial()	count	rs	a	ML	1049	bf(y ~ x + (x | g))	TRUE
+c-nb-rs-b	negbinomial()	count	rs	b	ML	1050	bf(y ~ x + (x | g))	TRUE
+c-gam-glm-a	Gamma(link = "log")	positive	glm	a	ML	1051	bf(y ~ x)	TRUE
+c-gam-glm-b	Gamma(link = "log")	positive	glm	b	ML	1052	bf(y ~ x)	TRUE
+c-gam-ri-a	Gamma(link = "log")	positive	ri	a	ML	1053	bf(y ~ x + (1 | g))	TRUE
+c-gam-ri-b	Gamma(link = "log")	positive	ri	b	ML	1054	bf(y ~ x + (1 | g))	TRUE
+c-gam-rs-a	Gamma(link = "log")	positive	rs	a	ML	1055	bf(y ~ x + (x | g))	TRUE
+c-gam-rs-b	Gamma(link = "log")	positive	rs	b	ML	1056	bf(y ~ x + (x | g))	TRUE
+c-logn-glm-a	lognormal()	positive	glm	a	ML	1057	bf(y ~ x)	TRUE
+c-logn-ri-a	lognormal()	positive	ri	a	ML	1058	bf(y ~ x + (1 | g))	TRUE
+c-beta-glm-a	Beta()	unit	glm	a	ML	1059	bf(y ~ x)	TRUE
+c-beta-glm-b	Beta()	unit	glm	b	ML	1060	bf(y ~ x)	TRUE
+c-beta-ri-a	Beta()	unit	ri	a	ML	1061	bf(y ~ x + (1 | g))	TRUE
+c-beta-ri-b	Beta()	unit	ri	b	ML	1062	bf(y ~ x + (1 | g))	TRUE
+c-stu-glm-a	student()	robust	glm	a	ML	1063	bf(y ~ x)	FALSE
+c-stu-ri-a	student()	robust	ri	a	ML	1064	bf(y ~ x + (1 | g))	FALSE
+c-skew-glm-a	skew_normal()	gaussian	glm	a	ML	1065	bf(y ~ x)	FALSE
+c-skew-ri-a	skew_normal()	gaussian	ri	a	ML	1066	bf(y ~ x + (1 | g))	FALSE
+c-cum-glm-a	cumulative()	ordinal	glm	a	ML	1067	bf(y ~ x)	TRUE
+c-cum-glm-b	cumulative()	ordinal	glm	b	ML	1068	bf(y ~ x)	TRUE
+c-cum-ri-a	cumulative()	ordinal	ri	a	ML	1069	bf(y ~ x + (1 | g))	TRUE
+c-cum-ri-b	cumulative()	ordinal	ri	b	ML	1070	bf(y ~ x + (1 | g))	TRUE
+c-cum-rs-a	cumulative()	ordinal	rs	a	ML	1071	bf(y ~ x + (x | g))	FALSE
+c-cum-rs-b	cumulative()	ordinal	rs	b	ML	1072	bf(y ~ x + (x | g))	FALSE
+c-srat-glm-a	sratio()	ordinal	glm	a	ML	1073	bf(y ~ x)	FALSE
+c-acat-glm-a	acat()	ordinal	glm	a	ML	1074	bf(y ~ x)	FALSE
+c-zip-glm-a	zero_inflated_poisson()	count	glm	a	ML	1075	bf(y ~ x)	TRUE
+c-zip-ri-a	zero_inflated_poisson()	count	ri	a	ML	1076	bf(y ~ x + (1 | g))	TRUE
+c-hup-glm-a	hurdle_poisson()	count	glm	a	ML	1077	bf(y ~ x)	TRUE
+c-hup-ri-a	hurdle_poisson()	count	ri	a	ML	1078	bf(y ~ x + (1 | g))	TRUE
+c-exg-glm-a	exgaussian()	positive	glm	a	ML	1079	bf(y ~ x)	FALSE
+c-weib-glm-a	weibull()	survival	glm	a	ML	1080	bf(y ~ x)	FALSE
+c-weib-ri-a	weibull()	survival	ri	a	ML	1081	bf(y ~ x + (1 | g))	FALSE
+c-expo-glm-a	exponential()	survival	glm	a	ML	1082	bf(y ~ x)	FALSE
+c-bb-glm-a	beta_binomial()	binary	glm	a	ML	1083	bf(y | trials(tr) ~ x)	TRUE
+c-bb-ri-a	beta_binomial()	binary	ri	a	ML	1084	bf(y | trials(tr) ~ x + (1 | g))	TRUE
+c-cat-glm-a	categorical()	categorical	glm	a	ML	1085	bf(y ~ x)	FALSE
+c-cmp-glm-a	compois()	count	glm	a	ML	1086	bf(y ~ x)	FALSE
+c-mix-glm-a	mixture(gaussian(), gaussian())	mixture	glm	a	ML	1087	bf(y ~ x)	FALSE
+c-ordb-glm-a	ordbeta()	unit	glm	a	ML	1088	bf(y ~ x)	FALSE
+c-ald50-glm-a	asym_laplace()	quantile	glm	a	ML	1089	bf(y ~ x, quantile = 0.5)	TRUE
+c-ald80-glm-a	asym_laplace()	quantile	glm	a	ML	1090	bf(y ~ x, quantile = 0.8)	TRUE
+c-gau-ri-a-reml	gaussian()	gaussian	ri	a	REML	1091	bf(y ~ x + (1 | g))	TRUE
+c-gau-rs-a-reml	gaussian()	gaussian	rs	a	REML	1092	bf(y ~ x + (x | g))	TRUE
+c-gau-crossed-a-reml	gaussian()	gaussian	crossed	a	REML	1093	bf(y ~ x + (1 | g) + (1 | h))	TRUE
+c-gau-nested-a-reml	gaussian()	gaussian	nested	a	REML	1094	bf(y ~ x + (1 | g / h))	TRUE
+c-gau-smooth-a-reml	gaussian()	gaussian	smooth	a	REML	1095	bf(y ~ s(x))	FALSE
+c-gausig-ri-a-reml	gaussian()	gaussian	ri	a	REML	1096	bf(y ~ x + (1 | g), sigma ~ z)	TRUE

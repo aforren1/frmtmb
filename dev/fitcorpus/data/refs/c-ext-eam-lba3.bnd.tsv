@@ -1,0 +1,7 @@
+id	key	p	shift_diff	at_limit
+c-ext-eam-lba3	beta:v1_(Intercept)	 2.17880764428569051	NA	FALSE
+c-ext-eam-lba3	beta:v2_(Intercept)	 1.19319174398489980	NA	FALSE
+c-ext-eam-lba3	beta:v3_(Intercept)	 0.47285013152090311	NA	FALSE
+c-ext-eam-lba3	betad:A_(Intercept)	-0.89536323764668269	NA	FALSE
+c-ext-eam-lba3	betad:k_(Intercept)	-1.11303218111188529	NA	FALSE
+c-ext-eam-lba3	betad:ndt_(Intercept)	 0.98264739952852120	NA	FALSE

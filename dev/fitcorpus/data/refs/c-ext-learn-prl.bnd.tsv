@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-ext-learn-prl	beta:alpha_(Intercept)	-0.828601820677021150	NA	FALSE
+c-ext-learn-prl	betad:bias_(Intercept)	-0.086342315304653069	NA	FALSE
+c-ext-learn-prl	betad:tau_(Intercept)	 0.867319584774263741	NA	FALSE

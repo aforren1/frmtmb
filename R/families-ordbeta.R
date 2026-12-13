@@ -431,11 +431,18 @@ ordbeta_fit_check <- function(fit, resp) {
            "value with bf(xi = )")
   }
   runs <- c(if (no0) "xi", if (no0 || no1) "kappa")
-  frm_warning("ordbeta: the response ",
-              if (length(fit$spec$responses) > 1L) paste0(resp, " "),
-              what, ". The likelihood has no maximum in the cutpoints, ",
-              "and the standard error of ", paste(runs, collapse = " and "),
-              " is not usable", call. = FALSE)
+  pars <- se_lp_pars(fit, resp, runs)
+  se_explain(fit, pars)
+  # a verdict of the certificate: the warning holds these parameters
+  # from the standard-error check and the flat-direction test, so as a
+  # plain warning it left the fit "certified". Level SE, not edge: the
+  # cutpoints run off, but their standard errors stay finite numbers,
+  # and an edge says they do not exist
+  cert_say("ordbeta: the response ",
+           if (length(fit$spec$responses) > 1L) paste0(resp, " "),
+           what, ". The likelihood has no maximum in the cutpoints, ",
+           "and the standard error of ", paste(runs, collapse = " and "),
+           " is not usable", cert = "ordbeta_no_max", pars = pars)
   invisible(NULL)
 }
 

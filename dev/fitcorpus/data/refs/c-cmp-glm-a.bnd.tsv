@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-cmp-glm-a	beta:(Intercept)	0.23377710799137674	NA	FALSE
+c-cmp-glm-a	beta:x	0.45167820177243445	NA	FALSE
+c-cmp-glm-a	betad:nu_(Intercept)	0.25239706194018607	NA	FALSE

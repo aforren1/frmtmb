@@ -1,0 +1,11 @@
+id	key	p	shift_diff	at_limit
+d-gau1e5-sdzero	beta:(Intercept)	 9.8722503499784309e-01	NA	FALSE
+d-gau1e5-sdzero	beta:x	 2.8165098320896676e-03	NA	FALSE
+d-gau1e5-sdzero	beta:z	 1.9676874457596483e-01	NA	FALSE
+d-gau1e5-sdzero	betad:sigma_(Intercept)	-3.1660400454259249e-04	NA	FALSE
+d-gau1e5-sdzero	theta:theta_1	-6.8954713321514693e-01	NA	FALSE
+d-gau1e5-sdzero	theta:theta_2	-1.2001700258734611e+00	NA	FALSE
+d-gau1e5-sdzero	theta:theta_3	-6.5279246892858627e+00	0.097213452187134	FALSE
+d-gau1e5-sdzero	theta:theta_4	 1.7476177263960873e-02	NA	FALSE
+d-gau1e5-sdzero	theta:theta_5	-1.2552803914402018e+01	2.70016607828438e-05	TRUE
+d-gau1e5-sdzero	theta:theta_6	-7.8406899636923777e-01	NA	FALSE

@@ -1,0 +1,6 @@
+id	kind	k	status	fn_fit	h_sec	h_note	hdiag_min	hdiag_min_key	n_flat6	eig_abs_min
+c-ext-eam-wiener-cond	CONTROL	0	fit	195.40048678665286	0.00371980667114258	NA	61.2372787553756	betad:ndt_(Intercept)	0	28.1352160211647
+c-ext-eam-wiener-cond	CONTROL	1	fit	195.40048678665343	0.0066840648651123	NA	61.2372787553755	betad:ndt_(Intercept)	0	28.1352160211651
+c-ext-eam-wiener-cond	CONTROL	2	fit	195.40048678665426	0.00371909141540527	NA	61.2372787553757	betad:ndt_(Intercept)	0	28.1352160211653
+c-ext-eam-wiener-cond	CONTROL	3	fit	195.40048678665511	0.00413799285888672	NA	61.2372787553755	betad:ndt_(Intercept)	0	28.1352160211654
+c-ext-eam-wiener-cond	CONTROL	4	fit	195.4004867866559	0.00357794761657715	NA	61.2372787553756	betad:ndt_(Intercept)	0	28.1352160211649

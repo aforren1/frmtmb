@@ -487,3 +487,27 @@ test_that("the one-step density reads disc and the structure", {
     }
   }
 })
+
+test_that("a disc intercept and an empty category are verdicts of the
+          certificate", {
+  # each warning holds its parameters from the standard-error check and
+  # the flat test; as a plain warning it left the fit "certified"
+  fit <- suppressWarnings(frm(bf(y ~ x, disc ~ z), family = cumulative(),
+                              data = ordt_data(20260934)))
+  expect_identical(fit$cert$level, "se")
+  expect_identical(names(fit$cert$reasons), "ord_disc_intercept")
+  expect_setequal(fit$cert$reasons$ord_disc_intercept$pars,
+                  c("disc_(Intercept)", paste0("tau_raw_", 1:4), "x"))
+  # thres(4) on a response that takes 3 categories: Intercept[3] and
+  # Intercept[4] bound categories no row takes
+  set.seed(3)
+  x <- rnorm(200)
+  d <- data.frame(y = cut(x + rnorm(200), c(-Inf, -0.5, 0.5, Inf),
+                          labels = FALSE), x = x)
+  fit <- suppressWarnings(frm(y | thres(4) ~ x, data = d,
+                              family = cumulative()))
+  expect_identical(fit$cert$level, "se")
+  expect_identical(names(fit$cert$reasons), "thres_unplaced")
+  expect_identical(fit$cert$reasons$thres_unplaced$pars,
+                   c("tau_raw_3", "tau_raw_4"))
+})

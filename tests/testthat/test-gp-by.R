@@ -290,12 +290,16 @@ test_that("brms's names: sdgp_ and lscale_ per by-level, in brms's order", {
   # a non-isotropic term names one length scale per covariate, the
   # levels varying fastest, as brms's as.vector(sfx2)
   d$z <- stats::runif(nrow(d), 0, 3)
-  # level c's sd and z length scale trade off along a ridge (y does not
-  # depend on z), so they have no standard errors; the
-  # names are the point here
+  # y does not depend on z, so level c's sd and z length scale trade off
+  # along a ridge, and levels a and b end at the white limit of their x
+  # length scales, where the data determine only sdgp^2 times the length
+  # scales: the standard-error check names a and c, and the flat test the
+  # sd and length scales of b, whose objective stays within 5e-6 of the
+  # maximum one conditional SE along them. The names are the point here
   f2 <- allow_warnings(
     frm(bf(y ~ gp(x, z, by = f, iso = FALSE, k = 5)), data = d),
-    "Standard errors are not available")
+    c("Standard errors are not available",
+      "the data do not determine a combination"))
   expect_identical(rownames(summary(f2)$gp)[4:9],
                    paste0("lscale(gpxzf", rep(c("a", "b", "c"), 2),
                           rep(c("x", "z"), each = 3), ")"))

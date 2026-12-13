@@ -1,0 +1,9 @@
+id	key	p	shift_diff	at_limit
+d-alias-slope-cor	beta:(Intercept)	 0.491860232038746792	NA	FALSE
+d-alias-slope-cor	betad:sigma_(Intercept)	 0.065026158386064833	NA	FALSE
+d-alias-slope-cor	theta:theta_1	-1.156399513973503268	NA	FALSE
+d-alias-slope-cor	theta:theta_2	-1.096029905874386312	NA	FALSE
+d-alias-slope-cor	theta:theta_3	 0.662097840675453964	NA	FALSE
+d-alias-slope-cor	theta:theta_4	-1.156398705343309796	NA	FALSE
+d-alias-slope-cor	theta:theta_5	-1.096029904876499206	NA	FALSE
+d-alias-slope-cor	theta:theta_6	 0.662099599550174389	NA	FALSE

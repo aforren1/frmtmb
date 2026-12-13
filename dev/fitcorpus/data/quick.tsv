@@ -1,0 +1,39 @@
+id	why
+c-acat-glm-a	outcome CORRECT-QUIET
+c-ald50-glm-a	outcome CORRECT-QUIET
+n-ald-sigma-bound	outcome CORRECT-WARNED
+d-slope-grbyz	outcome CORRECT-WARNED
+d-nb-cens-start40	outcome CORRECT-REFUSED
+d-ald-qz-sigz	outcome SHORT-WARNED
+d-ill-poly8-bound	outcome SHORT-WARNED
+d-nl-hill-step	outcome SHORT-SILENT
+d-nl-loose-pole	outcome SHORT-SILENT
+d-sep-linear-prior	outcome SE-WRONG-WARNED
+d-cs-slope-corlim	outcome SE-WRONG-WARNED
+d-alias-ri-reml	outcome SE-WRONG-SILENT
+d-nl-ridge-weakprior	outcome SE-WRONG-SILENT
+d-wt-reml-scale1e-3	outcome WRONG-REFUSED-RIGHTLY
+d-ord-shift1e6-pow	outcome UNSCORED
+d-ord-shift1e6-prod	outcome UNSCORED
+d-nl-hill3-probe-dense14	outcome changes with the ulp draw
+d-nl-hill3-probe-hole19	outcome changes with the ulp draw
+d-nl-pole-ownside	outcome changes with the ulp draw
+d-slope-bnd-prop	outcome changes with the ulp draw
+d-slope-facyear	outcome changes with the ulp draw
+c-bb-glm-a	family group binary
+c-beta-glm-a	family group unit
+c-cat-glm-a	family group categorical
+c-ext-sample-pois-ri	family group count
+c-exg-glm-a	family group positive
+c-expo-glm-a	family group survival
+c-ext-coup-cw-int	family group coupling
+c-ext-eam-wiener	family group eam
+c-ext-lat-hmm-one	family group latent
+c-ext-learn-delta	family group learn
+c-ext-ode-lincmt-pool	family group ode
+c-ext-spat-car-escar	family group spatial
+c-gau-crossed-a	family group gaussian
+c-mix-glm-a	family group mixture
+c-stu-glm-a	family group robust
+c-ext-sample-bern-ri	extension frmtmb.sample
+c-ext-surv-cox-cens	extension frmtmb.survival

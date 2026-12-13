@@ -1,0 +1,8 @@
+id	key	p	shift_diff	at_limit
+c-real-inhaler	beta:treat	-0.997800270708281034	NA	FALSE
+c-real-inhaler	beta:period	 0.218994761867538273	NA	FALSE
+c-real-inhaler	beta:carry	-0.236656388025429404	NA	FALSE
+c-real-inhaler	theta:theta_1	-0.014278059436512015	NA	FALSE
+c-real-inhaler	tau_raw:tau_raw_1	 0.664025200532857518	NA	FALSE
+c-real-inhaler	tau_raw:tau_raw_2	 1.104117440713881848	NA	FALSE
+c-real-inhaler	tau_raw:tau_raw_3	 0.207322454849891757	NA	FALSE

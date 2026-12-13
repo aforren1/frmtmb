@@ -924,15 +924,28 @@ thres_fit_check <- function(fit, resp, fam = NULL, comp = NULL) {
   free <- setdiff(th[["unident"]], held)
   if (!length(free)) return(invisible(NULL))
   lab <- thres_labels(fam, sum(th[["nthres"]]))[free]
-  frm_warning("thres(): the threshold", if (length(free) > 1L) "s",
-              " Intercept[", paste(lab, collapse = "], Intercept["), "] ",
-              if (length(free) > 1L) "bound" else "bounds",
-              " response categories that no row takes, so the data do ",
-              "not place ", if (length(free) > 1L) "them" else "it",
-              ": the maximum likelihood estimate runs off toward ",
-              "infinity and its standard error means nothing. brms ",
-              "holds such thresholds with its default student_t(3, 0, ",
-              "2.5) prior. Set a prior on class \"Intercept\" to do the ",
-              "same, or lower the count in thres(x = )", call. = FALSE)
+  # a flexible block holds one internal parameter per threshold; another
+  # structure's internal parameters each move every threshold
+  om <- outer_par_map(fit)
+  blk <- om$names[om$comp == comp]
+  pars <- if (identical(th[["type"]] %||% "flexible", "flexible")) {
+    blk[free[free <= length(blk)]]
+  } else blk
+  se_explain(fit, pars)
+  # a verdict of the certificate, as ordbeta_fit_check()'s, and of level
+  # SE for the same reason: the threshold runs off, but its standard
+  # error can be a finite number (8870 for one), where an edge says it
+  # does not exist
+  cert_say("thres(): the threshold", if (length(free) > 1L) "s",
+           " Intercept[", paste(lab, collapse = "], Intercept["), "] ",
+           if (length(free) > 1L) "bound" else "bounds",
+           " response categories that no row takes, so the data do ",
+           "not place ", if (length(free) > 1L) "them" else "it",
+           ": the maximum likelihood estimate runs off toward ",
+           "infinity and its standard error means nothing. brms ",
+           "holds such thresholds with its default student_t(3, 0, ",
+           "2.5) prior. Set a prior on class \"Intercept\" to do the ",
+           "same, or lower the count in thres(x = )",
+           cert = "thres_unplaced", pars = pars)
   invisible(NULL)
 }

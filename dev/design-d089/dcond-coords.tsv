@@ -1,0 +1,20 @@
+stage	fixed_effects_only	laplace_glmm	autoscale_route_b	reml_or_profile	quadrature	where
+start	N (family initializers)	N; sds in the response unit	P's optimum mapped to N	N; beta in W	N, then the Laplace optimum	R/fit.R:6794 make_start, R/autoscale.R:2054
+outer optimizer (nlminb)	B x U, S, O	B x U, S, O	P (pre-fit), then B x U on the user's tape	U (beta is inner)	G frozen; nested: N in a trust box	R/fit.R:4332 optimize_obj, :4668 opt_coords, :4095 run_optimizer
+outer optimizer (optim, L-BFGS-B)	B, S; no U	B, S; no U	as nlminb but no U	no U	no U	R/fit.R:4124 optim() gets no parscale
+outer optimizer (caller's function)	N	N	N	N	N	R/fit.R:4599 user_optimizer
+restart loop in optimize_obj	|B' g| x units / fs	|B' g| x units / fs	same	same	same	R/fit.R:4412
+second descent (nl body)	B with the body's Jacobian	same	same	skipped under W	skipped	R/fit.R:4809
+escapes (stationary, sd, smooth sd, mixture, prior, mo)	through optimize_obj: B x U, S; starts in E	same	same, on the user's tape	same	on G, re-anchored	R/fit.R:5183, :5670, R/fit-smooth-sd.R:52, R/mixture-starts.R:72
+Newton polish	N with the AD Hessian; D when ill; S	only when design kappa > 1e5: U (parscale) or D; S	same	same	not run	R/fit.R:5909
+reported point	N	N	P's optimum mapped (route b) or N	N	N	R/fit.R:1985 autoscale_route_b
+convergence check	|g_N x U| vs grad_tol	|g_N x U|	|Ji' g_P x U| (0.88.0)	|g_N x U|	|g_N x U| on G	R/fit.R:7741 check_convergence, R/autoscale.R:2695 fit_outer_gr
+headroom (Newton decrement)	invariant; H in N (AD) or D	invariant; H in U or C or D	H in C	H in U or D	H on G	R/fit.R:7085, :7316, :7508
+outer Hessian for SEs	AD in N	FD in U, steps outer_fd_steps	FD in C on the centered tape	FD in U	AD of G	R/se-check.R:45 fit_outer_hessian, :187 outer_fd_steps
+SE covariance	tiers in I; D when unit-diag kappa > 1e8	tiers in I; D	J Hq^-1 J' (C), else tiers	tiers in I	tiers in I	R/se-check.R:393, R/se-reparam.R:912, R/autoscale.R:3046
+SE axis re-measure	not asked (AD Hessian is exact)	N with U units	skipped (Hessian in C)	N with U units	not asked (AD)	R/se-check.R:2682
+SE eigen re-measures	I	I	I	I	I	R/se-check.R:2205, :2246, :2603, :2905
+inner problem	none	b in N; grad.tol / max unit (C08)	same	beta in W; b in N	integrated by G	R/autoscale.R:2297, R/se-reparam.R:358
+delta method to the user's scale	E: steps relative to each value; eta steps 1e-5 max(1, |eta|)	E	E	E	E	R/brms-shapes.R:555 fit_fd_se, :869; R/predict.R:4614 mean_eta_grad, :6295 ord_prob_se
+predict() SEs and draws	joint covariance in N	joint in N	sparse solves in C	sparse solves in W	joint in N	R/predict.R:18 get_joint_cov, R/joint-sparse.R
+profile confint	B (no U)	B (no U)	B (no U, no C)	B	N	R/confint.R:728 profile_run

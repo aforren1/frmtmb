@@ -420,16 +420,22 @@ sv_rp_family <- function(cfg, allknots) {
       fit_check = function(fit, resp) {
         r <- try(rp_floored(fit, action = "report"), silent = TRUE)
         if (inherits(r, "try-error")) return(invisible(NULL))
+        # a verdict of the fit's certificate (short): the estimate is a
+        # maximum of the floor, not of the density, which is -Inf there.
+        # As a plain warning it left the fit "certified"
         if (r$n_nonmonotone) {
           frm_warning(r$n_nonmonotone, " of ", r$n_obs, " observed rows have ",
                       "a non-positive d(eta)/d(log t) at the fitted ",
                       "parameters, so no hazard exists there and this fit's ",
                       "logLik() and AIC() are of a floored pseudo-likelihood ",
                       "rather than of a density. rp_floored() names the rows; ",
-                      "fewer knots is the remedy", call. = FALSE)
+                      "fewer knots is the remedy", cert = "rp_floored")
         }
         # Separate from the floor above: these rows are scored exactly,
-        # so logLik() is right and the fitted model is what is wrong.
+        # so logLik() is right and the fitted model is what is wrong. Not
+        # a verdict of the certificate: the estimate is the maximum of
+        # the model's likelihood, and its standard errors are that
+        # likelihood's.
         if (r[["n_nonmonotone_censored"]]) {
           frm_warning(sv_rp_rise_text(r), call. = FALSE)
         }

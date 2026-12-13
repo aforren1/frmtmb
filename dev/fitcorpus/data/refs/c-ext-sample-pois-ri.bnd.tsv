@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-ext-sample-pois-ri	beta:(Intercept)	 0.28442054737582728	NA	FALSE
+c-ext-sample-pois-ri	beta:x	 0.36523269912244710	NA	FALSE
+c-ext-sample-pois-ri	theta:theta_1	-1.27319830402194167	NA	FALSE

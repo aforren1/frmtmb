@@ -1,3 +1,16 @@
+# frmtmb.survival 0.6.0
+
+Needs frmtmb 0.89.0. The code calls `frm_warning()` with the `cert`
+argument, which frmtmb 0.89.0 adds. The tests catch the condition
+classes of the certificate of a fit (`frmtmb_cert_edge`), which replace
+the classes they caught before.
+
+* BREAKING: a `royston_parmar()` fit with observed rows where no hazard
+  exists is now "short" in its certificate (reason "rp_floored"). The
+  estimate is a maximum of the floored pseudo-likelihood, not of a
+  density. Before, the fit warned but read "certified". The warning
+  text is unchanged, and it is now of class `frmtmb_cert_short`.
+
 # frmtmb.survival 0.5.0
 
 Needs frmtmb 0.87.0: `refit()` of a `cox()` fit reads that core's

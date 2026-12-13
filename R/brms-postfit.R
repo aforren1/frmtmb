@@ -337,7 +337,7 @@ logitnormal_sd <- function(p, q, lse, log = FALSE) {
 #' The fallback of `logitnormal_sd()`'s adaptive integral. At logit SDs
 #' of thousands one `integrate()` over `mu +- 14 s` can stop with "the
 #' integral is probably divergent": the logistic's whole transition is
-#' a sliver of the range (the re-check of 2026-10-07, n1, at p 1e-3 and
+#' a sliver of the range (at p 1e-3 and
 #' 1e-5 with SD 3000 and p 1e-30 with SD 1e4). Breaking the range at
 #' the normal's centre, a few SDs either side, and at the transition
 #' `z = 0` with a few logistic widths either side keeps each piece

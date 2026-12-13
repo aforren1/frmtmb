@@ -371,7 +371,8 @@ test_that("simulate() draws from the fitted category distribution", {
     withCallingHandlers(
       frm(bf(y | thres(gr = g) ~ x),
           family = mixture(cumulative(), sratio()), data = d),
-      frmtmb_mixture_step_start = function(m) {
+      frmtmb_cert_moved = function(m) {
+        if (!cert_has_reason(m, "mixture_step_start")) return()
         said <<- c(said, conditionMessage(m))
         invokeRestart("muffleMessage")
       },
@@ -1194,4 +1195,30 @@ test_that("a degenerate fit names the starts to run, unless they ran", {
     data = omx_flat_data(16), control = frmtmb_control(starts = 10))))
   expect_identical(f10$opt$mixture_starts[["starts"]], 10)
   expect_false(any(grepl("frmtmb_control(starts = 10)", w, fixed = TRUE)))
+})
+
+test_that("an unidentified ordinal mixture is a verdict of the certificate", {
+  # each of the three warnings holds its parameters from the
+  # standard-error check and the flat test; as a plain warning it left
+  # the fit "certified"
+  one <- function(fit, reason, pars) {
+    expect_identical(fit$cert$level, "se", info = reason)
+    expect_true(reason %in% names(fit$cert$reasons), info = reason)
+    expect_setequal(fit$cert$reasons[[reason]]$pars, pars)
+  }
+  d <- omx_fa_data(1)
+  one(suppressWarnings(frm(bf(y ~ 1), data = d,
+                           family = mixture(cumulative(), cumulative()))),
+      "ord_mix_unidentified",
+      c("theta1_(Intercept)", paste0("tau_raw1_", 1:3),
+        paste0("tau_raw2_", 1:3)))
+  one(suppressWarnings(frm(bf(yh ~ x), data = d,
+                           family = mixture(hurdle_cumulative(),
+                                            hurdle_cumulative()))),
+      "ord_mix_hurdle",
+      c("hu1_(Intercept)", "hu2_(Intercept)", "theta1_(Intercept)"))
+  one(suppressWarnings(frm(bf(y ~ 1, theta1 ~ z), data = omx_data(20261015),
+                           family = mixture(cumulative(), cumulative(),
+                                            order = "mu"))),
+      "ord_mix_order_mu", c("theta1_(Intercept)", "theta1_z"))
 })

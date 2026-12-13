@@ -33,7 +33,8 @@ test_that("a variance at zero loses its SE whatever the sign of noise", {
                       data = tier_sleep_nested()))
   fit <- r$value
   expect_length(r$warnings, 0L)
-  bm <- Filter(function(x) inherits(x, "frmtmb_boundary_fit"), r$messages)
+  bm <- Filter(function(x) cert_has_reason(x,
+    c("boundary", "limit", "gp_basis", "gp_white")), r$messages)
   expect_length(bm, 1L)
   expect_match(conditionMessage(bm[[1L]]),
                "Boundary (singular) fit: sd_Subject:a__Intercept is at zero",
@@ -209,7 +210,7 @@ test_that("separation is named at the default budget, whatever the code", {
     cls <- character()
     msg <- character()
     v <- withCallingHandlers(expr, warning = function(x) {
-      cls <<- c(cls, if (inherits(x, "frmtmb_separation")) "sep" else "other")
+      cls <<- c(cls, if (cert_has_reason(x, "separation")) "sep" else "other")
       msg <<- c(msg, conditionMessage(x))
       invokeRestart("muffleWarning")
     })
@@ -240,7 +241,7 @@ test_that("quasi-complete separation names its coefficient", {
   d$y[d$f == "c"] <- 0L
   w <- character()
   fit <- withCallingHandlers(frm(y ~ f + x, family = bernoulli(), data = d),
-                             frmtmb_separation = function(x) {
+                             frmtmb_cert_edge = function(x) {
                                w <<- c(w, conditionMessage(x))
                                invokeRestart("muffleWarning")
                              })
@@ -391,7 +392,8 @@ test_that("a code-7 stop at a boundary gets the boundary message", {
   r <- tier_conds(frm(y ~ x + (1 + x | g), data = d))
   expect_false(r$value$opt$convergence == 0L)
   expect_length(r$warnings, 0L)
-  bm <- Filter(function(x) inherits(x, "frmtmb_boundary_fit"), r$messages)
+  bm <- Filter(function(x) cert_has_reason(x,
+    c("boundary", "limit", "gp_basis", "gp_white")), r$messages)
   expect_length(bm, 1L)
   # the guard's absent case: with a grad_tol below the gradient left
   # there (1.5e-4) the fit is judged by its gradient and warns
@@ -499,7 +501,8 @@ test_that("an sd the fit left near zero short of the maximum is no boundary", {
     d$y <- 1 + 0.5 * d$x + rnorm(100)
     r <- tier_conds(frm(y ~ x + (1 | g), data = d,
                         start = list(theta = -20)))
-    bm <- Filter(function(x) inherits(x, "frmtmb_boundary_fit"),
+    bm <- Filter(function(x) cert_has_reason(x,
+      c("boundary", "limit", "gp_basis", "gp_white")),
                  r$messages)
     expect_length(bm, 0L)
     expect_length(r$warnings, 0L)
@@ -523,7 +526,8 @@ test_that("under quadrature an sd stuck short of the maximum is no boundary", {
   d$y <- 1 + 0.5 * d$x + rnorm(100)
   r <- tier_conds(frm(y ~ x + (1 | g), data = d, quadrature = TRUE,
                       start = list(theta = -20)))
-  bm <- Filter(function(x) inherits(x, "frmtmb_boundary_fit"), r$messages)
+  bm <- Filter(function(x) cert_has_reason(x,
+    c("boundary", "limit", "gp_basis", "gp_white")), r$messages)
   expect_length(bm, 0L)
   expect_false(any(sdr_of(r$value)$se_lost %in% c("boundary", "short")))
   # and the sd escape now restarts it on a rule taped at a larger sd, so

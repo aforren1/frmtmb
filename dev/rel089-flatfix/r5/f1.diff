@@ -1,0 +1,165 @@
+--- a/R/families.R
++++ b/R/families.R
+@@ -7891,8 +7891,11 @@
+     ob <- if (!is.null(lpk)) ord_lp_block(fit$frame, fit$spec, lpk)
+     om <- outer_par_map(fit)
+     th <- if (!is.null(ob$comp)) om$names[om$comp == ob$comp]
+-    # a threshold is its own raw parameter where the family maps one to
+-    # one (brms's Intercept[j] is tau_raw_j); otherwise each moves them all
++    # where the family has one raw parameter per threshold, the raw
++    # parameter at the threshold's position carries its direction (for
++    # cumulative, raw j > 1 is the log gap below threshold j, which is the
++    # direction of a threshold run off upward); otherwise each moves them
++    # all
+     if (!is.null(at) && length(th) == length(as.numeric(
+       ord_threshold_values(ob$fam, fit$estimates[[ob$comp]])))) {
+       th <- th[at[at >= 1L & at <= length(th)]]
+@@ -7960,15 +7963,15 @@
+   # a threshold this check names by its standard error leaves the
+   # standard-error check's own list of lost parameters standing, which can
+   # name more; so does a component it passes whose threshold that check
+-  # lost, which no warning named: a verdict of the certificate's SE level.
+-  # Its record names the parameters its directions move, so that the
+-  # flat-direction test (cert_flat_check()) does not name one a second
+-  # time; their standard errors stay the standard-error check's
+-  if (any(unplaced) || any(nose & !bad)) {
+-    cert_signal(msg, "ord_unplaced", pars = held)
+-  } else {
+-    frm_warning(msg, call. = FALSE)
+-  }
++  # lost, which no warning named. Either way the verdict is a record of
++  # the certificate's SE level, which names the parameters its directions
++  # move, so that the flat-direction test (cert_flat_check()) does not
++  # name one a second time. A plain warning left no record: under
++  # check_se = "ignore", with no standard errors to read, a step-function
++  # component that said its estimates run off read "certified"
++  cert_signal(msg, if (any(unplaced) || any(nose & !bad)) {
++    "ord_unplaced"
++  } else "ord_degenerate", pars = held)
+   invisible(NULL)
+ }
+ 
+--- a/R/cert.R
++++ b/R/cert.R
+@@ -239,6 +239,11 @@
+     r("nl_restart", "moved", "message"),
+     r("prior_multistart", "moved", "message"),
+     r("ord_unplaced", "se", "warning"),
++    # a degenerate component of an ordinal mixture that no threshold's
++    # standard error names (a step function, a threshold run off, a tie,
++    # a closed category): its estimates run off, and the standard errors
++    # its warning explains mean nothing
++    r("ord_degenerate", "se", "warning"),
+     r("joint_lossy", "se", "warning"),
+     r("lost_se", "se", "warning"),
+     r("se_failed", "se", "warning"),
+--- a/R/fit-end.R
++++ b/R/fit-end.R
+@@ -92,13 +92,20 @@
+   if (!length(pend)) return(invisible(NULL))
+   fit$cache$fit_end_deferred <- NULL
+   for (p in pend) {
+-    tryCatch(do.call(p$fun, c(list(fit, p$resp), p$args)),
+-             error = function(e) {
+-      frm_warning("A fit-end check left to the first standard-error use ",
+-                  "failed, so whatever it checks was not checked: ",
+-                  conditionMessage(e), ". The fit itself is unaffected",
+-                  call. = FALSE)
+-    })
++    # what it says joins the certificate (fit_cert()), as the deferred
++    # standard-error report's does: an ordinal mixture's degenerate
++    # verdict found here left fit_cert() at "certified"
++    withCallingHandlers(
++      tryCatch(do.call(p$fun, c(list(fit, p$resp), p$args)),
++               error = function(e) {
++        frm_warning("A fit-end check left to the first standard-error ",
++                    "use failed, so whatever it checks was not checked: ",
++                    conditionMessage(e), ". The fit itself is unaffected",
++                    call. = FALSE)
++      }),
++      frmtmb_cert = function(cnd) {
++        fit$cache$cert_late <- c(fit$cache$cert_late, cnd$cert$reasons)
++      })
+   }
+   invisible(NULL)
+ }
+--- a/R/gp-start.R
++++ b/R/gp-start.R
+@@ -2465,7 +2465,7 @@
+     }
+     hits <- c(hits, bk[["group_name"]] %||% bk[["term_label"]])
+     held <- c(held, list(gp_block_outer(fit, bk)))
+-    wr <-tryCatch(gp_white_ridge(fit, bk), error = function(e) FALSE)
++    wr <- tryCatch(gp_white_ridge(fit, bk), error = function(e) FALSE)
+     # a stop the convergence check doubts is not a boundary fit, whatever
+     # the ridge does with the rest held there (an nl body's coefficient at
+     # code 1 with a gradient of 0.0059)
+--- a/NEWS.md
++++ b/NEWS.md
+@@ -122,6 +122,14 @@
+   standard-error check, the check's report comes at the fit.
+   `check_se = "ignore"` skips the test, as it skips the standard-error
+   check.
++* A degenerate component of an ordinal mixture is a verdict of the
++  certificate's SE level on every path and under every `check_se`
++  setting: "ord_unplaced" where a threshold's standard error names it,
++  "ord_degenerate" otherwise. The second was a plain warning with no
++  record, so a fit under `check_se = "ignore"` read "certified" while
++  it warned that its estimates run off. A verdict of a fit-end check
++  that waits for the first standard-error use now joins the certificate
++  there, as the standard-error check's own report does.
+ * "Hessian is not positive definite" no longer stops the standard-error
+   check from reporting on the fit: it is a verdict on the standard errors,
+   not on the stop. Only a verdict that the stop is short of the maximum
+--- a/tests/testthat/test-cert-flat.R
++++ b/tests/testthat/test-cert-flat.R
+@@ -473,6 +473,49 @@
+   }
+ })
+ 
++test_that("a degenerate mixture component is an SE verdict under every check_se", {
++  skip_on_cran()
++  # the data of the test above. Under check_se = "ignore" no threshold
++  # has a standard error to name the component by, so the verdict is
++  # ord_degenerate; it was a plain warning with no record, and the fit
++  # read "certified" while it warned that its estimates run off
++  set.seed(20261005 + 31)
++  n <- 400
++  x <- stats::rnorm(n)
++  invisible(list(stats::rnorm(n), sample(c("a", "b"), n, TRUE),
++                 stats::rbinom(n, 1, 0.4), stats::rlogis(n), stats::runif(n),
++                 stats::runif(n, 0.5, 2)))
++  cls3 <- sample(1:3, n, TRUE, prob = c(0.3, 0.3, 0.4))
++  lat <- c(1.5, -0.8, 0.3)[cls3] * x + c(1.5, -1.5, 0)[cls3] +
++    stats::rlogis(n)
++  d <- data.frame(y = as.integer(cut(lat, c(-Inf, -1.5, 0, 1.5, Inf))),
++                  x = x)
++  fam <- mixture(cumulative("probit"), sratio("cloglog"), acat())
++  for (cs in c("ignore", "warning", "default")) {
++    ctl <- if (cs == "default") frmtmb_control() else
++      frmtmb_control(check_se = cs)
++    w <- list()
++    fit <- withCallingHandlers(
++      suppressMessages(frm(bf(y ~ x), family = fam, data = d, control = ctl)),
++      warning = function(cnd) {
++        w[[length(w) + 1L]] <<- cnd
++        invokeRestart("muffleWarning")
++      })
++    expect_identical(fit$cert$level, "se", info = cs)
++    deg <- Filter(function(cnd) grepl("degenerate boundary",
++                                      conditionMessage(cnd)), w)
++    expect_length(deg, 1L)
++    expect_s3_class(deg[[1L]], "frmtmb_cert_se")
++    rs <- fit$cert$reasons
++    why <- if (cs == "ignore") "ord_degenerate" else "ord_unplaced"
++    expect_true(why %in% names(rs), info = cs)
++    expect_true("mu1_x" %in% rs[[why]]$pars, info = cs)
++    fe <- suppressWarnings(fixef(fit))
++    expect_true(all(is.nan(fe[c("mu1_x", paste0("mu1_Intercept[", 1:3, "]")),
++                           "Est.Error"])), info = cs)
++  }
++})
++
+ test_that("a waiting standard-error check runs before a flat reading", {
+   skip_on_cran()
+   # a degree-8 raw polynomial with (1 | g) on data with no group effect:

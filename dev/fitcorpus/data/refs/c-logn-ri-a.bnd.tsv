@@ -1,0 +1,5 @@
+id	key	p	shift_diff	at_limit
+c-logn-ri-a	beta:(Intercept)	 0.19321307108131411	NA	FALSE
+c-logn-ri-a	beta:x	 0.50851548350881060	NA	FALSE
+c-logn-ri-a	betad:sigma_(Intercept)	-0.59607630532229972	NA	FALSE
+c-logn-ri-a	theta:theta_1	-0.90587290840139467	NA	FALSE

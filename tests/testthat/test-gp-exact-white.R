@@ -17,8 +17,8 @@ gpw_fit <- function(d, fo = bf(y ~ gp(x))) {
   said <- character(0)
   fit <- withCallingHandlers(frm(fo, data = d, family = gaussian()),
     message = function(m) {
-      if (inherits(m, "frmtmb_boundary_fit")) {
-        said <<- c(said, class(m)[1L])
+      if (cert_has_reason(m, c("boundary", "limit", "gp_basis", "gp_white"))) {
+        said <<- c(said, cond_names(m))
         invokeRestart("muffleMessage")
       }
     })
@@ -41,7 +41,7 @@ test_that("an exact field's length scale at its white limit has one verdict", {
   skip_on_cran()
   for (seed in c(2L, 4L)) {
     fit <- gpw_fit(gpw_row(3, seed))
-    expect_identical(attr(fit, "said"), "frmtmb_gp_white")
+    expect_identical(attr(fit, "said"), "gp_white")
     se <- gpw_se(fit)
     expect_true(is.finite(se[[1L]]))
     expect_true(is.nan(se[[2L]]))
@@ -67,7 +67,7 @@ test_that("the white verdict holds on every rounding", {
   skip_on_cran()
   for (k in c(5L, 13L)) {
     fit <- gpw_fit(gpw_row(3, 2L, k))
-    expect_identical(attr(fit, "said"), "frmtmb_gp_white")
+    expect_identical(attr(fit, "said"), "gp_white")
     expect_true(is.nan(gpw_se(fit)[[2L]]))
   }
 })
@@ -101,7 +101,7 @@ test_that("the white verdict holds on a fit whose random slope is centered", {
     stats::rnorm(10L, 0, 0.3)[d$g] * z
   d$x2 <- 2000 + z
   fit <- gpw_fit(d, bf(y ~ gp(x) + x2 + (1 + x2 | g)))
-  expect_identical(attr(fit, "said"), "frmtmb_gp_white")
+  expect_identical(attr(fit, "said"), "gp_white")
   expect_true(isTRUE(fit_outer_hessian(fit)$centered))
   bk <- Filter(function(b) identical(b$covstruct, "gp"),
                fit$frame$re_blocks)[[1L]]

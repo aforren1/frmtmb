@@ -1,0 +1,7 @@
+id	key	p	shift_diff	at_limit
+c-real-grouse	beta:(Intercept)	 0.466865754355298257	NA	FALSE
+c-real-grouse	beta:YEAR96	 1.165574108708499201	NA	FALSE
+c-real-grouse	beta:YEAR97	-0.977933960655920309	NA	FALSE
+c-real-grouse	beta:cH	-0.023546111489809521	NA	FALSE
+c-real-grouse	theta:theta_1	-0.261817800394989975	NA	FALSE
+c-real-grouse	theta:theta_2	-0.554879399283998431	NA	FALSE

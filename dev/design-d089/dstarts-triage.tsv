@@ -1,0 +1,552 @@
+key	role	group	parent	reason	pkg	name	file	line1	line2	nlines
+frmtmb::nl_start_collision_msg	helper	G1	make_start	NA	frmtmb	nl_start_collision_msg	R/fit.R	6674	6702	29
+frmtmb::resolve_start_component	helper	G1	make_start	NA	frmtmb	resolve_start_component	R/par-template.R	270	312	43
+frmtmb::start_claimed_idx	helper	G1	make_start	NA	frmtmb	start_claimed_idx	R/par-template.R	319	324	6
+frmtmb::start_ls_one	helper	G1	start_ls_plan	NA	frmtmb	start_ls_one	R/start-ls.R	84	180	97
+frmtmb::frechet_fit_check	helper	G10	frechet_ridge_gain	not seeded; named by reading	frmtmb	frechet_fit_check	R/families-extreme.R	395	430	36
+frmtmb::gev_fit_check	helper	G10	gev_xi_slope	not seeded; named by reading	frmtmb	gev_fit_check	R/families-extreme.R	755	798	44
+frmtmb::autoscale_note_unscaled	helper	G2	autoscale_prefit	not seeded; named by reading	frmtmb	autoscale_note_unscaled	R/autoscale.R	533	563	31
+frmtmb::autoscale_decide	helper	G2	autoscale_prefit	not seeded; named by reading	frmtmb	autoscale_decide	R/autoscale.R	641	671	31
+frmtmb::autoscale_map	helper	G2	autoscale_prefit	NA	frmtmb	autoscale_map	R/autoscale.R	716	767	52
+frmtmb::autoscale_prefit_converged	helper	G2	autoscale_prefit	NA	frmtmb	autoscale_prefit_converged	R/autoscale.R	1125	1146	22
+frmtmb::autoscale_fit_sound	helper	G2	autoscale_choose	NA	frmtmb	autoscale_fit_sound	R/autoscale.R	1155	1167	13
+frmtmb::autoscale_fit_boundary	helper	G2	autoscale_route_b	not seeded; named by reading	frmtmb	autoscale_fit_boundary	R/autoscale.R	1188	1225	38
+frmtmb::autoscale_prefit_verdict	helper	G2	autoscale_prefit	NA	frmtmb	autoscale_prefit_verdict	R/autoscale.R	1237	1265	29
+frmtmb::autoscale_starts_plans	helper	G2	autoscale_starts	NA	frmtmb	autoscale_starts_plans	R/autoscale.R	1363	1379	17
+frmtmb::autoscale_centered_value	helper	G2	autoscale_starts	NA	frmtmb	autoscale_centered_value	R/autoscale.R	1520	1530	11
+frmtmb::autoscale_tape_noise	helper	G2	autoscale_route_b	NA	frmtmb	autoscale_tape_noise	R/autoscale.R	2426	2447	22
+frmtmb::centered_tape0	helper	G2	autoscale_route_b	NA	frmtmb	centered_tape0	R/autoscale.R	2506	2594	89
+frmtmb::prefit_jacobian	helper	G2	autoscale_route_b	NA	frmtmb	prefit_jacobian	R/autoscale.R	2634	2638	5
+frmtmb::open_end_hold	helper	G3	open_end_rescue	not seeded; named by reading	frmtmb	open_end_hold	R/fit-open-ends.R	164	184	21
+frmtmb::open_end_failed	helper	G3	open_end_rescue	NA	frmtmb	open_end_failed	R/fit-open-ends.R	194	201	8
+frmtmb::open_end_probe	helper	G3	open_end_rescue	NA	frmtmb	open_end_probe	R/fit-open-ends.R	293	394	102
+frmtmb::open_end_finish	helper	G3	open_end_rescue	NA	frmtmb	open_end_finish	R/fit-open-ends.R	425	450	26
+frmtmb::nl_start_message	helper	G3	fit_recovery_starts	NA	frmtmb	nl_start_message	R/fit.R	6573	6594	22
+frmtmb::fit_error_context	helper	G3	fit_recovery_starts	NA	frmtmb	fit_error_context	R/fit.R	6616	6656	41
+frmtmb::restart_result	helper	G4	optimize_obj	NA	frmtmb	restart_result	R/fit.R	4899	4926	28
+frmtmb::restart_rel_tol	helper	G4	optimize_obj	NA	frmtmb	restart_rel_tol	R/fit.R	4936	4947	12
+frmtmb::obj_settle	helper	G4	optimize_obj	NA	frmtmb	obj_settle	R/fit.R	5815	5824	10
+frmtmb::obj_state_at	helper	G4	optimize_obj	not seeded; named by reading	frmtmb	obj_state_at	R/fit.R	5830	5838	9
+frmtmb::prior_conflict_message	helper	G5	prior_conflict_escape	not seeded; named by reading	frmtmb	prior_conflict_message	R/fit-restart.R	146	159	14
+frmtmb::smooth_sd_start	helper	G5	smooth_sd_refit	NA	frmtmb	smooth_sd_start	R/fit-smooth-sd.R	148	164	17
+frmtmb::stationary_escapes	helper	G5	escape_stationary	NA	frmtmb	stationary_escapes	R/fit.R	5077	5146	70
+frmtmb::escape_track	helper	G5	escape_stationary	NA	frmtmb	escape_track	R/fit.R	5492	5539	48
+frmtmb::escape_pullback	helper	G5	escape_stationary	NA	frmtmb	escape_pullback	R/fit.R	5578	5633	56
+frmtmb::stationary_escape_keep	helper	G5	escape_stationary	NA	frmtmb	stationary_escape_keep	R/fit.R	5643	5649	7
+frmtmb::sd_up_start	helper	G5	sd_up_escape	NA	frmtmb	sd_up_start	R/fit.R	5725	5766	42
+frmtmb::mo_search_terms	helper	G5	mo_search	not seeded; named by reading	frmtmb	mo_search_terms	R/fit.R	6151	6175	25
+frmtmb::simplex_face_leave	helper	G5	mo_search	NA	frmtmb	simplex_face_leave	R/fit.R	6383	6398	16
+frmtmb::nl_coef_curved	helper	G5	nl_fit_off_saddle	NA	frmtmb	nl_coef_curved	R/par-template.R	613	646	34
+frmtmb::nl_saddle_starts	helper	G5	nl_fit_off_saddle	NA	frmtmb	nl_saddle_starts	R/par-template.R	659	712	54
+frmtmb::nl_restart_round	helper	G5	nl_fit_off_saddle	NA	frmtmb	nl_restart_round	R/par-template.R	809	837	29
+frmtmb.latent::hmm_starts_scale	helper	G6	frmtmb.latent::hmm_starts	NA	frmtmb.latent	hmm_starts_scale	extensions/frmtmb.latent/R/hmm-starts.R	90	118	29
+frmtmb.latent::hmm_starts_tol	helper	G6	frmtmb.latent::hmm_starts	NA	frmtmb.latent	hmm_starts_tol	extensions/frmtmb.latent/R/hmm-starts.R	157	159	3
+frmtmb.latent::hmm_starts_evals	helper	G6	frmtmb.latent::hmm_starts	NA	frmtmb.latent	hmm_starts_evals	extensions/frmtmb.latent/R/hmm-starts.R	172	178	7
+frmtmb.latent::hmm_starts_relist	helper	G6	frmtmb.latent::hmm_starts	NA	frmtmb.latent	hmm_starts_relist	extensions/frmtmb.latent/R/hmm-starts.R	187	202	16
+frmtmb.latent::hmm_starts_modes	helper	G6	frmtmb.latent::hmm_starts	NA	frmtmb.latent	hmm_starts_modes	extensions/frmtmb.latent/R/hmm-starts.R	501	517	17
+frmtmb.latent::print.frmtmb_hmm_starts	helper	G6	frmtmb.latent::hmm_starts	NA	frmtmb.latent	print.frmtmb_hmm_starts	extensions/frmtmb.latent/R/hmm-starts.R	520	596	77
+frmtmb::allfit_optimizers	helper	G6	frm_allfit	NA	frmtmb	allfit_optimizers	R/allfit.R	12	56	45
+frmtmb::mixture_ord_start_class	helper	G6	mixture_starts	NA	frmtmb	mixture_ord_start_class	R/families.R	8079	8091	13
+frmtmb::mixture_starts_pick	helper	G6	mixture_starts	NA	frmtmb	mixture_starts_pick	R/mixture-starts.R	301	317	17
+frmtmb::mixture_starts_count	helper	G6	mixture_starts	NA	frmtmb	mixture_starts_count	R/mixture-starts.R	334	338	5
+frmtmb::mixture_starts_draws	helper	G6	mixture_starts	NA	frmtmb	mixture_starts_draws	R/mixture-starts.R	352	373	22
+frmtmb::mixture_starts_units	helper	G6	mixture_starts	NA	frmtmb	mixture_starts_units	R/mixture-starts.R	381	394	14
+frmtmb::mixture_starts_warn	helper	G6	mixture_starts	NA	frmtmb	mixture_starts_warn	R/mixture-starts.R	400	440	41
+frmtmb::mixture_starts_signal	helper	G6	mixture_starts	NA	frmtmb	mixture_starts_signal	R/mixture-starts.R	448	450	3
+frmtmb::mixture_swap_signal	helper	G6	mixture_starts	not seeded; named by reading	frmtmb	mixture_swap_signal	R/mixture-starts.R	458	460	3
+frmtmb::mixture_swap_settle	helper	G6	mixture_starts	NA	frmtmb	mixture_swap_settle	R/mixture-starts.R	477	487	11
+frmtmb::mixture_starts_weight	helper	G6	mixture_starts	NA	frmtmb	mixture_starts_weight	R/mixture-starts.R	494	501	8
+frmtmb::mixture_swap_distinct	helper	G6	mixture_starts	NA	frmtmb	mixture_swap_distinct	R/mixture-starts.R	515	534	20
+frmtmb::mixture_swap_inner	helper	G6	mixture_starts	not seeded; named by reading	frmtmb	mixture_swap_inner	R/mixture-starts.R	543	553	11
+frmtmb::mixture_swap_candidates	helper	G6	mixture_starts	not seeded; named by reading	frmtmb	mixture_swap_candidates	R/mixture-starts.R	570	584	15
+frmtmb::mixture_ord_swap_starts	helper	G6	mixture_starts	NA	frmtmb	mixture_ord_swap_starts	R/mixture-starts.R	613	706	94
+frmtmb::mixture_swap_assignments	helper	G6	mixture_starts	not seeded; named by reading	frmtmb	mixture_swap_assignments	R/mixture-starts.R	724	742	19
+frmtmb::nl_probe_scale	helper	G6	nl_sign_probe	NA	frmtmb	nl_probe_scale	R/par-template.R	1322	1375	54
+frmtmb::nl_probe_gain	helper	G6	nl_sign_probe	NA	frmtmb	nl_probe_gain	R/par-template.R	1575	1575	1
+frmtmb::nl_fit_probed	helper	G6	nl_sign_probe	NA	frmtmb	nl_fit_probed	R/par-template.R	1583	1690	108
+frmtmb::ald_local	helper	G7	ald_polish	NA	frmtmb	ald_local	R/ald-fixed.R	609	695	87
+frmtmb::ald_global_case	helper	G7	ald_polish	not seeded; named by reading	frmtmb	ald_global_case	R/ald-fixed.R	772	812	41
+frmtmb::ald_case_one	helper	G7	ald_polish	not seeded; named by reading	frmtmb	ald_case_one	R/ald-fixed.R	817	909	93
+frmtmb::ald_quantile_search	helper	G7	ald_polish	not seeded; named by reading	frmtmb	ald_quantile_search	R/ald-fixed.R	971	1077	107
+frmtmb::ald_scale_search	helper	G7	ald_polish	not seeded; named by reading	frmtmb	ald_scale_search	R/ald-fixed.R	1135	1259	125
+frmtmb::ald_case_search	helper	G7	ald_polish	NA	frmtmb	ald_case_search	R/ald-fixed.R	1300	1373	74
+frmtmb::ald_held_ok	helper	G7	ald_polish	NA	frmtmb	ald_held_ok	R/ald-fixed.R	1384	1414	31
+frmtmb::ald_qmodel_search	helper	G7	ald_polish	NA	frmtmb	ald_qmodel_search	R/ald-qmodel.R	409	604	196
+frmtmb::elf_laplace_scan	helper	G7	elf_sawtooth_mark	NA	frmtmb	elf_laplace_scan	R/families-quantile.R	522	643	122
+frmtmb::nl_pole_walls	helper	G7	nl_pole_escape	NA	frmtmb	nl_pole_walls	R/fit-restart.R	367	467	101
+frmtmb::nl_mono_walls	helper	G7	nl_pole_escape	NA	frmtmb	nl_mono_walls	R/fit-restart.R	505	591	87
+frmtmb::nl_pole_holes	helper	G7	nl_pole_escape	NA	frmtmb	nl_pole_holes	R/fit-restart.R	642	660	19
+frmtmb::nl_pole_jumps	helper	G7	nl_pole_escape	NA	frmtmb	nl_pole_jumps	R/fit-restart.R	696	720	25
+frmtmb::nl_pole_response	helper	G7	nl_pole_escape	NA	frmtmb	nl_pole_response	R/fit-restart.R	728	735	8
+frmtmb::nl_wall_rises	helper	G7	nl_pole_escape	NA	frmtmb	nl_wall_rises	R/fit-restart.R	771	804	34
+frmtmb::nl_pole_pressed	helper	G7	nl_pole_escape	NA	frmtmb	nl_pole_pressed	R/fit-restart.R	822	824	3
+frmtmb::nl_far_at_max	helper	G7	nl_pole_escape	NA	frmtmb	nl_far_at_max	R/fit-restart.R	1158	1186	29
+frmtmb::nl_rows_refit	helper	G7	nl_pole_escape	NA	frmtmb	nl_rows_refit	R/fit-restart.R	1317	1347	31
+frmtmb::nl_pole_carried	helper	G7	nl_pole_escape	NA	frmtmb	nl_pole_carried	R/fit-restart.R	1393	1434	42
+frmtmb::nl_pole_from	helper	G7	nl_pole_escape	NA	frmtmb	nl_pole_from	R/fit-restart.R	1476	1484	9
+frmtmb::nl_pole_message	helper	G7	nl_pole_escape	NA	frmtmb	nl_pole_message	R/fit-restart.R	1491	1513	23
+frmtmb::nl_pole_where	helper	G7	nl_pole_escape	NA	frmtmb	nl_pole_where	R/fit-restart.R	1567	1580	14
+frmtmb::nl_pole_warning	helper	G7	nl_pole_escape	NA	frmtmb	nl_pole_warning	R/fit-restart.R	1585	1597	13
+frmtmb::nl_refit_held	helper	G7	nl_pole_escape	NA	frmtmb	nl_refit_held	R/fit-restart.R	1603	1627	25
+frmtmb::nl_pole_refused_message	helper	G7	nl_pole_escape	NA	frmtmb	nl_pole_refused_message	R/fit-restart.R	1634	1649	16
+frmtmb::nl_pole_carried_warning	helper	G7	nl_pole_escape	NA	frmtmb	nl_pole_carried_warning	R/fit-restart.R	1670	1710	41
+frmtmb::nl_pole_wall_warning	helper	G7	nl_pole_escape	NA	frmtmb	nl_pole_wall_warning	R/fit-restart.R	1725	1745	21
+frmtmb::gp_ar_descend	helper	G7	gp_start_scan	NA	frmtmb	gp_ar_descend	R/gp-start.R	359	397	39
+frmtmb::gp_marginal_max	helper	G7	gp_start_scan	NA	frmtmb	gp_marginal_max	R/gp-start.R	550	554	5
+frmtmb::gp_marginal_opt	helper	G7	gp_start_scan	NA	frmtmb	gp_marginal_opt	R/gp-start.R	556	667	112
+frmtmb::gp_marginal_joint_max	helper	G7	gp_start_scan	NA	frmtmb	gp_marginal_joint_max	R/gp-start.R	683	706	24
+frmtmb::gp_marginal_joint	helper	G7	gp_start_scan	not seeded; named by reading	frmtmb	gp_marginal_joint	R/gp-start.R	738	822	85
+frmtmb::gp_marginal_alts	helper	G7	gp_start_scan	not seeded; named by reading	frmtmb	gp_marginal_alts	R/gp-start.R	836	851	16
+frmtmb::gp_marginal_polish	helper	G7	gp_start_scan	NA	frmtmb	gp_marginal_polish	R/gp-start.R	859	900	42
+frmtmb::gp_start_working	helper	G7	gp_start_scan	NA	frmtmb	gp_start_working	R/gp-start.R	1008	1075	68
+frmtmb::gp_body_start	helper	G7	gp_start_scan	NA	frmtmb	gp_body_start	R/gp-start.R	1096	1168	73
+frmtmb::gp_body_relin	helper	G7	gp_start_scan	NA	frmtmb	gp_body_relin	R/gp-start.R	1493	1518	26
+frmtmb::gp_relin_pfit	helper	G7	gp_start_scan	NA	frmtmb	gp_relin_pfit	R/gp-start.R	1563	1576	14
+frmtmb::gp_mean_relin	helper	G7	gp_start_scan	NA	frmtmb	gp_mean_relin	R/gp-start.R	1618	1674	57
+frmtmb::gp_relin_start	helper	G7	gp_start_scan	NA	frmtmb	gp_relin_start	R/gp-start.R	1683	1692	10
+frmtmb::gp_mean_relin_par	helper	G7	gp_start_scan	NA	frmtmb	gp_mean_relin_par	R/gp-start.R	1698	1714	17
+frmtmb::gp_profile_relin	helper	G7	gp_start_scan	NA	frmtmb	gp_profile_relin	R/gp-start.R	1774	1839	66
+frmtmb::gp_hsgp_relin	helper	G7	gp_start_scan	NA	frmtmb	gp_hsgp_relin	R/gp-start.R	1857	1896	40
+frmtmb::gp_relin_regular	helper	G7	gp_start_scan	NA	frmtmb	gp_relin_regular	R/gp-start.R	1913	1941	29
+frmtmb::gp_inner_pd	helper	G7	gp_start_scan	NA	frmtmb	gp_inner_pd	R/gp-start.R	1949	1958	10
+frmtmb::gp_start_scan_units	helper	G7	gp_start_scan	NA	frmtmb	gp_start_scan_units	R/gp-start.R	2075	2109	35
+frmtmb::elf_quad_route	helper	G8	elf_quad_attempt	not seeded; named by reading	frmtmb	elf_quad_route	R/families-quantile.R	699	704	6
+frmtmb::solved_par_list	helper	G8	quad_fit	NA	frmtmb	solved_par_list	R/fit.R	2375	2378	4
+frmtmb::quad_keep_best	helper	G8	quad_fit	not seeded; named by reading	frmtmb	quad_keep_best	R/fit.R	2451	2459	9
+frmtmb::quad_unsettled_warn	helper	G8	quad_settle	NA	frmtmb	quad_unsettled_warn	R/fit.R	2928	2930	3
+frmtmb::quad_unanchored_message	helper	G8	quad_settle	NA	frmtmb	quad_unanchored_message	R/fit.R	2941	2951	11
+frmtmb::quad_unanchored_warn	helper	G8	quad_settle	NA	frmtmb	quad_unanchored_warn	R/fit.R	2956	2958	3
+frmtmb::imp_plan	helper	G8	importance_fit	NA	frmtmb	imp_plan	R/importance.R	493	602	110
+frmtmb::imp_anchor_slopes	helper	G8	importance_fit	NA	frmtmb	imp_anchor_slopes	R/importance.R	696	767	72
+frmtmb::quad_nest_anchor	helper	G8	quad_nest_fit	NA	frmtmb	quad_nest_anchor	R/quadrature-nested.R	289	352	64
+frmtmb::quad_nest_guard	helper	G8	quad_nest_fit	NA	frmtmb	quad_nest_guard	R/quadrature-nested.R	671	707	37
+frmtmb::quad_nest_probe_anchor	helper	G8	quad_nest_fit	NA	frmtmb	quad_nest_probe_anchor	R/quadrature-nested.R	715	722	8
+frmtmb::ald_local_message	helper	G9	check_convergence	not seeded; named by reading	frmtmb	ald_local_message	R/ald-fixed.R	1701	1711	11
+frmtmb::ald_cens_sep	helper	G9	check_convergence	not seeded; named by reading	frmtmb	ald_cens_sep	R/ald-fixed.R	1743	1800	58
+frmtmb::nlminb_trial_fn	helper	G9	run_optimizer	NA	frmtmb	nlminb_trial_fn	R/fit.R	3987	4016	30
+frmtmb::nlminb_best_par	helper	G9	run_optimizer	NA	frmtmb	nlminb_best_par	R/fit.R	4040	4053	14
+frmtmb::grad_headroom	helper	G9	check_convergence	NA	frmtmb	grad_headroom	R/fit.R	7085	7164	80
+frmtmb::headroom_off_flat	helper	G9	conv_headroom	NA	frmtmb	headroom_off_flat	R/fit.R	7252	7299	48
+frmtmb::grad_verdict	helper	G9	check_convergence	not seeded; named by reading	frmtmb	grad_verdict	R/fit.R	7647	7685	39
+frmtmb::separation_check	helper	G9	check_convergence	not seeded; named by reading	frmtmb	separation_check	R/se-check.R	4502	4564	63
+frmtmb::se_boundary_stop	helper	G9	check_convergence	not seeded; named by reading	frmtmb	se_boundary_stop	R/se-check.R	5480	5525	46
+frmtmb.eam::ddm_ndt_init_time	hook	G1	make_start	start slot of a family or block table	frmtmb.eam	ddm_ndt_init_time	extensions/frmtmb.eam/R/ddm-shared.R	531	534	4
+frmtmb.eam::ddm_st_init_time	hook	G1	make_start	start slot of a family or block table	frmtmb.eam	ddm_st_init_time	extensions/frmtmb.eam/R/ddm-shared.R	537	540	4
+frmtmb.spatial::car_start	hook	G1	make_start	start slot of a family or block table	frmtmb.spatial	car_start	extensions/frmtmb.spatial/R/car.R	273	273	1
+frmtmb.spatial::sar_start	hook	G1	make_start	start slot of a family or block table	frmtmb.spatial	sar_start	extensions/frmtmb.spatial/R/sar.R	430	432	3
+frmtmb.spatial::spde_start	hook	G1	make_start	start slot of a family or block table	frmtmb.spatial	spde_start	extensions/frmtmb.spatial/R/spde.R	200	200	1
+frmtmb::autocor_start	hook	G1	make_start	start slot of a family or block table	frmtmb	autocor_start	R/autocor.R	819	824	6
+frmtmb::gp_start	hook	G1	make_start	start slot of a family or block table	frmtmb	gp_start	R/covstruct.R	1336	1341	6
+frmtmb::hsgp_start	hook	G1	make_start	start slot of a family or block table	frmtmb	hsgp_start	R/covstruct.R	1821	1823	3
+frmtmb::rr_start	hook	G1	make_start	start slot of a family or block table	frmtmb	rr_start	R/covstruct.R	1877	1885	9
+frmtmb::ordbeta_starts	hook	G1	make_start	start slot of a family or block table	frmtmb	ordbeta_starts	R/families-ordbeta.R	299	324	26
+frmtmb::simplex_phi_start	hook	G1	make_start	start slot of a family or block table	frmtmb	simplex_phi_start	R/families-simplex.R	216	222	7
+frmtmb::mixture_mu_start	hook	G1	make_start	start slot of a family or block table	frmtmb	mixture_mu_start	R/families.R	6505	6510	6
+frmtmb::mixture_ord_start_spread	hook	G1	make_start	start slot of a family or block table	frmtmb	mixture_ord_start_spread	R/families.R	7536	7554	19
+frmtmb::mixture_ord_shared_start	hook	G1	make_start	start slot of a family or block table	frmtmb	mixture_ord_shared_start	R/families.R	7562	7571	10
+frmtmb::dm_phi_start	hook	G1	make_start	start slot of a family or block table	frmtmb	dm_phi_start	R/families.R	9197	9212	16
+frmtmb::thres_start	hook	G1	make_start	start slot of a family or block table	frmtmb	thres_start	R/thres.R	283	296	14
+frmtmb.coupling::cp_xspec_record	out	NA	NA	extension density, solver or data builder; matched a seed by a closure call or a start assignment	frmtmb.coupling	cp_xspec_record	extensions/frmtmb.coupling/R/cross-spectrum.R	395	528	134
+frmtmb.coupling::.onLoad	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb.coupling	.onLoad	extensions/frmtmb.coupling/R/zzz.R	16	22	7
+frmtmb.coupling::cp_compat_rules	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb.coupling	cp_compat_rules	extensions/frmtmb.coupling/R/zzz.R	31	84	54
+frmtmb.eam::ddm_ndt_natural	out	NA	NA	extension density, solver or data builder; matched a seed by a closure call or a start assignment	frmtmb.eam	ddm_ndt_natural	extensions/frmtmb.eam/R/ddm-shared.R	345	354	10
+frmtmb.eam::ddm_wrap_q	out	NA	NA	extension density, solver or data builder; matched a seed by a closure call or a start assignment	frmtmb.eam	ddm_wrap_q	extensions/frmtmb.eam/R/ddm-shared.R	364	376	13
+frmtmb.eam::ddm_wrap_sim	out	NA	NA	extension density, solver or data builder; matched a seed by a closure call or a start assignment	frmtmb.eam	ddm_wrap_sim	extensions/frmtmb.eam/R/ddm-shared.R	379	391	13
+frmtmb.eam::ddm_wrap_mean	out	NA	NA	extension density, solver or data builder; matched a seed by a closure call or a start assignment	frmtmb.eam	ddm_wrap_mean	extensions/frmtmb.eam/R/ddm-shared.R	394	400	7
+frmtmb.eam::gd_solve	out	NA	NA	Fokker-Planck solver inside the density	frmtmb.eam	gd_solve	extensions/frmtmb.eam/R/gddm.R	216	289	74
+frmtmb.eam::gddm_start_point	out	NA	NA	model term: the diffusion's starting point, not an optimizer start	frmtmb.eam	gddm_start_point	extensions/frmtmb.eam/R/gddm.R	634	643	10
+frmtmb.eam::gddm_start_uniform	out	NA	NA	model term: the diffusion's starting point, not an optimizer start	frmtmb.eam	gddm_start_uniform	extensions/frmtmb.eam/R/gddm.R	647	660	14
+frmtmb.eam::gddm_start_term	out	NA	NA	model term: the diffusion's starting point, not an optimizer start	frmtmb.eam	gddm_start_term	extensions/frmtmb.eam/R/gddm.R	675	677	3
+frmtmb.eam::gd_row_wall	out	NA	NA	model data: the wall each row hit	frmtmb.eam	gd_row_wall	extensions/frmtmb.eam/R/gddm.R	1643	1643	1
+frmtmb.eam::ddm_cont_lpdf	out	NA	NA	extension density, solver or data builder; matched a seed by a closure call or a start assignment	frmtmb.eam	ddm_cont_lpdf	extensions/frmtmb.eam/R/wiener-contaminant.R	83	94	12
+frmtmb.eam::ddm_cont_cdf	out	NA	NA	extension density, solver or data builder; matched a seed by a closure call or a start assignment	frmtmb.eam	ddm_cont_cdf	extensions/frmtmb.eam/R/wiener-contaminant.R	115	125	11
+frmtmb.eam::ddm_cont_lccdf	out	NA	NA	extension density, solver or data builder; matched a seed by a closure call or a start assignment	frmtmb.eam	ddm_cont_lccdf	extensions/frmtmb.eam/R/wiener-contaminant.R	137	149	13
+frmtmb.eam::ddm_cont_share	out	NA	NA	extension density, solver or data builder; matched a seed by a closure call or a start assignment	frmtmb.eam	ddm_cont_share	extensions/frmtmb.eam/R/wiener-contaminant.R	200	204	5
+frmtmb.eam::ddm_cont_mean	out	NA	NA	extension density, solver or data builder; matched a seed by a closure call or a start assignment	frmtmb.eam	ddm_cont_mean	extensions/frmtmb.eam/R/wiener-contaminant.R	209	219	11
+frmtmb.eam::ddm_cont_sim	out	NA	NA	extension density, solver or data builder; matched a seed by a closure call or a start assignment	frmtmb.eam	ddm_cont_sim	extensions/frmtmb.eam/R/wiener-contaminant.R	228	240	13
+frmtmb.eam::ddm_guard_slot	out	NA	NA	extension density, solver or data builder; matched a seed by a closure call or a start assignment	frmtmb.eam	ddm_guard_slot	extensions/frmtmb.eam/R/wiener-family.R	922	926	5
+frmtmb.eam::ddm_family	out	NA	NA	extension density, solver or data builder; matched a seed by a closure call or a start assignment	frmtmb.eam	ddm_family	extensions/frmtmb.eam/R/wiener-family.R	942	1229	288
+frmtmb.eam::gng_family	out	NA	NA	extension density, solver or data builder; matched a seed by a closure call or a start assignment	frmtmb.eam	gng_family	extensions/frmtmb.eam/R/wiener-gng.R	522	624	103
+frmtmb.eam::ddm_on_rows	out	NA	NA	extension density, solver or data builder; matched a seed by a closure call or a start assignment	frmtmb.eam	ddm_on_rows	extensions/frmtmb.eam/R/wiener-rtcdf.R	407	415	9
+frmtmb.eam::.onLoad	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb.eam	.onLoad	extensions/frmtmb.eam/R/zzz.R	11	52	42
+frmtmb.eam::ddm_compat_rules	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb.eam	ddm_compat_rules	extensions/frmtmb.eam/R/zzz.R	121	242	122
+frmtmb.eam::rdm_gng_compat_rules	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb.eam	rdm_gng_compat_rules	extensions/frmtmb.eam/R/zzz.R	253	327	75
+frmtmb.latent::hmm	out	NA	NA	family constructor; its start slots are counted as hooks	frmtmb.latent	hmm	extensions/frmtmb.latent/R/hmm.R	404	570	167
+frmtmb.latent::hmm_compat_rules	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb.latent	hmm_compat_rules	extensions/frmtmb.latent/R/hmm.R	1532	1591	60
+frmtmb.latent::lca_compat_rules	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb.latent	lca_compat_rules	extensions/frmtmb.latent/R/lca.R	1017	1077	61
+frmtmb.latent::mixture_mvn	out	NA	NA	family constructor; its start slots are counted as hooks	frmtmb.latent	mixture_mvn	extensions/frmtmb.latent/R/mixture-mvn.R	210	352	143
+frmtmb.latent::.onLoad	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb.latent	.onLoad	extensions/frmtmb.latent/R/zzz.R	24	32	9
+frmtmb.learn::ln_register_aterms	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb.learn	ln_register_aterms	extensions/frmtmb.learn/R/zzz.R	47	56	10
+frmtmb.learn::.onLoad	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb.learn	.onLoad	extensions/frmtmb.learn/R/zzz.R	59	87	29
+frmtmb.learn::ln_common_rules	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb.learn	ln_common_rules	extensions/frmtmb.learn/R/zzz.R	98	281	184
+frmtmb.learn::ln_compat_rules	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb.learn	ln_compat_rules	extensions/frmtmb.learn/R/zzz.R	290	461	172
+frmtmb.ode::ode_split_events	out	NA	NA	extension density, solver or data builder; matched a seed by a closure call or a start assignment	frmtmb.ode	ode_split_events	extensions/frmtmb.ode/R/ode.R	268	536	269
+frmtmb.ode::ode_tv_blocks	out	NA	NA	extension density, solver or data builder; matched a seed by a closure call or a start assignment	frmtmb.ode	ode_tv_blocks	extensions/frmtmb.ode/R/ode.R	553	605	53
+frmtmb.ode::ode_run_in	out	NA	NA	extension density, solver or data builder; matched a seed by a closure call or a start assignment	frmtmb.ode	ode_run_in	extensions/frmtmb.ode/R/ode.R	654	686	33
+frmtmb.ode::ode_solve_events	out	NA	NA	extension density, solver or data builder; matched a seed by a closure call or a start assignment	frmtmb.ode	ode_solve_events	extensions/frmtmb.ode/R/ode.R	869	996	128
+frmtmb.ode::frm_ode	out	NA	NA	extension density, solver or data builder; matched a seed by a closure call or a start assignment	frmtmb.ode	frm_ode	extensions/frmtmb.ode/R/ode.R	1637	2044	408
+frmtmb.ode::.onLoad	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb.ode	.onLoad	extensions/frmtmb.ode/R/zzz.R	13	24	12
+frmtmb.sample::conditional_effects.frmtmb_draws	out	NA	NA	frmtmb.sample: sampling and post-fit draws, no optimizer	frmtmb.sample	conditional_effects.frmtmb_draws	extensions/frmtmb.sample/R/conditional-effects-draws.R	32	377	346
+frmtmb.sample::draws_rowmap	out	NA	NA	frmtmb.sample: sampling and post-fit draws, no optimizer	frmtmb.sample	draws_rowmap	extensions/frmtmb.sample/R/draws-brms.R	515	521	7
+frmtmb.sample::draws_accessor_args	out	NA	NA	frmtmb.sample: sampling and post-fit draws, no optimizer	frmtmb.sample	draws_accessor_args	extensions/frmtmb.sample/R/draws-brms.R	671	694	24
+frmtmb.sample::draws_probe_reads	out	NA	NA	frmtmb.sample: sampling and post-fit draws, no optimizer	frmtmb.sample	draws_probe_reads	extensions/frmtmb.sample/R/methods-draws.R	97	113	17
+frmtmb.sample::draws_laplace_probe	out	NA	NA	frmtmb.sample: sampling and post-fit draws, no optimizer	frmtmb.sample	draws_laplace_probe	extensions/frmtmb.sample/R/methods-draws.R	187	196	10
+frmtmb.sample::pp_mixture.frmtmb_draws	out	NA	NA	frmtmb.sample: sampling and post-fit draws, no optimizer	frmtmb.sample	pp_mixture.frmtmb_draws	extensions/frmtmb.sample/R/methods-draws.R	3212	3271	60
+frmtmb.sample::plot.frmtmb_draws	out	NA	NA	frmtmb.sample: sampling and post-fit draws, no optimizer	frmtmb.sample	plot.frmtmb_draws	extensions/frmtmb.sample/R/methods-draws.R	3727	3773	47
+frmtmb.sample::update.frmtmb_draws	out	NA	NA	resamples; no optimizer	frmtmb.sample	update.frmtmb_draws	extensions/frmtmb.sample/R/methods-draws.R	3814	3878	65
+frmtmb.sample::posterior_samples.frmtmb_draws	out	NA	NA	frmtmb.sample: sampling and post-fit draws, no optimizer	frmtmb.sample	posterior_samples.frmtmb_draws	extensions/frmtmb.sample/R/methods-draws.R	3955	3999	45
+frmtmb.sample::draws_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb.sample	draws_multiple	extensions/frmtmb.sample/R/methods-draws.R	4463	4466	4
+frmtmb.sample::posterior_average.frmtmb_draws	out	NA	NA	frmtmb.sample: sampling and post-fit draws, no optimizer	frmtmb.sample	posterior_average.frmtmb_draws	extensions/frmtmb.sample/R/postfit-draws.R	153	258	106
+frmtmb.sample::pp_average.frmtmb_draws	out	NA	NA	frmtmb.sample: sampling and post-fit draws, no optimizer	frmtmb.sample	pp_average.frmtmb_draws	extensions/frmtmb.sample/R/postfit-draws.R	487	548	62
+frmtmb.sample::prior_escape	out	NA	NA	frmtmb.sample: sampling and post-fit draws, no optimizer	frmtmb.sample	prior_escape	extensions/frmtmb.sample/R/prior-draws.R	770	775	6
+frmtmb.sample::check_stan_control	out	NA	NA	frmtmb.sample: sampling and post-fit draws, no optimizer	frmtmb.sample	check_stan_control	extensions/frmtmb.sample/R/sample.R	74	117	44
+frmtmb.sample::sample_preflight	out	NA	NA	frmtmb.sample: sampling and post-fit draws, no optimizer	frmtmb.sample	sample_preflight	extensions/frmtmb.sample/R/sample.R	515	552	38
+frmtmb.sample::prior_augmented_obj	out	NA	NA	sampler objective at the ML estimates	frmtmb.sample	prior_augmented_obj	extensions/frmtmb.sample/R/sample.R	672	693	22
+frmtmb.sample::chart_fn	out	NA	NA	frmtmb.sample: sampling and post-fit draws, no optimizer	frmtmb.sample	chart_fn	extensions/frmtmb.sample/R/sample.R	705	719	15
+frmtmb.sample::gev_draws_to_xi	out	NA	NA	frmtmb.sample: sampling and post-fit draws, no optimizer	frmtmb.sample	gev_draws_to_xi	extensions/frmtmb.sample/R/sample.R	967	992	26
+frmtmb.sample::ncp_objective	out	NA	NA	sampler objective	frmtmb.sample	ncp_objective	extensions/frmtmb.sample/R/sample.R	1201	1229	29
+frmtmb.sample::ncp_start_pars	out	NA	NA	sampler init on the non-centered scale	frmtmb.sample	ncp_start_pars	extensions/frmtmb.sample/R/sample.R	1237	1248	12
+frmtmb.sample::sample_assemble	out	NA	NA	objective for the sampler (dry_run); no optimizer	frmtmb.sample	sample_assemble	extensions/frmtmb.sample/R/sample.R	1349	1369	21
+frmtmb.sample::frm_sample	out	NA	NA	sampler; its init is the ML estimate, not an outer start search	frmtmb.sample	frm_sample	extensions/frmtmb.sample/R/sample.R	3714	4152	439
+frmtmb.sample::sample_multiple	out	NA	NA	samples each imputed fit	frmtmb.sample	sample_multiple	extensions/frmtmb.sample/R/sample.R	4254	4298	45
+frmtmb.sample::check_laplace	out	NA	NA	samples a fit to compare SEs (dcert)	frmtmb.sample	check_laplace	extensions/frmtmb.sample/R/sample.R	4420	4517	98
+frmtmb.sample::as_tmbstan	out	NA	NA	sampler front end	frmtmb.sample	as_tmbstan	extensions/frmtmb.sample/R/sample.R	4594	4625	32
+frmtmb.sample::.onLoad	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb.sample	.onLoad	extensions/frmtmb.sample/R/zzz.R	10	36	27
+frmtmb.sample::sample_compat_rules	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb.sample	sample_compat_rules	extensions/frmtmb.sample/R/zzz.R	49	68	20
+frmtmb.spatial::car_term_build	out	NA	NA	extension density, solver or data builder; matched a seed by a closure call or a start assignment	frmtmb.spatial	car_term_build	extensions/frmtmb.spatial/R/car.R	606	616	11
+frmtmb.spatial::register_car	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb.spatial	register_car	extensions/frmtmb.spatial/R/car.R	622	624	3
+frmtmb.spatial::sar_build	out	NA	NA	extension density, solver or data builder; matched a seed by a closure call or a start assignment	frmtmb.spatial	sar_build	extensions/frmtmb.spatial/R/sar.R	190	245	56
+frmtmb.spatial::register_sar	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb.spatial	register_sar	extensions/frmtmb.spatial/R/sar.R	440	448	9
+frmtmb.spatial::spde_term_build	out	NA	NA	extension density, solver or data builder; matched a seed by a closure call or a start assignment	frmtmb.spatial	spde_term_build	extensions/frmtmb.spatial/R/spde.R	272	278	7
+frmtmb.spatial::register_spde	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb.spatial	register_spde	extensions/frmtmb.spatial/R/spde.R	294	296	3
+frmtmb.spatial::.onLoad	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb.spatial	.onLoad	extensions/frmtmb.spatial/R/zzz.R	16	22	7
+frmtmb.survival::.onLoad	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb.survival	.onLoad	extensions/frmtmb.survival/R/zzz.R	16	26	11
+frmtmb.survival::sv_compat_rules	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb.survival	sv_compat_rules	extensions/frmtmb.survival/R/zzz.R	35	104	70
+frmtmb::print.frmtmb_allfit	out	NA	NA	print method of frm_allfit(); copies each refit's code	frmtmb	print.frmtmb_allfit	R/allfit.R	171	239	69
+frmtmb::latres_aux	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	latres_aux	R/autocor-latent.R	229	283	55
+frmtmb::latres_draw	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	latres_draw	R/autocor-latent.R	469	482	14
+frmtmb::latres_tk	out	NA	NA	Laplace correction of a latent residual; reported (dcert)	frmtmb	latres_tk	R/autocor-latent.R	981	1021	41
+frmtmb::latres_shift_tk	out	NA	NA	Laplace correction of a latent residual; reported (dcert)	frmtmb	latres_shift_tk	R/autocor-latent.R	1030	1067	38
+frmtmb::response_mean_gh	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	response_mean_gh	R/autocor-latent.R	1217	1240	24
+frmtmb::frmtmb_register_autocor	out	NA	NA	registry: validates a term's start slot; the slots are hooks	frmtmb	frmtmb_register_autocor	R/autocor-seam.R	270	384	115
+frmtmb::autocor_seam_compat_rules	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb	autocor_seam_compat_rules	R/autocor-seam.R	394	423	30
+frmtmb::autocor_seam_check_jacobian	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	autocor_seam_check_jacobian	R/autocor-seam.R	647	717	71
+frmtmb::fcor_build	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	fcor_build	R/autocor-seam.R	1166	1204	39
+frmtmb::autocor_cond_mu_fill	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	autocor_cond_mu_fill	R/autocor.R	2006	2034	29
+frmtmb::arma_cond_fill_dpars	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	arma_cond_fill_dpars	R/autocor.R	2051	2074	24
+frmtmb::autocor_cond_fd_se	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	autocor_cond_fd_se	R/autocor.R	2199	2213	15
+frmtmb::outer_re_hessian	out	NA	NA	Hessian for SEs (dcert, dcond)	frmtmb	outer_re_hessian	R/autoscale.R	937	1004	68
+frmtmb::autoscale_sdreport	out	NA	NA	standard errors (dcert)	frmtmb	autoscale_sdreport	R/autoscale.R	1565	1641	77
+frmtmb::autoscale_units	out	NA	NA	optimizer units (dcond)	frmtmb	autoscale_units	R/autoscale.R	1670	1685	16
+frmtmb::smooth_fx_units	out	NA	NA	optimizer units (dcond)	frmtmb	smooth_fx_units	R/autoscale.R	1703	1730	28
+frmtmb::predictor_par_units	out	NA	NA	optimizer units (dcond)	frmtmb	predictor_par_units	R/autoscale.R	2102	2130	29
+frmtmb::predictor_par_units_resp	out	NA	NA	optimizer units (dcond)	frmtmb	predictor_par_units_resp	R/autoscale.R	2136	2152	17
+frmtmb::prefit_outer_hessian	out	NA	NA	Hessian for SEs on a centered tape (dcert, dcond)	frmtmb	prefit_outer_hessian	R/autoscale.R	2653	2686	34
+frmtmb::fit_outer_gr	out	NA	NA	gradient for the convergence check on route (b) (dcert)	frmtmb	fit_outer_gr	R/autoscale.R	2695	2707	13
+frmtmb::joint_probe	out	NA	NA	reader-precision probe for SEs (dcert)	frmtmb	joint_probe	R/autoscale.R	2908	2948	41
+frmtmb::joint_probe_rows	out	NA	NA	reader-precision probe for SEs (dcert)	frmtmb	joint_probe_rows	R/autoscale.R	2958	2976	19
+frmtmb::prefit_cov	out	NA	NA	covariance for SEs (dcert)	frmtmb	prefit_cov	R/autoscale.R	3046	3073	28
+frmtmb::prefit_cov_boundary	out	NA	NA	covariance for SEs (dcert)	frmtmb	prefit_cov_boundary	R/autoscale.R	3092	3138	47
+frmtmb::joint_probe_rows_of	out	NA	NA	reader-precision probe for SEs (dcert)	frmtmb	joint_probe_rows_of	R/autoscale.R	3250	3258	9
+frmtmb::boot_refits	out	NA	NA	bootstrap refits through refit(); warm-start caller	frmtmb	boot_refits	R/bootstrap.R	97	146	50
+frmtmb::brms_coef_table	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	brms_coef_table	R/brms-names.R	181	308	128
+frmtmb::pp_mixture.frmtmb_fit	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	pp_mixture.frmtmb_fit	R/brms-postfit.R	154	252	99
+frmtmb::logitnormal_sd	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	logitnormal_sd	R/brms-postfit.R	280	333	54
+frmtmb::brms_summary_matrix	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	brms_summary_matrix	R/brms-shapes.R	38	49	12
+frmtmb::fd_gradient_row	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	fd_gradient_row	R/brms-shapes.R	336	346	11
+frmtmb::fit_fd_se	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	fit_fd_se	R/brms-shapes.R	555	757	203
+frmtmb::fd_se_nonfinite_warn	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	fd_se_nonfinite_warn	R/brms-shapes.R	767	778	12
+frmtmb::fd_null_exact	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	fd_null_exact	R/brms-shapes.R	794	814	21
+frmtmb::update_adterms	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	update_adterms	R/brms-utilities.R	133	187	55
+frmtmb::ce_plan_eval	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	ce_plan_eval	R/ce-levels.R	426	463	38
+frmtmb::frmtmb_register_compat	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb	frmtmb_register_compat	R/compat.R	278	344	67
+frmtmb::compat_new_features	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb	compat_new_features	R/compat.R	396	447	52
+frmtmb::compat_new_aterm_feature	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb	compat_new_aterm_feature	R/compat.R	458	485	28
+frmtmb::compat_aterm_rules	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb	compat_aterm_rules	R/compat.R	621	660	40
+frmtmb::compat_already_refused	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb	compat_already_refused	R/compat.R	694	719	26
+frmtmb::compat_core_family_accepts	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb	compat_core_family_accepts	R/compat.R	762	785	24
+frmtmb::frmtmb_compat_features_tbl	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb	frmtmb_compat_features_tbl	R/compat.R	803	813	11
+frmtmb::compat_features_build	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb	compat_features_build	R/compat.R	831	899	69
+frmtmb::compat_hand_rules_tbl	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb	compat_hand_rules_tbl	R/compat.R	1078	2407	1330
+frmtmb::frmtmb_compat_rules_tbl	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb	frmtmb_compat_rules_tbl	R/compat.R	2448	2456	9
+frmtmb::compat_ordinal_only_rules	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb	compat_ordinal_only_rules	R/compat.R	2468	2487	20
+frmtmb::frmtmb_compat_pairs_tbl	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb	frmtmb_compat_pairs_tbl	R/compat.R	2559	2568	10
+frmtmb::frmtmb_compat_validate	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb	frmtmb_compat_validate	R/compat.R	2598	2627	30
+frmtmb::compat_declared_displacements	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb	compat_declared_displacements	R/compat.R	2646	2661	16
+frmtmb::frm_compat_features	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb	frm_compat_features	R/compat.R	2700	2702	3
+frmtmb::frm_compat_rules	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb	frm_compat_rules	R/compat.R	2734	2736	3
+frmtmb::frm_compat	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb	frm_compat	R/compat.R	2796	2886	91
+frmtmb::ce_second_values	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	ce_second_values	R/conditional-effects.R	164	177	14
+frmtmb::ce_int_cond	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	ce_int_cond	R/conditional-effects.R	187	199	13
+frmtmb::ce_band_ends	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	ce_band_ends	R/conditional-effects.R	653	671	19
+frmtmb::ce_profile_eta_ci	out	NA	NA	conditional_effects() profile band; post-fit	frmtmb	ce_profile_eta_ci	R/conditional-effects.R	1435	1510	76
+frmtmb::ce_by_response	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	ce_by_response	R/conditional-effects.R	2615	2630	16
+frmtmb::frm_reclass	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	frm_reclass	R/conditions.R	220	226	7
+frmtmb::profile_run	out	NA	NA	confint() profile; moves no fit (dcert)	frmtmb	profile_run	R/confint.R	728	774	47
+frmtmb::diagnose_flat	out	NA	NA	diagnose(); post-fit (dcert)	frmtmb	diagnose_flat	R/confint.R	1410	1435	26
+frmtmb::diagnose	out	NA	NA	diagnose(): post-fit report; copies the code (dcert)	frmtmb	diagnose	R/confint.R	1779	2118	340
+frmtmb::anova_refit_ml	out	NA	NA	REML to ML refit through fit_assembled() with a template; warm-start caller	frmtmb	anova_refit_ml	R/confint.R	2341	2354	14
+frmtmb::anova.frmtmb_fit	out	NA	NA	calls anova_refit_ml(); warm-start caller	frmtmb	anova.frmtmb_fit	R/confint.R	2464	2541	78
+frmtmb::drop1.frmtmb_fit	out	NA	NA	user-level refits through frm() with no start (R/confint.R:2689-2704); cold full fits that run every path	frmtmb	drop1.frmtmb_fit	R/confint.R	2610	2735	126
+frmtmb::update.frmtmb_fit	out	NA	NA	user-level refit through frm(); a cold full fit (start only when the user or the original call gave one, R/confint.R:3239-3240); runs every path	frmtmb	update.frmtmb_fit	R/confint.R	3181	3404	224
+frmtmb::mo_put_simplex	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	mo_put_simplex	R/confint.R	3604	3619	16
+frmtmb::hyp_limit_moves	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	hyp_limit_moves	R/confint.R	3782	3809	28
+frmtmb::hyp_put_ordinal	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	hyp_put_ordinal	R/confint.R	3992	4026	35
+frmtmb::hyp_wald_row	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	hyp_wald_row	R/confint.R	4262	4274	13
+frmtmb::hyp_fd_grad	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	hyp_fd_grad	R/confint.R	4295	4302	8
+frmtmb::hyp_delta_var	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	hyp_delta_var	R/confint.R	4314	4326	13
+frmtmb::frmtmb_register_covstruct	out	NA	NA	registry: validates a block's start slot; the slots are hooks	frmtmb	frmtmb_register_covstruct	R/covstruct-seam.R	259	398	140
+frmtmb::by_dim	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	by_dim	R/covstruct.R	51	54	4
+frmtmb::spatial_entry	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	spatial_entry	R/covstruct.R	1048	1065	18
+frmtmb::gp_position_info	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	gp_position_info	R/covstruct.R	1270	1278	9
+frmtmb::posterior_summary.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	posterior_summary.frmtmb_multiple	R/draws-generics.R	117	119	3
+frmtmb::keep_missing	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	keep_missing	R/extension-home.R	45	51	7
+frmtmb::positive_pair	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	positive_pair	R/families-cdf.R	309	315	7
+frmtmb::discrete_sum_cdf_log	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	discrete_sum_cdf_log	R/families-cdf.R	948	982	35
+frmtmb::cmp_row	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	cmp_row	R/families-compois.R	188	318	131
+frmtmb::cmp_ids	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	cmp_ids	R/families-compois.R	364	372	9
+frmtmb::cmp_by_row	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	cmp_by_row	R/families-compois.R	464	471	8
+frmtmb::ad_tree_extreme	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	ad_tree_extreme	R/families-extreme.R	993	1002	10
+frmtmb::gev_xi_chart_start	out	NA	NA	sampler chart start (mo_sample_pars); not the optimizer	frmtmb	gev_xi_chart_start	R/families-extreme.R	1120	1137	18
+frmtmb::dw_moments	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	dw_moments	R/families-extreme.R	1166	1199	34
+frmtmb::fam_ordbeta	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	fam_ordbeta	R/families-ordbeta.R	126	229	104
+frmtmb::fam_dirichlet_impl	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	fam_dirichlet_impl	R/families-simplex.R	251	305	55
+frmtmb::fam_dirichlet2_impl	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	fam_dirichlet2_impl	R/families-simplex.R	312	356	45
+frmtmb::fam_logistic_normal_impl	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	fam_logistic_normal_impl	R/families-simplex.R	378	474	97
+frmtmb::fam_simplex_deferred	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	fam_simplex_deferred	R/families-simplex.R	514	534	21
+frmtmb::lncor_put	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	lncor_put	R/families-simplex.R	684	690	7
+frmtmb::frmtmb_family	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	frmtmb_family	R/families.R	580	715	136
+frmtmb::family_link_secondary	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	family_link_secondary	R/families.R	744	749	6
+frmtmb::compois_by_pair	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	compois_by_pair	R/families.R	2826	2836	11
+frmtmb::fam_hurdle_poisson	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	fam_hurdle_poisson	R/families.R	2983	3043	61
+frmtmb::fam_hurdle_negbinomial	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	fam_hurdle_negbinomial	R/families.R	3050	3121	72
+frmtmb::xbeta_moments	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	xbeta_moments	R/families.R	4320	4335	16
+frmtmb::rhuber_u	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	rhuber_u	R/families.R	4491	4504	14
+frmtmb::hurdle_cum_probs	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	hurdle_cum_probs	R/families.R	5607	5614	8
+frmtmb::ord_sim	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	ord_sim	R/families.R	6142	6165	24
+frmtmb::ord_log_hazard_sum	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	ord_log_hazard_sum	R/families.R	6205	6215	11
+frmtmb::acat_general_lpdf	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	acat_general_lpdf	R/families.R	6403	6437	35
+frmtmb::mixture	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	mixture	R/families.R	6734	6774	41
+frmtmb::mixture_build	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	mixture_build	R/families.R	6882	7159	278
+frmtmb::mixture_ordinal	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	mixture_ordinal	R/families.R	7172	7202	31
+frmtmb::mixture_build_ordinal	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	mixture_build_ordinal	R/families.R	7228	7476	249
+frmtmb::mixture_ord_fit_check	out	NA	NA	family fit-end check; thresholds and disc, not a start	frmtmb	mixture_ord_fit_check	R/families.R	7578	7594	17
+frmtmb::mixture_multimodal_refusals	out	NA	NA	refuses REML and quadrature for a mixture	frmtmb	mixture_multimodal_refusals	R/families.R	8271	8284	14
+frmtmb::fam_is_multinomial	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	fam_is_multinomial	R/families.R	9010	9012	3
+frmtmb::fam_multinomial_impl	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	fam_multinomial_impl	R/families.R	9030	9187	158
+frmtmb::multinomial_link_check	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	multinomial_link_check	R/families.R	9217	9230	14
+frmtmb::fam_multinomial_deferred	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	fam_multinomial_deferred	R/families.R	9241	9271	31
+frmtmb::fam_multinomial	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	fam_multinomial	R/families.R	9277	9291	15
+frmtmb::k_defer	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	k_defer	R/families.R	9300	9311	12
+frmtmb::fam_dirichlet_multinomial	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	fam_dirichlet_multinomial	R/families.R	9318	9335	18
+frmtmb::multinomial_categories	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	multinomial_categories	R/families.R	9341	9359	19
+frmtmb::as_frmtmb_family	out	NA	NA	family coercion; the edge to frm() is a reference to its name	frmtmb	as_frmtmb_family	R/families.R	9592	9623	32
+frmtmb::multinomial	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	multinomial	R/families.R	10362	10366	5
+frmtmb::dirichlet_multinomial	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	dirichlet_multinomial	R/families.R	10370	10375	6
+frmtmb::check_simplex_extra	out	NA	NA	family or block constructor, density or table; its start slots are counted as hooks	frmtmb	check_simplex_extra	R/families.R	11044	11066	23
+frmtmb::frm	out	NA	NA	entry; calls fit_assembled() and nl_fit_probed(); order section	frmtmb	frm	R/fit.R	1002	1206	205
+frmtmb::fit_assembled	out	NA	NA	the orchestrator; its call order is the order section	frmtmb	fit_assembled	R/fit.R	1392	2269	878
+frmtmb::quad_reanchored_fn	out	NA	NA	objective for the SE check probes under quadrature (dcert)	frmtmb	quad_reanchored_fn	R/fit.R	3023	3064	42
+frmtmb::se_edge_probed	out	NA	NA	SE probe predicate (dcert)	frmtmb	se_edge_probed	R/fit.R	3071	3073	3
+frmtmb::se_probe_fn	out	NA	NA	SE probe objective (dcert)	frmtmb	se_probe_fn	R/fit.R	3079	3081	3
+frmtmb::frmtmb_control	out	NA	NA	argument constructor (starts, restarts, grad_tol); options table	frmtmb	frmtmb_control	R/fit.R	3760	3844	85
+frmtmb::mi_retape	out	NA	NA	retapes an mi() fit's objective after a value change; no start choice	frmtmb	mi_retape	R/frame.R	2090	2099	10
+frmtmb::mi_laplace_row_errors	out	NA	NA	Laplace error of mi() values; reported by mi_laplace_note()	frmtmb	mi_laplace_row_errors	R/frame.R	2113	2138	26
+frmtmb::mi_laplace_tk	out	NA	NA	Laplace correction term; reported by mi_laplace_note()	frmtmb	mi_laplace_tk	R/frame.R	2153	2174	22
+frmtmb::refit_na_rows	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	refit_na_rows	R/frame.R	3367	3373	7
+frmtmb::assemble_frame	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	assemble_frame	R/frame.R	3458	5832	2375
+frmtmb::gp_marginal_outer_gr	out	NA	NA	outer gradient for the SE check (se-check.R:74); not a start (dcert)	frmtmb	gp_marginal_outer_gr	R/gp-start.R	921	967	47
+frmtmb::gp_body_relin_applies	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	gp_body_relin_applies	R/gp-start.R	1463	1479	17
+frmtmb::gp_mean_relin_applies	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	gp_mean_relin_applies	R/gp-start.R	1527	1536	10
+frmtmb::gp_marginal_agrees	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	gp_marginal_agrees	R/gp-start.R	2055	2063	9
+frmtmb::gp_laplace_tk	out	NA	NA	Laplace correction of a gp fit; reported (dcert)	frmtmb	gp_laplace_tk	R/gp-start.R	2561	2603	43
+frmtmb::build_importance_objective	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	build_importance_objective	R/importance.R	1021	1272	252
+frmtmb::imp_verify	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	imp_verify	R/importance.R	1326	1381	56
+frmtmb::imp_refuse_draws	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	imp_refuse_draws	R/importance.R	1600	1661	62
+frmtmb::imp_fit_proposal	out	NA	NA	rebuilds a fitted proposal for post-fit methods	frmtmb	imp_fit_proposal	R/importance.R	1810	1820	11
+frmtmb::influence.frmtmb_fit	out	NA	NA	deletion refits through fit_assembled() with a template; warm-start caller	frmtmb	influence.frmtmb_fit	R/influence.R	65	215	151
+frmtmb::influence_coef_labels	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	influence_coef_labels	R/influence.R	243	255	13
+frmtmb::insight_param_scale	out	NA	NA	post-fit accessor	frmtmb	insight_param_scale	R/insight.R	93	135	43
+frmtmb::get_predicted.frmtmb_fit	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	get_predicted.frmtmb_fit	R/insight.R	178	265	88
+frmtmb::check_custom_family	out	NA	NA	AD check of a user density; tapes test values	frmtmb	check_custom_family	R/interop.R	62	108	47
+frmtmb::interop_user_vcov	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	interop_user_vcov	R/interop.R	1495	1585	91
+frmtmb::me_pad_apart	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	me_pad_apart	R/interop.R	1784	1798	15
+frmtmb::emm_call	out	NA	NA	builds a call that names frm; no fit	frmtmb	emm_call	R/interop.R	2676	2684	9
+frmtmb::[.frm_joint_sparse	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	[.frm_joint_sparse	R/joint-sparse.R	237	265	29
+frmtmb::loo_refit_refusal	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	loo_refit_refusal	R/loo-generics.R	110	117	8
+frmtmb::me_build_frame	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	me_build_frame	R/me.R	234	331	98
+frmtmb::me_newdata_value	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	me_newdata_value	R/me.R	441	449	9
+frmtmb::me_newdata_extra	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	me_newdata_extra	R/me.R	609	664	56
+frmtmb::me_node_value	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	me_node_value	R/me.R	880	895	16
+frmtmb::me_gh_moments	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	me_gh_moments	R/me.R	910	936	27
+frmtmb::me_keep_dirs	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	me_keep_dirs	R/me.R	1019	1051	33
+frmtmb::me_band_dir	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	me_band_dir	R/me.R	1059	1083	25
+frmtmb::me_warn_unsettled	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	me_warn_unsettled	R/me.R	1134	1148	15
+frmtmb::me_hyper_table	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	me_hyper_table	R/me.R	1291	1337	47
+frmtmb::me_put_hyper	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	me_put_hyper	R/me.R	1381	1388	8
+frmtmb::VarCorr.frmtmb_fit	out	NA	NA	post-fit accessor	frmtmb	VarCorr.frmtmb_fit	R/methods-fit.R	3575	3653	79
+frmtmb::multiple_row_names	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	multiple_row_names	R/multiple.R	29	37	9
+frmtmb::frm_multiple	out	NA	NA	multiple imputation: one frm() per data set	frmtmb	frm_multiple	R/multiple.R	97	179	83
+frmtmb::print.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	print.frmtmb_multiple	R/multiple.R	182	194	13
+frmtmb::anova.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	anova.frmtmb_multiple	R/multiple.R	300	372	73
+frmtmb::dev_at_pooled	out	NA	NA	frm_multiple(): deviance at pooled estimates; post-fit	frmtmb	dev_at_pooled	R/multiple.R	566	583	18
+frmtmb::hypothesis.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	hypothesis.frmtmb_multiple	R/multiple.R	691	756	66
+frmtmb::multiple_no_draws	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	multiple_no_draws	R/multiple.R	771	779	9
+frmtmb::as_draws.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	as_draws.frmtmb_multiple	R/multiple.R	784	786	3
+frmtmb::as_draws_array.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	as_draws_array.frmtmb_multiple	R/multiple.R	789	791	3
+frmtmb::as_draws_matrix.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	as_draws_matrix.frmtmb_multiple	R/multiple.R	794	796	3
+frmtmb::as_draws_df.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	as_draws_df.frmtmb_multiple	R/multiple.R	799	801	3
+frmtmb::nchains.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	nchains.frmtmb_multiple	R/multiple.R	806	806	1
+frmtmb::ndraws.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	ndraws.frmtmb_multiple	R/multiple.R	809	809	1
+frmtmb::plot.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	plot.frmtmb_multiple	R/multiple.R	812	823	12
+frmtmb::fixef.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	fixef.frmtmb_multiple	R/multiple.R	957	971	15
+frmtmb::multiple_pool_fixef	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	multiple_pool_fixef	R/multiple.R	977	995	19
+frmtmb::multiple_block	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	multiple_block	R/multiple.R	1002	1014	13
+frmtmb::summary.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	summary.frmtmb_multiple	R/multiple.R	1018	1059	42
+frmtmb::print.summary.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	print.summary.frmtmb_multiple	R/multiple.R	1062	1099	38
+frmtmb::conditional_effects.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	conditional_effects.frmtmb_multiple	R/multiple.R	1104	1250	147
+frmtmb::multiple_shape_stop	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	multiple_shape_stop	R/multiple.R	1261	1268	8
+frmtmb::multiple_same_layout	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	multiple_same_layout	R/multiple.R	1274	1287	14
+frmtmb::multiple_answers	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	multiple_answers	R/multiple.R	1292	1300	9
+frmtmb::multiple_pool_summaries	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	multiple_pool_summaries	R/multiple.R	1329	1402	74
+frmtmb::multiple_mean_struct	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	multiple_mean_struct	R/multiple.R	1410	1424	15
+frmtmb::vcov.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	vcov.frmtmb_multiple	R/multiple.R	1430	1447	18
+frmtmb::coef.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	coef.frmtmb_multiple	R/multiple.R	1451	1463	13
+frmtmb::ranef.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	ranef.frmtmb_multiple	R/multiple.R	1469	1482	14
+frmtmb::multiple_pool_groups	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	multiple_pool_groups	R/multiple.R	1489	1498	10
+frmtmb::multiple_pool_vc	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	multiple_pool_vc	R/multiple.R	1510	1530	21
+frmtmb::VarCorr.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	VarCorr.frmtmb_multiple	R/multiple.R	1535	1579	45
+frmtmb::fitted.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	fitted.frmtmb_multiple	R/multiple.R	1590	1615	26
+frmtmb::multiple_fitted_links	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	multiple_fitted_links	R/multiple.R	1625	1643	19
+frmtmb::recover_data.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	recover_data.frmtmb_multiple	R/multiple.R	1650	1658	9
+frmtmb::emm_basis.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	emm_basis.frmtmb_multiple	R/multiple.R	1670	1698	29
+frmtmb::nobs.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	nobs.frmtmb_multiple	R/multiple.R	1702	1711	10
+frmtmb::formula.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	formula.frmtmb_multiple	R/multiple.R	1715	1719	5
+frmtmb::family.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	family.frmtmb_multiple	R/multiple.R	1723	1726	4
+frmtmb::model.frame.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	model.frame.frmtmb_multiple	R/multiple.R	1729	1736	8
+frmtmb::multiple_refuse	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	multiple_refuse	R/multiple.R	1743	1746	4
+frmtmb::predict.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	predict.frmtmb_multiple	R/multiple.R	1753	1761	9
+frmtmb::residuals.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	residuals.frmtmb_multiple	R/multiple.R	1764	1771	8
+frmtmb::logLik.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	logLik.frmtmb_multiple	R/multiple.R	1774	1782	9
+frmtmb::logLik_penalized.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	logLik_penalized.frmtmb_multiple	R/multiple.R	1785	1791	7
+frmtmb::pp_check.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	pp_check.frmtmb_multiple	R/multiple.R	1795	1802	8
+frmtmb::loo.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	loo.frmtmb_multiple	R/multiple.R	1806	1813	8
+frmtmb::waic.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	waic.frmtmb_multiple	R/multiple.R	1817	1824	8
+frmtmb::update.frmtmb_multiple	out	NA	NA	frm_multiple pooling and methods; the name matches 'multi'	frmtmb	update.frmtmb_multiple	R/multiple.R	1827	1835	9
+frmtmb::nl_body_coefs	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	nl_body_coefs	R/par-template.R	395	426	32
+frmtmb::nl_guard_gradient	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	nl_guard_gradient	R/par-template.R	450	467	18
+frmtmb::nl_check_body_read	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	nl_check_body_read	R/par-template.R	489	556	68
+frmtmb::nl_par_units	out	NA	NA	optimizer units (dcond)	frmtmb	nl_par_units	R/par-template.R	1097	1185	89
+frmtmb::frmtmb_register_aterm	out	NA	NA	registration or compatibility table; its edge to the optimizer is a name in a string	frmtmb	frmtmb_register_aterm	R/parse.R	186	238	53
+frmtmb::pp_edge	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	pp_edge	R/pp-output.R	435	459	25
+frmtmb::pp_quantile_out	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	pp_quantile_out	R/pp-output.R	665	779	115
+frmtmb::draw_edge_build	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	draw_edge_build	R/predict-brms.R	1767	1809	43
+frmtmb::draw_edge_side	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	draw_edge_side	R/predict-brms.R	1835	1854	20
+frmtmb::draw_edge_reach	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	draw_edge_reach	R/predict-brms.R	1861	1876	16
+frmtmb::draw_check_dirs	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	draw_check_dirs	R/predict-brms.R	2337	2454	118
+frmtmb::draw_check_said_what	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	draw_check_said_what	R/predict-brms.R	2474	2492	19
+frmtmb::draw_dir_law_build	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	draw_dir_law_build	R/predict-brms.R	2539	2571	33
+frmtmb::draw_logratio	out	NA	NA	predict() draw law; post-fit	frmtmb	draw_logratio	R/predict-brms.R	2710	2776	67
+frmtmb::predict_b_drawer	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	predict_b_drawer	R/predict-brms.R	3122	3206	85
+frmtmb::gp_field_draw	out	NA	NA	predict() draw; post-fit	frmtmb	gp_field_draw	R/predict-brms.R	3441	3476	36
+frmtmb::joint_cov_marginal	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	joint_cov_marginal	R/predict.R	832	903	72
+frmtmb::multi_location	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	multi_location	R/priors.R	3137	3142	6
+frmtmb::brms_multi_location	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	brms_multi_location	R/priors.R	3148	3154	7
+frmtmb::bound_inside	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	bound_inside	R/priors.R	5985	6017	33
+frmtmb::ps_build	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	ps_build	R/ps.R	420	463	44
+frmtmb::ps_data_time	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	ps_data_time	R/ps.R	475	492	18
+frmtmb::quad_nest_objective	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	quad_nest_objective	R/quadrature-nested.R	373	602	230
+frmtmb::quad_nest_verify	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	quad_nest_verify	R/quadrature-nested.R	611	637	27
+frmtmb::quad_nest_check_bound	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	quad_nest_check_bound	R/quadrature-nested.R	969	987	19
+frmtmb::fit_refit_data	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	fit_refit_data	R/refit-data.R	20	44	25
+frmtmb::refit_channel	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	refit_channel	R/refit-data.R	71	78	8
+frmtmb::refit_channel_for	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	refit_channel_for	R/refit-data.R	88	97	10
+frmtmb::refit_data_matches	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	refit_data_matches	R/refit-data.R	145	186	42
+frmtmb::cluster_scores_on	out	NA	NA	sandwich scores; post-fit	frmtmb	cluster_scores_on	R/sandwich.R	401	437	37
+frmtmb::resolve_vcov_arg	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	resolve_vcov_arg	R/sandwich.R	695	717	23
+frmtmb::fd_hessian	out	NA	NA	SE Hessian (dcert)	frmtmb	fd_hessian	R/se-check.R	262	307	46
+frmtmb::sdr_outer_point	out	NA	NA	sdreport point (dcert)	frmtmb	sdr_outer_point	R/se-check.R	331	335	5
+frmtmb::prefit_cov_gp_white	out	NA	NA	covariance for SEs (dcert)	frmtmb	prefit_cov_gp_white	R/se-check.R	552	587	36
+frmtmb::se_bound_held	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	se_bound_held	R/se-check.R	637	644	8
+frmtmb::se_row_at_edge	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	se_row_at_edge	R/se-check.R	826	836	11
+frmtmb::se_cor_gain_back	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	se_cor_gain_back	R/se-check.R	854	879	26
+frmtmb::se_limit_joint_dir	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	se_limit_joint_dir	R/se-check.R	1154	1168	15
+frmtmb::se_limit_joint_cert1	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	se_limit_joint_cert1	R/se-check.R	1217	1307	91
+frmtmb::se_limit_dir	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	se_limit_dir	R/se-check.R	1472	1492	21
+frmtmb::se_limit_curv	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	se_limit_curv	R/se-check.R	1576	1601	26
+frmtmb::se_line_probe	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	se_line_probe	R/se-check.R	2166	2181	16
+frmtmb::se_curvature_real	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	se_curvature_real	R/se-check.R	2205	2219	15
+frmtmb::se_ridge_curvature	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	se_ridge_curvature	R/se-check.R	2246	2298	53
+frmtmb::se_ridge_ritz	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	se_ridge_ritz	R/se-check.R	2324	2378	55
+frmtmb::se_lp_outer_pos	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	se_lp_outer_pos	R/se-check.R	2415	2428	14
+frmtmb::se_obj_curv	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	se_obj_curv	R/se-check.R	2603	2623	21
+frmtmb::se_axis_remeasure	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	se_axis_remeasure	R/se-check.R	2682	2720	39
+frmtmb::se_axis_measure	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	se_axis_measure	R/se-check.R	2729	2862	134
+frmtmb::se_span_remeasure	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	se_span_remeasure	R/se-check.R	2905	2964	60
+frmtmb::se_limit_ranges	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	se_limit_ranges	R/se-check.R	3361	3443	83
+frmtmb::se_block_ridge_edge	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	se_block_ridge_edge	R/se-check.R	4151	4175	25
+frmtmb::se_row_curved	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	se_row_curved	R/se-check.R	4241	4256	16
+frmtmb::se_muffled_inside	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	se_muffled_inside	R/se-check.R	4359	4373	15
+frmtmb::sep_certificate_nl	out	NA	NA	separation certificate (dcert)	frmtmb	sep_certificate_nl	R/se-check.R	4605	4697	93
+frmtmb::jc_limit_extrap	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	jc_limit_extrap	R/se-check.R	5246	5278	33
+frmtmb::beta_whiten_nll	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	beta_whiten_nll	R/se-reparam.R	398	416	19
+frmtmb::[.frm_joint_root	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	[.frm_joint_root	R/se-reparam.R	669	682	14
+frmtmb::reparam_hessian	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	reparam_hessian	R/se-reparam.R	729	764	36
+frmtmb::obj_he_cached	out	NA	NA	post-fit: SE, delta method, predict, hypothesis or interop (dcert)	frmtmb	obj_he_cached	R/se-reparam.R	807	815	9
+frmtmb::refit.frmtmb_fit	out	NA	NA	new-response refit through fit_assembled() with a template; warm-start caller	frmtmb	refit.frmtmb_fit	R/sugar.R	279	353	75
+frmtmb::refit_bernoulli_codes	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	refit_bernoulli_codes	R/sugar.R	367	402	36
+frmtmb::unbounded_cell_pair	out	NA	NA	frame build, data, objective build or a predicate; chooses no start	frmtmb	unbounded_cell_pair	R/weights-unbounded.R	342	473	132
+frmtmb.latent::hmm_warn_symmetric_start	path	G1	NA	NA	frmtmb.latent	hmm_warn_symmetric_start	extensions/frmtmb.latent/R/hmm.R	1502	1522	21
+frmtmb::unit_theta_start	path	G1	NA	NA	frmtmb	unit_theta_start	R/autoscale.R	2054	2079	26
+frmtmb::make_start	path	G1	NA	NA	frmtmb	make_start	R/fit.R	6794	6932	139
+frmtmb::nl_domain_start	path	G1	NA	NA	frmtmb	nl_domain_start	R/par-template.R	1716	1784	69
+frmtmb::prior_nl_starts	path	G1	NA	NA	frmtmb	prior_nl_starts	R/par-template.R	1802	1816	15
+frmtmb::prior_start_inside	path	G1	NA	NA	frmtmb	prior_start_inside	R/priors.R	5349	5374	26
+frmtmb::start_ls_plan	path	G1	NA	NA	frmtmb	start_ls_plan	R/start-ls.R	68	78	11
+frmtmb::frechet_ridge_gain	path	G10	NA	NA	frmtmb	frechet_ridge_gain	R/families-extreme.R	450	483	34
+frmtmb::gev_xi_slope	path	G10	NA	NA	frmtmb	gev_xi_slope	R/families-extreme.R	805	818	14
+frmtmb::mixture_ord_degenerate_check	path	G10	NA	NA	frmtmb	mixture_ord_degenerate_check	R/families.R	7817	7914	98
+frmtmb::fit_end_checks	path	G10	NA	not seeded; named by reading	frmtmb	fit_end_checks	R/fit-end.R	18	61	44
+frmtmb::nl_limit_message	path	G10	NA	NA	frmtmb	nl_limit_message	R/fit-restart.R	200	308	109
+frmtmb::nl_flat_message	path	G10	NA	NA	frmtmb	nl_flat_message	R/fit.R	6436	6545	110
+frmtmb::mi_laplace_note	path	G10	NA	NA	frmtmb	mi_laplace_note	R/frame.R	2446	2519	74
+frmtmb::gp_end_warn	path	G10	NA	not seeded; named by reading	frmtmb	gp_end_warn	R/gp-start.R	2698	2719	22
+frmtmb::autoscale_prefit	path	G2	NA	NA	frmtmb	autoscale_prefit	R/autoscale.R	1053	1101	49
+frmtmb::autoscale_choose	path	G2	NA	NA	frmtmb	autoscale_choose	R/autoscale.R	1293	1351	59
+frmtmb::autoscale_starts	path	G2	NA	NA	frmtmb	autoscale_starts	R/autoscale.R	1416	1490	75
+frmtmb::autoscale_route_b	path	G2	NA	NA	frmtmb	autoscale_route_b	R/autoscale.R	2344	2418	75
+frmtmb::open_end_rescue	path	G3	NA	NA	frmtmb	open_end_rescue	R/fit-open-ends.R	217	267	51
+frmtmb::fit_recovery_starts	path	G3	NA	NA	frmtmb	fit_recovery_starts	R/fit.R	4203	4254	52
+frmtmb::optimizer_from_best	path	G3	NA	NA	frmtmb	optimizer_from_best	R/fit.R	4282	4306	25
+frmtmb::optimize_obj	path	G4	NA	NA	frmtmb	optimize_obj	R/fit.R	4332	4458	127
+frmtmb::natural_finish	path	G4	NA	NA	frmtmb	natural_finish	R/fit.R	4770	4792	23
+frmtmb::nl_basis_descent	path	G4	NA	NA	frmtmb	nl_basis_descent	R/fit.R	4809	4852	44
+frmtmb::newton_polish	path	G4	NA	NA	frmtmb	newton_polish	R/fit.R	5909	6143	235
+frmtmb::prior_conflict_escape	path	G5	NA	NA	frmtmb	prior_conflict_escape	R/fit-restart.R	48	117	70
+frmtmb::smooth_sd_refit	path	G5	NA	NA	frmtmb	smooth_sd_refit	R/fit-smooth-sd.R	52	116	65
+frmtmb::escape_stationary	path	G5	NA	NA	frmtmb	escape_stationary	R/fit.R	5183	5466	284
+frmtmb::sd_up_escape	path	G5	NA	NA	frmtmb	sd_up_escape	R/fit.R	5670	5688	19
+frmtmb::quad_sd_up_escape	path	G5	NA	NA	frmtmb	quad_sd_up_escape	R/fit.R	5701	5717	17
+frmtmb::mo_search	path	G5	NA	NA	frmtmb	mo_search	R/fit.R	6224	6363	140
+frmtmb::nl_fit_off_saddle	path	G5	NA	NA	frmtmb	nl_fit_off_saddle	R/par-template.R	857	998	142
+frmtmb.latent::hmm_starts	path	G6	NA	NA	frmtmb.latent	hmm_starts	extensions/frmtmb.latent/R/hmm-starts.R	330	493	164
+frmtmb::frm_allfit	path	G6	NA	NA	frmtmb	frm_allfit	R/allfit.R	108	168	61
+frmtmb::mixture_starts	path	G6	NA	NA	frmtmb	mixture_starts	R/mixture-starts.R	72	277	206
+frmtmb::nl_sign_probe	path	G6	NA	NA	frmtmb	nl_sign_probe	R/par-template.R	1408	1565	158
+frmtmb::ald_polish	path	G7	NA	NA	frmtmb	ald_polish	R/ald-fixed.R	1458	1695	238
+frmtmb::elf_sawtooth_mark	path	G7	NA	NA	frmtmb	elf_sawtooth_mark	R/families-quantile.R	651	660	10
+frmtmb::elf_scan_late	path	G7	NA	NA	frmtmb	elf_scan_late	R/families-quantile.R	670	684	15
+frmtmb::nl_pole_escape	path	G7	NA	NA	frmtmb	nl_pole_escape	R/fit-restart.R	888	1135	248
+frmtmb::nl_pole_escape_on	path	G7	NA	NA	frmtmb	nl_pole_escape_on	R/fit-restart.R	1540	1562	23
+frmtmb::gp_start_scan	path	G7	NA	NA	frmtmb	gp_start_scan	R/gp-start.R	1251	1382	132
+frmtmb::gp_second_descent	path	G7	NA	NA	frmtmb	gp_second_descent	R/gp-start.R	1392	1455	64
+frmtmb::elf_quad_attempt	path	G8	NA	NA	frmtmb	elf_quad_attempt	R/families-quantile.R	718	744	27
+frmtmb::quad_fit	path	G8	NA	NA	frmtmb	quad_fit	R/fit.R	2506	2729	224
+frmtmb::quad_settle	path	G8	NA	NA	frmtmb	quad_settle	R/fit.R	2774	2923	150
+frmtmb::importance_fit	path	G8	NA	NA	frmtmb	importance_fit	R/importance.R	1434	1590	157
+frmtmb::quad_nest_fit	path	G8	NA	NA	frmtmb	quad_nest_fit	R/quadrature-nested.R	828	961	134
+frmtmb::check_map_unbounded	path	G9	NA	not seeded; named by reading	frmtmb	check_map_unbounded	R/fit-open-ends.R	463	495	33
+frmtmb::run_optimizer	path	G9	NA	NA	frmtmb	run_optimizer	R/fit.R	4095	4132	38
+frmtmb::nonfinite_not_converged	path	G9	NA	NA	frmtmb	nonfinite_not_converged	R/fit.R	4145	4158	14
+frmtmb::conv_headroom	path	G9	NA	NA	frmtmb	conv_headroom	R/fit.R	7316	7381	66
+frmtmb::check_convergence	path	G9	NA	not seeded; named by reading	frmtmb	check_convergence	R/fit.R	7741	7992	252

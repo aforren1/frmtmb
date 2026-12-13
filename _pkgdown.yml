@@ -103,6 +103,7 @@ reference:
   - parnames
   - frm_bootstrap
   - diagnose
+  - frmtmb-certificate
   - dharma_residuals
   - residuals.frmtmb_fit
   - plot.frmtmb_fit

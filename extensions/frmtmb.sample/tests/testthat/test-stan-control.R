@@ -284,8 +284,7 @@ test_that("the formula route takes frm()'s drop_unused_levels", {
 
 ## ---- what adapt_delta buys, measured by the run ----------------------
 
-test_that("raising adapt_delta shortens the step and removes
-           divergences on a centered funnel", {
+test_that("raising adapt_delta shortens the step on a centered funnel", {
   skip_sampler()
   skip_if_not(sampler_gates_on(), "chain-agreement gates are off")
   withr::local_options(mc.cores = 1)
@@ -293,11 +292,7 @@ test_that("raising adapt_delta shortens the step and removes
   # residual sd of 1: the centered parameterization of this posterior is
   # Neal's funnel, which is the geometry adapt_delta exists for.
   # reparameterize = FALSE keeps it centered, and the default would
-  # remove the funnel and with it the thing being measured. The
-  # construction was chosen by measurement, not by eye: four candidates
-  # were run over eight chain seeds each and every one moved the counts
-  # the same way; this one has the widest margin (75 divergences at
-  # 0.80 against 0 at 0.99).
+  # remove the funnel and with it the thing being measured.
   set.seed(2026)
   ng <- 6L
   dd <- data.frame(g = factor(rep(seq_len(ng), each = 3L)))
@@ -311,32 +306,27 @@ test_that("raising adapt_delta shortens the step and removes
                  reparameterize = FALSE,
                  control = list(adapt_delta = ad))))
     np <- nuts_params(ds)
-    list(div = sum(np$Value[np$Parameter == "divergent__"]),
-         step = mean(np$Value[np$Parameter == "stepsize__"]))
+    mean(np$Value[np$Parameter == "stepsize__"])
   }
   seeds <- 11:18
-  lo <- lapply(seeds, run, ad = 0.8)
-  hi <- lapply(seeds, run, ad = 0.99)
+  lo <- vapply(seeds, run, 0, ad = 0.8)
+  hi <- vapply(seeds, run, 0, ad = 0.99)
 
-  # Both assertions compare the two arms of the SAME runs, so neither
-  # carries a threshold read off another machine. The step size is the
+  # The assertion compares the two arms of the SAME runs, so it carries
+  # no threshold read off another machine. The step size is the
   # mechanism (adapt_delta is a target acceptance rate, and a higher
   # target is met with a shorter step), but it does NOT hold per seed:
   # over 40 seeds the high arm's step was shorter in 40 under RTMB 1.9
   # and 38 under RTMB 2.0 (worst ratio 2.29), whose last-bit changes
   # alone send a chain down a different path. A per-seed assertion
-  # passed here by luck and broke on that upgrade. The median ratio,
-  # 0.29 (2.0) and 0.31 (1.9) over the 40, carries the
-  # claim with margin. The divergence count is the consequence, is
-  # heavy-tailed across seeds, and so is summed over the eight.
-  ratio <- vapply(seq_along(seeds),
-                  function(i) hi[[i]]$step / lo[[i]]$step, 0)
-  expect_lt(stats::median(ratio), 1)
-  n_lo <- sum(vapply(lo, function(z) z$div, 0))
-  n_hi <- sum(vapply(hi, function(z) z$div, 0))
-  # the low arm still diverging is a property of the CONSTRUCTION: if
-  # this fails, the funnel has to be re-chosen before the comparison
-  # below means anything
-  expect_gt(n_lo, 0)
-  expect_lt(n_hi, n_lo)
+  # passed here by luck and broke on that upgrade. The median ratio over
+  # seeds 11 to 50 was 0.32 with tmbstan built on Eigen 3.4 and 0.28 on
+  # Eigen 5, so the claim holds with margin on both.
+  #
+  # Divergences are not asserted. Summed over seeds 11 to 50 they were
+  # 376 at 0.80 and 7 at 0.99 on Eigen 3.4, but 42 and 69 on Eigen 5.
+  # Two seeds gave 320 of the 376. This funnel does not diverge
+  # reliably, so a count compares where the chains happened to go, not
+  # what adapt_delta does.
+  expect_lt(stats::median(hi / lo), 1)
 })

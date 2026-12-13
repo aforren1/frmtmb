@@ -1,0 +1,109 @@
+# Lane dcert (d089): manual notes per condition class, joined by
+# dev/dcert-classes.R into dcert-classes.tsv. Written from a reading of the
+# raise sites (dev/dcert-out/classes-work.txt) and the code around them.
+# evidence_kind: M-obj = measured on the objective (evaluations, line
+#   probes, a second start); M-curv = measured curvature (Hessian, Newton
+#   step); M-cert = a proof from the data or an exact solution; R-est = an
+#   estimate read against a threshold; R-data = data or design read;
+#   R-arg = the call or the model specification; R-num = a size or a
+#   condition number; none = no computation behind the claim.
+# scope: fit = about whether the returned fit is correct; approx = about
+#   the accuracy of an approximation the fit uses; input = about the
+#   user's data, arguments or model specification; postfit = about a
+#   later method's output (prediction, residuals, IC, draws); cost =
+#   about time or memory; api = about the extension interface.
+class	raised_as	group	scope	claim	evidence	evidence_kind
+frmtmb_ald_local	warning	local optimum	fit	The asym_laplace fit is the exact quantile-regression solution and a local maximum, but not proved the highest one.	ald_polish() certificate of the exact solution; the global part is not proved (fit$opt$ald_cert$global FALSE)	M-cert
+frmtmb_ald_no_laplace	refusal	family range	input	Random effects in the mu of asym_laplace have no Laplace approximation (the density is linear on each side of its mode), so the model is refused.	the model specification (family and random-effect terms)	R-arg
+frmtmb_ald_no_se	warning,error	SE	fit	The location coefficients of an asym_laplace fit have no Hessian standard error at the kink; confint() Wald and profile give none.	the family has a kink in its location (ald_se_lost(), a static rule)	R-arg
+frmtmb_ald_profile	warning	SE	postfit	A profile interval of an asym_laplace parameter crosses a kink of the likelihood, so the interval is not a regular profile.	TMB warnings raised by the profile's inner fits at the kinks	M-obj
+frmtmb_autocor_dense_fallback	warning	cost	cost	A registered autocor term without a jacobian slot makes the pointwise log density invert a dense n x n matrix per draw.	the registry entry has no jacobian slot	R-arg
+frmtmb_autocor_gap	message	data	input	A group skips a time level, so lags are counted in levels as nlme does, not in rows as brms does.	the time variable	R-data
+frmtmb_autocor_jacobian_unchecked	warning	extension API	api	A registered autocor jacobian() was checked only at the start values, because the map fails at every moved point.	evaluation of the map at moved points	M-obj
+frmtmb_autocor_se_latent	refusal	argument	input	se() with cov = FALSE is refused, as brms refuses it.	the model specification	R-arg
+frmtmb_autoscale_prefit_error	error	fit failure	fit	The optimizer failed with an error inside the autoscale pre-fit (the standardized copy of the model).	an error caught from the pre-fit	M-obj
+frmtmb_autoscale_starts	message	local optimum	fit	Another start reached a higher maximum than the default's, so the likelihood has more than one maximum here and the higher one is reported.	objective values of up to three extra starts (autoscale_starts())	M-obj
+frmtmb_boundary_fit	message	boundary	fit	A variance component (or field, or family parameter) is at the edge of its range: its standard error is NaN and the others are those of the model at that edge.	se_at_edge() and se_edge_limit() probes of the likelihood toward the edge (S7, S8); gp_white_ridge() for a gp field	M-obj
+frmtmb_cdf_slot_renamed	error	extension API	api	A family object uses the former name of the CDF slot.	the family object	R-arg
+frmtmb_conv_code	warning	convergence	fit	The optimizer did not report convergence; a Newton step from the stop would gain more than grad_tol (or the curvature is unusable), so the estimates and SEs are those of the stop.	nlminb code plus conv_headroom() (one Hessian, Newton gain over free parameters); not raised when the code is explained by separation, the ald proof (ald_cert$ok), a boundary stop, an exact gp() marginal (gp_ok), or a quantile_elf scan whose optimizer code was 0 (elf_scan$code == 0, R/fit.R:7838: the code 1 is the scan's, and frmtmb_laplace_sawtooth says it)	M-curv
+frmtmb_conv_gradient	warning	convergence	fit	The gradient no bound holds exceeds grad_tol and one Newton step would still gain more than grad_tol, so the fit may not have converged.	projected gradient as trip-wire, then grad_headroom() (one Hessian)	M-curv
+frmtmb_conv_gradient_nonfinite	warning	convergence	fit	The gradient at the reported optimum is not finite, so convergence could not be checked; treat the estimates as unreliable.	fit_outer_gr() at the optimum	M-obj
+frmtmb_converged_at_max	message	convergence	fit	A false-convergence (8) stop is at the maximum: a Newton step gains at most min(2e-5, grad_tol) and every SE is finite, so the fit is treated as converged.	conv_headroom() plus flat_bound, plus the SE analysis built at fit time	M-curv
+frmtmb_cov_products	warning	SE	postfit	The fixed design is ill-conditioned, so a product such as a'Va formed from the whole covariance loses digits (or the covariance is singular to working precision).	the design's condition, read when the covariance is held as a factor	R-num
+frmtmb_design_capped	warning	identifiability	input	Design columns are dropped because the design's condition number is above design_kappa_max even when centered.	condition number of the centered unit-scale design	R-num
+frmtmb_discrete_loglik	warning	fit failure	fit	The log-likelihood of an all-discrete response is above 0, so the density lost its digits or a custom family dropped a constant: do not read this fit.	logLik value against 0	R-est
+frmtmb_draw_dims	warning	prediction	postfit	A new row's mean is integrated over only the capped number of draw directions; the rest stay at 0 in the mean and Est.Error.	the count of draw directions against the cap	R-num
+frmtmb_draw_held	message	prediction	postfit	Prediction draws along a parameter at its edge are held there.	the edge law of the draw check	M-obj
+frmtmb_draw_narrowed	message	prediction	postfit	Prediction draws along a steep side of one parameter are narrowed to where the likelihood falls as the normal law says.	likelihood along the draw direction	M-obj
+frmtmb_draw_pareto	warning	prediction	postfit	Prediction draws need reweighting that failed or could not run (Pareto k above tolerance, too few draws, or no loo package); they are NOT corrected.	Pareto k of the importance weights	M-obj
+frmtmb_draw_reweighted	message	prediction	postfit	Prediction draws were reweighted by importance weights (Pareto k shown).	Pareto k of the importance weights	M-obj
+frmtmb_draw_rule	warning	prediction	postfit	The Gauss-Hermite rule for a new row's mean does not settle when two nodes are dropped.	the rule evaluated at K and K-2 nodes	M-obj
+frmtmb_draw_wide_tail	warning	prediction	postfit	The normal law's far tail along a parameter is too wide, so extreme quantiles of the draws are too wide; not reweighted.	likelihood along the draw direction	M-obj
+frmtmb_eam_contaminant_range_error	refusal	argument	input	wiener(contaminant = TRUE) needs a contaminant_range that covers every response time and a single deadline.	data and arguments	R-arg
+frmtmb_eam_units_warning	warning	data	input	The fastest response is too large for seconds; milliseconds are the usual cause.	the response	R-data
+frmtmb_extension_missing	error	extension API	api	The fit needs a package (family, covariance structure or autocor term) that is not loaded.	the fit's recorded packages against the session	R-arg
+frmtmb_fit_error	error	fit failure	fit	The optimizer or the objective raised an error during the fit.	an error caught during optimization	M-obj
+frmtmb_frechet_nu_edge	warning	family range	fit	frechet nu ran to the edge at 1 and the likelihood does not fall toward it: the edge, not a maximum, stopped the fit.	change of the likelihood closer to the edge with mu moved to hold the scale	M-obj
+frmtmb_frechet_nu_near_edge	message	family range	fit	frechet nu is within 1e-3 of 1, where the mean is infinite; check whether the fit stopped on that edge.	estimate against 1 + 1e-3	R-est
+frmtmb_gev_xi_edge	warning	family range	fit	GEV xi is within 1e-3 of -1 (or ran to it with a non-stationary likelihood): the edge, not a maximum, stopped the fit, and SEs lose their usual meaning.	site R/families-extreme.R:774: the estimate against -1 + 1e-3 alone, when xi has a predictor (d logLik / d xi is NULL there); site :780: d logLik / d xi at the edge	R-est
+frmtmb_gev_xi_near_edge	message	family range	fit	GEV xi is within 1e-3 of -1 at a maximum; below -0.5 the maximum is not regular, so SEs lack their usual meaning.	estimate and d logLik / d xi	M-obj
+frmtmb_gev_xi_nonregular	message	family range	fit	GEV xi is below -0.5, where the ML maximum is not regular (Smith 1985), so SEs are not asymptotically normal.	estimate against -0.5 (a theorem, no measurement)	R-est
+frmtmb_gp_basis	warning,message	boundary	fit	An approximate gp() length scale ran below a tenth of the basis spacing: either a boundary fit at the white limit (message, SE NaN) or estimates that say nothing about smoothness, possibly short of a maximum (warning).	gp_basis_white() rule on the estimate, then gp_white_ridge() probe of the likelihood	M-obj
+frmtmb_gp_laplace	warning	approximation	approx	The Laplace approximation of an exact gp() does not hold at this point (near-singular inner Hessian or a large first-order correction).	inner Hessian eigenvalue and the gp_laplace_tk() correction	M-curv
+frmtmb_gp_nugget	warning	boundary	fit	The noise of an exact gp() reached the nugget, so the noise is not separated from the field at this point.	estimate against the nugget	R-est
+frmtmb_gp_white	message,warning	boundary	fit	An exact gp() field is at its white limit: length scales have no SE (message) or the fit is short of that limit (warning).	gp_exact_white() probe	M-obj
+frmtmb_ill_design	warning	conditioning	fit	The fixed design is ill-conditioned and a bound kept a block in natural coordinates, where the optimizer can stop short of the maximum and say nothing.	condition number of the design plus the presence of a bound; no measurement of the stop	R-num
+frmtmb_interop_mean_na	error	prediction	postfit	Rows marginaleffects predicts have an infinite expected response, so no mean is reported.	the expected response	M-obj
+frmtmb_interop_se_part	warning	prediction	postfit	marginaleffects forms SEs from get_coef() only, which holds random effects (or a variance) fixed, so a level's SE can be too wide or too narrow.	the parameters get_coef() exposes	R-arg
+frmtmb_joint_lossy	warning	SE	fit	The joint covariance of group effects is taken in units where it is near singular, so SEs that read it can lose digits.	a round-trip probe of the joint covariance (joint_probe_tol)	R-num
+frmtmb_laplace_sawtooth	warning	local optimum	fit	A quantile_elf() fit is on a local maximum of its Laplace sawtooth, which code 0 and a small gradient do not see.	elf_sawtooth_mark() scan of the objective	M-obj
+frmtmb_latres_dense	error	cost	cost	The requested SE needs a dense joint covariance block above the memory limit.	matrix size	R-num
+frmtmb_latres_dispersion	warning	limit	fit	The dispersion beside a latent residual ran to a log of about 25; it is held, and its value is a limit, not an estimate.	estimate against a log of about 25	R-est
+frmtmb_latres_laplace	warning	approximation	approx	The Laplace approximation of a latent residual is biased on this response (binary rows, few trials, or a row determines too little of its latent).	family, trials, and per-row derivatives (latres_share_reason())	R-data
+frmtmb_latres_se_skipped	message	cost	cost	SEs of fitted rows are skipped (NA) because they need a dense joint covariance above the size limit.	matrix size	R-num
+frmtmb_limit_fit	message	limit	fit	A family parameter is at the end of its range (the family's limiting case); its SE is NaN and the others are those of the limit model.	se_edge_limit() and se_limit_info() probes (S8)	M-obj
+frmtmb_loglik_infinite	warning	post-fit	postfit	Infinite values in the pointwise log-likelihood of draws (frmtmb.sample loo).	log_lik matrix	M-obj
+frmtmb_loglik_inner_prior	refusal	post-fit	postfit	logLik() cannot subtract the prior because the prior sits inside the integral the objective computes.	the model specification	R-arg
+frmtmb_loglik_not_finite	refusal	post-fit	postfit	log_lik() is not finite in some cells, so loo/waic are refused (frmtmb.sample).	log_lik matrix	M-obj
+frmtmb_me_missing	warning	data	postfit	Rows of newdata lack an me() value and read NA.	newdata	R-data
+frmtmb_mean_not_finite	warning	prediction	postfit	The exact expected response at a new row is infinite (lognormal mean over a draw), so Estimate and Est.Error are NA.	Gauss-Hermite evaluation of the mean	M-obj
+frmtmb_mean_unsettled	warning	prediction	postfit	The expected response at a new row does not settle under two fewer nodes and may be infinite.	the rule at K and K-2 nodes	M-obj
+frmtmb_mi_laplace_error	error,warning	approximation	approx	The Laplace approximation of the mi() values has a material error in nats of logLik().	a correction term against a threshold	M-curv
+frmtmb_mixture_step_start	message	local optimum	fit	A mixture start from a step reached a higher maximum, and that fit is returned.	objective values of extra starts	M-obj
+frmtmb_mixture_swap	message	local optimum	fit	A swapped mixture start reached a higher maximum that passes the degenerate test, and that fit is returned.	objective values of extra starts	M-obj
+frmtmb_modes_conditional_se	warning	prediction	postfit	Under quadrature or importance the covariance has no random-effect block, so se.fit is conditional on the modes.	the fit's integration mode	R-arg
+frmtmb_modes_no_condsd	warning	prediction	postfit	Under quadrature or importance the modes have no conditional sd; Est.Error is NaN.	the fit's integration mode	R-arg
+frmtmb_new_levels	error	argument	postfit	newdata has levels the fit has not seen and allow_new_levels is FALSE (or the route cannot draw them).	newdata	R-data
+frmtmb_nl_limit	warning	identifiability	fit	A nonlinear fit nothing else warned about is on a ridge along which its coefficients are not determined.	nl_limit_message() probe	M-obj
+frmtmb_nl_local	message	local optimum	fit	The fit stops where a nonlinear body is constant across rows, a local maximum along its coefficients.	moved starts and the body's values	M-obj
+frmtmb_nl_multistart	message	local optimum	fit	Of starts with the signs of the body's coefficients varied, the best reached a higher log-likelihood than the default start.	objective values of the sign-pattern starts (nl_sign_probe())	M-obj
+frmtmb_nl_multistart_unsettled	warning	convergence	fit	The refit from the best sign pattern did not settle where that pattern's run stopped, so the fit may not be at the maximum.	objective of the refit against the probe	M-obj
+frmtmb_nl_new_level	error,warning	prediction	postfit	A new level read by a nonlinear body: its marginal variance cannot be passed through the body, so the call is refused (or the SE is not given).	newdata and the model	R-arg
+frmtmb_nl_pole	warning	local optimum	fit	A start past a pole of the nonlinear body reached a higher log-likelihood, so the fit is not at the maximum.	objective of a start in the other gap	M-obj
+frmtmb_nl_pole_carried	warning	local optimum	fit	The gain over the fit without a pole in that gap is carried by one or two rows.	refits without those rows	M-obj
+frmtmb_nl_pole_refused	message	local optimum	fit	A start in another pole gap reached a higher log-likelihood, but that fit is not returned because its SE is not usable.	objective and SE of the other fit	M-obj
+frmtmb_nl_pole_start	message	local optimum	fit	The fit jumped to a start across a pole and returns that fit.	objective of the jump start	M-obj
+frmtmb_nl_pole_wall	warning	local optimum	fit	The likelihood has no maximum where the fit can go: a start in another gap went higher, against a wall.	objective of a start in another gap	M-obj
+frmtmb_nl_restart	message	local optimum	fit	A nonlinear fit from its default start stopped on a flat direction or a constant body, and frm() restarted it.	the first fit's stop, then a restart	M-obj
+frmtmb_nl_saddle	warning	local optimum	fit	The fit stops where the nonlinear body is constant across rows; moved starts reached nothing higher.	moved starts	M-obj
+frmtmb_ord_unplaced	warning	boundary	fit	An ordinal mixture ended at a degenerate boundary (a threshold no row places, a component that vanished); its estimates run off and their SEs mean nothing.	estimates and SEs of the thresholds and weights	R-est
+frmtmb_osa_nonfinite	warning	post-fit	postfit	Some one-step-ahead residuals are not finite.	residual values	M-obj
+frmtmb_osa_quadrature	refusal	post-fit	postfit	OSA residuals are not available for quadrature = TRUE.	the fit's integration mode	R-arg
+frmtmb_osa_weight	warning	post-fit	postfit	Rows with a weight between 0 and 1 get NA OSA residuals.	weights	R-data
+frmtmb_predict_na	warning	prediction	postfit	The family's simulator returned no finite response for some cells; they are NA or infinite.	simulated values	M-obj
+frmtmb_prior_ic	refusal	post-fit	postfit	An information criterion is refused on a fit whose objective includes a prior.	the model specification	R-arg
+frmtmb_prior_multistart	message	local optimum	fit	The default start reached a mode far from the prior's location; a start at the location reached a higher penalized log-likelihood, and that mode is returned.	objective of a start at the prior location	M-obj
+frmtmb_prior_unbounded	warning	argument	input	A bounded prior is set on a parameter with no natural bound (brms's warning).	the prior specification	R-arg
+frmtmb_prior_unbounded_local	warning	boundary	fit	The posterior is unbounded toward an end of a prior's support where its density is infinite; the fit is not a maximum.	log posterior at the nearest value past that end	M-obj
+frmtmb_ps_span_warning	warning	prediction	postfit	Predicted or curve values lie outside a ps() term's frozen knot span, where the basis is a decaying partial sum.	the grid against the knot range	R-data
+frmtmb_quad_bound	error	approximation	approx	The nested quadrature reached a log-likelihood above 0 on a discrete response, so the rule was evaluated where it does not integrate the model.	logLik value against 0	R-est
+frmtmb_quad_kinked	error	approximation	approx	quadrature = TRUE broke down on a kinked mu; the rule does not integrate the model there.	the breakdown and the family's kink	M-obj
+frmtmb_quad_nested_unsupported	refusal	post-fit	postfit	A profile or other off-estimate read is refused on a nested-quadrature fit, whose rule is anchored only at the estimate.	the fit's integration mode	R-arg
+frmtmb_quad_refused	refusal,error	approximation	input	quadrature = TRUE cannot integrate this model (unsupported block, term, family or option), or its nested rule failed a check at the fit.	model specification; at 4 sites a fit-time check (anchor, verify, memory, left effects)	R-arg
+frmtmb_quad_runoff	warning	convergence	fit	A quadrature restart ran on to where no rule can be taped; the estimate is the last point a rule could still read.	the restart's path	M-obj
+frmtmb_quad_unanchored	warning	approximation	approx	The quadrature rule is not anchored at the estimate.	the anchor against the estimate	M-obj
+frmtmb_quad_unsettled	warning	convergence	approx	The quadrature rule did not settle: the rule anchored at the estimate still has a gradient there and the estimates still moved.	gradient and move of the last settle round	M-obj
+frmtmb_ranef_condvar	refusal	argument	input	ranef() has no condVar argument.	the call	R-arg
+frmtmb_ranef_dense	warning	cost	cost	ranef()/coef() Est.Error needs a dense covariance above the limit, so those columns are NA.	matrix size	R-num
+frmtmb_se_lost_prediction	warning	prediction	postfit	Predictions read a parameter without a standard error (or a covariance this fit cannot give), so their SEs and bands are NaN.	the fit's se_lost and the prediction's design	R-est
+frmtmb_separation	warning	separation	fit	The data separate the outcome: the maximum likelihood is at infinity along named coefficients, whose estimates are where the optimizer stopped.	separation_check() certificate along the direction the fit took (projection of the estimate on the null space of the interior rows), checked exactly; not an LP over all directions	M-cert

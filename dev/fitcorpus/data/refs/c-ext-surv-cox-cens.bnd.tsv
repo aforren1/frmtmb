@@ -1,0 +1,7 @@
+id	key	p	shift_diff	at_limit
+c-ext-surv-cox-cens	beta:(Intercept)	 2.0923942023108161870	NA	FALSE
+c-ext-surv-cox-cens	beta:x	 0.7389791422354157202	NA	FALSE
+c-ext-surv-cox-cens	sbhaz_raw:sbhaz_raw_1	 0.1300008183056866884	NA	FALSE
+c-ext-surv-cox-cens	sbhaz_raw:sbhaz_raw_2	-0.4653131923491332089	NA	FALSE
+c-ext-surv-cox-cens	sbhaz_raw:sbhaz_raw_3	-0.0057979886989619114	NA	FALSE
+c-ext-surv-cox-cens	sbhaz_raw:sbhaz_raw_4	 0.4970394605062442017	NA	FALSE

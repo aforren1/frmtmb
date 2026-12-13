@@ -1,3 +1,29 @@
+# frmtmb.latent 0.9.0
+
+Needs frmtmb 0.89.0: `hmm_starts()` reads the certificate of each fit
+(`fit$cert`) and the reasons its conditions carry.
+
+* BREAKING: `hmm_starts()` no longer muffles the warnings and messages
+  of its refits. Each class a refit raised reaches the caller once,
+  after the last refit, with its classes (a base R warning or message
+  gains `frmtmb_warning` or `frmtmb_message` first), naming the refits
+  that raised it; the condition carries their indexes in `refits` and
+  each refit's own condition in `conditions`. A condition of the
+  certificate comes once per class and reasons. A refit that errored
+  raises nothing again; what it raised stays in `$conditions`. A refit
+  whose certificate (`fit$cert`) is not "certified" or "certified,
+  edge" has the new status "warned". It stays in both spreads and the
+  modes. `$best` is now chosen after the last refit, from the whole
+  table, so the choice does not depend on the order of the refits. The
+  candidates are the original and the refits that pass the gradient
+  test, within the mode threshold of the highest of them. `$best` is
+  the original when it is a candidate and its certificate does not
+  doubt it; otherwise the highest candidate refit that is not warned;
+  otherwise the original when it is a candidate; otherwise the highest
+  warned candidate, whose warning then says that it is the returned
+  fit. `$table` gains a `conditions` column, and the result gains
+  `$conditions`, `$best_start` and `n_warned`.
+
 # frmtmb.latent 0.8.0
 
 Needs frmtmb 0.87.0: only that core reads the rule by which

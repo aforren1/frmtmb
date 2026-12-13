@@ -1,0 +1,7 @@
+id	key	p	shift_diff	at_limit
+c-ext-lat-mvn-eii	beta:mu1d1_(Intercept)	 0.009273220939243848	NA	FALSE
+c-ext-lat-mvn-eii	beta:mu1d2_(Intercept)	 0.186236612971255794	NA	FALSE
+c-ext-lat-mvn-eii	beta:mu2d1_(Intercept)	 2.966198390590787159	NA	FALSE
+c-ext-lat-mvn-eii	beta:mu2d2_(Intercept)	 3.241860035349793723	NA	FALSE
+c-ext-lat-mvn-eii	betad:theta1_(Intercept)	 0.114433116073508978	NA	FALSE
+c-ext-lat-mvn-eii	sigmaraw:sigmaraw_1	-0.022020872268212081	NA	FALSE

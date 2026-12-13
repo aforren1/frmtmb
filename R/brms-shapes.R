@@ -324,6 +324,11 @@ brms_fixef_extra_vcov <- function(fit, rows) {
     tcrossprod(A %*% pc$root)
   }
   bad <- attr(hyp_prop_var(pc, A), "lost")
+  # a variance of 0 on a row that reads estimated parameters is never a
+  # standard error (sdr_nan_nonpos()): the factor's rows of a lost
+  # parameter are 0, and where jc_nonest() does not mark the row, a lost
+  # threshold showed 0 and an interval of zero width (reference BLAS)
+  bad <- bad | (rowSums(A != 0) > 0 & !(diag(V) > 0))
   V[bad, ] <- NaN
   V[, bad] <- NaN
   dimnames(V) <- list(rows$names, rows$names)

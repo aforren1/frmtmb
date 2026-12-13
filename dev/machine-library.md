@@ -551,3 +551,48 @@ testthat were built under R 4.6.2 and print a version warning when
 they load under R 4.6.1. gratia 0.12.1 changed its simultaneous bands,
 which broke one test (`test-curve-gratia.R`); frmtmb 0.85.0 compares
 against the new construction.
+
+## The tenth loss, 2026-12-10, at a Windows Update restart
+
+205 of the user library's 411 package directories were emptied between
+23:30:20 and 23:30:28 on 2026-12-10. Evidence collected BEFORE the
+restore (`dev/rel089-log/loss10-evidence.txt`, which has the full list
+sorted by mtime):
+
+| | |
+|---|---|
+| user-library directories emptied | 205 of 411 (every file gone, directories kept) |
+| window | 8 s: 41 directories at 23:30:20 to 23:30:21, then 164 at 23:30:25 to 23:30:28 |
+| order | first pass mostly frmtmb's own imports (boot, generics, knitr, Matrix, mgcv, Rcpp, RTMB, TMB and others), then alphabetical from `abind` to `zoo` |
+| library size afterwards | 581 MB |
+| `ZZZ-canary.txt` | survived (2026-10-19 21:33:25) |
+| `00LOCK` present | none |
+| libraries under `source/r` | untouched: `rellib-r28`, `rellib-r29`, `rellib-r30` (10 of 10 each) and the five `wt-*-lib` lane libraries |
+| free space | 146 GB |
+| preceded by | System event 1074 at 23:30:04: `MoUsoCoreWorker.exe` (Windows Update) began a restart; the user hive was reorganized at 23:30:17; the Event log service stopped at 23:32:02; the kernel shut down at 23:32:27 and booted at 23:32:46; a second update restart (TrustedInstaller) followed at 23:33:54 |
+| what was running | two `Rscript` sessions of a release's one-session test tier (rellib-r30); their logs stop at 23:28:40 and 23:29:35. No install was running |
+
+As in the ninth loss, the sweep falls inside the logoff of a restart
+that the user did not start, with plenty of free disk. This time
+nothing outside `%LOCALAPPDATA%` was hit.
+
+**The restore**, on the user's OK of 2026-12-11, 06:01 to 06:05:
+
+- `dev/release/restore-library.R`, unchanged: 205 of 205 restored from
+  CRAN binaries, none of them off CRAN, with no warning
+  (`dev/release/restore-10th.log`).
+- CRAN now serves brms 2.24.1. The release evidence needs brms 2.24.0,
+  so 2.24.0 was installed again from `dev/brms-suite/brms_2.24.0.tar.gz`
+  (sha256 as in `dev/brms-suite-audit.md`; brms has no compiled code;
+  `dev/release/restore-10th-brms.log`).
+- Versions afterwards: brms 2.24.0, mice 3.20.0, rstan 2.32.7,
+  StanHeaders 2.39.1.1, tmbstan 1.2.1, RTMB 2.0, TMB 1.9.27, Matrix
+  1.7-7, testthat 3.3.2. The `-std=gnu++17` line in `Makevars.win` was
+  present. StanHeaders is the same as after the ninth loss.
+- 0 hollow and 0 `00LOCK` afterwards. All 411 namespaces load.
+- Verified by FITTING: the 0.89.0 release's R2 acceptance script
+  (`dev/rel089-kt/sedrop-sedrop-repro-r2.R` on `rellib-r30`) gives
+  output identical to its run before the loss, objective 101.1147038
+  included.
+- The manifest was regenerated beside the library:
+  `win-library-4.6-manifest-2026-12-11.csv` (411 packages).

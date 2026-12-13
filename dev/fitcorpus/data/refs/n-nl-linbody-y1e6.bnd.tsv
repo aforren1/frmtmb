@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+n-nl-linbody-y1e6	beta:a_(Intercept)	9.9995777579169068e+05	NA	FALSE
+n-nl-linbody-y1e6	beta:b_(Intercept)	5.0040095990485512e+04	NA	FALSE
+n-nl-linbody-y1e6	betad:sigma_(Intercept)	6.8748744795167811e+00	NA	FALSE

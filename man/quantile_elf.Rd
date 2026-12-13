@@ -223,7 +223,7 @@ or the replicates of \code{\link[=frm_bootstrap]{frm_bootstrap()}}), the approxi
 along each group sd inside the bounds, with the other parameters
 held, and re-optimized at two points (and two more where that line
 has more than one local maximum). A higher point gives a warning
-(class \code{frmtmb_laplace_sawtooth}) and code 1. On the designs below it
+(class \code{frmtmb_cert_short}) and code 1. On the designs below it
 warned on 8 of the 10 fits that a profile showed short at
 \code{smoothing = 0.1}, 2 of 3 at \code{0.25} and 1 of 1 at \code{0.5}, and every
 warning names a point higher than the fit. The fits it misses still

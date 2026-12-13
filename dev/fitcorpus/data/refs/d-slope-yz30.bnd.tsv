@@ -1,0 +1,6 @@
+id	key	p	shift_diff	at_limit
+d-slope-yz30	beta:(Intercept)	   0.72320973399093735	NA	FALSE
+d-slope-yz30	betad:sigma_(Intercept)	   0.16687418159573145	NA	FALSE
+d-slope-yz30	theta:theta_1	  -0.30573384865048298	NA	FALSE
+d-slope-yz30	theta:theta_2	  -9.57692315247061465	0.628184812821587	FALSE
+d-slope-yz30	theta:theta_3	-397.75261863678946384	-2.80937229035771e-08	TRUE

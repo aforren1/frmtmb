@@ -1910,7 +1910,8 @@ get_predict.frmtmb_fit <- function(model, newdata, type = "response",
 #' not NA, so an NA cannot carry into an average: over three rows, one of
 #' them a new level of a lognormal's `sigma ~ (1 | g)`,
 #' `avg_predictions()` read 2.368463, the mean of the other two, where
-#' the exact average is infinite (user decision of 2026-12-06: refuse).
+#' the exact average is infinite. So the call is refused: a finite
+#' number there would be wrong.
 #'
 #' @noRd
 interop_mean_na_stop <- function(rows, n) {

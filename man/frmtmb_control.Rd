@@ -90,6 +90,10 @@ default \code{autoscale} rule is what closes that gap, which is why it
 engages at a spread of 1e-3 (see \code{autoscale}), and \code{diagnose()}
 reports badly scaled columns whether or not the gradient noticed.
 
+Such a fit is certified by its local checks: \code{fit$cert$scope} names
+the checks that ran, and no check compares several starts around the
+default one (see \code{\link{frmtmb-certificate}}).
+
 Lower it for a stricter fit and a stricter warning; both readings
 move together. \code{diagnose()} reports every number the verdict used.}
 
@@ -183,7 +187,7 @@ dose of 5 + 0.1 z with 3 of 300 rows at 50, under the rule alone,
 stopped on 29 of 40 seeds below the best of the fits from these
 starts, by up to 35.2 units, 28 of them with no warning. Another
 start's fit is kept only where it is higher by more than \code{grad_tol};
-a message of class \code{frmtmb_autoscale_starts} then gives the gap.
+a message of class \code{frmtmb_cert_moved} then gives the gap.
 This costs a median of 3.0 times the single fit's time, at the same
 memory. Over fits of 0.05 seconds or more it costs at worst 5.7 times
 (gaussian, poisson and REML fits, one or two slopes, 200 to 5000 rows,
@@ -222,17 +226,29 @@ whose grouping factor has a single level: \code{"warning"} (default),
 \code{"ignore"}, or \code{"stop"}, following lme4's \code{lmerControl()} check
 vocabulary. Such a term has no variance to estimate - the single
 level is absorbed by the intercept - and its standard deviation
-collapses to zero. Structured blocks over several terms per level
+collapses to zero. It is checked only where the fixed design of the
+term's predictor holds the term's column (an intercept, or a factor
+coded without one): under \code{0 + x} the one level is a shift of its
+own, and its standard deviation is estimated. Structured blocks over several terms per level
 (\code{ar1()}, \code{us()}, the spatial covariance structures) are never
 flagged: one grouping level there is a single realization of a
 field, which is the normal way to write them.}
 
 \item{check_olre}{What to do about an observation-level random
-effect - one level per row - on a gaussian, student or lognormal
+effect - one level per row - on a gaussian or lognormal
 response: \code{"warning"} (default), \code{"ignore"}, or \code{"stop"}. Its
 variance is confounded with the residual standard deviation, so
 only their sum is identified and the split between them is
-arbitrary. The check is skipped when \code{sigma} is not free to absorb
+arbitrary. That is so where \code{sigma} is free in each cell of its
+design and the effect adds to it: the design of \code{sigma} is an
+intercept, factors or their interactions (its rank is the number of
+its distinct rows), it has no term of its own, the weights and the
+offset of \code{sigma} do not differ inside a cell, and the link is the
+identity. Then each cell identifies only the sum of the two
+variances. A numeric predictor of \code{sigma}, weights or an offset that
+differ inside a cell, a term of its own, or another link separate
+them, and the check is skipped. A student response is not checked:
+its tails tell the two apart. The check is skipped when \code{sigma} is not free to absorb
 it - a \code{se()} response or a constant \code{sigma} - which is the
 random-effects meta-analysis, and for discrete families, where an
 observation-level term is the usual overdispersion model. It is
@@ -279,7 +295,7 @@ instead. A covariance parameter at the edge of its parameter space
 (a group standard deviation at zero, a correlation or mixing
 parameter at its limit) is reported as lme4 reports a singular fit,
 with a message, "Boundary (singular) fit", of class
-\code{frmtmb_boundary_fit}; \code{"stop"} makes it an error too. When the
+\code{frmtmb_cert_edge}; \code{"stop"} makes it an error too. When the
 optimizer stops with a non-zero code there (nlminb's "singular
 convergence") but the gradient is within \code{grad_tol} and every lost
 parameter is at its edge, the fit gets this message and not the
@@ -288,8 +304,8 @@ convergence warning, as lme4's checkConv() does. A smooth,
 without a message, as mgcv reports a smoothing parameter at
 infinity. The exception is an approximate \code{gp(k = )} at the white
 limit of its basis, where \code{sdgp} and the length scales are not apart
-determined: it gets a message of class \code{frmtmb_gp_basis} and
-\code{frmtmb_boundary_fit} (see \code{\link{frmtmb-gp}}).}
+determined: it gets a message of class \code{frmtmb_cert_edge} (see
+\code{\link{frmtmb-gp}}).}
 
 \item{check_mi}{What to do when the Laplace approximation of a read \code{mi()}
 value moves an estimate: \code{"warning"} (default), \code{"ignore"}, or \code{"stop"}.
@@ -418,7 +434,7 @@ replaces it, and a fit with no step function that did not converge
 is kept as it is.
 \item When a start reached a step function above the point returned,
 \code{\link[=frm]{frm()}} says so in a message of class
-\code{frmtmb_mixture_step_start}, not a warning: the point returned is
+\code{frmtmb_cert_moved}, not a warning: the point returned is
 the better answer. \code{logLik()} and the information criteria are
 those of the point returned.
 }
@@ -434,7 +450,7 @@ has no degenerate component; then four refits from it, each
 parameter moved by a normal draw with standard deviation 0.1, check
 it, and the best of these ends without a degenerate component is
 returned. \code{\link[=frm]{frm()}} says so in a message of class
-\code{frmtmb_mixture_swap}. A swapped start at which the objective equals
+\code{frmtmb_cert_moved}. A swapped start at which the objective equals
 the fit's, to rounding, is the same model, and no refit runs: two
 components of one family, link and terms with the same priors
 (\code{mixture(cumulative(), cumulative())}), or \code{sratio()} and \code{cratio()}
@@ -487,18 +503,18 @@ random state, and the same call gives the same fit under any
 \item{nl_starts}{Whether a fit with a nonlinear body runs the sign
 probe and the pole restart. The sign probe, from the default start
 only, fits from each sign pattern of the body's coefficients (message
-class \code{frmtmb_nl_multistart}). The pole restart fits from beyond a
+class \code{frmtmb_cert_moved}). The pole restart fits from beyond a
 pole of the body that holds the fit, and from inside gaps of the data
 where a pole of the body can sit between rows: gaps much wider than
 the gaps around them, and gaps across which the response of a body of
 the mean jumps much further than around them, at most two of each
 kind for each coefficient and denominator (message class
-\code{frmtmb_nl_pole_start}; from a \code{start} of your own, a warning of class
-\code{frmtmb_nl_pole} that the point is not the maximum). A pole between
+\code{frmtmb_cert_moved}; from a \code{start} of your own, a warning of class
+\code{frmtmb_cert_short} that the point is not the maximum). A pole between
 two rows whose responses differ by no more than the noise does not
 start a run, so such a maximum is not sought; an outlying row can
 start one, and the maximum found can then fit that row alone: frm()
-keeps it, and a warning of class \code{frmtmb_nl_pole_carried} names the
+keeps it, and a warning of class \code{frmtmb_cert_short} names the
 one or two rows that carry its gain: with them left out, the choice
 between the two starts flips or is left open, as far as the refits
 without them reached. For a named row whose wall borders the gap the
@@ -514,16 +530,16 @@ them naming a row beside the pole. A pole that three or more rows
 carry is flagged only where leaving out one or two of them flips the
 choice: with three adjacent rows moved by 40 noise sd under
 \code{c + a / (x + b)}, one fit of three kept the pole with only the
-\code{frmtmb_nl_pole_start} message, and one warned, naming two of the
+\code{frmtmb_cert_moved} message, and one warned, naming two of the
 rows. Give \code{start} in a gap to fit from there. Where a run from a
 gap rises
 toward the pole of a row, the likelihood has no maximum there, and
-a warning of class \code{frmtmb_nl_pole_wall} says so. \code{TRUE} (default)
+a warning of class \code{frmtmb_cert_short} says so. \code{TRUE} (default)
 runs both. \code{FALSE} turns off the sign probe and the pole restart. A
 fit can still restart from a saddle point (message class
-\code{frmtmb_nl_restart}); this switch does not change that, nor the
+\code{frmtmb_cert_moved}); this switch does not change that, nor the
 warning that a fit is on a ridge to a limit of its body
-(\code{frmtmb_nl_limit}).}
+(\code{frmtmb_cert_undetermined}).}
 
 \item{smooth_sd_refit}{Whether a fit with a smooth (\code{s()}, \code{t2()},
 \code{ps()}) runs the optimizer again from where it stopped, once for

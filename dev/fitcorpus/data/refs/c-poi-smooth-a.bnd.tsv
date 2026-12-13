@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-poi-smooth-a	beta:(Intercept)	0.29182503773363244	NA	FALSE
+c-poi-smooth-a	beta:s(x).fx1	5.74385472626208493	NA	FALSE
+c-poi-smooth-a	theta:theta_1	0.87246871932169467	NA	FALSE

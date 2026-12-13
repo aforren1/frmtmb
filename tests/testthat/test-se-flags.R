@@ -142,7 +142,8 @@ test_that("an sd read only far above its estimate is at its boundary", {
     d$kk <- 1e-4
     r <- flags_conds(frm(bf(y ~ a + kk * u, a ~ 1 + x, u ~ 0 + (1 | g),
                             nl = TRUE), data = d))
-    bnd <- Filter(function(x) inherits(x, "frmtmb_boundary_fit"),
+    bnd <- Filter(function(x) cert_has_reason(x,
+      c("boundary", "limit", "gp_basis", "gp_white")),
                   r$messages)
     expect_length(bnd, 1L)
     expect_identical(unname(sdr_of(r$value)$se_lost["theta_1"]),
@@ -188,7 +189,8 @@ test_that("an sd the likelihood does not read is flat, not at zero", {
     expect_identical(fit$obj$fn(q), f0)
   }
   fit$obj$fn(p)
-  bnd <- Filter(function(x) inherits(x, "frmtmb_boundary_fit"), r$messages)
+  bnd <- Filter(function(x) cert_has_reason(x,
+    c("boundary", "limit", "gp_basis", "gp_white")), r$messages)
   expect_length(bnd, 0L)
   lost <- sdr_of(fit)$se_lost
   expect_identical(unname(lost["theta_2"]), "flat")

@@ -22,10 +22,13 @@ lr_terms <- c(ar1 = "ar(t, g, cov = TRUE)", ma1 = "ma(t, g, cov = TRUE)",
               arma1 = "arma(t, g, cov = TRUE)", condar = "ar(t, g, p = 2)",
               cosy = "cosy(t, g)", unstr = "unstr(t, g)")
 
-lr_fit <- function(resp, term, family, data, ...) {
+# `hold` is a handler of the certificate's conditions, inside the allowance
+lr_fit <- function(resp, term, family, data, ..., hold = NULL) {
   allow_warnings(
-    frm(bf(stats::as.formula(paste(resp, "~ x +", term))), family = family,
-        data = data, ...),
+    withCallingHandlers(
+      frm(bf(stats::as.formula(paste(resp, "~ x +", term))), family = family,
+          data = data, ...),
+      frmtmb_cert = function(m) if (!is.null(hold)) hold(m)),
     c("Optimizer did not report convergence",
       "Standard errors are not available",
       "Large maximum absolute gradient",
@@ -746,13 +749,16 @@ test_that("a fit at a limit of its latent residual says so", {
   d$x <- stats::rnorm(60L)
   d$y <- stats::rpois(60L, exp(0.5 + 0.3 * d$x +
                                  rep(stats::rnorm(10L, 0, 0.5), each = 6L)))
+  # the limit is an edge of the certificate: its own message on a fit
+  # that is certified, and part of the warning of a fit that is not
+  # (?frmtmb-certificate, "When levels meet"), so it is read from either
   said <- character()
   hold <- function(m) {
-    said <<- c(said, conditionMessage(m))
-    invokeRestart("muffleMessage")
+    if (cert_has_reason(m, "boundary")) said <<- c(said, conditionMessage(m))
+    if (inherits(m, "message")) invokeRestart("muffleMessage")
   }
-  fit <- withCallingHandlers(lr_fit("y", "ar(t, g, cov = TRUE)", poisson(), d),
-                             frmtmb_boundary_fit = hold)
+  fit <- lr_fit("y", "ar(t, g, cov = TRUE)", poisson(), d,
+                hold = hold)
   expect_length(said, 1L)
   expect_match(said, "ar[1] = 1", fixed = TRUE)
   expect_match(said, "cosy() or (1 | group)", fixed = TRUE)
@@ -1506,6 +1512,8 @@ test_that("a coefficient that lost its value beside a chain is named", {
   d$x <- stats::rnorm(nrow(d))
   d$y <- stats::rpois(nrow(d),
                       exp(0.5 + 0.3 * d$x + rep(stats::rnorm(10, 0, 0.5), each = 6)))
+  # read from the messages and the warnings: the limit's text is part of
+  # the warning of a fit that is not certified
   ms <- character()
   withCallingHandlers(
     frm(y ~ x + arma(t, g, cov = TRUE), family = poisson(), data = d),
@@ -1513,7 +1521,10 @@ test_that("a coefficient that lost its value beside a chain is named", {
       ms <<- c(ms, conditionMessage(m))
       invokeRestart("muffleMessage")
     },
-    warning = function(w) invokeRestart("muffleWarning"))
+    warning = function(w) {
+      ms <<- c(ms, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
   expect_true(any(grepl("ma[1]", ms, fixed = TRUE)))
 })
 

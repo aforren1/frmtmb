@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-real-pastes-reml	betad:sigma_(Intercept)	-0.19430391830196783	NA	FALSE
+c-real-pastes-reml	theta:theta_1	 0.25259772339899711	NA	FALSE
+c-real-pastes-reml	theta:theta_2	 1.06611579986424720	NA	FALSE

@@ -4886,6 +4886,776 @@ none is a regression of this release.
   gate's allow-list for frmtmb.sample's coverage job hides it in CI. Fix:
   declare RTMBode in Suggests (finding 5).
 
+## Filed in design round d089 (2026-12-08)
+
+### From lane dcorpus
+
+- **MEDIUM. The Hill body on step data: the tape is NaN at the maximum,
+  and the fit stops 0.719 short in silence.** Restates the 0.83.0 item
+  "LOW. The Hill body on step data stops 1.8e-3 short at code 0 in". On
+  its construction (n 1000, seed 1, start (10, 5, 2); corpus case
+  `d-nl-hill-step`) the maximum is at h 487.456, objective 757.6098566
+  (the same likelihood written Emax * plogis(h (log x - log EC50)): 300
+  polished starts, 28 reached; frm() on that body from there stays at
+  757.6098566, code 0; `dev/dcorpus-rev-hill2.R`, the review of lane
+  dcorpus). The package's body `Emax * x^h / (EC50^h + x^h)` overflows
+  for h above 308, so its tape is NaN at the maximum and no start or
+  escape of the package can reach it; the fit (758.3288) is 0.719 above
+  it with no warning. A draft of this entry said the model has no
+  maximum; that was wrong (the profile had been read only to the
+  overflow). Fix candidates: write `x^h / (EC50^h + x^h)` as
+  `plogis(h (log x - log EC50))` when the body is parsed, or warn when a
+  power's tape goes non-finite beside a finite likelihood.
+- **MEDIUM. The cumulative `a * xp^b` fit of seed 22 has no maximum, and
+  the fit returns a stop in silence.** Restates the 0.83.0 item "LOW.
+  Cumulative `a * xp^b` seed 22 of the review's fresh rows stops". On the
+  hand-written cumulative logit with the body exp(lc) (xp / xp_(4))^b
+  (corpus case `d-nl-cumpow-s22`), the profile falls as b goes down:
+  408.3554 at b -10, 406.9315 at -40, 406.5097 at -320; its limit (the
+  three lowest rows at eta +Inf) is 406.5097161, not attained, 1.87 below
+  the fit's 408.3803. The item's best start (407.3511) was a point on the
+  descent. The 0.88.0 baseline returns the fit on 20 of 20 draws with no
+  warning (SHORT-SILENT).
+- **LOW. Gaussian REML with weights summing below the number of
+  coefficients has no maximum; frm() refuses it with an optimizer
+  message.** Restates the 0.86.0 item "LOW. Gaussian REML with constant
+  weights times 1e-3 stops with". The weighted REML criterion is
+  -(W / 2) log sigma^2 + (p / 2) log sigma^2 + terms bounded in sigma,
+  with W the sum of the weights (0.96 on the construction, corpus case
+  `d-wt-reml-scale1e-3`) and p = 2 coefficients integrated: with W < p it
+  rises without bound in sigma (a multi-start ran to log sigma 369.6,
+  still rising). The refusal is right on 20 of 20 draws
+  (WRONG-REFUSED-RIGHTLY); its text ("NA/NaN gradient evaluation") does
+  not say why. A check of W against p before the fit would say it.
+- **MEDIUM. The Laplace objective of a frmtmb.learn random-effect fit
+  takes different values at the same point and has spurious dips.** On
+  `bf(choice | reward(pay1, pay2) ~ after_reversal + (1 | id), tau ~ 1)`,
+  family `bandit2arm_delta(subject = id, trial = trial)`, at seed 4
+  of the reversal design (lane dcorpus helper c, scripts
+  `dev/dcorpus-c-revre.R`, log `dev/dcorpus-c-revre.log`), a multi-start
+  on `fit$obj$fn` ended at 607.63 against the fit's 610.37 with a
+  gradient of 1.5e8 and negative curvature; `fn` at that point read
+  609.585 on one call and 609.598 on a later one, and moving one
+  coordinate by 1e-4 changed it by up to 1.2. A 40-node Gauss-Hermite
+  marginal gives 612.48 there and 610.19 at the fit, so the fit is right
+  and the dip is the inner problem's, not the model's. Any start or
+  restart machinery that compares objective values on this tape can be
+  misled. The corpus case moved to seed 7, where the objective is
+  regular. Not traced.
+- **LOW. The same frmtmb.learn model at seed 6 stops with false
+  convergence and a largest gradient of 9.2e8 (warned).** Same design
+  (`dev/dcorpus-c-seeds-learn-rev-re.log`); not built as a corpus case
+  and not measured against a reference.
+
+- **MEDIUM. `fit$obj$fn` reads far below the likelihood at extreme
+  parameters, on three model classes.** Found by the review of lane
+  dcorpus (500 starts in p_ref +- 6, `dev/dcorpus-rev-beat.R`) and
+  reproduced by the lane (`dev/dcorpus-tape.sh`, logs
+  `dev/dcorpus-tape-*.log`), each against an exact likelihood that equals
+  the tape at the reference point:
+  `d-cs-slope-corlim` (gaussian, `cs()` slope, correlation at its limit):
+  tape -8263.358715 where the dense gaussian marginal reads 1054.271133;
+  the tape is also NaN for theta_2 at -100 and below, where the marginal
+  is 611.433431. `c-ext-eam-rdm3` (frmtmb.eam `rdm(3)`): as the third
+  drift goes to 0 the tape falls to -71.914986 where a hand racing
+  diffusion likelihood reads -54.122456 (v3 = exp(-40)); the survivor
+  divides by 2 v. `d-nl-pole-reslope` (a pole body with a centered random
+  slope): the centered tape reads -6736.761653 where the exact gaussian
+  marginal reads 591.262416, and the user's tape is NaN there. A start,
+  escape or restart that compares objective values can take such a
+  point as a higher maximum. A fourth, `c-ext-spat-car-pois` (the review
+  found -8.7e63 under a poisson CAR, which no poisson likelihood can
+  reach), is not reproduced: at the 5-digit point the review recorded the
+  tape is NaN (`dev/dcorpus-tape-carpois.log`); it needs the unrounded
+  point.
+- **LOW. The slopes2 item "A random slope in a block with no intercept
+  stops at a lower maximum with no warning" does not reproduce, and
+  compared two models.** On its construction the default equals
+  `autoscale = FALSE`, the x/sd twin and lme4 ML within 6.5e-8 on seeds 1
+  to 20; the item's "best of four" (`dev/slopes2-ms.R` at 4fef9949)
+  includes the column centered on its mean and on its median, which for
+  `(0 + x | g)` is another model (it differs both ways, -0.755 to +0.489,
+  and equals lme4 on the same twin). Evidence: corpus case
+  `n-slope-noint`, the review's `dev/dcorpus-rev-probe-noint.log`. Not
+  closed here; the record of design round d089 asks for its closure.
+
+- **LOW. "The covariance machinery is not bound-aware" (backlog line
+  1356 at bb39de74) is fixed on 0.88.0.** That item says the
+  unconstrained Hessian at a constrained optimum can be indefinite. The
+  review of lane dcorpus ran it on 0.88.0 (`dev/dcorpus-rev2-bound.R`,
+  log `dev/dcorpus-rev2-bound.log`): with the slope held at an upper bound
+  of 0.1, 0.5 and 1, the bound-held slope's SE is NaN and the intercept
+  and log sigma SEs equal the free-set exact values (0.116988, 0.098623,
+  0.078009 and 0.040825), with a warning. The old item is stale; not
+  closed here.
+
+### From lane dstarts
+
+Code at bb39de74. The first three items are shown by runs; the three
+LOW items are readings of the code, hypotheses until a run reaches them.
+
+- MEDIUM. **autoscale_starts() keeps a default fit 2.27 below another
+  start because the default warned once.** Its rule (R/autoscale.R:
+  1454-1460) takes a candidate only when it is better by grad_tol AND
+  has at least as many warnings as the default (outside the three
+  convergence classes, `n_old`) or has none and passes
+  autoscale_fit_sound(). Run (`dev/dstarts-1b-grbyz.R`, log
+  `dev/dstarts-1b-grbyz.log`; corpus case d-slope-grbyz, draws 0 to 2):
+  the default route ends at -logLik 467.5305264 with one
+  `frmtmb_warning` (n_old = 1); the two centered starts end at
+  465.2594413 and 465.2594400, 2.2711 better, with 0 warnings and
+  autoscale_fit_sound() FALSE, so both are rejected and the fit reports
+  the lower maximum (SHORT-WARNED, gap 2.271, 3 of 3 draws). With
+  sd_up_escape switched off the default ends at 468.2356481 with 0
+  warnings (n_old = 0), both candidates pass, and the fit reaches the
+  reference (CORRECT-QUIET, 3 of 3). So one warning on the default
+  decides between two maxima 2.27 apart. Found with the reviewer's
+  trace of the same case (`dev/dstarts-rev-1b-grbyz.R`).
+
+- HIGH. **A nested-quadrature fit that escape_stationary() moves reports
+  a log-likelihood above the maximum, and says the stop is fine.** On
+  the nested route fit_assembled() runs escape_stationary() and
+  mo_search() on the frozen nested tape (R/fit.R:1937-1951), and the
+  re-anchoring after a moved estimate runs only when `is.null(qnest)`
+  (R/fit.R:1953); the one-block route re-anchors (`qf$settle`). Runs
+  (`dev/dstarts-nest.R`, log `dev/dstarts-nest.log`): skew_normal,
+  `y ~ x + (1 | ga/gb)`, 12 x 2 groups, 96 rows, `quadrature = TRUE`, a
+  `start` with alpha = 0 (the family's declared stationary point), data
+  seeds 20261209 to 20261213. The reference is an independent integral
+  (stats::integrate over each ga and ga:gb effect with brms's
+  skew-normal density, which gives frmtmb's logLik to 0 on a fit
+  without random effects, `dev/dstarts-nest-probe.R`; at the escaped
+  point of seed 20261209 it moves by 3e-5 as alpha alone goes from 1e3
+  to 1e6, `dev/dstarts-nest-check.R`). On 4 of 5 seeds the nested route
+  made 0 anchor rounds, the escape took alpha to 2.2e6 to 2.3e7 (code
+  1), and the fit reports -logLik 141.264, 146.121, 147.562, 153.620
+  where the integral at that point is 143.192, 147.378, 150.701,
+  155.157: the reported logLik is 1.26 to 3.14 too high, and 1.24 to
+  2.65 above the best true value found (at the default-start fit's
+  point or the escaped one). On 3 of the 4 the convergence warning is
+  `frmtmb_conv_code` saying "a Newton step from the stop gains" 4.2e-5
+  to 7.3e-4 "within grad_tol" (seed 20261210 also reports 5 of 6
+  standard errors lost); on seed 20261209 no warning is raised
+  (the reviewer's log, `dev/dstarts-rev-nest.log`, shows the message
+  that the stop is treated as converged). Seed 20261212: alpha moved
+  to 7.97 and the report is right to 4.3e-4. 20 ulp draws
+  (y * (1 + 2e-15 k)) of seed 20261209: 20 of 20 escaped (alpha 2.4e5
+  to 8.8e7) and reported a logLik 1.843 to 1.844 above the true
+  maximum; of seed 20261212: 0 of 20. The reviewer's run of the same
+  fits re-anchored the nested rule at the escaped point and read 222 to
+  275, so the rule breaks there; the integral says the escaped point
+  itself is 0.02 to 0.49 worse than the best point found on three seeds
+  and 0.04 better on seed 20261213. The default-start nested fits of
+  the same data take 35 to 95 s and warn `frmtmb_quad_unsettled` and
+  `frmtmb_conv_gradient` on 4 of 5 seeds. HIGH by main's decision: the
+  reported objective is above the maximum and the message reassures.
+- MEDIUM. **The quantile_elf() automatic quadrature route stops on a rule
+  breakdown instead of falling back to Laplace.**
+  elf_quad_attempt() turns only class `frmtmb_quad_refused` into the
+  Laplace fallback (R/families-quantile.R:723) and re-raises any other
+  error. quad_fit()'s breakdown error carries `frmtmb_quad_kinked` or no
+  class of its own (R/fit.R:2608-2611). The mechanism is shown by a
+  forced breakdown (review of 2026-12-09, `dev/dstarts-rev-elfquad.R`,
+  log `dev/dstarts-rev-elfquad.log`): with every `attempt()` of
+  quad_fit() made to return NULL, frm() on a quantile_elf() model stops
+  with class `frmtmb_error` only, while `quadrature = FALSE` fits the
+  same data (logLik -115.4860181). No natural breakdown was found: 0 of
+  48 automatic-route fits (smoothing 0.25, 0.05, 0.01 x group sd 0.7, 0
+  x 8 seeds) broke down. The package's fuzz harness lists the breakdown
+  as a known safe refusal (`FUZZ_KNOWN_REFUSAL` "quad-breakdown",
+  tests/testthat/helper-fuzz.R), which the missing class contradicts.
+- LOW. **The kept runs of mixture_starts() and ald_polish() skip the
+  stop checks every other kept run gets (by reading).**
+  check_map_unbounded() and nonfinite_not_converged() run on the first
+  stop, the quadrature sd restart, smooth_sd_refit() and sd_up_escape()
+  (R/fit.R:2035-2036, 2089-2090, 2109-2110, 2128), but not on the run
+  mixture_starts() keeps (R/fit.R:2155-2163) or the point ald_polish()
+  returns (R/fit.R:2177-2185).
+- LOW. **Dead branch in mixture_starts_pick() (by reading).** Its first
+  line returns the default when `tier[1L] == 1L && sticky`
+  (R/mixture-starts.R:303). The only caller passes `sticky = travel`
+  (R/mixture-starts.R:217) and calls it only when `run_jit`, which needs
+  `!travel` (R/mixture-starts.R:178). So `sticky` is always FALSE there.
+- LOW. **nl_restart_round() takes `saddle_floor` and never reads it (by
+  reading).** R/par-template.R:809; its caller passes it at
+  R/par-template.R:934. The roxygen above it describes a use.
+  CLOSED in round R1 (lane nestq): quad_nest_fit() escapes on the
+  Laplace objective before anchoring and a later restart is kept only
+  where the rule anchored at its end gains (then re-settled);
+  dstarts-nest.R: 0 of 30 runs above the reference (0.88.0: 24 of 30),
+  new core test pins it on 20 ulp draws.
+
+### From lane dcert
+
+The three MEDIUM items are runs (punch round 1,
+`dev/dcert-repro.R`, `dev/dcert-repro-hmm.R`, logs
+`dev/dcert-out/repro.log`, `dev/dcert-out/repro-hmm.log`; the first two
+reproduce the review's `dev/dcert-rev-seexpl*.R` with own data). The four
+LOW items are readings of the code and the help pages at bb39de74
+(`dev/dcert-findings.md`, sections 3 and 4). The phase 1b item below is
+a run on lane dcorpus's corpus (`dev/dcert-probe.R`, findings 6.1).
+
+- MEDIUM. **A "Boundary fit" message certifies gp() fits that are short
+  of their maximum, and is their only signal.** On the corpus cases
+  `d-gp-hbypois` (short by 1.62) and `d-gp-hsgp-sigz` (short by 35.5)
+  every draw (20 of 20 each, baseline-088) raised no warning and only
+  the messages `frmtmb_gp_basis` / `frmtmb_gp_white`, whose text opens
+  "Boundary fit: the approximate gp() term ... is at the white limit of
+  its basis" and says the field's SEs are NaN because the likelihood
+  stays level there. The reference maximum lies elsewhere, so the
+  message tells the user that a short fit is a boundary fit.
+  `gp_basis_message()` turns the message into a warning only when
+  `check_convergence()` doubted the stop (`gp_stop_doubted()`), and here
+  it did not. On d-gp-hbypois the stop is not a strict maximum:
+  `theta_2` has an absolute curvature of 9.6e-7 and a +4 step, polished,
+  reaches the reference basin (phase 1b review, coordinate probe).
+  Three jittered starts (sd 3) found the higher point on 12 and 17 of
+  the 20 draws.
+  CLOSED in round R1 (lane cert): an edge on a fit that is not certified
+  is not said on its own; with lane flat's flat test on the merged
+  0.89.0 build, d-gp-hbypois is "undetermined" on 20 of 20 draws, with
+  one frmtmb_cert_undetermined warning (reasons flat, gp_basis,
+  gp_white), no edge message, and the SEs of sdgp(gpx2) and lscale(gpx2)
+  NaN (dev/rel089-ms3-flat.R)
+  REOPENED by the 0.89.0 flat fix (dev/rel089-log.md, "Flat fix"): main
+  decided "one direction, one verdict" on 2026-12-10, so the flat test
+  does not read sdgp(gpx2) and lscale(gpx2), which the gp_basis edge and
+  the boundary (gpwhite) name; d-gp-hbypois and d-gp-hsgp-sigz are again
+  "edge" with the "Boundary fit" message on 20 of 20 draws each
+  (dev/rel089-flatfix/join.log). test-gp-white-limit.R pins the same
+  reading at its point as a correct edge; only a search from other
+  starts tells them apart (R2).
+
+- MEDIUM. **A non-zero optimizer code next to separation silences the
+  SE check for every parameter.** `fit_assembled()` sets
+  `se_explained = "convergence"` from ANY entry of
+  `check_convergence()`'s warnings (R/fit.R:2228-2231), and separation
+  with a non-zero code returns its message there (R/fit.R:7777-7779);
+  `se_check()` then reports nothing. A bernoulli GLMM with a separating
+  indicator and a group sd at 0 (seed 2028, 400 rows, 20 groups): the
+  default run (code 0) gives `frmtmb_separation` and
+  `frmtmb_boundary_fit` on 20 of 20 ulp draws; the same nlminb run
+  reported with code 9 gives `frmtmb_separation` only on 20 of 20,
+  objective 191.631376466 both ways. The boundary verdict is on a
+  parameter the separation does not name. `separation_check()`'s
+  roxygen records code 9 under OpenBLAS on a separated fit, so the loss
+  can depend on the platform (the run forces the code; OpenBLAS not
+  run). The importance-rounds, "Hessian is not positive definite" and
+  sawtooth warnings set the same flag (reading).
+- MEDIUM. **A family fit check or the nonlinear flat message removes
+  every lost-SE verdict, not only its own parameters.**
+  `se_explained_pars()` returns `family = TRUE` for these, and
+  `se_report()` then drops every lost parameter but a bound-held one
+  (R/se-check.R:3629-3632). `y ~ a + b + c * x`, `a ~ 1 + (1 | g)`,
+  no group effect (seed 79, 240 rows, 15 groups): the unclassed alias
+  warning and no boundary message on 20 of 20 ulp draws, although the
+  analysis lost `boundary`; without the alias, `frmtmb_boundary_fit` on
+  20 of 20. Objective 101.1147038 both ways.
+- MEDIUM. **frmtmb.latent's `hmm_starts()` muffles its refits'
+  conditions and calls a refit "converged" that `frm()` warns on (shown at
+  `frmtmb_control(grad_tol = 1e-9)` only).** It
+  refits under `suppressWarnings(suppressMessages())`
+  (R/hmm-starts.R:422) and judges each refit by its own relative test
+  on the raw gradient (`max|grad| / max(|logLik|, 1) <= grad_tol`,
+  lines 433-441), not by `check_convergence()`. On probe D4 of
+  `test-hmm-starts.R` with `frmtmb_control(grad_tol = 1e-9)` and seed
+  4101, refits 5 and 6, listed "converged", each raise
+  `frmtmb_conv_gradient` when run alone from the same start (the same
+  log-likelihoods as the table); the `hmm_starts()` call raises
+  nothing. The fit returned as `$best` loses its own conditions the
+  same way (there refit 1, which is clean). `?hmm_starts` says
+  neither.
+  CLOSED in round R1 (lane cert): separation is an edge and no longer
+  sets se_explained; the code-9 report gives separation and the group
+  boundary on 20 of 20 draws (0.88.0: separation only), test-cert.R
+  CLOSED in round R1 (lane hmmst): the refits' warnings and messages
+  reach the caller once per class with their classes and refit indexes;
+  a refit frm() warned on is "warned", and $best is chosen after the
+  loop from the whole table: the original if within mode_tol of the top,
+  else the highest unwarned candidate, else the highest warned one
+  (probe D4, grad_tol 1e-9, seed 4101: frmtmb_conv_gradient of refits 5
+  and 6 now raised). At the release (consolidation): the class is
+  frmtmb_cert_short; "warned" is a certificate that is not "certified"
+  or "certified, edge", the original's included, so a doubted original
+  is displaced by a candidate refit that is not warned; a certificate
+  condition is raised once per class and reasons.
+  CLOSED in round R1 (lane sedrop): each verdict records the parameters
+  it names (se_explain()) and se_report() drops only those; run R2
+  boundary message 20 of 20 beside the alias (0.88.0: 0 of 20).
+
+- LOW. **`?frm` says the SE check always runs at the fit.** The `se`
+  argument reads "Either way the fit builds the Hessian at the optimum
+  and warns when a parameter has no standard error". On a mixed model
+  above `se_check_at_fit()`'s work rule (more than 10 outer parameters
+  and `4 * np > 0.25 * evals`) the build and the warning wait for the
+  first SE use, as `?frmtmb_control` (`check_se`) and the diagnostics
+  vignette say.
+- LOW. **The main fit-correctness warnings carry no class of their
+  own.** The lost-SE warning (`re_check_act()`), the "Hessian is not
+  positive definite" and importance-rounds warnings of
+  `check_convergence()`, `warn_nonfinite_cov()`,
+  `solve_joint_precision()`, the nonlinear flat-direction warning and
+  eight family fit checks are `frmtmb_warning` only, so a caller cannot
+  catch or silence one of them by class, while the boundary message
+  and the convergence warnings have classes. 161 unclassed warning and
+  message sites in all (`dev/design-d089/dcert-unclassed.tsv`).
+- LOW. **`diagnose()`'s "No convergence problems detected" and
+  `frm()`'s verdict can disagree.** The line needs code 0, so a fit
+  that `frm()` called converged at the maximum
+  (`frmtmb_converged_at_max`, nlminb code 1) never prints it; the line
+  also ignores `extreme_theta` (R/confint.R:2089). (Amended in punch
+  round 1: `flat` was listed too, but it is computed only when `pdHess`
+  is FALSE or an SE is not finite, R/confint.R:1867, which already
+  withholds the line.)
+- LOW. **The diagnostics vignette reads `frm_allfit()` agreement as
+  evidence.** Step 4 says optimizers that agree "usually" mean a flat
+  ridge and "not a wrong answer"; `?frm` says `frm_allfit()` cannot
+  show a higher maximum, since it starts every optimizer from one
+  point. No code measures the vignette's claim.
+  CLOSED in round R1 (lane cert): the lost-SE, not-PD and failed-Hessian
+  warnings are frmtmb_cert_se, the nonlinear alias warning
+  frmtmb_cert_undetermined, the importance-rounds warning
+  frmtmb_cert_short; the family fit checks, warn_nonfinite_cov() and
+  solve_joint_precision() keep no class (out of R1's list)
+  CLOSED in round R1 (lane cert): diagnose() prints the certificate, the
+  same verdict frm() raised, in place of the line
+  CLOSED in round R1 (lane cert): `se` says when the check waits and
+  that a short stop keeps sdreport()'s SEs
+  CLOSED in round R1 (lane cert): step 4 says agreement shows a local
+  maximum, not the highest; step 7 says the gain is local
+
+### From lane dcond
+
+- **MEDIUM. A cumulative REML fit with a centered random slope stops
+  0.066 nats short along its first threshold on every draw, with code 0
+  and no convergence warning; on 22 of 40 draws nothing at all is
+  said.** `yc ~ x1 + ... + x7 + (1 + v | g)`, `cumulative()`, REML, x
+  on [1, 2], v = 2000 + 3 z, 300 rows, 30 groups, seed 7, x moved by k
+  ulps (k = 0..39). The default fit stops at tau_raw_1 = 0.61. Along tau_raw_1 alone (the other outer
+  parameters held, the inner problem solved again at each point) the
+  objective falls by 0.0663 to its 1-D optimum near 9295; a refit from
+  there with `autoscale = FALSE` converges (code 0 on 40 of 40, max
+  |gradient| at most 1.24e-5) at 241.588413 on every draw, 0.0663 below
+  the default's 241.6547. That is 66 times grad_tol, and tau_raw_1 moves
+  by about 0.37 of its conditional sd (25462). What the user is told
+  depends on the draw: 14 of 40 get the SE check's "tau_raw_1: a step
+  along it raises the log-likelihood" (true), 4 get "the likelihood is
+  flat along it" (not true: the conditional sd is finite), and 22 get no
+  warning. x1..x7 lose their SEs on the 18 that warn. An optimizer stop
+  along a near-flat threshold, not an SE fault. `dev/dcond-axisgap2.R`
+  (log `dev/dcond-out/axisgap2.txt`, warning texts
+  `dev/dcond-out/axisgap2-msg.txt`); first seen by
+  `dev/dcond-axisgap-probe.R`, whose "1.422e-4" was a scan of steps of at
+  most 10 and understated the shortfall.
+- **MEDIUM. At the maximum, the same fit keeps a threshold SE that is
+  provably too small, in silence, or loses every coefficient's SE.**
+  This duplicates in part the 0.88.0 item "An unresolved row of a
+  centered fit's outer Hessian keeps a wrong standard error, or loses
+  it, in silence" and the comment at R/se-check.R:2695-2699 ("lost
+  'flat' on 11 of 20 draws or kept at 0.88 to 1.28 of its standard
+  error"), on a construction where the kept SE is far further off. The
+  model and draws of the item above, refitted at the maximum (start at
+  the 1-D optimum, `autoscale = FALSE`): the outer Hessian is taken in
+  outer_re_basis()'s centered coordinates on 40 of 40 draws; 19 lose
+  x1..x7 with a warning; 21 are silent with every SE, and their
+  tau_raw_1 SE is 1637 to 38611. The conditional sd of tau_raw_1 at the
+  maximum, from second differences of the objective at steps of 3000 and
+  1500 (both 25462), bounds a marginal SE from below
+  ((H^-1)_ii >= 1 / H_ii for a positive definite H), so 20 of the 21
+  silent SEs are too small by 4 to 16 times. The same refit with
+  outer_re_basis() replaced by NULL in the process (the Hessian then in
+  par_units) loses nothing and gives 25464 to 25466 on 40 of 40.
+  `dev/dcond-axisgap2.R`.
+- **LOW. On a fit the optimizer steps in a design basis, the
+  convergence check's trip wire fires at the maximum on every draw.**
+  poisson `y ~ x + (1 | g)`, x = 1e6 + z, 400 rows, seed 101, 20 ulp
+  draws: max |g x par_units| reads 1.15e-3 to 2.97 (above grad_tol on 20
+  of 20) where the optimizer's own coordinates (opt_coords()) read at
+  most 6.9e-6, so each fit pays for grad_verdict()'s headroom Hessian;
+  none warned. On route (b) (`y ~ x + (1 + x | g)`, x = 2000 + 3 z) the
+  check reads 3.3e-2 on 20 of 20. A cost, not a wrong verdict.
+  `dev/dcond-coords-probe.R`.
+- **LOW. `optimizer = "optim"` gets no `par_units`.** run_optimizer()
+  hands L-BFGS-B no `parscale`, while the convergence check, the outer
+  Hessian and newton_polish() read the units. Run on a gaussian
+  `y ~ x + (1 | g)` with x = 1e-4 z (autoscale units on): the objective
+  is within 1.4e-10 of nlminb's on 20 of 20 draws, so no effect is
+  measured yet; a case where it matters is not constructed.
+  `dev/dcond-coords-probe.R`.
+
+## Filed at the 0.89.0 release (2026-12-11)
+
+Record: `dev/round-20261209.md`. Lane hmmst filed no new item.
+
+### From lane cert
+
+- LOW. **A short verdict raised outside check_convergence() does not
+  suspend the SE analysis.** Design section 4 says the SE level does not
+  use the SE analysis at a stop that is not certified, but only
+  check_convergence()'s short reasons set `se_explained =
+  "convergence"`. The short reasons raised by the nonlinear restart and
+  pole paths (nl_pole, nl_pole_wall, nl_pole_carried, nl_pole_refused,
+  nl_saddle, nl_local, nl_multistart_unsettled), the gp() white-limit
+  warnings (gp_basis_short, gp_white_short) and elf_scan_late()'s
+  laplace_sawtooth leave it on, so an SE warning can fire beside them.
+  0.88.0 behaves the same (those classes never set the flag). Found by
+  the review of round R1 (lane cert, reading). For R2.
+
+### From lane flat
+
+- MEDIUM. **The flat test reads an exact alias at the first-order error
+  of the stop.** The test file's own alias construction (two labels of
+  one factor) under ML, data seeds 1 to 20, draw 0: missed on 7 of 20
+  (ratio 1.26e-6 to 5.03e-6 and -1.59e-6 to -2.31e-6, max |gradient|
+  5e-5 to 3.6e-4); REML is flagged on 20 of 20. All 7 misses are warned
+  by the SE check ("the likelihood is flat along them"). Polishing seed
+  1's stop (objective change 7.2e-11, max |gradient| 8.7e-6) moves its
+  ratio from 2.175e-6 to -5.6e-8. A bilinear alias reads a ratio
+  proportional to the stop's gradient (max |g| 0.824 to 8.1e-7: 2.3e-3
+  to 1.3e-9). n-skewn-three-bodies over data seeds 107 to 126: 16 of 20.
+  A gradient-aware tolerance or a reading at a polished point is a
+  design change for main; raising the constant is not supported (ML
+  seed 18 reads 5.03e-6). Evidence: review `dev/reviews/2026-12-09-flat.md`
+  finding 1, `dev/flat-rev-probe2.log`, `dev/flat-rev-probe4.log`.
+- LOW. **The flat test's Richardson Jacobian costs 8 Laplace gradients
+  per outer parameter.** Poisson, n = 4000, `(1 | g)` with 200 levels,
+  ML: 10 covariates (np 12) 0.65 s against frm()'s 1.02 s (0.64 times);
+  40 covariates (np 42) 5.17 s against 1.86 s (2.78 times). The corpus
+  controls (np at most 20) cost 1.321 times frm() summed, inside the
+  round's bound, so wide random-effect designs are where it exceeds it.
+  Evidence: review finding 7, `dev/flat-rev-probe.log`.
+
+### From lane nestq
+
+- MEDIUM. **The nested rule does not settle on a skew normal whose maximum has
+  alpha above about 10.** skew_normal over `(1 | ga/gb)`, the dstarts-nest.R data
+  (96 rows). From the default start, and after the R1 fix also from alpha = 0, 4
+  of 5 data seeds end with `frmtmb_quad_unsettled` and `frmtmb_conv_gradient`
+  (rule gradient 0.035 to 0.51 after 7 to 12 rounds), at 16 to 84 s a fit. The
+  reported value is 0.042 to 0.52 short of the reference, the higher of an
+  interior maximum of the independent integral and its closed-form half-normal
+  limit. It is never above the reference. The reported value is the rule
+  anchored at the estimate, which can sit on either side of the integral at that
+  point within the warned rule error. Seed 20261211 (alpha = 0 arm): the logLik
+  is 0.0216 above the integral at its own point, with a stated rule error of
+  about 0.03. At alpha 20 to 50 the 31 x 31 rule itself reads 0.003 to 0.036 off
+  the integral. In the R1 design search, 14 of 16 run-off designs end the same
+  way. The Laplace Gaussian anchors the rule poorly near the density's
+  near-step edge.
+- MEDIUM, R2 scope (the start check). **A skew-normal fit stops quietly at an
+  interior local maximum when the supremum is the half-normal limit (alpha ->
+  infinity).** dstarts-nest.R, seed 20261212, quadrature = TRUE: every fit from
+  either start, on both builds (2 arms and 20 ulp draws), ends at alpha 7.99 with
+  code 0 and no warning. The integral's interior maximum is 154.6517475 (two
+  routes agree to 2e-7). The closed-form limit is 154.6475739, 4.17e-3 higher;
+  the general integral at alpha 1e6 there gives 4.06e-3. The fits are 4.4e-3 to
+  4.6e-3 short of it. Seeds 20261210, 20261211 and 20261213 also have their
+  supremum at the limit; those runs are short and warned. Why R2: the stop is a
+  regular interior local maximum, not flat. B1's flat test and the local
+  verdicts correctly certify it as local, and only agreement of starts (A2/B2)
+  can see a higher point at the limit (review 2026-12-10, section 10). Not tested
+  whether the Laplace route does the same.
+- LOW. **The nested loop settles after 0 rounds at the Laplace end where the rule
+  is flat in alpha near 0, and the fit is warned.** Four designs of the R1 design
+  search (`y ~ x + (1 | ga/gb)`, skew normal: 6x4 shape 2 seed 3, 8x4 shape 2
+  seed 3, 8x4 shape 3 seed 4, 6x4 shape 5 seed 2). The alpha = 0 arm was silent
+  on 0.88.0. After R1 it ends where the default start ends on both builds: the
+  SE check names alpha (theta_2 on the fourth), and the fit is 3.6e-5 to 2.7e-4
+  lower, all within 1e-3 (CORRECT-QUIET -> CORRECT-WARNED). The default start
+  already did this on 0.88.0.
+- LOW. **One nested skew-normal design stops at alpha -0.109 after the Laplace
+  escape, where the frozen rule had run off to -5.0e7.** `y ~ x + (1 | ga/gb)`,
+  8 x 2 groups of 2 rows, shape 5, seed 3 (the lane's design search): 0 rounds and
+  an SE warning. Not measured: whether the integral's supremum there is at alpha
+  -> -infinity, which would leave the fit short.
+
+### From lane sedrop
+
+- MEDIUM. **A prior whose density is infinite at an edge of its
+  support has no check: the penalized objective is unbounded, and the
+  fit can stop at a local mode.** `bernoulli()` `y ~ z`, `y = z > 0`
+  (100 rows, seed 801), `gamma(0.5, 1)` on the slope, no bound: code 0
+  at slope 6.189, objective 13.40. With the slope held at 1e-64 and the
+  intercept re-fitted, the objective is -3.80, and it falls without
+  bound as the slope nears 0 (log density `-0.5 log b`).
+  `box_end_density()` and the open-end rescue act only where a bound
+  sits at that end. On these data the fit is warned only because the
+  separation verdict fires (0.88.0, and this round's rule, which leaves
+  such a prior out of `sep_prior_stops()`), and that warning's text
+  (the likelihood rises without end) is wrong for it. On data that are
+  not separated, nothing is said. Pre-existing; not caused by this
+  round.
+- LOW. **A flat prior with `lb`/`ub` on a separating coefficient and
+  `uniform()` with the same bounds get different verdicts.** Same data,
+  slope bounded to [-5, 5]: the objectives differ by the constant
+  `log 10` (9.6305 against 7.3280), and both fits stop at slope 5.
+  `uniform(-5, 5)` gets the bound verdict (intercept SE 0.4621, slope
+  "bound"). `set_prior("", class = "b", lb = -5, ub = 5)` gets the
+  separation verdict, with both SEs NaN. The separation certificate
+  reads a prior's density but not a user's bound.
+
+### From the consolidation
+
+Runs on the merged build (rellib-r30), scripts `dev/rel089-ms*.R`,
+outputs in `dev/rel089-log/ms/` (not tracked); the record is
+`dev/round-20261209.md`.
+
+- HIGH. **The flat test's "undetermined" fires on identified but
+  ill-conditioned fits, and folds edge verdicts into it.** Wired into
+  frm() on the merged build, `cert_flat_check()` read ratios of 1e-11
+  to 1e-17 at unit diagonal on fits whose standard errors the SE check
+  resolves and the tests pin as right (a covariate far from zero, ratio
+  2.29e-12; raw polynomials; shifted columns), and folded edge verdicts
+  on the same direction into "undetermined" (a gp() field at its
+  basis's white limit, Frechet nu at 1, separation, `1 | id`). The
+  whole-suite scan: 11 core files, 87 failed expectations, every
+  extension clean.
+  CLOSED in round R1 (consolidation, flat fix): the parameters another
+  verdict names are held out of the test (one direction, one verdict);
+  a natural flat reading is cleared only by a re-read at or above
+  cert_flat_tol (the SE check's tier-4 spectrum, the design re-read, or
+  the tier-3/4 spectrum). The 11 files pass; test-se-reparam.R's identified
+  body fit keeps a false "undetermined" under its allowance (see the
+  MEDIUM below). Record: `dev/rel089-log.md`, "Flat fix".
+- MEDIUM. **An "undetermined" flat verdict left the named parameters'
+  standard errors finite.** `?frmtmb-certificate` says they are not
+  finite. On the merged build before the fix, d-alias-ri-reml (sd_g,
+  sd_g2) and d-nl-ridge-weakprior (c0, a, k) kept finite SEs.
+  CLOSED in round R1 (consolidation, flat fix): the named SEs are NaN
+  (sdr_flat_lost()), and the other parameters take the inverse without
+  the flat directions (flat_kept_cov()): d-nl-ridge-weakprior draw 0
+  theta_1 0.3048 (15.77 before), d-alias-ri-reml sigma 0.04311.
+- LOW. **A non-zero code beside a held separation reads
+  "undetermined" alone.** d-sep-linear-prior's data with
+  `normal(0, 1e7)` on z: every one of 20 draws stops at "singular
+  convergence (7)" with z at 776.01 and the largest gradient 1.26e-8.
+  se_boundary_stop() takes the stop as one whose lost directions a
+  boundary explains, so the code verdict does not run and no
+  `frmtmb_cert_short` fires. Lane cert's review expected "short" there;
+  the reading here is that the objective is at its maximum to rounding
+  along a direction of curvature 1e-14, which "undetermined" says.
+- LOW, for R2. **`cert_prior_concave()` takes a "vec" prior (one
+  density per threshold) as not log-concave.** Conservative: the fit's
+  tier is T2 where it may be T1. A density of kind "flat" is now
+  log-concave (test-cert.R).
+- LOW. **`hmm_starts_scale()` reads the original fit's `confint()`
+  inside `suppressWarnings()`.** Where the original's SE check waits
+  for the first SE use (more than 10 outer parameters), that call may
+  be the one that runs it, and its warning is then lost. Not measured
+  (lane hmmst's question).
+- LOW, record. **A coefficient at the end of its range where the
+  maximum likelihood estimate does not exist is level "SE".** The class
+  table maps that warning to `frmtmb_cert_se`; the design's section 4
+  lists "a coefficient at the end of its range" under edge (lane cert's
+  review).
+
+### From the flat fix of the consolidation
+
+Record: `dev/rel089-log.md`, sections "Flat fix" to "V1 to V3"; review
+`dev/reviews/2026-12-10-flatfix.md`.
+
+- MEDIUM. **A short gp() fit reads, at its point, as a field at its
+  basis's white limit.** d-gp-hbypois and d-gp-hsgp-sigz (40 silent
+  draws, short of a maximum 1.6 and 35.5 higher elsewhere) give the
+  gp_basis edge and the boundary (gpwhite) on exactly the sdgp and lscale
+  that the flat test reads at 1.35e-8 and 1.08e-9; test-gp-white-limit.R
+  pins the same reading as a correct edge. Nothing at the point separates
+  them; a search from other starts would. R2, its first lane (the
+  user's decision of 2026-12-11, shipping 0.89.0 with these 40 draws
+  silent).
+- MEDIUM. **Where a nonlinear body's design reading is too asymmetric to
+  trust, the flat test cannot tell ill-conditioning from a ridge.**
+  test-se-reparam.R's identified body beside a degree-6 raw polynomial
+  (seed 2, A = 0.05) reads 6.1e-14 in its coefficients' coordinates, and
+  its design re-read is refused (asymmetry 6.6e-3); it is called
+  undetermined, and its correct SEs (within 0.6 percent of lm()'s with A
+  and k held) become NaN. The test's allowance takes the warning, by
+  main's decision. The same refusal on d-nl-ridge-weakprior's ridge is
+  right. A probe along the asymmetric reading's weakest eigenvectors
+  confirmed the body and also cleared the ridge (review V1: directions 1
+  to 9 degrees off the flat subspace). R2.
+  This is a known exception to the user's rule that a check must not warn
+  on a correct fit. Main decided it; it is to be reported to the user.
+- MEDIUM, R2. **A ridge fit stops 267 below its maximum and no check
+  says "short".** test-fit-restart.R's `off` fit ("a fit beyond a band is
+  restarted past its other end on any ridge") stops where only
+  a / sinh(b) is determined (b -16.2; the objective moves by 3.3e-5 to
+  5.4e-4 for b moved by 0.5 to 2 with a / sinh(b) held). The flat
+  verdict (natural 6.18e-8) is its only signal, and it is right; the
+  stop is also 267 below the maximum, which nothing reports. On 0.87.1
+  the stop raised no condition. Outside the flat fix's scope.
+- LOW. **A poisson fit whose coefficients run off together along a ray
+  level to 1e-6 reads undetermined.** test-se-limit.R's `y ~ x`, two
+  counts 1e-3 apart at x = 15: a finite maximum, 1.22e-8 in the design's
+  coordinates, (Intercept) and x NaN; at 1e-4 and 1e-5 apart the SE check
+  loses the same two as "flat" and the level is "SE". Defensible; the two
+  verdicts should agree.
+- LOW. **nl_limit carries no parameters, so the flat test names its
+  direction again.** test-fit-restart.R's binomial Michaelis-Menten fit
+  (Vm 3.1e7, K 1.1e8, code 1): one condition with nl_limit (pars empty)
+  and the flat verdict on Vm and K (1.22e-9). nl_limit should name its
+  parameters so the flat test holds them (review F8).
+- LOW. **The verdict on an exact alias depends on the start.**
+  d-alias-ri-reml from log sd_g2 starts of -4, -8, -12 reaches the same
+  objective (281.72031059) and ends "certified" (sd_g2 0.018, ratio
+  3.06e-4, theta_2 SE 5583), "edge" and "edge" (sd_g2 3e-4 and 6e-6)
+  (review question 1, `review/out/probe1.log`). A limit of the 1e-6
+  reading near a boundary (R2).
+- LOW. **The flat text opens "At the optimum" on a stop the certificate
+  calls short** (test-fit-restart.R's pole carried by one row). Say "At
+  the reported point".
+- LOW. **The natural reading misses the same nonlinear ridge on other
+  data.** d-nl-ridge-weakprior's construction at data seeds 78 and 79,
+  stopped at k = 20 to 80 (review probe7 (b)): 31 fits "certified",
+  natural ratios 2.1e-6 to 8.9e-5, the same as the function before the
+  fix. The corpus case is one point of a family the 1e-6 reading covers
+  only in part. R2.
+- LOW. **Two Newton thresholds for one quantity.** quad_settle()
+  settles a failure-code stop at a Newton gain up to 1e-5, with no
+  allowance for flat directions; the fit-end check calls a point a
+  maximum up to 2e-5 plus that allowance. For a gain between the two,
+  the unsettled warning says "not the maximum" while the certificate
+  says certified. Use one threshold (flat-fix review 4, P4). R2.
+- MEDIUM. **On OpenBLAS, vcov()'s ordinal-threshold block sets NaN on
+  rows no verdict names.** It marks a row lost when it leans slightly on
+  a flat verdict's directions; on OpenBLAS the flat eigenvectors carry
+  small components of other parameters (the mixture's mu2_Intercept[1]
+  and mu2_x, whose outer variances with the flat directions removed,
+  0.8137 and 1.155, match the SE check's). Affects every flat verdict
+  (flat-fix review 4, Q2). R2.
+- LOW. **On fits with random effects, the natural reading misses exact
+  variance aliases.** An exact alias of two group sds: 75 of 80 fits read
+  outside the flat band (flat-fix review 4, Q3). R2.
+- HIGH, silent wrong value. **A lost ordinal threshold showed a standard
+  error of 0 and an interval of zero width.** On the reference BLAS, a
+  three-component ordinal mixture's mu3_Intercept[1], which the SE check
+  lost ("flat"), read 0 in vcov(), and fixef() and summary() gave the
+  interval [-735.74, -735.74]. The same on 0.88.0 (flat-fix review 4, Q1).
+  CLOSED in round R1 (flat-fix review 4): in `brms_fixef_extra_vcov()`, a
+  row with a nonzero design row and a variance not above 0 is NaN, as
+  `sdr_nan_nonpos()` treats `cov.fixed`; no other number moved. NEWS says
+  so.
+
+### From the release review
+
+Review `dev/reviews/2026-12-12-rel089.md`, items L10 and L11; the final
+runs are in `dev/rel089-log.md`, "Final runs".
+
+- HIGH, R2. **The run-off cutpoints of ordbeta() and of thres() with an
+  empty category keep finite standard errors under the "se" verdict.**
+  The release review's F1 fix made both fit-end warnings records of
+  level SE (reasons ordbeta_no_max and thres_unplaced), but the
+  cutpoints they name keep finite numbers in vcov(), fixef(), summary()
+  and confint(): 8870 for a thres() Intercept[3]. Every other verdict
+  that says a standard error does not exist shows NaN (separation, a
+  boundary, the flat test, a degenerate mixture component). Set the
+  named cutpoints' SEs to NaN with their reason, as `sdr_sep_lost()` does
+  for separation; the level can then be edge (`dev/rel089-log.md`,
+  "Release review F1").
+- LOW. **A Stan low-BFMI warning escapes a frmtmb.sample test.**
+  test-gev-tmp-xi.R:106 (`frm_sample()` on a mixture of two GEV
+  components, one chain, 300 iterations, seed 1) gives Stan's warning
+  "the estimated Bayesian Fraction of Missing Information was low", which
+  its allowance does not list. Both final scans (plain and gated) show it,
+  and so did the scans after the user-library restore; the scans before
+  it did not. Most likely the RcppEigen 0.5 (Eigen 5) build of
+  tmbstan, which also moved test-stan-control.R's divergences. CI will
+  likely show it. Not measured: whether Eigen 3.4 removes it.
+- LOW, record. **The level of the 17 fits that now carry an
+  `ord_degenerate` record was not measured before the change.** Review 5
+  made a degenerate ordinal mixture component a record on every path; 17
+  records in 7 test files (test-mixture-starts 7, test-ordinal-mixture
+  5, test-family-fitend 2, test-cert-flat, test-linpred-layers,
+  test-optima and test-ordinal-mixture-draws 1 each) used to get only the
+  plain warning. No test asserts a level that changed, but the earlier
+  levels are not known, so NEWS cannot say what moved.
+- LOW. **`frm_bootstrap()` counts a replicate as converged only at code
+  0.** `R/bootstrap.R` sets `converged` to `ft$opt$convergence == 0`.
+  Since 0.89.0 a non-zero optimizer code at a measured maximum is
+  certified (D2), so a replicate that the certificate certifies can count
+  as not converged (flat-fix review 4). Read the replicate's certificate
+  instead.
+- LOW. **`cert_tier()` keeps censored and truncated responses in T1.**
+  A T1 family and link with `cens()` or `trunc()` in the response reads
+  "the maximum is the global one". No comment cites a theorem for, for
+  example, an interval-censored poisson log-likelihood, and no test pins
+  T1 for `cens()`. Exclude `cens()` and `trunc()` from T1, or cite why
+  they keep one maximum.
+- LOW, R2. **`frm_warning(cert =)` has gaps as an extension API.** The
+  release review's F1 fix lets an extension's `fit_check` give a
+  certificate verdict through `frm_warning(cert =, pars =)`. The help
+  does not list which reasons an extension may use. An unknown reason
+  reads as an internal error of frmtmb, not of the caller. An extension
+  cannot add a reason of its own. `call.` is ignored under `cert`
+  (the release review's re-check).
+- LOW, R2. **`frmtmb_discrete_loglik` may be a short verdict.** The
+  warning says that digits were lost in a sum of the log-likelihood. The
+  F1 fix left it plain, as a statement about the sum and not the
+  estimate. Where the lost digits are large enough to move the optimum,
+  the point may not be the maximum; measure whether that happens.
+- LOW, R2. **`sar_warn_repeated()` warns on a sar() fit that has a
+  maximum.** `y ~ 0 + x + sar(K)` on test-sar.R's complete graph reads
+  "certified" with rho's SE 0.845, but frmtmb.spatial's repeated
+  eigenvalue warning fires. The warning holds only beside an intercept,
+  and the code that raises it cannot see the formula. A warning on a
+  correct fit, the same on 0.88.0 (the release review's re-check;
+  `dev/rel089-log.md`, "Release review G1").
+- LOW, R2. **student() is no longer in the observation-level check.**
+  The re-check's G1 fix dropped it because its tails separate the
+  observation-level sd from sigma (a probe: nu SE 0.312, sigma SE 0.073,
+  the sd at its boundary). When nu runs large, student() approaches the
+  gaussian and the two are nearly confounded; then only the boundary
+  check and the flat-direction test can see it, and no olre verdict is
+  given.
+- LOW, R2. **The observation-level check does not look at mo() terms on
+  sigma.** A mo() term alone on sigma is a factor with an order
+  constraint: saturated over its levels, it trades with the
+  observation-level sd, and the likelihood is flat inside the
+  constraint. That is the same confounding as `sigma ~ g` (the release
+  review's H1), but the check treats any term of sigma's own as not
+  confounded, so no olre verdict is given.
+- LOW, R2. **The one-level check (nlev_1) tests one predictor at a
+  time.** It fires where the term's one column lies in the span of its
+  own predictor's fixed design. In a nonlinear model with the one-level
+  term in one nlpar and the constant in another, the two are confounded
+  through the body, and the check does not fire; the boundary check
+  still flags the sd at 0.
+- LOW, R2. **The observation-level check does not look at random
+  effects on sigma.** With `sigma ~ 1 + (1 | h)`, the observation-level
+  sd and sigma's group effects are told apart only through the normal
+  law of the u_h, so identification is weak, as with student(); no olre
+  verdict is given there.
+- LOW, R2. **The observation-level check runs its cell test on every
+  grouped block before its cheap tests.** In `check_re_structure()`
+  (R/fit.R, near line 4085), `olre_confounded()` is called for every
+  grouped block of every response with a sigma, before the
+  `n_levels == n_obs`, family and dimension tests. Its `as.matrix()`,
+  `paste()` and `qr()` cost 0.08 s per block at 1e5 rows and 0.81 s at
+  1e6. Move the call inside the `if` that already holds those tests.
+- LOW, R2. **NEWS and `?frmtmb_control` state the cell rule too
+  strictly.** They say the weights and the sigma offset "must not
+  differ" inside a cell. The rule is that `w * exp(-2 * o)` is constant
+  in a cell, so a weight and an offset that cancel also fire.
+- LOW, R2. **`?frmtmb_control` says that a numeric predictor of sigma
+  separates the two variances.** A numeric predictor with two values is
+  in effect a factor, and the check fires on it, as it should.
+- LOW, R2. **`?frmtmb_control` overstates student()'s case.** "Its
+  tails tell the two apart" is true only where nu is small; see the
+  student() item above.
+- LOW, R2. **Two roxygen lines of the check_olre block of
+  `?frmtmb_control` are over 80 characters.**
+- LOW, R2. **A fit at a correlation limit with a non-positive-definite
+  Hessian and a wrong standard error reads edge with no warning.** The
+  final corpus run's d-cs-slope-corlim (gaussian, `cs()` slope,
+  correlation at its limit), ulp draw 2: gap 2.4e-7, the Hessian is not
+  positive definite, theta_3's SE is NaN (right at the limit), theta_2's
+  SE is 13 percent off, and the fit raises `frmtmb_cert_edge` as a
+  message only. The other 19 draws warn `frmtmb_cert_short`. 0.88.0
+  gives the same draw on the current library; on an RTMB built against
+  TMB 1.9.25's headers the draw warns like the others. So the class is
+  in both releases, and the RTMB build moves the draw into it
+  (`dev/rel089-log.md`, 'Corpus: "worse: 11" is the library').
+
 ## Filed at the 0.88.0 release (2026-12-07)
 
 ### From lane port224
@@ -6768,6 +7538,10 @@ Record: `dev/slopecenter-findings.md`.
   certificate rightly does not say the coefficient runs without end,
   but nothing says it runs to its bound (second short check of lane
   nlpole, finding 5; `dev/reviews/nlpole-short2-sepcert.R`).
+  CLOSED in round R1 (lane sedrop): the certificate is sought only among
+  directions no proper prior moves (sep_prior_free());
+  d-sep-linear-prior CORRECT-QUIET on 20 of 20 (0.88.0: SE-WRONG-WARNED
+  20 of 20); no-prior twin still warns 20 of 20.
 
 ### From lane quadanchor
 

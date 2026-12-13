@@ -1,0 +1,7 @@
+id	key	p	shift_diff	at_limit
+d-ord-shift1e6-prod	beta:w1	-5.8977701581457001e+05	NA	FALSE
+d-ord-shift1e6-prod	beta:w2	-5.8977795700421836e+05	NA	FALSE
+d-ord-shift1e6-prod	beta:w1:w2	 5.8977754233196800e-01	NA	FALSE
+d-ord-shift1e6-prod	tau_raw:tau_raw_1	-5.8977743048741907e+11	NA	FALSE
+d-ord-shift1e6-prod	tau_raw:tau_raw_2	-2.9290401643293262e-01	NA	FALSE
+d-ord-shift1e6-prod	tau_raw:tau_raw_3	 3.3962584969361984e-02	NA	FALSE

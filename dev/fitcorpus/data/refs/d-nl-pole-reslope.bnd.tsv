@@ -1,0 +1,7 @@
+id	key	p	shift_diff	at_limit
+d-nl-pole-reslope	beta:a_(Intercept)	 0.97100077806254104	NA	FALSE
+d-nl-pole-reslope	beta:b_(Intercept)	-2.00116661961917641	NA	FALSE
+d-nl-pole-reslope	betad:sigma_(Intercept)	-1.54065139688636532	NA	FALSE
+d-nl-pole-reslope	theta:theta_1	-1.19171435172722839	NA	FALSE
+d-nl-pole-reslope	theta:theta_2	-2.58493706009084789	NA	FALSE
+d-nl-pole-reslope	theta:theta_3	 0.53935854966762342	NA	FALSE

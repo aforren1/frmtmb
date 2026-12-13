@@ -1,0 +1,908 @@
+Only in R: ad-env.R
+Only in R: ald-fixed.R
+Only in R: ald-laplace.R
+Only in R: ald-qmodel.R
+Only in R: allfit.R
+Only in R: autocor-latent.R
+Only in R: autocor-loglik.R
+Only in R: autocor-seam.R
+Only in R: autocor.R
+Only in R: autoscale.R
+Only in R: bf.R
+Only in R: bootstrap.R
+Only in R: brms-names.R
+Only in R: brms-postfit.R
+diff -ru --strip-trailing-cr R/brms-shapes.R C:/Users/adf44/source/r/frmtmb-wt-rel089/dev/rel089-flatfix/r4/files/R/brms-shapes.R
+--- R/brms-shapes.R	2026-12-10 07:51:56.162653400 -0500
++++ C:/Users/adf44/source/r/frmtmb-wt-rel089/dev/rel089-flatfix/r4/files/R/brms-shapes.R	2026-12-11 22:29:05.257667600 -0500
+@@ -324,6 +324,11 @@
+     tcrossprod(A %*% pc$root)
+   }
+   bad <- attr(hyp_prop_var(pc, A), "lost")
++  # a variance of 0 on a row that reads estimated parameters is never a
++  # standard error (sdr_nan_nonpos()): the factor's rows of a lost
++  # parameter are 0, and where jc_nonest() does not mark the row, a lost
++  # threshold showed 0 and an interval of zero width (reference BLAS)
++  bad <- bad | (rowSums(A != 0) > 0 & !(diag(V) > 0))
+   V[bad, ] <- NaN
+   V[, bad] <- NaN
+   dimnames(V) <- list(rows$names, rows$names)
+Only in R: brms-utilities.R
+Only in R: brms-vocabulary.R
+Only in R: ce-levels.R
+diff -ru --strip-trailing-cr R/cert-flat.R C:/Users/adf44/source/r/frmtmb-wt-rel089/dev/rel089-flatfix/r4/files/R/cert-flat.R
+--- R/cert-flat.R	2026-12-11 15:32:59.106292300 -0500
++++ C:/Users/adf44/source/r/frmtmb-wt-rel089/dev/rel089-flatfix/r4/files/R/cert-flat.R	2026-12-11 22:29:05.383281500 -0500
+@@ -90,13 +90,16 @@
+ #' error the standard-error check lost (a limit, a flat direction, a
+ #' bound), a separation, an alias the fit end proved, and the
+ #' parameters of the certificate's other records (cert_build() keeps them
+-#' on the fit; `explained` adds to them). A gp() record names its term,
+-#' and holds the term's sd and length scales. The test reads the
++#' on the fit; `explained` adds to them). A gp() record prints its term's
++#' label and holds the sd and length scales of the blocks it judged, by
++#' their outer names (its `held`, cert_signal()), since one label can
++#' name blocks on several responses, dpars or nlpars. The test reads the
+ #' Hessian of the parameters that remain. A short stop's verdict is about
+ #' the point, so the certificate does not pass its parameters here. Where
+ #' that reading is flat and the standard-error check waited for the first
+ #' use, the check's analysis runs first and the test reads again without
+-#' what it names (`se_first` TRUE).
++#' what it names (`se_first` TRUE); the certificate then gives the
++#' check's report at the fit.
+ #'
+ #' `pars` names the outer parameters whose projection onto the flat
+ #' eigenvectors (all those below 1e-6 of the largest, in the scaled
+@@ -153,8 +156,8 @@
+     # (se_check_at_fit()), so what it names, a variance at its boundary
+     # for one, is not yet held, and a reading with that parameter in can
+     # be flat, or refuse its re-read, where the rest is identified. It runs
+-    # first here, on a fit the test would otherwise flag; its own report
+-    # still waits for the first use
++    # first here, on a fit the test would otherwise flag, and cert_build()
++    # gives its report at the fit (cert_se_first_report())
+     out$se_first <- TRUE
+     an0 <- tryCatch(se_fit_analysis(fit, force = TRUE),
+                     error = keep_missing(NULL))
+@@ -254,10 +257,23 @@
+ #' report that waited for the first use (se_deferred_report()) does not
+ #' warn about them again.
+ #'
++#' Another verdict that says its parameters have no standard error
++#' (a step-function component of an ordinal mixture) takes the same path
++#' with its own reason `why`, which summary() then gives, and unit
++#' directions where it gives no `N`.
++#'
+ #' @noRd
+-cert_flat_lose <- function(fit, outer, N = NULL, H = NULL) {
++cert_flat_lose <- function(fit, outer, N = NULL, H = NULL, why = "flat") {
+   if (!length(outer) || !is.environment(fit$cache)) return(invisible(NULL))
+   se_explain(fit, outer)
++  if (is.null(N)) {
++    on <- outer_par_names(fit)
++    j <- match(outer, on)
++    N <- diag(1, length(on))[, j[!is.na(j)], drop = FALSE]
++  }
++  new <- setdiff(outer, fit$cache$se_flat_named)
++  fit$cache$se_flat_why <- c(fit$cache$se_flat_why,
++                             stats::setNames(rep(why, length(new)), new))
+   fit$cache$se_flat_named <- unique(c(fit$cache$se_flat_named, outer))
+   fit$cache$se_flat_null <- cbind(fit$cache$se_flat_null, N)
+   if (is.matrix(H)) fit$cache$se_flat_hess <- H
+@@ -283,8 +299,10 @@
+   cache <- if (is.environment(fit$cache)) fit$cache else new.env()
+   an <- cache$se_fit_an %||% cache$se_analysis
+   # the flat verdict's own parameters (cert_flat_lose()) explain nothing
+-  # to a second reading
++  # to a second reading; another verdict's lost there still does
+   own <- cache$se_flat_named %||% character(0)
++  own <- own[(cache$se_flat_why[own] %||% rep("flat", length(own))) %in%
++               c("flat", NA)]
+   nms <- c(named, cache$cert_named, names(an$lost),
+            setdiff(c(names(cache$sdr$se_lost),
+                      tryCatch(se_explained_pars(fit)$pars,
+@@ -298,32 +316,9 @@
+                             error = keep_missing(NULL)))) {
+     if (length(alt) == length(on)) hit <- hit | alt %in% nms
+   }
+-  gp <- tryCatch(cert_flat_gp_terms(fit, nms), error = keep_missing(NULL))
+-  hit[gp[gp >= 1L & gp <= length(on)]] <- TRUE
+   which(hit)
+ }
+ 
+-#' The positions of the sd and length scales of each gp() term that
+-#' `nms` names by its label: a gp() verdict (gp_basis_message(),
+-#' gp_exact_white_message()) names the term, in the label it prints
+-#' (`group_name`, else `term_label`), and says what its sd and length
+-#' scales are, so they are that verdict's.
+-#'
+-#' @noRd
+-cert_flat_gp_terms <- function(fit, nms) {
+-  om <- outer_par_map(fit)
+-  th <- which(om$comp == "theta")
+-  out <- integer(0)
+-  for (bk in fit$frame[["re_blocks"]] %||% list()) {
+-    if (!bk[["covstruct"]] %in% c("gp", "hsgp")) next
+-    lab <- bk[["group_name"]] %||% bk[["term_label"]]
+-    if (is.null(lab) || !lab %in% nms) next
+-    ti <- bk[["theta_idx"]]
+-    out <- c(out, th[ti[ti >= 1L & ti <= length(th)]])
+-  }
+-  out
+-}
+-
+ #' The outer Hessian over the positions `free` in the coordinates where
+ #' each fixed design, a nonlinear body's Jacobian and a random slope near
+ #' its intercept's span are well conditioned (reparam_basis(), the
+diff -ru --strip-trailing-cr R/cert.R C:/Users/adf44/source/r/frmtmb-wt-rel089/dev/rel089-flatfix/r4/files/R/cert.R
+--- R/cert.R	2026-12-11 15:34:15.407225900 -0500
++++ C:/Users/adf44/source/r/frmtmb-wt-rel089/dev/rel089-flatfix/r4/files/R/cert.R	2026-12-11 22:30:30.443458800 -0500
+@@ -84,11 +84,17 @@
+ #'     verdict names (an edge, a lost standard error, a separation, a
+ #'     proved alias, a degenerate component of an ordinal mixture) is not
+ #'     named again by the flat-direction test, which reads the parameters
+-#'     that remain with those held. A gp() verdict names its term, and
+-#'     holds that term's sd and length scales. Where the standard-error
++#'     that remain with those held. A gp() verdict holds the sd and
++#'     length scales of the blocks it judged, and no other block: two
++#'     blocks on different responses, dpars or nlpars can have the same
++#'     label. A degenerate component's verdict holds what its directions
++#'     move: a step function's mu, disc and thresholds, and for the other
++#'     endings only the thresholds they name. Where the standard-error
+ #'     check waits for the first standard-error use, and the test reads a
+-#'     flat direction, the check's analysis runs first, so what it names
+-#'     (a variance at zero, for one) is held too; its report still waits.
++#'     flat direction, the check runs first, so what it names (a variance
++#'     at zero, for one) is held too. When the flat-direction test runs
++#'     the waiting standard-error check, the check's report comes at the
++#'     fit.
+ #'     A short stop does not explain a direction.
+ #'   \item "short" with "undetermined" or with "SE": each fires. A stop
+ #'     that is not certified as short does not have its standard errors
+@@ -271,12 +277,17 @@
+ #' also what the code that tells verdicts apart reads, through
+ #' cert_reason()), `pars` the parameters the verdict is about, and `kind`
+ #' "error" for a verdict that `check_se = "stop"` makes an error.
++#' `held` names outer parameters (`theta_k`) the verdict explains beside
++#' `pars`, which the flat-direction test then does not read: a gp()
++#' verdict prints its term's label, which two blocks on different
++#' responses, dpars or nlpars can share, and holds its own blocks.
+ #'
+ #' Inside frm() the condition is taken by cert_collect() and said again at
+ #' the end of the fit; outside, it reaches the caller as it is.
+ #'
+ #' @noRd
+-cert_signal <- function(text, reason, pars = character(0), kind = NULL) {
++cert_signal <- function(text, reason, pars = character(0), kind = NULL,
++                        held = character(0)) {
+   def <- cert_reasons[[reason]]
+   if (is.null(def)) {
+     frm_stop("internal error: no certificate reason \"", reason, "\"",
+@@ -288,6 +299,7 @@
+   rec <- list(level = level, reason = reason,
+               pars = as.character(pars %||% character(0)),
+               text = text, kind = kind, subclass = subclass)
++  if (length(held)) rec$held <- as.character(held)
+   # an error is not taken by cert_collect(): it ends the fit
+   cert_raise(cert_condition(list(rec), level, kind,
+                             pending = !identical(kind, "error")),
+@@ -468,7 +480,7 @@
+   # (kept on the fit, where cert_flat_explained() reads them)
+   if (is.environment(fit$cache)) {
+     fit$cache$cert_named <- unlist(lapply(recs, function(r) {
+-      if (!r$level %in% c("short", "moved")) r$pars
++      if (!r$level %in% c("short", "moved")) c(r$pars, r$held)
+     }))
+   }
+   # check_se = "ignore" skips this reading of the Hessian as it skips the
+@@ -477,6 +489,7 @@
+                 !identical(fit$control$check_se, "ignore")) {
+     tryCatch(cert_flat_check(fit), error = function(e) NULL)
+   }
++  recs <- c(recs, cert_se_first_report(fit, flat))
+   if (isTRUE(flat$flat)) {
+     cert_flat_lose(fit, attr(flat$pars, "outer") %||%
+                      intersect(flat$pars, outer_par_names(fit)),
+@@ -502,6 +515,25 @@
+   list(cert = cert, records = recs)
+ }
+ 
++#' The records of the standard-error check's report on a fit where the
++#' flat-direction test ran that check's analysis first (`flat$se_first`):
++#' what the analysis names explained the reading, so the certificate at
++#' the fit says it, as on a fit whose check does not wait. Left to the
++#' first use, a fit read "edge" or "certified" at frm() and "SE"
++#' after (two gp() fields that trade exactly, waiting).
++#'
++#' @noRd
++cert_se_first_report <- function(fit, flat) {
++  cache <- fit$cache
++  if (!isTRUE(flat$se_first) || !is.environment(cache) ||
++        is.null(cache$se_deferred) || is.null(cache$se_fit_an)) {
++    return(list())
++  }
++  act <- cache$se_deferred
++  cache$se_deferred <- NULL
++  cert_collect(se_report(fit, cache$se_fit_an$lost, act))$records
++}
++
+ #' Outer parameter names in the names brms and the summary give them;
+ #' a name that is not an outer parameter's stays.
+ #'
+Only in R: compat.R
+Only in R: conditional-effects.R
+Only in R: conditional-smooths.R
+Only in R: conditions.R
+Only in R: confint.R
+Only in R: covstruct-seam.R
+Only in R: covstruct.R
+Only in R: curve-cov.R
+Only in R: curve-deriv.R
+Only in R: curve-feature.R
+Only in R: curve.R
+Only in R: data.R
+Only in R: diagnostics.R
+Only in R: draws-generics.R
+Only in R: extension-home.R
+Only in R: extra-deriv.R
+Only in R: families-cdf.R
+Only in R: families-compois.R
+Only in R: families-extreme.R
+Only in R: families-ordbeta.R
+Only in R: families-quantile.R
+Only in R: families-simplex.R
+diff -ru --strip-trailing-cr R/families.R C:/Users/adf44/source/r/frmtmb-wt-rel089/dev/rel089-flatfix/r4/files/R/families.R
+--- R/families.R	2026-12-11 15:36:16.953129400 -0500
++++ C:/Users/adf44/source/r/frmtmb-wt-rel089/dev/rel089-flatfix/r4/files/R/families.R	2026-12-11 22:29:05.632470300 -0500
+@@ -7883,14 +7883,21 @@
+                "where the category's probability would be negative")
+       }), collapse = "; "), ")")
+   }, "")
+-  # the named components' mu and disc, and their thresholds
+-  comp_pars <- function(i, lp = TRUE) {
++  # the named components' mu and disc, and their thresholds: all of
++  # them, or those at the positions `at` of the threshold vector
++  comp_pars <- function(i, lp = TRUE, at = NULL) {
+     k <- dg$component[i]
+     lpk <- fit$frame[["linpreds"]][[linpred_key(resp, paste0("mu", k))]]
+     ob <- if (!is.null(lpk)) ord_lp_block(fit$frame, fit$spec, lpk)
+     om <- outer_par_map(fit)
+-    c(if (lp) se_lp_pars(fit, resp, paste0(c("mu", "disc"), k)),
+-      if (!is.null(ob$comp)) om$names[om$comp == ob$comp])
++    th <- if (!is.null(ob$comp)) om$names[om$comp == ob$comp]
++    # a threshold is its own raw parameter where the family maps one to
++    # one (brms's Intercept[j] is tau_raw_j); otherwise each moves them all
++    if (!is.null(at) && length(th) == length(as.numeric(
++      ord_threshold_values(ob$fam, fit$estimates[[ob$comp]])))) {
++      th <- th[at[at >= 1L & at <= length(th)]]
++    }
++    c(if (lp) se_lp_pars(fit, resp, paste0(c("mu", "disc"), k)), th)
+   }
+   # explained, unless a threshold named by its standard error leaves the
+   # check's own list standing (the class below)
+@@ -7898,9 +7905,28 @@
+     se_explain(fit, unlist(lapply(which(bad), comp_pars)))
+   }
+   # what the verdict's directions are: a step function runs off in its
+-  # slopes and thresholds together, the other degenerate endings in the
+-  # thresholds alone
+-  held <- unlist(lapply(which(bad), function(i) comp_pars(i, step[i])))
++  # slopes and thresholds together; the other endings move only the
++  # thresholds they name, and the placed ones keep their reading (two
++  # run-off thresholds held all six of two components, whose four placed
++  # ones have standard errors of 0.43 to 1.07)
++  ends <- attr(dg, "ends")
++  each <- attr(se, "each")
++  held <- unlist(lapply(which(bad), function(i) {
++    if (step[i]) return(comp_pars(i))
++    e <- ends[[i]]
++    at <- c(if (runoff[i]) e$far,
++            if (isTRUE(dg$collapsed[i])) e$collapsed,
++            if (shut[i]) e$closed,
++            if (unplaced[i]) which(each[[i]] > mixture_ord_se_cut))
++    comp_pars(i, FALSE, unique(at))
++  }))
++  # a step function's estimates run off, and the warning says their
++  # standard errors mean nothing: vcov() and summary() show none, with
++  # that reason, as every verdict that says a standard error does not
++  # exist does. Finite values there were 1.75e5 to 7.28e135 on the
++  # reference BLAS and 1.64e4 to 3.78e4 on OpenBLAS for one fit
++  st <- unlist(lapply(which(step & bad), comp_pars))
++  if (length(st)) cert_flat_lose(fit, st, why = "degenerate")
+   ms <- fit$opt[["mixture_starts"]]
+   n_starts <- if (is.null(ms)) 0 else ms[["starts"]]
+   # no fit runs jittered starts by default (they cost 5 to
+@@ -7960,7 +7986,9 @@
+ #' Attribute `lost`:
+ #' per component, whether the check lost the standard error of one of
+ #' its raw threshold parameters, whose covariance entries are then no
+-#' standard error.
++#' standard error. Attribute `each`: per component, each threshold's
++#' standard error on the same scale (NA where the data place none), so
++#' that a verdict names the threshold above the cut.
+ #'
+ #' `lost_inf = TRUE`, as `mixture_ord_start_class()` asks: a threshold
+ #' the data place that moves with such a parameter reads `Inf`. Read as
+@@ -7982,6 +8010,7 @@
+   K <- rspec$family[["mix"]][["ord"]]$K
+   out <- rep(NA_real_, K)
+   lost_k <- rep(FALSE, K)
++  each <- vector("list", K)
+   attr(out, "lost") <- lost_k
+   if (identical(fit$control$check_se, "ignore")) return(out)
+   sdr <- fit$cache$sdr
+@@ -8034,12 +8063,16 @@
+     if (lost_inf && length(lost_raw)) {
+       v[rowSums(abs(J[, lost_raw, drop = FALSE])) > 0] <- Inf
+     }
++    disc <- stats::median(as.numeric(dp[[paste0("disc", k)]] %||% 1))
++    ek <- rep(NA_real_, nth)
++    ek[keep] <- sqrt(pmax(v, 0) * wm) * disc
++    each[[k]] <- ek
+     v <- v[!is.na(v)]
+     if (!length(v)) next
+-    disc <- stats::median(as.numeric(dp[[paste0("disc", k)]] %||% 1))
+     out[k] <- sqrt(max(v, 0) * wm) * disc
+   }
+   attr(out, "lost") <- lost_k
++  attr(out, "each") <- each
+   out
+ }
+ 
+@@ -8143,6 +8176,12 @@
+ #'   any row gives the category.
+ #' - `weight`: the component's mixing weight, averaged over the rows.
+ #'
++#' Attribute `ends`: per component, the positions in its threshold
++#' vector that each ending names, `far` (no row within 50), `collapsed`
++#' (both of a tied pair) and `closed` (the two that bound the closed
++#' category), so that a verdict holds those thresholds and not the
++#' placed ones.
++#'
+ #' @noRd
+ mixture_ord_degeneracy <- function(fit, resp) {
+   rspec <- fit$spec$responses[[resp]]
+@@ -8173,6 +8212,7 @@
+   }
+   ll0 <- ll_at(dp)
+   out <- NULL
++  ends <- list()
+   for (k in seq_len(mx$K)) {
+     lp <- fit$frame[["linpreds"]][[linpred_key(resp, paste0("mu", k))]]
+     ob <- ord_lp_block(fit$frame, fit$spec, lp)
+@@ -8191,6 +8231,10 @@
+     collapsed <- FALSE
+     closed <- Inf
+     closed_row <- NA_integer_
++    # the thresholds each ending names, by position in tau
++    end_far <- integer(0)
++    end_coll <- integer(0)
++    end_closed <- integer(0)
+     # a threshold that bounds only categories no row takes (thres(x = )
+     # above the data) runs off whatever the component does, and
+     # thres_fit_check() already says so: it is left out here, or every
+@@ -8204,11 +8248,13 @@
+       # the same double up to rounding: a twin of the same likelihood
+       # 1e-15 apart passed where the tied point warned (cum_cum,
+       # seed 5)
+-      if (ob$ordered && length(tg) > 1L &&
+-            any(diff(tg) <= 8 * .Machine$double.eps *
+-                  pmax(1, abs(tg[-1L])) &
+-                  keep[-1L] & keep[-length(keep)])) {
++      tie <- if (ob$ordered && length(tg) > 1L) {
++        which(diff(tg) <= 8 * .Machine$double.eps * pmax(1, abs(tg[-1L])) &
++                keep[-1L] & keep[-length(keep)])
++      }
++      if (length(tie)) {
+         collapsed <- TRUE
++        end_coll <- c(end_coll, jg[c(tie, tie + 1L)])
+       }
+       r <- which(gi == g)
+       if (!length(r) || !any(keep)) next
+@@ -8225,6 +8271,8 @@
+           if (any(!is.na(gap)) && min(gap, na.rm = TRUE) < closed) {
+             closed <- min(gap, na.rm = TRUE)
+             closed_row <- r[mid][which.min(gap)]
++            oc <- own[mid][which.min(gap)]
++            end_closed <- jg[c(oc - 1L, oc)]
+           }
+         }
+       }
+@@ -8232,10 +8280,12 @@
+       reach <- max(reach, A, na.rm = TRUE)
+       # an all-NaN column has no closest row, and min() of nothing
+       # warns
+-      near <- max(near, vapply(seq_len(ncol(A)), function(j) {
++      nj <- vapply(seq_len(ncol(A)), function(j) {
+         v <- A[, j][!is.na(A[, j])]
+         if (length(v)) min(v) else 0
+-      }, 0))
++      }, 0)
++      near <- max(near, nj)
++      end_far <- c(end_far, jg[keep][nj > 50])
+     }
+     # every latent distance of the component doubled at once
+     d2 <- dp
+@@ -8279,7 +8329,10 @@
+                                  closed = closed, closed_row = closed_row,
+                                  weight = mean(exp(rep(lpi[[k]],
+                                                        length.out = n)))))
++    ends[[k]] <- list(far = unique(end_far), collapsed = unique(end_coll),
++                      closed = end_closed)
+   }
++  attr(out, "ends") <- ends
+   out
+ }
+ 
+Only in R: fit-end.R
+Only in R: fit-open-ends.R
+Only in R: fit-restart.R
+Only in R: fit-smooth-sd.R
+Only in R: fit.R
+Only in R: frame.R
+Only in R: frmtmb-package.R
+Only in R: generic-owners.R
+Only in R: gp-by.R
+diff -ru --strip-trailing-cr R/gp-start.R C:/Users/adf44/source/r/frmtmb-wt-rel089/dev/rel089-flatfix/r4/files/R/gp-start.R
+--- R/gp-start.R	2026-12-10 08:39:15.285000700 -0500
++++ C:/Users/adf44/source/r/frmtmb-wt-rel089/dev/rel089-flatfix/r4/files/R/gp-start.R	2026-12-11 22:29:05.761538500 -0500
+@@ -2420,7 +2420,9 @@
+ 
+ #' The conditions for approximate gp() terms whose length scale ran under
+ #' the basis's spacing (gp_basis_white()): a list of up to two
+-#' `list(text, cert, pars, message)`, `cert` the certificate's reason.
++#' `list(text, cert, pars, held, message)`, `cert` the certificate's reason,
++#' `held` the outer names of the judged blocks' sd and length scales
++#' (gp_block_outer()).
+ #' Terms that gp_white_ridge() proves at the white limit get a message,
+ #' as a boundary fit: their sdgp and length scales have no standard
+ #' error there, and the summary says why. The
+@@ -2436,6 +2438,7 @@
+ #' @noRd
+ gp_basis_message <- function(fit) {
+   hits <- character(0)
++  held <- list()
+   flat <- logical(0)
+   short <- logical(0)
+   prod <- character(0)
+@@ -2461,7 +2464,8 @@
+       if (max(abs(fld)) <= 1e-6 * max(abs(eta))) next
+     }
+     hits <- c(hits, bk[["group_name"]] %||% bk[["term_label"]])
+-    wr <- tryCatch(gp_white_ridge(fit, bk), error = function(e) FALSE)
++    held <- c(held, list(gp_block_outer(fit, bk)))
++    wr <-tryCatch(gp_white_ridge(fit, bk), error = function(e) FALSE)
+     # a stop the convergence check doubts is not a boundary fit, whatever
+     # the ridge does with the rest held there (an nl body's coefficient at
+     # code 1 with a gradient of 0.0059)
+@@ -2497,7 +2501,8 @@
+         },
+         " The fitted field and its predictions hold. To read the ",
+         "smoothness, raise k, or fit the exact gp() without k"),
+-      cert = "gp_basis", pars = h, message = TRUE)
++      cert = "gp_basis", pars = h, held = unlist(held[flat]),
++      message = TRUE)
+   }
+   if (any(!flat)) {
+     sh <- hits[!flat & short]
+@@ -2521,11 +2526,24 @@
+       # the field holds and only the split of sdgp and the length scales
+       # is not determined
+       cert = if (length(sh)) "gp_basis_short" else "gp_basis_undetermined",
+-      pars = hits[!flat], message = FALSE)
++      pars = hits[!flat], held = unlist(held[!flat]), message = FALSE)
+   }
+   out
+ }
+ 
++#' The outer names (`theta_k`) of a gp() block's sd and length scales:
++#' what a verdict on the block holds from the flat-direction test. The
++#' label the verdict prints does not tell apart two blocks of one label
++#' on different responses, dpars or nlpars.
++#'
++#' @noRd
++gp_block_outer <- function(fit, bk) {
++  om <- outer_par_map(fit)
++  thn <- om$names[om$comp == "theta"]
++  ti <- bk[["theta_idx"]]
++  thn[ti[ti >= 1L & ti <= length(thn)]]
++}
++
+ #' The hypothesis() string of the quantity a white block's data determine,
+ #' `2 * log(sdgp) + log` of each length scale (`D` times the one length
+ #' scale of an isotropic block in `D` dimensions), in brms's variable
+@@ -2716,9 +2734,9 @@
+     # `check_se` governs as it does the standard-error check's own
+     if (isTRUE(gm$message)) {
+       se_boundary_act(fit$control$check_se, gm$text, cert = gm$cert,
+-                      pars = gm$pars)
++                      pars = gm$pars, held = gm$held)
+     } else if (!is.null(gm$cert)) {
+-      cert_signal(gm$text, gm$cert, pars = gm$pars)
++      cert_signal(gm$text, gm$cert, pars = gm$pars, held = gm$held)
+     } else {
+       frm_warning(gm$text, call. = FALSE, class = gm$class)
+     }
+@@ -2761,7 +2779,8 @@
+ 
+ #' The conditions for exact gp() terms whose length scales ran below the
+ #' distances between their positions (gp_exact_white()): a list of up to
+-#' two `list(text, cert, pars, message)`. A term at its white limit gets a
++#' two `list(text, cert, pars, held, message)`, `held` as in
++#' gp_basis_message(). A term at its white limit gets a
+ #' message, as a boundary fit, and its length scales have no standard
+ #' error; one that stopped on the way there, short of a maximum at a
+ #' longer length scale, gets a warning. A doubted stop (a convergence
+@@ -2775,12 +2794,20 @@
+   }
+   white <- character(0)
+   short <- character(0)
++  held_w <- character(0)
++  held_s <- character(0)
+   for (bk in fit$frame[["re_blocks"]] %||% list()) {
+     if (!identical(bk[["covstruct"]], "gp")) next
+     v <- gp_exact_white(fit, bk)
+     nm <- bk[["group_name"]] %||% bk[["term_label"]]
+-    if (isTRUE(v)) white <- c(white, nm)
+-    if (isTRUE(attr(v, "short"))) short <- c(short, nm)
++    if (isTRUE(v)) {
++      white <- c(white, nm)
++      held_w <- c(held_w, gp_block_outer(fit, bk))
++    }
++    if (isTRUE(attr(v, "short"))) {
++      short <- c(short, nm)
++      held_s <- c(held_s, gp_block_outer(fit, bk))
++    }
+   }
+   terms <- function(h) {
+     paste0(if (length(h) > 1L) "terms " else "term ",
+@@ -2801,7 +2828,7 @@
+         "between them it falls back to its mean"),
+       # a reason a nonlinear fit's restart holds for the fit it keeps
+       # (nl_fit_probed())
+-      cert = "gp_white", pars = white, message = TRUE)
++      cert = "gp_white", pars = white, held = held_w, message = TRUE)
+   }
+   if (length(short)) {
+     out[[length(out) + 1L]] <- list(
+@@ -2810,7 +2837,8 @@
+         "the distances between its positions, but the likelihood still ",
+         "rises toward longer length scales, so the fit stopped short of ",
+         "its maximum: refit from a longer length scale (start =)"),
+-      cert = "gp_white_short", pars = short, message = FALSE)
++      cert = "gp_white_short", pars = short, held = held_s,
++      message = FALSE)
+   }
+   out
+ }
+Only in R: gr-by.R
+Only in R: hazard-containers.R
+Only in R: importance.R
+Only in R: influence.R
+Only in R: insight.R
+Only in R: integrated-design.R
+Only in R: interop.R
+Only in R: joint-sparse.R
+Only in R: links-brms.R
+Only in R: links.R
+Only in R: loo-generics.R
+Only in R: loo.R
+Only in R: me.R
+Only in R: methods-fit.R
+Only in R: mixture-starts.R
+Only in R: multiple.R
+Only in R: objective.R
+Only in R: par-template.R
+Only in R: parse.R
+Only in R: pp-output.R
+Only in R: predict-brms.R
+Only in R: predict.R
+Only in R: priors.R
+Only in R: ps.R
+Only in R: quadrature-nested.R
+Only in R: re-formula.R
+Only in R: refit-data.R
+Only in R: registries.R
+Only in R: sampling-api.R
+Only in R: sandwich.R
+Only in R: scales.R
+diff -ru --strip-trailing-cr R/se-check.R C:/Users/adf44/source/r/frmtmb-wt-rel089/dev/rel089-flatfix/r4/files/R/se-check.R
+--- R/se-check.R	2026-12-10 13:00:58.846059400 -0500
++++ C:/Users/adf44/source/r/frmtmb-wt-rel089/dev/rel089-flatfix/r4/files/R/se-check.R	2026-12-11 22:29:05.890616700 -0500
+@@ -3097,7 +3097,8 @@
+ 
+ #' The parameters the certificate's flat-direction verdict names
+ #' (cert_flat_lose()) lose their standard errors, as the verdict says:
+-#' NaN in what vcov() and summary() show, reason "flat", and the flat
++#' NaN in what vcov() and summary() show, reason "flat" (or that of
++#' another verdict that took this path, `se_flat_why`), and the flat
+ #' directions `N` (natural units, one column each; unit columns where
+ #' none is given) join the directions a prediction must not move along.
+ #' Unlike a separated coefficient, the parameters are not held in what
+@@ -3124,6 +3125,22 @@
+   j <- j[!is.na(j)]
+   if (!length(j) || np != NROW(V0)) return(sdr)
+   lost <- sdr$se_lost %||% stats::setNames(character(0), character(0))
++  # the reason of the verdict that named it (cert_flat_lose()): a
++  # curvature reason the Hessian gave a parameter that verdict names is
++  # its doing, as a separation's is (sdr_sep_lost()). The check lost two
++  # of a step-function component's thresholds "flat" on half the ulp
++  # draws of one fit, and the others with the component's reason
++  why_of <- function(n) {
++    w <- unname(fit$cache$se_flat_why[n] %||% rep(NA, length(n)))
++    w[is.na(w)] <- "flat"
++    w
++  }
++  re <- names(lost) %in% named & lost %in% c("nocurv", "flat", "limit") &
++    why_of(names(lost)) != "flat"
++  if (any(re)) {
++    lost[re] <- why_of(names(lost)[re])
++    sdr$se_lost <- lost
++  }
+   j <- setdiff(j, match(names(lost), nm))
+   if (!length(j)) return(sdr)
+   if (!is.matrix(N) || NROW(N) != np) N <- diag(1, np)[, j, drop = FALSE]
+@@ -3148,7 +3165,7 @@
+   sdr$cov_fixed_prop <- prop
+   sdr$cov.fixed <- shown
+   dimnames(sdr$cov.fixed) <- dimnames(sdr$cov_fixed_prop) <- dn
+-  sdr$se_lost <- c(lost, stats::setNames(rep("flat", length(j)), nm[j]))
++  sdr$se_lost <- c(lost, stats::setNames(why_of(nm[j]), nm[j]))
+   sdr$se_null <- cbind(sdr$se_null %||% matrix(0, np, 0L), N)
+   sdr
+ }
+@@ -3873,13 +3890,14 @@
+ #'
+ #' @noRd
+ se_boundary_act <- function(what, msg, cert = "boundary",
+-                            pars = character(0)) {
++                            pars = character(0), held = character(0)) {
+   # an edge of the certificate (R/cert.R), whose class an error under
+   # "stop" keeps
+   switch(what %||% "warning",
+          ignore = invisible(NULL),
+-         stop = cert_signal(msg, cert, pars = pars, kind = "error"),
+-         cert_signal(msg, cert, pars = pars))
++         stop = cert_signal(msg, cert, pars = pars, kind = "error",
++                            held = held),
++         cert_signal(msg, cert, pars = pars, held = held))
+ }
+ 
+ #' The covariance parameters at the edge of their parameter space: a
+@@ -5330,6 +5348,13 @@
+                             "the estimates run",
+                           " off toward infinity and the optimizer stopped ",
+                           "where its tolerances did"),
++      degenerate = paste0("a component of the ordinal mixture is a step ",
++                          "function of its predictors, a degenerate ",
++                          "boundary where its slopes and thresholds run ",
++                          "off, so ", if (one) "this estimate" else
++                            "these estimates", " and ",
++                          if (one) "its standard error" else
++                            "their standard errors", " mean nothing"),
+       # "or too nearly flat": a curved ridge the profile bends along
+       # slightly is named on a corrected curvature, not on zero
+       flat = paste0("the likelihood is flat along ", it, ", or too nearly ",
+@@ -5382,7 +5407,8 @@
+   out <- character(0)
+   for (r in c("bound", "limit_end", "limit_rise", "limit_sep", "limit_sep1",
+               "limit_sepother", "limit_undefined", "boundary", "gpwhite",
+-              "separation", "short", "flat", "illcond", "concave",
++              "separation", "degenerate", "short", "flat", "illcond",
++              "concave",
+               "shortcor",
+               "kinkre",
+               "nonfinite", "nocurv", ald_se_reason)) {
+Only in R: se-reparam.R
+Only in R: simulate-new.R
+Only in R: simulate-newdata.R
+Only in R: spectral.R
+Only in R: srr-stats-standards.R
+Only in R: start-ls.R
+Only in R: structure.R
+Only in R: subset.R
+Only in R: sugar.R
+Only in R: thres.R
+Only in R: utils.R
+Only in R: weights-unbounded.R
+Only in R: zzz.R
+--- tests/testthat/test-cert-flat.R	2026-12-11 15:40:04.243337300 -0500
++++ C:/Users/adf44/source/r/frmtmb-wt-rel089/dev/rel089-flatfix/r4/files/tests/testthat/test-cert-flat.R	2026-12-11 22:29:06.015658300 -0500
+@@ -320,7 +320,7 @@
+   expect_setequal(nm[names(fit$opt$par) == "theta"], gp_rows)
+ })
+ 
+-test_that("a gp() verdict's term holds its sd and length scales", {
++test_that("a gp() verdict holds the blocks it judged, not its label's", {
+   skip_on_cran()
+   # the second response's gp(x, k = 6) ends at its basis's white limit,
+   # which the gp_basis edge names by the term. Its sd and length scale lie
+@@ -344,7 +344,54 @@
+                      info = k)
+     expect_false(fit$cert$evidence$flat$flat, info = k)
+   }
+-  # every form of the term maps its label to its own sd and length scales:
++  # ys has two fields of the same label as y2's (c written two ways, so
++  # their bases and kernels are the same and their sds trade exactly).
++  # The verdict on y2's field holds y2's sd and length scale only: with
++  # ys's in, the reading is flat (-9.5e-7 on every draw and both BLAS),
++  # where holding every block of the label read 0.932 and the fit read
++  # "edge". The standard-error check names the two sds, at the fit or,
++  # where it waits, run first by the flat test and said at the fit
++  set.seed(41)
++  d$ys <- 1 + 0.5 * d$x + stats::rnorm(60, 0, 0.2)
++  fo <- mvbf(bf(ys ~ gp(x, k = 6, c = 5 / 4) + gp(x, k = 6, c = 1.25)),
++             bf(y2 ~ gp(x, k = 6))) + set_rescor(FALSE)
++  fit_of <- function(dk, wait) {
++    run <- function() suppressWarnings(suppressMessages(frm(fo, data = dk)))
++    if (!wait) return(run())
++    with_mocked_bindings(run(), se_check_at_fit = function(fit) FALSE,
++                         .package = "frmtmb")
++  }
++  for (wait in c(FALSE, TRUE)) for (k in cf_draws) {
++    dk <- d
++    dk$ys <- d$ys * (1 + 2e-15 * k)
++    fit <- fit_of(dk, wait)
++    at <- paste(k, if (wait) "waiting" else "at the fit")
++    expect_identical(fit$cert$level, "se", info = at)
++    expect_identical(fit$cert$evidence$se, "checked", info = at)
++    expect_identical(fit$cert$evidence$flat$se_first, wait, info = at)
++    expect_identical(fit$cert$reasons$gp_basis$pars, "gp(x, k = 6)",
++                     info = at)
++    on <- cf_ns$outer_par_names(fit)
++    own <- lapply(fit$frame$re_blocks, function(bk) {
++      cf_ns$gp_block_outer(fit, bk)
++    })
++    # the three blocks share the label; the response tells them apart
++    is_y2 <- vapply(fit$frame$re_blocks, function(bk) {
++      key <- cf_ns$gp_block_lp(bk, fit$frame)
++      identical(fit$frame$linpreds[[key]]$resp, "y2")
++    }, NA)
++    expect_identical(sum(is_y2), 1L, info = at)
++    expect_true(all(unlist(own[is_y2]) %in% fit$cache$cert_named),
++                info = at)
++    # ys's length scales: no verdict names them
++    ys_ls <- vapply(own[!is_y2], `[`, "", 2L)
++    expect_false(any(ys_ls %in% fit$cache$cert_named), info = at)
++    free <- which(!on %in% unlist(own[is_y2]))
++    H <- cf_ns$cert_flat_hessian(fit$obj, fit$opt$par)$H
++    expect_true(cf_ns$cert_flat_read(H[free, free, drop = FALSE])$flat,
++                info = at)
++  }
++  # every form of the term maps a block to its own sd and length scales:
+   # by-levels, a non-isotropic term, a response of a multivariate model
+   # and a nonlinear parameter's term
+   set.seed(7)
+@@ -356,19 +403,20 @@
+   forms <- list(
+     bf(y ~ gp(x, by = f, k = 6)),
+     bf(y ~ gp(x, z, iso = FALSE, k = 5)),
+-    mvbf(bf(y ~ gp(x, k = 6)), bf(y2 ~ gp(z, k = 6))) + set_rescor(FALSE),
++    mvbf(bf(y ~ gp(x, k = 6)), bf(y2 ~ gp(x, k = 6))) + set_rescor(FALSE),
+     bf(yn ~ a * exp(b * z), a ~ gp(x, k = 6), b ~ 1, nl = TRUE))
+   for (i in seq_along(forms)) {
+     fit <- suppressWarnings(suppressMessages(frm(forms[[i]], data = e)))
+     nm <- cf_ns$cert_flat_names(fit)
++    on <- cf_ns$outer_par_names(fit)
++    seen <- character(0)
+     for (bk in fit$frame$re_blocks) {
+-      lab <- bk$group_name %||% bk$term_label
+-      pos <- cf_ns$cert_flat_gp_terms(fit, lab)
+-      expect_length(pos, length(bk$theta_idx))
+-      expect_true(all(grepl("^(sdgp|lscale)\\(", nm[pos])), info = lab)
+-      # a verdict that names the term holds them
+-      expect_true(all(pos %in% cf_ns$cert_flat_explained(fit, lab)),
+-                  info = lab)
++      own <- cf_ns$gp_block_outer(fit, bk)
++      expect_length(own, length(bk$theta_idx))
++      expect_true(all(grepl("^(sdgp|lscale)\\(", nm[match(own, on)])),
++                  info = i)
++      expect_false(any(own %in% seen), info = i)
++      seen <- c(seen, own)
+     }
+   }
+ })
+@@ -378,8 +426,10 @@
+   # component 1 ends a step function of x (doubling its latent distances
+   # changes the log-likelihood by 3.4e-6), which the ord_unplaced verdict
+   # names; its slope and thresholds run off along that direction, so the
+-  # flat test holds them and does not name it again. About 1.2 s a draw,
+-  # so four draws
++  # flat test holds them and does not name it again, and they have no
++  # standard error. Components 2 and 3 each have one threshold no row is
++  # near; the record holds that one, and their placed thresholds stay in
++  # the reading. About 1.2 s a draw, so four draws
+   set.seed(20261005 + 31)
+   n <- 400
+   x <- stats::rnorm(n)
+@@ -401,6 +451,25 @@
+     expect_true("ord_unplaced" %in% names(rs), info = k)
+     expect_true("mu1_x" %in% rs$ord_unplaced$pars, info = k)
+     expect_null(rs$flat)
++    placed <- c("tau_raw2_1", "tau_raw2_2", "tau_raw3_2", "tau_raw3_3")
++    expect_setequal(rs$ord_unplaced$pars,
++                    c("mu1_x", "tau_raw1_1", "tau_raw1_2", "tau_raw1_3",
++                      "tau_raw2_3", "tau_raw3_1"))
++    on <- cf_ns$outer_par_names(fit)
++    expect_false(any(match(placed, on) %in% cf_ns$cert_flat_explained(fit)),
++                 info = paste(k))
++    fe <- suppressWarnings(fixef(fit))
++    lost <- cf_ns$sdr_of(fit)$se_lost
++    expect_identical(unname(lost[c("mu1_x", "tau_raw1_1")]),
++                     rep("degenerate", 2L), info = paste(k))
++    expect_true(all(is.nan(fe[c("mu1_x", paste0("mu1_Intercept[", 1:3, "]")),
++                           "Est.Error"])), info = paste(k))
++    # a lost threshold has no standard error, never one of 0 (the
++    # reference BLAS showed 0 and an interval of zero width)
++    expect_true(is.nan(fe["mu3_Intercept[1]", "Est.Error"]), info = paste(k))
++    expect_true(all(is.finite(fe[c("mu2_x", "mu3_x", "mu2_Intercept[1]",
++                                   "mu3_Intercept[2]"), "Est.Error"])),
++                info = paste(k))
+   }
+ })
+ 
+@@ -412,7 +481,8 @@
+   # yet held, the design's re-read with it in is too asymmetric to trust,
+   # and the natural reading of the identified design is flat. The check's
+   # analysis runs first, names the sd, and the coefficients keep lm()'s
+-  # standard errors
++  # standard errors. What it names is said at the fit, so the certificate
++  # there is the one after the first use
+   local_mocked_bindings(se_check_at_fit = function(fit) FALSE,
+                         .package = "frmtmb")
+   set.seed(1)
+@@ -428,8 +498,9 @@
+     fl <- fit$cert$evidence$flat
+     expect_true(fl$se_first, info = k)
+     expect_false(fl$flat, info = k)
+-    # the check's own report still waits for the first use, and then
+-    # names the sd at its boundary, an edge
++    # the sd at its boundary, an edge
++    expect_identical(fit$cert$level, "edge", info = k)
++    expect_identical(fit$cert$evidence$se, "checked", info = k)
+     se <- unname(sqrt(diag(suppressWarnings(suppressMessages(vcov(fit))))))
+     expect_lt(max(abs(se / lm_se - 1)), 1e-3)
+     expect_identical(cf_ns$fit_cert(fit)$level, "edge", info = k)
+--- NEWS.md	2026-12-11 19:10:55.878734900 -0500
++++ C:/Users/adf44/source/r/frmtmb-wt-rel089/dev/rel089-flatfix/r4/files/NEWS.md	2026-12-11 22:30:30.492988700 -0500
+@@ -110,12 +110,16 @@
+   field at its basis's white limit, a family parameter at its edge, a
+   separation, a standard error the standard-error check lost, a
+   nonlinear alias, a degenerate component of an ordinal mixture. It reads
+-  the parameters that remain, with those held. A `gp()` verdict names
+-  its term, and holds that term's sd and length scales in every form of
+-  the term (`by =`, non-isotropic, multivariate, nonlinear). Where the
+-  standard-error check waits for the first standard-error use and the
+-  test reads a flat direction, the check's analysis runs first, so a
+-  variance at zero that it names is held too; its report still waits.
++  the parameters that remain, with those held. A `gp()` verdict holds
++  the sd and length scales of the blocks it judged, and no other block.
++  Two blocks on different responses, dpars or nlpars can have the same
++  label. A degenerate component's verdict holds what its directions
++  move: the mu, disc and thresholds of a step function, and for the
++  other endings only the thresholds they name. Where the standard-error
++  check waits for the first standard-error use and the test reads a
++  flat direction, the check runs first, so a variance at zero that it
++  names is held too. When the flat-direction test runs the waiting
++  standard-error check, the check's report comes at the fit.
+   `check_se = "ignore"` skips the test, as it skips the standard-error
+   check.
+ * "Hessian is not positive definite" no longer stops the standard-error
+@@ -135,6 +139,17 @@
+ 
+ ## Standard errors
+ 
++* The parameters of an ordinal mixture component that is a step function
++  of its predictors (its mu, disc and thresholds) have no standard
++  error: `vcov()`, `fixef()`, `summary()` and `confint()` show NaN, and
++  `summary()` gives the reason. The fit-end warning already said that
++  these standard errors mean nothing. On one fit they were finite, from
++  1.75e5 to 7.28e135 with the reference BLAS and from 1.64e4 to 3.78e4
++  with OpenBLAS.
++* A threshold whose standard error the standard-error check lost showed
++  a standard error of 0 and an interval of zero width in `vcov()`,
++  `fixef()` and `summary()` with the reference BLAS. OpenBLAS showed
++  NaN. Such a row is now NaN with every BLAS.
+ * BREAKING: a warning about some parameters now stands in for the
+   standard-error warning of those parameters only. The fit-end warnings
+   of `zero_one_inflated_beta()` (coi), `ordbeta()`, `xbeta()`,

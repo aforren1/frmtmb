@@ -4247,7 +4247,7 @@ resolve_priorlist <- function(fit, pl) {
     if (!length(out) && identical(s$class, "b") && !nzchar(s$coef) &&
           !want_np) {
       # before, this matched nothing and was dropped without a word,
-      # while prior_summary() still listed it (user decision, 2026-09-24)
+      # while prior_summary() still listed it
       frm_stop("Prior target not found (", spec_target(s), "): the ",
                if (nzchar(s$dpar)) paste0(s$dpar, " predictor") else
                  "location predictor",
@@ -4836,8 +4836,8 @@ resolve_priorlist <- function(fit, pl) {
     }
     if (length(fit$spec$responses) == 1L && nzchar(s$resp %||% "")) {
       # brms keys a univariate model's rows by no response, so it refuses
-      # resp = "y" there ("b_y"); frmtmb applied it (user decision,
-      # 2026-09-24)
+      # resp = "y" there ("b_y"); frmtmb applied it, so a script
+      # that gives it fit a model brms refuses
       frm_stop("resp = \"", s$resp, "\" (", spec_target(s), "): resp ",
                "applies only to a multivariate model, and this model has ",
                "one response. Drop resp, as brms requires", call. = FALSE)
@@ -5003,7 +5003,7 @@ resolve_priorlist <- function(fit, pl) {
       # brms keys a correlation prior by group alone and refuses a dpar,
       # an nlpar or a resp on it (L_mub, L_a, L_g__y2), so a script that
       # names one would fit a model brms does not have. `resp` was
-      # frmtmb's own spelling until the user's decision of 2026-11-13
+      # frmtmb's own spelling once, and is refused now as brms refuses it
       for (f in c("dpar", "nlpar", "resp")) {
         v <- s[[f]] %||% ""
         if (!nzchar(v)) next
