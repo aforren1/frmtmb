@@ -1,3 +1,22 @@
+# frmtmb (development version)
+
+## Quadrature
+
+* BREAKING: a `quadrature = TRUE` fit over two nested blocks that sat on a
+  family's stationary point (a skew normal started at `alpha = 0`) is now
+  moved off it on the Laplace objective before the nested rule is anchored,
+  as a fit over one block is. A restart after the rule's loop is kept only
+  where the rule anchored at its end gains, and the loop then goes on from
+  there. Before, the restart ran on the rule frozen at the stationary point.
+  Far from that point the frozen rule read the likelihood too high, and the
+  fit reported that reading: on a skew normal over `(1 | ga/gb)` the
+  restart stopped at `alpha` 2.2e6 to 2.3e7 on 4 of 5 data sets, and the
+  reported log-likelihood was 1.26 to 3.14 above the marginal likelihood at
+  that point and 1.11 to 2.56 above the highest marginal likelihood found,
+  with no warning on one data set. The reported log-likelihood
+  is now always the rule anchored at the reported estimate. The warning
+  that the rule did not settle is raised once, after the restarts.
+
 # frmtmb 0.88.0
 
 ## Families

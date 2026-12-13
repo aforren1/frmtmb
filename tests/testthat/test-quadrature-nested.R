@@ -499,3 +499,93 @@ test_that("a nested fit refuses profiles; its modes have no Est.Error", {
   pr <- confint(f1, method = "profile", parm = "x")
   expect_true(all(is.finite(pr)))
 })
+
+# A skew normal over (1 | ga/gb): 6 x 2 groups of 2 rows, shape 3
+quad_nest_sn_data <- function(seed = 2) {
+  set.seed(seed)
+  ng <- 6; nt <- 4; n <- ng * nt
+  d <- data.frame(ga = factor(rep(seq_len(ng), each = nt)),
+                  gb = factor(rep(c("i", "ii"), length.out = n)),
+                  x = rnorm(n))
+  ab <- interaction(d$ga, d$gb, drop = TRUE)
+  d$y <- 0.2 + 0.5 * d$x + rnorm(ng, 0, 0.7)[d$ga] +
+    rnorm(nlevels(ab), 0, 0.6)[ab] + RTMBdist::rskewnorm2(n, 0, 1, 3)
+  d
+}
+
+# -log L of that model at outer parameters (intercept, slope, log sigma,
+# alpha, log sd of ga, log sd of ga:gb), by adaptive integration over each
+# ga effect and, inside it, each ga:gb effect, with brms's skew normal (mu
+# the mean, sigma the sd); it shares no code with the package
+quad_nest_sn_nll <- function(d, p) {
+  dsn <- function(y, mu, sigma, alpha) {
+    delta <- alpha / sqrt(1 + alpha^2)
+    omega <- sigma / sqrt(1 - 2 * delta^2 / pi)
+    z <- (y - (mu - omega * delta * sqrt(2 / pi))) / omega
+    exp(log(2) - log(omega) + stats::dnorm(z, log = TRUE) +
+          stats::pnorm(alpha * z, log.p = TRUE))
+  }
+  eta <- p[[1]] + p[[2]] * d$x
+  sg <- exp(p[[3]]); al <- p[[4]]; s1 <- exp(p[[5]]); s2 <- exp(p[[6]])
+  tot <- 0
+  for (g in levels(d$ga)) {
+    rows <- which(d$ga == g)
+    cells <- split(rows, droplevels(d$gb[rows]))
+    inner <- function(u, r) {
+      vapply(u, function(uu) stats::integrate(function(t) {
+        vapply(t, function(tt) prod(dsn(d$y[r], eta[r] + s1 * uu + s2 * tt,
+                                        sg, al)), 0) * stats::dnorm(t)
+      }, -9, 9, subdivisions = 500L, rel.tol = 1e-9)$value, 0)
+    }
+    m <- stats::integrate(function(u) {
+      v <- stats::dnorm(u)
+      for (r in cells) v <- v * inner(u, r)
+      v
+    }, -9, 9, subdivisions = 500L, rel.tol = 1e-9)$value
+    tot <- tot - log(m)
+  }
+  tot
+}
+
+# The fit of quad_nest_sn_data() on ulp draw k from alpha = 0, and the
+# reported logLik against the rule anchored at the estimate
+quad_nest_sn_fit <- function(k) {
+  d0 <- quad_nest_sn_data()
+  fo <- bf(y ~ x + (1 | ga / gb))
+  st <- unclass(par_template(fo, data = d0, family = skew_normal()))
+  for (cp in names(st)) {
+    nm <- names(st[[cp]])
+    if (!is.null(nm)) st[[cp]][grepl("alpha", nm)] <- 0
+  }
+  d <- d0
+  d$y <- d0$y * (1 + 2e-15 * k)
+  # the ga:gb sd of these data is at 0, which the SE check names
+  fit <- allow_warnings(
+    frm(fo, data = d, family = skew_normal(), quadrature = TRUE,
+        start = st),
+    "Standard errors are not available for 1 of 6 parameters. theta_2")
+  ll <- as.numeric(logLik(fit))
+  at <- quad_nest_at(fit, fit$opt$par, c(11, 15))[["nested"]]
+  list(fit = fit, d = d, ll = ll, at = at)
+}
+
+test_that("a restart off alpha = 0 reports the nested rule anchored there", {
+  r <- quad_nest_sn_fit(0)
+  expect_false(is.null(r$fit$quad_nested))
+  # the value is the rule anchored at the estimate. The rule frozen at
+  # alpha = 0 read the likelihood 2.28 too high at alpha 2291, where the
+  # escape on it had stopped, and the value reported was that
+  expect_lt(abs(r$ll - r$at) / abs(r$ll), 1e-8)
+  # and not above the integral there
+  ex <- -quad_nest_sn_nll(r$d, r$fit$opt$par)
+  expect_lte((r$ll - ex) / abs(ex), 1e-6)
+})
+
+test_that("the anchored rule is reported on every rounding of the data", {
+  # 19 fits of about 4.5 s
+  skip_on_cran()
+  for (k in 1:19) {
+    r <- quad_nest_sn_fit(k)
+    expect_lt(abs(r$ll - r$at) / abs(r$ll), 1e-8, label = paste("k =", k))
+  }
+})

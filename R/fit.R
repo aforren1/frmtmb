@@ -1928,16 +1928,17 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
   # returned, and replacing that optimum would leave them describing a
   # point the fit no longer reports.
   if (is.null(imp)) {
-    # under quadrature quad_fit() already escaped on the Laplace objective
-    # (its rule is anchored there); the escape on the rule runs again, and
+    # under quadrature quad_fit() and quad_nest_fit() already escaped on
+    # the Laplace objective (the rule is anchored there), and each passes
+    # a score, its rule anchored at a point; the escape on the rule runs
+    # again, and
     # its record must not erase the first one's. The rule's optimum can
     # walk back onto the point after the Laplace escape left it: skipping
     # the rule's escape then left skew normals 1.45 to 6.67 below 0.82.0
     esc_lap <- if (!is.null(integrate)) opt$stationary_escape
     opt <- escape_stationary(obj, opt, frame, ctl_opt, bounds, par_units,
                              verbose = vb, tally = tally,
-                             score = if (!is.null(integrate) &&
-                                           is.null(qnest)) qf$score,
+                             score = if (!is.null(integrate)) qf$score,
                              hold = if (!is.null(integrate) &&
                                           is.null(qnest)) qf$hold)
     # kept also when the rule's escape did not run: a rule fit that did
@@ -1959,6 +1960,31 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
         quad_runoff_warn()
       }
     }
+    # the nested rule frozen at the loop's estimate read a skew normal's
+    # escape 1.26 to 3.14 too high in log-likelihood, at alpha 2.2e6 to
+    # 2.3e7, and that was reported: a restart's end is kept only where
+    # the rule anchored there gains, and the loop then goes on from it
+    if (!is.null(qnest) && !identical(opt$par, qf_par)) {
+      if (qf$gains(opt$par)) {
+        obj <- NULL
+        qf$obj <- NULL
+        qs <- qf$settle(opt)
+        obj <- qs$obj
+        opt <- qs$opt
+        qf$info <- qs$info
+        qf$msg <- qs$msg
+      } else {
+        # the rule's escape ran and kept nothing: its record says so
+        esc <- opt$stationary_escape
+        opt <- qf$opt
+        if (!is.null(esc)) {
+          esc[intersect(c("gain", "kept_pulled"), names(esc))] <- 0
+          opt$stationary_escape <- esc
+        }
+        if (!is.null(esc_lap)) opt <- stationary_escape_keep(opt, esc_lap)
+        obj$fn(opt$par)
+      }
+    }
     if (is.null(integrate)) {
       # with random effects the Hessian costs 2 p inner solves, so only
       # a near-collinear fixed design pays for it (newton_polish())
@@ -1972,6 +1998,10 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                " in log-likelihood")
       }
     }
+  }
+  # said once the restarts above have moved the estimate or not
+  if (!is.null(qnest) && !is.null(qf$msg)) {
+    frm_warning(qf$msg, call. = FALSE, class = "frmtmb_quad_unsettled")
   }
 
   # a random slope far out in its column's units is reported at the

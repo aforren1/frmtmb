@@ -821,8 +821,15 @@ quad_nest_mem_plain_kb <- 67.6
 #' reaches the edge of the box doubles the radius; a rejected one cuts it
 #' to a quarter of its step, and three rejections in a row end the loop:
 #' the rule's own error then hides any smaller improvement. A loop that
-#' ends without a stationary anchor warns with class
-#' `frmtmb_quad_unsettled`.
+#' ends without a stationary anchor leaves the text of a warning of class
+#' `frmtmb_quad_unsettled` in `msg`, which fit_assembled() raises once
+#' the restarts after the loop have had their say.
+#'
+#' Besides the fit, returns `score(par)`, the rule anchored at `par` on
+#' doubles (NA where none anchors), which ranks the endings of the
+#' escape on the frozen tape; `gains(par)`, whether that rule is no worse
+#' there than at the estimate; and `settle(opt)`, the loop again from a
+#' restart's estimate that gains.
 #'
 #' @noRd
 quad_nest_fit <- function(nll, template, random, map, lap_obj, control,
@@ -847,6 +854,14 @@ quad_nest_fit <- function(nll, template, random, map, lap_obj, control,
   }
   lap_opt <- optimize_obj(lap_obj, control, bounds, par_units)
   if (vb) vb_stage("quadrature warm start", t0, vb_opt_detail(lap_opt))
+  # the rule is anchored at this optimum, so a stall on a family's
+  # declared stationary point is escaped here, on the Laplace objective,
+  # as quad_fit() does. The frozen rule anchored at the stall misreads a
+  # far ending: on a skew normal over (1 | ga/gb) anchored at alpha = 0
+  # it read the likelihood 0.23 high at alpha 30 and 1.93 high at 1.6e7,
+  # and the escape on that rule alone ran out to there
+  lap_opt <- escape_stationary(lap_obj, lap_opt, frame, control, bounds,
+                               par_units, verbose = vb)
   freeze <- function(at, first) {
     if (vb) tf <- vb_now()
     anc <- quad_nest_anchor(lap_obj, plan, at)
@@ -870,94 +885,147 @@ quad_nest_fit <- function(nll, template, random, map, lap_obj, control,
     g <- try(max(abs(fz$obj$gr(at) * units)), silent = TRUE)
     if (inherits(g, "try-error")) NA_real_ else g
   }
-  par <- lap_opt$par
-  np <- length(par)
-  lo <- rep_len(bounds$lower %||% -Inf, np)
-  hi <- rep_len(bounds$upper %||% Inf, np)
-  fz <- freeze(par, TRUE)
-  grad <- grad_at(fz, par)
-  settled <- is.finite(grad) && grad < control$grad_tol
-  opt <- lap_opt
-  moved <- 0
-  radius <- 1
-  rejected <- 0L
-  k <- 0L
-  while (!settled && k < rounds && rejected < 3L) {
-    k <- k + 1L
-    if (vb) t0 <- vb_now()
-    box <- list(lower = pmax(lo, par - radius / units),
-                upper = pmin(hi, par + radius / units))
-    opt <- optimize_obj(fz$obj, control, box, par_units, verbose = vb,
-                        start_par = par)
-    cand <- opt$par
-    step <- max(abs((cand - par) * units))
-    f_old <- fz$value
-    # the old tape is released before the new one is built: two alive
-    # at once doubled the peak memory
-    fz <- NULL
-    gc(verbose = FALSE)
-    fz <- freeze(cand, FALSE)
-    ok <- is.finite(fz$value) && fz$value <= f_old + 1e-8 * max(1, abs(f_old))
-    if (ok) {
-      moved <- step
-      par <- cand
-      grad <- grad_at(fz, par)
-      settled <- is.finite(grad) && grad < control$grad_tol
-      if (step >= 0.9 * radius) radius <- 2 * radius
-      rejected <- 0L
-    } else {
-      radius <- step / 4
-      rejected <- rejected + 1L
-      fz <- NULL
-      gc(verbose = FALSE)
-      fz <- freeze(par, FALSE)
-      grad <- grad_at(fz, par)
-    }
-    if (vb) {
-      vb_stage("nested quadrature round", t0,
-               paste0(if (ok) "accepted" else "rejected", " a step of ",
-                      format(step, digits = 3), ", objective ",
-                      format(fz$value, digits = 8), ", re-anchored grad ",
-                      format(grad, digits = 3), ", radius ",
-                      format(radius, digits = 3)))
-    }
-    if (ok && step < 1e-8) break
-  }
-  opt$par <- par
-  opt$objective <- fz$value
-  quad_nest_check_bound(frame, opt$objective, nlp, template, par, map)
-  rule_err <- NA_real_
-  big <- NULL
-  if (!settled) {
-    # the size of the rule's own error at the estimate: the same integral
-    # by a larger rule, on doubles (no tape). On two
-    # unsettled designs the fit was 1.7e-2 and 6.2e-2 from a reference
-    big <- as.integer(ifelse(nodes < 21L, 21L, nodes + 10L))
-    rule_err <- tryCatch({
+  # the rule anchored at `par` and evaluated there on doubles, NA where
+  # none anchors (a non-positive conditional precision); memoized by
+  # point, as quad_fit()'s score is
+  scored <- new.env(parent = emptyenv())
+  rule_at <- function(par, k = nodes) {
+    tryCatch({
       anc <- quad_nest_anchor(lap_obj, plan, par)
       pl <- imp_par_list(template, par, map)
-      qb <- quad_nest_objective(frame, plan, anc, big, pl, nlp)
+      qb <- quad_nest_objective(frame, plan, anc, k, pl, nlp)
       qb$prime(pl)
-      abs(qb$fn(pl) - fz$value)
+      as.numeric(qb$fn(pl))
     }, error = function(e) NA_real_)
-    frm_warning("quadrature = TRUE did not settle the nested rule: after ",
-                k, " round(s) the rule anchored at the estimate still has ",
-                "a gradient of ", format(grad, digits = 3), " there, and ",
-                "the last round moved the estimates by ",
-                format(moved, digits = 3), ". The log-likelihood is the ",
-                "rule anchored at the reported estimate, but that estimate ",
-                "is not its maximum, and the rule's own error there is of ",
-                "the order of ", format(rule_err, digits = 2), " (the ",
-                "log-likelihood at ", nodes[[1L]], " x ", nodes[[2L]],
-                " nodes against ", big[[1L]], " x ", big[[2L]], "). More ",
-                "nodes (frmtmb_control(quad_nodes = )) are not a sure ",
-                "remedy on such a design: the error need not fall as they ",
-                "rise", call. = FALSE, class = "frmtmb_quad_unsettled")
   }
-  list(obj = fz$obj, opt = opt,
-       info = list(nodes = nodes, rounds = k, settled = settled,
-                   moved = moved, grad = grad, rule_error = rule_err,
-                   rule_error_nodes = big, memory = mem))
+  score <- function(par) {
+    key <- paste(sprintf("%a", par), collapse = ",")
+    if (!is.null(scored[[key]])) return(scored[[key]])
+    v <- rule_at(par)
+    v <- if (length(v) == 1L && is.finite(v)) v else NA_real_
+    scored[[key]] <- v
+    v
+  }
+  np <- length(lap_opt$par)
+  lo <- rep_len(bounds$lower %||% -Inf, np)
+  hi <- rep_len(bounds$upper %||% Inf, np)
+  # the loop from `opt$par`, whose freshly anchored rule is `fz`
+  rounds_from <- function(opt, fz) {
+    par <- opt$par
+    grad <- grad_at(fz, par)
+    settled <- is.finite(grad) && grad < control$grad_tol
+    moved <- 0
+    radius <- 1
+    rejected <- 0L
+    k <- 0L
+    while (!settled && k < rounds && rejected < 3L) {
+      k <- k + 1L
+      if (vb) t0 <- vb_now()
+      box <- list(lower = pmax(lo, par - radius / units),
+                  upper = pmin(hi, par + radius / units))
+      opt <- optimize_obj(fz$obj, control, box, par_units, verbose = vb,
+                          start_par = par)
+      cand <- opt$par
+      step <- max(abs((cand - par) * units))
+      f_old <- fz$value
+      # the old tape is released before the new one is built: two alive
+      # at once doubled the peak memory
+      fz <- NULL
+      gc(verbose = FALSE)
+      fz <- freeze(cand, FALSE)
+      ok <- is.finite(fz$value) &&
+        fz$value <= f_old + 1e-8 * max(1, abs(f_old))
+      if (ok) {
+        moved <- step
+        par <- cand
+        grad <- grad_at(fz, par)
+        settled <- is.finite(grad) && grad < control$grad_tol
+        if (step >= 0.9 * radius) radius <- 2 * radius
+        rejected <- 0L
+      } else {
+        radius <- step / 4
+        rejected <- rejected + 1L
+        fz <- NULL
+        gc(verbose = FALSE)
+        fz <- freeze(par, FALSE)
+        grad <- grad_at(fz, par)
+      }
+      if (vb) {
+        vb_stage("nested quadrature round", t0,
+                 paste0(if (ok) "accepted" else "rejected", " a step of ",
+                        format(step, digits = 3), ", objective ",
+                        format(fz$value, digits = 8), ", re-anchored grad ",
+                        format(grad, digits = 3), ", radius ",
+                        format(radius, digits = 3)))
+      }
+      if (ok && step < 1e-8) break
+    }
+    opt$par <- par
+    opt$objective <- fz$value
+    quad_nest_check_bound(frame, opt$objective, nlp, template, par, map)
+    rule_err <- NA_real_
+    big <- NULL
+    msg <- NULL
+    if (!settled) {
+      # the size of the rule's own error at the estimate: the same
+      # integral by a larger rule, on doubles (no tape). On two
+      # unsettled designs the fit was 1.7e-2 and 6.2e-2 from a reference
+      big <- as.integer(ifelse(nodes < 21L, 21L, nodes + 10L))
+      rule_err <- abs(rule_at(par, big) - fz$value)
+      msg <- paste0(
+        "quadrature = TRUE did not settle the nested rule: after ",
+        k, " round(s) the rule anchored at the estimate still has ",
+        "a gradient of ", format(grad, digits = 3), " there, and ",
+        "the last round moved the estimates by ",
+        format(moved, digits = 3), ". The log-likelihood is the ",
+        "rule anchored at the reported estimate, but that estimate ",
+        "is not its maximum, and the rule's own error there is of ",
+        "the order of ", format(rule_err, digits = 2), " (the ",
+        "log-likelihood at ", nodes[[1L]], " x ", nodes[[2L]],
+        " nodes against ", big[[1L]], " x ", big[[2L]], "). More ",
+        "nodes (frmtmb_control(quad_nodes = )) are not a sure ",
+        "remedy on such a design: the error need not fall as they ",
+        "rise")
+    }
+    list(obj = fz$obj, opt = opt, msg = msg,
+         info = list(nodes = nodes, rounds = k, settled = settled,
+                     moved = moved, grad = grad, rule_error = rule_err,
+                     rule_error_nodes = big, memory = mem))
+  }
+  # A restart after the loop (escape_stationary(), mo_search()) runs on
+  # the tape frozen at the loop's estimate, which reads a far point
+  # wrong. Its ending is a candidate round of the loop: the caller keeps
+  # it only when the rule anchored there is no worse than the loop's own
+  # value (`gains`), as the loop accepts a round, and then the loop goes
+  # on from it (`settle`). The caller releases its tape in between, so
+  # that two are not alive at once. The restarts' records stay with the
+  # estimate
+  st <- new.env(parent = emptyenv())
+  gains <- function(par) {
+    v <- score(par)
+    is.finite(v) && v <= st$ref + 1e-8 * max(1, abs(st$ref))
+  }
+  settle <- function(opt) {
+    res <- rounds_from(opt, freeze(opt$par, FALSE))
+    for (nm in c("stationary_escape", "stationary_escape_laplace",
+                 "mo_search", "nonfinite_trials")) {
+      if (!is.null(opt[[nm]])) res$opt[[nm]] <- opt[[nm]]
+    }
+    st$ref <- res$opt$objective
+    res
+  }
+  # built in a frame of its own: the closures above keep this function's
+  # frame alive, and the tape must not be held there
+  finish <- function(res) {
+    # the escape's record, which escape_stationary() keeps measurable
+    res$opt$stationary_escape <- lap_opt$stationary_escape
+    st$ref <- res$opt$objective
+    res$score <- score
+    res$gains <- gains
+    res$settle <- settle
+    res
+  }
+  finish(rounds_from(lap_opt, freeze(lap_opt$par, TRUE)))
 }
 
 #' A log-likelihood above its family's bound is not reported. For a
