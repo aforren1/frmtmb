@@ -417,6 +417,7 @@ frechet_fit_check <- function(fit, resp) {
     return(invisible(NULL))
   }
   if (gain < 0) return(invisible(NULL))
+  se_explain(fit, se_lp_pars(fit, resp, c("mu", "nu")))
   frm_warning("frechet: nu ", of, "ran to 1 + ", at, ", the edge at ",
               "nu = 1, and the likelihood does not fall toward it (it ",
               "changes by ", format(gain, digits = 3), " closer to the ",
@@ -770,6 +771,11 @@ gev_fit_check <- function(fit, resp) {
     return(invisible(NULL))
   }
   dll <- if (!dpar_has_predictor(fit$spec, lp)) gev_xi_slope(fit, lp)
+  # the edge is the support's end, mu - sigma / xi, so a warning below
+  # is about the coefficients of all three
+  if (is.null(dll) || !is.finite(dll) || abs(dll) > 0.1) {
+    se_explain(fit, se_lp_pars(fit, resp, c("mu", "sigma", "xi")))
+  }
   if (is.null(dll) || !is.finite(dll)) {
     frm_warning("gen_extreme_value: xi ", of, "reaches ", at, ", within ",
                 "1e-3 of the edge at -1. Below -1 the likelihood has no ",

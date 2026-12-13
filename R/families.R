@@ -3702,6 +3702,9 @@ zoi_beta_fit_check <- function(fit, resp) {
            if (n0 > 0L) "y" else "1 - y", ", or hold coi at a value ",
            "with bf(coi = )")
   }
+  se_explain(fit, if (n0 + n1 == 0L) outer_par_names(fit) else {
+    se_lp_pars(fit, resp, "coi")
+  })
   frm_warning("zero_one_inflated_beta: the response ",
               if (length(fit$spec$responses) > 1L) paste0(resp, " "),
               what, call. = FALSE)
@@ -3857,6 +3860,7 @@ xbeta_fit_check <- function(fit, resp) {
     }
   }
   if (is.null(why)) return(invisible(NULL))
+  se_explain(fit, se_lp_pars(fit, lp = lp))
   frm_warning("xbeta: the response ",
               if (length(fit$spec$responses) > 1L) paste0(resp, " "),
               "has no exact 0 or 1, so only the interior shape places ",
@@ -5746,6 +5750,10 @@ ord_fit_check <- function(fit, resp, k = NULL) {
          any(lpm[["idx"]] %in% e$idx))
   }, NA))
   dnm <- paste0("disc", sfx)
+  om <- outer_par_map(fit)
+  se_explain(fit, c(se_lp_pars(fit, lp = lp, cols = j), if (!pinned) {
+    c(om$names[om$comp == tau_nm], se_lp_pars(fit, lp = lpm))
+  }))
   frm_warning(fam[["family"]], ": ", dnm, " has an intercept",
               if (spans) {
                 paste0(" (its columns, ",
@@ -7658,6 +7666,7 @@ mixture_ord_ident_check <- function(fit, resp, fam, mx) {
     np <- length(fit$opt$par)
     n_held <- mixture_ord_n_held(fit, held)
     if (np - n_held > n_id) {
+      se_explain(fit, outer_par_names(fit))
       frm_warning(fam[["family"]], ": no distributional parameter has a ",
                   "predictor, so every row has the same category ",
                   "distribution", if (length(nth) > 1L) " in its group",
@@ -7684,6 +7693,7 @@ mixture_ord_ident_check <- function(fit, resp, fam, mx) {
         all(vapply(hu, function(d) one_number(lp_of(d)), NA)) &&
         all(vapply(thetas, function(d) one_number(lp_of(d)), NA)) &&
         n_free - n_hold > K) {
+    se_explain(fit, se_lp_pars(fit, resp, c(hu, thetas)))
     frm_warning(fam[["family"]], ": with ", paste(hu, collapse = ", "),
                 " and the mixing weights each a single number, the ",
                 "likelihood sees only P(Y = 0) and each component's ",
@@ -7709,6 +7719,7 @@ mixture_ord_ident_check <- function(fit, resp, fam, mx) {
     same(function(cp) cp[["threshold"]] %||% "flexible")
   if (isTRUE(mx$shared) && no_mu && !isTRUE(fam[["extra_cat"]]) &&
         identical_comps) {
+    se_explain(fit, se_lp_pars(fit, resp, thetas))
     frm_warning(fam[["family"]], ": order = \"mu\" shares the thresholds, ",
                 "and no mu<k> has a predictor, so the components are one ",
                 "distribution and the mixing weights are not in the ",
@@ -7872,6 +7883,18 @@ mixture_ord_degenerate_check <- function(fit, resp, only = NULL) {
                "where the category's probability would be negative")
       }), collapse = "; "), ")")
   }, "")
+  # the named components' mu, disc and thresholds, unless a threshold
+  # named by its standard error leaves the check's own list standing
+  # (the class below)
+  if (!any(unplaced) && !any(nose & !bad)) {
+    se_explain(fit, unlist(lapply(dg$component[bad], function(k) {
+      lpk <- fit$frame[["linpreds"]][[linpred_key(resp, paste0("mu", k))]]
+      ob <- if (!is.null(lpk)) ord_lp_block(fit$frame, fit$spec, lpk)
+      om <- outer_par_map(fit)
+      c(se_lp_pars(fit, resp, paste0(c("mu", "disc"), k)),
+        if (!is.null(ob$comp)) om$names[om$comp == ob$comp])
+    })))
+  }
   ms <- fit$opt[["mixture_starts"]]
   n_starts <- if (is.null(ms)) 0 else ms[["starts"]]
   # no fit runs jittered starts by default (they cost 5 to

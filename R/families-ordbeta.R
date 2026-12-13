@@ -431,6 +431,7 @@ ordbeta_fit_check <- function(fit, resp) {
            "value with bf(xi = )")
   }
   runs <- c(if (no0) "xi", if (no0 || no1) "kappa")
+  se_explain(fit, se_lp_pars(fit, resp, runs))
   frm_warning("ordbeta: the response ",
               if (length(fit$spec$responses) > 1L) paste0(resp, " "),
               what, ". The likelihood has no maximum in the cutpoints, ",

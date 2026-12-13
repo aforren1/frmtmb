@@ -2199,8 +2199,8 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     flat_msg <- nl_flat_message(obj, opt, frame, fit)
     if (!is.null(flat_msg)) {
       frm_warning(flat_msg, call. = FALSE)
-      # explains every lost parameter but a bound-held one (se_report())
-      fit$cache$se_explained <- "nl_flat"
+      # explains the coefficients it names, and no others (se_report())
+      se_explain(fit, attr(flat_msg, "pars"))
     }
   }
   if (se) {
@@ -6530,18 +6530,22 @@ nl_flat_message <- function(obj, opt, frame, fit = NULL) {
   # nonlinear parameter '' ...")
   if (!length(load)) return(NULL)
   pars <- unique(sub("_.*$", "", load))
-  paste0("The coefficients ", paste(load, collapse = ", "),
-         " of the nonlinear parameter", if (length(pars) > 1L) "s", " ",
-         paste0("'", pars, "'", collapse = ", "), " are not identified: ",
-         "at the optimum the likelihood is flat along a combination of ",
-         "them (its curvature there is below ", format(nl_flat_tol),
-         " of the largest), so the estimates are one point of many and ",
-         "their standard errors are not finite. Two parameters that ",
-         "enter only through their sum or difference while their ",
-         "formulas share terms do this (a + b with a ~ 1 + x and ",
-         "b ~ 1 + x). Drop the shared terms from all but one formula, or ",
-         "put a prior on one parameter's coefficients, which then alone ",
-         "sets the split")
+  msg <- paste0(
+    "The coefficients ", paste(load, collapse = ", "),
+    " of the nonlinear parameter", if (length(pars) > 1L) "s", " ",
+    paste0("'", pars, "'", collapse = ", "), " are not identified: ",
+    "at the optimum the likelihood is flat along a combination of ",
+    "them (its curvature there is below ", format(nl_flat_tol),
+    " of the largest), so the estimates are one point of many and ",
+    "their standard errors are not finite. Two parameters that ",
+    "enter only through their sum or difference while their ",
+    "formulas share terms do this (a + b with a ~ 1 + x and ",
+    "b ~ 1 + x). Drop the shared terms from all but one formula, or ",
+    "put a prior on one parameter's coefficients, which then alone ",
+    "sets the split")
+  # the outer names of the coefficients it names, which the
+  # standard-error check then does not warn about again (se_explain())
+  structure(msg, pars = onames[match(load, labels)])
 }
 
 #' @noRd

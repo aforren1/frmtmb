@@ -40,16 +40,10 @@ fit_end_checks <- function(fit) {
     fam_nm <- resp$family[["family"]]
     # A family's own verdict on where its fit landed (a threshold no row
     # places, an unidentified disc intercept or coi, a degenerate
-    # mixture component) names the parameters and the remedy, so the
-    # standard-error warning that would follow it is not raised.
-    explained <- function(w) {
-      # an ordinal mixture's threshold read off the standard errors leaves
-      # the standard-error check's list of lost parameters to be said
-      if (inherits(w, "frmtmb_ord_unplaced")) return(invisible(NULL))
-      if (is.environment(fit$cache)) fit$cache$se_explained <- fam_nm
-    }
-    tryCatch(withCallingHandlers(fc(fit, resp$resp_name),
-                                 warning = explained), error = function(e) {
+    # mixture component) records the parameters it names (se_explain()),
+    # whose standard-error warning is then not raised; the others keep
+    # theirs.
+    tryCatch(fc(fit, resp$resp_name), error = function(e) {
       frm_warning("The '", fam_nm, "' family's post$fit_check hook failed ",
                   "after the fit finished, so whatever it checks was not ",
                   "checked: ", conditionMessage(e),

@@ -924,6 +924,13 @@ thres_fit_check <- function(fit, resp, fam = NULL, comp = NULL) {
   free <- setdiff(th[["unident"]], held)
   if (!length(free)) return(invisible(NULL))
   lab <- thres_labels(fam, sum(th[["nthres"]]))[free]
+  # a flexible block holds one internal parameter per threshold; another
+  # structure's internal parameters each move every threshold
+  om <- outer_par_map(fit)
+  blk <- om$names[om$comp == comp]
+  se_explain(fit, if (identical(th[["type"]] %||% "flexible", "flexible")) {
+    blk[free[free <= length(blk)]]
+  } else blk)
   frm_warning("thres(): the threshold", if (length(free) > 1L) "s",
               " Intercept[", paste(lab, collapse = "], Intercept["), "] ",
               if (length(free) > 1L) "bound" else "bounds",

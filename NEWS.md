@@ -1,3 +1,44 @@
+# frmtmb (development version)
+
+## Standard errors
+
+* BREAKING. A warning about some parameters now stands in for the
+  standard-error warning of those parameters only. The fit-end warnings
+  of `zero_one_inflated_beta()` (coi), `ordbeta()`, `xbeta()`,
+  `frechet()`, `gen_extreme_value()`, the `thres()` thresholds and the
+  ordinal families' `disc` and mixtures, and the nonlinear warning that
+  coefficients are not identified, each stood in for every lost standard
+  error but one a bound holds. A group standard deviation at 0 beside
+  them then lost its boundary message: on `y ~ a + b + c * x` with
+  `a ~ 1 + (1 | g)` and no group effect, on 20 of 20 draws. A
+  `post$fit_check` hook of another package names no parameters, so its
+  warning now stands in for none.
+* BREAKING. The separation warning is about the objective the fit
+  maximized. It no longer fires where a proper, bounded prior on a
+  coefficient that the separating direction moves gives that objective
+  a maximum along the direction. That is every density except `flat`
+  and except a gamma or beta prior with a shape below 1, which is
+  infinite at an end of its support. A `bernoulli()` fit of
+  `y ~ z` with `y = z > 0` and `normal(0, 2)` on the slope now keeps its
+  standard errors, which are those of the penalized logistic Hessian.
+  Without a prior, or with priors only on coefficients that the
+  direction does not move, the warning stays. A prior can also be too
+  weak for its curvature to be measured at the estimates: the
+  standard-error check finds no curvature on a coefficient that the
+  separating direction moves. Such a fit (`normal(0, 1e5)` or wider on
+  that slope) is told that only the prior holds those coefficients, and
+  the standard errors of every coefficient that the direction moves are
+  dropped. Keeping the intercept's gave one 89 percent too small at
+  `normal(0, 1e7)`.
+* BREAKING. A family's fit-end warning no longer turns off the rule for
+  a fit that stopped short of its maximum. When a fit has a convergence
+  warning, its standard errors are those of the stop, and they are not
+  checked again. A family warning on the same fit used to remove that
+  rule. The standard-error check then dropped every standard error,
+  with no reason of its own. For `gen_extreme_value(link_xi =
+  "identity")` with xi at its edge, the intercept's standard error was
+  NaN; now it is 0.109, the stop's, under the convergence warning.
+
 # frmtmb 0.88.0
 
 ## Families
