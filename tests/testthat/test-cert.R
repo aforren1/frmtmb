@@ -130,7 +130,9 @@ test_that("a non-zero code measured at the maximum is certified", {
   # 120 columns and a group, whose nlminb run ends on its evaluation cap
   # (code 1, "(9)") a Newton step of 2.89e-6 from the maximum: the same
   # measurement that certifies a "false convergence (8)" stop certifies
-  # it, and nothing contradicts the level
+  # it, and nothing contradicts the level. Which draws reach the cap, if
+  # any, moves with the runner's CPU (none on some ubuntu and windows
+  # runners), so the case below forces the code at the maximum
   skip_on_cran()
   set.seed(21)
   n <- 2000
@@ -140,13 +142,11 @@ test_that("a non-zero code measured at the maximum is certified", {
   y0 <- stats::rnorm(n, 1 + X[, 1])
   fo <- stats::as.formula(paste("y ~", paste(colnames(X), collapse = " + "),
                                 "+ (1 | g)"))
-  codes <- integer(0)
   for (k in 0:4) {
     dd$y <- y0 * (1 + 2e-15 * k)
     r <- cert_conds(frm(fo, data = dd))
     info <- paste("draw", k)
     f <- r$value
-    codes <- c(codes, f$opt$convergence)
     expect_length(r$warnings, 0L)
     expect_true(f$cert$level %in% c("certified", "edge"), info = info)
     expect_false("code" %in% names(f$cert$reasons), info = info)
@@ -155,11 +155,14 @@ test_that("a non-zero code measured at the maximum is certified", {
       expect_lte(f$cert$evidence$newton_gain, 2e-5)
     }
   }
-  # the measured case: the cap is reached on some of the draws, which
-  # ones by rounding (the unperturbed data on the reference BLAS, the
-  # third and fifth draws on OpenBLAS 0.3.32); every draw above is
-  # certified either way
-  expect_true(any(codes != 0L))
+  # the forced case: an optimizer that reaches the maximum but reports
+  # the cap's code is certified on every rounding
+  cap9 <- function(par, fn, gr, lower, upper, control) {
+    o <- stats::nlminb(par, fn, gr, lower = lower, upper = upper)
+    list(par = o$par, objective = o$objective, convergence = 1L,
+         message = paste("function evaluation limit reached without",
+                         "convergence (9)"))
+  }
   # the guard's absent case: a code-9 report of a stop really short of
   # the maximum stays short, on every rounding of the data
   short9 <- function(par, fn, gr, lower, upper, control) {
@@ -185,6 +188,16 @@ test_that("a non-zero code measured at the maximum is certified", {
     expect_false(r$value$cert$evidence$at_max, info = info)
     expect_length(r$warnings, 1L)
     expect_s3_class(r$warnings[[1L]], "frmtmb_cert_short")
+    r <- cert_conds(frm(y ~ x, data = d, family = poisson(),
+                        start = list(beta = c(-3, 3)),
+                        control = frmtmb_control(optimizer = cap9,
+                                                 restarts = 0)))
+    expect_identical(r$value$opt$convergence, 1L)
+    expect_identical(r$value$cert$level, "certified", info = info)
+    expect_false("code" %in% names(r$value$cert$reasons), info = info)
+    expect_true(r$value$cert$evidence$at_max, info = info)
+    expect_lte(r$value$cert$evidence$newton_gain, 2e-5)
+    expect_length(r$warnings, 0L)
   }
 })
 
