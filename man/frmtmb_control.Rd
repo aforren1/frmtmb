@@ -229,34 +229,58 @@ level is absorbed by the intercept - and its standard deviation
 collapses to zero. It is checked only where the fixed design of the
 term's predictor holds the term's column (an intercept, or a factor
 coded without one): under \code{0 + x} the one level is a shift of its
-own, and its standard deviation is estimated. Structured blocks over several terms per level
+own, and its standard deviation is estimated. In a nonlinear model,
+it is also checked where the formula reads the term's nlpar and
+another nlpar only through their sum (\code{a + b}, \code{exp(a + b)}). The
+fixed design of the other nlpar must then hold the term's column.
+Structured blocks over several terms per level
 (\code{ar1()}, \code{us()}, the spatial covariance structures) are never
 flagged: one grouping level there is a single realization of a
 field, which is the normal way to write them.}
 
 \item{check_olre}{What to do about an observation-level random
-effect - one level per row - on a gaussian or lognormal
-response: \code{"warning"} (default), \code{"ignore"}, or \code{"stop"}. Its
-variance is confounded with the residual standard deviation, so
-only their sum is identified and the split between them is
-arbitrary. That is so where \code{sigma} is free in each cell of its
-design and the effect adds to it: the design of \code{sigma} is an
-intercept, factors or their interactions (its rank is the number of
-its distinct rows), it has no term of its own, the weights and the
-offset of \code{sigma} do not differ inside a cell, and the link is the
-identity. Then each cell identifies only the sum of the two
-variances. A numeric predictor of \code{sigma}, weights or an offset that
-differ inside a cell, a term of its own, or another link separate
-them, and the check is skipped. A student response is not checked:
-its tails tell the two apart. The check is skipped when \code{sigma} is not free to absorb
-it - a \code{se()} response or a constant \code{sigma} - which is the
-random-effects meta-analysis, and for discrete families, where an
-observation-level term is the usual overdispersion model. It is
-also skipped for the known-structure blocks \code{gr(cov = )},
-\code{gr(prec = )} and \code{equalto()}: their level covariance is not
-proportional to the identity, so the block and the residual are
-separately identified. That is the animal model with one
-measurement per individual.}
+effect (one level per row) on a gaussian or lognormal response:
+\code{"warning"} (default), \code{"ignore"}, or \code{"stop"}. Where the check
+fires, the variance of the effect is confounded with the residual
+standard deviation. Only their sum is identified, and the split
+between them is arbitrary. The check fires only where all of these
+are true:
+\itemize{
+\item the link of the predictor that the effect enters is the identity;
+\item the fixed design of \code{sigma} is saturated over its distinct rows,
+so its rank is the number of distinct rows. Such a design is an
+intercept, factors or their interactions. A numeric predictor
+with only two values is in effect a factor. An intercept and one
+\code{mo()} term also qualify, and the cells are then the levels of
+the \code{mo()} variable;
+\item \code{sigma} has no other term of its own;
+\item \code{w * exp(-2 * o)} is the same on every row of a cell, where \code{w}
+is the weight and \code{o} is the offset of \code{sigma}. With a \code{mo()}
+term, it is the same on every row, so that the trade keeps the
+order of the cell variances;
+\item the weights of each cell sum to its rows with a positive weight.
+A weight multiplies the log-likelihood of its row, so other
+weights identify the split.
+}
+
+Then each cell identifies only the sum of the two variances.
+Elsewhere the check is skipped, because the two are separately
+identified. A random effect on \code{sigma} (\code{sigma ~ 1 + (1 | g)}) or
+another term of its own also separates them. But it does so only
+through the distribution of that term, so the split can be weakly
+identified. A student response is not checked. Where \code{nu} is small,
+its tails tell the two apart. As \code{nu} grows, the two become almost
+confounded and their standard errors become large. A \code{nu} that goes
+to its upper limit is reported with the standard errors that it
+loses. The check is skipped where \code{sigma} is not free to absorb the
+effect: a \code{se()} response or a constant \code{sigma}. That is the
+random-effects meta-analysis. The check is also skipped for
+discrete families, where an observation-level term is the usual
+overdispersion model. It is also skipped for the known-structure
+blocks \code{gr(cov = )}, \code{gr(prec = )} and \code{equalto()}. Their level
+covariance is not proportional to the identity, so the block and
+the residual are separately identified. That is the animal model
+with one measurement per individual.}
 
 \item{check_se}{What to do when a converged fit has parameters with
 no standard error: \code{"warning"} (default), \code{"ignore"}, or \code{"stop"}.

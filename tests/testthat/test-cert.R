@@ -518,13 +518,17 @@ test_that("a structure's verdict is given only where it confounds", {
                   y = 1 + x + rnorm(n, 0, 0.5) + rnorm(n, 0, 0.6 / sqrt(w)),
                   lsig = log(0.6))
   olre <- "gives every observation its own random effect"
-  for (fo in list(y ~ x + (1 | obs), y | weights(w_half) ~ x + (1 | obs))) {
-    r <- conds(frm(fo, data = d))
-    expect_identical(r$fit$cert$level, "se")
-    expect_identical(names(r$fit$cert$reasons), "olre")
-    expect_setequal(r$fit$cert$reasons$olre$pars,
-                    c("sd_obs__Intercept", "sigma_(Intercept)"))
-  }
+  r <- conds(frm(y ~ x + (1 | obs), data = d))
+  expect_identical(r$fit$cert$level, "se")
+  expect_identical(names(r$fit$cert$reasons), "olre")
+  expect_setequal(r$fit$cert$reasons$olre$pars,
+                  c("sd_obs__Intercept", "sigma_(Intercept)"))
+  # a weight multiplies its row's log-likelihood, so weights of 0.5 add
+  # 0.5 * log(sigma) per row and pull the observation-level sd to 0
+  r <- conds(frm(y | weights(w_half) ~ x + (1 | obs), data = d))
+  expect_false(any(grepl(olre, r$w, fixed = TRUE)))
+  expect_false("olre" %in% names(r$fit$cert$reasons))
+  expect_identical(r$fit$cert$level, "edge")
   for (fo in list(bf(y | weights(w) ~ x + (1 | obs)),
                   bf(y ~ x + (1 | obs), sigma ~ 0 + offset(lsig)))) {
     r <- conds(frm(fo, data = d))
@@ -571,6 +575,152 @@ test_that("a structure's verdict is given only where it confounds", {
   expect_identical(r$fit$cert$level, "certified")
   expect_false(any(grepl("single level", r$w, fixed = TRUE)))
   expect_lt(abs(VarCorr(r$fit)$g1$sd[1, "Estimate"] - 1.0065), 1e-3)
+})
+
+test_that("an observation-level sd confounded through mo(), not a group", {
+  # each fit is checked before it starts, so the verdicts read the
+  # model, not the point the optimizer reaches
+  olre <- "gives every observation its own random effect"
+  warned <- function(r, txt) {
+    any(vapply(r$warnings, function(w) {
+      grepl(txt, conditionMessage(w), fixed = TRUE)
+    }, NA))
+  }
+  set.seed(1)
+  n <- 400
+  d <- data.frame(x = rnorm(n), z = sample(1:4, n, TRUE),
+                  obs = factor(seq_len(n)),
+                  h = factor(sample(seq_len(30), n, TRUE)))
+  # sigma ~ mo(z) is a + b * m_z with m monotone: it reaches every
+  # monotone set of cell sds, and the trade keeps their order
+  d$y <- 1 + d$x + rnorm(n, 0, 0.5) +
+    rnorm(n, 0, c(0.3, 0.5, 0.6, 1.0)[d$z])
+  r <- cert_conds(frm(bf(y ~ x + (1 | obs), sigma ~ mo(z)), data = d))
+  expect_true(warned(r, olre))
+  expect_identical(r$value$cert$level, "se")
+  expect_setequal(as.character(r$value$cert$reasons$olre$pars),
+                  c("sd_obs__Intercept", "sigma_(Intercept)", "sigma_moz",
+                    "zeta1_1", "zeta1_2"))
+  # the simplex is explained with the rest, not lost a second time
+  expect_false("lost_se" %in% names(r$value$cert$reasons))
+  # a slope of sigma moves it inside each cell of z
+  d$y2 <- 1 + d$x + rnorm(n, 0, 0.5) +
+    rnorm(n, 0, exp(log(c(0.3, 0.5, 0.6, 1.0))[d$z] + 0.6 * d$x))
+  r <- cert_conds(frm(bf(y2 ~ x + (1 | obs), sigma ~ mo(z) + x), data = d))
+  expect_false(warned(r, olre))
+  expect_false("olre" %in% names(r$value$cert$reasons))
+  # a random effect on sigma ties its levels through their normal law,
+  # and no verdict holds. The check runs on the frame, before any fit
+  u <- rnorm(30, 0, 0.4)
+  d$y3 <- 1 + d$x + rnorm(n, 0, 0.5) + rnorm(n, 0, 0.6 * exp(u[d$h]))
+  r <- cert_conds(frm(bf(y3 ~ x + (1 | obs), sigma ~ 1 + (1 | h)),
+                      data = d, dry_run = "frame"))
+  expect_false(warned(r, olre))
+  expect_null(attr(r$value, "se_explained"))
+  # a numeric predictor of sigma with two values is a factor, and
+  # weights of 0.5 and 1.5 sum to the rows and cancel in
+  # w * exp(-2 * o) with the offset: each cell is one sum
+  d$x2 <- rep(c(0, 1), length.out = n)
+  d$w <- rep(c(0.5, 1.5), length.out = n)
+  d$o <- 0.5 * log(d$w)
+  for (fo in list(bf(y ~ x + (1 | obs), sigma ~ x2),
+                  bf(y | weights(w) ~ x + (1 | obs),
+                     sigma ~ 1 + offset(o)))) {
+    r <- cert_conds(frm(fo, data = d))
+    expect_true(warned(r, olre))
+    expect_identical(r$value$cert$level, "se")
+    expect_true("olre" %in% names(r$value$cert$reasons))
+  }
+  # weights that do not sum to the rows (0.5 and 1.2 with the same
+  # offset, or 0.8 throughout) add (1 - w) * log(sigma) per row: the
+  # observation-level sd has its maximum at 0
+  d$w2 <- rep(c(0.5, 1.2), length.out = n)
+  d$o2 <- 0.5 * log(d$w2)
+  d$w3 <- 0.8
+  for (fo in list(bf(y | weights(w2) ~ x + (1 | obs),
+                     sigma ~ 1 + offset(o2)),
+                  bf(y | weights(w3) ~ x + (1 | obs)))) {
+    r <- cert_conds(frm(fo, data = d))
+    expect_false(warned(r, olre))
+    expect_false("olre" %in% names(r$value$cert$reasons))
+    expect_identical(r$value$cert$level, "edge")
+  }
+  # an offset of sigma that differs between the mo() levels moves their
+  # sigmas by different amounts, which the monotone order can block:
+  # the observation-level sd has a strict maximum
+  set.seed(7)
+  m <- 1000
+  e <- data.frame(x = rnorm(m), z = sample(1:4, m, TRUE),
+                  obs = factor(seq_len(m)))
+  e$o <- c(0, 0.7, 0, 0.7)[e$z]
+  e$y <- 1 + e$x + rnorm(m, 0, 0.5) + rnorm(m, 0, 0.5 * exp(e$o))
+  r <- cert_conds(frm(bf(y ~ x + (1 | obs), sigma ~ mo(z) + offset(o)),
+                      data = e))
+  expect_false(warned(r, olre))
+  expect_false("olre" %in% names(r$value$cert$reasons))
+})
+
+test_that("the structure checks read a design with no columns as none", {
+  # NCOL(NULL) is 1 before R 4.4.0, where a NULL random-effect design
+  # of sigma once read as a term and switched the check off
+  ns <- asNamespace("frmtmb")
+  old_ncol <- new.env(parent = ns)
+  old_ncol$NCOL <- function(x) if (is.null(x)) 1L else base::NCOL(x)
+  with_old_ncol <- function(f) {
+    environment(f) <- old_ncol
+    f
+  }
+  set.seed(3)
+  n <- 60
+  d <- data.frame(x = rnorm(n), x2 = rep(c(0, 1), length.out = n),
+                  obs = factor(seq_len(n)), g1 = factor("a"))
+  d$y <- 1 + d$x + rnorm(n)
+  fr <- cert_conds(frm(bf(y ~ x + (1 | obs), sigma ~ x2), data = d,
+                       dry_run = "frame"))$value
+  bk <- fr$re_blocks[[1L]]
+  lp <- fr$linpreds[[bk$components[[1L]]$lp_key]]
+  expect_null(fr$linpreds[[ns$linpred_key(lp$resp, "sigma")]]$Z)
+  expect_true(ns$olre_confounded(fr, lp))
+  expect_true(with_old_ncol(ns$olre_confounded)(fr, lp))
+  fr <- cert_conds(frm(bf(y ~ a + b, a ~ 1, b ~ 0 + (1 | g1), nl = TRUE),
+                       data = d, dry_run = "frame"))$value
+  bk <- fr$re_blocks[[1L]]
+  lp <- fr$linpreds[[bk$components[[1L]]$lp_key]]
+  # cannot fail: the one NULL design (mu's) is skipped before NCOL()
+  expect_identical(ns$nlev1_body_partner(fr, lp, bk), "a")
+  expect_identical(with_old_ncol(ns$nlev1_body_partner)(fr, lp, bk), "a")
+})
+
+test_that("a one-level term is lost where the formula adds another nlpar", {
+  nlev <- "has a single level"
+  set.seed(4)
+  n <- 200
+  d <- data.frame(x = rnorm(n), g1 = factor("a"),
+                  f = factor(rep(c("p", "q"), length.out = n)))
+  d$y <- 1.7 + rnorm(n, 0, 0.6)
+  d$ye <- exp(0.5 + 0.1 * d$x) + rnorm(n, 0, 0.3)
+  # the formula reads a and b only through a + b, and the fixed design
+  # of a holds the one level's column: the shift is a's
+  for (fo in list(bf(y ~ a + b, a ~ 1, b ~ 0 + (1 | g1), nl = TRUE),
+                  bf(y ~ a + b, a ~ 0 + f, b ~ 0 + (1 | g1), nl = TRUE),
+                  bf(ye ~ exp(a + b), a ~ 1 + x, b ~ 0 + (1 | g1),
+                     nl = TRUE))) {
+    r <- cert_conds(frm(fo, data = d))
+    msgs <- vapply(r$warnings, conditionMessage, "")
+    expect_true(any(grepl(nlev, msgs, fixed = TRUE)))
+    expect_true(any(grepl("nlpar 'a'", msgs, fixed = TRUE)))
+    expect_identical(r$value$cert$reasons$nlev_1$pars, "sd_g1__b_Intercept")
+  }
+  # under b * x, or where a has no constant, the one shift is estimated
+  d$y_slope <- 1 + 0.7 * d$x + rnorm(n, 0, 0.6)
+  for (fo in list(bf(y_slope ~ a + b * x, a ~ 1, b ~ 0 + (1 | g1),
+                     nl = TRUE),
+                  bf(y ~ a + b, a ~ 0 + x, b ~ 0 + (1 | g1), nl = TRUE))) {
+    r <- cert_conds(frm(fo, data = d))
+    msgs <- vapply(r$warnings, conditionMessage, "")
+    expect_false(any(grepl(nlev, msgs, fixed = TRUE)))
+    expect_false("nlev_1" %in% names(r$value$cert$reasons))
+  }
 })
 
 test_that("a structure, a prior end and a failed flat test are recorded", {

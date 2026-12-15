@@ -607,7 +607,11 @@ test_that("a free coefficient that moves one cell's rows alone is refused", {
                prior = P("normal(0, 1)", class = "Intercept"))
   expect_true(is.finite(as.numeric(logLik(r1$fit))))
   expect_identical(r1$fit$opt$convergence, 0L)
-  expect_true(all(grepl(olre, r1$warns, fixed = TRUE)))
+  # the cells' weights sum to 32 and 42 over 40 rows each, so the
+  # observation-level sd is not confounded: its maximum is at 0
+  expect_false(any(grepl(olre, r1$warns, fixed = TRUE)))
+  expect_false("olre" %in% names(r1$fit$cert$reasons))
+  expect_identical(r1$fit$cert$level, "edge")
   # the absent case: every cell bounded, and a slope that reaches no
   # row's limit alone
   r <- allow_warnings(

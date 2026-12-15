@@ -1,3 +1,47 @@
+# frmtmb (development version)
+
+* BREAKING: the observation-level check also gives its verdict ("olre")
+  where `sigma` is an intercept and one `mo()` term, as in
+  `bf(y ~ x + (1 | obs), sigma ~ mo(z))`. The `mo()` term reaches every
+  monotone set of cell values over the levels of `z`. A change of the
+  observation-level variance keeps the order of the cell variances. So
+  each level identifies only the sum of the two variances. Before, such
+  a fit read "se" with the reason "lost_se", which does not say why.
+  The verdict names the simplex of the `mo()` term too. It needs the
+  same `w * exp(-2 * o)` on every row, where `w` is the weight and `o`
+  the offset of `sigma`.
+* BREAKING: the observation-level check no longer warns where `sigma`
+  has a random effect, as in `sigma ~ 1 + (1 | h)`. The check did not
+  see the random effect. It gave the verdict "olre" on fits whose two
+  standard deviations have standard errors. The normal law of the group
+  effects separates the two, but only weakly.
+* BREAKING: the observation-level check no longer warns on weights that
+  do not sum to the rows with a positive weight in each cell of `sigma`.
+  A weight multiplies the log-likelihood of its row, so such weights
+  identify the split between the two variances. Before, constant weights
+  of 0.5, or weights of 0.5 and 1.2 with a `sigma` offset that cancels
+  them in `w * exp(-2 * o)`, gave the verdict "olre". Such fits have
+  their maximum with the observation-level standard deviation at 0, and
+  now read "edge".
+* BREAKING: the one-level check ("nlev_1") also looks through a
+  nonlinear formula. A one-level term on one nlpar can be lost where the
+  formula reads that nlpar and another only through their sum (`a + b`,
+  `exp(a + b)`). It is lost where the fixed design of the other nlpar
+  holds the column of the term, as in
+  `bf(y ~ a + b, a ~ 1, b ~ 0 + (1 | g), nl = TRUE)` with one level of
+  `g`. Before, such a fit read "edge" with the boundary message only.
+* The observation-level check runs its test of the cells of `sigma`
+  only on a block with one level per row. Before, it ran on every
+  grouped block, at a cost of 0.11 s per block at 1e5 rows and 1.2 s at
+  1e6 rows.
+* `?frmtmb_control` states the observation-level rule in full. In each
+  cell of `sigma`, `w * exp(-2 * o)` must be the same on every row, and
+  the weights must sum to the rows with a positive weight. A numeric
+  predictor of `sigma` with two values is in effect a factor, so the
+  check applies to it. A student response is not checked. Its tails
+  separate the two variances where `nu` is small, and their standard
+  errors become large as `nu` grows.
+
 # frmtmb 0.89.1
 
 * In an ordinal mixture, a component with a threshold that no row is

@@ -4541,6 +4541,8 @@ se_explained_pars <- function(fit) {
       if (!is.null(lp) && identical(lp[["par"]], "betad")) {
         out <- c(out, bd[lp[["idx"]]])
       }
+      # the simplex of a mo() term on sigma moves along with its cells
+      for (m in lp[["mo"]]) out <- c(out, om$names[om$comp == m$zeta])
     }
   }
   list(pars = c(out[!is.na(out)], sep))
