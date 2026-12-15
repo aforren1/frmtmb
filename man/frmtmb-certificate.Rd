@@ -48,8 +48,12 @@ one (separation, the Frechet and generalized extreme value edges).}
 \item{not certified: short}{Class \code{frmtmb_cert_short}, a warning. The
 point may not be the maximum. The reason names the check: the
 optimizer's code, the gradient, the gain of a Newton step, a
-search that did not settle, a proof that is only local, or a stop
-at a pole or a saddle. A quadrature rule that did not settle or
+search that did not settle, a proof that is only local, a stop
+at a pole or a saddle, a higher point that only one start of the
+start check reached (the search may be thin there; the fit need
+not be wrong), or a start check whose fit from a higher end failed, did not
+end above the first fit ("lost"), or is not at a maximum by its
+own checks ("irregular"). A quadrature rule that did not settle or
 ran off, a local mode of a posterior that has no maximum, a stop
 at the end of a prior's support that is not shown to be the
 maximum, and a family's objective that is a floor at the estimate
@@ -57,7 +61,10 @@ are short too.
 The estimates and standard errors are those of the stop.}
 \item{not certified: undetermined}{Class \code{frmtmb_cert_undetermined},
 a warning. At the point the data do not determine a combination of
-the named parameters. Their standard errors are not finite (\code{NaN}
+the named parameters. A start check that could not read the fit's
+own objective at its point (reason "starts_unread", no parameters
+named) is undetermined too: whether a higher point exists is not
+known. Their standard errors are not finite (\code{NaN}
 in \code{\link[=vcov]{vcov()}} and \code{\link[=confint]{confint()}}, \code{NA} in the random-effect table of
 \code{\link[=summary]{summary()}}); the others keep the inverse of the Hessian with that
 direction removed. A separation that only a proper prior holds is
@@ -93,7 +100,10 @@ flat-direction test does not read those parameters again.}
 A refusal is an error (class \code{frmtmb_error}), and no fit is returned.
 Class \code{frmtmb_cert_moved}, a message, is news rather than a verdict: a
 search found a higher point than the first fit and \code{frm()} returns that
-fit.
+fit. From the start check, the fit returned is a fit of the model from
+the higher end, with its own standard errors and verdicts; a verdict of
+that fit (a proof that is only local, say) is said even where the
+starts agree.
 
 Each of these classes is also of class \code{frmtmb_cert}, so
 \code{tryCatch(frmtmb_cert = )} or \code{withCallingHandlers(frmtmb_cert = )}
@@ -151,31 +161,40 @@ generalized linear model of a family and link the theorem covers
 (gaussian with the identity link, poisson with the log link, the
 binomial and bernoulli families with the logit, probit and cloglog
 links, the ordinal families, and a few more), without random
-effects, smooths or a distributional submodel, and with no prior or
+effects, smooths, a distributional submodel or a censored or
+truncated response (the theorem is about each row's density, not
+the probability of a window), and with no prior or
 only log-concave ones (normal, exponential, logistic, uniform, a
 bound, gamma and beta with shapes of at least 1; not student_t or
 cauchy). The local checks passed, and the maximum is the global
 one.}
 \item{T2, "local"}{Every other model of a family with one maximum per
 data set in practice: random intercepts, smooths, distributional
-submodels, autocorrelation. The local checks passed: the optimizer's
+submodels, autocorrelation, a censored or truncated response. The
+local checks passed: the optimizer's
 code, the gradient, a Newton step from the stop, the standard-error
 check and the flat-direction test. A local check does not search for
-another maximum.}
-\item{T3, "local"}{A model that can have several maxima: a nonlinear
-body, a \code{gp()} term, a \code{mo()} term or a random slope, or a family
-whose likelihood
-has several maxima (\code{asym_laplace()}, \code{skew_normal()}, \code{student()},
-the zero-inflated families, the extreme-value families,
-\code{quantile_elf()}). The local checks passed, and the searches that
-such a model's class runs found nothing higher, where they ran (the
-sign patterns of a nonlinear body, the starts of a random slope
-under autoscale, the start scan of a \code{gp()} term). No check compares
-several starts around the cold start, so "certified" says that the
-point is a maximum, not that it is the highest.}
-\item{U, "local"}{The families of frmtmb.eam, frmtmb.learn,
-frmtmb.coupling and frmtmb.latent, \code{custom_family()}, \code{mixture()}
-and an ODE body: as T2.}
+another maximum. \code{frmtmb_control(starts = )} with a positive number
+runs the start check on T1 and T2 too, and "certified" on T2 then
+means "searched".}
+\item{T3, "searched"}{A model that can have several maxima: a
+nonlinear body, a \code{gp()} term, a \code{mo()} term or a random slope, or a
+family whose likelihood has several maxima (\code{asym_laplace()},
+\code{skew_normal()}, \code{student()}, the zero-inflated families, the
+extreme-value families, \code{shifted_lognormal()}, \code{von_mises()},
+\code{quantile_elf()}). On T3, "certified" means "searched": the local
+checks passed, and no start of the start check's 16 around the
+default start ended higher than the point reported (by more than
+1e-3 in log-likelihood). Where a start ended
+higher, the fit is the one from that end, with its own checks, and
+a message of class \code{frmtmb_cert_moved} says so. It does not say that
+the point is the global maximum: a higher maximum that no start
+reaches is not found. \code{frmtmb_control(starts = 0)} turns the start
+check off, and the tier's "certified" is then "local".}
+\item{U, "local"}{A family that states no tier: the families of
+frmtmb.eam, frmtmb.learn, frmtmb.coupling and frmtmb.latent,
+\code{custom_family()} without \verb{tier =}, \code{mixture()}, and an ODE body: as
+T2. The start check does not run on it, whatever \code{starts} says.}
 \item{NC, "none"}{An \verb{importance =} fit, whose objective is a Monte
 Carlo estimate: no gradient criterion applies.}
 }
@@ -196,8 +215,34 @@ the checks that ran (\code{checks}).}
 \item{\code{evidence}}{The number of every check: the optimizer's code and
 message, the largest gradient and the projected one, the gain of a
 Newton step from the stop, the state of the standard-error check and
-the parameters it lost with their reasons, and the result of the
-flat-direction test, or the error that stopped it (\code{error}).}
+the parameters it lost with their reasons, the result of the
+flat-direction test, or the error that stopped it (\code{error}), and,
+where the start check ran, \code{starts}: the number of starts (\code{k}),
+whether an end was higher (\code{moved}) and by how much (\code{gain}, the
+gain the refit reached where it is kept), how
+many of the fit and the ends reached the highest point (\code{reach})
+and whether that is at least two (\code{agree}), whether the fit's own
+value could be read, so that the ends could be compared with it
+(\code{comparable}), the coordinates the
+values were read in (\code{tape}, "user" or "centered"; "anchored" for
+a quadrature fit, read with the rule anchored at each point), the
+ends outside the admissible region (\code{rejected}) and the runs that
+stopped with an error (\code{failed}), what became of the fit from a
+higher end (\code{refit}: "none", "kept", "failed", "lost" where it did
+not end above the first fit, "unreached" where the reading was
+anchored and its fit did not reach it, so the gain is not
+evidence, "refused" where it ended in a nonlinear body's gap whose
+fit frm() refuses, or "irregular" where it ended above the first
+fit but its own checks do not place it at a maximum and the first
+fit passes them), the objective (minus the log-likelihood, in
+\code{tape}'s coordinates) at the fit's point (\code{value}) and at each end
+kept (\code{values}), the seconds of the runs, of reading their ends and
+of that fit (\code{seconds}), and per start the evaluations it took, the
+first at which it came within 1e-3 of the fit's value, its
+convergence code,
+its seconds, its end's value in \code{tape}'s coordinates (NA where the
+run failed) and whether that end is admissible (\code{runs}, a matrix,
+one row per start in start order).}
 }
 A standard-error check that waits for the first standard-error use (see
 \code{check_se} in \code{\link[=frmtmb_control]{frmtmb_control()}}) has state "deferred" in \code{fit$cert}; its

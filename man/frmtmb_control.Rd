@@ -91,8 +91,11 @@ engages at a spread of 1e-3 (see \code{autoscale}), and \code{diagnose()}
 reports badly scaled columns whether or not the gradient noticed.
 
 Such a fit is certified by its local checks: \code{fit$cert$scope} names
-the checks that ran, and no check compares several starts around the
-default one (see \code{\link{frmtmb-certificate}}).
+the checks that ran. On a model of tier T3 the start check also
+compares the fit with the ends of 16 starts around the default one
+(\code{starts}), and reads two points within 1e-3 of each other as the
+same maximum; on the other tiers no check compares several starts
+unless \code{starts} asks (see \code{\link{frmtmb-certificate}}).
 
 Lower it for a stricter fit and a stricter warning; both readings
 move together. \code{diagnose()} reports every number the verdict used.}
@@ -424,9 +427,109 @@ measured cost, so its prediction can be several times its peak. At
 the default nodes, 3000 Bernoulli rows took about 0.5 GB, 3000
 Student rows 5.3 GB, and 40 censored Beta rows 3.7 GB.}
 
-\item{starts}{The number of jittered starts for a \code{\link[=mixture]{mixture()}} of
-ordinal families, or \code{NULL} (default) for none. \code{0} also turns off
-the swapped start (below). After the fit from the default start, the
+\item{starts}{The number of starts of the start check, and of the
+jittered starts of a \code{\link[=mixture]{mixture()}} of ordinal families. \code{NULL}
+(default) runs the start check with 16 starts on a model of tier T3
+(a nonlinear body, a \code{gp()} term, a random slope or a \code{mo()} term on
+a family that states its tier, or a family whose likelihood can have
+several maxima; see "Scope" in \link{frmtmb-certificate}) and no start
+check on the other tiers, and no jittered starts. A positive number
+runs the start check with that many starts on a model of tier T1, T2
+or T3, and that many jittered starts on an ordinal mixture. \code{0} turns
+off the start check, the jittered starts and the swapped start
+(below). A model of tier U (a \code{\link[=mixture]{mixture()}}, \code{custom_family()}, most
+extension families, an ODE body) runs no start check whatever this
+says: such a model can have a degenerate limit, such as a mixture
+component's collapse, that the check would rank as the highest point.
+
+The start check. After the fit, \code{\link[=frm]{frm()}} runs the optimizer from the
+start the fit uses when \code{start} is not given. It also runs it from
+\code{starts - 1} points of a Halton sequence in a box around that start.
+On each outer parameter the box is plus or minus \code{2 * max(1, u)} on
+the optimizer's scale, where \code{u} is the parameter's unit
+(\code{par_units}). On a centered model (below) the box is plus or minus 2
+centered units. The points stay inside the fit's bounds and come from
+a private random stream. A \code{start} of your own is not among them:
+starts around it stay on its plateau.
+
+Where an end is higher than the fit by more than 1e-3 in
+log-likelihood, \code{\link[=frm]{frm()}} fits the model again from that end. Where
+that fit ends above the first and its own checks place it at a
+maximum (a converged code or gradient, and a Laplace approximation
+that holds), \code{\link[=frm]{frm()}} returns it, with its own standard
+errors and verdicts, and says so in a message of class
+\code{frmtmb_cert_moved}. In each of these cases the first fit is returned
+with a warning of class \code{frmtmb_cert_short}:
+\itemize{
+\item the fit from the higher end fails;
+\item it does not end above the first fit;
+\item it ends above the first fit, but its own checks do not place it at
+a maximum, and the first fit passes those checks (where the first
+fails them too, the higher fit is returned with its own verdicts).
+}
+
+Where an end is higher and no other of the fit and the ends reaches
+its point (within 1e-3), the fit returned, the higher one where it
+was kept, carries a warning of class \code{frmtmb_cert_short}, reason
+"starts_disagree". It says only that one start found that point, so
+the search may be thin there and another start may find a higher
+one. It does not say that the fit is wrong.
+
+Starts that all end below the fit are not evidence against it, and
+say nothing. On a quadrature fit an end is read with the rule
+anchored at it, and that rule can misread a point where a standard
+deviation is near 0. So there a higher end that its fit does not
+reach is not evidence either: the first fit is returned and nothing
+is said. A higher end whose fit \code{\link[=frm]{frm()}} would refuse is not
+returned: in a gap that a nonlinear body's poles leave, where the
+data do not place the pole, the first fit is returned with its own
+verdicts. Where the fit's own objective cannot be read at its point,
+no end can be compared with it, and a warning of class
+\code{frmtmb_cert_undetermined} says so.
+
+A fit whose own verdict says that it runs toward a limit or an edge
+(separation, a nonlinear body's pole wall or ridge, an asymmetric
+Laplace quantile that runs out, and the like) runs no start check. A
+start would only follow such a fit to that limit, and the verdict
+stands. A \code{gp()} length scale at its white limit is not such a
+verdict: the likelihood is level along that length scale only.
+
+On a model with centered coordinates and no prior (a random slope
+that autoscale centers), the starts run in those coordinates, where
+the fit itself was found, and the values are compared there. They
+keep the digits that the user's coordinates lose near a singular
+covariance. With a finite bound, the starts run in the user's
+coordinates. An end outside the region that a family or a covariance
+structure states (\code{frmtmb_family(admissible =)}) is not reported.
+The warnings and messages of the first fit wait until the check has
+chosen the fit, and only the returned fit's are said. On T3 the
+certificate's "certified" then means "searched": no higher point was
+found from these starts. It does not mean that the point is the
+global maximum.
+
+The cost. The check runs the optimizer again from each start, with
+the fit's own caps of 1000 iterations and 1000 evaluations as nlminb
+counts them. These are not a hard limit: a start can take more
+evaluations of the likelihood than that. Where it finds a higher end,
+it fits once more from that end. So a fit that runs the check takes
+several times as long as the fit alone. The extra time is largest where one
+evaluation of the likelihood is slow (large data, many random
+effects, a slow family). A fit that runs no start check costs what it
+did.
+
+For a slow model that you have already checked, you can set a smaller
+\code{starts} (such as 4 or 8), or \code{starts = 0}, when you fit it again to
+the same data. Do this only where the check with the default did not
+move the fit (no \code{frmtmb_cert_moved} message). Where it did, a fit
+with fewer starts can return the shorter fit again, and say nothing.
+A check on one data set does not cover another. Each new data set,
+such as each replicate of a bootstrap or a simulation, can need its
+own check: similar data sets can have different maxima. Fewer starts
+also search less. In the package's measurements, a higher maximum
+was often found only by one of the last starts, and fewer starts
+missed it. \code{starts = 0} turns the check off.
+
+The jittered starts. After the fit from the default start, the
 model is refitted from each jittered start, every outer parameter
 moved by a normal draw with standard deviation 0.5 (a coefficient by
 0.5 over the root mean square of its column). The fit keeps the best

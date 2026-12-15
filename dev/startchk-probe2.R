@@ -1,0 +1,7 @@
+a <- commandArgs(TRUE)
+.libPaths(c(strsplit(a[1], ";")[[1]], "C:/Users/adf44/AppData/Local/R/win-library/4.6"))
+library(frmtmb); ns <- asNamespace("frmtmb")
+for (f in list(acat(), cumulative(), gaussian(), student(), asym_laplace(), poisson(), bernoulli()))
+  cat(f$family, names(f$links), sapply(f$links, `[[`, "name"), attr(f, "frmtmb_package"), ns$cert_family_tier(f), "\n")
+set.seed(1); d <- data.frame(x = rnorm(60)); d$y <- factor(sample(1:3, 60, TRUE), ordered = TRUE)
+u <- frm(y ~ x, family = acat(), data = d, dry_run = "objective"); cat("acat tier", ns$cert_tier(u), "\n")

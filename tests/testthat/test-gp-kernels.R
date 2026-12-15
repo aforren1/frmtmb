@@ -66,10 +66,11 @@ test_that("each kernel's spectral density is brms's", {
   for (cv in gk_kernels) {
     for (iso in c(TRUE, FALSE)) {
       # only the basis is read here: a coarse k = 5 leaves the length
-      # scales flat on some kernels, and the fit says so
+      # scales flat on some kernels, and the fit says so. starts = 0: the
+      # start check moves one kernel's fit 0.025 higher, reach 1
       fit <- allow_warnings(
         frm(bf(y ~ gp(x1, x2, k = 5, cov = cv, iso = iso)), data = d,
-            family = gaussian()),
+            family = gaussian(), control = frmtmb_control(starts = 0)),
         "Standard errors are not available")
       bk <- fit$frame$re_blocks[[1L]]
       th <- c(0.3, log(0.4), if (!iso) log(0.7))

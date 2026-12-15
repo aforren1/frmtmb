@@ -502,9 +502,11 @@ test_that("a block of dimension 3 keeps the 0.70.0 check", {
   vv <- stats::rnorm(30)
   d$y <- 1 + 0.5 * d$x - 0.3 * d$z + 0.8 * uu[g] + 0.4 * uu[g] * d$x +
     0.5 * vv[g] * d$z + stats::rnorm(300, 0, 0.5)
+  # the fit from that start is the subject; the start check would leave it
   fit <- suppressWarnings(
     frm(bf(y ~ x + z + (1 + x + z | g)), family = gaussian(), data = d,
-        start = list(theta = c(-0.2, -0.8, -0.7, 2000, 1, 1))))
+        start = list(theta = c(-0.2, -0.8, -0.7, 2000, 1, 1)),
+        control = frmtmb_control(starts = 0)))
   np <- length(fit$opt$par)
   expect_gt(max(abs(fit$estimates$theta[4:6])), se_cor_clamp_theta())
   expect_false(any(se_edge_cor(fit, np)))

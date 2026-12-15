@@ -436,8 +436,9 @@ test_that("distributional and zero-inflated fits are covered", {
 test_that("a stop the proof does not cover still warns", {
   d <- ald_data(5)
   # a stop held short (three iterations), from which the exact solution
-  # is higher
-  ctl <- frmtmb_control(optCtrl = list(iter.max = 3), restarts = 0)
+  # is higher. The start check, which would leave the stop, is off
+  ctl <- frmtmb_control(optCtrl = list(iter.max = 3), restarts = 0,
+                        starts = 0)
   ok <- ald_conds(frm(y ~ x, family = asym_laplace(), data = d,
                       control = ctl))
   expect_identical(ok$wclass, "ald_no_se")

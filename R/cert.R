@@ -50,8 +50,12 @@
 #'   \item{not certified: short}{Class `frmtmb_cert_short`, a warning. The
 #'     point may not be the maximum. The reason names the check: the
 #'     optimizer's code, the gradient, the gain of a Newton step, a
-#'     search that did not settle, a proof that is only local, or a stop
-#'     at a pole or a saddle. A quadrature rule that did not settle or
+#'     search that did not settle, a proof that is only local, a stop
+#'     at a pole or a saddle, a higher point that only one start of the
+#'     start check reached (the search may be thin there; the fit need
+#'     not be wrong), or a start check whose fit from a higher end failed, did not
+#'     end above the first fit ("lost"), or is not at a maximum by its
+#'     own checks ("irregular"). A quadrature rule that did not settle or
 #'     ran off, a local mode of a posterior that has no maximum, a stop
 #'     at the end of a prior's support that is not shown to be the
 #'     maximum, and a family's objective that is a floor at the estimate
@@ -59,7 +63,10 @@
 #'     The estimates and standard errors are those of the stop.}
 #'   \item{not certified: undetermined}{Class `frmtmb_cert_undetermined`,
 #'     a warning. At the point the data do not determine a combination of
-#'     the named parameters. Their standard errors are not finite (`NaN`
+#'     the named parameters. A start check that could not read the fit's
+#'     own objective at its point (reason "starts_unread", no parameters
+#'     named) is undetermined too: whether a higher point exists is not
+#'     known. Their standard errors are not finite (`NaN`
 #'     in [vcov()] and [confint()], `NA` in the random-effect table of
 #'     [summary()]); the others keep the inverse of the Hessian with that
 #'     direction removed. A separation that only a proper prior holds is
@@ -95,7 +102,10 @@
 #' A refusal is an error (class `frmtmb_error`), and no fit is returned.
 #' Class `frmtmb_cert_moved`, a message, is news rather than a verdict: a
 #' search found a higher point than the first fit and `frm()` returns that
-#' fit.
+#' fit. From the start check, the fit returned is a fit of the model from
+#' the higher end, with its own standard errors and verdicts; a verdict of
+#' that fit (a proof that is only local, say) is said even where the
+#' starts agree.
 #'
 #' Each of these classes is also of class `frmtmb_cert`, so
 #' `tryCatch(frmtmb_cert = )` or `withCallingHandlers(frmtmb_cert = )`
@@ -151,31 +161,40 @@
 #'     (gaussian with the identity link, poisson with the log link, the
 #'     binomial and bernoulli families with the logit, probit and cloglog
 #'     links, the ordinal families, and a few more), without random
-#'     effects, smooths or a distributional submodel, and with no prior or
+#'     effects, smooths, a distributional submodel or a censored or
+#'     truncated response (the theorem is about each row's density, not
+#'     the probability of a window), and with no prior or
 #'     only log-concave ones (normal, exponential, logistic, uniform, a
 #'     bound, gamma and beta with shapes of at least 1; not student_t or
 #'     cauchy). The local checks passed, and the maximum is the global
 #'     one.}
 #'   \item{T2, "local"}{Every other model of a family with one maximum per
 #'     data set in practice: random intercepts, smooths, distributional
-#'     submodels, autocorrelation. The local checks passed: the optimizer's
+#'     submodels, autocorrelation, a censored or truncated response. The
+#'     local checks passed: the optimizer's
 #'     code, the gradient, a Newton step from the stop, the standard-error
 #'     check and the flat-direction test. A local check does not search for
-#'     another maximum.}
-#'   \item{T3, "local"}{A model that can have several maxima: a nonlinear
-#'     body, a `gp()` term, a `mo()` term or a random slope, or a family
-#'     whose likelihood
-#'     has several maxima (`asym_laplace()`, `skew_normal()`, `student()`,
-#'     the zero-inflated families, the extreme-value families,
-#'     `quantile_elf()`). The local checks passed, and the searches that
-#'     such a model's class runs found nothing higher, where they ran (the
-#'     sign patterns of a nonlinear body, the starts of a random slope
-#'     under autoscale, the start scan of a `gp()` term). No check compares
-#'     several starts around the cold start, so "certified" says that the
-#'     point is a maximum, not that it is the highest.}
-#'   \item{U, "local"}{The families of frmtmb.eam, frmtmb.learn,
-#'     frmtmb.coupling and frmtmb.latent, `custom_family()`, `mixture()`
-#'     and an ODE body: as T2.}
+#'     another maximum. `frmtmb_control(starts = )` with a positive number
+#'     runs the start check on T1 and T2 too, and "certified" on T2 then
+#'     means "searched".}
+#'   \item{T3, "searched"}{A model that can have several maxima: a
+#'     nonlinear body, a `gp()` term, a `mo()` term or a random slope, or a
+#'     family whose likelihood has several maxima (`asym_laplace()`,
+#'     `skew_normal()`, `student()`, the zero-inflated families, the
+#'     extreme-value families, `shifted_lognormal()`, `von_mises()`,
+#'     `quantile_elf()`). On T3, "certified" means "searched": the local
+#'     checks passed, and no start of the start check's 16 around the
+#'     default start ended higher than the point reported (by more than
+#'     1e-3 in log-likelihood). Where a start ended
+#'     higher, the fit is the one from that end, with its own checks, and
+#'     a message of class `frmtmb_cert_moved` says so. It does not say that
+#'     the point is the global maximum: a higher maximum that no start
+#'     reaches is not found. `frmtmb_control(starts = 0)` turns the start
+#'     check off, and the tier's "certified" is then "local".}
+#'   \item{U, "local"}{A family that states no tier: the families of
+#'     frmtmb.eam, frmtmb.learn, frmtmb.coupling and frmtmb.latent,
+#'     `custom_family()` without `tier =`, `mixture()`, and an ODE body: as
+#'     T2. The start check does not run on it, whatever `starts` says.}
 #'   \item{NC, "none"}{An `importance =` fit, whose objective is a Monte
 #'     Carlo estimate: no gradient criterion applies.}
 #' }
@@ -194,8 +213,34 @@
 #'   \item{`evidence`}{The number of every check: the optimizer's code and
 #'     message, the largest gradient and the projected one, the gain of a
 #'     Newton step from the stop, the state of the standard-error check and
-#'     the parameters it lost with their reasons, and the result of the
-#'     flat-direction test, or the error that stopped it (`error`).}
+#'     the parameters it lost with their reasons, the result of the
+#'     flat-direction test, or the error that stopped it (`error`), and,
+#'     where the start check ran, `starts`: the number of starts (`k`),
+#'     whether an end was higher (`moved`) and by how much (`gain`, the
+#'     gain the refit reached where it is kept), how
+#'     many of the fit and the ends reached the highest point (`reach`)
+#'     and whether that is at least two (`agree`), whether the fit's own
+#'     value could be read, so that the ends could be compared with it
+#'     (`comparable`), the coordinates the
+#'     values were read in (`tape`, "user" or "centered"; "anchored" for
+#'     a quadrature fit, read with the rule anchored at each point), the
+#'     ends outside the admissible region (`rejected`) and the runs that
+#'     stopped with an error (`failed`), what became of the fit from a
+#'     higher end (`refit`: "none", "kept", "failed", "lost" where it did
+#'     not end above the first fit, "unreached" where the reading was
+#'     anchored and its fit did not reach it, so the gain is not
+#'     evidence, "refused" where it ended in a nonlinear body's gap whose
+#'     fit frm() refuses, or "irregular" where it ended above the first
+#'     fit but its own checks do not place it at a maximum and the first
+#'     fit passes them), the objective (minus the log-likelihood, in
+#'     `tape`'s coordinates) at the fit's point (`value`) and at each end
+#'     kept (`values`), the seconds of the runs, of reading their ends and
+#'     of that fit (`seconds`), and per start the evaluations it took, the
+#'     first at which it came within 1e-3 of the fit's value, its
+#'     convergence code,
+#'     its seconds, its end's value in `tape`'s coordinates (NA where the
+#'     run failed) and whether that end is admissible (`runs`, a matrix,
+#'     one row per start in start order).}
 #' }
 #' A standard-error check that waits for the first standard-error use (see
 #' `check_se` in [frmtmb_control()]) has state "deferred" in `fit$cert`; its
@@ -279,6 +324,14 @@ cert_reasons <- local({
     r("nl_pole_start", "moved", "message"),
     r("nl_restart", "moved", "message"),
     r("prior_multistart", "moved", "message"),
+    # the start check (R/cert-starts.R): a higher end refitted and
+    # reported, its refit failed or fell back, the starts disagree (or the
+    # refit is not a regular maximum)
+    r("starts_moved", "moved", "message"),
+    r("starts_refit", "short", "warning"),
+    r("starts_disagree", "short", "warning"),
+    # the fit's own value could not be read, so no end could be compared
+    r("starts_unread", "undetermined", "warning"),
     r("ord_unplaced", "se", "warning"),
     # a degenerate component of an ordinal mixture that no threshold's
     # standard error names (a step function, a threshold run off, a tie,
@@ -683,10 +736,15 @@ cert_flat_text <- function(flat) {
          "errors are not finite")
 }
 
-#' The tier of a fit's model, for its certificate's scope: "T1", "T2",
-#' "T3", "U" or "NC" (see `?frmtmb-certificate`). Read from the model's
-#' families, links and structures; one function, so that a tier the
-#' registries state can replace it.
+#' The tier of a fit's model, for its certificate's scope and the gate of
+#' the start check: "T1", "T2", "T3", "U" or "NC" (see
+#' `?frmtmb-certificate`). A family's tier is the one its registry
+#' declares (cert_family_tier()), a block's the one its covariance
+#' structure declares (cert_block_tier()); the structures no registry
+#' declares (a nonlinear body, a random slope, a mo() term, a censored or
+#' truncated response) are read from the model. `fit` is a fit or any
+#' list with its `spec`, `frame`, `prior`, `REML`, `control` and
+#' `importance`, so that frm() reads the tier before it fits.
 #'
 #' @noRd
 cert_tier <- function(fit) {
@@ -696,30 +754,41 @@ cert_tier <- function(fit) {
   ftier <- vapply(fams, cert_family_tier, "")
   lps <- frame[["linpreds"]] %||% list()
   bodies <- Filter(Negate(is.null), lapply(lps, `[[`, "nl_body"))
-  if (any(ftier == "U") || any(vapply(bodies, cert_body_extension, NA))) {
+  blocks <- frame[["re_blocks"]] %||% list()
+  btier <- vapply(blocks, cert_block_tier, "")
+  # a structure that states "U" claims nothing, as a family that does
+  if (any(ftier == "U") || any(btier == "U") ||
+        any(vapply(bodies, cert_body_extension, NA))) {
     return("U")
   }
-  blocks <- frame[["re_blocks"]] %||% list()
-  gp <- any(vapply(blocks, function(bk) {
-    isTRUE(bk[["covstruct"]] %in% c("gp", "hsgp"))
-  }, NA))
   slope <- any(vapply(blocks, function(bk) {
     !is.null(bk[["levels"]]) && any(bk[["cnms"]] != "(Intercept)")
   }, NA))
   # each sign of a mo() term's scale has its own maximum
   mo <- any(vapply(lps, function(lp) length(lp[["mo"]]) > 0L, NA))
-  if (any(ftier %in% c("T3", "T4")) || length(bodies) || gp || slope ||
-        mo) {
+  if (any(ftier == "T3") || any(btier == "T3") || length(bodies) ||
+        slope || mo) {
     return("T3")
   }
+  # the theorem is about the density of each row; a censored or truncated
+  # row is a probability of a window, whose log is concave for some
+  # families and not shown for the others
+  cdf <- any(vapply(frame[["aterm_values"]] %||% list(), function(av) {
+    !is.null(av[["cens"]]) || !is.null(av[["trunc_lb"]]) ||
+      !is.null(av[["trunc_ub"]])
+  }, NA))
+  # a categorical or multinomial family's linear predictors (muB, muC)
+  # are its primary dpars, not a distributional submodel
+  prim <- unique(c("mu", unlist(lapply(fams, `[[`, "primary_dpars"))))
   sub <- any(vapply(lps, function(lp) {
-    !identical(lp[["dpar"]], "mu") && is.null(lp[["constant"]]) &&
+    !isTRUE(lp[["dpar"]] %in% prim) && is.null(lp[["constant"]]) &&
       NCOL(lp[["X"]]) > 1L
   }, NA))
   other <- length(blocks) || isTRUE(fit$REML) ||
     isTRUE(fit$control$profile) || length(frame[["autocor"]]) ||
     length(frame[["me"]]$terms) || length(frame[["mi_map"]]) ||
-    any(vapply(lps, function(lp) length(lp[["smooths"]]) > 0L, NA)) || sub
+    any(vapply(lps, function(lp) length(lp[["smooths"]]) > 0L, NA)) ||
+    sub || cdf
   if (all(ftier == "T1") && !other && cert_prior_concave(fit$prior)) {
     "T1"
   } else {
@@ -774,64 +843,51 @@ cert_body_extension <- function(body) {
   FALSE
 }
 
-#' The tier of one family at its link (a measured table; the registries
-#' do not state one yet).
+#' The tier of one family at its link: the tier its constructor declared
+#' (`frmtmb_family(tier =)`), else, for a core family, the core table
+#' (`family_tiers`, and "T1" at the links of `family_t1_links`), else "U":
+#' a family that states nothing (`custom_family()`, an extension family
+#' without a declaration) gets no statement.
 #'
 #' @noRd
 cert_family_tier <- function(fam) {
   if (is.null(fam)) return("T2")
+  own <- fam[["tier", exact = TRUE]]
+  if (!is.null(own)) return(own)
   pkg <- attr(fam, "frmtmb_package", exact = TRUE)
   nm <- fam[["family"]] %||% ""
-  if (is.null(pkg) || !nzchar(pkg) ||
-        pkg %in% c("frmtmb.eam", "frmtmb.learn", "frmtmb.coupling",
-                   "frmtmb.latent") ||
-        nm %in% c("mixture", "custom")) {
-    return("U")
-  }
-  if (!identical(pkg, "frmtmb")) return("T2")
-  if (nm %in% cert_t3_families) return("T3")
-  if (nm %in% cert_t4_families) return("T4")
-  lk <- fam[["links"]] %||% list()
-  dp <- intersect(c("mu", fam[["primary_dpars"]]), names(lk))
-  link <- if (length(dp)) lk[[dp[1L]]][["name"]] else if (length(lk)) {
-    lk[[1L]][["name"]]
-  }
-  if (paste0(nm, ":", link %||% "") %in% cert_t1_pairs) "T1" else "T2"
+  if (!identical(pkg, "frmtmb") || identical(nm, "custom")) return("U")
+  # a mixture() is named for its components ("mixture(cumulative,
+  # cumulative)"); its degenerate limits (a component's collapse) are
+  # what the start check would rank highest
+  if (!is.null(fam[["mix"]]) || startsWith(nm, "mixture(")) return("U")
+  if (!is.na(family_tiers[nm])) return(family_tiers[[nm]])
+  link <- family_mu_link_name(fam)
+  if (isTRUE(link %in% family_t1_links[[nm]])) "T1" else "T2"
 }
 
-#' Families whose likelihood has several maxima in a model class (T3) or
-#' as a rule (T4).
+#' The tier of one random-effect block: the tier its covariance structure
+#' declares (`frmtmb_register_covstruct(tier =)`), else "T2". A gp() or
+#' hsgp() field's length scales can have several maxima, so the core
+#' declares those "T3".
 #'
 #' @noRd
-cert_t3_families <- c("asym_laplace", "zero_inflated_asym_laplace",
-                      "skew_normal", "frechet", "gen_extreme_value",
-                      "quantile_elf")
-
-#' @noRd
-cert_t4_families <- c("student", "zero_inflated_poisson",
-                      "zero_inflated_negbinomial",
-                      "zero_inflated_beta_binomial", "zero_inflated_binomial",
-                      "zero_inflated_beta", "shifted_lognormal", "von_mises")
-
-#' The (family, link) pairs whose generalized linear model has one maximum
-#' by a theorem: the canonical links and the log-concave ones.
-#'
-#' @noRd
-cert_t1_pairs <- c(
-  "gaussian:identity", "lognormal:identity", "poisson:log",
-  "binomial:logit", "binomial:probit", "binomial:cloglog",
-  "bernoulli:logit", "bernoulli:probit", "bernoulli:cloglog",
-  "exponential:log", "geometric:log", "multinomial:logit",
-  "categorical:logit", "cumulative:logit", "cumulative:probit",
-  "cumulative:cloglog", "sratio:logit", "sratio:probit", "sratio:cloglog",
-  "cratio:logit", "cratio:probit", "cratio:cloglog", "acat:logit",
-  "hurdle_poisson:log")
+cert_block_tier <- function(bk) {
+  cs <- bk[["covstruct"]]
+  if (is.null(cs)) return("T2")
+  e <- frmtmb_covstruct_registry$reg[[cs]]
+  e[["tier"]] %||% "T2"
+}
 
 #' What "certified" means on a fit of `tier`, and the checks that ran.
 #'
 #' @noRd
 cert_scope <- function(tier, ev) {
   means <- switch(tier %||% "", T1 = "global", NC = "none", "local")
+  # the start check ran: "certified" says no higher point was found from
+  # its starts, not that the point is the global maximum
+  starts <- !is.null(ev$starts)
+  if (starts && identical(means, "local")) means <- "searched"
   newton <- is.finite(ev$newton_gain) || is.finite(ev$grad_headroom)
   checks <- c(if (!identical(tier, "NC")) c("code", "gradient"),
               if (newton) "newton",
@@ -842,7 +898,8 @@ cert_scope <- function(tier, ev) {
               # can move a fit from one to the other, so the scope and the
               # summary line read the same for both; the evidence keeps the
               # difference
-              if (!is.na(ev$flat$source %||% NA_character_)) "flat")
+              if (!is.na(ev$flat$source %||% NA_character_)) "flat",
+              if (starts) "starts")
   list(tier = tier, means = means, checks = checks)
 }
 
@@ -886,7 +943,8 @@ cert_evidence <- function(fit, flat) {
     se = cert_se_state(fit),
     se_lost = lost %||% character(0),
     pdHess = if (!is.null(cache$sdr)) cache$sdr$pdHess else NA,
-    flat = flat %||% list(run = FALSE))
+    flat = flat %||% list(run = FALSE),
+    starts = cache$cert_starts)
 }
 
 #' The certificate of a fit, with what a standard-error check that waited
@@ -976,5 +1034,18 @@ print.frmtmb_certificate <- function(x, ...) {
                ev$flat$source, ", ",
                format(ev$flat$seconds, digits = 2), " s)")
       } else "not run", "\n", sep = "")
+  st <- ev$starts
+  if (!is.null(st)) {
+    cat("  start check: ", st$k, " starts, ", st$reach, " of ",
+        st$k + 1L - st$failed - st$rejected,
+        " points within 1e-3 of the highest (", st$tape, " coordinates)",
+        if (isTRUE(st$moved)) {
+          paste0("; an end ", format(signif(st$gain, 3)),
+                 " higher, its refit ", st$refit)
+        },
+        if (st$rejected > 0L) {
+          paste0("; ", st$rejected, " ends outside the admissible region")
+        }, "\n", sep = "")
+  }
   invisible(x)
 }

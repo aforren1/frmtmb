@@ -135,6 +135,111 @@
   verdicts of its refit: a replicate is not converged only where a
   verdict is "short". A stop on an optimizer's failure code at a
   measured maximum was not converged; it is now.
+## The start check
+
+* BREAKING: a fit of tier T3 (a nonlinear body, a `gp()` term, a random
+  slope or a `mo()` term on a family that states its tier, or a family
+  whose likelihood can have several maxima, such as `asym_laplace()`,
+  `skew_normal()` or a zero-inflated family) now runs a start check.
+  After the fit, `frm()` runs the optimizer from the default start and
+  from 15 more points around it. Where an end is higher than the fit by
+  more than 1e-3, `frm()` fits the model again from that end, returns
+  that fit and says so in a message of class `frmtmb_cert_moved`. Where
+  the second fit fails, does not end above the first ("lost"), or is
+  not at a maximum by its own checks where the first fit is, the first
+  fit is returned and the certificate is "short" (reason
+  "starts_refit"). Where an end is higher and no other start reaches
+  its point, the fit returned warns, reason "starts_disagree": only one
+  start found that point, so the search may be thin there and another
+  start may find a higher one. That warning does not say that the fit
+  is wrong. On T3, "certified"
+  now means "searched": no start found a higher point.
+  `frmtmb_control(starts = 0)` turns it off.
+* The start check makes a T3 fit take several times as long, most where
+  one evaluation of the likelihood is slow. For a slow model that the
+  default check did not move, a smaller `starts` or `starts = 0` makes
+  later fits of it to the same data faster. A check on one data set does
+  not cover another: each replicate of a bootstrap or a simulation can
+  need its own. Fewer starts search less: in the package's measurements,
+  a higher maximum was often found only by one of the last starts. Where
+  the check moved the fit, fewer starts can return the shorter fit
+  again, with no warning. See `starts` in `frmtmb_control()`.
+* BREAKING: `frmtmb_control(starts =)` now sets the start check as well
+  as the jittered starts of an ordinal mixture. `NULL` (default) runs
+  the check with 16 starts on T3 and no jittered starts. A positive
+  number runs the check with that many starts on T1, T2 and T3, and
+  that many jittered starts on an ordinal mixture. `0` turns both off.
+  A model of tier U runs no start check.
+* BREAKING: the warnings and messages of the first fit now wait until
+  the start check has chosen the fit. Only the returned fit's conditions
+  are said: when the second fit is returned, the first fit's warnings
+  are dropped. A caller's `tryCatch(warning = )` or
+  `withCallingHandlers()` now sees a warning only after the starts have
+  run.
+* The certificate's `evidence$starts` holds the check's starts, gain,
+  reach, the values of the fit and of the ends, rejected ends and
+  seconds, and per start, in start order, its evaluations, code,
+  seconds and end value (`runs`). `print()` shows a line for it.
+* A second fit that ends above the first fit but is not at a maximum by
+  its own checks (a code or gradient verdict, or a Laplace approximation
+  that does not hold there) is not returned where the first fit passes
+  those checks. The first fit is returned with a warning of reason
+  "starts_refit" that names the failed check: the higher value can be
+  an unconverged stop or a spike that the Laplace approximation reads
+  too high. Where the first fit fails the same checks, the higher fit
+  is returned with its own verdicts. A Hessian that is not positive
+  definite does not count: `frm()` rates it at "se" or "edge".
+* Where the fit's own objective cannot be read at its point, the start
+  check moves nothing and warns that its ends could not be compared
+  with the fit (reason "starts_unread", level "undetermined").
+* The start check does not run under `optCtrl = list(iter.max = 0)`,
+  which asks for the objective at the start.
+* The start check does not run on a fit whose own verdict says that it
+  runs toward a limit or an edge (separation, a Frechet `nu` at its
+  edge, ordbeta cutpoints, a prior's infinite end, a nonlinear body's
+  pole wall or ridge to a limit, an `asym_laplace()` quantile that runs
+  out). A start would only follow the fit there, and that verdict
+  stands. A `gp()` length scale at its white limit, or a pole gap
+  that the data do not place, is not such a verdict, so the check runs
+  there.
+* On a quadrature fit, each end is read with the rule anchored at that
+  end, which can misread a point where a standard deviation is near 0.
+  There a higher end whose second fit does not end above the first is
+  not evidence: the first fit is returned and nothing is said. On other
+  fits the end's value is the objective itself, so such a second fit
+  makes the first fit "short".
+* The start check does not return a fit that `frm()` itself refuses: a
+  second fit in a gap that a nonlinear body's poles leave, where the data
+  do not place the pole. The first fit is returned with its own verdicts.
+
+## Tiers
+
+* BREAKING: a censored or truncated response (`cens()`, `trunc()`) now
+  makes a fit tier T2, not T1.
+* BREAKING: a fit of an ordinal family (`cumulative()`, `sratio()`,
+  `cratio()` and `acat()`) at a link that the theorem of T1 covers, and
+  a fit of `categorical()` or `multinomial()`, now reads tier T1, as the
+  certificate's documentation says. This changes `fit$cert$scope`.
+  They read T2: the tier was read from the link of `mu`, which these
+  families keep as the identity.
+* BREAKING: a `mixture()` fit now reads tier U, as the certificate's
+  documentation says. This changes `fit$cert$scope`. It read T2, or T3
+  with a random slope: the family is named for its components
+  ("mixture(cumulative, cumulative)"), and the tier was read from that
+  name. No start check runs on it.
+* BREAKING: the tier of a family now comes from its declaration.
+  `frmtmb_family()` gains `tier` ("T1", "T2", "T3" or "U"). An extension
+  family or a `custom_family()` that does not state its tier is now U.
+  Before, an extension family read T2 unless its package was one of
+  four that the certificate named.
+  `frmtmb_register_covstruct()` gains `tier` ("T2", "T3" or "U"); a
+  `gp()` or `hsgp()` term is T3. A fit with a block of tier U is tier U.
+* `frmtmb_family()` and `frmtmb_register_covstruct()` gain `admissible`,
+  a function that says whether a point is inside the region where the
+  family or structure is defined. The start check does not report an end
+  outside it. `asym_laplace()` states a scale floor: every observation's
+  scale at least 1e-8 times the median scale. The floor is not measured;
+  it excludes the collapse of the scale onto one observation.
 
 # frmtmb 0.89.1
 

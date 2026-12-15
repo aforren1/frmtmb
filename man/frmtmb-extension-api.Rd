@@ -298,6 +298,12 @@ elements of length more than one are alternatives). Declare the
 choice rather than refusing it by hand in \code{valid_y}: the
 framework refuses before the frame is built and names every
 alternative.
+\item \code{\link[=frmtmb_family]{frmtmb_family()}} takes \code{tier}, what is known about the
+maxima of the family's likelihood. A family without \verb{tier =}
+reads as tier \code{"U"}: its fits get the local checks only, never
+the start check, and "certified" claims less (see "Scope" in
+\link{frmtmb-certificate}). State \code{"T2"} for a family whose
+likelihood has one maximum per data set in practice.
 }
 }
 

@@ -32,6 +32,8 @@ frmtmb_family(
   aterm_data = NULL,
   simplex_pars = NULL,
   mi_chart = NULL,
+  tier = NULL,
+  admissible = NULL,
   ...
 )
 
@@ -62,6 +64,8 @@ custom_family(
   aterm_data = NULL,
   simplex_pars = NULL,
   mi_chart = NULL,
+  tier = NULL,
+  admissible = NULL,
   ...
 )
 }
@@ -379,6 +383,27 @@ is piecewise linear: \code{\link[=frm]{frm()}} refuses a value another density r
 because a Laplace approximation needs that curvature, and
 \code{frmtmb.sample::frm_sample()} samples it. A value no density reads
 needs no chart on \code{\link[=frm]{frm()}}, where its row leaves the objective.}
+
+\item{tier}{What is known about the maxima of this family's
+likelihood, which sets what \code{\link[=frm]{frm()}} checks and what "certified"
+means for its fits (see "Scope" in \link{frmtmb-certificate}): \code{"T1"}
+for a family whose generalized linear model has one maximum by a
+theorem at its links, \code{"T2"} for one maximum per data set in
+practice, \code{"T3"} for a likelihood that can have several maxima (the
+start check runs on its fits), or \code{"U"} for no statement. \code{NULL},
+the default, reads as \code{"U"} for a family of an extension package
+and for a custom family: frmtmb claims nothing that the family does
+not state. A fit of tier \code{"U"} gets the local checks only, and no
+start check runs on it, whatever \code{frmtmb_control(starts = )} says.
+frmtmb's own families take their tier from its own table.}
+
+\item{admissible}{Optional function \verb{(y, dpars, aterms)} that returns
+\code{TRUE} where the distributional parameters \code{dpars} (each a vector
+over the rows, on the response scale) lie in the region where the
+family's likelihood is a likelihood and not a degenerate limit of
+it, and \code{FALSE} elsewhere. The start check of \code{\link[=frm]{frm()}} does not
+report an end of a start outside that region. \code{NULL}, the default,
+states no region.}
 
 \item{...}{Must be empty. An argument named after the CDF slot's
 former name stops with an error that names \code{cdf}, and so does a

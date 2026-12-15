@@ -1520,6 +1520,9 @@ ald_polish <- function(fit, bounds) {
   global <- FALSE
   searches <- list()
   local <- if (inherits(case, "ald_local_why")) as.vector(case)
+  # a search that read the likelihood still rising toward a limit: the
+  # start check (R/cert-starts.R) does not run on a fit with no maximum
+  nomax <- FALSE
   advice <- attr(case, "advice")
   quantile_advice <- paste0("Fix the quantile for a quantile ",
                             "regression (bf(y ~ x, quantile = 0.5)), ",
@@ -1550,6 +1553,7 @@ ald_polish <- function(fit, bounds) {
       if (!is.null(sr$nomax_end) && identical(cs$kind, "qmodel")) {
         # the quantile model moves to the highest point it read first
         pq <- stats::plogis(c(sr$search$qa, sr$search$qb))
+        nomax <- TRUE
         local <- paste0("the likelihood has no maximum: it still rises as ",
                         "the quantile of response ", cs$resp, " goes to ",
                         if (sr$nomax_end < 0) "0" else "1",
@@ -1558,6 +1562,7 @@ ald_polish <- function(fit, bounds) {
                         format(min(pq), digits = 3), " to ",
                         format(max(pq), digits = 3), ")")
       } else if (!is.null(sr$nomax_end)) {
+        nomax <- TRUE
         local <- paste0("the likelihood has no maximum: it still rises as the ",
                         "quantile of response ", cs$resp, " goes to ",
                         if (sr$nomax_end < 0) "0" else "1",
@@ -1570,7 +1575,8 @@ ald_polish <- function(fit, bounds) {
         } else if (cs$kind == "scale") {
           "the scale model"
         } else "the quantile", " of response ", cs$resp)
-        local <- if (isTRUE(sr$search$nomax)) {
+        nomax <- isTRUE(sr$search$nomax)
+        local <- if (nomax) {
           paste0("the likelihood has no maximum: the location fits every ",
                  "row on one side of the scale model's term exactly, so ",
                  "sigma can go to 0 there while the likelihood grows")
@@ -1682,7 +1688,7 @@ ald_polish <- function(fit, bounds) {
   }
   if (!global && is.null(advice)) advice <- quantile_advice
   new$ald_cert <- list(ok = TRUE, global = global, local = local,
-                       advice = advice, bound = bound_held,
+                       nomax = nomax, advice = advice, bound = bound_held,
                        code = opt$convergence, message = opt$message,
                        gain = run$gain, margin = run$margin, gap = f0 - f1,
                        moved = max(abs(par - p0)), rounds = run$rounds,

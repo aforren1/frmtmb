@@ -381,6 +381,8 @@ sv_rp_family <- function(cfg, allknots) {
   }
   custom_family(
     "royston_parmar",
+    # one maximum per data set in practice, as a parametric survival model
+    tier = "T2",
     dpars = dpars,
     links = links,
     lpdf = ll,

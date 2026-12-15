@@ -2531,6 +2531,12 @@ for (nm_ in names(covstruct_core)) {
     "homtoep", "exp", "gau", "mat", "us_t", "diag_t", "latres")
 }
 rm(nm_)
+# The tier of a block (cert_block_tier()): a gp() field's length scales
+# can have several maxima, so its fits are searched by the start check.
+# A structure that declares none is "T2"; a registered one states its own
+# with frmtmb_register_covstruct(tier =).
+covstruct_core[["gp"]][["tier"]] <- "T3"
+covstruct_core[["hsgp"]][["tier"]] <- "T3"
 
 frmtmb_covstruct_registry <- new.env(parent = emptyenv())
 frmtmb_covstruct_registry$reg <- covstruct_core

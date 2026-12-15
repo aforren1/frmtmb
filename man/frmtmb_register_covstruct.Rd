@@ -19,6 +19,8 @@ frmtmb_register_covstruct(
   from_natural = NULL,
   chol = NULL,
   full_rank = NULL,
+  tier = NULL,
+  admissible = NULL,
   replace = FALSE,
   package = compat_registrant_name(parent.frame())
 )
@@ -98,6 +100,20 @@ with bounded support). \code{NULL}, the default, states nothing, and the
 check stays open for the structure. A package whose structure is
 full rank should state \code{full_rank = TRUE}, so that a weighted model
 with no maximum is refused rather than fitted to a runaway.}
+
+\item{tier}{What is known about the maxima of a model with this
+structure (see "Scope" in \link{frmtmb-certificate}): \code{"T2"} for one
+maximum per data set in practice, \code{"T3"} for parameters whose
+likelihood can have several maxima (the start check of \code{\link[=frm]{frm()}} runs
+on such a fit), or \code{"U"} for no statement. A fit with a block of
+tier \code{"U"} is of tier \code{"U"}: it gets the local checks only, and no
+start check runs on it. \code{NULL}, the default, is \code{"T2"}.}
+
+\item{admissible}{\code{NULL}, or \verb{function(theta, blk)} returning \code{TRUE}
+where the block's theta lies in the region where the model's
+likelihood is a likelihood and not a degenerate limit of it, and
+\code{FALSE} elsewhere. The start check of \code{\link[=frm]{frm()}} does not report an end
+of a start outside that region.}
 
 \item{replace}{A registered name is replaced when the package that
 registered it registers it again, so a reload is not an error. A

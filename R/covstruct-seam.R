@@ -226,6 +226,18 @@ covstruct_home_owner <- function(name) {
 #'   check stays open for the structure. A package whose structure is
 #'   full rank should state `full_rank = TRUE`, so that a weighted model
 #'   with no maximum is refused rather than fitted to a runaway.
+#' @param tier What is known about the maxima of a model with this
+#'   structure (see "Scope" in [frmtmb-certificate]): `"T2"` for one
+#'   maximum per data set in practice, `"T3"` for parameters whose
+#'   likelihood can have several maxima (the start check of [frm()] runs
+#'   on such a fit), or `"U"` for no statement. A fit with a block of
+#'   tier `"U"` is of tier `"U"`: it gets the local checks only, and no
+#'   start check runs on it. `NULL`, the default, is `"T2"`.
+#' @param admissible `NULL`, or `function(theta, blk)` returning `TRUE`
+#'   where the block's theta lies in the region where the model's
+#'   likelihood is a likelihood and not a degenerate limit of it, and
+#'   `FALSE` elsewhere. The start check of [frm()] does not report an end
+#'   of a start outside that region.
 #' @return `NULL`, invisibly. Called for the registration.
 #' @seealso [frmtmb-extension-api] for the how-to an extension follows,
 #'   [frmtmb_register_compat()] for the rows a structure adds to
@@ -261,7 +273,8 @@ frmtmb_register_covstruct <- function(name, lpdf, vcov, npar, start = NULL,
                                       draw = NULL, levels_coupled = FALSE,
                                       expand = NULL, term = NULL,
                                       from_natural = NULL, chol = NULL,
-                                      full_rank = NULL, replace = FALSE,
+                                      full_rank = NULL, tier = NULL,
+                                      admissible = NULL, replace = FALSE,
                                       package = compat_registrant_name(
                                         parent.frame())) {
   arg <- function(nm) paste0("frmtmb_register_covstruct(", nm, " =)")
@@ -362,11 +375,16 @@ frmtmb_register_covstruct <- function(name, lpdf, vcov, npar, start = NULL,
              call. = FALSE)
   }
   if (!is.null(term)) term <- covstruct_check_term(term, name, arg("term"))
+  if (!is.null(tier)) {
+    check_string_choice(tier, arg("tier"), c("T2", "T3", "U"))
+  }
+  admissible <- fn_or(admissible, "admissible", 2L)
   entry <- list(npar = npar_f, start = start_f, sd_idx = sd_f, nll = lpdf,
                 vcov = vcov, natural = natural, draw = draw,
                 levels_coupled = levels_coupled, expand = expand,
                 term = term, from_natural = from_natural, chol_L = chol,
-                full_rank = full_rank, package = package)
+                full_rank = full_rank, tier = tier, admissible = admissible,
+                package = package)
   entry <- entry[!vapply(entry, is.null, TRUE)]
   bad <- cs_check_entry(name, entry)
   if (!is.null(bad)) {

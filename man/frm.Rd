@@ -112,10 +112,15 @@ start at the best of a few length scales read from the objective. A
 only itself.
 
 None of this can be certain. A marginal can have more than one maximum,
-and a model with a \code{gp()} term is of tier T3, where "certified" means
-that the local checks passed, not that the point is the highest (see
-\code{\link{frmtmb-certificate}}). A fit from other \code{start} values is how to
-check one that matters.
+and a model with a \code{gp()} term is of tier T3, where the start check
+also fits from 16 starts around the default start, and "certified"
+means "searched": no higher point was found from those starts, not
+that the point is the highest (see \code{starts} in \code{\link[=frmtmb_control]{frmtmb_control()}} and
+\code{\link{frmtmb-certificate}}). A \code{start} of your own is the fit's first
+start; the start check's starts are around the default start, not
+around yours, and where one of them ends higher the fit from it is
+returned. A fit from other \code{start} values is how to check one that
+matters.
 
 A component is read by NAME when its vector has names, so
 \code{start = list(beta = c("(Intercept)" = 5000))} moves that one

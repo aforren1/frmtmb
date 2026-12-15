@@ -184,11 +184,12 @@ test_that("the MPT covariance block has no finite standard error", {
   d <- bcm_mpt_data()
   # Twenty-one subjects with three free counts each, carrying an
   # unstructured three by three covariance, is six covariance parameters
-  # the data barely identify. The POINT ESTIMATES are reproducible: five
-  # optimizer settings (nlminb default and tightened, restarts, optim)
-  # all return the same log-likelihood and the same estimates. What is
-  # not identified is their curvature, and diagnose() says so rather
-  # than the fit pretending otherwise.
+  # the data barely identify. Five optimizer settings from the default
+  # start (nlminb default and tightened, restarts, optim) agree on the
+  # log-likelihood and the estimates, but a start elsewhere stops 0.529
+  # higher, unconverged too: this stop is not shown to be the maximum.
+  # What is not identified at it is the curvature, and diagnose() says
+  # so rather than the fit pretending otherwise.
   #
   # The case study needs the same thing from the other side: its own
   # README records convergence trouble under Stan, and MPT_2's Wishart
@@ -196,9 +197,14 @@ test_that("the MPT covariance block has no finite standard error", {
   # The fit raises TWO warnings and both are part of the claim, so they
   # are collected rather than matched one at a time: expect_warning()
   # consumes the first and lets the second escape to the reporter.
+  # The claim is about the stop from the default start. The start check
+  # finds a higher stop that does not converge either, and, both fits
+  # failing the same check, reports that one, whose worst gradient is
+  # elsewhere: so the check is off here.
   w <- character()
   fit <- withCallingHandlers(
-    frm(bcm_mpt_hier_formula(), family = bcm_mpt_pairs(), data = d),
+    frm(bcm_mpt_hier_formula(), family = bcm_mpt_pairs(), data = d,
+        control = frmtmb_control(starts = 0)),
     warning = function(x) {
       w <<- c(w, conditionMessage(x))
       invokeRestart("muffleWarning")

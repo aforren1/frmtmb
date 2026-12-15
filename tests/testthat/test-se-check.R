@@ -205,13 +205,14 @@ test_that("se = TRUE says it once, and a fit that stopped short not at all", {
   expect_length(grep(se_lost_phrase, w, fixed = TRUE), 1L)
   expect_length(w, 1L)
   # an optimizer stopped by its iteration cap: the convergence warning
-  # is the verdict, and the curvature there is not worth a second one
+  # is the verdict, and the curvature there is not worth a second one.
+  # The start check would leave the stop for the maximum, so it is off
   w <- character()
   short <- withCallingHandlers(
     frm(ls ~ mo(inc) + age, data = d,
         control = frmtmb_control(optCtrl = list(iter.max = 3,
                                                 eval.max = 5),
-                                 restarts = 0)),
+                                 restarts = 0, starts = 0)),
     warning = function(x) {
       w <<- c(w, conditionMessage(x))
       invokeRestart("muffleWarning")

@@ -648,11 +648,13 @@ test_that("a point no restart leaves is a warning that names the body", {
   d <- nl_saddle_data()
   body <- bf(y ~ b1 * exp(b2 * x), b1 + b2 ~ 1, nl = TRUE)
   local_mocked_bindings(nl_saddle_starts = function(...) list())
-  # the sign probe would leave the point too (test-nl-start.R)
+  # the sign probe would leave the point too (test-nl-start.R), and so
+  # would the start check
   withr::local_options(frmtmb.nl_sign_probe = FALSE)
   got <- list()
   fit <- withCallingHandlers(
-    frm(body, family = cumulative(), data = d),
+    frm(body, family = cumulative(), data = d,
+        control = frmtmb_control(starts = 0)),
     warning = function(w) {
       got[[length(got) + 1L]] <<- w
       invokeRestart("muffleWarning")
@@ -669,7 +671,8 @@ test_that("a point no restart leaves is a warning that names the body", {
   w <- character(0)
   fit <- withCallingHandlers(
     frm(body, family = cumulative(), data = d,
-        start = list(beta = c("b1_(Intercept)" = 0, "b2_(Intercept)" = 0))),
+        start = list(beta = c("b1_(Intercept)" = 0, "b2_(Intercept)" = 0)),
+        control = frmtmb_control(starts = 0)),
     warning = function(c) {
       w <<- c(w, conditionMessage(c))
       invokeRestart("muffleWarning")
@@ -906,10 +909,11 @@ test_that("a constant body at a local maximum is said in a warning", {
   d$yo <- ordered(cut(-0.8 * d$x + rlogis(n), c(-Inf, -1, 0, 1, Inf),
                       labels = 1:4))
   body <- bf(yo ~ b^2 * x * (1 - b^2), b ~ 1, nl = TRUE)
-  fit_msgs <- function() {
+  fit_msgs <- function(starts = NULL) {
     msgs <- list()
     fit <- withCallingHandlers(
-      frm(body, family = cumulative(), data = d),
+      frm(body, family = cumulative(), data = d,
+          control = frmtmb_control(starts = starts)),
       message = function(m) {
         msgs[[length(msgs) + 1L]] <<- m
         invokeRestart("muffleMessage")
@@ -926,8 +930,10 @@ test_that("a constant body at a local maximum is said in a warning", {
   }
   only <- as.numeric(logLik(frm(yo ~ 1, family = cumulative(), data = d)))
   # the default start stops on the point and the sign probe leaves it
-  # (test-nl-start.R), so the message is read with the probe off
-  off <- withr::with_options(list(frmtmb.nl_sign_probe = FALSE), fit_msgs())
+  # (test-nl-start.R), so the message is read with the probe off, and with
+  # the start check off, which would leave it too
+  off <- withr::with_options(list(frmtmb.nl_sign_probe = FALSE),
+                             fit_msgs(starts = 0))
   expect_lt(abs(as.numeric(logLik(off$fit)) - only) / abs(only), 1e-8)
   named <- Filter(function(m) cert_has_reason(m, "nl_local"), off$msgs)
   expect_length(named, 1L)
