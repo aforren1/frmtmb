@@ -116,6 +116,50 @@ test_that("frm_warning() records the message and call warning() does", {
   expect_no_warning(suppressWarnings(wb(1), classes = "frmtmb_warning"))
 })
 
+test_that("frm_warning(cert = ) takes the reasons its help lists", {
+  # a reason the certificate does not have is the caller's mistake, not
+  # an internal error
+  e <- tryCatch(frm_warning("x", cert = "no_such_reason"),
+                error = identity)
+  expect_s3_class(e, "frmtmb_error")
+  expect_match(conditionMessage(e), "must be one reason of the certificate",
+               fixed = TRUE)
+  expect_false(grepl("internal error", conditionMessage(e), fixed = TRUE))
+  # a verdict carries no call, so asking for one is refused, not ignored
+  f <- function() frm_warning("a verdict", cert = "lost_se", call. = TRUE)
+  e <- tryCatch(f(), error = identity, warning = identity)
+  expect_s3_class(e, "frmtmb_error")
+  expect_match(conditionMessage(e), "`call.` does not apply", fixed = TRUE)
+  w <- tryCatch(frm_warning("a verdict", cert = "lost_se"),
+                warning = identity)
+  expect_s3_class(w, "frmtmb_cert_se")
+  expect_null(conditionCall(w))
+  # call. = FALSE asks for what a verdict does anyway
+  w <- tryCatch(frm_warning("a verdict", cert = "lost_se", call. = FALSE),
+                warning = identity)
+  expect_s3_class(w, "frmtmb_cert_se")
+  # the help's list is the certificate's table, each reason under its
+  # level: the section is generated from the table (cert_reasons_rd()), so
+  # this fails only on an Rd not generated again
+  rd <- tools::Rd_db("frmtmb")[["frmtmb-conditions.Rd"]]
+  txt <- gsub("\n", " ", paste(as.character(rd), collapse = ""))
+  r_all <- cert_warning_reasons()
+  lv_all <- vapply(cert_reasons[r_all], `[[`, "", "level")
+  for (lv in unique(lv_all)) {
+    st <- regexpr(paste0("\\item{", lv, "}{"), txt, fixed = TRUE)
+    expect_true(st > 0, info = lv)
+    seg <- substring(txt, st)
+    seg <- substring(seg, 1L, regexpr(".}", seg, fixed = TRUE))
+    for (r in r_all[lv_all == lv]) {
+      expect_true(grepl(paste0("\\code{", r, "}"), seg, fixed = TRUE),
+                  info = r)
+    }
+  }
+  expect_false("moved" %in%
+                 vapply(cert_reasons[cert_warning_reasons()], `[[`, "",
+                        "level"))
+})
+
 test_that("frm_message() prints what message() prints", {
   ma <- function() message("note ", 1, appendLF = TRUE)
   mb <- function() frm_message("note ", 1, appendLF = TRUE)

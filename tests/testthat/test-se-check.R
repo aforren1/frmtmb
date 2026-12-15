@@ -253,7 +253,7 @@ test_that("a flat direction shared by many coefficients takes all of them", {
                       data = se_spread(60)))
   # the flat-direction warning speaks first and
   # explains the lost SEs; it must name all 60 a_f* coefficients
-  hit <- grep("are not identified: at the optimum", r$warnings,
+  hit <- grep("are not identified: at the reported point", r$warnings,
               fixed = TRUE, value = TRUE)
   expect_length(hit, 1L)
   expect_length(grep(se_lost_phrase, r$warnings, fixed = TRUE), 0L)

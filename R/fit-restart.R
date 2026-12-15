@@ -194,7 +194,9 @@ nl_limit_factor <- 1000
 #' 1.7e-5, and divided by 1000, where the body bends within the data,
 #' lowered it by 1.8e-2.
 #'
-#' Returns the warning's text, or NULL.
+#' Returns the warning's text, with the outer names of the coefficients
+#' it names as attribute `pars` and the ridge's direction in the outer
+#' parameters as attribute `dir`, or NULL.
 #'
 #' @noRd
 nl_limit_message <- function(fit) {
@@ -290,7 +292,11 @@ nl_limit_message <- function(fit) {
   nm <- par_template_names(frame[["par_template"]][["beta"]],
                            "beta")[match(j, bpos)]
   say <- paste0(nm[big], " x ", signif(best$fac, 2), collapse = ", ")
-  paste0("The data do not determine the coefficients ",
+  # the verdict's parameters (outer names), so that the flat-direction
+  # test holds them and does not name the same direction again
+  on <- tryCatch(outer_par_names(fit)[j[big]],
+                 error = keep_missing(character(0)))
+  structure(paste0("The data do not determine the coefficients ",
          paste(nm[big], collapse = ", "), " of the nonlinear body: ",
          "moved together (", say, ") they ",
          if (rises) {
@@ -304,7 +310,13 @@ nl_limit_message <- function(fit) {
          "where it reduces to a simpler form (Vm * x / (K + x), as Vm and ",
          "K grow together, reaches (Vm / K) * x). The estimates are one ",
          "point on it, and their standard errors describe no maximum. Fit ",
-         "the limit's form, or put a prior on one of the coefficients")
+         "the limit's form, or put a prior on one of the coefficients"),
+    pars = on[!is.na(on)],
+    dir = {
+      d <- numeric(length(p0))
+      d[j] <- p0[j] * w
+      d
+    })
 }
 
 #' The denominators of a body: the second operand of each `/`, the base of

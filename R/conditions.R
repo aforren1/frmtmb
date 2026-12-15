@@ -120,7 +120,10 @@
 #' about. Inside [frm()] the verdict is said once, at the end of the fit,
 #' and `fit$cert` records it. Its classes are those of its level, not
 #' `class` and not the subclass of the extension. A plain warning from
-#' `fit_check` leaves the fit "certified".
+#' `fit_check` leaves the fit "certified". A reason that is not in the
+#' list in "Reasons" is an error of the calling package. So is
+#' `call. = TRUE` with `cert`: a verdict is said at the end of the fit,
+#' and carries no call. `call. = FALSE` is accepted.
 #'
 #' `frm_match_arg()` does what [match.arg()] does, and a value that
 #' matches no choice is a `frmtmb_error` that names the argument, the
@@ -140,10 +143,12 @@
 #'     call of a message.
 #' }
 #'
+#' @evalRd cert_reasons_rd()
 #' @param ... Zero or more objects that are pasted together, as in
 #'   [stop()], or one condition object.
 #' @param call. Logical. If `TRUE`, the call of the function that raises
-#'   the condition is part of the condition, as in [stop()].
+#'   the condition is part of the condition, as in [stop()]. With `cert`,
+#'   leave it out or give `FALSE`: a verdict carries no call.
 #' @param immediate. Logical. If `TRUE` and `getOption("warn")` is 0,
 #'   the warning prints at once, as in [warning()].
 #' @param noBreaks. Ignored. It is accepted so that a call to
@@ -155,7 +160,8 @@
 #'   classes that frmtmb adds.
 #' @param package `NULL`, or the name of the package whose subclass the
 #'   condition gets.
-#' @param cert `NULL`, or the reason of a verdict of the certificate.
+#' @param cert `NULL`, or the reason of a verdict of the certificate (see
+#'   "Reasons").
 #' @param pars With `cert`, the names of the outer parameters the verdict
 #'   is about.
 #' @param arg,choices,several.ok As in [match.arg()].
@@ -274,6 +280,22 @@ frm_warning <- function(..., call. = TRUE, immediate. = FALSE,
   # an extension cannot reach cert_signal(), so its fit_check gives its
   # verdict here
   if (!is.null(cert)) {
+    # the caller's mistake, so the caller's error class, not an internal
+    # error of frmtmb's
+    pkg <- frm_env_package(parent.frame())
+    if (!is.character(cert) || length(cert) != 1L || is.na(cert) ||
+          !cert %in% cert_warning_reasons()) {
+      frm_stop("frm_warning(cert = ) must be one reason of the ",
+               "certificate (see ?frm_warning, \"Reasons\"), not ",
+               arg_desc(cert), call. = FALSE, package = pkg)
+    }
+    # a verdict is said at the end of the fit, which has no call of its
+    # own to give; `call. = FALSE` asks for what a verdict does anyway
+    if (!missing(call.) && !isFALSE(call.)) {
+      frm_stop("frm_warning(): `call.` does not apply with `cert`; a ",
+               "verdict of the certificate carries no call", call. = FALSE,
+               package = pkg)
+    }
     return(invisible(cert_signal(.makeMessage(..., domain = domain), cert,
                                  pars = pars)))
   }
@@ -295,6 +317,37 @@ frm_warning <- function(..., call. = TRUE, immediate. = FALSE,
     on.exit(options(old), add = TRUE)
   }
   warning(cnd)
+}
+
+#' The reasons `frm_warning(cert = )` takes: every reason of the
+#' certificate that is a verdict. A "moved" reason is the news of a
+#' search, which a family's fit-end check does not give.
+#'
+#' @noRd
+cert_warning_reasons <- function() {
+  lv <- vapply(cert_reasons, `[[`, "", "level")
+  names(cert_reasons)[lv != "moved"]
+}
+
+#' The Rd section "Reasons" of ?frm_warning, from the table of reasons
+#' (cert_reasons), so that a reason added to the table is listed with
+#' no edit of the help (roxygen's `@evalRd`).
+#'
+#' @noRd
+cert_reasons_rd <- function() {
+  r <- cert_warning_reasons()
+  lv <- vapply(cert_reasons[r], `[[`, "", "level")
+  items <- vapply(cert_level_order[cert_level_order %in% lv], function(l) {
+    paste0("\\item{", l, "}{",
+           paste0("\\code{", r[lv == l], "}", collapse = ", "), ".}")
+  }, "")
+  paste0("\\section{Reasons}{\n",
+         "\\code{frm_warning(cert = )} takes these reasons, by the level ",
+         "each gives. Extensions cannot add reasons: a reason's level and ",
+         "class are part of what \\code{\\link{frmtmb-certificate}} ",
+         "documents, so a new reason is a change to frmtmb. Use the reason ",
+         "whose meaning is that of the verdict.\n",
+         "\\describe{\n", paste(items, collapse = "\n"), "\n}\n}\n")
 }
 
 #' @rdname frmtmb-conditions

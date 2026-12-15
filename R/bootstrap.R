@@ -6,8 +6,10 @@
 #' with new group effects each draw; see `re_formula`), refits the model
 #' to each through [refit()] (warm-started, no re-parsing), and collects
 #' `FUN` of every refit. Draws whose refit fails are kept as `NA` rows;
-#' draws whose optimizer does not report convergence are kept but
-#' flagged.
+#' draws whose refit's certificate (see [`frmtmb-certificate`]) says
+#' "short", a point that may not be the maximum, are kept but flagged.
+#' A stop on an optimizer's failure code that the certificate calls the
+#' maximum counts as converged.
 #'
 #' Each refit of a model with a `gp()` term reads the field again at its
 #' optimum (see [refit()]). On simulated `bf(y ~ gp(x), sigma ~ z)`
@@ -71,7 +73,8 @@
 #' search does not settle each replicate pays up to its work cap.
 #'
 #' @return A `frmtmb_boot` object: `t0` (FUN at the original fit), `t`
-#'   (`nsim` x `length(t0)` matrix), and `converged`. `confint()` gives
+#'   (`nsim` x `length(t0)` matrix), and `converged` (`FALSE` where the
+#'   refit failed or its certificate says "short"). `confint()` gives
 #'   percentile intervals.
 #' @examples
 #' set.seed(3)
@@ -134,10 +137,16 @@ boot_refits <- function(fit, FUN, nsim, seed, re_formula, re_plan = NULL) {
   # group effects, and FUN reads the replicate's own through it
   rec <- re_plan[["record"]]
   for (s in seq_len(nsim)) {
-    ft <- tryCatch(suppressWarnings(refit(fit, sims[[s]])),
-                   error = keep_missing(NULL))
+    # the certificate's verdict on the point, not the optimizer's code: a
+    # non-zero code at a measured maximum is certified. A refit carries
+    # no certificate of its own, so its verdicts are read as they are
+    # raised
+    got <- tryCatch(suppressWarnings(cert_collect(refit(fit, sims[[s]]))),
+                    error = keep_missing(NULL))
+    ft <- got$value
     if (is.null(ft)) next
-    ok[s] <- ft$opt$convergence == 0
+    lv <- vapply(got$records, `[[`, "", "level")
+    ok[s] <- !"short" %in% lv
     if (!is.null(rec)) rec$s <- s
     tmat[s, ] <- FUN(ft)
   }

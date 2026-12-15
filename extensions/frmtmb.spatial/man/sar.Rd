@@ -91,9 +91,15 @@ log-likelihood 3.74 above the best inside brms's bounds, and brms's
 posterior piles at its bound, -0.5006 (median -0.443; a fifth of the
 draws within 0.02 of it).
 
-A \code{W} whose extreme eigenvalue is repeated in all but one direction,
-as on a complete graph, gives a likelihood with no maximum at that
-end when the model has an intercept; frmtmb warns.
+At an end of rho's interval, \eqn{I - \rho W}{I - rho W} is singular.
+If the mean can fit \eqn{(I - \rho W) y}{(I - rho W) y} (lag) or
+\eqn{(I - \rho W)(y - \mu)}{(I - rho W)(y - mu)} (error) exactly there,
+the likelihood has no maximum and rho runs to that end; frmtmb warns
+when it builds the model. On a complete graph, whose smallest
+eigenvalue is repeated in all but one direction, the lag type has no
+maximum when the mean's design spans the constant (an intercept, or
+the levels of a factor), and the error type has none when a column of
+the design has a sum other than 0.
 }
 
 \section{What else the term does}{

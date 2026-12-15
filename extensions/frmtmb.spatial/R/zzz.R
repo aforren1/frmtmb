@@ -1,6 +1,7 @@
 # What this package tells frmtmb at load time: the structures it
 # supplies, through frmtmb_register_covstruct(), the residual
-# correlation term sar(), through frmtmb_register_autocor(), and their
+# correlation term sar(), through frmtmb_register_autocor() and a frame
+# check (frmtmb_register_frame_check()), and their
 # rows in frm_compat(), through frmtmb_register_compat(). The structures
 # are registered FIRST, because registering one adds it to the
 # compatibility vocabulary that the rules then name.
@@ -17,6 +18,7 @@
   register_car()
   register_spde()
   register_sar()
+  frmtmb_register_frame_check(sar_check_frame)
   frmtmb_register_compat(rules = spatial_compat_rules)
   invisible()
 }

@@ -19,7 +19,7 @@
 # search path.
 #' @importFrom frmtmb compat_rule_builder frm_message frm_stop frm_warning
 #'   frmtmb_register_compat frmtmb_register_covstruct
-#'   frmtmb_register_autocor
+#'   frmtmb_register_autocor frmtmb_register_frame_check
 #' @importFrom RTMB dgmrf dmvnorm
 #' @importFrom stats rnorm
 NULL

@@ -76,6 +76,65 @@
   fit has a maximum. With more empty categories, only the gaps between
   their thresholds run off, and the first gaps keep their standard
   errors.
+* BREAKING: the flat-direction test of the certificate reads a flat
+  natural reading again in the coordinates of the fixed designs and
+  clears it only at a ratio of 1e-3 or more (was 1e-6). Where the
+  differences of that reading are too asymmetric, it reads the natural
+  Hessian in coordinates that the data fix: the fixed designs, and the
+  parameters a nonlinear body is affine in, whitened by their columns.
+  The body's other parameters keep their own coordinates, so a ridge in
+  them stays flat. A degree-6 polynomial beside a nearly unidentified
+  `A * exp(-k * z)` is now certified on 15 of 20 rounding draws, all
+  20 at its maximum, with standard errors within 1% of `lm()`'s with `A`
+  and `k` held; it was "undetermined". On the other 5 the standard-error
+  check still loses the polynomial's standard errors (level "se").
+* BREAKING: a standard error that the standard-error check loses because
+  the data do not determine a direction gives the level "undetermined"
+  (new reason "lost_flat"), not "se". The same direction had two levels
+  by how flat it was: a poisson `y ~ x` whose slope runs along a ray
+  level to 1e-6 read "undetermined" with two counts 1e-3 apart at its
+  top and "se" with them 1e-4 or 1e-5 apart. It now reads
+  "undetermined" at all three. A loss along an exact null is
+  "undetermined" whatever tier or test reads it: a direction that a
+  fixed design makes exactly flat, a `mo()` simplex step that no row
+  reads, and the split of two gaussian group terms on the same columns,
+  such as `(1 | g) + (1 | g2)` with `g2` a relabeled `g` (it read "se"
+  on 6 of 10 seeds). Any other direction in the flat part of the check's
+  Hessian is "undetermined" only where the flat-direction test confirms
+  it, so an alias with no exact null (a residual sd against an
+  observation-level variance where no `olre` verdict fires) can still
+  read "se" by rounding. A loss at an edge (a group sd that the
+  likelihood ignores below its estimate, a `gp()` field whose sd and
+  length scale run together to its white limit, a coefficient run off,
+  a downward direction that a step does not confirm) keeps "se", and
+  so does a direction another verdict names, which keeps that verdict's
+  level.
+* `vcov()` no longer gives NaN for parameters that a flat verdict does
+  not name. The verdict's directions can load slightly on other
+  parameters (below the 0.1 that names a parameter), and the
+  standard-error check took those parameters as lost.
+* A quadrature fit that stops on an optimizer's failure code is now
+  settled at the same Newton bound as the fit end,
+  `min(2e-5, grad_tol)`; it used 1e-5. A Newton gain between the two
+  bounds gave an "unsettled" verdict at a point the fit end certified.
+* The "nl_limit" verdict (a nonlinear body on a ridge to a linear limit)
+  names its parameters in `fit$cert$reasons$nl_limit$pars`, and they
+  have no standard error (NaN, as the flat verdict gave them). The
+  flat-direction test holds them, so the ridge gets one warning where
+  it got two.
+* BREAKING: the flat-direction warnings say "At the reported point" in
+  place of "At the optimum": the point they describe is not known to be
+  one. A test that matches the old words must change.
+* BREAKING: `frm_warning(cert = )`: a reason that the certificate does
+  not have is an error of the caller's class, not an internal error of
+  frmtmb; an explicit `call. = TRUE` is an error, where it was ignored
+  (`call. = FALSE`, or no `call.`, is accepted). The help of
+  `frm_warning()` lists the reasons by level, generated from the table of
+  reasons. An extension cannot add a reason.
+* BREAKING: `frm_bootstrap()` marks a replicate as converged from the
+  verdicts of its refit: a replicate is not converged only where a
+  verdict is "short". A stop on an optimizer's failure code at a
+  measured maximum was not converged; it is now.
 
 # frmtmb 0.89.1
 

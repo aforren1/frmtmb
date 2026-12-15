@@ -641,21 +641,41 @@ test_that("rho's interval is the raw Wald interval held inside its range", {
   }
 })
 
-test_that("a W whose extreme eigenvalue repeats warns that rho runs to
-           the singular end", {
-  # the complete graph: eigenvalues 1 and -1 / (n - 1), n - 1 times, so
-  # I - rho W is singular at rho = 1 / lambda_min and the intercept and
-  # rho are not separately identified there
+test_that("a sar() model warns at an end of rho only when its likelihood
+           has no maximum there", {
+  # the complete graph: eigenvalues 1 and -1 / 8, 8 times, so
+  # I - rho W keeps only the constant direction at rho = -8. The lag
+  # innovations A y - X b can vanish there when X spans the constant;
+  # the error innovations A (y - X b) when a column of X sums to other
+  # than 0
   set.seed(4)
   K <- (matrix(1, 9, 9) - diag(9)) / 8
-  dk <- data.frame(x = stats::rnorm(9), y = stats::rnorm(9))
-  fk <- allow_warnings(
-    frm(y ~ x + sar(K), data = dk, data2 = list(K = K)),
-    c("is repeated", "Standard errors are not available",
-      "did not report convergence", "Large maximum absolute gradient"),
-    require = "is repeated")
-  expect_s3_class(fk, "frmtmb_fit")
-  # the absent case: a lattice W does not warn
+  dk0 <- data.frame(x = stats::rnorm(9), y = stats::rnorm(9))
+  dk0$xc <- dk0$x - mean(dk0$x)
+  msg <- "has no maximum there"
+  others <- c(msg, "Standard errors are not available",
+              "did not report convergence", "Large maximum absolute gradient",
+              "stopped short")
+  for (k in 0:19) {
+    dk <- dk0
+    dk$y <- dk0$y * (1 + 2e-15 * k)
+    fk <- allow_warnings(
+      frm(y ~ x + sar(K), data = dk, data2 = list(K = K)),
+      others, require = msg)
+    expect_s3_class(fk, "frmtmb_fit")
+    allow_warnings(
+      frm(y ~ 0 + x + sar(K, type = "error"), data = dk,
+          data2 = list(K = K)),
+      others, require = msg)
+    # the absent cases: a lag mean without the constant, and an error
+    # mean whose column sums to 0, keep a maximum inside the interval
+    fl <- expect_no_warning(frm(y ~ 0 + x + sar(K), data = dk,
+                                data2 = list(K = K)))
+    expect_identical(fl$cert$level, "certified", info = paste(k))
+    expect_no_warning(frm(y ~ 0 + xc + sar(K, type = "error"), data = dk,
+                          data2 = list(K = K)))
+  }
+  # a lattice W does not warn
   s <- sar_data(k = 4)
   expect_no_warning(frm(ylag ~ x + sar(W), data = s$d,
                         data2 = list(W = s$W)))

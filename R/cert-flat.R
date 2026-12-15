@@ -63,24 +63,36 @@
 #' aliased variances read 4.3e-9, so no threshold at unit diagonal tells
 #' them apart. Such a fit is read again where the fit and the
 #' standard-error check judge a direction, and an exact alias stays flat
-#' in any coordinates. Each re-read clears the natural one only at a
-#' ratio at or above the threshold: an identified design is a maximum in
-#' its own coordinates, so its re-read is positive, and a re-read below
-#' the threshold, negative ones included, says nothing about the natural
-#' flat direction (a nonlinear ridge whose only curvature is a weak prior
-#' re-read at -1.6e-4):
+#' in any coordinates. A re-read in the designs' coordinates clears the
+#' natural one only at a ratio at or above `cert_flat_design_tol`
+#' (1e-3): those coordinates give every design direction unit curvature,
+#' so an identified design reads near 1 there (at least 0.077 on the
+#' fits measured), and indefinite ones read below 0. A re-read below
+#' that bound says nothing about the natural flat direction:
 #' - where the standard-error check took the designs' coordinates
 #'   (se_reparam_cov()), its eigenvalues there;
 #' - otherwise the Hessian along the coordinates of reparam_basis(),
 #'   every fixed design of full rank with orthogonal columns, a
 #'   nonlinear body's Jacobian, a random slope near its intercept's span
 #'   (cert_flat_design()). Where those differences are too asymmetric to
-#'   trust, there is no re-read and the natural reading stands: then the
-#'   test cannot tell an ill-conditioned body from a ridge;
+#'   trust (a step of 1e-3 there is too long for a nonlinear body), the
+#'   natural Hessian is read in coordinates that the data fix
+#'   (cert_flat_affine()): the fixed designs, and of a nonlinear body
+#'   only the parameters it is affine in, whose Jacobian columns are
+#'   data. A unit step there moves the predictor by about one unit per
+#'   row, so a flat reading there is a direction the likelihood does not
+#'   read. A body's Jacobian in the other parameters depends on the
+#'   estimate, and whitening it reads any ridge that is not exactly
+#'   singular as well conditioned (a Michaelis-Menten fit run toward its
+#'   linear limit, natural 1.2e-9, read 0.974), so those parameters keep
+#'   their own coordinates. On a degree-6 raw polynomial beside
+#'   `A * exp(-k * z)` the differences were asymmetric by 7e-3, and the
+#'   reading with the polynomial's coefficients whitened clears it;
 #' - a direction the standard-error check's tiers 3 and 4 read too, and
 #'   kept, is resolved where their own spectrum has no eigenvalue below
-#'   the threshold. That tier 3 removed nothing is not enough: it removes
-#'   a direction only at 1e-9 of the largest, and its one-step
+#'   the threshold (`cert_flat_design_tol` for tier 4, which reads the
+#'   designs' coordinates). That tier 3 removed nothing is not enough: it
+#'   removes a direction only at 1e-9 of the largest, and its one-step
 #'   differences put an exact alias above that.
 #' `coords` says which reading stands: "natural", "design" or "se".
 #'
@@ -121,7 +133,8 @@
 #' objective, as the standard-error check would.
 #'
 #' @noRd
-cert_flat_check <- function(fit, hess = NULL, explained = character(0)) {
+cert_flat_check <- function(fit, hess = NULL, explained = character(0),
+                            unhold = character(0)) {
   t0 <- as.numeric(Sys.time())
   out <- list(run = FALSE, ratio = NA_real_, flat = FALSE,
               pars = character(0),
@@ -145,7 +158,7 @@ cert_flat_check <- function(fit, hess = NULL, explained = character(0)) {
   if (is.null(H) || !all(is.finite(H))) return(done(out))
   # what another verdict already named is explained; the test reads the
   # rest, with those parameters held
-  free <- setdiff(seq_len(np), cert_flat_explained(fit, explained))
+  free <- setdiff(seq_len(np), cert_flat_explained(fit, explained, unhold))
   if (!length(free)) return(done(out))
   rd <- cert_flat_read(H[free, free, drop = FALSE])
   # a supplied Hessian is read as it is; the fit's own is read again
@@ -162,7 +175,8 @@ cert_flat_check <- function(fit, hess = NULL, explained = character(0)) {
     an0 <- tryCatch(se_fit_analysis(fit, force = TRUE),
                     error = keep_missing(NULL))
     if (!is.null(an0)) {
-      free <- setdiff(seq_len(np), cert_flat_explained(fit, explained))
+      free <- setdiff(seq_len(np),
+                      cert_flat_explained(fit, explained, unhold))
       if (!length(free)) return(done(out))
       rd <- cert_flat_read(H[free, free, drop = FALSE])
     }
@@ -180,7 +194,7 @@ cert_flat_check <- function(fit, hess = NULL, explained = character(0)) {
     tr <- if (identical(an$tier, 4L) && length(an$ev) && length(free) == np) {
       min(an$ev) / max(abs(an$ev))
     }
-    if (length(tr) && is.finite(tr) && tr >= cert_flat_tol) {
+    if (length(tr) && is.finite(tr) && tr >= cert_flat_design_tol) {
       # the standard-error check took the designs' coordinates, where
       # an ill-conditioned design is well conditioned (se_reparam_cov()):
       # a spectrum there that is positive and above the threshold is
@@ -192,22 +206,37 @@ cert_flat_check <- function(fit, hess = NULL, explained = character(0)) {
   }
   if (out$flat && own) {
     # an ill-conditioned design is identified however small its natural
-    # reading, and a maximum in the design's coordinates, so its re-read
-    # there is positive. A re-read below the threshold, negative ones
-    # included, says nothing about the natural flat direction (a nonlinear
-    # ridge's re-read was indefinite at -1.6e-4), so only one at or above
-    # it clears; an exact alias stays flat in any coordinates
+    # reading, and well conditioned in the design's coordinates, so its
+    # re-read there is near 1. A ridge that a weak prior curves stays
+    # small there (up to 1.05e-4) and an indefinite re-read says nothing
+    # about the natural flat direction, so only one at or above
+    # cert_flat_design_tol clears; an exact alias stays flat in any
+    # coordinates
     dz <- tryCatch(cert_flat_design(fit, free), error = keep_missing(NULL))
     if (!is.null(dz) && all(is.finite(dz$H))) {
       r2 <- cert_flat_read(dz$H, dz$E)
-      if (r2$run && r2$ratio >= cert_flat_tol) {
+      Mf <- dz$M
+      if (!r2$run && isTRUE(r2$asym > cert_flat_asym)) {
+        # the differences along the design's coordinates are too
+        # asymmetric to read (a nonlinear body's step is too long there);
+        # the natural Hessian in the coordinates the data fix needs no
+        # step (cert_flat_affine())
+        Mf <- tryCatch(cert_flat_affine(fit, dz, free),
+                       error = keep_missing(NULL))
+        if (!is.null(Mf)) {
+          E0 <- abs(H - t(H)) / 2
+          r2 <- cert_flat_read(crossprod(Mf, H %*% Mf),
+                               crossprod(abs(Mf), E0 %*% abs(Mf)))
+        }
+      }
+      if (r2$run && r2$ratio >= cert_flat_design_tol) {
         out$coords <- "design"
         out$ratio <- r2$ratio
         out$flat <- FALSE
       } else if (r2$run && r2$flat) {
         out$coords <- "design"
         out$ratio <- r2$ratio
-        N <- dz$M %*% (r2$vec / r2$scale)
+        N <- Mf %*% (r2$vec / r2$scale)
       }
     }
   }
@@ -221,9 +250,14 @@ cert_flat_check <- function(fit, hess = NULL, explained = character(0)) {
     hit <- which(load > cert_flat_load)
     on <- outer_par_names(fit)
     ev <- an$ev
+    # tier 4 reads the designs' coordinates, so it clears as a re-read
+    # there does
+    tol_se <- if (identical(an$tier, 4L)) cert_flat_design_tol else {
+      cert_flat_tol
+    }
     if (is.numeric(an$tier) && an$tier >= 3L && length(hit) &&
           !any(on[hit] %in% names(an$lost)) && length(ev) &&
-          all(is.finite(ev)) && min(ev) >= cert_flat_tol * max(abs(ev))) {
+          all(is.finite(ev)) && min(ev) >= tol_se * max(abs(ev))) {
       # the standard-error check's own spectrum (its tiers 3 and 4, from
       # its own Hessian and steps) has no eigenvalue this flat, so its
       # reading resolves the direction. That tier 3 removed nothing is no
@@ -292,10 +326,11 @@ cert_flat_lose <- function(fit, outer, N = NULL, H = NULL, why = "flat") {
 #' certificate's records that cert_build() kept on the fit
 #' (`cache$cert_named`): the parameters of its other records, in any
 #' of the spellings a record uses (the outer name, the name summary()
-#' prints, brms's name).
+#' prints, brms's name). The outer parameters `unhold` are left out.
 #'
 #' @noRd
-cert_flat_explained <- function(fit, named = character(0)) {
+cert_flat_explained <- function(fit, named = character(0),
+                                unhold = character(0)) {
   cache <- if (is.environment(fit$cache)) fit$cache else new.env()
   an <- cache$se_fit_an %||% cache$se_analysis
   # the flat verdict's own parameters (cert_flat_lose()) explain nothing
@@ -316,7 +351,8 @@ cert_flat_explained <- function(fit, named = character(0)) {
                             error = keep_missing(NULL)))) {
     if (length(alt) == length(on)) hit <- hit | alt %in% nms
   }
-  which(hit)
+  # read again with them free (se_lost_undetermined())
+  which(hit & !on %in% unhold)
 }
 
 #' The outer Hessian over the positions `free` in the coordinates where
@@ -340,8 +376,85 @@ cert_flat_design <- function(fit, free) {
   Mf <- reparam_cols(M, free)
   h <- reparam_hessian(fit$obj, as.numeric(fit$opt$par), Mf, rich_all = TRUE)
   if (is.null(h)) return(NULL)
-  list(H = h$H, E = h$E, M = Mf)
+  list(H = h$H, E = h$E, M = Mf, full = M)
 }
+
+#' The columns `free` of a basis like cert_flat_design()'s `dz$full`
+#' that keeps only the blocks the data fix: the fixed designs (kinds
+#' "design" and "ord") as they are, and of a nonlinear body's block only
+#' the parameters the body is affine in (cert_flat_affine_pos()),
+#' whitened by their Jacobian columns, which are then data. Every other
+#' parameter keeps its own coordinate. NULL where no block is left.
+#'
+#' @noRd
+cert_flat_affine <- function(fit, dz, free) {
+  M <- dz$full
+  pn <- names(fit$opt$par)
+  np <- length(pn)
+  Ma <- diag(1, np)
+  any_block <- FALSE
+  lps <- fit$frame[["linpreds"]]
+  for (b in attr(M, "blocks") %||% list()) {
+    if (b$kind %in% c("design", "ord")) {
+      Ma[b$pos, b$pos] <- M[b$pos, b$pos]
+      any_block <- TRUE
+      next
+    }
+    if (!identical(b$kind, "nl")) next
+    lp <- if (!is.null(names(lps))) lps[[b$key]] else lps[[as.integer(b$key)]]
+    if (is.null(lp)) next
+    jb <- reparam_nl_jacobian(fit$frame, lp, pn, fit$estimates)
+    if (is.null(jb)) next
+    aff <- intersect(cert_flat_affine_pos(fit, lp, pn, jb), b$pos)
+    if (length(aff) < 2L) next
+    Tb <- design_whitener(jb$J[, match(aff, jb$pos), drop = FALSE],
+                          getOption("frmtmb.unit_ls_cells", 5e6),
+                          cert_flat_kappa)
+    if (is.null(Tb)) next
+    Ma[aff, aff] <- Tb
+    any_block <- TRUE
+  }
+  if (!any_block) return(NULL)
+  Ma[, free, drop = FALSE]
+}
+
+#' The positions (in `pn`) of the parameters a nonlinear body `lp` is
+#' affine in: their Jacobian columns `jb$J` (reparam_nl_jacobian(), at
+#' the estimates) are the same, to `cert_flat_affine_tol` of their size,
+#' at a second point where every one of the body's parameters has moved
+#' by 1 percent of its size (or 0.01). `b * x^2` is affine in `b`;
+#' `Vm * x / (K + x)` is affine in neither, since `Vm`'s column moves
+#' with `K`.
+#'
+#' @noRd
+cert_flat_affine_pos <- function(fit, lp, pn, jb) {
+  map <- list(names = pn, comp = pn)
+  pf <- structure(list(frame = fit$frame, spec = fit$frame[["spec"]],
+                       estimates = fit$estimates), class = "frmtmb_fit")
+  v0 <- fit_outer_vector(pf, map)
+  v1 <- v0
+  sgn <- rep_len(c(1, -1), length(jb$pos))
+  v1[jb$pos] <- v0[jb$pos] + sgn * 1e-2 * pmax(1, abs(v0[jb$pos]))
+  j1 <- reparam_nl_jacobian(fit$frame, lp, pn,
+                            fit_set_outer(pf, v1, map)$estimates)
+  if (is.null(j1) || !identical(j1$pos, jb$pos)) return(integer(0))
+  same <- vapply(seq_along(jb$pos), function(k) {
+    a <- jb$J[, k]
+    sz <- max(abs(a))
+    is.finite(sz) && sz > 0 &&
+      max(abs(j1$J[, k] - a)) <= cert_flat_affine_tol * sz
+  }, NA)
+  jb$pos[same]
+}
+
+#' How far, relative to its largest entry, a Jacobian column may move
+#' between two points for cert_flat_affine_pos() to call the body affine
+#' in its parameter. The columns are central differences: an affine
+#' parameter's column moves by rounding only (below 1e-10 here), a
+#' nonlinear one's by about the 1 percent its parameters moved.
+#'
+#' @noRd
+cert_flat_affine_tol <- 1e-6
 
 #' The reading of a finite square matrix `H` (not yet symmetrized):
 #' `list(run, ratio, flat, vec, scale, asym)`. `asym` is half the
@@ -388,6 +501,18 @@ cert_flat_read <- function(H, E = abs(H - t(H)) / 2) {
 #'
 #' @noRd
 cert_flat_tol <- 1e-6
+
+#' The ratio at or above which a re-read in the designs' coordinates
+#' clears a flat natural reading (see cert_flat_check()). The identified
+#' fits that a design re-read cleared read at least 0.0772 there. It is
+#' not a bound on ridges in general: a ridge is kept flat because its
+#' nonlinear parameters keep their own coordinates (cert_flat_affine()),
+#' not because it reads below this. The one ridge family measured with
+#' its whole Jacobian whitened (a weak prior on `exp(a)^k`, 89 fits) read
+#' -3.1e-5 to 1.05e-4; a Michaelis-Menten ridge read 0.974.
+#'
+#' @noRd
+cert_flat_design_tol <- 1e-3
 
 #' The largest asymmetry at unit diagonal at which the Hessian is read
 #' (see cert_flat_check()). Above it the reading is not trusted and not

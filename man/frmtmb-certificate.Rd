@@ -63,18 +63,25 @@ in \code{\link[=vcov]{vcov()}} and \code{\link[=confint]{confint()}}, \code{NA} 
 direction removed. A separation that only a proper prior holds is
 one: the prior gives the objective a maximum, but the likelihood is
 flat to rounding there. Separation that no prior holds is an edge.
+A standard error that the standard-error check loses because the
+data do not determine its direction (the flat part of its Hessian,
+or a direction a design makes exactly flat) is undetermined too
+(reason \code{lost_flat}), whichever check reads the direction first.
+A loss at an edge (a variance the likelihood ignores below its
+estimate, a coefficient run off, a downward direction a step does
+not confirm) is "se", and a direction another verdict names has
+that verdict's level.
 The flat-direction test reads the outer Hessian at the reported
 point at unit diagonal and calls a direction flat when the smallest
 eigenvalue over the largest is at least -1e-6 and below 1e-6. A fit
 that reads flat there is read again where its designs are well
 conditioned (orthogonal columns, a nonlinear body's Jacobian, a
 random slope centered), and is not flat if that reading is at or
-above the threshold; a direction is also not flat where the
-standard-error check's own reading of the Hessian has no eigenvalue
-that small. So a covariate far from zero or a raw polynomial is
-ill-conditioned, not undetermined. Where the re-read's differences
-are too asymmetric to trust (a nonlinear body beside a raw
-polynomial), the first reading stands.}
+above 1e-3, where an identified design reads near 1; a direction
+is also not flat where the standard-error check's own reading of
+the Hessian has no eigenvalue that small. So a covariate far from
+zero or a raw polynomial is ill-conditioned, not undetermined, and
+a ridge that only a weak prior curves stays undetermined.}
 \item{not certified: SE}{Class \code{frmtmb_cert_se}, a warning. The point
 passed the checks of its value, but the named standard errors are
 lost or not to be trusted, for the reason given. A family's verdict

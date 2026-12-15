@@ -603,13 +603,8 @@ joint_move_aliases <- function(fit, m) {
 #'
 #' @noRd
 re_alias_null <- function(fit, Q, J = NULL) {
-  blocks <- fit$frame[["re_blocks_fit"]] %||% fit$frame[["re_blocks"]]
-  lps <- fit$frame[["linpreds_fit"]] %||% fit$frame[["linpreds"]]
   th <- fit$estimates[["theta"]]
-  if (length(blocks) < 2L || !length(th) || (is.null(Q) && is.null(J)) ||
-        isTRUE(fit$frame[["has_expand"]])) {
-    return(NULL)
-  }
+  if (is.null(Q) && is.null(J)) return(NULL)
   pn <- names(fit$obj$env$par)
   r <- fit$obj$env$random
   f <- setdiff(seq_along(pn), r)
@@ -619,9 +614,85 @@ re_alias_null <- function(fit, Q, J = NULL) {
         (!is.null(J) && !identical(dim(J), c(length(r), length(f))))) {
     return(NULL)
   }
+  out <- NULL
+  terms <- character(0)
+  for (pr in re_alias_pairs(fit)) {
+    U <- pr$U
+    M <- matrix(0, length(pn), ncol(U))
+    M[thpos, ] <- U
+    if (is.null(J)) {
+      J <- tryCatch(-as.matrix(Matrix::solve(Q[r, r, drop = FALSE],
+                                             Q[r, f, drop = FALSE])),
+                    error = function(e) NULL)
+    }
+    if (is.null(J) || !all(is.finite(J))) next
+    M[r, ] <- J %*% M[f, , drop = FALSE]
+    keep <- vapply(seq_len(ncol(M)), function(k) {
+      joint_move_aliases(fit, M[, k])
+    }, NA)
+    if (!any(keep)) next
+    out <- cbind(out, M[, keep, drop = FALSE])
+    terms <- c(terms, pr$term)
+  }
+  if (is.null(out)) return(NULL)
+  if (is.environment(fit$cache)) fit$cache$re_alias_terms <- terms
+  out
+}
+
+#' The alias null of group terms (re_alias_null()) in the outer
+#' parameters (outer_par_map()), one column per direction, or NULL: the
+#' `theta` part alone, which is all the SE check reads
+#' (se_lost_undetermined()). The keys prove the likelihood reads only
+#' `G_a + G_b`, so a direction here is exactly flat without the inner
+#' solve that re_alias_null() makes to move the group terms with it.
+#'
+#' @noRd
+re_alias_outer <- function(fit) {
+  pairs <- re_alias_pairs(fit)
+  if (!length(pairs)) return(NULL)
+  om <- outer_par_map(fit)
+  thr <- which(om$comp == "theta")
+  if (length(thr) != length(fit$estimates[["theta"]])) return(NULL)
+  U <- do.call(cbind, lapply(pairs, `[[`, "U"))
+  out <- matrix(0, length(om$names), ncol(U),
+                dimnames = list(om$names, NULL))
+  out[thr, ] <- U
+  out
+}
+
+#' The pairs of group terms whose blocks are the same columns of the
+#' design (re_alias_null()): list of `list(U, term)`, `U` the alias
+#' directions over all of `theta` (re_alias_dirs()) and `term` the two
+#' terms for the message; empty when there is none.
+#'
+#' A block has a key only where its levels are independent gaussians
+#' with the covariance its structure's `vcov` gives, so that two blocks
+#' on the same columns enter the likelihood through `G_a + G_b` alone:
+#' frmtmb's own structures other than the smooth, gp, hsgp and latres
+#' terms and those whose levels a fixed matrix couples. A Student-t
+#' block (`gr(g, dist = "student")`, its `us_t` and `diag_t`, a shared
+#' `t_share` scale) has no key: a sum of a t latent and a gaussian one
+#' is not the gaussian of the summed covariance, and along the curve
+#' `G_a + G_b` fixed the objective of `(1 | gr(g, dist = "student")) +
+#' (1 | g2)`, g2 a relabeled g, moved 0.153 and 0.031 on two seeds.
+#' Nor has another package's structure: its density is its own, and its
+#' `vcov` need not determine it.
+#'
+#' @noRd
+re_alias_pairs <- function(fit) {
+  blocks <- fit$frame[["re_blocks_fit"]] %||% fit$frame[["re_blocks"]]
+  lps <- fit$frame[["linpreds_fit"]] %||% fit$frame[["linpreds"]]
+  th <- fit$estimates[["theta"]]
+  if (length(blocks) < 2L || !length(th) ||
+        isTRUE(fit$frame[["has_expand"]])) {
+    return(list())
+  }
   # each column of a block as a key: its predictor, rows and values
   keys <- lapply(blocks, function(bk) {
-    if (bk[["covstruct"]] %in% c("smooth", "gp", "hsgp", "latres") ||
+    if (bk[["covstruct"]] %in% c("smooth", "gp", "hsgp", "latres",
+                                 "us_t", "diag_t") ||
+          is_student_block(bk) || !is.null(bk[["t_share"]]) ||
+          !identical(bk[["covstruct_package"]] %||% "frmtmb", "frmtmb") ||
           cs_levels_coupled(bk) || !identical(bk[["b_idx"]], bk[["c_idx"]])) {
       return(NULL)
     }
@@ -648,8 +719,7 @@ re_alias_null <- function(fit, Q, J = NULL) {
     }
     K
   })
-  out <- NULL
-  terms <- character(0)
+  out <- list()
   for (a in seq_along(blocks)) {
     for (b in seq_along(blocks)) {
       if (b <= a) next
@@ -678,26 +748,11 @@ re_alias_null <- function(fit, Q, J = NULL) {
       if (anyNA(cm) || anyDuplicated(cm)) next
       U <- re_alias_dirs(fit, blocks[[a]], blocks[[b]], cm)
       if (is.null(U)) next
-      M <- matrix(0, length(pn), ncol(U))
-      M[thpos, ] <- U
-      if (is.null(J)) {
-        J <- tryCatch(-as.matrix(Matrix::solve(Q[r, r, drop = FALSE],
-                                               Q[r, f, drop = FALSE])),
-                      error = function(e) NULL)
-      }
-      if (is.null(J) || !all(is.finite(J))) next
-      M[r, ] <- J %*% M[f, , drop = FALSE]
-      keep <- vapply(seq_len(ncol(M)), function(k) {
-        joint_move_aliases(fit, M[, k])
-      }, NA)
-      if (!any(keep)) next
-      out <- cbind(out, M[, keep, drop = FALSE])
-      terms <- c(terms, paste0(re_block_label(blocks[[a]]), " and ",
-                               re_block_label(blocks[[b]])))
+      out[[length(out) + 1L]] <- list(
+        U = U, term = paste0(re_block_label(blocks[[a]]), " and ",
+                             re_block_label(blocks[[b]])))
     }
   }
-  if (is.null(out)) return(NULL)
-  if (is.environment(fit$cache)) fit$cache$re_alias_terms <- terms
   out
 }
 

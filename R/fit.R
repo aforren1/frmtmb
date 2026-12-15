@@ -2832,8 +2832,8 @@ quad_fit <- function(nll, template, random, map, integrate, lap_obj,
 #' it is still gaining after `rounds` rounds, after three rejections in a
 #' row, or when the optimizer stops without converging and without a step
 #' the rule can resolve, where a Newton step on the rule taped at the
-#' estimate would still gain more than `quad_settle_tol`
-#' (quad_newton_gain()).
+#' estimate would still gain more than the fit end allows a stop on a
+#' failure code (quad_newton_gain(), quad_newton_tol()).
 #'
 #' Returns `list(obj, opt, info)`: the tape the estimate is reported on
 #' (taped at the estimate, or at the start of the round that ended the
@@ -2848,6 +2848,7 @@ quad_settle <- function(obj, opt, tape_at, control, bounds, par_units,
                         vb = 0L, rounds = quad_settle_rounds, warn = TRUE) {
   units <- par_units %||% 1
   tol <- control$grad_tol %||% 1e-3
+  ntol <- quad_newton_tol(control)
   grad_at <- function(o, at) {
     g <- try(max(abs(o$gr(at) * units)), silent = TRUE)
     if (inherits(g, "try-error")) NA_real_ else g
@@ -2901,13 +2902,14 @@ quad_settle <- function(obj, opt, tape_at, control, bounds, par_units,
     if (!is.finite(s) || s < 1e-8) {
       # the optimizer called the rule taped here stationary. One that
       # stopped on a failure code is settled only if a Newton step on the
-      # rule would gain less than it resolves (quad_newton_gain()): a
+      # rule would gain no more than the fit end allows such a stop
+      # (quad_newton_gain(), quad_newton_tol()): a
       # runaway's rule, gradient 3e5, stopped at "false convergence"
       # without a step, but so can a true maximum
       settled <- isTRUE(op$convergence == 0L)
       if (!settled) {
-        newton <- quad_newton_gain(fz, par, units)
-        settled <- isTRUE(newton <= quad_settle_tol)
+        newton <- quad_newton_gain(fz, par, units, ntol)
+        settled <- isTRUE(newton <= ntol)
       }
       why <- "stuck"
       break
@@ -2935,8 +2937,8 @@ quad_settle <- function(obj, opt, tape_at, control, bounds, par_units,
       # draw in five)
       settled <- isTRUE(op$convergence == 0L)
       if (!settled) {
-        newton <- quad_newton_gain(fz, par, units)
-        settled <- isTRUE(newton <= quad_settle_tol)
+        newton <- quad_newton_gain(fz, par, units, ntol)
+        settled <- isTRUE(newton <= ntol)
         why <- "stuck"
         break
       }
@@ -3087,13 +3089,15 @@ quad_settle_rounds <- 10L
 quad_settle_tol <- 1e-5
 
 #' The log-likelihood a Newton step would gain on the rule `obj` taped at
-#' `par`: `g' H^-1 g / 2`, with `g` and `H` the rule's gradient and
-#' Hessian there in the optimizer's units (the gain does not depend on
-#' the units). The AD Hessian, else central differences of the gradient,
-#' since a Gauss-Kronrod tape's AD Hessian is NaN on poisson fits. NA
-#' when `g` or `H` is not finite or `H` is not positive definite: the
-#' quadratic then predicts nothing, and quad_settle() keeps the rule
-#' unsettled.
+#' `par`: `g' H^+ g / 2` over the directions of `H` that are not flat,
+#' plus what the flat ones could gain at most (newton_room() at `tol`),
+#' with `g` and `H` the rule's gradient and Hessian there in the
+#' optimizer's units (the gain does not depend on the units). The AD
+#' Hessian, else central differences of the gradient, since a
+#' Gauss-Kronrod tape's AD Hessian is NaN on poisson fits. NA when `g` or
+#' `H` is not finite, `H` curves upward, or a flat direction could gain
+#' more than `tol`: the quadratic then predicts nothing, and quad_settle()
+#' keeps the rule unsettled.
 #'
 #' quad_settle() reads it where the optimizer stops on a failure code
 #' without a step the rule resolves. nlminb can return a failure code at
@@ -3108,7 +3112,7 @@ quad_settle_tol <- 1e-5
 #' mi() runaway on 15 ulp draws, each build) it is 5.3e8 or more, or NA.
 #'
 #' @noRd
-quad_newton_gain <- function(obj, par, units = 1) {
+quad_newton_gain <- function(obj, par, units = 1, tol = conv_at_max_tol) {
   np <- length(par)
   u <- rep_len(units, np)
   # the differences move the objective's best point, which readers of
@@ -3124,10 +3128,23 @@ quad_newton_gain <- function(obj, par, units = 1) {
   if (!is.matrix(H) || !all(dim(H) == np) || !all(is.finite(H))) {
     return(NA_real_)
   }
-  R <- tryCatch(chol(H), error = function(e) NULL)
-  if (is.null(R)) return(NA_real_)
-  z <- backsolve(R, g, transpose = TRUE)
-  0.5 * sum(z^2)
+  # the gain and the allowance for flat directions that the fit end reads
+  # at a stop with a failure code (newton_room()), so that the two judge
+  # one quantity by one bound
+  room <- newton_room(H, g, tol)
+  if (!is.finite(room)) return(NA_real_)
+  as.numeric(room) + (attr(room, "flat_bound") %||% 0)
+}
+
+#' The Newton gain at or below which quad_settle() calls a stop on a
+#' failure code settled: the fit end's bound for the same quantity,
+#' `min(conv_at_max_tol, grad_tol)` (check_convergence()). With two
+#' bounds (1e-5 here), a gain between them read "not the maximum" in the
+#' unsettled warning while the certificate called the point a maximum.
+#'
+#' @noRd
+quad_newton_tol <- function(control) {
+  min(conv_at_max_tol, control$grad_tol %||% 1e-3)
 }
 
 #' TMB's `integrate =` spec for the one-block route, replicated from
@@ -6897,7 +6914,7 @@ nl_flat_message <- function(obj, opt, frame, fit = NULL) {
     "The coefficients ", paste(load, collapse = ", "),
     " of the nonlinear parameter", if (length(pars) > 1L) "s", " ",
     paste0("'", pars, "'", collapse = ", "), " are not identified: ",
-    "at the optimum the likelihood is flat along a combination of ",
+    "at the reported point the likelihood is flat along a combination of ",
     "them (its curvature there is below ", format(nl_flat_tol),
     " of the largest), so the estimates are one point of many and ",
     "their standard errors are not finite. Two parameters that ",

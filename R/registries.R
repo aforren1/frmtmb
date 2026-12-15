@@ -4,10 +4,12 @@
 
 #' The environments frmtmb keeps registrations in, and the ones that are
 #' caches and are left alone: compat_accepts_cache is validated against
-#' the contributed features, and compat_hand_cache and nl_shadow_cache
-#' hold nothing a registration writes. test-registry-helper.R asserts
-#' that the two lists are every top-level environment of the namespace,
-#' so a new or renamed registry fails a test until it is listed here.
+#' the contributed features, compat_hand_cache and nl_shadow_cache
+#' hold nothing a registration writes, and cert_live holds the verdicts
+#' of the cert_collect() calls in progress, empty again when each returns.
+#' test-registry-helper.R asserts that the two lists are every top-level
+#' environment of the namespace, so a new or renamed registry fails a test
+#' until it is listed here.
 #'
 #' @noRd
 frmtmb_registry_envs <- list(
@@ -17,7 +19,7 @@ frmtmb_registry_envs <- list(
                  "frmtmb_covstruct_registry",
                  "frmtmb_autocor_registry"),
   caches = c("compat_accepts_cache", "compat_hand_cache", "nl_shadow_cache",
-             "compois_cache"))
+             "compois_cache", "cert_live"))
 
 #' `pkgs` in an order that puts a package after the frmtmb packages of
 #' `pkgs` it imports (frmtmb.learn after frmtmb.eam).

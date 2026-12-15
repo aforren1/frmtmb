@@ -1612,7 +1612,14 @@ nl_fit_probed <- function(run, frame, start, prior) {
       return(invisible())
     }
     msg <- tryCatch(nl_limit_message(f), error = keep_missing(NULL))
-    if (!is.null(msg)) cert_signal(msg, "nl_limit")
+    if (!is.null(msg)) {
+      pars <- attr(msg, "pars") %||% character(0)
+      # undetermined, so no standard error, as the flat verdict it holds
+      # would have said: held, they were finite (2.89e10 and 1.07e11)
+      dir <- attr(msg, "dir")
+      cert_flat_lose(f, pars, if (length(dir)) matrix(dir))
+      cert_signal(as.character(msg), "nl_limit", pars = pars)
+    }
   }
   pr <- if (is.null(start)) nl_sign_probe(run, frame, fit)
   if (is.null(pr)) {

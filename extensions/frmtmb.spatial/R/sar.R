@@ -77,9 +77,15 @@
 #' posterior piles at its bound, -0.5006 (median -0.443; a fifth of the
 #' draws within 0.02 of it).
 #'
-#' A `W` whose extreme eigenvalue is repeated in all but one direction,
-#' as on a complete graph, gives a likelihood with no maximum at that
-#' end when the model has an intercept; frmtmb warns.
+#' At an end of rho's interval, \eqn{I - \rho W}{I - rho W} is singular.
+#' If the mean can fit \eqn{(I - \rho W) y}{(I - rho W) y} (lag) or
+#' \eqn{(I - \rho W)(y - \mu)}{(I - rho W)(y - mu)} (error) exactly there,
+#' the likelihood has no maximum and rho runs to that end; frmtmb warns
+#' when it builds the model. On a complete graph, whose smallest
+#' eigenvalue is repeated in all but one direction, the lag type has no
+#' maximum when the mean's design spans the constant (an intercept, or
+#' the levels of a factor), and the error type has none when a column of
+#' the design has a sum other than 0.
 #'
 #' @section What else the term does:
 #' Only `gaussian()` and `student()` take it, with a constant `sigma`
@@ -239,7 +245,6 @@ sar_build <- function(spec, rows, n_all, lookup) {
                                     format(hi, digits = 4), "]"),
              call. = FALSE)
   }
-  sar_warn_repeated(ev, tol)
   list(W = M, ev = ev, evc = evc, lo = 1 / lo, hi = 1 / hi,
        type = spec[["type"]])
 }
@@ -299,34 +304,97 @@ sar_listw_matrix <- function(lw) {
   M
 }
 
-#' Warn when an extreme eigenvalue of `W` is repeated in all but one
-#' direction, as on a complete graph. At that end of rho's interval
-#' `I - rho W` keeps one direction, the constant one for a
-#' row-standardized `W`, which an intercept spans: the residuals vanish
-#' in every other direction and the likelihood of both types grows
-#' without bound, so rho runs to the end. A warning and not a refusal:
-#' a model without an intercept keeps its maximum, and `build` cannot
-#' see the formula.
+#' Warn when the likelihood of a `sar()` term has no maximum at an end of
+#' rho's interval. At an end `rho0 = 1 / lambda`, `A0 = I - rho0 W` is
+#' singular, and `log|I - rho W|` falls as `k log(e)` with `k` the
+#' multiplicity of `lambda` and `e` the distance from the end. When the
+#' innovations can be exactly 0 at `rho0`, the residual sum of squares
+#' falls as `e^2` and the log-likelihood rises as `(n - k) log(1 / e)`,
+#' without bound since `k < n`. The innovations are `A0 y - mu` (lag)
+#' and `A0 (y - mu)` (error); `mu` is the design's span (fixed and
+#' random columns, a missing response value adds its column of `A0`).
+#' `build` cannot see the design, so this runs as a frame check
+#' (`frmtmb::frmtmb_register_frame_check()`). A mean it cannot read as a
+#' linear span (a link other than identity, a nonlinear formula) gets
+#' the warning when the end's eigenvalue is repeated in all but one
+#' direction, the case that is unbounded with an intercept.
 #'
 #' @noRd
-sar_warn_repeated <- function(ev, tol) {
-  n <- length(ev)
-  if (n < 3L) return(invisible(NULL))
-  for (end in c(min(ev), max(ev))) {
-    k <- sum(abs(ev - end) <= tol)
-    if (k >= n - 1L) {
-      frm_warning("sar(): the eigenvalue ", format(end, digits = 4),
-                  " of 'M' is repeated ", k, " times in ", n, " rows ",
-                  "(a complete graph, for one). At rho = ",
-                  format(1 / end, digits = 4), ", the end of its ",
-                  "interval, I - rho M keeps one direction, and with an ",
-                  "intercept the likelihood has no maximum there: rho ",
-                  "runs to that end. brms bounds rho by the eigenvalues ",
-                  "themselves, which hides it. A weights matrix whose ",
-                  "rows differ avoids it", call. = FALSE)
+sar_check_frame <- function(spec, frame) {
+  acs <- frame[["autocor"]]
+  for (rn in names(acs)) {
+    ac <- acs[[rn]]
+    if (!identical(ac[["struct"]], "sar")) next
+    aux <- ac[["aux"]]
+    ev <- aux[["ev"]]
+    n <- nrow(aux[["W"]])
+    tol <- 1e-8 * max(abs(c(ev, aux[["evc"]][, "re"],
+                            aux[["evc"]][, "im"])))
+    lp <- tryCatch(frame[["linpred"]](rn, "mu"), error = function(e) NULL)
+    y <- frame[["y"]][[rn]]
+    for (end in unique(c(min(ev), max(ev)))) {
+      k <- sum(abs(ev - end) <= tol)
+      open <- sar_unbounded(aux, 1 / end, lp, y, n)
+      if (is.na(open)) open <- k >= n - 1L && n >= 3L
+      if (isTRUE(open)) sar_warn_unbounded(end, k, n)
     }
   }
   invisible(NULL)
+}
+
+#' Whether the innovations of a `sar()` term can be exactly 0 at
+#' `rho0`: TRUE or FALSE, or NA when the mean is not a linear span this
+#' can read. The residual of the projection is compared with the
+#' projected vector's norm; an exact fit leaves rounding, about 1e-15
+#' of it, and a generic one a fraction of order 1.
+#'
+#' It is an exact test (to that tolerance) only for an identity-link mean
+#' of fixed effects. Random-effect columns are taken as free columns,
+#' which ignores that their penalty keeps them from fitting the
+#' innovations exactly: a heuristic, which can warn where the penalized
+#' likelihood has a maximum. A mean that is not a linear span gets NA,
+#' and its caller falls back to the repeated-eigenvalue rule, itself a
+#' heuristic (it warned on `y ~ 0 + x` at a maximum). The test reads
+#' `frame$autocor`, which the frame-check contract does not list
+#' (frmtmb.sample reads it too).
+#'
+#' @noRd
+sar_unbounded <- function(aux, rho0, lp, y, n) {
+  lk <- lp[["link"]]
+  lk <- if (is.character(lk)) lk else lk[["name"]]
+  if (is.null(lp[["X"]]) || !identical(lk, "identity") ||
+        length(y) != n || NROW(lp[["X"]]) != n ||
+        (!is.null(lp[["Z"]]) && NROW(lp[["Z"]]) != n) ||
+        !is.numeric(y)) {
+    return(NA)
+  }
+  A0 <- diag(n) - rho0 * as.matrix(aux[["W"]])
+  miss <- is.na(y)
+  y[miss] <- 0
+  if (length(lp[["offset"]]) == n) y <- y - lp[["offset"]]
+  D <- cbind(as.matrix(lp[["X"]]),
+             if (!is.null(lp[["Z"]])) as.matrix(lp[["Z"]]))
+  t0 <- drop(A0 %*% y)
+  B <- if (identical(aux[["type"]], "error")) A0 %*% D else D
+  B <- cbind(B, A0[, miss, drop = FALSE])
+  r <- if (ncol(B)) qr.resid(qr(B), t0) else t0
+  sqrt(sum(r^2)) <= 1e-8 * sqrt(sum(t0^2))
+}
+
+#' @noRd
+sar_warn_unbounded <- function(end, k, n) {
+  frm_warning("sar(): at rho = ", format(1 / end, digits = 4), ", the ",
+              "end of its interval, I - rho M is singular and the ",
+              "residuals of this model can vanish in every direction it ",
+              "keeps, so the likelihood has no maximum there: rho runs ",
+              "to that end",
+              if (k > 1L) paste0(". The eigenvalue ", format(end, digits = 4),
+                                 " of 'M' is repeated ", k, " times in ", n,
+                                 " rows (a complete graph, for one), and a ",
+                                 "weights matrix whose rows differ avoids ",
+                                 "it"),
+              ". brms bounds rho by the eigenvalues themselves, which ",
+              "hides it", call. = FALSE)
 }
 
 #' rho from its unbounded parameter: a logistic map onto the interval

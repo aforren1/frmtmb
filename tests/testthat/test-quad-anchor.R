@@ -416,3 +416,41 @@ test_that("a restart whose end a rule misreads is ranked along its run", {
   esc <- fit$opt$stationary_escape
   expect_identical(runoff, isTRUE(esc[["kept_pulled"]] > 0))
 })
+
+test_that("the rule's settle and the fit end read one Newton bound", {
+  # a point a Newton step would improve by `gain`, past a failure code:
+  # the settle called it unsettled where the fit end called it a
+  # maximum, at gains between 1e-5 and 2e-5
+  stuck <- function(par, fn, gr, lower, upper, control) {
+    list(par = par, objective = fn(par), convergence = 1L,
+         message = "false convergence (8)")
+  }
+  set.seed(1)
+  d0 <- data.frame(x = stats::rnorm(100))
+  d0$y <- 1 + 0.5 * d0$x + stats::rnorm(100)
+  for (k in 0:19) {
+    d <- d0
+    d$y <- d0$y * (1 + 2e-15 * k)
+    fit <- frm(y ~ x, data = d)
+    obj <- fit$obj
+    p0 <- fit$opt$par
+    e <- eigen(obj$he(p0), symmetric = TRUE)
+    v <- e$vectors[, length(p0)]
+    lam <- e$values[length(p0)]
+    ctl <- fit$control
+    ctl$optimizer <- stuck
+    tol <- quad_newton_tol(ctl)
+    for (gain in c(5e-6, 1.5e-5, 4e-5)) {
+      p <- p0 + sqrt(2 * gain / lam) * v
+      room <- newton_room(obj$he(p), as.numeric(obj$gr(p)), tol)
+      at_max <- isTRUE(room + (attr(room, "flat_bound") %||% 0) <= tol)
+      r <- quad_settle(obj, list(par = p, objective = obj$fn(p),
+                                 convergence = 1L, message = "stuck"),
+                       tape_at = function(q) obj, control = ctl,
+                       bounds = list(), par_units = NULL, warn = FALSE)
+      info <- paste(k, gain)
+      expect_identical(isTRUE(r$info$settled), at_max, info = info)
+      expect_identical(at_max, gain < tol, info = info)
+    }
+  }
+})
