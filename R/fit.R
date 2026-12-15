@@ -3527,33 +3527,55 @@ sdr_of <- function(fit) {
 #'   collapses to zero. It is checked only where the fixed design of the
 #'   term's predictor holds the term's column (an intercept, or a factor
 #'   coded without one): under `0 + x` the one level is a shift of its
-#'   own, and its standard deviation is estimated. Structured blocks over several terms per level
+#'   own, and its standard deviation is estimated. In a nonlinear model,
+#'   it is also checked where the formula reads the term's nlpar and
+#'   another nlpar only through their sum (`a + b`, `exp(a + b)`). The
+#'   fixed design of the other nlpar must then hold the term's column.
+#'   Structured blocks over several terms per level
 #'   (`ar1()`, `us()`, the spatial covariance structures) are never
 #'   flagged: one grouping level there is a single realization of a
 #'   field, which is the normal way to write them.
 #' @param check_olre What to do about an observation-level random
-#'   effect - one level per row - on a gaussian or lognormal
-#'   response: `"warning"` (default), `"ignore"`, or `"stop"`. Its
-#'   variance is confounded with the residual standard deviation, so
-#'   only their sum is identified and the split between them is
-#'   arbitrary. That is so where `sigma` is free in each cell of its
-#'   design and the effect adds to it: the design of `sigma` is an
-#'   intercept, factors or their interactions (its rank is the number of
-#'   its distinct rows), it has no term of its own, the weights and the
-#'   offset of `sigma` do not differ inside a cell, and the link is the
-#'   identity. Then each cell identifies only the sum of the two
-#'   variances. A numeric predictor of `sigma`, weights or an offset that
-#'   differ inside a cell, a term of its own, or another link separate
-#'   them, and the check is skipped. A student response is not checked:
-#'   its tails tell the two apart. The check is skipped when `sigma` is not free to absorb
-#'   it - a `se()` response or a constant `sigma` - which is the
-#'   random-effects meta-analysis, and for discrete families, where an
-#'   observation-level term is the usual overdispersion model. It is
-#'   also skipped for the known-structure blocks `gr(cov = )`,
-#'   `gr(prec = )` and `equalto()`: their level covariance is not
-#'   proportional to the identity, so the block and the residual are
-#'   separately identified. That is the animal model with one
-#'   measurement per individual.
+#'   effect (one level per row) on a gaussian or lognormal response:
+#'   `"warning"` (default), `"ignore"`, or `"stop"`. Where the check
+#'   fires, the variance of the effect is confounded with the residual
+#'   standard deviation. Only their sum is identified, and the split
+#'   between them is arbitrary. The check fires only where all of these
+#'   are true:
+#'   - the link of the predictor that the effect enters is the identity;
+#'   - the fixed design of `sigma` is saturated over its distinct rows,
+#'     so its rank is the number of distinct rows. Such a design is an
+#'     intercept, factors or their interactions. A numeric predictor
+#'     with only two values is in effect a factor. An intercept and one
+#'     `mo()` term also qualify, and the cells are then the levels of
+#'     the `mo()` variable;
+#'   - `sigma` has no other term of its own;
+#'   - `w * exp(-2 * o)` is the same on every row of a cell, where `w`
+#'     is the weight and `o` is the offset of `sigma`. With a `mo()`
+#'     term, it is the same on every row, so that the trade keeps the
+#'     order of the cell variances;
+#'   - the weights of each cell sum to its rows with a positive weight.
+#'     A weight multiplies the log-likelihood of its row, so other
+#'     weights identify the split.
+#'
+#'   Then each cell identifies only the sum of the two variances.
+#'   Elsewhere the check is skipped, because the two are separately
+#'   identified. A random effect on `sigma` (`sigma ~ 1 + (1 | g)`) or
+#'   another term of its own also separates them. But it does so only
+#'   through the distribution of that term, so the split can be weakly
+#'   identified. A student response is not checked. Where `nu` is small,
+#'   its tails tell the two apart. As `nu` grows, the two become almost
+#'   confounded and their standard errors become large. A `nu` that goes
+#'   to its upper limit is reported with the standard errors that it
+#'   loses. The check is skipped where `sigma` is not free to absorb the
+#'   effect: a `se()` response or a constant `sigma`. That is the
+#'   random-effects meta-analysis. The check is also skipped for
+#'   discrete families, where an observation-level term is the usual
+#'   overdispersion model. It is also skipped for the known-structure
+#'   blocks `gr(cov = )`, `gr(prec = )` and `equalto()`. Their level
+#'   covariance is not proportional to the identity, so the block and
+#'   the residual are separately identified. That is the animal model
+#'   with one measurement per individual.
 #' @param check_mi What to do when the Laplace approximation of a read `mi()`
 #'   value moves an estimate: `"warning"` (default), `"ignore"`, or `"stop"`.
 #'   See [bf()], section "Missing values under `mi()`". `"ignore"` skips the
@@ -4050,13 +4072,23 @@ check_re_structure <- function(spec, frame, control) {
     # intercept): under `0 + x` the one shift is a datum of its own, and
     # its sd has a maximum (1.0065, SE 0.71, on one such fit)
     if (bk[["n_levels"]] == 1L && bk[["dim"]] == 1L) {
-      if (!re_col_in_fixed(lp, bk)) next
+      # in a nonlinear model the shift can also be another nlpar's,
+      # where the body reads the two only through their sum
+      own <- re_col_in_fixed(lp, bk)
+      via <- if (!own) nlev1_body_partner(frame, lp, bk)
+      if (!own && is.null(via)) next
       re_check_act(
         control$check_nlev_1,
         paste0("Grouping factor '", bk[["group_name"]], "' in ",
                term, " has a single level, so its variance is ",
                "not identified and collapses to zero. Drop the term (it ",
-               "is absorbed by the intercept), or set ",
+               if (is.null(via)) {
+                 "is absorbed by the intercept"
+               } else {
+                 paste0("is absorbed by nlpar '", via, "', which the ",
+                        "nonlinear formula adds to it")
+               },
+               "), or set ",
                "frmtmb_control(check_nlev_1 = \"ignore\")"),
         cert = "nlev_1", pars = outer_of("theta", bk[["theta_idx"]]))
       if (identical(control$check_nlev_1 %||% "warning", "warning")) {
@@ -4081,8 +4113,8 @@ check_re_structure <- function(spec, frame, control) {
     # cell, tau^2 trades with the cells' sigmas at every point: only the
     # sums are identified. A sigma that moves inside a cell (a slope, an
     # offset or weights that differ there) separates them, and so do a
-    # nonlinear link and student's tails
-    if (sigma_free && !olre_confounded(frame, lp)) sigma_free <- FALSE
+    # nonlinear link and student's tails. olre_confounded() is the costly
+    # test (1.2 s per block at 1e6 rows), so it runs last, below.
     # A known-structure block is not an OLRE even with one row per
     # level. Its levels are correlated through a fixed matrix
     # (cs_levels_coupled(): gr(cov = A), gr(prec = Q), car(), spde(), a
@@ -4098,7 +4130,8 @@ check_re_structure <- function(spec, frame, control) {
     if (sigma_free && !structured &&
         bk[["n_levels"]] == frame[["n_obs"]] && bk[["dim"]] == 1L &&
         fam[["family"]] %in% gaussian_like &&
-        bk[["dpar"]] %in% (fam[["primary_dpars"]] %||% "mu")) {
+        bk[["dpar"]] %in% (fam[["primary_dpars"]] %||% "mu") &&
+        olre_confounded(frame, lp)) {
       re_check_act(
         control$check_olre,
         paste0(term, " gives every observation its own ",
@@ -4113,7 +4146,11 @@ check_re_structure <- function(spec, frame, control) {
         pars = c(outer_of("theta", bk[["theta_idx"]]),
                  if (identical(sig[["par"]], "betad")) {
                    outer_of("betad", sig[["idx"]])
-                 }))
+                 },
+                 # a mo() term moves its simplex along with the cells
+                 unlist(lapply(sig[["mo"]], function(m) {
+                   outer_of(m$zeta, seq_along(tpl[[m$zeta]]))
+                 }))))
       if (identical(control$check_olre %||% "warning", "warning")) {
         found[[length(found) + 1L]] <- list(
           kind = "olre", theta_idx = bk[["theta_idx"]],
@@ -4139,14 +4176,65 @@ re_col_in_fixed <- function(lp, bk) {
   qr(cbind(X, z))$rank == qr(X)$rank
 }
 
+#' The nlpar that takes a one-level scalar block's shift through the
+#' nonlinear formula, or `NULL`. Where every formula of the response
+#' that reads the block's nlpar `b` or another nlpar `a` has the same
+#' derivative in each (`D()` gives identical expressions), the formulas
+#' read the two only through `a + b`, and a shift of `b` by `u * z` is
+#' undone by one of `a` by `-u * z` wherever `z` lies in `a`'s fixed
+#' design. A formula `D()` cannot read is taken as not confounded.
+#'
+#' @noRd
+nlev1_body_partner <- function(frame, lp, bk) {
+  Z <- lp[["Z"]]
+  b <- bk[["dpar"]]
+  if (is.null(Z) || !length(bk[["c_idx"]]) || !is.character(b)) {
+    return(NULL)
+  }
+  z <- as.numeric(Z[, bk[["c_idx"]][1L]])
+  same <- Filter(function(l) identical(l[["resp"]], lp[["resp"]]),
+                 frame[["linpreds"]])
+  bodies <- lapply(Filter(function(l) !is.null(l[["nl_body"]]), same),
+                   `[[`, "nl_body")
+  if (!any(vapply(bodies, function(e) b %in% all.vars(e), NA))) {
+    return(NULL)
+  }
+  deriv_same <- function(e, a) {
+    v <- all.vars(e)
+    if (!(a %in% v) && !(b %in% v)) return(TRUE)
+    if (!(a %in% v) || !(b %in% v)) return(FALSE)
+    isTRUE(tryCatch(identical(stats::D(e, a), stats::D(e, b)),
+                    error = function(err) FALSE))
+  }
+  for (l in same) {
+    a <- l[["dpar"]]
+    # is.null() first: NCOL(NULL) is 1 before R 4.4.0
+    if (identical(a, b) || !is.null(l[["nl_body"]]) ||
+        is.null(l[["X"]]) || !NCOL(l[["X"]])) next
+    if (!all(vapply(bodies, deriv_same, NA, a = a))) next
+    # a mo() column of X is not a column the coefficient multiplies
+    mo_cols <- unlist(lapply(l[["mo"]], `[[`, "col"))
+    X <- as.matrix(l[["X"]])
+    if (length(mo_cols)) X <- X[, -mo_cols, drop = FALSE]
+    if (NCOL(X) && nrow(X) == length(z) &&
+        qr(cbind(X, z))$rank == qr(X)$rank) {
+      return(a)
+    }
+  }
+  NULL
+}
+
 #' Whether an observation-level effect on `lp` is confounded with its
 #' response's sigma at every point: an identity link on `lp`; sigma's
 #' fixed design saturated over its distinct rows (its rank is the number
 #' of distinct rows: an intercept, factors and their interactions), so
-#' each cell of rows has a sigma of its own; no term of sigma's own; and
-#' `w * exp(-2 * offset)` the same on every row of a cell with a
-#' positive weight. Then tau^2 + sigma_c^2 * exp(2 o) / w is one number
-#' per cell, and tau^2 moves along it.
+#' each cell of rows has a sigma of its own, or an intercept and one
+#' `mo()` term, whose cells are its codes; no other term of sigma's own;
+#' and `w * exp(-2 * offset)` the same on every row of a cell with a
+#' positive weight (on every such row, for `mo()`), with the cell's
+#' weights summing to its rows with a positive weight. Then tau^2 + sigma_c^2 *
+#' exp(2 o) / w is one number per cell, tau^2 moves along it, and the
+#' weights' (1 - w) * log(sigma_c) terms cancel.
 #'
 #' @noRd
 olre_confounded <- function(frame, lp) {
@@ -4160,23 +4248,60 @@ olre_confounded <- function(frame, lp) {
   }
   # a random effect, smooth or other term on sigma ties the cells'
   # sigmas through its own distribution, so they do not trade freely
-  extra <- c("comp_ids", "smooths", "gps", "mo", "me", "mi", "cs")
-  if (any(lengths(sig[extra]) > 0L)) return(FALSE)
+  # (the frame keeps a random effect's columns in Z, not in a list)
+  extra <- c("smooths", "gps", "mo_mm", "me", "mi", "cs")
+  # is.null() first: NCOL(NULL) is 1 before R 4.4.0
+  if (any(lengths(sig[extra]) > 0L) ||
+        (!is.null(sig[["Z"]]) && ncol(sig[["Z"]]) > 0L)) {
+    return(FALSE)
+  }
   X <- as.matrix(sig[["X"]])
   n <- nrow(X)
   if (!NCOL(X) || !n) return(FALSE)
-  cell <- match(do.call(paste, c(as.data.frame(X), sep = "\r")),
-                unique(do.call(paste, c(as.data.frame(X), sep = "\r"))))
-  if (qr(X)$rank != max(cell)) return(FALSE)
-  w <- as.numeric(frame[["aterm_values"]][[lp[["resp"]]]][["weights"]] %||% 1)
+  mo <- sig[["mo"]]
+  if (length(mo)) {
+    # one mo() term beside an intercept, a + b * m_c with m_c monotone
+    # from 0 at the lowest code to 1 at the highest, reaches every
+    # monotone vector of cell values. tau^2 moves every cell's sigma^2
+    # by the same amount, which keeps their order, so the cells are
+    # saturated inside the constraint
+    m <- mo[[1L]]
+    if (length(mo) != 1L || !is.null(m[["mult"]]) ||
+          length(m[["col"]]) != 1L || length(m[["codes"]]) != n) {
+      return(FALSE)
+    }
+    x0 <- X[, -m[["col"]], drop = FALSE]
+    if (NCOL(x0) != 1L || x0[1L] == 0 || any(x0 != x0[1L])) return(FALSE)
+    cell <- as.integer(factor(m[["codes"]]))
+  } else {
+    cell <- match(do.call(paste, c(as.data.frame(X), sep = "\r")),
+                  unique(do.call(paste, c(as.data.frame(X), sep = "\r"))))
+    if (qr(X)$rank != max(cell)) return(FALSE)
+  }
+  w <- rep_len(as.numeric(
+    frame[["aterm_values"]][[lp[["resp"]]]][["weights"]] %||% 1), n)
   o <- as.numeric(sig[["offset"]] %||% 0)
-  s <- rep_len(w, n) * exp(-2 * rep_len(o, n))
+  s <- w * exp(-2 * rep_len(o, n))
   live <- s > 0
   if (!any(live)) return(FALSE)
+  # the trade keeps the order of the mo() cells only where every cell
+  # moves its sigma^2 by the same amount, so s is one number on every
+  # row there, not only inside each cell
+  if (length(mo)) cell[live] <- 1L
   rng <- vapply(split(s[live], cell[live]), function(v) {
     diff(range(v)) / max(abs(v))
   }, 0)
-  all(rng <= 1e-12)
+  if (!all(rng <= 1e-12)) return(FALSE)
+  # a weight multiplies its row's log-likelihood, so with the effect
+  # integrated out a row adds (1 - w) * log(sigma) besides the normal
+  # term of variance tau^2 + sigma^2 / w. The trade moves the cell's
+  # log(sigma), which leaves the likelihood flat only where the cell's
+  # weights sum to its rows with a positive weight
+  if (length(mo)) cell <- as.integer(factor(mo[[1L]][["codes"]]))
+  gap <- vapply(split(w[live], cell[live]), function(v) {
+    abs(sum(v) - length(v)) / length(v)
+  }, 0)
+  all(gap <= 1e-12)
 }
 
 #' A block's term as check_re_structure() names it: in backticks, as the

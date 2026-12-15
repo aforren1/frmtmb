@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# R CMD build and R CMD check --as-cran of core, built with vignettes
+# and checked with the manual, in dev/olre-check/frmtmb/. Copied from
+# dev/cert-check.sh with the lane's paths and rellib-r31.
+#   bash dev/olre-check.sh frmtmb
+set -u
+ROOT=/c/Users/adf44/source/r/frmtmb-wt-olre
+OUT=$ROOT/dev/olre-check
+R="/c/Program Files/R/R-4.6.1/bin/R.exe"
+export R_LIBS="C:/Users/adf44/source/r/wt-olre-lib;C:/Users/adf44/source/r/rellib-r31;C:/Users/adf44/AppData/Local/R/win-library/4.6"
+export NOT_CRAN=true
+export R_MAKEVARS_USER=C:/Users/adf44/Documents/.R/Makevars.win
+export FRMTMB_STAN_CACHE=$ROOT/dev/stan-cache
+export _R_CHECK_CRAN_INCOMING_REMOTE_=FALSE
+export RSTUDIO_PANDOC="C:\\Program Files\\RStudio\\resources\\app\\bin\\quarto\\bin\\tools"
+export PATH="/c/Program Files/RStudio/resources/app/bin/quarto/bin/tools:/c/Users/adf44/AppData/Roaming/TinyTeX/bin/windows:$PATH:/c/rtools45/usr/bin:/c/rtools45/x86_64-w64-mingw32.static.posix/bin"
+: "${TMP:?TMP is unset}"
+stray=$(cd "$ROOT" && find . -path ./dev -prune -o \( -name "testthat-problems.rds" \
+  -o -name "_problems" -o -name "Rplots.pdf" -o -name "*.Rcheck" \) -print)
+if [ -n "$stray" ]; then echo "STRAY FILES, not building:"; echo "$stray"; exit 1; fi
+for p in "$@"; do
+  src=$ROOT; [ "$p" = frmtmb ] || src=$ROOT/extensions/$p
+  d=$OUT/$p; rm -rf "$d"; mkdir -p "$d"; cd "$d" || exit 1
+  echo "== $p build $(date +%T)"
+  "$R" CMD build "$src" > build.log 2>&1
+  tgz=$(ls -t ${p}_*.tar.gz 2>/dev/null | head -1)
+  if [ -z "$tgz" ]; then echo "NO TARBALL for $p"; tail -5 build.log; continue; fi
+  echo "== $p check $tgz $(date +%T)"
+  "$R" CMD check --as-cran "$d/$tgz" > check.log 2>&1
+  grep -E "^Status:" check.log || { echo "NO STATUS for $p"; tail -5 check.log; }
+done
+echo "CHECK DONE $(date +%T)"
