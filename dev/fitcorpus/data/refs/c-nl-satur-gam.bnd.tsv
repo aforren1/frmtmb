@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-nl-satur-gam	beta:lVm_(Intercept)	1.59768796338832808	NA	FALSE
+c-nl-satur-gam	beta:lK_(Intercept)	0.73310213390345746	NA	FALSE
+c-nl-satur-gam	betad:shape_(Intercept)	1.73932050599988619	NA	FALSE

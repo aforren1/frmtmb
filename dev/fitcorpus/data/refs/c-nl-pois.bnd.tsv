@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-nl-pois	beta:b0_(Intercept)	1.13509833259211912	NA	FALSE
+c-nl-pois	beta:b1_(Intercept)	1.95229622033859695	NA	FALSE
+c-nl-pois	beta:k_(Intercept)	0.65452559987044401	NA	FALSE

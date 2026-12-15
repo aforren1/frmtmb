@@ -1,0 +1,5 @@
+id	key	p	shift_diff	at_limit
+c-po-nlbasis-w1e6	beta:b0_(Intercept)	-5.7418862187058420e+05	NA	FALSE
+c-po-nlbasis-w1e6	beta:b1_(Intercept)	 5.7418951417276398e-01	NA	FALSE
+c-po-nlbasis-w1e6	betad:sigma_(Intercept)	 3.5885979102137583e-03	NA	FALSE
+c-po-nlbasis-w1e6	theta:theta_1	-6.7774815544479161e-01	NA	FALSE

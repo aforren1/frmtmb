@@ -1,0 +1,11 @@
+id	key	p	shift_diff	at_limit
+c-po-sdup-poly7	beta:(Intercept)	 -1962.9683253200112176	NA	FALSE
+c-po-sdup-poly7	beta:x1	  9758.6946175200191647	NA	FALSE
+c-po-sdup-poly7	beta:x2	-20556.1283771435955714	NA	FALSE
+c-po-sdup-poly7	beta:x3	 23805.0758422726757999	NA	FALSE
+c-po-sdup-poly7	beta:x4	-16376.8793346494658181	NA	FALSE
+c-po-sdup-poly7	beta:x5	  6693.9386731205540855	NA	FALSE
+c-po-sdup-poly7	beta:x6	 -1505.2397775328970511	NA	FALSE
+c-po-sdup-poly7	beta:x7	   143.6604488900794649	NA	FALSE
+c-po-sdup-poly7	betad:sigma_(Intercept)	    -1.2136292534700388	NA	FALSE
+c-po-sdup-poly7	theta:theta_1	    -4.6212476675793983	NA	FALSE

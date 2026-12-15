@@ -1,0 +1,11 @@
+id	key	p	shift_diff	at_limit
+c-po-natfin-poly8	beta:(Intercept)	-2.1240506219883089e+04	NA	FALSE
+c-po-natfin-poly8	beta:x	 1.2401288301364784e+05	NA	FALSE
+c-po-natfin-poly8	beta:I(x^2)	-3.1289107343179616e+05	NA	FALSE
+c-po-natfin-poly8	beta:I(x^3)	 4.4589572805725620e+05	NA	FALSE
+c-po-natfin-poly8	beta:I(x^4)	-3.9280938128502306e+05	NA	FALSE
+c-po-natfin-poly8	beta:I(x^5)	 2.1917790723948419e+05	NA	FALSE
+c-po-natfin-poly8	beta:I(x^6)	-7.5688037152719451e+04	NA	FALSE
+c-po-natfin-poly8	beta:I(x^7)	 1.4797733007833169e+04	NA	FALSE
+c-po-natfin-poly8	beta:I(x^8)	-1.2547097211218195e+03	NA	FALSE
+c-po-natfin-poly8	betad:sigma_(Intercept)	-1.2511445624880742e+00	NA	FALSE

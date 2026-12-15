@@ -1,0 +1,8 @@
+id	key	p	shift_diff	at_limit
+c-mo-gau	beta:(Intercept)	 0.9577974465399006210	NA	FALSE
+c-mo-gau	beta:z	 0.3259876194753829060	NA	FALSE
+c-mo-gau	beta:moxo	 0.5092401832087427582	NA	FALSE
+c-mo-gau	betad:sigma_(Intercept)	-0.5020275384447021594	NA	FALSE
+c-mo-gau	zeta1:zeta1_1	 0.0023027391737824852	NA	FALSE
+c-mo-gau	zeta1:zeta1_2	 0.0161348162038951574	NA	FALSE
+c-mo-gau	zeta1:zeta1_3	-0.0150330728802584735	NA	FALSE

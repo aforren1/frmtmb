@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-po-prior-b	beta:(Intercept)	1.0004724641000332e+06	NA	FALSE
+c-po-prior-b	beta:x	4.3802083440199531e+03	NA	FALSE
+c-po-prior-b	betad:sigma_(Intercept)	1.0736446292017598e+01	NA	FALSE

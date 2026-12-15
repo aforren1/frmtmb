@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-gp-hsgp-pois	beta:(Intercept)	 1.17807948752746405	NA	FALSE
+c-gp-hsgp-pois	theta:theta_1	-0.37736334752617312	NA	FALSE
+c-gp-hsgp-pois	theta:theta_2	-1.76078809894485744	NA	FALSE

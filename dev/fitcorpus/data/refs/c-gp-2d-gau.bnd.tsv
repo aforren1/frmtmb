@@ -1,0 +1,5 @@
+id	key	p	shift_diff	at_limit
+c-gp-2d-gau	beta:(Intercept)	 0.21922637937723241	NA	FALSE
+c-gp-2d-gau	betad:sigma_(Intercept)	-1.26872725527466046	NA	FALSE
+c-gp-2d-gau	theta:theta_1	 0.30579844816671892	NA	FALSE
+c-gp-2d-gau	theta:theta_2	-0.87920253014174532	NA	FALSE

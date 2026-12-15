@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-ext-spat-sar-complete	beta:x	 1.3073330015368554	NA	FALSE
+c-ext-spat-sar-complete	betad:sigma_(Intercept)	-0.1819092889387148	NA	FALSE
+c-ext-spat-sar-complete	thetaac:thetaac_1	 3.6092816737421853	NA	FALSE

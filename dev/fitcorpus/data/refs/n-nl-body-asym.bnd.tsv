@@ -1,0 +1,11 @@
+id	key	p	shift_diff	at_limit
+n-nl-body-asym	beta:b0_(Intercept)	  8.277878762647052469	NA	FALSE
+n-nl-body-asym	beta:b1_(Intercept)	-33.114034594676894585	NA	FALSE
+n-nl-body-asym	beta:b2_(Intercept)	 66.956996045565261966	NA	FALSE
+n-nl-body-asym	beta:b3_(Intercept)	-72.680593870693613212	NA	FALSE
+n-nl-body-asym	beta:b4_(Intercept)	 40.408112725426555301	NA	FALSE
+n-nl-body-asym	beta:b5_(Intercept)	-10.808765419037552391	NA	FALSE
+n-nl-body-asym	beta:b6_(Intercept)	  1.103681193406243155	NA	FALSE
+n-nl-body-asym	beta:A_(Intercept)	  0.051234400447988458	NA	FALSE
+n-nl-body-asym	beta:k_(Intercept)	  0.481897222553491211	NA	FALSE
+n-nl-body-asym	betad:sigma_(Intercept)	 -4.604654512115644138	NA	FALSE

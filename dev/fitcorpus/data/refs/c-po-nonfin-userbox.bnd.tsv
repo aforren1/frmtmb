@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-po-nonfin-userbox	beta:(Intercept)	 1.0637733970440024223	NA	FALSE
+c-po-nonfin-userbox	beta:z	 0.0068220688342358555	NA	FALSE
+c-po-nonfin-userbox	betad:sigma_(Intercept)	-0.3634470741739202482	NA	FALSE

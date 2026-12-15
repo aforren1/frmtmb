@@ -1,0 +1,7 @@
+id	key	p	shift_diff	at_limit
+c-mo-pois	beta:(Intercept)	 1.006125077720866567	NA	FALSE
+c-mo-pois	beta:z	 0.253336291687216997	NA	FALSE
+c-mo-pois	beta:moxo	 0.217034500138577169	NA	FALSE
+c-mo-pois	zeta1:zeta1_1	-0.183323702802362765	NA	FALSE
+c-mo-pois	zeta1:zeta1_2	-0.056259399292716235	NA	FALSE
+c-mo-pois	zeta1:zeta1_3	-0.030525929728334473	NA	FALSE

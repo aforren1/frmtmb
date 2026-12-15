@@ -1,0 +1,5 @@
+id	key	p	shift_diff	at_limit
+c-po-sdup-start20	beta:(Intercept)	 1.15845200890273192	NA	FALSE
+c-po-sdup-start20	beta:x	 0.61192270477568256	NA	FALSE
+c-po-sdup-start20	betad:sigma_(Intercept)	-0.10226782438372990	NA	FALSE
+c-po-sdup-start20	theta:theta_1	-1.20971084739055978	NA	FALSE

@@ -1,0 +1,10 @@
+id	key	p	shift_diff	at_limit
+c-po-mo-s38	beta:(Intercept)	 2.8085570561644392e+01	NA	FALSE
+c-po-mo-s38	beta:age	 4.4161848180177543e-02	NA	FALSE
+c-po-mo-s38	beta:moincome	 1.6272309939961254e+01	NA	FALSE
+c-po-mo-s38	beta:moincome:age	-3.6952115118037220e-02	NA	FALSE
+c-po-mo-s38	betad:sigma_(Intercept)	 1.8483799010651669e+00	NA	FALSE
+c-po-mo-s38	zeta1:zeta1_1	-1.6927847370986177e-01	NA	FALSE
+c-po-mo-s38	zeta1:zeta1_2	-5.7124121455965883e-02	NA	FALSE
+c-po-mo-s38	zeta2:zeta2_1	-2.5790165015251666e-06	NA	FALSE
+c-po-mo-s38	zeta2:zeta2_2	 5.1764958880317979e-01	NA	FALSE

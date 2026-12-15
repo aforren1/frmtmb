@@ -1,0 +1,6 @@
+id	key	p	shift_diff	at_limit
+d-po-elfquad-crossed	beta:(Intercept)	 2.14343672729896451	NA	FALSE
+d-po-elfquad-crossed	beta:x	 0.42486428749929050	NA	FALSE
+d-po-elfquad-crossed	betad:sigma_(Intercept)	-1.86573741277107086	NA	FALSE
+d-po-elfquad-crossed	theta:theta_1	-0.36504805033700771	NA	FALSE
+d-po-elfquad-crossed	theta:theta_2	-0.38049080566392074	NA	FALSE

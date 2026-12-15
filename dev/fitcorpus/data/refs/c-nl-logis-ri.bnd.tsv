@@ -1,0 +1,6 @@
+id	key	p	shift_diff	at_limit
+c-nl-logis-ri	beta:Asym_(Intercept)	10.78700450300671143	NA	FALSE
+c-nl-logis-ri	beta:xmid_(Intercept)	 5.04612175557245024	NA	FALSE
+c-nl-logis-ri	beta:scal_(Intercept)	 1.20255454993524280	NA	FALSE
+c-nl-logis-ri	betad:sigma_(Intercept)	-0.93534445447967718	NA	FALSE
+c-nl-logis-ri	theta:theta_1	 0.71597133962315607	NA	FALSE

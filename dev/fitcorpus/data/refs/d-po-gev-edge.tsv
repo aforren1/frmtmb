@@ -1,0 +1,4 @@
+id	key	outer	p_ref	p_ref_t	se_ref
+d-po-gev-edge	beta:(Intercept)	TRUE	NA	NA	NA
+d-po-gev-edge	betad:sigma_(Intercept)	TRUE	NA	NA	NA
+d-po-gev-edge	betad:xi_(Intercept)	TRUE	NA	NA	NA

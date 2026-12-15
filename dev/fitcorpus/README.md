@@ -34,9 +34,10 @@ Run every script from the worktree root.
 | `data/quick.tsv` | The ids of the quick subset, each with why it is there. |
 | `data/considered.tsv` | Every backlog item considered, with the case it became or the reason it did not. |
 | `data/defect-candidates.tsv`, `data/defect-decisions.tsv` | Every DEFECT candidate with its source and decision; the lane's decisions on candidates no considered row covers. |
-| `data/controls.tsv`, `data/controls-ext.tsv` | The generated core controls; the extension controls with their sources. |
+| `data/controls.tsv`, `data/controls-ext.tsv` | The generated core controls; the hand-written controls (extension controls and core controls written for a class or a fit path) with their sources. |
 | `data/baseline-088.tsv` | The baseline run on frmtmb 0.88.0 (`rellib-r29`). |
 | `data/baseline-089.tsv` | The baseline run on frmtmb 0.89.1 (`rellib-r31`: CRAN's RTMB 3.0 and TMB 1.9.27, brms 2.24.0). Compare a build with this file, not with baseline-088: the RTMB build moves draws. |
+| `data/baseline-089-new.tsv` | The cases added in round R2, run on frmtmb 0.89.1 (`rellib-r31`), in `baseline-088.tsv`'s columns. The consolidation binds it with the old cases' run. |
 | `rscript.sh` | Runs `Rscript` with Rtools at the end of `PATH`. |
 
 ## Case format
@@ -82,8 +83,10 @@ A case file defines one list, `case`, with these elements:
 - `tape`: `"user"` or `"centered"` forces the tape the reference and the
   gaps are taken on (default: the centered tape where the fit has one and
   no prior).
-- `se_scored`: `FALSE` where the package reports no SEs by design
-  (asym_laplace()); the case then scores its value only.
+- `se_scored`: `FALSE` where the case scores its value only: the package
+  reports no SEs by design (asym_laplace()), or the reference cannot
+  read the SEs (a Hessian the reference rule misreads: parameter scales
+  far apart, or a near-singular design; the reason in a comment).
 - `alias`: keys of parameters the likelihood does not identify by
   construction (with the proof in a comment); their reference SE is
   infinite.
@@ -264,7 +267,8 @@ review's `dev/dcorpus-rev-berrs.R`).
 A case is **settled** (`settled`) when its value is settled and not
 coarse and every parameter's SE is settled, or it scores no SEs
 (`ref$se_scored = FALSE`: asym_laplace() fits report no Hessian SEs by
-design; the Hill case, whose fit is short). A case whose value is
+design; the Hill case, whose fit is short; cases whose reference SEs the
+reference rule misreads, each with its reason). A case whose value is
 settled scores its short draws whatever its SEs. A case with no maximum
 (`ref$no_max`) is settled by its proof, and its gap is to the supremum
 it states (`ref$sup`). Every other case is recorded and not scored.
@@ -406,8 +410,10 @@ quantile (asym_laplace() quantile or scale model); priors and bounds;
 separation under a prior; dispersion plateau (a negative binomial shape
 on the poisson limit); density not finite (a cdf on the tape far out);
 weights; ill-conditioned design (raw polynomials, columns shifted by
-1e6); SE check machinery; latent residual; smooth sd near 0. A CONTROL
-case reads "none".
+1e6); SE check machinery; latent residual; smooth sd near 0; shape at
+its limit (a family's shape that runs to the end of its range, where the
+likelihood has no maximum: the skew normal's half-normal limit, the
+Frechet nu = 1, the GEV xi = -1). A CONTROL case reads "none".
 
 ## Baseline 0.88.0
 
