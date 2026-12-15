@@ -1,3 +1,12 @@
+# frmtmb.survival (development version)
+
+Needs frmtmb 0.90.0. The families state their tier with the `tier`
+argument of `frmtmb_family()`, which frmtmb 0.90.0 adds.
+
+* `cox()` and `royston_parmar()` state tier T2. Without the statement,
+  frmtmb 0.90.0 reads an extension family as tier U, and the
+  certificate's scope says less than it can.
+
 # frmtmb.survival 0.6.0
 
 Needs frmtmb 0.89.0. The code calls `frm_warning()` with the `cert`

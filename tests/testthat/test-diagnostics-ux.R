@@ -472,7 +472,8 @@ flat_peak_data <- function(n_id = 10, seed = 5) {
 
 test_that("diagnose() names the flat directions instead of every parameter", {
   # the fixture is a default fit stopped where the bump is zero; the sign
-  # probe leaves that point (test-nl-start.R), so it is held off here
+  # probe leaves that point (test-nl-start.R), so it is held off here, and
+  # so does the start check (starts = 0)
   withr::local_options(frmtmb.nl_sign_probe = FALSE)
   d <- flat_peak_data()
   # `pk` starts at 0 while w runs from 1 to 45: the bump is numerically
@@ -482,7 +483,8 @@ test_that("diagnose() names the flat directions instead of every parameter", {
     bf(I ~ apo - chi * logw + exp(lamp) * exp(-0.5 * ((w - pk) / exp(lsig))^2),
        apo ~ 1 + (1 | id), chi ~ 1, pk ~ 1, lamp ~ 1, lsig ~ 1,
        nl = TRUE),
-    family = exponential(link = "log"), data = d),
+    family = exponential(link = "log"), data = d,
+    control = frmtmb_control(starts = 0)),
     warning = function(x) {
       wn <<- c(wn, conditionMessage(x))
       invokeRestart("muffleWarning")
@@ -599,7 +601,8 @@ test_that("a flat direction with no nonlinear term is named without a nonlinear 
 
 test_that("the nonlinear explanation still fires on a nonlinear fit", {
   # the fixture is a default fit stopped where the bump is zero; the sign
-  # probe leaves that point (test-nl-start.R), so it is held off here
+  # probe leaves that point (test-nl-start.R), so it is held off here, and
+  # so does the start check (starts = 0)
   withr::local_options(frmtmb.nl_sign_probe = FALSE)
   d <- flat_peak_data()
   wn <- character()
@@ -607,7 +610,8 @@ test_that("the nonlinear explanation still fires on a nonlinear fit", {
     bf(I ~ apo - chi * logw + exp(lamp) * exp(-0.5 * ((w - pk) / exp(lsig))^2),
        apo ~ 1 + (1 | id), chi ~ 1, pk ~ 1, lamp ~ 1, lsig ~ 1,
        nl = TRUE),
-    family = exponential(link = "log"), data = d),
+    family = exponential(link = "log"), data = d,
+    control = frmtmb_control(starts = 0)),
     warning = function(x) {
       wn <<- c(wn, conditionMessage(x))
       invokeRestart("muffleWarning")
@@ -622,7 +626,8 @@ test_that("the nonlinear explanation still fires on a nonlinear fit", {
 test_that("a theta in the flat set says which block's standard deviation it is",
           {
   # the fixture is a default fit stopped where the bump is zero; the sign
-  # probe leaves that point (test-nl-start.R), so it is held off here
+  # probe leaves that point (test-nl-start.R), so it is held off here, and
+  # so does the start check (starts = 0)
   withr::local_options(frmtmb.nl_sign_probe = FALSE)
   d <- flat_peak_data()
   # pk carries the random effect here, so its group sd goes flat with it
@@ -630,7 +635,8 @@ test_that("a theta in the flat set says which block's standard deviation it is",
     bf(I ~ apo - chi * logw + exp(lamp) * exp(-0.5 * ((w - pk) / exp(lsig))^2),
        apo ~ 1 + (1 | id), chi ~ 1, pk ~ 1 + (1 | id), lamp ~ 1, lsig ~ 1,
        nl = TRUE),
-    family = exponential(link = "log"), data = d))
+    family = exponential(link = "log"), data = d,
+    control = frmtmb_control(starts = 0)))
   dg <- diagnose(fit, quiet = TRUE)
   th <- grep("^theta_", dg$flat, value = TRUE)
   skip_if(!length(th), "this fixture did not drive the group sd flat")

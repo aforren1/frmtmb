@@ -355,12 +355,14 @@ test_that("a stop on a tooth of the Laplace sawtooth is warned", {
   # on every rounding of the data the fit either stops on a tooth and
   # says so, with code 1, or stops at the highest point any rounding's
   # scan found; at smoothing 1, where the approximation has one maximum,
-  # nothing is said
+  # nothing is said. The stop on a tooth is the subject: the start
+  # check, which would leave it, is off at smoothing 0.25
+  ctl <- frmtmb_control(starts = 0)
   res <- list()
   for (k in 0:20) {
     d$y <- y0 * (1 + 2e-15 * k)
     r <- fit_cl(frm(fo, family = quantile_elf(smoothing = 0.25), data = d,
-                        quadrature = FALSE))
+                        quadrature = FALSE, control = ctl))
     res[[k + 1L]] <- list(ll = as.numeric(logLik(r$f)), cl = r$cl,
                           code = r$f$opt$convergence,
                           gain = r$f$opt$elf_scan$gain %||% 0)
@@ -385,7 +387,8 @@ test_that("a stop on a tooth of the Laplace sawtooth is warned", {
   # warning would not be shown
   d$y <- y0
   f <- allow_warnings(frm(fo, family = quantile_elf(smoothing = 0.25),
-                          data = d, quadrature = FALSE), "sawtooth")
+                          data = d, quadrature = FALSE, control = ctl),
+                      "sawtooth")
   expect_false(is.null(f$opt$elf_scan))
   r <- fit_cl(refit(f, y0))
   expect_null(r$f$opt$elf_scan)

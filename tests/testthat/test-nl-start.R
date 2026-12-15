@@ -149,8 +149,11 @@ test_that("the probe leaves a random-effect fit's objective where it was", {
 
 test_that("a start the caller gives is not probed", {
   d <- sat_data(101)
+  # the fit from the given start is the subject; the start check would
+  # leave it for the maximum at negative b2
   got <- caught(frm(sat_body, data = d, start = list(beta = c(
-    "b1_(Intercept)" = 2, "b2_(Intercept)" = 0.5))))
+    "b1_(Intercept)" = 2, "b2_(Intercept)" = 0.5)),
+    control = frmtmb_control(starts = 0)))
   expect_false(has_reason(got$conds, "nl_multistart"))
   expect_gt(got$value$estimates$beta[["b2_(Intercept)"]], 0)
 })
@@ -158,8 +161,10 @@ test_that("a start the caller gives is not probed", {
 test_that("the option turns the probe off, and the fit is then short", {
   d <- sat_data(101)
   on <- caught(frm(sat_body, data = d))$value
+  # the start check, which would also leave the short stop, is off
   off <- withr::with_options(list(frmtmb.nl_sign_probe = FALSE),
-                             caught(frm(sat_body, data = d)))
+                             caught(frm(sat_body, data = d,
+                                        control = frmtmb_control(starts = 0))))
   expect_false(has_reason(off$conds, "nl_multistart"))
   ll_on <- as.numeric(logLik(on))
   # short by far more than any rounding: 71 log-likelihood units on 0.79.1
@@ -334,7 +339,8 @@ test_that("a refit that did not settle is not returned silently", {
     list(fit = fit, held = list(), ll0 = ll - 1, ll1 = ll, n = 4L,
          settled = FALSE, ll_tape = ll + 1)
   })
-  got <- caught(frm(sat_body, data = d))
+  # the start check's refit would replace the fit these records belong to
+  got <- caught(frm(sat_body, data = d, control = frmtmb_control(starts = 0)))
   expect_true(has_reason(got$conds, "nl_multistart_unsettled"))
   expect_true(has_reason(got$conds, "nl_multistart"))
 })

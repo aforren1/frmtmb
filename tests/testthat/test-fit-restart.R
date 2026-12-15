@@ -6,6 +6,9 @@
 # Then a body's poles among the rows, and in a hole of the data (seen to
 # fail on 0.83.0); between adjacent rows of dense
 # data, near a row's pole, and a separating body (seen to fail on 0.84.0).
+# A fit with nl_starts = FALSE is the fit with no restart, the short stop
+# these tests measure a restart against: starts = 0 keeps the start check
+# from repairing it.
 
 # A fit's messages, recorded and muffled, and the warnings `allowed`
 # names, recorded and muffled by allow_warnings(); any other warning
@@ -289,10 +292,12 @@ test_that("a given start between the poles keeps its fit, with a warning", {
   skip_on_cran()
   # bernoulli seed 55 from K -2.5: 0.82.0 stopped at code 0 with no
   # warning at K -1.00, a pole inside the data, 1.38 below the linear
-  # limit the start beyond the poles reaches
+  # limit the start beyond the poles reaches. The fit from the given start
+  # is the subject; the start check would leave it for that limit
   d <- mm_data(55, "bernoulli")
   got <- fit_conds(frm(mm_body, family = bernoulli(), data = d,
-                       start = list(beta = c(-2, -2.5))),
+                       start = list(beta = c(-2, -2.5)),
+                       control = frmtmb_control(starts = 0)),
                    allowed = "A start beyond the poles")
   fit <- got$value
   expect_true(has_reason(got$conds, "nl_pole"))
@@ -380,8 +385,11 @@ test_that("a fit clear of its poles is started in a hole of the data", {
 
 test_that("a given start clear of the poles warns of the hole", {
   d <- band_data(1)
+  # the given start's short stop is the subject; the start check, from
+  # the default start, would move the fit across the poles
   got <- fit_conds(frm(band_body, data = d,
-                       start = list(beta = c(-0.5, 0.4))),
+                       start = list(beta = c(-0.5, 0.4)),
+                       control = frmtmb_control(starts = 0)),
                    allowed = "a gap that the rows' poles leave")
   fit <- got$value
   expect_true(has_reason(got$conds, "nl_pole"))
@@ -419,10 +427,12 @@ test_that("a hole whose start is worse, or no hole, keeps the fit", {
     expect_length(wl2, 1L)
     expect_null(wl2[[1L]]$holes)
   }
-  # nl_starts = FALSE leaves the band data's fit where it stopped
+  # nl_starts = FALSE leaves the band data's fit where it stopped, and so
+  # does starts = 0: the start check would move it across the poles
   d <- band_data(1)
   off <- fit_conds(frm(band_body, data = d,
-                       control = frmtmb_control(nl_starts = FALSE)))
+                       control = frmtmb_control(nl_starts = FALSE,
+                                                starts = 0)))
   expect_false(has_reason(off$conds, "nl_pole_start"))
   expect_gt(off$value$estimates$beta[[2L]], -min(d$x))
   # and from that fit, with the switch on, the hole start wins, so the
@@ -487,9 +497,11 @@ test_that("a hole run starts the rest of the model at the default start", {
     d <- data.frame(x = x, y = 1 / (x - 2) + 0.2 * rt(length(x), 3))
     ref <- frm(band_body, data = d, family = student(),
                start = list(beta = c(1, -2)),
-               control = frmtmb_control(nl_starts = FALSE))
+               control = frmtmb_control(nl_starts = FALSE, starts = 0))
+    # the start check repairs the short stop this measures the gap to
     off <- suppressMessages(frm(band_body, data = d, family = student(),
-                                control = frmtmb_control(nl_starts = FALSE)))
+                                control = frmtmb_control(nl_starts = FALSE,
+                                                         starts = 0)))
     got <- fit_conds(frm(band_body, data = d, family = student()))
     expect_true(has_reason(got$conds, "nl_pole_start"))
     expect_false(has_reason(got$conds,
@@ -509,7 +521,7 @@ test_that("a kept hole fit says its own boundary message", {
   d <- band_data(2)
   ref <- fit_conds(frm(band_body, data = d, family = student(),
                        start = list(beta = c(1, -2)),
-                       control = frmtmb_control(nl_starts = FALSE)))
+                       control = frmtmb_control(nl_starts = FALSE, starts = 0)))
   got <- fit_conds(frm(band_body, data = d, family = student()))
   expect_true(has_reason(got$conds, "nl_pole_start"))
   expect_true(has_reason(ref$conds,
@@ -534,14 +546,19 @@ test_that("a hole fit is kept where the data place its pole loosely", {
   }
   set.seed(513)
   d <- data.frame(x = x, y = 0.2 / (x - 2) + rnorm(60, 0, 2))
+  # starts = 0 on both: the subject is the hole start's choice. The start
+  # check finds a point 0.29 above the hole fit, outside the hole, from
+  # both fits: the hole fit is not the highest maximum of these data
   off <- suppressMessages(frm(band_body, data = d,
-                              control = frmtmb_control(nl_starts = FALSE)))
+                              control = frmtmb_control(nl_starts = FALSE,
+                                                       starts = 0)))
   # the data come from the pole model, and the pole sits in the hole with
   # a standard error of b of 0.29: no row carries the gain, so no warning
   # (none is allowed, so any would reach testthat). A rule that read the
   # top row's share of the gain warned here, naming a row 11.3 median gaps
   # from the pole
-  got <- fit_conds(frm(band_body, data = d))
+  got <- fit_conds(frm(band_body, data = d,
+                       control = frmtmb_control(starts = 0)))
   expect_true(has_reason(got$conds, "nl_pole_start"))
   expect_false(has_reason(got$conds, "nl_pole_carried"))
   b <- got$value$estimates$beta[[2L]]
@@ -560,11 +577,12 @@ dense_data <- function(seed) {
 # restart: is it within a millionth of the gap the restart closes?
 reaches <- function(d, from, got) {
   ref <- frm(band_body, data = d, start = list(beta = from),
-             control = frmtmb_control(nl_starts = FALSE))
+             control = frmtmb_control(nl_starts = FALSE, starts = 0))
   # the fit with no restart can end on a ridge to a limit of the body,
   # which its warnings say
   off <- suppressMessages(allow_warnings(
-    frm(band_body, data = d, control = frmtmb_control(nl_starts = FALSE)),
+    frm(band_body, data = d,
+        control = frmtmb_control(nl_starts = FALSE, starts = 0)),
     allowed = c("Standard errors are not available",
                 "The data do not determine the coefficients")))
   gap <- as.numeric(logLik(ref)) - as.numeric(logLik(off))
@@ -704,9 +722,10 @@ test_that("a body spelled a / (x + b)^2 has its poles read", {
   d <- band_data(1)
   d$y <- 1 / (d$x - 2)^2 + rnorm(nrow(d), 0, 0.2)
   ref <- frm(body2, data = d, start = list(beta = c(1, -1.9)),
-             control = frmtmb_control(nl_starts = FALSE))
+             control = frmtmb_control(nl_starts = FALSE, starts = 0))
   off <- suppressMessages(allow_warnings(
-    frm(body2, data = d, control = frmtmb_control(nl_starts = FALSE)),
+    frm(body2, data = d,
+        control = frmtmb_control(nl_starts = FALSE, starts = 0)),
     allowed = c("Standard errors are not available",
                 "Optimizer did not report convergence",
                 "Large maximum absolute gradient",
@@ -751,14 +770,16 @@ test_that("a prior that gives the objective a maximum is not separation", {
   # cauchy(0, 1) on a, seed 4: the objective along a falls from 18.90 at
   # the fit to 9.31 at 2 times and 7.96 at 10, then rises to 17.16 at 1000
   # times, so the penalized fit has a maximum the two points 2 and 1000
-  # did not see; that certificate warned separation
+  # did not see; that certificate warned separation. The optimizer's stop
+  # is the subject, and the start check moves the fit off it: starts = 0
   set.seed(804)
   x <- runif(100, 0, 4)
   d <- data.frame(x = x, y = as.integer(x > 2))
   prc <- c(prior(cauchy(0, 1), nlpar = "a"),
            prior(normal(-2, 1), nlpar = "b"))
   got <- fit_conds(frm(band_body, data = d, family = bernoulli(),
-                       prior = prc, start = list(beta = c(1, -2))),
+                       prior = prc, start = list(beta = c(1, -2)),
+                       control = frmtmb_control(starts = 0)),
                    allowed = conv)
   expect_false(has_reason(got$conds, "separation"))
   expect_true(has_reason(got$conds, "code"))
@@ -768,7 +789,7 @@ test_that("a maximum rises toward each wall, and a point beside it does not", {
   skip_on_cran()
   d <- dense_data(1)
   ref <- frm(band_body, data = d, start = list(beta = c(1, -2)),
-             control = frmtmb_control(nl_starts = FALSE))
+             control = frmtmb_control(nl_starts = FALSE, starts = 0))
   wl <- band_walls(ref)[[1L]]
   walls <- c(wl$below, wl$above)
   expect_true(all(is.finite(walls)))
@@ -818,7 +839,8 @@ test_that("the walls of a dilution series are read on every draw", {
     x <- rep(0.001 * 2^(0:29), each = 4)
     d <- data.frame(x = x, y = 5 / (x + 0.5) + rnorm(120, 0, 0.2))
     fit <- suppressMessages(frm(band_body, data = d,
-                                control = frmtmb_control(nl_starts = FALSE)))
+                                control = frmtmb_control(nl_starts = FALSE,
+                                                         starts = 0)))
     wl <- band_walls(fit)
     expect_length(wl, 1L)
     # a wall is read through the slope of the denominator, a difference of
@@ -1033,7 +1055,7 @@ mono_truth <- list(exp = log(2), log = 2, cube = 2)
 # it within a millionth of the gap between that fit and the one with no
 # restart?
 mono_reaches <- function(d, body, got) {
-  ctl <- frmtmb_control(nl_starts = FALSE)
+  ctl <- frmtmb_control(nl_starts = FALSE, starts = 0)
   ref <- frm(mono_body[[body]], data = d, control = ctl,
              start = list(beta = c(1, mono_truth[[body]])))
   off <- suppressMessages(allow_warnings(
@@ -1064,7 +1086,7 @@ test_that("a denominator affine in exp(b), log(b) or b^3 is read", {
   # there
   d <- mono_data(1, "exp")
   f <- frm(mono_body$exp, data = d,
-           control = frmtmb_control(nl_starts = FALSE))
+           control = frmtmb_control(nl_starts = FALSE, starts = 0))
   lp <- Filter(function(q) !is.null(q$nl_body), f$frame$linpreds)[[1L]]
   wl <- nl_pole_walls(f$frame, lp, f$estimates, "beta", 2L,
                       nl_denoms(lp$nl_body))
@@ -1086,7 +1108,7 @@ test_that("a denominator affine in exp(b), log(b) or b^3 is read", {
 wall_fit <- function(f, d) {
   suppressMessages(allow_warnings(
     frm(bf(f, a + b ~ 1, nl = TRUE), data = d,
-        control = frmtmb_control(nl_starts = FALSE)),
+        control = frmtmb_control(nl_starts = FALSE, starts = 0)),
     allowed = c("Standard errors are not available",
                 "The data do not determine the coefficients",
                 "did not report convergence", "gradient")))
@@ -1149,7 +1171,7 @@ test_that("a fit on a ridge beyond a band is restarted past its other end", {
       cert_has_reason(cnd, "nl_pole_start")
     }, got$conds)[[1L]])
     expect_match(msg, "beyond the other end of the poles", fixed = TRUE)
-    ctl <- frmtmb_control(nl_starts = FALSE)
+    ctl <- frmtmb_control(nl_starts = FALSE, starts = 0)
     ref <- frm(fm, family = binomial(), data = d, control = ctl,
                start = list(beta = c(0, -7.5)))
     # off is on the ridge to the linear limit, where only Vm / K is
@@ -1177,7 +1199,7 @@ test_that("a fit on a ridge beyond a band is restarted past its other end", {
   d$y <- 0.5 * d$x + rnorm(50, 0, 0.2)
   got <- fit_conds(frm(fg, data = d))
   expect_true(has_reason(got$conds, "nl_pole_start"))
-  ctl <- frmtmb_control(nl_starts = FALSE)
+  ctl <- frmtmb_control(nl_starts = FALSE, starts = 0)
   ref <- frm(fg, data = d, control = ctl, start = list(beta = c(-0.6, -1.9)))
   ridge <- suppressMessages(allow_warnings(
     frm(fg, data = d, control = ctl, start = list(beta = c(1, 1))),
@@ -1197,7 +1219,7 @@ test_that("two poles in one body are each moved to their gap", {
   # maximum (seeds 1, 2 and 4); on seeds 1 and 4 the first kept fit has
   # the other coefficient far out on a ridge
   ab <- bf(y ~ a / ((x + b) * (x + c)), a + b + c ~ 1, nl = TRUE)
-  ctl <- frmtmb_control(nl_starts = FALSE)
+  ctl <- frmtmb_control(nl_starts = FALSE, starts = 0)
   for (seed in c(1, 2, 4)) {
     set.seed(seed)
     x <- runif(400, 0, 4)
@@ -1229,7 +1251,7 @@ test_that("a fit beyond a band is restarted past its other end on any ridge", {
   # a start past the band asked only where the limit check found a ridge,
   # stopped at b -16.2, code 0 and no condition, 267.4 below the maximum
   # at b 2.49; no limit message fires on that ridge
-  ctl <- frmtmb_control(nl_starts = FALSE)
+  ctl <- frmtmb_control(nl_starts = FALSE, starts = 0)
   # the stop on the ridge determines only a / sinh(b) there, which the
   # certificate's flat-direction test says
   allowed <- c("Standard errors are not available",
@@ -1276,7 +1298,7 @@ test_that("a far run that stops on a ridge is not kept", {
   # 1): a fit from (1, 1) stops on the ridge to the linear limit (K about
   # 3e11), where both standard errors are lost as "flat" and the fit is no
   # maximum; the maximum beyond the band, K about -2.95, loses none
-  ctl <- frmtmb_control(nl_starts = FALSE)
+  ctl <- frmtmb_control(nl_starts = FALSE, starts = 0)
   fg <- bf(y ~ Vm * x / (K + x), Vm + K ~ 1, nl = TRUE)
   set.seed(2)
   d <- data.frame(x = runif(50, 0, 1))

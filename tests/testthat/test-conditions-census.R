@@ -33,7 +33,11 @@ census_exempt <- c(
   # conditions and its error unchanged, as nl_fit_probed() does
   "R/families-quantile.R | elf_quad_attempt | warning(cnd)",
   "R/families-quantile.R | elf_quad_attempt | message(cnd)",
-  "R/families-quantile.R | elf_quad_attempt | stop(held$error)")
+  "R/families-quantile.R | elf_quad_attempt | stop(held$error)",
+  # the first fit's held conditions are said again unchanged when the
+  # start check keeps that fit
+  "R/cert-starts.R | cert_replay | warning(cnd)",
+  "R/cert-starts.R | cert_replay | message(cnd)")
 
 census_kinds <- c("stop", "warning", "message")
 # base functions that signal a base condition of their own

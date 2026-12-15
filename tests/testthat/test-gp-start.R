@@ -747,7 +747,11 @@ test_that("a second reading of the body keeps only a regular maximum", {
   # e^-323 at code 0 with no warning; importance sampling read both below
   # 0.81.0's point
   fl <- bf(y ~ a / (1 + exp(-b * z)), a ~ gp(x), b ~ 1, nl = TRUE)
-  ok <- c("Optimizer did not report", "gradient", "Standard errors are not")
+  # the start check reaches a higher student() point whose own checks
+  # (code, Laplace) do not place it at a maximum: it reports the first
+  # fit and says so, which is the subject's verdict too
+  ok <- c("Optimizer did not report", "gradient", "Standard errors are not",
+          "not at a maximum by its own checks")
   for (fam in c("student", "bernoulli")) {
     d <- gs_logis_row(fam, 40L, 2L)
     family <- if (fam == "student") student() else bernoulli()

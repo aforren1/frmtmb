@@ -108,8 +108,12 @@ test_that("a step beside ar() reaches the maximum, not the field's basin", {
 test_that("the marginal reads only the AR forms it states", {
   skip_on_cran()
   d <- ga_step(40L, 2L)
+  # only the frame is read, so starts = 0: the start check reaches higher
+  # points of some of these fits, toward the gp() nugget, which their own
+  # checks do not place at a maximum, and warns (the first fit is kept)
   setup <- function(f, ...) {
-    fit <- frm(f, data = d, family = gaussian(), ...)
+    fit <- frm(f, data = d, family = gaussian(),
+               control = frmtmb_control(starts = 0), ...)
     frmtmb:::gp_marginal_setup(fit$frame)
   }
   # read: pure AR, cov = FALSE

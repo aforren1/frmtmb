@@ -248,8 +248,11 @@ test_that("the stationary-point escape runs before the rule is anchored", {
   fo <- bf(y ~ xs + (1 | g), sigma ~ 1, alpha ~ 1)
   f0 <- allow_boundary(frm(fo, family = skew_normal(), data = dd,
                            quadrature = TRUE))
+  # the escape's record is the subject: a refit of the start check would
+  # replace the fit that holds it
   f1 <- allow_boundary(frm(fo, family = skew_normal(), data = dd,
-                           quadrature = TRUE, start = bad))
+                           quadrature = TRUE, start = bad,
+                           control = frmtmb_control(starts = 0)))
   gain <- f1$opt[["stationary_escape"]][["gain"]]
   expect_true(isTRUE(gain > 1))
   gap <- abs(as.numeric(logLik(f1)) - as.numeric(logLik(f0)))

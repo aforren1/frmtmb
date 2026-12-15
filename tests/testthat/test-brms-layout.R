@@ -47,10 +47,14 @@ test_that("group ids follow the order the dpar formulas are written in", {
   d <- layout_data()
   d$ys <- d$y + stats::rnorm(nrow(d), 0, 0.3)
   # brms numbers the ids h, alpha g, sigma ga for this writing, and
-  # sigma ga, alpha g for the other, while its b_ follow the family
+  # sigma ga, alpha g for the other, while its b_ follow the family. The
+  # layout is the subject, so starts = 0: the start check reaches a higher
+  # point where alpha runs out, which its own checks do not place at a
+  # maximum, and warns (the first fit is kept either way)
   fa <- quiet_fit(
     frm(bf(ys ~ (1 | h), alpha ~ (1 | g), sigma ~ (1 | ga)),
-        family = skew_normal(), data = d))
+        family = skew_normal(), data = d,
+        control = frmtmb_control(starts = 0)))
   expect_identical(variables(fa),
                    c("b_Intercept", "b_sigma_Intercept", "b_alpha_Intercept",
                      "sd_h__Intercept", "sd_g__alpha_Intercept",
@@ -59,7 +63,8 @@ test_that("group ids follow the order the dpar formulas are written in", {
   expect_identical(names(VarCorr(fa)), c("h", "g", "ga"))
   fs <- quiet_fit(
     frm(bf(ys ~ (1 | h), sigma ~ (1 | ga), alpha ~ (1 | g)),
-        family = skew_normal(), data = d))
+        family = skew_normal(), data = d,
+        control = frmtmb_control(starts = 0)))
   expect_identical(variables(fs)[4:6],
                    c("sd_h__Intercept", "sd_ga__sigma_Intercept",
                      "sd_g__alpha_Intercept"))

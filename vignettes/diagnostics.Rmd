@@ -112,10 +112,15 @@ it does not fix the warning.
    optim, bobyqa, and nloptr and tabulates log-likelihoods. It starts
    every optimizer from one point (by default the estimates), so
    optimizers that agree show that the stop is a local maximum to the
-   precision they reach, not that it is the highest one: no check here
-   compares fits from other starts. Disagreement means the warning is
-   real. To look for a higher maximum, refit from other values with
-   `start =`.
+   precision they reach, not that it is the highest one. Disagreement
+   means the warning is real. To look for a higher maximum, use the
+   start check: on a model of tier T3 (a nonlinear body, a `gp()` term,
+   a random slope, or a family with several maxima) `frm()` already fits
+   from 16 starts around the default start, returns the fit from a
+   higher end where one is found, and warns where no second start
+   confirms that end; `fit$cert$evidence$starts` holds what it found. On another
+   model, `frmtmb_control(starts = 16)` asks for it. A `start =` of your
+   own is a further check.
 5. **Look at the profile.** `plot(profile(fit, "theta_1"))` shows
    whether the flagged parameter sits in a flat valley (benign) or on
    a slope (not converged).
@@ -132,7 +137,8 @@ it does not fix the warning.
    estimates by at most about `0.045` standard errors, and a warning at
    `1e-3` to `1e-2` is worth a look but rarely worth a refit. The gain
    is local: it says how far the stop is from the maximum it is near,
-   not whether another maximum is higher (`fit$cert$scope` says what the
+   not whether another maximum is higher; on tier T3 the start check
+   (step 4) is what looks for one (`fit$cert$scope` says what the
    certificate checked). A large one is real, whatever the gradient reads: a
    near-collinear design can warn with a gradient of `5e-3` and half
    a log-likelihood unit left, which no restart recovers.

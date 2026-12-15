@@ -296,6 +296,25 @@
 #'   that say which post-fit methods the family can answer. `lpdf` stays
 #'   required even then, for the rowwise contract, and may be a stub
 #'   that refuses.
+#' @param tier What is known about the maxima of this family's
+#'   likelihood, which sets what [frm()] checks and what "certified"
+#'   means for its fits (see "Scope" in [frmtmb-certificate]): `"T1"`
+#'   for a family whose generalized linear model has one maximum by a
+#'   theorem at its links, `"T2"` for one maximum per data set in
+#'   practice, `"T3"` for a likelihood that can have several maxima (the
+#'   start check runs on its fits), or `"U"` for no statement. `NULL`,
+#'   the default, reads as `"U"` for a family of an extension package
+#'   and for a custom family: frmtmb claims nothing that the family does
+#'   not state. A fit of tier `"U"` gets the local checks only, and no
+#'   start check runs on it, whatever `frmtmb_control(starts = )` says.
+#'   frmtmb's own families take their tier from its own table.
+#' @param admissible Optional function `(y, dpars, aterms)` that returns
+#'   `TRUE` where the distributional parameters `dpars` (each a vector
+#'   over the rows, on the response scale) lie in the region where the
+#'   family's likelihood is a likelihood and not a degenerate limit of
+#'   it, and `FALSE` elsewhere. The start check of [frm()] does not
+#'   report an end of a start outside that region. `NULL`, the default,
+#'   states no region.
 #' @param ... Must be empty. An argument named after the CDF slot's
 #'   former name stops with an error that names `cdf`, and so does a
 #'   family list that stores that name, wherever it reaches frmtmb.
@@ -592,7 +611,8 @@ frmtmb_family <- function(family, dpars, links, lpdf, valid_y = NULL,
                           family_finalize = NULL,
                           extra_pars = NULL, drop_intercept = FALSE,
                           structure = NULL, aterm_data = NULL,
-                          simplex_pars = NULL, mi_chart = NULL, ...) {
+                          simplex_pars = NULL, mi_chart = NULL,
+                          tier = NULL, admissible = NULL, ...) {
   refuse_family_dots(...)
   if (!is.character(family) || length(family) != 1L || is.na(family)) {
     frm_stop("frmtmb_family(family =) must be one string, the name of ",
@@ -703,6 +723,18 @@ frmtmb_family <- function(family, dpars, links, lpdf, valid_y = NULL,
                arg_desc(mi_chart), call. = FALSE)
     }
     slots[["mi_chart"]] <- mi_chart
+  }
+  if (!is.null(tier)) {
+    check_string_choice(tier, "tier", family_tier_levels)
+    slots[["tier"]] <- tier
+  }
+  if (!is.null(admissible)) {
+    if (!is.function(admissible)) {
+      frm_stop("frmtmb_family(admissible =) must be a function (y, dpars, ",
+               "aterms) returning TRUE or FALSE, or NULL, not ",
+               arg_desc(admissible), call. = FALSE)
+    }
+    slots[["admissible"]] <- admissible
   }
   # base::structure(), spelled out: the `structure` ARGUMENT above masks
   # the base function inside this body
@@ -4348,6 +4380,23 @@ xbeta_moments <- function(mu, phi, kappa) {
        m2 = top + d^2 * e2 - 2 * d * kappa * e1 + kappa^2 * p)
 }
 
+#' asym_laplace()'s admissible region for the start check
+#' (`frmtmb_family(admissible =)`): every row's scale at least
+#' `ald_scale_floor` times the median scale. A scale model can run the
+#' sigma of a row whose residual is 0 toward 0, where the likelihood rises
+#' without bound: a degenerate limit, not a maximum. The floor is a guard
+#' against that limit, not a measured threshold.
+#'
+#' @noRd
+ald_admissible <- function(y, dpars, aterms) {
+  s <- as.numeric(dpars[["sigma"]])
+  if (!length(s)) return(TRUE)
+  all(is.finite(s)) && min(s) >= ald_scale_floor * stats::median(s)
+}
+
+#' @noRd
+ald_scale_floor <- 1e-8
+
 #' Asymmetric Laplace family, dpars `mu`, `sigma` and `quantile`. At a
 #' fixed `quantile` the maximum-likelihood fit gives the quantile
 #' regression point estimates.
@@ -4363,6 +4412,7 @@ fam_asym_laplace <- function(link = "identity", link_sigma = "log",
     "asym_laplace",
     accepts_aterms = c("weights", "cens", "trunc", "mi"),
     mi_chart = "no_mode",
+    admissible = ald_admissible,
     dpars = c("mu", "sigma", "quantile"),
     links = list(mu = mu_link(link, "asym_laplace"),
                  sigma = lk_sigma, quantile = lk_quantile),
@@ -9529,6 +9579,67 @@ family_registry <- list(
   # R/families-quantile.R
   quantile_elf              = fam_quantile_elf
 )
+
+#' The tiers a family can declare (`frmtmb_family(tier =)`), from the
+#' strongest statement about its maxima to none.
+#'
+#' @noRd
+family_tier_levels <- c("T1", "T2", "T3", "U")
+
+#' The tier of each core family, by its name: what is known about the
+#' maxima of its likelihood (see "Scope" in `?frmtmb-certificate`). A
+#' family not named here is "T2". "T3" names a likelihood with several
+#' maxima in a model class (asym_laplace's quantile and scale models, the
+#' skew normal's skewness, the extreme-value shapes) or as a rule (the
+#' Student t's tails, a zero-inflation mixed with its base family's zeros,
+#' a shift that runs to the smallest observation, the von Mises circle).
+#' A [mixture()] states nothing: its components can trade places or
+#' collapse, and the start check has no region for that limit yet.
+#'
+#' @noRd
+family_tiers <- c(
+  asym_laplace = "T3", zero_inflated_asym_laplace = "T3",
+  skew_normal = "T3", frechet = "T3", gen_extreme_value = "T3",
+  quantile_elf = "T3", student = "T3", zero_inflated_poisson = "T3",
+  zero_inflated_negbinomial = "T3", zero_inflated_beta_binomial = "T3",
+  zero_inflated_binomial = "T3", zero_inflated_beta = "T3",
+  shifted_lognormal = "T3", von_mises = "T3")
+
+#' The links at which a core family's generalized linear model has one
+#' maximum by a theorem (the canonical links and the log-concave ones):
+#' the family is "T1" at these links and "T2" at the others.
+#'
+#' @noRd
+family_t1_links <- list(
+  gaussian = "identity", lognormal = "identity", poisson = "log",
+  binomial = c("logit", "probit", "cloglog"),
+  bernoulli = c("logit", "probit", "cloglog"),
+  exponential = "log", geometric = "log", multinomial = "logit",
+  categorical = "logit", cumulative = c("logit", "probit", "cloglog"),
+  sratio = c("logit", "probit", "cloglog"),
+  cratio = c("logit", "probit", "cloglog"), acat = "logit",
+  hurdle_poisson = "log")
+
+#' The name of the link that family_t1_links reads. Not always the mu
+#' entry of `links`: an ordinal family's mu is the identity on the
+#' latent scale and the link reads the thresholds (`ord_link`), and the
+#' categorical and multinomial families keep identity links on their
+#' linear predictors because the softmax is in the density; both
+#' constructors refuse any link but the logit.
+#'
+#' @noRd
+family_mu_link_name <- function(fam) {
+  ol <- fam[["ord_link", exact = TRUE]]
+  if (!is.null(ol)) return(ol[["name"]])
+  if (isTRUE(fam[["family"]] %in% c("categorical", "multinomial"))) {
+    return("logit")
+  }
+  lk <- fam[["links"]] %||% list()
+  dp <- intersect(c("mu", fam[["primary_dpars"]]), names(lk))
+  if (length(dp)) lk[[dp[1L]]][["name"]] else if (length(lk)) {
+    lk[[1L]][["name"]]
+  }
+}
 
 # brms families that an extension package supplies rather than core,
 # keyed by brms's name.

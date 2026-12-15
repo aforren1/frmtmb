@@ -350,13 +350,17 @@ test_that("a gp() verdict holds the blocks it judged, not its label's", {
   # ys's in, the reading is flat (-9.5e-7 on every draw and both BLAS),
   # where holding every block of the label read 0.932 and the fit read
   # "edge". The standard-error check names the two sds, at the fit or,
-  # where it waits, run first by the flat test and said at the fit
+  # where it waits, run first by the flat test and said at the fit. The
+  # fit is the one from the default start: 14 of the start check's 16
+  # starts end 0.154 higher, where ys's fields reach the white limit too,
+  # so the check is off here
   set.seed(41)
   d$ys <- 1 + 0.5 * d$x + stats::rnorm(60, 0, 0.2)
   fo <- mvbf(bf(ys ~ gp(x, k = 6, c = 5 / 4) + gp(x, k = 6, c = 1.25)),
              bf(y2 ~ gp(x, k = 6))) + set_rescor(FALSE)
   fit_of <- function(dk, wait) {
-    run <- function() suppressWarnings(suppressMessages(frm(fo, data = dk)))
+    run <- function() suppressWarnings(suppressMessages(frm(
+      fo, data = dk, control = frmtmb_control(starts = 0))))
     if (!wait) return(run())
     with_mocked_bindings(run(), se_check_at_fit = function(fit) FALSE,
                          .package = "frmtmb")

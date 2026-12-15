@@ -136,9 +136,12 @@ test_that("an alias of two centered random-slope blocks has no one-term SE", {
       stats::rnorm(20, 0, 0.5)[g] * z + 0.3 * z
     d <- data.frame(g = g, g2 = factor(paste0("h", as.integer(g))),
                     x = 2000 + 3 * z, y = eta + stats::rnorm(300))
+    # starts = 0: this fit stops 15.7 (seed 1) and 41.1 (seed 2) below
+    # the maximum the start check reaches (where the one-term SE reads
+    # finite, not yet probed); the guard on this fit is the subject
     fit <- allow_warnings(
       frm(y ~ 1 + (1 + x | g) + (1 + x | g2), data = d,
-          control = frmtmb_control(autoscale = FALSE)),
+          control = frmtmb_control(autoscale = FALSE, starts = 0)),
       "Standard errors are not available")
     lab <- paste("seed", seed)
     expect_s3_class(get_joint_cov(fit)$V, "frm_joint_sparse")

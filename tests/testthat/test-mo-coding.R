@@ -512,8 +512,8 @@ test_that("marginaleffects' standard errors carry the mo() simplex", {
 test_that("a gap fit that lost another direction warns in get_vcov()", {
   skip_if_not_installed("marginaleffects")
   # (mo(x) | g) with x in 1, 2, 5 (seed 23). Stopped short
-  # by an iteration cap, the covariance on the determined directions is
-  # NaN itself. The first build of this change returned NaN in every
+  # by an iteration cap (the start check, which would leave the stop, off),
+  # the covariance on the determined directions is NaN itself. The first build of this change returned NaN in every
   # entry with no warning; 0.76.0 kept the coefficient block and warned,
   # and so does this one
   set.seed(23)
@@ -524,7 +524,8 @@ test_that("a gap fit that lost another direction warns in get_vcov()", {
   short <- allow_warnings(
     frm(y ~ mo(x) + z + (mo(x) | g), data = d,
         control = frmtmb_control(optCtrl = list(iter.max = 3,
-                                                eval.max = 1000))),
+                                                eval.max = 1000),
+                                 starts = 0)),
     c("Optimizer did not report convergence",
       "Large maximum absolute gradient"))
   w <- "the fit lost another direction as well"

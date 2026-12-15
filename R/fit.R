@@ -102,10 +102,15 @@
 #'   only itself.
 #'
 #'   None of this can be certain. A marginal can have more than one maximum,
-#'   and a model with a `gp()` term is of tier T3, where "certified" means
-#'   that the local checks passed, not that the point is the highest (see
-#'   [`frmtmb-certificate`]). A fit from other `start` values is how to
-#'   check one that matters.
+#'   and a model with a `gp()` term is of tier T3, where the start check
+#'   also fits from 16 starts around the default start, and "certified"
+#'   means "searched": no higher point was found from those starts, not
+#'   that the point is the highest (see `starts` in [frmtmb_control()] and
+#'   [`frmtmb-certificate`]). A `start` of your own is the fit's first
+#'   start; the start check's starts are around the default start, not
+#'   around yours, and where one of them ends higher the fit from it is
+#'   returned. A fit from other `start` values is how to check one that
+#'   matters.
 #'
 #'   A component is read by NAME when its vector has names, so
 #'   `start = list(beta = c("(Intercept)" = 5000))` moves that one
@@ -933,16 +938,22 @@
 #'   optimizer's own message and, for a nonlinear model, a hint that
 #'   `start` was not set; a maximum absolute gradient above `grad_tol`
 #'   that a Newton step confirms is worth more than `grad_tol` in log
-#'   likelihood; a search that did not settle), "undetermined" (a
+#'   likelihood; a search that did not settle; a higher point that only
+#'   one start of the start check reached),
+#'   "undetermined" (a
 #'   direction the data do not determine), and "SE" (one warning that
 #'   names every parameter without a standard error and why, `check_se`
 #'   in [frmtmb_control()]; under `se = TRUE`, a Hessian that is not
 #'   positive definite while every standard error is finite). What
 #'   "certified" means depends on the model's tier: a theorem's unique
 #'   maximum and the local checks for a generalized linear model of tier
-#'   T1, the local checks for tiers T2, T3 and U. A fit whose projected
-#'   gradient stays below `grad_tol` is not measured further, and on tier
-#'   T3 a higher maximum elsewhere is not looked for by every model class.
+#'   T1; the local checks for tiers T2 and U; and for tier T3 the local
+#'   checks and a search: 16 starts around the default start, none of
+#'   which ends higher than the fit, or the fit from a higher end where
+#'   one is found (`starts` in [frmtmb_control()]). A fit
+#'   whose projected gradient stays below `grad_tol` is not measured
+#'   further, and on tier T3 a higher maximum that no start reaches is not
+#'   found.
 #' @srrstats {RE3.1} Those diagnostics are `warning()` conditions, so
 #'   `suppressWarnings()` silences them, and the returned object still
 #'   carries enough to identify the failure: `fit$opt$convergence` and
@@ -1179,7 +1190,9 @@ frm <- function(formula, data, family = NULL, REML = FALSE, start = NULL,
     latres_refuse_laplace(spec, frame)
   }
 
-  run <- function(st, announce) {
+  # the caller's `start`, not a saddle restart's moved one, decides the
+  # body start (gp_start_scan()); the start check's refit is not cold
+  run <- function(st, announce, gp_body = is.null(start)) {
     fit_assembled(spec, frame, bform, cl, REML = REML, start = st,
                   control = control, se = se, lower = NULL, upper = NULL,
                   prior = prior, quadrature = quadrature,
@@ -1188,31 +1201,43 @@ frm <- function(formula, data, family = NULL, REML = FALSE, start = NULL,
                   # the user's own call is the one place a placed start is
                   # news; refit(), influence and the pre-fit are not
                   announce_start = announce, check_se = TRUE,
-                  # the caller's `start`, not a saddle restart's moved one,
-                  # decides the body start (gp_start_scan())
-                  gp_body = is.null(start))
+                  gp_body = gp_body)
   }
   has_body <- any(vapply(frame[["linpreds"]], function(lp) {
     !is.null(lp[["nl_body"]])
   }, NA))
   # iter.max = 0 asks for the objective at the start: a restart under the same
   # control would return a moved start as if it had climbed there
-  fit_of <- function() {
+  fit_of <- function(st = start, gp_body = is.null(start)) {
+    run_st <- function(s, announce) run(s, announce, gp_body)
     if (!has_body || identical(dry_run, "objective") ||
           isTRUE(control[["optCtrl"]][["iter.max"]] == 0)) {
-      run(start, TRUE)
+      run_st(st, TRUE)
     } else {
       # the fit returned can be a refit (a sign probe's, a saddle
       # restart's), which runs unannounced: its gp() warnings are said
       # here (and the sawtooth scan reads it, since an unannounced refit
       # skipped it: elf_scan_late())
-      elf_scan_late(gp_end_warn(nl_fit_probed(run, frame, start, prior)),
+      elf_scan_late(gp_end_warn(nl_fit_probed(run_st, frame, st, prior)),
                     control)
     }
   }
+  # the tier of the model, read from its spec before the fit: the start
+  # check runs after the fit where it asks for starts (R/cert-starts.R),
+  # and the conditions of that first fit wait until the check says which
+  # fit is reported
+  n_starts <- if (is.null(dry_run)) {
+    cert_starts_count(control, tryCatch(cert_tier(list(
+      spec = spec, frame = frame, prior = prior, REML = REML,
+      control = control, importance = if (importance > 0L) importance)),
+      error = function(e) NA_character_))
+  } else {
+    0L
+  }
+  held <- cert_hold_buffer(n_starts > 0L && !vb)
   # the verdicts of the fit are taken as they come and said once, at its
   # end, one condition per level of its certificate (R/cert.R)
-  col <- cert_collect({
+  col <- cert_hold(held, cert_collect({
     fit <- if (quad_auto) elf_quad_attempt(fit_of) else fit_of()
     if (is.null(fit)) {
       # the rule refused the model: the Laplace fit a call with
@@ -1223,10 +1248,19 @@ frm <- function(formula, data, family = NULL, REML = FALSE, start = NULL,
       fit <- fit_of()
     }
     fit
-  })
+  }))
   fit <- col$value
   recs <- c(re_recs, col$records)
   re_recs <- list()
+  if (n_starts > 0L) {
+    # the structure's verdicts hold for a refit of the same model
+    sc <- cert_starts_route(fit, recs, recs[seq_along(re_col$records)],
+                            n_starts, held, function(st) {
+                              fit_of(st, gp_body = FALSE)
+                            })
+    fit <- sc$fit
+    recs <- sc$records
+  }
   if (inherits(fit, "frmtmb_fit") && !is.null(fit$opt)) {
     cb <- cert_build(fit, recs)
     fit[["cert"]] <- cb$cert
@@ -3392,8 +3426,11 @@ sdr_of <- function(fit) {
 #'   reports badly scaled columns whether or not the gradient noticed.
 #'
 #'   Such a fit is certified by its local checks: `fit$cert$scope` names
-#'   the checks that ran, and no check compares several starts around the
-#'   default one (see [`frmtmb-certificate`]).
+#'   the checks that ran. On a model of tier T3 the start check also
+#'   compares the fit with the ends of 16 starts around the default one
+#'   (`starts`), and reads two points within 1e-3 of each other as the
+#'   same maximum; on the other tiers no check compares several starts
+#'   unless `starts` asks (see [`frmtmb-certificate`]).
 #'
 #'   Lower it for a stricter fit and a stricter warning; both readings
 #'   move together. `diagnose()` reports every number the verdict used.
@@ -3679,9 +3716,107 @@ sdr_of <- function(fit) {
 #'   for the Laplace approximation. Memory and time grow with the rows
 #'   times the product of the two counts. A model with one block per row
 #'   does not read this setting: its rule is adaptive Gauss-Kronrod.
-#' @param starts The number of jittered starts for a [mixture()] of
-#'   ordinal families, or `NULL` (default) for none. `0` also turns off
-#'   the swapped start (below). After the fit from the default start, the
+#' @param starts The number of starts of the start check, and of the
+#'   jittered starts of a [mixture()] of ordinal families. `NULL`
+#'   (default) runs the start check with 16 starts on a model of tier T3
+#'   (a nonlinear body, a `gp()` term, a random slope or a `mo()` term on
+#'   a family that states its tier, or a family whose likelihood can have
+#'   several maxima; see "Scope" in [frmtmb-certificate]) and no start
+#'   check on the other tiers, and no jittered starts. A positive number
+#'   runs the start check with that many starts on a model of tier T1, T2
+#'   or T3, and that many jittered starts on an ordinal mixture. `0` turns
+#'   off the start check, the jittered starts and the swapped start
+#'   (below). A model of tier U (a [mixture()], `custom_family()`, most
+#'   extension families, an ODE body) runs no start check whatever this
+#'   says: such a model can have a degenerate limit, such as a mixture
+#'   component's collapse, that the check would rank as the highest point.
+#'
+#'   The start check. After the fit, [frm()] runs the optimizer from the
+#'   start the fit uses when `start` is not given. It also runs it from
+#'   `starts - 1` points of a Halton sequence in a box around that start.
+#'   On each outer parameter the box is plus or minus `2 * max(1, u)` on
+#'   the optimizer's scale, where `u` is the parameter's unit
+#'   (`par_units`). On a centered model (below) the box is plus or minus 2
+#'   centered units. The points stay inside the fit's bounds and come from
+#'   a private random stream. A `start` of your own is not among them:
+#'   starts around it stay on its plateau.
+#'
+#'   Where an end is higher than the fit by more than 1e-3 in
+#'   log-likelihood, [frm()] fits the model again from that end. Where
+#'   that fit ends above the first and its own checks place it at a
+#'   maximum (a converged code or gradient, and a Laplace approximation
+#'   that holds), [frm()] returns it, with its own standard
+#'   errors and verdicts, and says so in a message of class
+#'   `frmtmb_cert_moved`. In each of these cases the first fit is returned
+#'   with a warning of class `frmtmb_cert_short`:
+#'   * the fit from the higher end fails;
+#'   * it does not end above the first fit;
+#'   * it ends above the first fit, but its own checks do not place it at
+#'     a maximum, and the first fit passes those checks (where the first
+#'     fails them too, the higher fit is returned with its own verdicts).
+#'
+#'   Where an end is higher and no other of the fit and the ends reaches
+#'   its point (within 1e-3), the fit returned, the higher one where it
+#'   was kept, carries a warning of class `frmtmb_cert_short`, reason
+#'   "starts_disagree". It says only that one start found that point, so
+#'   the search may be thin there and another start may find a higher
+#'   one. It does not say that the fit is wrong.
+#'
+#'   Starts that all end below the fit are not evidence against it, and
+#'   say nothing. On a quadrature fit an end is read with the rule
+#'   anchored at it, and that rule can misread a point where a standard
+#'   deviation is near 0. So there a higher end that its fit does not
+#'   reach is not evidence either: the first fit is returned and nothing
+#'   is said. A higher end whose fit [frm()] would refuse is not
+#'   returned: in a gap that a nonlinear body's poles leave, where the
+#'   data do not place the pole, the first fit is returned with its own
+#'   verdicts. Where the fit's own objective cannot be read at its point,
+#'   no end can be compared with it, and a warning of class
+#'   `frmtmb_cert_undetermined` says so.
+#'
+#'   A fit whose own verdict says that it runs toward a limit or an edge
+#'   (separation, a nonlinear body's pole wall or ridge, an asymmetric
+#'   Laplace quantile that runs out, and the like) runs no start check. A
+#'   start would only follow such a fit to that limit, and the verdict
+#'   stands. A `gp()` length scale at its white limit is not such a
+#'   verdict: the likelihood is level along that length scale only.
+#'
+#'   On a model with centered coordinates and no prior (a random slope
+#'   that autoscale centers), the starts run in those coordinates, where
+#'   the fit itself was found, and the values are compared there. They
+#'   keep the digits that the user's coordinates lose near a singular
+#'   covariance. With a finite bound, the starts run in the user's
+#'   coordinates. An end outside the region that a family or a covariance
+#'   structure states (`frmtmb_family(admissible =)`) is not reported.
+#'   The warnings and messages of the first fit wait until the check has
+#'   chosen the fit, and only the returned fit's are said. On T3 the
+#'   certificate's "certified" then means "searched": no higher point was
+#'   found from these starts. It does not mean that the point is the
+#'   global maximum.
+#'
+#'   The cost. The check runs the optimizer again from each start, with
+#'   the fit's own caps of 1000 iterations and 1000 evaluations as nlminb
+#'   counts them. These are not a hard limit: a start can take more
+#'   evaluations of the likelihood than that. Where it finds a higher end,
+#'   it fits once more from that end. So a fit that runs the check takes
+#'   several times as long as the fit alone. The extra time is largest where one
+#'   evaluation of the likelihood is slow (large data, many random
+#'   effects, a slow family). A fit that runs no start check costs what it
+#'   did.
+#'
+#'   For a slow model that you have already checked, you can set a smaller
+#'   `starts` (such as 4 or 8), or `starts = 0`, when you fit it again to
+#'   the same data. Do this only where the check with the default did not
+#'   move the fit (no `frmtmb_cert_moved` message). Where it did, a fit
+#'   with fewer starts can return the shorter fit again, and say nothing.
+#'   A check on one data set does not cover another. Each new data set,
+#'   such as each replicate of a bootstrap or a simulation, can need its
+#'   own check: similar data sets can have different maxima. Fewer starts
+#'   also search less. In the package's measurements, a higher maximum
+#'   was often found only by one of the last starts, and fewer starts
+#'   missed it. `starts = 0` turns the check off.
+#'
+#'   The jittered starts. After the fit from the default start, the
 #'   model is refitted from each jittered start, every outer parameter
 #'   moved by a normal draw with standard deviation 0.5 (a coefficient by
 #'   0.5 over the root mean square of its column). The fit keeps the best
@@ -7130,6 +7265,9 @@ make_start <- function(frame, start, prior_entries = NULL,
   if (!is.null(start)) {
     nl_named <- unique(unlist(lapply(frame[["spec"]]$responses,
                                      function(r) r$nlpars %||% character(0))))
+    # the start check's refit passes a whole template, whose components
+    # are meant as components (cert_starts_route())
+    if (isTRUE(attr(start, "frmtmb_whole_template"))) nl_named <- character(0)
     for (nm in names(start)) {
       if (!nm %in% names(tpl)) {
         frm_stop("Unknown start component: '", nm, "' (template has: ",

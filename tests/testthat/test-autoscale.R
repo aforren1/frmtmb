@@ -706,7 +706,10 @@ test_that("a random slope's fit is the best of its starts", {
     tw[[2]]$x <- (d$x - mean(d$x)) / stats::sd(d$x)
     tw[[3]]$x <- (d$x - stats::median(d$x)) / stats::mad(d$x)
     ll <- vapply(seq_along(tw), function(k) {
-      ctl <- frmtmb_control(autoscale = if (k == 1L) FALSE)
+      # the plain fit is the one that stops short: the start check, which
+      # would leave its stop, is off there
+      ctl <- frmtmb_control(autoscale = if (k == 1L) FALSE,
+                            starts = if (k == 1L) 0)
       f <- suppressWarnings(suppressMessages(frm(form, data = tw[[k]],
                                                  control = ctl)))
       as.numeric(logLik(f))
@@ -804,7 +807,8 @@ test_that("a correlation run out at a short stop is not called a boundary", {
     f <- withCallingHandlers(
       frm(y ~ 1 + (1 + x | g), data = d,
           family = if (cs[[3]] == "gaussian") gaussian() else poisson(),
-          control = frmtmb_control(autoscale = FALSE)),
+          # the stall is the subject; the start check would leave it
+          control = frmtmb_control(autoscale = FALSE, starts = 0)),
       message = function(m) {
         msgs <<- c(msgs, paste(class(m)[1], conditionMessage(m)))
         invokeRestart("muffleMessage")

@@ -395,7 +395,9 @@ test_that("a year slope proportional to its intercept is a boundary fit", {
   expect_false(is.null(f2$fit$opt$prefit_point))
   expect_null(f2$fit$opt$prefit_point$boundary)
   expect_identical(f2$warnings, character(0))
-  short <- frmtmb_control(optCtrl = list(iter.max = 8, eval.max = 12))
+  # the short stop is the subject, which the start check would repair
+  short <- frmtmb_control(optCtrl = list(iter.max = 8, eval.max = 12),
+                          starts = 0)
   fs <- allow_warnings(
     suppressMessages(frm(fo, data = d, control = short)),
     c("Optimizer did not report convergence",

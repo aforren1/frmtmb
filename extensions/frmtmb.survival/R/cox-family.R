@@ -734,6 +734,9 @@ fam_cox <- function(link = "log", df = 5, degree = 3, intercept = TRUE,
   sbhaz <- function(raw, chart = NULL) mo_simplex(raw, chart)
   fam <- frmtmb_family(
     "cox",
+    # one maximum per data set in practice: the partial likelihood of a
+    # proportional-hazards model, with a monotone baseline
+    tier = "T2",
     # bhaz() is brms's spelling of this family's basis arguments
     # (cox_bhaz_option()); it carries no data
     accepts_aterms = c("weights", "cens", "trunc", "bhaz"),

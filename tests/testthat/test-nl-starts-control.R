@@ -74,10 +74,13 @@ test_that("nl_starts = FALSE keeps a given start's fit without the check", {
   d <- nls_mm(55, "bernoulli")
   body <- bf(y ~ Vm * xp / (K + xp), Vm + K ~ 1, nl = TRUE)
   st <- list(beta = c(-2, -2.5))
-  on <- nls_conds(frm(body, family = bernoulli(), data = d, start = st),
+  # the given start's fit is the subject; the start check would leave it
+  on <- nls_conds(frm(body, family = bernoulli(), data = d, start = st,
+                      control = frmtmb_control(starts = 0)),
                   allowed = c("A start beyond the poles", nls_ridge))
   off <- nls_conds(frm(body, family = bernoulli(), data = d, start = st,
-                       control = frmtmb_control(nl_starts = FALSE)),
+                       control = frmtmb_control(nl_starts = FALSE,
+                                                starts = 0)),
                    allowed = nls_ridge)
   expect_true(has_reason(on$conds, "nl_pole"))
   expect_false(nls_has(off$conds, nls_restart))
@@ -102,11 +105,14 @@ test_that("nl_starts = FALSE switches off the sign probe", {
   stop8 <- c(nls_ridge, "on a ridge", "Optimizer did not report convergence",
              "the data do not determine a combination")
   on <- nls_conds(frm(body, data = d), allowed = nls_ridge)
+  # the short stops are the subject; the start check would leave them
   off <- nls_conds(frm(body, data = d,
-                       control = frmtmb_control(nl_starts = FALSE)),
+                       control = frmtmb_control(nl_starts = FALSE,
+                                                starts = 0)),
                    allowed = stop8)
   opt <- withr::with_options(list(frmtmb.nl_sign_probe = FALSE),
-    nls_conds(frm(body, data = d), allowed = stop8))
+    nls_conds(frm(body, data = d, control = frmtmb_control(starts = 0)),
+              allowed = stop8))
   expect_true(has_reason(on$conds, "nl_multistart"))
   expect_false(nls_has(off$conds, nls_restart))
   ll_on <- as.numeric(logLik(on$value))

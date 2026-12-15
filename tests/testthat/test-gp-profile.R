@@ -101,11 +101,12 @@ test_that("the profile start reaches the same maximum under sigma ~ s(z)", {
   expect_identical(fit$opt$convergence, 0L)
   # the pin: without the profile start the fit stops more than a nat
   # below the reference (34.41 against 35.86), so the check above is not
-  # met by the default route alone
+  # met by the default route alone (the start check, which also reaches
+  # it, off)
   local_mocked_bindings(gp_profile_applies = function(frame) FALSE,
                         .package = "frmtmb")
   off <- frm(bf(y ~ gp(x), sigma ~ s(z, k = 5)), data = d,
-             family = gaussian())
+             family = gaussian(), control = frmtmb_control(starts = 0))
   expect_gt(l1 - as.numeric(logLik(off)), 1)
 })
 

@@ -169,14 +169,16 @@ test_that("an sd the likelihood does not read is flat, not at zero", {
   # the bump is zero on every row, so the sd of
   # pk's group effect (0.22) does not enter the likelihood at any value;
   # 0.69.0 said "sd_id__pk_Intercept is at zero". The sign probe leaves
-  # that point (test-nl-start.R), so it is held off here
+  # that point (test-nl-start.R), so it is held off here, and so does the
+  # start check
   withr::local_options(frmtmb.nl_sign_probe = FALSE)
   d <- flags_peak_data()
   r <- flags_conds(frm(
     bf(I ~ apo - chi * logw + exp(lamp) * exp(-0.5 * ((w - pk) / exp(lsig))^2),
        apo ~ 1 + (1 | id), chi ~ 1, pk ~ 1 + (1 | id), lamp ~ 1, lsig ~ 1,
        nl = TRUE),
-    family = exponential(link = "log"), data = d))
+    family = exponential(link = "log"), data = d,
+    control = frmtmb_control(starts = 0)))
   fit <- r$value
   nm <- frmtmb:::outer_par_names(fit)
   j <- match("theta_2", nm)

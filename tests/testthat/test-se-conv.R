@@ -223,10 +223,12 @@ test_that("a stop short on a curved valley is not called the maximum", {
   tol <- frmtmb_control()$grad_tol
   d1 <- conv_valley(100, 1)
   ref1 <- frm(conv_valley_bf, data = d1)
+  # the subject is the stop short: the start check would leave it for
+  # the maximum, so it is off here and below
   r <- conv_classes(frm(conv_valley_bf, data = d1,
                         control = frmtmb_control(
                           optimizer = conv_bfgs(40, fake8 = TRUE),
-                          restarts = 0)))
+                          restarts = 0, starts = 0)))
   expect_gt(r$value$opt$objective - ref1$opt$objective, 10 * tol)
   expect_false(r$value$cert$evidence$at_max)
   wm <- vapply(r$warnings, conditionMessage, "")
@@ -237,7 +239,7 @@ test_that("a stop short on a curved valley is not called the maximum", {
   ref2 <- frm(conv_valley_bf, data = d2)
   r <- conv_classes(frm(conv_valley_bf, data = d2,
                         control = frmtmb_control(optimizer = conv_bfgs(5000),
-                                                 restarts = 0)))
+                                                 restarts = 0, starts = 0)))
   # (BFGS's own stop: code 1 here; a platform where it reaches the
   # maximum has nothing to report)
   if (r$value$opt$objective - ref2$opt$objective > 10 * tol) {

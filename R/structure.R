@@ -775,6 +775,12 @@ latent_probs.frmtmb_fit <- function(fit, ...) {
 #'     choice rather than refusing it by hand in `valid_y`: the
 #'     framework refuses before the frame is built and names every
 #'     alternative.
+#'   \item [frmtmb_family()] takes `tier`, what is known about the
+#'     maxima of the family's likelihood. A family without `tier =`
+#'     reads as tier `"U"`: its fits get the local checks only, never
+#'     the start check, and "certified" claims less (see "Scope" in
+#'     [frmtmb-certificate]). State `"T2"` for a family whose
+#'     likelihood has one maximum per data set in practice.
 #' }
 #'
 #' @param fit A `frmtmb_fit`.
