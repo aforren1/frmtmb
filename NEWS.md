@@ -1,3 +1,41 @@
+# frmtmb (development version)
+
+* BREAKING: a threshold of `thres()` that bounds only categories no row
+  takes, and the cutpoints of `ordbeta()` with no exact 0 or no exact 1,
+  have no standard error. `vcov()`, `fixef()`, `summary()` and
+  `confint()` show `NaN` for them, with the reason, where they showed
+  finite numbers such as 1520 for a `thres()` `Intercept[3]`. The
+  verdicts (reasons "thres_unplaced" and "ordbeta_no_max") are now of
+  level "edge" (class `frmtmb_cert_edge`, still a warning), not "se".
+  The other standard errors are kept. Predictions hold the run-off
+  directions at their estimates. A prediction that the run-off moves by
+  more than a small share of its standard error (under the `cauchit`
+  and `softit` links, by any amount) has none: `fitted()`
+  gives `NaN`, with the warning `frmtmb_se_lost_prediction`, for the
+  probability of a category that no row takes under `thres()`, where
+  `acat()` and `threshold = "sum_to_zero"` gave a finite one. The
+  categories the rows take keep theirs. With no exact 0 alone, `xi` and
+  `kappa` run off together and `xi + kappa` stays placed, so a contrast
+  of `xi ~ g` keeps its standard error, as does `fitted()`.
+* BREAKING: when the standard-error check finds coefficients that ran
+  off toward the end of their range, along which the likelihood gains
+  no more than its tolerance, the verdict is now of level "edge" (reason
+  "runoff", class `frmtmb_cert_edge`, still a warning), as separation
+  is, and not "se" (reason "lost_se", class `frmtmb_cert_se`). This
+  covers every such end and the parameters it leaves undetermined: a
+  poisson level whose counts are all 0, a gaussian whose every row is
+  right-censored (all three parameters), and a probability slope that
+  separates. Their standard errors were `NaN` already; their label in
+  `fit$cert$evidence$se_lost` stays "limit". An end along which the
+  likelihood still rises stays "se". Under
+  `frmtmb_control(check_se = "stop")` the error has the edge class.
+* Under `threshold = "sum_to_zero"`, `thres()` with one empty category
+  at the top no longer warns that its threshold runs off: the
+  thresholds sum to zero, so the last one cannot run off alone, and the
+  fit has a maximum. With more empty categories, only the gaps between
+  their thresholds run off, and the first gaps keep their standard
+  errors.
+
 # frmtmb 0.89.1
 
 * In an ordinal mixture, a component with a threshold that no row is

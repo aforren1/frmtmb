@@ -485,9 +485,122 @@ test_that("a cutpoint run off is a verdict of the certificate", {
   y[1:20] <- 0
   fit <- suppressWarnings(frm(y ~ x, data = data.frame(y = y, x = x),
                               family = ordbeta()))
-  expect_identical(fit$cert$level, "se")
+  expect_identical(fit$cert$level, "edge")
   expect_identical(names(fit$cert$reasons), "ordbeta_no_max")
   expect_identical(fit$cert$reasons$ordbeta_no_max$pars, "kappa_(Intercept)")
   expect_match(fit$cert$reasons$ordbeta_no_max$text, "has no exact 1",
                fixed = TRUE)
+  expect_true(is.nan(summary(fit)$spec_pars["kappa", "Est.Error"]))
+})
+
+test_that("cutpoints run off have no standard error on any rounding", {
+  skip_on_cran()
+  # With no exact 0, xi falls and kappa rises with xi + kappa held, so
+  # both run off: the inverse of the Hessian gave them standard errors of
+  # 1148 and 53, which read as estimates'. They are NaN wherever shown,
+  # with the reason. xi ~ g's contrasts, which the rows at 1 place
+  # through xi + kappa, keep theirs, and so does a fitted mean, which
+  # reads xi + kappa
+  d0 <- ob_data(1, n = 300, xi = -7, kappa = 9)
+  stopifnot(!any(d0$y == 0), any(d0$y == 1))
+  d0$g <- factor(rep(c("a", "b", "c"), length.out = 300))
+  run <- c("xi_(Intercept)", "kappa_(Intercept)")
+  kept <- c("(Intercept)", "x", "phi_(Intercept)", "xi_gb", "xi_gc")
+  short <- c("code", "gradient", "gradient_nonfinite")
+  for (k in 0:19) {
+    d <- d0
+    d$x <- d0$x * (1 + 2e-15 * k)
+    at <- paste("draw", k)
+    fit <- allow_warnings(frm(bf(y ~ x, xi ~ g), family = ordbeta(),
+                              data = d),
+                          "has no exact 0", require = "has no exact 0")
+    rs <- fit$cert$reasons
+    expect_setequal(rs$ordbeta_no_max$pars, run)
+    # a stop that rounding leaves short keeps that level, and the
+    # standard errors of the stop: what needs the maximum is asked only
+    # there
+    is_short <- any(names(rs) %in% short)
+    expect_identical(fit$cert$level, if (is_short) "short" else "edge",
+                     info = at)
+    se <- sqrt(diag(vcov(fit, full = TRUE)))
+    expect_true(all(is.nan(se[run])), info = at)
+    if (!is_short) expect_true(all(is.finite(se[kept])), info = at)
+    lost <- sdr_of(fit)$se_lost
+    expect_true(all(lost[run] %in% c("runoff", "limit")), info = at)
+    s <- summary(fit)
+    expect_true(is.nan(s$spec_pars["kappa", "Est.Error"]), info = at)
+    expect_true(is.nan(s$fixed["xi_Intercept", "Est.Error"]), info = at)
+    ci <- confint(fit)
+    expect_true(all(is.nan(ci[run, 1:2])), info = at)
+    if (!is_short) {
+      expect_true(all(is.finite(ci[kept, 1:2])), info = at)
+      expect_true(all(is.finite(fitted(fit)[, "Est.Error"])), info = at)
+      # the Hessian's own direction of the run-off is marked as N's is,
+      # also where the flat-subspace test lost it (draw 19 on the
+      # reference BLAS), so one test asks it, whichever path lost it
+      U <- sdr_of(fit)$se_null
+      expect_true(all(attr(U, "limit")), info = at)
+      expect_true(all(attr(U, "runoff")), info = at)
+    }
+  }
+})
+
+test_that("the run-off is held in what predictions read on every rounding", {
+  skip_on_cran()
+  # No exact 0, xi = -7. On some ulp draws the Hessian loses xi and kappa
+  # itself before the run-off verdict, and the direction they run along
+  # kept a variance of 0.007 (y ~ x, draw 15) and 0.018 (xi ~ g, draw 5)
+  # in what predictions read, 1.02 and 0.117 of the largest kept
+  # variance. The hold leaves rounding of the run-off's own variance,
+  # which is up to 7e7 times the largest kept one: at most 1.4e-7 of it
+  # on the other draws. The cut sits three decades from each
+  set.seed(11)
+  x <- rnorm(300)
+  set.seed(201)
+  m <- 0.3 + 0.5 * x
+  p0 <- stats::plogis(-7 - m)
+  p1 <- 1 - stats::plogis(-7 + 9 - m)
+  u <- runif(300)
+  mu <- stats::plogis(m)
+  y <- stats::rbeta(300, mu * 6, (1 - mu) * 6)
+  y[u < p0] <- 0
+  y[u > 1 - p1] <- 1
+  stopifnot(!any(y == 0), any(y == 1))
+  g <- factor(rep(c("a", "b", "c"), length.out = 300))
+  short <- c("code", "gradient", "gradient_nonfinite")
+  for (form in c("y ~ x", "xi ~ g")) {
+    f <- if (form == "y ~ x") y ~ x else bf(y ~ x, xi ~ g)
+    for (k in 0:19) {
+      at <- paste(form, "draw", k)
+      d <- data.frame(y = y, x = x * (1 + 2e-15 * k), g = g)
+      fit <- allow_warnings(frm(f, family = ordbeta(), data = d),
+                            "has no exact 0", require = "has no exact 0")
+      if (any(names(fit$cert$reasons) %in% short)) next
+      N <- fit$cache$se_runoff_null
+      P <- sdr_of(fit)$cov_fixed_prop
+      ok <- is.finite(diag(P))
+      P[!ok, ] <- 0
+      P[, !ok] <- 0
+      ro <- outer_par_names(fit) %in% fit$cache$se_runoff_named
+      left <- colSums(N * (P %*% N)) / colSums(N^2)
+      expect_true(max(left) < 1e-4 * max(diag(P)[ok & !ro]), info = at)
+      # and the Hessian's own direction of the run-off asks a prediction
+      # as N does
+      U <- sdr_of(fit)$se_null
+      expect_true(all(attr(U, "limit")), info = at)
+      expect_true(all(attr(U, "runoff")), info = at)
+    }
+  }
+})
+
+test_that("an ordbeta() fit with rows at 0 and at 1 is untouched", {
+  # the run-off path leaves the inverse of the Hessian as it is
+  fit <- expect_no_warning(frm(y ~ x, family = ordbeta(),
+                               data = ob_data(301, n = 300)))
+  expect_identical(fit$cert$level, "certified")
+  sdr <- sdr_of(fit)
+  expect_null(fit$cache$se_runoff_named)
+  expect_length(sdr$se_lost, 0L)
+  expect_null(sdr$cov_fixed_raw)
+  expect_true(all(is.finite(sqrt(diag(vcov(fit, full = TRUE))))))
 })

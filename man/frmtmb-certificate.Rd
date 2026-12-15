@@ -27,7 +27,20 @@ tier runs (see "Scope"). The standard errors are those of
 the named parameters are at an edge of their range: a standard
 deviation at 0, a correlation at a limit, a coefficient at the end
 of its range, separation, a family's nonregular edge or an
-asymmetric Laplace kink. Their standard errors do not exist and are
+asymmetric Laplace kink. A coefficient at the end of its range is
+one where the likelihood has no maximum. Reason "runoff": the
+standard-error check found coefficients run off toward the end
+of their range, along which the likelihood gains no more than its
+tolerance (a
+poisson level whose counts are all 0, a gaussian whose every row
+is right-censored, a probability slope that separates), and the
+parameters that end leaves undetermined; the evidence
+(\code{fit$cert$evidence$se_lost}) labels their standard errors
+"limit". Reasons "thres_unplaced" and "ordbeta_no_max": a threshold
+that only bounds categories no row takes, and the cutpoints of an
+ordered beta with no exact 0 or 1; the evidence labels theirs
+"runoff".
+Their standard errors do not exist and are
 \code{NaN}; the others are those of the model at that edge. It is a
 message where the reason is a message (a variance component at 0,
 as lme4 reports a singular fit) and a warning where the reason is
@@ -66,10 +79,9 @@ polynomial), the first reading stands.}
 passed the checks of its value, but the named standard errors are
 lost or not to be trusted, for the reason given. A family's verdict
 that its likelihood does not place the named parameters is one: a
-threshold that only bounds categories no row takes, an ordered beta
-with no exact 0 or 1, a mixture whose components the data do not
-tell apart, or an observation-level variance beside a free residual
-sd. The flat-direction test does not read those parameters again.}
+mixture whose components the data do not tell apart, or an
+observation-level variance beside a free residual sd. The
+flat-direction test does not read those parameters again.}
 }
 A refusal is an error (class \code{frmtmb_error}), and no fit is returned.
 Class \code{frmtmb_cert_moved}, a message, is news rather than a verdict: a

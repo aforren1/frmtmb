@@ -924,28 +924,59 @@ thres_fit_check <- function(fit, resp, fam = NULL, comp = NULL) {
   free <- setdiff(th[["unident"]], held)
   if (!length(free)) return(invisible(NULL))
   lab <- thres_labels(fam, sum(th[["nthres"]]))[free]
-  # a flexible block holds one internal parameter per threshold; another
-  # structure's internal parameters each move every threshold
   om <- outer_par_map(fit)
   blk <- om$names[om$comp == comp]
-  pars <- if (identical(th[["type"]] %||% "flexible", "flexible")) {
-    blk[free[free <= length(blk)]]
-  } else blk
+  pars <- thres_runoff_pars(th, free, blk)
+  # under sum_to_zero with one empty category, at the top, the fits have
+  # a maximum: standard errors of 0.09 to 0.17 at code 0 under
+  # cumulative, acat and sratio
+  if (!length(pars)) return(invisible(NULL))
   se_explain(fit, pars)
-  # a verdict of the certificate, as ordbeta_fit_check()'s, and of level
-  # SE for the same reason: the threshold runs off, but its standard
-  # error can be a finite number (8870 for one), where an edge says it
-  # does not exist
+  # a verdict of the certificate, of level edge: the parameters run off
+  # and have no standard error (the inverse of the Hessian gave one
+  # threshold 9005), as a separated coefficient has none. A prediction
+  # takes the relaxed test only under a link whose tail is known to fall
+  # off at least exponentially (se_runoff_decay_links)
+  # (the ordinal link is `ord_link`; `links$mu` is the latent predictor's
+  # identity)
+  lk <- fam[["ord_link"]][["name"]]
+  se_runoff_lose(fit, pars, decay = isTRUE(lk %in% se_runoff_decay_links))
   cert_say("thres(): the threshold", if (length(free) > 1L) "s",
            " Intercept[", paste(lab, collapse = "], Intercept["), "] ",
            if (length(free) > 1L) "bound" else "bounds",
            " response categories that no row takes, so the data do ",
            "not place ", if (length(free) > 1L) "them" else "it",
            ": the maximum likelihood estimate runs off toward ",
-           "infinity and its standard error means nothing. brms ",
+           "infinity and has no standard error (NaN in summary(), ",
+           "vcov() and confint()). brms ",
            "holds such thresholds with its default student_t(3, 0, ",
            "2.5) prior. Set a prior on class \"Intercept\" to do the ",
            "same, or lower the count in thres(x = )",
            cert = "thres_unplaced", pars = pars)
   invisible(NULL)
+}
+
+#' The internal parameters of a threshold block (outer names `blk`) that
+#' run off when the thresholds `free` bound only categories no row takes.
+#' A flexible block holds one parameter per threshold, each its own
+#' direction. Under sum_to_zero parameter `j` of a group is the gap from
+#' threshold `j` to `j + 1` (the threshold itself, unordered), and only
+#' the gaps between two such thresholds run off: the thresholds sum to
+#' zero, so the last cannot run off alone. On thres(4) over three
+#' categories taken, the third parameter ran to -20.3 (cumulative) and
+#' 21.2 and 23.4 (acat, sratio) with standard errors of 4627 to 7258,
+#' and the first two kept 0.09 to 0.18.
+#'
+#' @noRd
+thres_runoff_pars <- function(th, free, blk) {
+  type <- th[["type"]] %||% "flexible"
+  if (identical(type, "flexible")) return(blk[free[free <= length(blk)]])
+  if (!identical(type, "sum_to_zero")) return(blk)
+  lay <- thres_layout(th[["nthres"]], type)
+  pos <- unlist(lapply(seq_len(lay$G), function(g) {
+    j <- free[free >= lay$start[g] & free <= lay$end[g]] - lay$start[g] + 1L
+    j <- j[j < lay$nthres[g]]
+    lay$rstart[g] + j - 1L
+  }))
+  blk[pos[pos <= length(blk)]]
 }

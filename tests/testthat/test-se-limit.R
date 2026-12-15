@@ -43,6 +43,84 @@ test_that("an all-zero poisson response has no maximum, and says so", {
   }
 })
 
+test_that("a coefficient run off where no maximum exists is an edge", {
+  # its standard error is NaN and the others are those of the model at
+  # the limit, as under separation, so the verdict is an edge and stays a
+  # warning; under check_se = "stop" it is an error of that class. Group
+  # a's level runs to -Inf beside a covariate; group b's stays placed
+  set.seed(5)
+  d <- data.frame(g = factor(rep(c("a", "b"), each = 50)),
+                  x = stats::rnorm(100))
+  d$y <- ifelse(d$g == "a", 0L, stats::rpois(100, 3))
+  for (k in 0:19) {
+    at <- paste("draw", k)
+    dk <- d
+    dk$x <- d$x * (1 + 2e-15 * k)
+    w <- list()
+    fit <- withCallingHandlers(
+      frm(y ~ 0 + g + x, family = poisson(), data = dk),
+      warning = function(c) {
+        w[[length(w) + 1L]] <<- c
+        invokeRestart("muffleWarning")
+      })
+    expect_length(w, 1L)
+    expect_s3_class(w[[1L]], "frmtmb_cert_edge")
+    expect_identical(cert_reason(w[[1L]]), "runoff")
+    expect_identical(fit$cert$level, "edge", info = at)
+    expect_identical(names(sdr_of(fit)$se_lost), "ga")
+    se <- limit_se(fit)
+    expect_true(is.nan(se[["ga"]]), info = at)
+    expect_true(all(is.finite(se[c("gb", "x")])), info = at)
+  }
+  e <- tryCatch(frm(y ~ 0 + g + x, family = poisson(), data = d,
+                    control = frmtmb_control(check_se = "stop")),
+                error = function(e) e)
+  expect_s3_class(e, "frmtmb_cert_edge")
+  expect_identical(cert_reason(e), "runoff")
+})
+
+test_that("a treatment-coded end that runs off jointly is an edge", {
+  skip_on_cran()
+  # the data above under y ~ g and y ~ g + x: the intercept (group a)
+  # runs to -Inf and gb to +Inf, their sum placed by group b, one joint
+  # end. A ray that still gains more than the gradient tolerance would be
+  # se (limit_rise); this one does not, on any draw
+  set.seed(5)
+  d <- data.frame(g = factor(rep(c("a", "b"), each = 50)),
+                  x = stats::rnorm(100))
+  d$y <- ifelse(d$g == "a", 0L, stats::rpois(100, 3))
+  short <- c("code", "gradient", "gradient_nonfinite")
+  for (form in c("y ~ g", "y ~ g + x")) {
+    for (k in 0:19) {
+      at <- paste(form, "draw", k)
+      dk <- d
+      dk$x <- d$x * (1 + 2e-15 * k)
+      w <- list()
+      fit <- withCallingHandlers(
+        frm(stats::as.formula(form), family = poisson(), data = dk),
+        warning = function(c) {
+          w[[length(w) + 1L]] <<- c
+          invokeRestart("muffleWarning")
+        })
+      rs <- names(fit$cert$reasons)
+      is_short <- any(rs %in% short)
+      expect_identical(fit$cert$level, if (is_short) "short" else "edge",
+                       info = at)
+      # a stop that rounding leaves short ends the standard-error check
+      # there: the run-off is asked only at the maximum
+      if (!is_short) {
+        expect_true("runoff" %in% rs, info = at)
+        expect_true(any(vapply(w, inherits, NA, "frmtmb_cert_edge")),
+                    info = at)
+        lost <- sdr_of(fit)$se_lost
+        expect_setequal(names(lost), c("(Intercept)", "gb"))
+        se <- limit_se(fit)
+        expect_true(all(is.nan(se[c("(Intercept)", "gb")])), info = at)
+      }
+    }
+  }
+})
+
 test_that("a response censored on every row has no maximum", {
   # seed 3: code 0 and no warning at all on 0.81.0, with standard errors
   # of 6.4e8, 1.3e8 and 2.1e8. survreg() runs out of iterations there

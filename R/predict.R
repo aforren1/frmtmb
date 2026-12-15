@@ -411,6 +411,9 @@ joint_cov_repair_meta <- function(fit, sdr, p, r, f, Jb = NULL,
     # which columns are a limit's (se_null_drop_held(), jc_nonest())
     lim <- attr(sdr$se_null, "limit")
     if (length(lim) == NCOL(null)) attr(null, "limit") <- lim
+    # and which are a run-off's that decays (sdr_runoff_lost())
+    ro <- attr(sdr$se_null, "runoff")
+    if (length(ro) == NCOL(null)) attr(null, "runoff") <- ro
   }
   units <- rep(1, p)
   units[f] <- fit$par_units %||% 1
@@ -704,8 +707,10 @@ re_alias_null <- function(fit, Q, J = NULL) {
 joint_null_add <- function(null, al) {
   if (is.null(al)) return(null)
   lim <- attr(null, "limit")
+  ro <- attr(null, "runoff")
   null <- cbind(null, al)
   if (length(lim)) attr(null, "limit") <- c(lim, rep(FALSE, ncol(al)))
+  if (length(ro)) attr(null, "runoff") <- c(ro, rep(FALSE, ncol(al)))
   null
 }
 
@@ -939,8 +944,10 @@ jc_at <- function(jc, pos, V, boundary = NULL) {
   null <- jc$null
   if (NCOL(null)) {
     lim <- attr(null, "limit")
+    ro <- attr(null, "runoff")
     null <- null[pos, , drop = FALSE]
     if (length(lim) == NCOL(null)) attr(null, "limit") <- lim
+    if (length(ro) == NCOL(null)) attr(null, "runoff") <- ro
   }
   flat <- jc$flat
   if (!is.null(flat)) {
