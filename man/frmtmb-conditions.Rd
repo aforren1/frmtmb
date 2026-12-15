@@ -34,7 +34,8 @@ frm_match_arg(arg, choices, several.ok = FALSE)
 \code{\link[=stop]{stop()}}, or one condition object.}
 
 \item{call.}{Logical. If \code{TRUE}, the call of the function that raises
-the condition is part of the condition, as in \code{\link[=stop]{stop()}}.}
+the condition is part of the condition, as in \code{\link[=stop]{stop()}}. With \code{cert},
+leave it out or give \code{FALSE}: a verdict carries no call.}
 
 \item{domain}{Passed to \code{\link[=.makeMessage]{.makeMessage()}}, for translation.}
 
@@ -50,7 +51,8 @@ the warning prints at once, as in \code{\link[=warning]{warning()}}.}
 \item{noBreaks.}{Ignored. It is accepted so that a call to
 \code{\link[=warning]{warning()}} can use the same arguments.}
 
-\item{cert}{\code{NULL}, or the reason of a verdict of the certificate.}
+\item{cert}{\code{NULL}, or the reason of a verdict of the certificate (see
+"Reasons").}
 
 \item{pars}{With \code{cert}, the names of the outer parameters the verdict
 is about.}
@@ -175,7 +177,10 @@ gives the level, and \code{pars} names the outer parameters the verdict is
 about. Inside \code{\link[=frm]{frm()}} the verdict is said once, at the end of the fit,
 and \code{fit$cert} records it. Its classes are those of its level, not
 \code{class} and not the subclass of the extension. A plain warning from
-\code{fit_check} leaves the fit "certified".
+\code{fit_check} leaves the fit "certified". A reason that is not in the
+list in "Reasons" is an error of the calling package. So is
+\code{call. = TRUE} with \code{cert}: a verdict is said at the end of the fit,
+and carries no call. \code{call. = FALSE} is accepted.
 
 \code{frm_match_arg()} does what \code{\link[=match.arg]{match.arg()}} does, and a value that
 matches no choice is a \code{frmtmb_error} that names the argument, the
@@ -217,3 +222,13 @@ conditionMessage(e)
 \link{frmtmb-extension-api} for the rest of the interface an
 extension uses.
 }
+\section{Reasons}{
+\code{frm_warning(cert = )} takes these reasons, by the level each gives. Extensions cannot add reasons: a reason's level and class are part of what \code{\link{frmtmb-certificate}} documents, so a new reason is a change to frmtmb. Use the reason whose meaning is that of the verdict.
+\describe{
+\item{short}{\code{code}, \code{gradient}, \code{gradient_nonfinite}, \code{importance_rounds}, \code{nl_multistart_unsettled}, \code{ald_local}, \code{laplace_sawtooth}, \code{gp_basis_short}, \code{gp_white_short}, \code{quad_unsettled}, \code{quad_unanchored}, \code{quad_runoff}, \code{prior_unbounded_local}, \code{open_end_stop}, \code{rp_floored}, \code{nl_local}, \code{nl_pole}, \code{nl_pole_carried}, \code{nl_pole_refused}, \code{nl_pole_wall}, \code{nl_saddle}.}
+\item{undetermined}{\code{gp_basis_undetermined}, \code{nl_limit}, \code{nl_flat}, \code{separation_held}, \code{lost_flat}, \code{flat}.}
+\item{se}{\code{ord_unplaced}, \code{ord_degenerate}, \code{ordbeta_no_max}, \code{zoi_coi}, \code{xbeta_kappa}, \code{ord_disc_intercept}, \code{ord_mix_unidentified}, \code{ord_mix_hurdle}, \code{ord_mix_order_mu}, \code{thres_unplaced}, \code{olre}, \code{joint_lossy}, \code{lost_se}, \code{se_failed}, \code{hessian_not_pd}.}
+\item{edge}{\code{separation}, \code{boundary}, \code{limit}, \code{gp_basis}, \code{gp_white}, \code{frechet_nu_edge}, \code{frechet_nu_near_edge}, \code{gev_xi_edge}, \code{gev_xi_near_edge}, \code{gev_xi_nonregular}, \code{latres_dispersion}, \code{ald_no_se}, \code{nlev_1}.}
+}
+}
+

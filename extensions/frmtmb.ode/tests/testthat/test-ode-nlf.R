@@ -22,7 +22,7 @@ test_that("frm_ode() composes inside an nlf() body", {
   # pk_dyn reads ke and V only as ke / V, and output 2 is an amount, so
   # lke + t, lV + t changes nothing: frmtmb says so at the optimum. The
   # test is about the two spellings agreeing, which they do on the ridge
-  flat <- "are not identified: at the optimum the likelihood is flat"
+  flat <- "are not identified: at the reported point the likelihood is flat"
   direct <- allow_warnings(frm(bf(conc ~ frm_ode(pk_dyn, init = list(dose, 0),
                                   times = time,
                                   parms = list(exp(lka), exp(lke),

@@ -495,14 +495,21 @@ test_that("coefficients that run off together are a limit in any coding", {
   # the absent case the joint search reaches: two counts delta apart at
   # the top cannot both be matched as the slope grows, so the MLE is
   # finite, though the ray is level to 1e-6 two and fourteen units out;
-  # a first build of the fix called it a limit
+  # a first build of the fix called it a limit. The ray is one verdict
+  # at every delta: the flat test read it "undetermined" at 1e-3 and the
+  # standard-error check "se" at 1e-4 and 1e-5, by how flat it was
   for (delta in c(1e-3, 1e-4, 1e-5)) {
-    dp <- data.frame(x = c(seq(0, 10, length.out = 30), 15 - delta, 15),
-                     y = c(rep(0L, 30), 1L, 1L))
-    r <- limit_conds(frm(y ~ x, family = poisson(), data = dp))
-    said <- c(r$warnings, vapply(r$messages, conditionMessage, ""))
-    expect_false(any(grepl("does not exist", said, fixed = TRUE)))
-    expect_false(any(sdr_of(r$value)$se_lost == "limit"))
+    x0 <- c(seq(0, 10, length.out = 30), 15 - delta, 15)
+    for (k in 0:19) {
+      dp <- data.frame(x = x0 * (1 + 2e-15 * k), y = c(rep(0L, 30), 1L, 1L))
+      r <- limit_conds(frm(y ~ x, family = poisson(), data = dp))
+      said <- c(r$warnings, vapply(r$messages, conditionMessage, ""))
+      info <- paste(delta, k)
+      expect_false(any(grepl("does not exist", said, fixed = TRUE)),
+                   info = info)
+      expect_false(any(sdr_of(r$value)$se_lost == "limit"), info = info)
+      expect_identical(r$value$cert$level, "undetermined", info = info)
+    }
   }
 })
 

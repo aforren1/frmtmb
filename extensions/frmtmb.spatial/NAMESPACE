@@ -12,6 +12,7 @@ importFrom(frmtmb,
   frm_warning,
   frmtmb_register_autocor,
   frmtmb_register_compat,
-  frmtmb_register_covstruct
+  frmtmb_register_covstruct,
+  frmtmb_register_frame_check
 )
 importFrom(stats,rnorm)

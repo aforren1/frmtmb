@@ -52,18 +52,25 @@
 #'     direction removed. A separation that only a proper prior holds is
 #'     one: the prior gives the objective a maximum, but the likelihood is
 #'     flat to rounding there. Separation that no prior holds is an edge.
+#'     A standard error that the standard-error check loses because the
+#'     data do not determine its direction (the flat part of its Hessian,
+#'     or a direction a design makes exactly flat) is undetermined too
+#'     (reason `lost_flat`), whichever check reads the direction first.
+#'     A loss at an edge (a variance the likelihood ignores below its
+#'     estimate, a coefficient run off, a downward direction a step does
+#'     not confirm) is "se", and a direction another verdict names has
+#'     that verdict's level.
 #'     The flat-direction test reads the outer Hessian at the reported
 #'     point at unit diagonal and calls a direction flat when the smallest
 #'     eigenvalue over the largest is at least -1e-6 and below 1e-6. A fit
 #'     that reads flat there is read again where its designs are well
 #'     conditioned (orthogonal columns, a nonlinear body's Jacobian, a
 #'     random slope centered), and is not flat if that reading is at or
-#'     above the threshold; a direction is also not flat where the
-#'     standard-error check's own reading of the Hessian has no eigenvalue
-#'     that small. So a covariate far from zero or a raw polynomial is
-#'     ill-conditioned, not undetermined. Where the re-read's differences
-#'     are too asymmetric to trust (a nonlinear body beside a raw
-#'     polynomial), the first reading stands.}
+#'     above 1e-3, where an identified design reads near 1; a direction
+#'     is also not flat where the standard-error check's own reading of
+#'     the Hessian has no eigenvalue that small. So a covariate far from
+#'     zero or a raw polynomial is ill-conditioned, not undetermined, and
+#'     a ridge that only a weak prior curves stays undetermined.}
 #'   \item{not certified: SE}{Class `frmtmb_cert_se`, a warning. The point
 #'     passed the checks of its value, but the named standard errors are
 #'     lost or not to be trusted, for the reason given. A family's verdict
@@ -315,6 +322,9 @@ cert_reasons <- local({
     # separation that only a proper prior holds: the objective has a
     # maximum there, but the likelihood is flat to rounding at it
     r("separation_held", "undetermined", "warning"),
+    # a standard error the standard-error check lost because the
+    # curvature along its direction is flat (se_report())
+    r("lost_flat", "undetermined", "warning"),
     r("flat", "undetermined", "warning"))
   names(rows) <- vapply(rows, `[[`, "", "reason")
   rows
@@ -434,6 +444,12 @@ cert_has_reason <- function(cnd, reasons) {
 cert_collect <- function(expr) {
   got <- new.env(parent = emptyenv())
   got$recs <- list()
+  # what is taken so far is readable while `expr` runs (cert_named_live()).
+  # The exit is set before the push and drops this entry by identity, so
+  # an interrupt at any point leaves no stale entry and pops no other
+  on.exit(cert_live$stack <- Filter(function(g) !identical(g, got),
+                                    cert_live$stack), add = TRUE)
+  cert_live$stack <- c(list(got), cert_live$stack)
   take <- function(cnd) {
     if (!isTRUE(cnd$cert$pending)) return(invisible(NULL))
     got$recs <- c(got$recs, cnd$cert$reasons)
@@ -450,6 +466,31 @@ cert_collect <- function(expr) {
       cert_emit(recs)
     })
   list(value = value, records = got$recs)
+}
+
+#' The collectors cert_collect() is running, innermost first.
+#'
+#' @noRd
+cert_live <- new.env(parent = emptyenv())
+cert_live$stack <- list()
+
+#' The parameters (and held parameters) that the verdicts taken so far by
+#' the innermost running collector name, other than a short or moved
+#' verdict's, which is about the point and not a direction, and other
+#' than `except`'s. Read by a check that raises after them
+#' (se_report()). Only the innermost: a fit run inside another
+#' collector (a bootstrap refit, a caller's) has its own verdicts, and
+#' an outer verdict on parameters of the same names is about another
+#' fit.
+#'
+#' @noRd
+cert_named_live <- function(except = character(0)) {
+  if (!length(cert_live$stack)) return(NULL)
+  unlist(lapply(cert_live$stack[[1L]]$recs, function(r) {
+    if (!r$level %in% c("short", "moved") && !r$reason %in% except) {
+      c(r$pars, r$held)
+    }
+  }))
 }
 
 #' Say the verdicts in `recs` once each, one condition per level, kind and
@@ -608,7 +649,8 @@ cert_par_display <- function(fit, nms) {
 #' @noRd
 cert_flat_text <- function(flat) {
   pars <- flat$pars %||% character(0)
-  paste0("At the optimum the data do not determine a combination of ",
+  paste0("At the reported point the data do not determine a combination ",
+         "of ",
          if (length(pars)) paste(pars, collapse = ", ") else
            "the parameters",
          ": the smallest eigenvalue of the Hessian at unit diagonal over ",
@@ -668,24 +710,31 @@ cert_tier <- function(fit) {
 #' exponential, logistic, uniform; gamma and beta with every shape at least
 #' 1, a Dirichlet with every alpha at least 1, lkj with eta at least 1.
 #' Not: student_t and cauchy (heavy tails), inv_gamma, lognormal, gamma
-#' and beta with a shape below 1, and a density this does not know.
+#' and beta with a shape below 1, and a density this does not know. A
+#' "vec" prior (one density per ordinal threshold, NULL where a
+#' threshold has none) is log-concave when each of its densities is.
 #'
 #' @noRd
 cert_prior_concave <- function(prior) {
   if (is.null(prior) || !length(prior)) return(TRUE)
-  rows <- unclass(prior)
-  all(vapply(rows, function(r) {
-    p <- if (is.list(r) && !inherits(r, "frmtmb_prior")) r[["prior"]] else r
-    d <- tryCatch(parse_prior_dist(p %||% ""), error = function(e) FALSE)
-    if (is.null(d)) return(TRUE)
-    if (isFALSE(d)) return(FALSE)
+  concave <- function(d) {
     switch(d[["kind"]] %||% "",
            flat = , normal = , exponential = , logistic = , uniform = TRUE,
            gamma = isTRUE(d[["shape"]] >= 1),
            beta = isTRUE(d[["shape1"]] >= 1 && d[["shape2"]] >= 1),
            dirichlet = isTRUE(all(d[["alpha"]] >= 1)),
            lkj = isTRUE(d[["eta"]] >= 1),
+           vec = all(vapply(Filter(Negate(is.null), d[["dists"]] %||% list()),
+                            concave, NA)),
            FALSE)
+  }
+  rows <- unclass(prior)
+  all(vapply(rows, function(r) {
+    p <- if (is.list(r) && !inherits(r, "frmtmb_prior")) r[["prior"]] else r
+    d <- tryCatch(parse_prior_dist(p %||% ""), error = function(e) FALSE)
+    if (is.null(d)) return(TRUE)
+    if (isFALSE(d)) return(FALSE)
+    concave(d)
   }, NA))
 }
 

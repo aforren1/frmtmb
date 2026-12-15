@@ -41,6 +41,40 @@ test_that("frm_bootstrap recovers the sampling distribution", {
   expect_output(print(bs), "Parametric bootstrap")
 })
 
+test_that("a replicate converged where its certificate says so", {
+  # nlminb run to its end but reported with a non-zero code, as a stop
+  # that rounding sends there would be: each replicate is at its maximum
+  # and certified. The code alone called every replicate not converged
+  code9 <- function(par, fn, gr, lower, upper, control) {
+    o <- stats::nlminb(par, fn, gr, lower = lower, upper = upper,
+                       control = list(iter.max = 1000, eval.max = 2000))
+    list(par = o$par, objective = o$objective, convergence = 1L,
+         message = "function evaluation limit reached without convergence (9)")
+  }
+  # an optimizer that stops where it starts, at a point that is not a
+  # maximum: each replicate is short and not converged
+  stuck <- function(par, fn, gr, lower, upper, control) {
+    list(par = par, objective = fn(par), convergence = 1L,
+         message = "false convergence (8)")
+  }
+  set.seed(5)
+  d0 <- data.frame(x = stats::rnorm(40))
+  d0$y <- stats::rnorm(40, 1 + 0.5 * d0$x)
+  for (k in 0:19) {
+    d <- d0
+    d$y <- d0$y * (1 + 2e-15 * k)
+    fit <- frm(y ~ x, data = d,
+               control = frmtmb_control(optimizer = code9, restarts = 0))
+    expect_identical(fit$opt$convergence, 1L)
+    expect_identical(fit$cert$level, "certified", info = paste(k))
+    bs <- frm_bootstrap(fit, nsim = 4, seed = 1)
+    expect_true(all(bs$converged), info = paste(k))
+    fit$control$optimizer <- stuck
+    bs <- frm_bootstrap(fit, nsim = 4, seed = 1)
+    expect_false(any(bs$converged), info = paste(k))
+  }
+})
+
 test_that("hypothesis exposes natural-scale RE names", {
   dd <- sim_lmm_boot()
   fit <- frm(bf(y ~ x + (1 | g)) + gaussian(), data = dd)

@@ -1190,6 +1190,67 @@ test_that("a fit on a ridge beyond a band is restarted past its other end", {
             1e-6 * gap)
 })
 
+test_that("a ridge to a linear limit is said once, by the limit warning", {
+  skip_on_cran()
+  # the ridge fit above (seed 9002, K far out): the limit warning named
+  # no parameter, so the flat test named the pair again in a second
+  # warning, on 13 of 20 ulp draws of xp
+  fm <- bf(y | trials(nt) ~ Vm * xp / (K + xp), Vm + K ~ 1, nl = TRUE)
+  ctl <- frmtmb_control(nl_starts = FALSE)
+  set.seed(9002)
+  xp <- runif(200, 0.1, 5)
+  d0 <- data.frame(xp = xp, nt = 10L)
+  d0$y <- rbinom(200, 10, plogis(-0.5 * xp / (-6 + xp)))
+  for (k in 0:19) {
+    d <- d0
+    d$xp <- d0$xp * (1 + 2e-15 * k)
+    off <- suppressMessages(allow_warnings(
+      frm(fm, family = binomial(), data = d, control = ctl),
+      allowed = c("Standard errors are not available",
+                  "The data do not determine the coefficients",
+                  "did not report convergence", "gradient",
+                  "the data do not determine a combination")))
+    info <- paste(k)
+    rs <- off$cert$reasons
+    # on every draw the ridge is named once, by the limit warning or by
+    # the flat test (a draw the limit probe does not take), and Vm and K
+    # have no standard error: an undetermined fit's named SEs are NaN
+    expect_true(xor("nl_limit" %in% names(rs), "flat" %in% names(rs)),
+                info = info)
+    expect_true(all(is.nan(suppressWarnings(sqrt(diag(vcov(off)))))),
+                info = info)
+    if ("nl_limit" %in% names(rs)) {
+      # the parameters the limit moves, by their outer names
+      expect_gt(length(rs$nl_limit$pars), 0L)
+      expect_true(all(rs$nl_limit$pars %in% outer_par_names(off)),
+                  info = info)
+    }
+  }
+  # forced: the ridge stop given as the start, an optimizer that stays
+  # there with code 0. The limit warning holds the pair from the flat
+  # test, and loses their standard errors itself: held, they were
+  # finite (2.89e10 and 1.07e11) at level "undetermined"
+  f0 <- suppressMessages(allow_warnings(
+    frm(fm, family = binomial(), data = d0, control = ctl),
+    allowed = c("Standard errors are not available",
+                "The data do not determine the coefficients",
+                "did not report convergence", "gradient",
+                "the data do not determine a combination")))
+  stay <- function(par, fn, gr, lower, upper, control) {
+    list(par = par, objective = fn(par), convergence = 0L,
+         message = "relative convergence (4)")
+  }
+  f <- suppressMessages(allow_warnings(
+    frm(fm, family = binomial(), data = d0,
+        start = list(beta = unname(f0$opt$par)),
+        control = frmtmb_control(nl_starts = FALSE, optimizer = stay,
+                                 restarts = 0)),
+    allowed = "The data do not determine the coefficients"))
+  expect_identical(names(f$cert$reasons), "nl_limit")
+  expect_identical(f$cert$level, "undetermined")
+  expect_true(all(is.nan(suppressWarnings(sqrt(diag(vcov(f)))))))
+})
+
 test_that("two poles in one body are each moved to their gap", {
   skip_on_cran()
   # a / ((x + b) * (x + c)) with poles at x = 1 and 3: 0.87.1 moved one

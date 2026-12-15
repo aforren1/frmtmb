@@ -301,13 +301,14 @@ test_that("under check_se = \"stop\" the edge verdicts keep their class", {
                     control = stop_ctl), error = function(e) e)
   expect_s3_class(e, "frmtmb_cert_edge")
   expect_identical(cert_reason(e), "gp_white")
-  # and a lost standard error is the SE level's error: a mo() term whose
-  # middle category no row holds leaves its simplex flat
+  # and a standard error lost along a flat direction is the undetermined
+  # level's error: a mo() term whose middle category no row holds leaves
+  # its simplex flat
   e <- tryCatch(frm(ls ~ mo(inc) + age, data = mo_flat_data(),
                     control = stop_ctl), error = function(e) e)
-  expect_s3_class(e, "frmtmb_cert_se")
+  expect_s3_class(e, "frmtmb_cert_undetermined")
   expect_s3_class(e, "frmtmb_error")
-  expect_identical(cert_reason(e), "lost_se")
+  expect_identical(cert_reason(e), "lost_flat")
 })
 
 test_that("a flat direction makes a fit undetermined, naming its parameters", {
@@ -418,6 +419,44 @@ test_that("a verdict outside frm() reaches its caller with its class", {
   expect_error(cert_signal("text", "no_such_reason"), "internal error")
 })
 
+test_that("a fit inside another collector reads only its own verdicts", {
+  # the collector's own verdicts name a direction for the checks after
+  # them; an outer collector's are about another fit, whatever their
+  # parameters are called
+  got <- cert_collect({
+    cert_signal("outer", "boundary", pars = c("a", "b"))
+    cert_collect({
+      cert_signal("inner", "lost_se", pars = "c")
+      list(inner = cert_named_live(), held = cert_named_live("lost_se"))
+    })$value
+  })
+  expect_identical(got$value$inner, "c")
+  expect_null(got$value$held)
+  expect_length(cert_live$stack, 0L)
+  # an error leaves no entry behind
+  expect_error(suppressWarnings(cert_collect({
+    cert_signal("outer", "boundary", pars = "a")
+    stop("inside")
+  })), "inside")
+  expect_length(cert_live$stack, 0L)
+  # an aliased nonlinear pair under a collector whose verdict names the
+  # same outer parameters: the fit read the outer verdict as its own and
+  # lost its pair as "se" where alone it was "undetermined"
+  set.seed(1)
+  d <- data.frame(x = stats::rnorm(60))
+  d$y <- 1 + 0.5 * d$x + stats::rnorm(60, sd = 0.3)
+  fo <- bf(y ~ a + exp(b), a ~ 1 + x, b ~ 1, nl = TRUE)
+  alone <- suppressWarnings(frm(fo, data = d, family = gaussian()))
+  on <- outer_par_names(alone)
+  nested <- suppressWarnings(cert_collect({
+    cert_signal("outer verdict", "boundary", pars = on)
+    frm(fo, data = d, family = gaussian())
+  }))$value
+  expect_identical(nested$cert$level, alone$cert$level)
+  expect_identical(names(nested$cert$reasons), names(alone$cert$reasons))
+  expect_length(cert_live$stack, 0L)
+})
+
 test_that("every reason is raised with the class vector of its level", {
   # each reason of the table, as its raise site raises it outside frm():
   # its own class first where it has one, the level's, frmtmb_cert, then
@@ -492,6 +531,18 @@ test_that("a fit's tier is read from its family, link and structures", {
   # is as flat as no prior, which keeps the theorem's T1
   expect_true(cert_prior_concave(
     list(structure(list(kind = "flat"), class = "frmtmb_prior"))))
+  # one density per ordinal threshold, none on the second: log-concave
+  # when each density is, and not when one of them is not
+  vec <- function(...) {
+    list(structure(list(kind = "vec", dists = list(...)),
+                   class = "frmtmb_prior"))
+  }
+  expect_true(cert_prior_concave(
+    vec(list(kind = "normal"), NULL, list(kind = "logistic"))))
+  expect_false(cert_prior_concave(
+    vec(list(kind = "normal"), NULL, list(kind = "student_t"))))
+  expect_false(cert_prior_concave(
+    vec(list(kind = "normal"), list(kind = "gamma", shape = 0.5))))
 })
 
 test_that("a structure's verdict is given only where it confounds", {

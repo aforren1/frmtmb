@@ -64,6 +64,135 @@ test_that("an aliased pair of variances is flat and both are named", {
   }
 })
 
+test_that("an aliased pair of variances is undetermined on every seed", {
+  skip_on_cran()
+  # under ML the stop is looser: the flat test read the split 1.3e-6 to
+  # 2.2e-6 either side of its 1e-6 cut on four of eight seeds, and tier 3
+  # called one of those losses "neg", so the level was "se" there. The
+  # alias is read from the design (re_alias_outer()), so a loss of the
+  # split is undetermined whatever the flat test reads
+  for (reml in c(FALSE, TRUE)) {
+    for (seed in if (reml) 1:2 else 1:8) {
+      lab <- paste("seed", seed, "REML", reml)
+      fit <- allow_warnings(
+        frm(y ~ x + (1 | g) + (1 | g2), data = cf_alias_data(seed),
+            REML = reml),
+        c("Standard errors are not available", cf_undetermined))
+      expect_identical(fit$cert$level, "undetermined", info = lab)
+      expect_false("lost_se" %in% names(fit$cert$reasons), info = lab)
+      N <- cf_ns$re_alias_outer(fit)
+      expect_identical(dim(N), c(length(cf_ns$outer_par_names(fit)), 1L),
+                       info = lab)
+      expect_identical(rownames(N)[abs(N[, 1L]) > 0.5],
+                       c("theta_1", "theta_2"), info = lab)
+    }
+  }
+})
+
+test_that("a student-t block beside a gaussian one on its columns is no alias", {
+  # the sum of a t latent and a gaussian one is not the gaussian of the
+  # summed covariance: along the curve sd_a^2 + sd_b^2 fixed the
+  # objective of this model moved 0.153 and 0.031 on seeds 1 and 2, so
+  # the data determine the split, and a loss of it is not exact
+  fit <- suppressWarnings(frm(y ~ x + (1 | gr(g, dist = "student")) +
+                                (1 | g2), data = cf_alias_data(1)))
+  expect_null(cf_ns$re_alias_outer(fit))
+  expect_length(cf_ns$re_alias_pairs(fit), 0L)
+  # forced: a "neg" loss of both sds that the flat test does not confirm
+  # keeps lost_se
+  fit$cache$cert_named <- NULL
+  local_mocked_bindings(
+    cert_flat_check = function(fit, ...) list(run = TRUE, flat = FALSE),
+    se_flat_src = function(fit) c(theta_1 = "neg", theta_2 = "neg"),
+    .package = "frmtmb")
+  expect_identical(
+    unname(cf_ns$se_lost_undetermined(fit, c(theta_1 = "flat",
+                                             theta_2 = "flat"))),
+    c(FALSE, FALSE))
+})
+
+test_that("a loss in an exact null is undetermined whatever else reads it", {
+  # forced: tier 3 calls the loss "neg" and the flat test reads it not
+  # flat, as rounding can on any seed. The exact null decides
+  fit <- suppressWarnings(frm(y ~ x + (1 | g) + (1 | g2),
+                              data = cf_alias_data(3), REML = TRUE))
+  # a mo() term whose middle category no row holds (helper-mo-flat.R)
+  fm <- suppressWarnings(frm(ls ~ mo(inc) + age, data = mo_flat_data()))
+  lmo <- cf_ns$sdr_of(fm)$se_lost
+  lmo <- lmo[lmo == "flat"]
+  expect_length(lmo, 1L)
+  # the fits' own verdicts would hold these: read them as the check
+  # does, before any verdict
+  fit$cache$cert_named <- NULL
+  fm$cache$cert_named <- NULL
+  local_mocked_bindings(
+    cert_flat_check = function(fit, ...) list(run = TRUE, flat = FALSE),
+    .package = "frmtmb")
+  lost <- c(theta_1 = "flat", theta_2 = "flat")
+  neg <- function(fit) c(theta_1 = "neg", theta_2 = "neg")
+  local_mocked_bindings(se_flat_src = neg, .package = "frmtmb")
+  expect_identical(unname(cf_ns$se_lost_undetermined(fit, lost)),
+                   c(TRUE, TRUE))
+  # with no exact null, "neg" is not a direction the data leave free
+  local_mocked_bindings(re_alias_outer = function(fit) NULL,
+                        .package = "frmtmb")
+  expect_identical(unname(cf_ns$se_lost_undetermined(fit, lost)),
+                   c(FALSE, FALSE))
+  # the mo() simplex step no row reads is in the design's null, whatever
+  # tier 3 called it
+  local_mocked_bindings(
+    se_flat_src = function(fit) stats::setNames("neg", names(lmo)),
+    .package = "frmtmb")
+  expect_true(cf_ns$se_lost_undetermined(fm, lmo))
+})
+
+test_that("a flat direction's loadings below the cut leave other SEs", {
+  skip_on_cran()
+  # the direction theta_1 - theta_2 of two aliased grouping factors on a
+  # cumulative fit, given a small loading (at unit diagonal) on every
+  # other parameter, as rounding gives a verdict's directions under some
+  # BLAS. The cosine test of the standard errors took the thresholds'
+  # and the slope's directions as the lost one, and vcov() gave NaN for
+  # them. The direction is built here, so no rounding decides the case
+  set.seed(1)
+  n <- 300L
+  ng <- 30L
+  d0 <- data.frame(x = stats::rnorm(n),
+                   g = factor(rep(seq_len(ng), length.out = n)))
+  d0$g2 <- factor(paste0("h", d0$g))
+  lat <- 0.5 * d0$x + stats::rnorm(ng, 0, 0.7)[d0$g] + stats::rlogis(n)
+  d0$y <- as.integer(cut(lat, c(-Inf, -1, 0, 1, Inf)))
+  for (k in cf_draws) {
+    d <- d0
+    d$x <- d0$x * (1 + 2e-15 * k)
+    fit <- suppressMessages(allow_warnings(
+      frm(y ~ x + (1 | g) + (1 | g2), data = d, family = cumulative()),
+      c(cf_undetermined, "Standard errors are not available")))
+    sdr <- cf_ns$sdr_of(fit)
+    V0 <- sdr$cov_fixed_raw %||% sdr$cov.fixed
+    H <- solve(V0)
+    D <- sqrt(abs(diag(H)))
+    th <- which(names(fit$opt$par) == "theta")
+    on <- cf_ns$outer_par_names(fit)
+    for (eps in c(1e-3, 0.05)) {
+      N <- matrix(0, length(D), 1)
+      N[th, 1] <- c(1, -1) / D[th]
+      N[-th, 1] <- eps * sqrt(sum((N[, 1] * D)^2)) / D[-th]
+      s0 <- sdr
+      s0$cov.fixed <- V0
+      dimnames(s0$cov.fixed) <- dimnames(sdr$cov.fixed)
+      s0[c("cov_fixed_prop", "cov_fixed_raw", "se_lost", "se_null")] <- NULL
+      f2 <- fit
+      f2$cache <- list2env(as.list(fit$cache))
+      f2$cache$se_flat_null <- N
+      f2$cache$sdr <- cf_ns$sdr_flat_lost(f2, s0, on[th], N, H)
+      se <- sqrt(diag(allow_warnings(vcov(f2),
+                                     "Standard errors are not available")))
+      expect_true(all(is.finite(se)), info = paste(k, eps))
+    }
+  }
+})
+
 test_that("an alias beside a group sd at zero is still flat", {
   skip_on_cran()
   # a third group term without variance sends the SE check to its tier 3,
@@ -349,8 +478,9 @@ test_that("a gp() verdict holds the blocks it judged, not its label's", {
   # The verdict on y2's field holds y2's sd and length scale only: with
   # ys's in, the reading is flat (-9.5e-7 on every draw and both BLAS),
   # where holding every block of the label read 0.932 and the fit read
-  # "edge". The standard-error check names the two sds, at the fit or,
-  # where it waits, run first by the flat test and said at the fit
+  # "edge". The standard-error check names the two sds as flat, at the
+  # fit or, where it waits, run first by the flat test and said at the
+  # fit: the level is "undetermined"
   set.seed(41)
   d$ys <- 1 + 0.5 * d$x + stats::rnorm(60, 0, 0.2)
   fo <- mvbf(bf(ys ~ gp(x, k = 6, c = 5 / 4) + gp(x, k = 6, c = 1.25)),
@@ -366,7 +496,8 @@ test_that("a gp() verdict holds the blocks it judged, not its label's", {
     dk$ys <- d$ys * (1 + 2e-15 * k)
     fit <- fit_of(dk, wait)
     at <- paste(k, if (wait) "waiting" else "at the fit")
-    expect_identical(fit$cert$level, "se", info = at)
+    expect_identical(fit$cert$level, "undetermined", info = at)
+    expect_true("lost_flat" %in% names(fit$cert$reasons), info = at)
     expect_identical(fit$cert$evidence$se, "checked", info = at)
     expect_identical(fit$cert$evidence$flat$se_first, wait, info = at)
     expect_identical(fit$cert$reasons$gp_basis$pars, "gp(x, k = 6)",
@@ -508,7 +639,11 @@ test_that("a degenerate mixture component is an SE verdict under every check_se"
         w[[length(w) + 1L]] <<- cnd
         invokeRestart("muffleWarning")
       })
+    # the standard-error check also finds two thresholds flat (tau_raw2_3
+    # and tau_raw3_1 on this data set); the component verdict holds them,
+    # so they keep its level and do not make the fit "undetermined"
     expect_identical(fit$cert$level, "se", info = cs)
+    expect_false("lost_flat" %in% names(fit$cert$reasons), info = cs)
     deg <- Filter(function(cnd) grepl("degenerate boundary",
                                       conditionMessage(cnd)), w)
     expect_length(deg, 1L)

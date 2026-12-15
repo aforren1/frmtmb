@@ -1689,11 +1689,16 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
   np <- NROW(H)
   nm <- outer_par_names(fit)
   why <- character(np)
+  # where each "flat" came from (se_flat_src_of())
+  src <- character(np)
   if (is.null(held)) held <- se_bound_held(fit, p, H)
   why[held %in% TRUE] <- "bound"
   # a log sd the likelihood ignores below its estimate is at its edge
   # whatever the size of its row, which grows with n (se_edge_sd())
-  if (length(edge) == np) why[why == "" & edge] <- "flat"
+  if (length(edge) == np) {
+    src[why == "" & edge] <- "edge"
+    why[why == "" & edge] <- "flat"
+  }
   # one parameter whose row is not finite also spoils a cell of every
   # other row, so rows go one at a time, the worst first
   repeat {
@@ -1730,6 +1735,7 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
       emp <- emp[!vapply(emp, se_row_curved, NA, fit = fit, p = p, u = u)]
     }
     why[emp] <- "flat"
+    src[emp] <- "row"
   }
   # a zero diagonal beside a row that is not empty: some combination
   # with another parameter curves downward
@@ -1761,7 +1767,7 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
     return(list(V = V, shown = shown,
                 lost = stats::setNames(why[lost], nm[lost]), null = null,
                 flat = flat, tier = 3L, ev = rp$ev, remeasured = FALSE,
-                root = rp$root))
+                root = rp$root, flat_src = se_flat_src_of(why, src, nm)))
   }
   if (length(free)) {
     Hf <- H[free, free, drop = FALSE]
@@ -1940,6 +1946,7 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
     # stopped early (a treatment-coded `zi ~ f` with level a all zero,
     # 2e-8 of the largest). The eigenvector it is closest to stands for
     # it, which a run far along it puts within a few degrees.
+    joint_k <- integer(0)
     for (k in seq_len(NCOL(joint))) {
       w <- joint[, k]
       if (any(w[-free] != 0)) next
@@ -1947,7 +1954,10 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
       ws <- ws / sqrt(sum(ws^2))
       cs <- abs(drop(crossprod(e$vectors, ws)))
       kk <- which.max(cs)
-      if (cs[kk] > se_joint_cos) keep[kk] <- FALSE
+      if (cs[kk] > se_joint_cos) {
+        keep[kk] <- FALSE
+        joint_k <- c(joint_k, kk)
+      }
     }
     # A curvature the objective confirms below machine epsilon of the
     # largest cannot be held beside the others in one double-precision
@@ -1998,10 +2008,12 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
       a >= se_dominant * max(a)
     }
     mark <- character(length(free))
+    msrc <- character(length(free))
     # confirmed ascents first, so a parameter on one is called concave
     for (k in neg[order(!conc)]) {
       on <- dominant(k) & mark == ""
       mark[on] <- if (conc[match(k, neg)]) "concave" else "flat"
+      if (!conc[match(k, neg)]) msrc[on] <- "neg"
     }
     # The flat subspace splits in two: the part a design makes exactly
     # flat, known exactly, and the rest, known only to the Hessian's
@@ -2019,7 +2031,9 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
     if (NCOL(dq)) {
       # every parameter the exact direction moves, by its exact loading
       pd <- sqrt(rowSums(dq^2))
-      mark[pd > se_pred_tol * max(pd) & mark == ""] <- "flat"
+      on <- pd > se_pred_tol * max(pd) & mark == ""
+      mark[on] <- "flat"
+      msrc[on] <- "design"
       Nx <- matrix(0, np, NCOL(dq))
       Nx[free, ] <- dq / Df
       null <- cbind(null, Nx)
@@ -2035,10 +2049,19 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
       # exact alias passed under it
       proj <- sqrt(rowSums(Fr^2))
       flat_tol <- min(tau, se_dominant * max(proj))
-      mark[proj > flat_tol & mark == ""] <- "flat"
+      on <- proj > flat_tol & mark == ""
+      mark[on] <- "flat"
+      msrc[on] <- "subspace"
+      # a parameter on a combination run off together (se_edge_limit()) is
+      # at the end of its range, not undetermined by the data
+      if (length(joint_k)) {
+        jl <- sqrt(rowSums(e$vectors[, joint_k, drop = FALSE]^2))
+        msrc[on & jl > flat_tol] <- "joint"
+      }
     }
     mark[ill_on & mark == ""] <- "illcond"
     why[free[mark != ""]] <- mark[mark != ""]
+    src[free[mark != ""]] <- msrc[mark != ""]
     capped <- NCOL(Fr) > 0L && tau > flat_tol
     # An "illcond" parameter is lost as a row is: a prediction that
     # reads it at all gets no SE. Its direction alone would not do:
@@ -2144,7 +2167,20 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
   # `ev` is kept for diagnosis: the spectrum the verdicts were read from
   list(V = V, shown = shown, lost = stats::setNames(why[lost], nm[lost]),
        null = null, flat = flat, tier = 3L, ev = ev, remeasured = remeasured,
-       ritz_flat = ritz_flat)
+       ritz_flat = ritz_flat, flat_src = se_flat_src_of(why, src, nm))
+}
+
+#' Where each parameter tier 3 lost as "flat" came from: "edge" (a log
+#' sd at its edge, se_edge_sd()), "row" (an empty row), "neg" (a
+#' downward direction the line probe did not confirm), "design" (a
+#' direction a design makes exactly flat, se_design_null()) or
+#' "subspace" (the flat subspace of the decomposition). Only the last
+#' two are directions the data do not determine (se_report()).
+#'
+#' @noRd
+se_flat_src_of <- function(why, src, nm) {
+  f <- why == "flat"
+  stats::setNames(src[f], nm[f])
 }
 
 #' The noise of the finite-difference outer Hessian of a fit with random
@@ -3105,7 +3141,10 @@ sdr_sep_lost <- function(fit, sdr, named) {
 #' predictions read: the data determine every combination off those
 #' directions, so a prediction that does not move along them keeps its
 #' standard error. Two aliased group terms: a prediction through both
-#' keeps it, one through either alone has none.
+#' keeps it, one through either alone has none. The directions join with
+#' their loadings on the parameters the verdict does not name set to 0,
+#' so that a prediction of an unnamed parameter alone keeps the standard
+#' error the verdict gives it.
 #'
 #' The parameters not otherwise lost take the inverse of `H` (the Hessian
 #' the verdict read, natural units) with the directions `N` removed, the
@@ -3166,7 +3205,14 @@ sdr_flat_lost <- function(fit, sdr, named, N = NULL, H = NULL) {
   sdr$cov.fixed <- shown
   dimnames(sdr$cov.fixed) <- dimnames(sdr$cov_fixed_prop) <- dn
   sdr$se_lost <- c(lost, stats::setNames(why_of(nm[j]), nm[j]))
-  sdr$se_null <- cbind(sdr$se_null %||% matrix(0, np, 0L), N)
+  # a prediction moves along the verdict's directions only through the
+  # parameters it names: the others keep a standard error (above), and a
+  # loading below the naming cut on one of them, which OpenBLAS's
+  # eigenvectors carry and the reference BLAS's do not, made vcov()'s
+  # threshold rows and x NaN at a loading of 1e-3
+  Nn <- N
+  Nn[-match(named[named %in% nm], nm), ] <- 0
+  sdr$se_null <- cbind(sdr$se_null %||% matrix(0, np, 0L), Nn)
   sdr
 }
 
@@ -3328,6 +3374,7 @@ sdr_rescue_hessian <- function(fit, sdr, H = NULL) {
   sdr$cov_fixed_root <- an$root
   if (!is.null(an$root)) rownames(sdr$cov_fixed_root) <- dn[[1L]]
   sdr$se_lost <- se_relabel(fit, an$lost)
+  sdr$se_flat_src <- an$flat_src
   sdr$se_null <- an$null
   sdr$se_null_flat <- an$flat
   # sdreport()'s `pdHess` is of the Hessian before the measurement
@@ -3762,13 +3809,144 @@ se_report <- function(fit, lost, act) {
     se_boundary_act(act, se_limit_message(fit, lost[quiet]), cert = "limit",
                     pars = names(lost)[quiet])
   }
-  if (any(!bnd & !quiet)) {
+  rest <- !bnd & !quiet
+  # a direction the curvature does not determine is the flat test's
+  # verdict, whichever check measured it: the same ridge read
+  # "undetermined" from the flat test and "se" from here by how flat it
+  # was (a poisson ray at 1e-3 and at 1e-4)
+  flat <- rest & se_lost_undetermined(fit, lost)
+  # the worse level first: under check_se = "error" the first verdict
+  # is the one that stops
+  if (any(flat)) {
     re_check_act(act, latres_par_text(fit, se_lost_message(fit,
-                                                           lost[!bnd &
-                                                                  !quiet])),
-                 cert = "lost_se", pars = names(lost)[!bnd & !quiet])
+                                                           lost[flat])),
+                 cert = "lost_flat", pars = names(lost)[flat])
+  }
+  if (any(rest & !flat)) {
+    re_check_act(act, latres_par_text(fit, se_lost_message(fit,
+                                                           lost[rest &
+                                                                  !flat])),
+                 cert = "lost_se", pars = names(lost)[rest & !flat])
   }
   invisible(NULL)
+}
+
+#' Which of `lost` (se_report()) are directions the data do not determine,
+#' named by no other verdict of the fit: lost "flat" in an exact null,
+#' whatever its source in tier 3 (se_flat_src_of()), which is a design's
+#' (se_design_null(), with a mo() simplex step no row reads) or the
+#' split of two group terms on the same columns (re_alias_outer()); or
+#' in tier 3's flat subspace where the
+#' flat-direction test, reading them free, calls them flat too
+#' (cert_flat_check(), which reads an ill-conditioned design again in
+#' its own coordinates). Tier 3's subspace alone is no proof: it removes
+#' a direction below 1e-9 of the largest, and the identified raw
+#' polynomial of test-se-reparam.R's body reads 1.6e-13 to 3e-13 there
+#' at its maximum on 3 of 20 ulp draws. Nor is the flat test's reading:
+#' a parameter at an end of its range is flat there too, so one the
+#' likelihood ignores on one side only, along its own coordinate or along
+#' a flat direction that moves a variance component (se_one_sided_dir():
+#' a gp() field at its white limit, log sd 6 and log length scale -11),
+#' is an edge. An exact alias is level on both sides. A direction of
+#' coefficients alone is the limit check's.
+#'
+#' The check's "flat" is also an edge: a log sd the likelihood ignores
+#' below its estimate (on the nested quadrature route, where no boundary
+#' verdict is made, a group sd at log -8.8), a row emptied by a
+#' coefficient run off (a zero-inflation intercept at -21), a downward
+#' direction the line probe did not confirm, a combination run off
+#' together. Those keep the level "se" they had. So does a direction
+#' another verdict names, whose level is that verdict's: the thresholds
+#' an ordinal mixture's `ord_unplaced` holds.
+#'
+#' @noRd
+se_lost_undetermined <- function(fit, lost) {
+  out <- lost == "flat"
+  if (!any(out)) return(out)
+  src <- se_flat_src(fit)[names(lost)]
+  named <- c(fit$cache$cert_named, cert_named_live(c("lost_se",
+                                                     "lost_flat")))
+  # a loss in an exact null is that null, whatever tier 3 or the flat
+  # test read, since rounding decides those: a mo() simplex step no row
+  # reads is an emptied row, not an edge (se_design_null()), and the
+  # split of two group terms on the same columns (re_alias_outer())
+  # reads 1.3e-6 to 2.2e-6 either side of the flat test's 1e-6 cut and
+  # "neg" or "subspace" in tier 3, by the seed
+  ex <- out & !src %in% "design" & !names(lost) %in% named
+  if (any(ex)) {
+    on <- outer_par_names(fit)
+    j <- match(names(lost)[ex], on)
+    nulls <- list(
+      design = tryCatch(se_design_null(fit), error = keep_missing(NULL)),
+      alias = tryCatch(re_alias_outer(fit), error = keep_missing(NULL)))
+    for (k in names(nulls)) {
+      N <- nulls[[k]]
+      if (!NCOL(N) || NROW(N) != length(on) || anyNA(j)) next
+      ld <- rowSums(abs(N[j, , drop = FALSE])) >
+        sqrt(.Machine$double.eps) * max(abs(N))
+      src[which(ex)[ld]] <- k
+    }
+  }
+  out <- out & src %in% c("design", "alias", "subspace") &
+    !names(lost) %in% named
+  sub <- out & src %in% "subspace"
+  if (any(sub)) {
+    fl <- tryCatch(cert_flat_check(fit, unhold = names(lost)[sub]),
+                   error = keep_missing(NULL))
+    conf <- if (isTRUE(fl$flat)) attr(fl$pars, "outer") else character(0)
+    out[sub] <- names(lost)[sub] %in% conf
+    # a parameter the likelihood ignores on one side only is at an end
+    # of its range (an sd at 0, a coefficient run off), which the flat
+    # test also reads as flat; one it ignores on both sides, or on
+    # neither (a combination), is not determined
+    one <- which(out & sub)
+    edge <- vapply(names(lost)[one], se_one_sided, NA, fit = fit)
+    thn <- tryCatch({
+      om <- outer_par_map(fit)
+      om$names[om$comp == "theta"]
+    }, error = keep_missing(character(0)))
+    # or one it ignores on one side of a flat direction that moves a
+    # variance component: the ridge of a gp() field to its white limit,
+    # its sd and length scale together. A direction of coefficients
+    # alone is the limit check's (se_edge_limit()): a ray with a finite
+    # maximum two counts 1e-4 apart at the top of a poisson `y ~ x` is
+    # level outward for 20 units, yet the data determine it no better
+    # than at 1e-3, where the flat test reads it
+    Nl <- if (length(one)) attr(fl$pars, "null")
+    on <- outer_par_names(fit)
+    if (NCOL(Nl) && NROW(Nl) == length(on)) {
+      for (k in seq_len(NCOL(Nl))) {
+        v <- Nl[, k]
+        if (!all(is.finite(v)) || !any(v != 0)) next
+        mv <- on[abs(v) > 1e-3 * max(abs(v))]
+        if (!any(names(lost)[one] %in% mv) || !any(mv %in% thn)) next
+        if (se_one_sided_dir(fit, v)) {
+          edge <- edge | names(lost)[one] %in% mv
+        }
+      }
+    }
+    # and a block whose sd is at 0 has no correlation or range to
+    # determine: those are undefined there (se_boundary_names())
+    for (bk in fit$frame[["re_blocks"]] %||% list()) {
+      bn <- thn[intersect(bk[["theta_idx"]], seq_along(thn))]
+      if (any(names(lost)[one][edge] %in% bn)) {
+        edge <- edge | names(lost)[one] %in% bn
+      }
+    }
+    out[one[edge]] <- FALSE
+  }
+  out
+}
+
+#' The sources of the fit's "flat" losses (se_flat_src_of()), from the
+#' analysis that made them.
+#'
+#' @noRd
+se_flat_src <- function(fit) {
+  cache <- fit$cache
+  if (!is.environment(cache)) return(character(0))
+  c(cache$sdr$se_flat_src, cache$se_fit_an$flat_src,
+    cache$se_analysis$flat_src)
 }
 
 #' Are the "limit" parameters of `lost` (se_edge_limit()) all
@@ -4315,6 +4493,62 @@ se_at_edge <- function(fit, name, dir) {
   f1 <- tryCatch(fn(q), error = function(e) NA_real_)
   is.finite(f0) && is.finite(f1) && abs(f1 - f0) <= se_edge_tol
 }
+
+#' Does the likelihood ignore parameter `name` on one side of its
+#' estimate only, the rest held? Then it is at an end of its range: an sd
+#' at 0, a coefficient run off. Each side is moved by `se_one_sided_steps`
+#' in turn, until the objective changes by more than `se_edge_tol` (or
+#' leaves its domain, an end too); a side that never changes is ignored.
+#' FALSE where both sides change (a combination that moving one
+#' parameter alone breaks) or neither does (a parameter the likelihood
+#' does not read at all). A group log sd at -10.5 or a residual log sd at
+#' -18.2 is level for a step of 2 either way, which se_at_edge() alone
+#' cannot tell from a parameter the likelihood does not read.
+#'
+#' @noRd
+se_one_sided <- function(fit, name) {
+  j <- match(name, outer_par_names(fit))
+  if (is.na(j)) return(FALSE)
+  v <- numeric(length(outer_par_names(fit)))
+  v[j] <- 1
+  se_one_sided_dir(fit, v)
+}
+
+#' se_one_sided() along direction `v` of the outer parameters (natural
+#' units, scaled so that its largest entry is 1), the steps along `v`.
+#' A ridge to an end moves several parameters at once: a gp() field's sd
+#' up as its length scale goes to 0 (the white limit, log sd 6 and log
+#' length scale -11). Moving either alone changes the likelihood on both
+#' sides; moving along the ridge does so on one side only.
+#'
+#' @noRd
+se_one_sided_dir <- function(fit, v) {
+  p <- fit$opt$par
+  if (length(p) != length(v) || !any(v != 0) || anyNA(v)) return(FALSE)
+  v <- v / max(abs(v))
+  obj <- fit$obj
+  fn <- se_probe_fn(fit)
+  saved <- obj_state_save(obj)
+  on.exit(obj_state_restore(obj, saved), add = TRUE)
+  f0 <- tryCatch(se_quiet(fn(p)), error = function(e) NA_real_)
+  if (!is.finite(f0)) return(FALSE)
+  moves <- vapply(c(1, -1), function(dir) {
+    for (s in se_one_sided_steps) {
+      f1 <- tryCatch(se_quiet(fn(p + dir * s * v)),
+                     error = function(e) NA_real_)
+      if (!is.finite(f1) || abs(f1 - f0) > se_edge_tol) return(TRUE)
+    }
+    FALSE
+  }, NA)
+  xor(moves[1L], moves[2L])
+}
+
+#' The steps se_one_sided() takes on each side, smallest first: that of
+#' se_at_edge(), then far enough to reach the scale of a log sd run to
+#' -18 or a coefficient run to -21.
+#'
+#' @noRd
+se_one_sided_steps <- c(2, 5, 10, 20)
 
 #' Does a step of se_at_edge()'s size along `dir` leave the objective's
 #' domain, where the objective is finite at the fit? Then the parameter

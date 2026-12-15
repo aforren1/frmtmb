@@ -1,3 +1,20 @@
+# frmtmb.spatial (development version)
+
+* BREAKING: `sar()` warns that rho runs to an end of its interval only
+  where the likelihood has no maximum there: where the model's residuals
+  can be 0 in every direction that `I - rho M` keeps at that end. The
+  test reads the model's design, so it runs once the model is built
+  (the warning comes after the frame is made, not while the term is
+  built), and its text changes: it says the likelihood "has no maximum
+  there", and names a repeated eigenvalue only as the cause where there
+  is one. On a complete graph, the lag type `y ~ 0 + x + sar(K)` has a
+  maximum and no longer warns; the error type
+  `y ~ 0 + x + sar(K, type = "error")` has none where the column of `x`
+  does not sum to 0, and still warns. The warning was given on every
+  `sar()` term whose extreme eigenvalue is repeated. The test is exact
+  for an identity-link mean of fixed effects; with random effects, or a
+  mean that is not linear, it is a heuristic.
+
 # frmtmb.spatial 0.5.3
 
 Needs frmtmb 0.89.0: the tests catch the condition classes of the

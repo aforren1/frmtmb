@@ -43,7 +43,8 @@ curve.}
 }
 \value{
 A \code{frmtmb_boot} object: \code{t0} (FUN at the original fit), \code{t}
-(\code{nsim} x \code{length(t0)} matrix), and \code{converged}. \code{confint()} gives
+(\code{nsim} x \code{length(t0)} matrix), and \code{converged} (\code{FALSE} where the
+refit failed or its certificate says "short"). \code{confint()} gives
 percentile intervals.
 }
 \description{
@@ -51,8 +52,10 @@ Simulates \code{nsim} response vectors from the fitted model (by default
 with new group effects each draw; see \code{re_formula}), refits the model
 to each through \code{\link[=refit]{refit()}} (warm-started, no re-parsing), and collects
 \code{FUN} of every refit. Draws whose refit fails are kept as \code{NA} rows;
-draws whose optimizer does not report convergence are kept but
-flagged.
+draws whose refit's certificate (see \code{\link{frmtmb-certificate}}) says
+"short", a point that may not be the maximum, are kept but flagged.
+A stop on an optimizer's failure code that the certificate calls the
+maximum counts as converged.
 }
 \details{
 Each refit of a model with a \code{gp()} term reads the field again at its

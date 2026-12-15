@@ -285,7 +285,7 @@ nl_run <- function(expr) {
   list(w = w, err = err)
 }
 
-nl_flat <- "are not identified: at the optimum the likelihood is flat"
+nl_flat <- "are not identified: at the reported point the likelihood is flat"
 
 nl_flat_w <- function(r) {
   w <- r$w[grepl(nl_flat, r$w, fixed = TRUE)]
@@ -353,7 +353,8 @@ test_that("the flat check names coefficients or stays silent", {
                   start = list(beta = c(0.5, 0.25, 0.5, 0.25, 1))))
   expect_identical(r$err, NA_character_)
   expect_false(any(grepl("The coefficients  of", r$w, fixed = TRUE)))
-  named <- grepl("are not identified: at the optimum", r$w, fixed = TRUE) |
+  named <- grepl("are not identified: at the reported point", r$w,
+                 fixed = TRUE) |
     grepl("Standard errors are not available", r$w, fixed = TRUE)
   expect_true(any(named))
   expect_true(any(grepl("a_x", r$w[named], fixed = TRUE)))
