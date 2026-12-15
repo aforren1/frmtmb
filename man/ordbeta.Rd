@@ -78,8 +78,12 @@ rows at 1. Only the rows with a positive weight count. With no row at
 it rises as every row's \code{xi} falls with \code{xi + kappa} held. When the
 model can move the parameters that way, the likelihood has no maximum
 (under a \code{log1p} link of \code{xi}, its supremum is at \code{xi = -1}): the fit
-stops at a large \code{kappa} or a very negative \code{xi}, and the standard
-errors of \code{kappa}, and of \code{xi} with no row at 0, are not usable.
+stops at a large \code{kappa} or a very negative \code{xi}, and \code{kappa}, and
+\code{xi} with no row at 0, have no standard error: \code{NaN} in \code{\link[=summary]{summary()}},
+\code{\link[=vcov]{vcov()}} and \code{\link[=confint]{confint()}}. With no row at 0 alone, the rows at 1 read
+\code{xi + kappa}, so a coefficient of \code{xi} or \code{kappa} that does not move
+it, such as a contrast of \code{xi ~ g} beside one \code{kappa}, keeps its
+standard error.
 
 The fit warns when it can prove this from the designs: for \code{kappa}, a
 design whose fixed effects can raise every row's \code{kappa} at once (an

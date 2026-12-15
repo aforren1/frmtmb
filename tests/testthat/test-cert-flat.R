@@ -455,6 +455,10 @@ test_that("a degenerate mixture component's record holds its parameters", {
     # runners); both are the SE level and hold the same parameters
     why <- intersect(c("ord_unplaced", "ord_degenerate"), names(rs))
     expect_length(why, 1L)
+    # so the level does not move with it: SE, or short where the stop is
+    expect_true(fit$cert$level %in% c("se", if (any(c(
+      "code", "gradient", "gradient_nonfinite") %in% names(rs))) "short"),
+      info = paste(k))
     held <- rs[[why[1L]]]$pars
     expect_true("mu1_x" %in% held, info = paste(k))
     expect_null(rs$flat)

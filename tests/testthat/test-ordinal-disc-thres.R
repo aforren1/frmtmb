@@ -506,8 +506,186 @@ test_that("a disc intercept and an empty category are verdicts of the
                           labels = FALSE), x = x)
   fit <- suppressWarnings(frm(y | thres(4) ~ x, data = d,
                               family = cumulative()))
-  expect_identical(fit$cert$level, "se")
+  expect_identical(fit$cert$level, "edge")
   expect_identical(names(fit$cert$reasons), "thres_unplaced")
   expect_identical(fit$cert$reasons$thres_unplaced$pars,
                    c("tau_raw_3", "tau_raw_4"))
+})
+
+test_that("a threshold run off has no standard error on any rounding", {
+  skip_on_cran()
+  # thres(4) on a response drawn from the cumulative probit model that
+  # takes 3 categories: Intercept[3] runs off and Intercept[4] goes with
+  # it. The inverse of the Hessian gave Intercept[3] a standard error of
+  # 1520, which read as an estimate's. It is NaN wherever shown, with the
+  # reason, and the fit is an edge
+  set.seed(3)
+  x0 <- rnorm(200)
+  y <- cut(x0 + rnorm(200), c(-Inf, -0.5, 0.5, Inf), labels = FALSE)
+  run <- c("Intercept[3]", "Intercept[4]")
+  kept <- c("Intercept[1]", "Intercept[2]", "x")
+  for (k in 0:19) {
+    d <- data.frame(y = y, x = x0 * (1 + 2e-15 * k))
+    fit <- allow_warnings(frm(y | thres(4) ~ x, data = d,
+                              family = cumulative("probit")),
+                          "bound response categories that no row takes",
+                          require = "has no standard error")
+    at <- paste("draw", k)
+    # a stop that rounding leaves short keeps that level and the standard
+    # errors of the stop: what needs the maximum is asked only there
+    is_short <- any(names(fit$cert$reasons) %in%
+                      c("code", "gradient", "gradient_nonfinite"))
+    expect_identical(fit$cert$level, if (is_short) "short" else "edge",
+                     info = at)
+    expect_identical(fit$cert$reasons$thres_unplaced$pars,
+                     c("tau_raw_3", "tau_raw_4"), info = at)
+    # the certificate, read before any sdreport, names both as print()
+    # and diagnose() show them
+    ev <- fit$cert$evidence$se_lost
+    expect_setequal(names(ev), c("tau_raw_3", "tau_raw_4"))
+    # a measured limit keeps its own label (sdr_runoff_lost())
+    expect_true(all(ev %in% c("runoff", "limit")), info = at)
+    lost <- sdr_of(fit)$se_lost
+    expect_setequal(names(lost), c("tau_raw_3", "tau_raw_4"))
+    expect_true(all(lost %in% c("runoff", "limit")), info = at)
+    se <- sqrt(diag(vcov(fit, full = TRUE)))
+    expect_true(all(is.nan(se[4:5])), info = at)
+    s <- summary(fit)
+    expect_true(all(is.nan(s$fixed[run, "Est.Error"])), info = at)
+    fe <- fixef(fit)
+    expect_true(all(is.nan(fe[run, "Est.Error"])), info = at)
+    ci <- confint(fit)
+    expect_true(all(is.nan(ci[4:5, 1:2])), info = at)
+    if (!is_short) {
+      # what predictions read holds the run-off: with Intercept[4] lost as
+      # flat by the Hessian, Intercept[3] kept its variance of 3.8e4 there
+      pv <- diag(sdr_of(fit)$cov_fixed_prop)
+      expect_true(pv[[4L]] < sqrt(.Machine$double.eps) * max(pv[1:3]),
+                  info = at)
+      expect_true(all(is.finite(se[1:3])), info = at)
+      expect_true(all(is.finite(s$fixed[kept, "Est.Error"])), info = at)
+      expect_true(all(is.finite(fe[kept, "Est.Error"])), info = at)
+      expect_true(all(is.finite(ci[1:3, 1:2])), info = at)
+      # the run-off takes P(Y = 4) and P(Y = 5) to 0, by 0.3 to 2.5 of
+      # their standard errors, and moves P(Y = 3) by at most 4e-7 of its
+      # own: the categories taken keep theirs on every row
+      expect_warning(ft <- fitted(fit),
+                     class = "frmtmb_se_lost_prediction")
+      expect_true(all(is.finite(ft[, "Est.Error", 1:3])), info = at)
+      expect_true(all(!is.finite(ft[, "Est.Error", 4:5])), info = at)
+    }
+    # a probit tail falls off, so the run-off asks a prediction its move
+    expect_true(all(attr(fit$cache$se_runoff_null, "runoff")), info = at)
+  }
+  # the link is read where an ordinal family keeps it (`ord_link`; the
+  # latent predictor's own link is the identity): a cauchit tail falls
+  # off as a power and keeps the strict test
+  fc <- suppressWarnings(frm(y | thres(4) ~ x,
+                             data = data.frame(y = y, x = x0),
+                             family = cumulative("cauchit")))
+  expect_false(any(attr(fc$cache$se_runoff_null, "runoff")))
+  expect_length(attr(fc$cache$se_runoff_null, "runoff"), 2L)
+})
+
+test_that("a run-off direction takes only the predictions it moves", {
+  # a decaying run-off direction asks how far a prediction moves along
+  # it per unit against a share of its standard error, not its cosine:
+  # a row the direction moves by 1e-4 of the standard error per unit
+  # keeps it, one it moves by 1e-2 loses it, and under the strict test
+  # (a cauchit tail, or a limit's own direction) both lose it
+  N <- matrix(c(0, 1), 2L, 1L)
+  attr(N, "limit") <- TRUE
+  attr(N, "runoff") <- TRUE
+  G <- rbind(c(1, 1e-4), c(1, 1e-2))
+  expect_identical(as.vector(jc_nonest_null(list(null = N), G, 1:2)),
+                   c(FALSE, TRUE))
+  attr(N, "runoff") <- FALSE
+  expect_identical(as.vector(jc_nonest_null(list(null = N), G, 1:2)),
+                   c(TRUE, TRUE))
+  # beside a variance component at its boundary (column 1), the one
+  # warning of a hypothesis leaves out a row whose standard error only
+  # the boundary takes, so the run-off column keeps its marks there
+  N <- cbind(c(1, 0, 0), c(0, 1, 0))
+  attr(N, "limit") <- c(FALSE, TRUE)
+  attr(N, "runoff") <- c(FALSE, TRUE)
+  jc <- list(null = N, boundary = c(TRUE, FALSE))
+  G <- rbind(c(1, 1e-4, 1), c(0, 1e-4, 1), c(0, 1e-2, 1))
+  v <- hyp_prop_var(list(Vp = diag(3), jc = jc, jc_pos = 1:3), G)
+  expect_identical(as.vector(attr(v, "lost")), c(TRUE, FALSE, TRUE))
+  expect_identical(as.vector(attr(v, "warn")), c(FALSE, FALSE, TRUE))
+  expect_identical(attr(jc_drop_boundary(jc)$null, "runoff"), TRUE)
+  # the relaxed test is opted into by a link whose tails both fall off
+  # exponentially; cauchit's fall off as a power on both sides, softit's
+  # on its upper one (0.024 at 40)
+  for (lk in c("logit", "probit", "probit_approx", "cloglog", "cauchit",
+               "softit")) {
+    F <- frmtmb_links[[lk]]$linkinv
+    expect_identical(lk %in% se_runoff_decay_links,
+                     1 - F(40) < 1e-15 && F(-40) < 1e-15, info = lk)
+  }
+})
+
+test_that("under sum_to_zero only a gap between unplaced thresholds runs off", {
+  skip_on_cran()
+  # The thresholds sum to zero, so the last one cannot run off alone.
+  # Over three categories taken, thres(4) closes the gap from
+  # Intercept[3] to Intercept[4] (tau_raw_3 at -20.3, standard error
+  # 4814) and keeps the first two gaps (0.093 and 0.104); thres(3) has a
+  # maximum, where the check warned that Intercept[3] runs off
+  set.seed(41)
+  x0 <- rnorm(250)
+  y <- cut(1.2 * x0 + rlogis(250), c(-Inf, -1, 1, Inf), labels = FALSE)
+  for (k in 0:19) {
+    d <- data.frame(y = y, x = x0 * (1 + 2e-15 * k))
+    at <- paste("draw", k)
+    fit <- allow_warnings(
+      frm(y | thres(4) ~ x, data = d,
+          family = cumulative(threshold = "sum_to_zero")),
+      "bound response categories that no row takes",
+      require = "bound response categories that no row takes")
+    expect_identical(fit$cert$reasons$thres_unplaced$pars, "tau_raw_3",
+                     info = at)
+    is_short <- any(names(fit$cert$reasons) %in%
+                      c("code", "gradient", "gradient_nonfinite"))
+    expect_identical(fit$cert$level, if (is_short) "short" else "edge",
+                     info = at)
+    se <- sqrt(diag(vcov(fit, full = TRUE)))
+    expect_true(is.nan(se[[4L]]), info = at)
+    if (!is_short) expect_true(all(is.finite(se[1:3])), info = at)
+    # no run-off verdict; a stop that rounding leaves short would say so
+    # itself, so only that is let through
+    w3 <- character(0)
+    fit3 <- withCallingHandlers(
+      frm(y | thres(3) ~ x, data = d,
+          family = cumulative(threshold = "sum_to_zero")),
+      warning = function(cnd) {
+        w3 <<- c(w3, conditionMessage(cnd))
+        invokeRestart("muffleWarning")
+      })
+    expect_false(any(grepl("no row takes", w3)), info = at)
+    short3 <- any(names(fit3$cert$reasons) %in%
+                    c("code", "gradient", "gradient_nonfinite"))
+    expect_identical(fit3$cert$level,
+                     if (short3) "short" else "certified", info = at)
+    if (!short3) {
+      expect_length(w3, 0L)
+      expect_true(all(is.finite(sqrt(diag(vcov(fit3))))), info = at)
+    }
+  }
+})
+
+test_that("a thres() fit with every category taken is untouched", {
+  # the run-off path leaves the inverse of the Hessian as it is
+  set.seed(41)
+  x <- rnorm(250)
+  d <- data.frame(y = cut(1.2 * x + rlogis(250), c(-Inf, -1, 0, 1, Inf),
+                          labels = FALSE), x = x)
+  fit <- expect_no_warning(frm(y | thres(3) ~ x, data = d,
+                               family = cumulative()))
+  expect_identical(fit$cert$level, "certified")
+  sdr <- sdr_of(fit)
+  expect_null(fit$cache$se_runoff_named)
+  expect_length(sdr$se_lost, 0L)
+  expect_null(sdr$cov_fixed_raw)
+  expect_true(all(is.finite(sqrt(diag(vcov(fit))))))
 })

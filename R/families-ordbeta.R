@@ -53,8 +53,12 @@
 #' it rises as every row's `xi` falls with `xi + kappa` held. When the
 #' model can move the parameters that way, the likelihood has no maximum
 #' (under a `log1p` link of `xi`, its supremum is at `xi = -1`): the fit
-#' stops at a large `kappa` or a very negative `xi`, and the standard
-#' errors of `kappa`, and of `xi` with no row at 0, are not usable.
+#' stops at a large `kappa` or a very negative `xi`, and `kappa`, and
+#' `xi` with no row at 0, have no standard error: `NaN` in [summary()],
+#' [vcov()] and [confint()]. With no row at 0 alone, the rows at 1 read
+#' `xi + kappa`, so a coefficient of `xi` or `kappa` that does not move
+#' it, such as a contrast of `xi ~ g` beside one `kappa`, keeps its
+#' standard error.
 #'
 #' The fit warns when it can prove this from the designs: for `kappa`, a
 #' design whose fixed effects can raise every row's `kappa` at once (an
@@ -432,18 +436,85 @@ ordbeta_fit_check <- function(fit, resp) {
   }
   runs <- c(if (no0) "xi", if (no0 || no1) "kappa")
   pars <- se_lp_pars(fit, resp, runs)
+  # the directions the cutpoints run along. With no row at 1 each of
+  # kappa's coefficients runs off alone, and with no exact 0 or 1 each of
+  # xi's too. With no row at 0 alone the rows read xi + kappa, so the
+  # directions that keep it on every row run off, and a coefficient off
+  # them keeps its standard error: xi ~ g beside one kappa places the
+  # contrasts of g (0.389 and 0.393)
+  N <- NULL
+  if (no0 && !no1) {
+    rd <- ordbeta_runoff_dirs(fit, resp, pos)
+    if (!is.null(rd)) {
+      pars <- rd$pars
+      N <- rd$N
+    }
+  }
   se_explain(fit, pars)
-  # a verdict of the certificate: the warning holds these parameters
-  # from the standard-error check and the flat-direction test, so as a
-  # plain warning it left the fit "certified". Level SE, not edge: the
-  # cutpoints run off, but their standard errors stay finite numbers,
-  # and an edge says they do not exist
+  # a verdict of the certificate, of level edge: the warning holds these
+  # parameters from the standard-error check and the flat-direction test,
+  # so as a plain warning it left the fit "certified"; the cutpoints run
+  # off and have no standard error (the inverse of the Hessian gave xi
+  # 677), as a separated coefficient has none
+  # on its log1p link xi stops at -1, not at -Inf, so what a prediction
+  # reads need not fall off along the run-off: only the links named in
+  # se_runoff_decay_xi and se_runoff_decay_kappa take the relaxed test
+  se_runoff_lose(fit, pars, N, decay =
+                   (!no0 || isTRUE(lk_name("xi") %in% se_runoff_decay_xi)) &&
+                   isTRUE(lk_name("kappa") %in% se_runoff_decay_kappa))
   cert_say("ordbeta: the response ",
            if (length(fit$spec$responses) > 1L) paste0(resp, " "),
            what, ". The likelihood has no maximum in the cutpoints, ",
-           "and the standard error of ", paste(runs, collapse = " and "),
-           " is not usable", cert = "ordbeta_no_max", pars = pars)
+           "and ", paste(runs, collapse = " and "), " ",
+           if (length(runs) > 1L) "have" else "has", " no standard ",
+           "error (NaN in summary(), vcov() and confint())",
+           cert = "ordbeta_no_max", pars = pars)
   invisible(NULL)
+}
+
+#' With no row at 0, the directions of `xi`'s and `kappa`'s fixed
+#' coefficients that keep `xi + kappa` on every row with a positive
+#' weight (`pos`): the null space of its Jacobian, each design's rows
+#' times its link's derivative there. `list(pars, N)`: the coefficients
+#' that move along it (outer names) and the directions over every outer
+#' parameter, or NULL where a design does not match its coefficients or
+#' no such direction is found.
+#'
+#' @noRd
+ordbeta_runoff_dirs <- function(fit, resp, pos) {
+  fam <- fit$spec$responses[[resp]]$family
+  jac <- function(dp) {
+    lpd <- fit$frame[["linpreds"]][[linpred_key(resp, dp)]]
+    X <- lpd[["X"]]
+    nm <- se_lp_pars(fit, resp, dp)
+    if (is.null(X) || ncol(X) != length(nm) || !length(nm)) return(NULL)
+    X <- as.matrix(X)
+    lk <- fam[["links"]][[dp]]
+    # a link other than the identity is read off the fixed design alone,
+    # which ordbeta_xi_falls() asks of the predictor there
+    d <- if (identical(lk[["name"]], "identity")) 1 else {
+      lk[["mu_eta"]](drop(X %*% fit$estimates[[lpd[["par"]]]][lpd[["idx"]]]))
+    }
+    list(A = (d * X)[pos, , drop = FALSE], nm = nm)
+  }
+  a <- jac("xi")
+  k <- jac("kappa")
+  if (is.null(a) || is.null(k)) return(NULL)
+  A <- cbind(a$A, k$A)
+  if (!all(is.finite(A))) return(NULL)
+  s <- svd(A, nu = 0, nv = ncol(A))
+  d <- c(s$d, rep(0, ncol(A) - length(s$d)))
+  V <- s$v[, d <= 1e-10 * max(d), drop = FALSE]
+  if (!ncol(V)) return(NULL)
+  # a structural zero of the basis is a rounding of 1e-16
+  load <- apply(abs(V), 1L, max) > 1e-8
+  nm <- c(a$nm, k$nm)
+  on <- outer_par_names(fit)
+  j <- match(nm, on)
+  if (anyNA(j)) return(NULL)
+  N <- matrix(0, length(on), ncol(V))
+  N[j, ] <- V
+  list(pars = nm[load], N = N)
 }
 
 #' Whether some `d` gives `X d > 0` on every row of `X`. Tried at the

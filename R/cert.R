@@ -29,7 +29,20 @@
 #'     the named parameters are at an edge of their range: a standard
 #'     deviation at 0, a correlation at a limit, a coefficient at the end
 #'     of its range, separation, a family's nonregular edge or an
-#'     asymmetric Laplace kink. Their standard errors do not exist and are
+#'     asymmetric Laplace kink. A coefficient at the end of its range is
+#'     one where the likelihood has no maximum. Reason "runoff": the
+#'     standard-error check found coefficients run off toward the end
+#'     of their range, along which the likelihood gains no more than its
+#'     tolerance (a
+#'     poisson level whose counts are all 0, a gaussian whose every row
+#'     is right-censored, a probability slope that separates), and the
+#'     parameters that end leaves undetermined; the evidence
+#'     (`fit$cert$evidence$se_lost`) labels their standard errors
+#'     "limit". Reasons "thres_unplaced" and "ordbeta_no_max": a threshold
+#'     that only bounds categories no row takes, and the cutpoints of an
+#'     ordered beta with no exact 0 or 1; the evidence labels theirs
+#'     "runoff".
+#'     Their standard errors do not exist and are
 #'     `NaN`; the others are those of the model at that edge. It is a
 #'     message where the reason is a message (a variance component at 0,
 #'     as lme4 reports a singular fit) and a warning where the reason is
@@ -68,10 +81,9 @@
 #'     passed the checks of its value, but the named standard errors are
 #'     lost or not to be trusted, for the reason given. A family's verdict
 #'     that its likelihood does not place the named parameters is one: a
-#'     threshold that only bounds categories no row takes, an ordered beta
-#'     with no exact 0 or 1, a mixture whose components the data do not
-#'     tell apart, or an observation-level variance beside a free residual
-#'     sd. The flat-direction test does not read those parameters again.}
+#'     mixture whose components the data do not tell apart, or an
+#'     observation-level variance beside a free residual sd. The
+#'     flat-direction test does not read those parameters again.}
 #' }
 #' A refusal is an error (class `frmtmb_error`), and no fit is returned.
 #' Class `frmtmb_cert_moved`, a message, is news rather than a verdict: a
@@ -245,6 +257,14 @@ cert_reasons <- local({
     r("ald_no_se", "edge", "warning", "ald_no_se"),
     # a scalar group term whose factor has one level: its variance is at 0
     r("nlev_1", "edge", "warning"),
+    # a coefficient run off toward the end of its range, where the
+    # likelihood has no maximum: its standard error is NaN and the others
+    # are those of the model at that limit, as under separation. The
+    # standard-error check's limit on a mean coefficient (a poisson level
+    # of zeros), a cutpoint of ordbeta() whose end has no rows, and a
+    # thres() threshold that bounds only categories no row takes
+    # (ordbeta_no_max and thres_unplaced below)
+    r("runoff", "edge", "warning"),
     r("autoscale_starts", "moved", "message"),
     r("mixture_step_start", "moved", "message"),
     r("mixture_swap", "moved", "message"),
@@ -256,21 +276,25 @@ cert_reasons <- local({
     # a degenerate component of an ordinal mixture that no threshold's
     # standard error names (a step function, a threshold run off, a tie,
     # a closed category): its estimates run off, and the standard errors
-    # its warning explains mean nothing
+    # its warning explains mean nothing. Not an edge, though a threshold
+    # can run off: the other parameters are not those of a limit model
+    # (the component's warning explains them too), and which of this and
+    # ord_unplaced a fit gets moves with rounding, so the two share a level
     r("ord_degenerate", "se", "warning"),
     # a family's fit-end verdict that its likelihood does not place the
     # named parameters (a threshold no row bounds, an end with no rows,
     # a scale the thresholds absorb, mixture components the data do not
     # tell apart): it holds their directions from the flat-direction
-    # test, so without a record of its own the fit read "certified"
-    r("ordbeta_no_max", "se", "warning"),
+    # test, so without a record of its own the fit read "certified". A
+    # cutpoint run off has no standard error, so it is an edge
+    r("ordbeta_no_max", "edge", "warning"),
     r("zoi_coi", "se", "warning"),
     r("xbeta_kappa", "se", "warning"),
     r("ord_disc_intercept", "se", "warning"),
     r("ord_mix_unidentified", "se", "warning"),
     r("ord_mix_hurdle", "se", "warning"),
     r("ord_mix_order_mu", "se", "warning"),
-    r("thres_unplaced", "se", "warning"),
+    r("thres_unplaced", "edge", "warning"),
     # an observation-level random effect beside a free residual sd: only
     # the sum of the two variances is in the likelihood
     r("olre", "se", "warning"),
@@ -797,7 +821,9 @@ cert_evidence <- function(fit, flat) {
   cache <- if (is.environment(fit$cache)) fit$cache else new.env()
   gv <- cache$grad_verdict
   an <- cache$se_fit_an
-  lost <- if (!is.null(cache$sdr)) cache$sdr$se_lost else an$lost
+  lost <- if (!is.null(cache$sdr)) cache$sdr$se_lost else {
+    se_runoff_labels(an$lost, cache)
+  }
   if (length(lost)) names(lost) <- cert_par_display(fit, names(lost))
   list(
     code = fit$opt$convergence %||% NA_integer_,

@@ -3095,6 +3095,250 @@ sdr_sep_lost <- function(fit, sdr, named) {
   sdr
 }
 
+#' The parameters a family's fit-end verdict says ran off toward the end
+#' of their range, where the likelihood has no maximum (a thres()
+#' threshold that bounds only categories no row takes, ordbeta()'s
+#' cutpoints with no row at an end), lose their standard errors, as a
+#' separated coefficient does (sdr_sep_lost()): NaN wherever shown,
+#' reason "runoff", on an sdreport the fit already took and on every
+#' later one (sdr_rescue()). The Hessian's inverse gave them finite
+#' numbers, 9005 for a thres() threshold and 677 for an ordbeta() xi.
+#' `N` (outer coordinates, natural units, a column per direction; unit
+#' columns where NULL) spans the directions they run along. The fit-end
+#' check runs before the standard-error check, which then does not warn
+#' about them again (se_explain()), and neither does vcov().
+#'
+#' `decay`: does what a prediction reads fall off at least exponentially,
+#' at a rate of one per unit of `N` or faster, as the parameters run
+#' along `N` (a logit, probit or cloglog tail beyond a threshold or a
+#' cutpoint that moves away from every row; a log gap moves it faster)?
+#' Then a prediction's move at the estimate, per unit along `N`, bounds
+#' its move all the way to the limit (jc_nonest_null()). The callers say
+#' TRUE only for the links named in se_runoff_decay_links (and, for
+#' ordbeta(), se_runoff_decay_xi and se_runoff_decay_kappa); a cauchit
+#' or softit tail falls off as a power, and its directions keep the
+#' strict test.
+#'
+#' @noRd
+se_runoff_lose <- function(fit, pars, N = NULL, decay = TRUE) {
+  if (!length(pars) || !is.environment(fit$cache)) return(invisible(NULL))
+  on <- outer_par_names(fit)
+  j <- match(pars, on)
+  if (is.null(N)) N <- diag(1, length(on))[, j[!is.na(j)], drop = FALSE]
+  fit$cache$se_runoff_named <- unique(c(fit$cache$se_runoff_named, pars))
+  ro <- c(attr(fit$cache$se_runoff_null, "runoff"),
+          rep(isTRUE(decay), NCOL(N)))
+  fit$cache$se_runoff_null <- cbind(fit$cache$se_runoff_null, N)
+  attr(fit$cache$se_runoff_null, "runoff") <- ro
+  fit$cache$warned_nonfinite_cov <- TRUE
+  if (!is.null(fit$cache$sdr)) {
+    fit$cache$sdr <- sdr_runoff_lost(fit, fit$cache$sdr,
+                                     fit$cache$se_runoff_named,
+                                     fit$cache$se_runoff_null)
+  }
+  invisible(NULL)
+}
+
+#' The lost standard errors `lost` (the check's analysis, by outer name)
+#' with the run-off parameters of se_runoff_lose() labeled as
+#' sdr_runoff_lost() labels them once an sdreport is taken. Without it, a
+#' fit with no sdreport yet showed, in the certificate's evidence, only
+#' the threshold the Hessian lost as "flat" and not the one it kept.
+#'
+#' @noRd
+se_runoff_labels <- function(lost, cache) {
+  ro <- if (is.environment(cache)) cache$se_runoff_named
+  if (!length(ro)) return(lost)
+  lost <- lost %||% stats::setNames(character(0), character(0))
+  lost[names(lost) %in% ro & lost %in% c("nocurv", "flat")] <- "runoff"
+  add <- setdiff(ro, names(lost))
+  c(lost, stats::setNames(rep("runoff", length(add)), add))
+}
+
+#' sdr_sep_lost() for the parameters of a run-off verdict
+#' (se_runoff_lose()): their rows of `cov.fixed` are NaN, reason
+#' "runoff". A curvature reason the Hessian gave one ("flat", "nocurv")
+#' is the run-off's doing; a limit the check measured keeps its reason,
+#' whose clause gives where the parameter stopped and which way it runs,
+#' and whose range a prediction reads (se_limit_ranges_of()).
+#'
+#' What predictions read holds the directions `N` (the inverse without
+#' them, `V - V N (N' V N)^-1 N' V`, and its factor), so a draw stays in
+#' the model at the limit, and `N` joins the directions a prediction must
+#' not move along (jc_nonest()). Held along `N` alone and not per
+#' parameter: with no exact 0, ordbeta()'s xi falls as kappa rises, and
+#' `xi + kappa`, which the rows at 1 read, keeps its variance. The other
+#' parameters keep the inverse of the Hessian: without the run-off
+#' directions their standard errors moved by at most 7.4e-8 of
+#' themselves on 20 ulp draws each of five thres() and ordbeta() fits.
+#'
+#' A prediction is asked how far it moves along `N`, not its cosine
+#' (attribute `limit`), and, where `N` decays (attribute `runoff`,
+#' se_runoff_lose()), against a share of its standard error
+#' (jc_nonest_null()). With the cosine, a thres() probit fit's P(Y = 3)
+#' was NaN on 11 of 200 rows that the run-off of Intercept[3] moves by
+#' at most 5.6e-9, or 4.0e-7 of the standard error. The
+#' Hessian's own direction of a parameter named here (a unit column, as
+#' `N`'s) is asked the same way, so a row's standard error does not hang
+#' on which of the two lost it.
+#'
+#' @noRd
+sdr_runoff_lost <- function(fit, sdr, named, N) {
+  V0 <- sdr$cov.fixed
+  nm <- outer_par_names(fit)
+  np <- length(nm)
+  j <- match(named, nm)
+  j <- j[!is.na(j)]
+  if (!length(j) || np != NROW(V0) || NROW(N) != np) return(sdr)
+  decay <- attr(N, "runoff")
+  if (length(decay) != NCOL(N)) decay <- rep(FALSE, NCOL(N))
+  lost <- sdr$se_lost %||% stats::setNames(character(0), character(0))
+  re <- names(lost) %in% named & lost %in% c("nocurv", "flat")
+  if (any(re)) {
+    lost[re] <- "runoff"
+    sdr$se_lost <- lost
+  }
+  sdr <- se_null_runoff_mark(sdr, N, decay)
+  # the parameters the Hessian lost already keep their NaN and reason;
+  # their directions are held and marked all the same, or which of the
+  # two lost them would choose the prediction rule (ordbeta() with no
+  # exact 0: on 1 of 20 ulp draws the Hessian lost xi and kappa, and N
+  # kept a variance of 0.007 in what predictions read)
+  hl <- match(names(lost), nm)
+  hl <- hl[!is.na(hl)]
+  j <- setdiff(j, hl)
+  dn <- dimnames(V0)
+  prop <- sdr$cov_fixed_prop %||% V0
+  root <- sdr$cov_fixed_root
+  f <- which(is.finite(diag(prop)))
+  # a column of N on parameters lost before this step: the Hessian's
+  # pseudo-inverse leaves its own direction out in its own metric, so N
+  # keeps a variance there that is not the run-off's (0.007 on that
+  # ordbeta() draw). Conditioning on N there, as the hold below does,
+  # also moves parameters off N; the hold's limit on the full inverse is
+  # the projection off N, which leaves each parameter off N as the draws
+  # where the Hessian kept the run-off have it (to 4 digits)
+  # (a loading below se_pred_tol of the column's largest is none:
+  # ordbeta_runoff_dirs() gave xi's contrasts 4.5e-16)
+  ld <- abs(N) > se_pred_tol *
+    rep(apply(abs(N), 2L, max), each = np)
+  pre <- colSums(ld) > 0 &
+    colSums(ld[setdiff(seq_len(np), hl), , drop = FALSE]) == 0
+  Np <- N[f, pre, drop = FALSE]
+  Np <- Np[, colSums(abs(Np)) > 0, drop = FALSE]
+  if (ncol(Np) && all(is.finite(prop[f, f]))) {
+    q <- qr(Np)
+    Q <- qr.Q(q)[, seq_len(q$rank), drop = FALSE]
+    A <- prop[f, f, drop = FALSE]
+    A <- A - Q %*% crossprod(Q, A)
+    prop[f, f] <- A - tcrossprod(A %*% Q, Q)
+    if (!is.null(root) && NROW(root) == np) {
+      root[f, ] <- root[f, , drop = FALSE] -
+        Q %*% crossprod(Q, root[f, , drop = FALSE])
+      sdr$cov_fixed_root <- root
+    }
+  }
+  Nf <- N[f, !pre, drop = FALSE]
+  Nf <- Nf[, colSums(abs(Nf)) > 0, drop = FALSE]
+  if (ncol(Nf) && all(is.finite(prop[f, f]))) {
+    VN <- prop[f, f, drop = FALSE] %*% Nf
+    # a direction the Hessian lost already has no variance left here;
+    # with it N'VN is singular and nothing was held: on the thres()
+    # probit fit, tau_raw_4 lost as flat left tau_raw_3's variance of
+    # 3.8e4 in what predictions read
+    use <- colSums(Nf * VN) > .Machine$double.eps *
+      max(1, abs(diag(prop[f, f, drop = FALSE])))
+    Nf <- Nf[, use, drop = FALSE]
+    VN <- VN[, use, drop = FALSE]
+  }
+  if (ncol(Nf) && all(is.finite(prop[f, f]))) {
+    G <- crossprod(Nf, VN)
+    held <- tryCatch(solve(G, t(VN)), error = keep_missing(NULL))
+    if (!is.null(held)) {
+      prop[f, f] <- prop[f, f] - VN %*% held
+      if (!is.null(root) && NROW(root) == np) {
+        root[f, ] <- root[f, , drop = FALSE] - VN %*%
+          solve(G, crossprod(Nf, root[f, , drop = FALSE]))
+        sdr$cov_fixed_root <- root
+      }
+    }
+  }
+  sdr$cov_fixed_prop <- prop
+  dimnames(sdr$cov_fixed_prop) <- dn
+  if (length(j)) {
+    shown <- V0
+    shown[j, ] <- NaN
+    shown[, j] <- NaN
+    sdr$cov_fixed_raw <- sdr$cov_fixed_raw %||% V0
+    sdr$cov.fixed <- shown
+    dimnames(sdr$cov.fixed) <- dn
+    sdr$se_lost <- c(lost, stats::setNames(rep("runoff", length(j)), nm[j]))
+  }
+  # the columns of N not yet in se_null: a second verdict on the same
+  # sdreport adds only its own
+  k1 <- sdr$se_runoff_ncol %||% 0L
+  new <- seq_len(NCOL(N)) > k1
+  if (any(new)) {
+    U <- sdr$se_null %||% matrix(0, np, 0L)
+    lim <- attr(U, "limit")
+    ro <- attr(U, "runoff")
+    k0 <- NCOL(U)
+    # cbind() drops the attributes: a measured limit's marks are kept
+    U <- cbind(U, N[, new, drop = FALSE])
+    attr(U, "limit") <- c(if (length(lim) == k0) lim else logical(k0),
+                          rep(TRUE, sum(new)))
+    attr(U, "runoff") <- c(if (length(ro) == k0) ro else logical(k0),
+                           decay[new])
+    sdr$se_null <- U
+  }
+  sdr$se_runoff_ncol <- NCOL(N)
+  sdr
+}
+
+#' `sdr` with each column of `sdr$se_null` that is the Hessian's own
+#' direction of the run-off (in the span of `N`, to 1e-6 of its length)
+#' marked as the columns of `N` it lies on are: attribute `limit`, and
+#' `runoff` where all of them decay (sdr_runoff_lost()). Other columns
+#' keep their marks. The Hessian finds the run-off direction only to its
+#' own precision: on ordbeta() with no exact 0 its column was 1.6e-9 to
+#' 2.5e-9 off N. A column of the flat subspace (`se_null_flat$cols`) that
+#' is the run-off leaves that subspace and takes the run-off's test, so
+#' that which path lost the direction does not choose the test a
+#' prediction gets: on 3 of 40 ulp draws of an ordbeta() with no exact 0
+#' the flat test found it.
+#'
+#' @noRd
+se_null_runoff_mark <- function(sdr, N, decay) {
+  U <- sdr$se_null
+  if (!NCOL(U) || NROW(U) != NROW(N) || !NCOL(N)) return(sdr)
+  k0 <- NCOL(U)
+  lim <- attr(U, "limit")
+  ro <- attr(U, "runoff")
+  lim <- if (length(lim) == k0) lim else logical(k0)
+  ro <- if (length(ro) == k0) ro else logical(k0)
+  Nz <- N
+  Nz[!is.finite(Nz)] <- 0
+  fc <- sdr$se_null_flat$cols %||% integer(0)
+  on <- logical(k0)
+  for (k in seq_len(k0)) {
+    u <- U[, k]
+    nu <- sqrt(sum(u^2))
+    if (!is.finite(nu) || nu == 0) next
+    b <- tryCatch(qr.coef(qr(Nz), u), error = keep_missing(NULL))
+    if (is.null(b)) next
+    b[is.na(b)] <- 0
+    if (sqrt(sum((u - Nz %*% b)^2)) > 1e-6 * nu) next
+    on[k] <- TRUE
+    lim[k] <- TRUE
+    ro[k] <- all(decay[abs(b) > 0] %in% TRUE)
+  }
+  attr(U, "limit") <- lim
+  attr(U, "runoff") <- ro
+  sdr$se_null <- U
+  if (any(on[fc])) sdr$se_null_flat$cols <- fc[!on[fc]]
+  sdr
+}
+
 #' The parameters the certificate's flat-direction verdict names
 #' (cert_flat_lose()) lose their standard errors, as the verdict says:
 #' NaN in what vcov() and summary() show, reason "flat" (or that of
@@ -3166,7 +3410,9 @@ sdr_flat_lost <- function(fit, sdr, named, N = NULL, H = NULL) {
   sdr$cov.fixed <- shown
   dimnames(sdr$cov.fixed) <- dimnames(sdr$cov_fixed_prop) <- dn
   sdr$se_lost <- c(lost, stats::setNames(why_of(nm[j]), nm[j]))
-  sdr$se_null <- cbind(sdr$se_null %||% matrix(0, np, 0L), N)
+  # keeping the marks of a limit's and a run-off's columns
+  # (sdr_runoff_lost())
+  sdr$se_null <- joint_null_add(sdr$se_null %||% matrix(0, np, 0L), N)
   sdr
 }
 
@@ -3215,6 +3461,10 @@ sdr_rescue <- function(fit, sdr, H = NULL) {
   sdr <- sdr_rescue_hessian(fit, sdr, H)
   sep <- if (is.environment(fit$cache)) fit$cache$se_sep_named
   if (length(sep)) sdr <- sdr_sep_lost(fit, sdr, sep)
+  ro <- if (is.environment(fit$cache)) fit$cache$se_runoff_named
+  if (length(ro)) {
+    sdr <- sdr_runoff_lost(fit, sdr, ro, fit$cache$se_runoff_null)
+  }
   fl <- if (is.environment(fit$cache)) fit$cache$se_flat_named
   if (length(fl)) {
     sdr <- sdr_flat_lost(fit, sdr, fl, fit$cache$se_flat_null,
@@ -3762,13 +4012,36 @@ se_report <- function(fit, lost, act) {
     se_boundary_act(act, se_limit_message(fit, lost[quiet]), cert = "limit",
                     pars = names(lost)[quiet])
   }
-  if (any(!bnd & !quiet)) {
+  # a coefficient run off toward the end of its range, where the
+  # likelihood has no maximum, and those it leaves undetermined: an edge,
+  # as separation is. Their standard errors are NaN and the others are
+  # those of the model at the limit (the check removed the directions);
+  # it stays a warning. A ray that still rises is a stop on the way up
+  edge <- !bnd & !quiet & lost == "limit" & se_limit_edge(fit, lost)
+  if (any(edge)) {
     re_check_act(act, latres_par_text(fit, se_lost_message(fit,
-                                                           lost[!bnd &
-                                                                  !quiet])),
-                 cert = "lost_se", pars = names(lost)[!bnd & !quiet])
+                                                           lost[edge])),
+                 cert = "runoff", pars = names(lost)[edge])
+  }
+  rest <- !bnd & !quiet & !edge
+  if (any(rest)) {
+    re_check_act(act, latres_par_text(fit, se_lost_message(fit,
+                                                           lost[rest])),
+                 cert = "lost_se", pars = names(lost)[rest])
   }
   invisible(NULL)
+}
+
+#' Are the "limit" parameters of `lost` (se_edge_limit()) all at the end
+#' of their range or left undetermined there, none of them on a ray that
+#' still rises? Then each is at an edge (se_report()).
+#'
+#' @noRd
+se_limit_edge <- function(fit, lost) {
+  nm <- names(lost)[lost == "limit"]
+  if (!length(nm)) return(FALSE)
+  li <- se_limit_info(fit)
+  !anyNA(li$kind[nm]) && !any(li$rise[nm] %in% TRUE)
 }
 
 #' Are the "limit" parameters of `lost` (se_edge_limit()) all
@@ -5264,6 +5537,17 @@ se_lost_clauses <- function(fit, lost) {
     ifelse(li$rise[hn] %in% TRUE, "rise",
            ifelse(li$sep1[hn] %in% TRUE, "sep1",
                   ifelse(li$sep[hn] %in% TRUE, "sep", "end")))))
+  # the fit's own kind of run-off (se_runoff_lose()), by the verdict that
+  # named it; both before the certificate is built
+  rr <- names(fit$cert$reasons) %||% c("thres_unplaced", "ordbeta_no_max")
+  runoff_what <- paste(c(
+    if ("thres_unplaced" %in% rr) {
+      "a threshold that bounds only categories no row takes"
+    },
+    if ("ordbeta_no_max" %in% rr) {
+      "a cutpoint of ordbeta() with no row at its end"
+    }), collapse = ", or ")
+  if (!nzchar(runoff_what)) runoff_what <- "a cutpoint no row places"
   # an approximate field at its basis's white limit (se_boundary_names())
   # is a boundary that the generic clause, a variance at zero or a range
   # at its limit, does not describe: sdgp is neither
@@ -5350,6 +5634,13 @@ se_lost_clauses <- function(fit, lost) {
                             "the estimates run",
                           " off toward infinity and the optimizer stopped ",
                           "where its tolerances did"),
+      runoff = paste0("no row of the data places ", it, ": the likelihood ",
+                      "does not fall as ", moves, " further toward the ",
+                      "end of ",
+                      if (one) "its range" else "their ranges",
+                      ", so the maximum likelihood estimate does not ",
+                      "exist and the optimizer stopped where its ",
+                      "tolerances did (", runoff_what, ")"),
       degenerate = paste0("a component of the ordinal mixture is a step ",
                           "function of its predictors, a degenerate ",
                           "boundary where its slopes and thresholds run ",
@@ -5409,7 +5700,8 @@ se_lost_clauses <- function(fit, lost) {
   out <- character(0)
   for (r in c("bound", "limit_end", "limit_rise", "limit_sep", "limit_sep1",
               "limit_sepother", "limit_undefined", "boundary", "gpwhite",
-              "separation", "degenerate", "short", "flat", "illcond",
+              "separation", "runoff", "degenerate", "short", "flat",
+              "illcond",
               "concave",
               "shortcor",
               "kinkre",
@@ -5683,6 +5975,36 @@ jc_limit_extrap <- function(jc, preds, value, se) {
 #' @noRd
 se_limit_move <- 0.01
 
+#' The share of a prediction's standard error that its move per unit
+#' along a decaying run-off direction may reach (jc_nonest_null()):
+#' se_limit_move over a reach of ten units, so the bound holds for a
+#' tail that falls off at a rate of 0.1 per unit or faster (an ordinal
+#' discrimination down to 0.1). On six thres() and ordbeta() fits
+#' with a run-off, the run-off moves a prediction that keeps its
+#' standard error, all the way to the limit, by at most 1.3e-5 of it,
+#' and one that loses it by 0.33 of it or more.
+#'
+#' @noRd
+se_runoff_move <- 1e-3
+
+#' The links of an ordinal threshold whose tails fall off at least
+#' exponentially, so that a run-off threshold's move per unit bounds its
+#' move to the limit (se_runoff_lose()'s `decay`). A link must be named
+#' here to take se_runoff_move; any other keeps the strict test. cauchit
+#' falls off as a power on both tails, and softit (`1 / (1 + eta)`) on
+#' its upper one.
+#'
+#' @noRd
+se_runoff_decay_links <- c("logit", "probit", "probit_approx", "cloglog")
+
+#' The links of ordbeta()'s cutpoint parameters under which a run-off
+#' goes on to infinity, where the cutpoint's logistic tail falls off:
+#' xi's identity (log1p stops at -1), and every positive link of kappa.
+#'
+#' @noRd
+se_runoff_decay_xi <- "identity"
+se_runoff_decay_kappa <- c("log", "identity", "softplus", "squareplus")
+
 #' jc_nonest() over the null basis: the directions the propagation
 #' covariance leaves out.
 #'
@@ -5728,12 +6050,28 @@ jc_nonest_null <- function(jc, G, pos) {
     lim <- attr(N, "limit")
     if (length(lim) == NCOL(N) && any(lim[oc])) {
       lc <- which(lim[oc])
-      kp <- which((rowSums(abs(N) > 0) == 0)[pos])
+      # a loading below se_pred_tol of the column's largest is none: a
+      # flat direction of ordbeta() with no exact 0 loads every parameter
+      # by up to 2.3e-9 of its largest, which left no position to measure
+      # the SE by, and every fitted() row NaN. The cut only picks where
+      # the SE is measured; the move reads every loading of N
+      Na <- abs(as.matrix(N))
+      ld <- Na > se_pred_tol *
+        rep(apply(Na, 2L, max), each = NROW(Na))
+      kp <- which((rowSums(ld) == 0)[pos])
       ref <- if (!length(kp)) rep(0, n) else if (sp) {
         sqrt(as.numeric(Matrix::rowSums(Gq[, kp, drop = FALSE]^2)))
       } else sqrt(rowSums(Gq[, kp, drop = FALSE]^2))
       ch <- abs(as.matrix(G %*% N[pos, oc[lc], drop = FALSE]))
-      cos_bad[, lc] <- ch > se_pred_tol * ref
+      # a run-off direction that decays (sdr_runoff_lost()): the move
+      # per unit at the estimate bounds the move to the limit, which is
+      # asked against a share of the standard error, as a level range is
+      # (jc_limit_extrap())
+      ro <- attr(N, "runoff")
+      share <- if (length(ro) == NCOL(N)) {
+        ifelse(ro[oc[lc]] %in% TRUE, se_runoff_move, se_pred_tol)
+      } else rep(se_pred_tol, length(lc))
+      cos_bad[, lc] <- ch > outer(ref, share)
     }
     bad <- rowSums(cos_bad, na.rm = TRUE) > 0
   }
@@ -5765,7 +6103,14 @@ jc_drop_boundary <- function(jc) {
     fc <- match(jc$flat$cols, keep)
     jc$flat$cols <- fc[!is.na(fc)]
   }
-  jc$null <- jc$null[, keep, drop = FALSE]
+  # subsetting drops the marks, and a limit's or a run-off's column
+  # would take the cosine
+  N <- jc$null
+  jc$null <- N[, keep, drop = FALSE]
+  for (a in c("limit", "runoff")) {
+    v <- attr(N, a)
+    if (length(v) == NCOL(N)) attr(jc$null, a) <- v[keep]
+  }
   jc
 }
 
