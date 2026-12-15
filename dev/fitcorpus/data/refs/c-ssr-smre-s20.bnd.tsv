@@ -1,0 +1,6 @@
+id	key	p	shift_diff	at_limit
+c-ssr-smre-s20	beta:(Intercept)	  0.31576821795558552	NA	FALSE
+c-ssr-smre-s20	beta:s(x).fx1	 -4.01351065867538992	NA	FALSE
+c-ssr-smre-s20	betad:sigma_(Intercept)	 -0.49546611939368862	NA	FALSE
+c-ssr-smre-s20	theta:theta_1	-11.12608882239190322	-1.82499206857756e-08	TRUE
+c-ssr-smre-s20	theta:theta_2	  0.34582094172741129	NA	FALSE

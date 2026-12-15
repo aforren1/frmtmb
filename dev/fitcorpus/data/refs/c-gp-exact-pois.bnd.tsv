@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-gp-exact-pois	beta:(Intercept)	 1.37737220562621698	NA	FALSE
+c-gp-exact-pois	theta:theta_1	-0.34604804495096131	NA	FALSE
+c-gp-exact-pois	theta:theta_2	 0.40572802726361606	NA	FALSE

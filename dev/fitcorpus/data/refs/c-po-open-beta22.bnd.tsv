@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-po-open-beta22	beta:(Intercept)	 1.0637733783502638651	NA	FALSE
+c-po-open-beta22	beta:z	 0.0068220665073345892	NA	FALSE
+c-po-open-beta22	betad:sigma_(Intercept)	-0.3634470951563010255	NA	FALSE

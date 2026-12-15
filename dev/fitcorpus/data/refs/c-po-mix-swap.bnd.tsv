@@ -1,0 +1,12 @@
+id	key	p	shift_diff	at_limit
+c-po-mix-swap	beta:mu1_x	 1.357105248637817674	NA	FALSE
+c-po-mix-swap	beta:mu1_z	 0.078928530013262985	NA	FALSE
+c-po-mix-swap	beta:mu2_x	-0.614713491129418532	NA	FALSE
+c-po-mix-swap	beta:mu2_z	-0.015962695264841280	NA	FALSE
+c-po-mix-swap	betad:theta1_(Intercept)	-0.393253815197769141	NA	FALSE
+c-po-mix-swap	tau_raw1:tau_raw1_1	-2.604997961101820803	NA	FALSE
+c-po-mix-swap	tau_raw1:tau_raw1_2	 0.624011179477629296	NA	FALSE
+c-po-mix-swap	tau_raw1:tau_raw1_3	-1.823504524052508957	NA	FALSE
+c-po-mix-swap	tau_raw2:tau_raw2_1	 0.172645784563332572	NA	FALSE
+c-po-mix-swap	tau_raw2:tau_raw2_2	-0.722406218099455710	NA	FALSE
+c-po-mix-swap	tau_raw2:tau_raw2_3	 1.082253556718984155	NA	FALSE

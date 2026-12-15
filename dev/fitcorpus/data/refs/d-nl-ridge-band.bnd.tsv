@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+d-nl-ridge-band	beta:a_(Intercept)	 0.99299078047069422	NA	FALSE
+d-nl-ridge-band	beta:b_(Intercept)	 2.48956518271263372	NA	FALSE
+d-nl-ridge-band	betad:sigma_(Intercept)	-3.00370689797309565	NA	FALSE

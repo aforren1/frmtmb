@@ -1,0 +1,5 @@
+id	key	p	shift_diff	at_limit
+c-po-elflate-nl	beta:a_(Intercept)	 2.14035325091672268	NA	FALSE
+c-po-elflate-nl	beta:lb_(Intercept)	-0.57797494433563357	NA	FALSE
+c-po-elflate-nl	betad:sigma_(Intercept)	-1.81859319782925599	NA	FALSE
+c-po-elflate-nl	theta:theta_1	-0.38910740397915788	NA	FALSE

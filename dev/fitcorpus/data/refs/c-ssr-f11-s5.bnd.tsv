@@ -1,0 +1,7 @@
+id	key	p	shift_diff	at_limit
+c-ssr-f11-s5	beta:(Intercept)	 15.40191401145056815	NA	FALSE
+c-ssr-f11-s5	beta:s(x1).fx1	  9.96649472350547860	NA	FALSE
+c-ssr-f11-s5	betad:sigma_(Intercept)	  1.65998676768211628	NA	FALSE
+c-ssr-f11-s5	betad:sigma_s(x2).fx1	 -0.34596242624453366	NA	FALSE
+c-ssr-f11-s5	theta:theta_1	 -7.76922427023955642	-7.29766043150448e-08	TRUE
+c-ssr-f11-s5	theta:theta_2	-10.00000000823406054	-5.98706719756592e-08	TRUE

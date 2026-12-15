@@ -1,0 +1,5 @@
+id	key	p	shift_diff	at_limit
+c-nl-asym-gau	beta:c0_(Intercept)	 0.90332520002795091	NA	FALSE
+c-nl-asym-gau	beta:A_(Intercept)	 3.07659049460546674	NA	FALSE
+c-nl-asym-gau	beta:k_(Intercept)	 0.55412676984294040	NA	FALSE
+c-nl-asym-gau	betad:sigma_(Intercept)	-1.62451021602876278	NA	FALSE

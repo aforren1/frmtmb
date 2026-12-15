@@ -1,0 +1,13 @@
+id	key	p	shift_diff	at_limit
+n-alias-ri-ml8	beta:(Intercept)	 1.018566366789669386	NA	FALSE
+n-alias-ri-ml8	beta:x1	 0.466688256381473765	NA	FALSE
+n-alias-ri-ml8	beta:x2	 0.024788411003084879	NA	FALSE
+n-alias-ri-ml8	beta:x3	-0.016855226849785798	NA	FALSE
+n-alias-ri-ml8	beta:x4	-0.012294964881781840	NA	FALSE
+n-alias-ri-ml8	beta:x5	 0.027874245854204931	NA	FALSE
+n-alias-ri-ml8	beta:x6	-0.049967384957202564	NA	FALSE
+n-alias-ri-ml8	beta:x7	 0.036690853837042507	NA	FALSE
+n-alias-ri-ml8	beta:x8	-0.030820055820992752	NA	FALSE
+n-alias-ri-ml8	betad:sigma_(Intercept)	-0.725275900722518907	NA	FALSE
+n-alias-ri-ml8	theta:theta_1	-0.674293460357270225	NA	FALSE
+n-alias-ri-ml8	theta:theta_2	-0.674293460357305419	NA	FALSE

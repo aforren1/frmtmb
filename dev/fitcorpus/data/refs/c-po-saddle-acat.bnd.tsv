@@ -1,0 +1,6 @@
+id	key	p	shift_diff	at_limit
+c-po-saddle-acat	beta:b1_(Intercept)	0.38873355536544846	NA	FALSE
+c-po-saddle-acat	beta:b2_(Intercept)	1.05647761726993505	NA	FALSE
+c-po-saddle-acat	tau_raw:tau_raw_1	0.20882957938148053	NA	FALSE
+c-po-saddle-acat	tau_raw:tau_raw_2	0.30502997283976452	NA	FALSE
+c-po-saddle-acat	tau_raw:tau_raw_3	1.10960944252327565	NA	FALSE

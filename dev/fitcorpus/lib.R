@@ -13,10 +13,17 @@ fc_root <- function() {
 fc_user_lib <- "C:/Users/adf44/AppData/Local/R/win-library/4.6"
 
 fc_setup <- function(lib) {
-  .libPaths(c(lib, fc_user_lib))
+  # a lane's library before the base build: "<lane lib>;<base lib>"
+  .libPaths(c(strsplit(lib, ";", fixed = TRUE)[[1]], fc_user_lib))
   suppressPackageStartupMessages(library(frmtmb))
   cat("frmtmb", as.character(utils::packageVersion("frmtmb")),
       "at", find.package("frmtmb"), "\n")
+  # the RTMB build moves corpus draws (the 0.89.0 release), so every log
+  # names it
+  cat("RTMB", as.character(utils::packageVersion("RTMB")), "at",
+      find.package("RTMB"), " TMB", as.character(utils::packageVersion("TMB")),
+      " brms", tryCatch(as.character(utils::packageVersion("brms")),
+                        error = function(e) "absent"), "\n")
   cat("R", R.version.string, " pid", Sys.getpid(), "\n")
   invisible(NULL)
 }

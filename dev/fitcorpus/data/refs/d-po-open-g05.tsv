@@ -1,0 +1,4 @@
+id	key	outer	p_ref	p_ref_t	se_ref
+d-po-open-g05	beta:(Intercept)	TRUE	NA	NA	NA
+d-po-open-g05	beta:z	TRUE	NA	NA	NA
+d-po-open-g05	betad:sigma_(Intercept)	TRUE	NA	NA	NA

@@ -1,0 +1,5 @@
+id	key	p	shift_diff	at_limit
+c-po-nlbasis-gomp	beta:Asym_(Intercept)	 3.12222767916809119	NA	FALSE
+c-po-nlbasis-gomp	beta:b2_(Intercept)	 1.95629835868243207	NA	FALSE
+c-po-nlbasis-gomp	beta:b3_(Intercept)	 0.64019323607950007	NA	FALSE
+c-po-nlbasis-gomp	betad:sigma_(Intercept)	-0.72988923586571963	NA	FALSE

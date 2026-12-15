@@ -1,0 +1,4 @@
+id	key	outer	p_ref	p_ref_t	se_ref
+d-po-frechet-edge	beta:(Intercept)	TRUE	NA	NA	NA
+d-po-frechet-edge	beta:x	TRUE	NA	NA	NA
+d-po-frechet-edge	betad:nu_(Intercept)	TRUE	NA	NA	NA

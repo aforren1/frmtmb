@@ -1,0 +1,6 @@
+id	key	p	shift_diff	at_limit
+c-mo-bern	beta:(Intercept)	-0.98279341109419748879	NA	FALSE
+c-mo-bern	beta:z	 0.33333392799916966576	NA	FALSE
+c-mo-bern	beta:moxo	 0.64293593497192746966	NA	FALSE
+c-mo-bern	zeta1:zeta1_1	 0.11611544924479014207	NA	FALSE
+c-mo-bern	zeta1:zeta1_2	-0.00019838209903527939	NA	FALSE

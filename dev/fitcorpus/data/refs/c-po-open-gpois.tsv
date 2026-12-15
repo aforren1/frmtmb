@@ -1,0 +1,2 @@
+id	key	p_ref	p_ref_t	p_fit	se_ref	se_fn	se_indep	outer	at_bound	box_lo	box_hi	se_use
+c-po-open-gpois	beta:x	1.38330189256082	1.38330189256082	1.38330189256082	0.123974480012931	0.123974480012972	NA	TRUE	FALSE	0	2.38330189256082	0.12397448001293103
