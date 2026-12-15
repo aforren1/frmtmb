@@ -36,6 +36,7 @@ Run every script from the worktree root.
 | `data/defect-candidates.tsv`, `data/defect-decisions.tsv` | Every DEFECT candidate with its source and decision; the lane's decisions on candidates no considered row covers. |
 | `data/controls.tsv`, `data/controls-ext.tsv` | The generated core controls; the extension controls with their sources. |
 | `data/baseline-088.tsv` | The baseline run on frmtmb 0.88.0 (`rellib-r29`). |
+| `data/baseline-089.tsv` | The baseline run on frmtmb 0.89.1 (`rellib-r31`: CRAN's RTMB 3.0 and TMB 1.9.27, brms 2.24.0). Compare a build with this file, not with baseline-088: the RTMB build moves draws. |
 | `rscript.sh` | Runs `Rscript` with Rtools at the end of `PATH`. |
 
 ## Case format
