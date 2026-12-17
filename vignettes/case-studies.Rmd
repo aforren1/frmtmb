@@ -1681,10 +1681,15 @@ fit_smocc <- frm(
      shift ~ 0 + ga + (1 | id),
      nl = TRUE),
   data = smocc, family = gaussian(),
-  start = list(beta = c(68, 2, 0, 1, 0)))
+  start = list(beta = c(68, 2, 0, 1, 0)),
+  control = frmtmb_control(starts = 0))
 fixef_by_dpar(fit_smocc)[c("int", "amp", "shift")]
 VarCorr(fit_smocc)
 ```
+
+On this model the start check (`starts` in `frmtmb_control()`) reaches
+the same maximum. It fits the model 16 more times, which takes about ten
+times as long as the fit itself, so this vignette turns it off.
 
 `k = 15` is the paper's cubic basis with 11 interior knots. `pad =
 0.25` widens the range the knots are placed on before they are frozen:

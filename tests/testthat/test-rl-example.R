@@ -2,6 +2,10 @@
 # one the vignette shows, read from inst/rl/rw-delta.R by helper-rl.R,
 # so a change to the vignette's code has to keep these passing.
 
+# starts = 0 on every fit (frm_no_starts()): the start check reaches the same
+# maximum on the vignette's fits, at several times the cost
+frm <- frm_no_starts
+
 # One dataset, built once: the fits below are the slow part and the
 # design is the same for all of them.
 rl_fixture <- local({

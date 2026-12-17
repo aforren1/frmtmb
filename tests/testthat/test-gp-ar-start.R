@@ -2,6 +2,10 @@
 # marginal with the AR term read exactly (R/gp-start.R, gp_marginal_ar()).
 # The reference density is written from the formula with no frmtmb code in it.
 
+# starts = 0 on every fit (frm_no_starts()): the warm start is the subject,
+# and the start check's refit would replace the point it reaches
+frm <- frm_no_starts
+
 # y - beta = f + e: f the field, sdgp^2 times the kernel plus the relative
 # nugget; e the AR(p) residual of brms's cov = FALSE form, started at zero in
 # each group, so A e is white noise for A = I - sum_k ar_k (lag k). Rows are in

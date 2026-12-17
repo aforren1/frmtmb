@@ -3,6 +3,10 @@
 # the vignette compares it with, so the vignette's claims cannot rot
 # silently.
 
+# starts = 0 on every fit (frm_no_starts()): the start check reaches the same
+# maximum on every fit the vignette shows, at several times the cost
+frm <- frm_no_starts
+
 # tabular method for the additive relationship matrix of a pedigree
 # sorted parents-first
 build_A <- function(ped) {

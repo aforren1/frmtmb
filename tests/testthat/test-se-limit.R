@@ -3,6 +3,10 @@
 # (R/se-check.R, se_edge_limit()). And a covariance interval of zero
 # width (R/confint.R, varcorr_trans_rows()).
 
+# starts = 0 on every fit (frm_no_starts()): the standard-error check at the
+# fit's own end is the subject, which the start check's refit would replace
+frm <- frm_no_starts
+
 limit_conds <- function(expr) {
   w <- character()
   m <- list()

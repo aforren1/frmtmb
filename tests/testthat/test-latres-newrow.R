@@ -2,6 +2,10 @@
 # read a wrong number in silence on the first build of 0.79.0. The references
 # hold no frmtmb reader: a fit with no latent, the draw's own closed form.
 
+# starts = 0 on every fit (frm_no_starts()): these tests read a new row's
+# numbers at a fit, not the start check's search for a higher one
+frm <- frm_no_starts
+
 lrn_data <- function(seed, sd_e = 0.06) {
   set.seed(seed)
   ng <- 8

@@ -3,6 +3,10 @@
 # warnings for a Laplace approximation that does not hold and for an
 # approximate field whose basis is too coarse.
 
+# starts = 0 on every fit (frm_no_starts()): these tests read where a field's
+# fit ends by its own route, which the start check's refit would replace
+frm <- frm_no_starts
+
 # rows from the step-field study
 gfd_ng <- function(case, n) {
   set.seed(74000 + 31 + n)

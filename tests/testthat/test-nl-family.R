@@ -8,6 +8,11 @@
 # intercept-only model. The file holds that for each family the table says
 # works, and each row of frm_compat("nl") it covers.
 
+# starts = 0 on every fit (frm_no_starts()): these tests read the body's
+# likelihood at the fit's own maximum, not the start check's search for a
+# higher one
+frm <- frm_no_starts
+
 nl_fam_data <- function(seed = 20261029, n = 300) {
   set.seed(seed)
   x <- round(rnorm(n), 3)

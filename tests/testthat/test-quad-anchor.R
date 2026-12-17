@@ -4,6 +4,10 @@
 # warning on 23 of 42 such fits, and the same rule ranked the stationary
 # escape's restarts.
 
+# starts = 0 on every fit (frm_no_starts()): the rule's anchor at the fit's
+# own end is the subject, which the start check's refit would replace
+frm <- frm_no_starts
+
 # the skew normal's log density on the tape, as a function of mu
 sn_lpdf_tape <- function(y, sigma, alpha) {
   fam <- skew_normal()

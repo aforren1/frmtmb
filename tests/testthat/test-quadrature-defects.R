@@ -9,6 +9,10 @@
 # optimum, which also gives back the conditional modes that the
 # marginalized objective no longer carries.
 
+# starts = 0 on every fit (frm_no_starts()): these tests read the rule at the
+# fit's own end, which the start check's refit would replace
+frm <- frm_no_starts
+
 #' @srrstats {G5.3} Return objects that should contain no missing or
 #'   undefined values are explicitly tested for their absence. These
 #'   tests sweep the whole post-fit surface after a quadrature fit,

@@ -4,6 +4,10 @@
 # from stats::dbeta(), pbeta() and qbeta() through that map, never from
 # the closed form the family itself evaluates.
 
+# starts = 0 on every fit (frm_no_starts()): these tests read the family at
+# the fit's own end, not the start check's search for a higher maximum
+frm <- frm_no_starts
+
 elf_ns <- asNamespace("frmtmb")
 
 # the log density through the logit-beta map: log dbeta(x) plus the log

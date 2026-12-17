@@ -103,8 +103,11 @@ jobs:
     # site alone. The seven extensions are 17 to 60 s each. The ceiling
     # below is therefore mostly for the dependency install, which is the
     # full Suggests of eight packages and is the part this box does not
-    # measure.
-    timeout-minutes: 90
+    # measure. At 0.90.0 the start check made the core articles 5.4
+    # times slower on that box (320 s to 1734 s; about 1120 s with
+    # case-studies' smocc fit turned off), and the build passed 90
+    # minutes here, where 0.89.1 took 26.
+    timeout-minutes: 120
     outputs:
       pages_mode: ${{ steps.pages.outputs.mode }}
     env:

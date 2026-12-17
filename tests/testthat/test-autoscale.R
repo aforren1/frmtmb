@@ -3,6 +3,10 @@
 # ordinary unscaled fit). ML is invariant under affine column
 # reparameterization, so hand-standardized references are exact.
 
+# starts = 0 on every fit (frm_no_starts()): the two-stage warm start is the
+# subject, and the start check's refit would replace the point it reaches
+frm <- frm_no_starts
+
 # Collect a fit together with every warning it raised.
 fit_catching <- function(expr) {
   w <- character(0)

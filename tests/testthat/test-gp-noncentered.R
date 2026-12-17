@@ -4,6 +4,10 @@
 # from the formula, with no frmtmb code in it. The designs are the ones that
 # failed on the centered field at a nugget of 1e-6 (measured on 0.78.0).
 
+# starts = 0 on every fit (frm_no_starts()): these tests read the field's
+# numbers at the fit's own end, not the start check's search for a higher one
+frm <- frm_no_starts
+
 gpnc_marginal <- function(p, y, x, se = NULL, nug = 1e-12) {
   u <- sort(unique(x))
   J <- match(x, u)

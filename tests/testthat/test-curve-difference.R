@@ -14,6 +14,11 @@
 ## BETWEEN two grids, which is the whole content of a difference. So the
 ## check runs on each half and the identities here carry the rest.
 
+# starts = 0 on every fit (frm_no_starts()): these tests read a difference
+# curve at the fit's own maximum, not the start check's search for a higher
+# one
+frm <- frm_no_starts
+
 sp_diff_data <- function(n = 400, seed = 3) {
   set.seed(seed)
   d <- data.frame(x = sort(stats::runif(n)),
@@ -24,7 +29,7 @@ sp_diff_data <- function(n = 400, seed = 3) {
 }
 
 sp_diff_fit <- function(d, k = 8) {
-  frmtmb::frm(frmtmb::bf(y ~ fac + s(x, by = fac, k = k)),
+  frm(frmtmb::bf(y ~ fac + s(x, by = fac, k = k)),
               family = stats::gaussian(), data = d)
 }
 
@@ -96,7 +101,7 @@ test_that("the difference variance is core's vcov(), where core has one", {
   d <- data.frame(x = stats::rnorm(120),
                   fac = factor(rep(c("A", "B"), 60)))
   d$y <- stats::rnorm(120, 1 + 2 * d$x + ifelse(d$fac == "B", 0.7, 0), 0.5)
-  fit <- frmtmb::frm(frmtmb::bf(y ~ fac * x), family = stats::gaussian(),
+  fit <- frm(frmtmb::bf(y ~ fac * x), family = stats::gaussian(),
                      data = d)
   nA <- data.frame(x = c(-1, 0, 1),
                    fac = factor("A", levels = levels(d$fac)))
@@ -330,7 +335,7 @@ sp_gp_fit <- function(n = 90, seed = 21) {
   # exact gp() carries a kriging residual rather than an indicator
   gx <- d$x[-1] - diff(d$x) / 2
   list(d = d,
-       fit = frmtmb::frm(frmtmb::bf(y ~ fac + gp(x)),
+       fit = frm(frmtmb::bf(y ~ fac + gp(x)),
                          family = stats::gaussian(), data = d),
        A = data.frame(x = gx, fac = factor("A", levels = levels(d$fac))),
        B = data.frame(x = gx, fac = factor("B", levels = levels(d$fac))))
@@ -434,7 +439,7 @@ test_that("a gp() difference at DIFFERENT positions carries the cross term", {
                    fac = factor(rep(c("A", "B"), length.out = length(xo))))
   ds$y <- sin(ds$x) + ifelse(ds$fac == "B", 0.5, 0) +
     stats::rnorm(length(xo), 0, 0.3)
-  fs <- frmtmb::frm(frmtmb::bf(y ~ fac + gp(x)),
+  fs <- frm(frmtmb::bf(y ~ fac + gp(x)),
                     family = stats::gaussian(), data = ds)
   gp_g <- c(0.125, 1.125, 2.125)
   mA <- data.frame(x = gp_g, fac = factor("A", levels = levels(ds$fac)))
@@ -463,7 +468,7 @@ test_that("a gp() difference at DIFFERENT positions carries the cross term", {
                   fac = factor(rep(c("A", "B"), length.out = m)))
   d$y <- sin(pi * d$x) + stats::rnorm(20, 0, 0.5)[d$g] +
     ifelse(d$fac == "B", 0.4, 0) + stats::rnorm(m, 0, 0.3)
-  fit <- frmtmb::frm(frmtmb::bf(y ~ fac + s(x, k = 6) + (1 | g)),
+  fit <- frm(frmtmb::bf(y ~ fac + s(x, k = 6) + (1 | g)),
                      family = stats::gaussian(), data = d)
   g1 <- data.frame(x = seq(0.05, 0.95, length.out = 12),
                    fac = factor("A", levels = levels(d$fac)),
@@ -486,7 +491,7 @@ sp_bygp_fit <- function(n, seed) {
   # the smoothing sds run to 0, so they have no standard error, and
   # frm() says so; the difference is what is tested
   fit <- withCallingHandlers(
-    frmtmb::frm(frmtmb::bf(y ~ fac + s(x, by = fac, k = 6) + gp(x)),
+    frm(frmtmb::bf(y ~ fac + s(x, by = fac, k = 6) + gp(x)),
                 family = stats::gaussian(), data = d),
     warning = function(w) {
       if (grepl("Standard errors are not available", conditionMessage(w),

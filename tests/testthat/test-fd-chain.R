@@ -5,6 +5,11 @@
 # unseen gp() position, which the route left out. The counts on 0.67.0
 # were 330 for the 160-coefficient gp() at three new rows.
 
+# starts = 0 on every fit (frm_no_starts()): these tests read fitted()'s
+# finite differences at a fit, not the start check's search for a higher
+# maximum
+frm <- frm_no_starts
+
 fdc_fit <- local({
   memo <- NULL
   function() {

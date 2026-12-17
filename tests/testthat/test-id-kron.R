@@ -11,6 +11,11 @@
 # model, fitted independently, agreeing on the log likelihood, the
 # variance components and the fixed effects.
 
+# starts = 0 on every fit (frm_no_starts()): these tests read the merged block
+# against the long-format model, not the start check's search for a higher
+# maximum
+frm <- frm_no_starts
+
 # The pedigree generator of vignette("case-studies") section 1b, under
 # names of its own so the two test files can share a session.
 kron_pedigree <- function(nsire, ndam_per, noff) {

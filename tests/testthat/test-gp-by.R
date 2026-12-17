@@ -5,6 +5,11 @@
 # integrates every latent field exactly. brms's own data and Stan program
 # are compared in the gated blocks at the end.
 
+# starts = 0 on every fit (frm_no_starts()): these tests read each sub-GP
+# against its closed form at the fit's own maximum, not the start check's
+# search
+frm <- frm_no_starts
+
 gpby_data <- function(n = 60, seed = 5) {
   set.seed(seed)
   d <- data.frame(x = round(stats::runif(n, 0, 6), 1),

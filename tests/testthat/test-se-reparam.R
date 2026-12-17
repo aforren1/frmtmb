@@ -3,6 +3,10 @@
 # back, and every consumer reading it through its factor
 # (R/se-reparam.R).
 
+# starts = 0 on every fit (frm_no_starts()): the standard errors at the fit's
+# own end are the subject, which the start check's refit would replace
+frm <- frm_no_starts
+
 reparam_conds <- function(expr) {
   w <- character()
   v <- withCallingHandlers(expr, warning = function(x) {

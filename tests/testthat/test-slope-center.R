@@ -7,6 +7,10 @@
 # covariance is mapped back exactly, and the outer Hessian is taken in
 # the centered coordinates.
 
+# starts = 0 on every fit (frm_no_starts()): the centered slopes' own route to
+# the maximum is the subject, which the start check's refit would replace
+frm <- frm_no_starts
+
 slopecenter_data <- function(design, seed, s = 3) {
   set.seed(seed)
   g <- factor(rep(1:20, each = 15))

@@ -3,6 +3,11 @@
 # Stan program; this file holds what needs no brms: the law of the latents, an
 # exact marginal likelihood, the refusals, and the readers.
 
+# starts = 0 on every fit (frm_no_starts()): these tests read the latents'
+# likelihood and readers at a fit, not the start check's search for a higher
+# one
+frm <- frm_no_starts
+
 lr_data <- function(seed = 167, G = 12L, K = 5L, sd = 1) {
   set.seed(seed)
   d <- expand.grid(t = seq_len(K), g = factor(seq_len(G)))

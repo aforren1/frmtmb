@@ -1,6 +1,11 @@
 # ps(): a penalized coefficient block whose VALUE a nonlinear body
 # consumes.
 
+# starts = 0 on every fit (frm_no_starts()): these tests read a ps() block's
+# likelihood and readers at the fit's own maximum, not the start check's
+# search
+frm <- frm_no_starts
+
 test_that("the branch-free basis agrees with splines::splineDesign", {
   knots <- frmtmb:::ps_knots(0, 1.5, 12L, 4L)
   W <- frmtmb:::ps_weights(knots, 4L)

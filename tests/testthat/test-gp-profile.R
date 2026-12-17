@@ -4,6 +4,10 @@
 # together, which no start for the field alone reaches. Rows: the gsigma
 # rows of a measured sweep.
 
+# starts = 0 on every fit (frm_no_starts()): the profile start is the subject,
+# and the start check's refit would replace the point it reaches
+frm <- frm_no_starts
+
 gpp_row <- function(curve, n, seed, k = 0) {
   set.seed(74000 + seed * 31 + n)
   x <- sort(round(stats::runif(n, 0, 10), 4))

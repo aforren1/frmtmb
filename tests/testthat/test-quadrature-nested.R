@@ -8,6 +8,10 @@
 # R/quadrature-nested.R; crossed blocks, more than two blocks and a
 # tape above the memory limit are refused by name.
 
+# starts = 0 on every fit (frm_no_starts()): these tests read the rule at the
+# fit's own end, not the start check's search for a higher one
+frm <- frm_no_starts
+
 quad_nest_data <- function(seed = 20261020) {
   set.seed(seed)
   ng <- 12; nt <- 6; n <- ng * nt

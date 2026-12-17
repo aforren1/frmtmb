@@ -2,6 +2,10 @@
 # Every verdict is asserted on 20 draws of the response a few ulps apart
 # (y * (1 + 2e-15 k)), so none rests on one rounding.
 
+# starts = 0 on every fit (frm_no_starts()): the flat-direction test at the
+# reported point is the subject, which the start check's refit would replace
+frm <- frm_no_starts
+
 cf_ns <- asNamespace("frmtmb")
 cf_draws <- 0:19
 cf_ulp <- function(d, k) {

@@ -3,6 +3,11 @@
 # warning at the nugget, and standard errors in units. References are written
 # from the formula with no frmtmb code in them.
 
+# starts = 0 on every fit (frm_no_starts()): these tests read where the gp()
+# start and the descent from it end, which the start check's refit would
+# replace
+frm <- frm_no_starts
+
 # the profile of the marginal over length scale and noise ratio
 gs_prof <- function(y, x, q) {
   u <- sort(unique(x))
