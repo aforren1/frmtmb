@@ -89,7 +89,7 @@ test_that("an aliased pair of variances is undetermined on every seed", {
   }
 })
 
-test_that("a student-t block beside a gaussian one on its columns is no alias", {
+test_that("a student-t block beside a gaussian on its columns is no alias", {
   # the sum of a t latent and a gaussian one is not the gaussian of the
   # summed covariance: along the curve sd_a^2 + sd_b^2 fixed the
   # objective of this model moved 0.153 and 0.031 on seeds 1 and 2, so
@@ -618,7 +618,7 @@ test_that("a degenerate mixture component's record holds its parameters", {
   }
 })
 
-test_that("a degenerate mixture component is an SE verdict under every check_se", {
+test_that("a degenerate mixture component reads se under every check_se", {
   skip_on_cran()
   # the data of the test above. Under check_se = "ignore" no threshold
   # has a standard error to name the component by, so the verdict is

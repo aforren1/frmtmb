@@ -1,140 +1,5 @@
-# frmtmb (development version)
+# frmtmb 0.90.0
 
-* BREAKING: the observation-level check also gives its verdict ("olre")
-  where `sigma` is an intercept and one `mo()` term, as in
-  `bf(y ~ x + (1 | obs), sigma ~ mo(z))`. The `mo()` term reaches every
-  monotone set of cell values over the levels of `z`. A change of the
-  observation-level variance keeps the order of the cell variances. So
-  each level identifies only the sum of the two variances. Before, such
-  a fit read "se" with the reason "lost_se", which does not say why.
-  The verdict names the simplex of the `mo()` term too. It needs the
-  same `w * exp(-2 * o)` on every row, where `w` is the weight and `o`
-  the offset of `sigma`.
-* BREAKING: the observation-level check no longer warns where `sigma`
-  has a random effect, as in `sigma ~ 1 + (1 | h)`. The check did not
-  see the random effect. It gave the verdict "olre" on fits whose two
-  standard deviations have standard errors. The normal law of the group
-  effects separates the two, but only weakly.
-* BREAKING: the observation-level check no longer warns on weights that
-  do not sum to the rows with a positive weight in each cell of `sigma`.
-  A weight multiplies the log-likelihood of its row, so such weights
-  identify the split between the two variances. Before, constant weights
-  of 0.5, or weights of 0.5 and 1.2 with a `sigma` offset that cancels
-  them in `w * exp(-2 * o)`, gave the verdict "olre". Such fits have
-  their maximum with the observation-level standard deviation at 0, and
-  now read "edge".
-* BREAKING: the one-level check ("nlev_1") also looks through a
-  nonlinear formula. A one-level term on one nlpar can be lost where the
-  formula reads that nlpar and another only through their sum (`a + b`,
-  `exp(a + b)`). It is lost where the fixed design of the other nlpar
-  holds the column of the term, as in
-  `bf(y ~ a + b, a ~ 1, b ~ 0 + (1 | g), nl = TRUE)` with one level of
-  `g`. Before, such a fit read "edge" with the boundary message only.
-* The observation-level check runs its test of the cells of `sigma`
-  only on a block with one level per row. Before, it ran on every
-  grouped block, at a cost of 0.11 s per block at 1e5 rows and 1.2 s at
-  1e6 rows.
-* `?frmtmb_control` states the observation-level rule in full. In each
-  cell of `sigma`, `w * exp(-2 * o)` must be the same on every row, and
-  the weights must sum to the rows with a positive weight. A numeric
-  predictor of `sigma` with two values is in effect a factor, so the
-  check applies to it. A student response is not checked. Its tails
-  separate the two variances where `nu` is small, and their standard
-  errors become large as `nu` grows.
-* BREAKING: a threshold of `thres()` that bounds only categories no row
-  takes, and the cutpoints of `ordbeta()` with no exact 0 or no exact 1,
-  have no standard error. `vcov()`, `fixef()`, `summary()` and
-  `confint()` show `NaN` for them, with the reason, where they showed
-  finite numbers such as 1520 for a `thres()` `Intercept[3]`. The
-  verdicts (reasons "thres_unplaced" and "ordbeta_no_max") are now of
-  level "edge" (class `frmtmb_cert_edge`, still a warning), not "se".
-  The other standard errors are kept. Predictions hold the run-off
-  directions at their estimates. A prediction that the run-off moves by
-  more than a small share of its standard error (under the `cauchit`
-  and `softit` links, by any amount) has none: `fitted()`
-  gives `NaN`, with the warning `frmtmb_se_lost_prediction`, for the
-  probability of a category that no row takes under `thres()`, where
-  `acat()` and `threshold = "sum_to_zero"` gave a finite one. The
-  categories the rows take keep theirs. With no exact 0 alone, `xi` and
-  `kappa` run off together and `xi + kappa` stays placed, so a contrast
-  of `xi ~ g` keeps its standard error, as does `fitted()`.
-* BREAKING: when the standard-error check finds coefficients that ran
-  off toward the end of their range, along which the likelihood gains
-  no more than its tolerance, the verdict is now of level "edge" (reason
-  "runoff", class `frmtmb_cert_edge`, still a warning), as separation
-  is, and not "se" (reason "lost_se", class `frmtmb_cert_se`). This
-  covers every such end and the parameters it leaves undetermined: a
-  poisson level whose counts are all 0, a gaussian whose every row is
-  right-censored (all three parameters), and a probability slope that
-  separates. Their standard errors were `NaN` already; their label in
-  `fit$cert$evidence$se_lost` stays "limit". An end along which the
-  likelihood still rises stays "se". Under
-  `frmtmb_control(check_se = "stop")` the error has the edge class.
-* Under `threshold = "sum_to_zero"`, `thres()` with one empty category
-  at the top no longer warns that its threshold runs off: the
-  thresholds sum to zero, so the last one cannot run off alone, and the
-  fit has a maximum. With more empty categories, only the gaps between
-  their thresholds run off, and the first gaps keep their standard
-  errors.
-* BREAKING: the flat-direction test of the certificate reads a flat
-  natural reading again in the coordinates of the fixed designs and
-  clears it only at a ratio of 1e-3 or more (was 1e-6). Where the
-  differences of that reading are too asymmetric, it reads the natural
-  Hessian in coordinates that the data fix: the fixed designs, and the
-  parameters a nonlinear body is affine in, whitened by their columns.
-  The body's other parameters keep their own coordinates, so a ridge in
-  them stays flat. A degree-6 polynomial beside a nearly unidentified
-  `A * exp(-k * z)` is now certified on 15 of 20 rounding draws, all
-  20 at its maximum, with standard errors within 1% of `lm()`'s with `A`
-  and `k` held; it was "undetermined". On the other 5 the standard-error
-  check still loses the polynomial's standard errors (level "se").
-* BREAKING: a standard error that the standard-error check loses because
-  the data do not determine a direction gives the level "undetermined"
-  (new reason "lost_flat"), not "se". The same direction had two levels
-  by how flat it was: a poisson `y ~ x` whose slope runs along a ray
-  level to 1e-6 read "undetermined" with two counts 1e-3 apart at its
-  top and "se" with them 1e-4 or 1e-5 apart. It now reads
-  "undetermined" at all three. A loss along an exact null is
-  "undetermined" whatever tier or test reads it: a direction that a
-  fixed design makes exactly flat, a `mo()` simplex step that no row
-  reads, and the split of two gaussian group terms on the same columns,
-  such as `(1 | g) + (1 | g2)` with `g2` a relabeled `g` (it read "se"
-  on 6 of 10 seeds). Any other direction in the flat part of the check's
-  Hessian is "undetermined" only where the flat-direction test confirms
-  it, so an alias with no exact null (a residual sd against an
-  observation-level variance where no `olre` verdict fires) can still
-  read "se" by rounding. A loss at an edge (a group sd that the
-  likelihood ignores below its estimate, a `gp()` field whose sd and
-  length scale run together to its white limit, a coefficient run off,
-  a downward direction that a step does not confirm) keeps "se", and
-  so does a direction another verdict names, which keeps that verdict's
-  level.
-* `vcov()` no longer gives NaN for parameters that a flat verdict does
-  not name. The verdict's directions can load slightly on other
-  parameters (below the 0.1 that names a parameter), and the
-  standard-error check took those parameters as lost.
-* A quadrature fit that stops on an optimizer's failure code is now
-  settled at the same Newton bound as the fit end,
-  `min(2e-5, grad_tol)`; it used 1e-5. A Newton gain between the two
-  bounds gave an "unsettled" verdict at a point the fit end certified.
-* The "nl_limit" verdict (a nonlinear body on a ridge to a linear limit)
-  names its parameters in `fit$cert$reasons$nl_limit$pars`, and they
-  have no standard error (NaN, as the flat verdict gave them). The
-  flat-direction test holds them, so the ridge gets one warning where
-  it got two.
-* BREAKING: the flat-direction warnings say "At the reported point" in
-  place of "At the optimum": the point they describe is not known to be
-  one. A test that matches the old words must change.
-* BREAKING: `frm_warning(cert = )`: a reason that the certificate does
-  not have is an error of the caller's class, not an internal error of
-  frmtmb; an explicit `call. = TRUE` is an error, where it was ignored
-  (`call. = FALSE`, or no `call.`, is accepted). The help of
-  `frm_warning()` lists the reasons by level, generated from the table of
-  reasons. An extension cannot add a reason.
-* BREAKING: `frm_bootstrap()` marks a replicate as converged from the
-  verdicts of its refit: a replicate is not converged only where a
-  verdict is "short". A stop on an optimizer's failure code at a
-  measured maximum was not converged; it is now.
 ## The start check
 
 * BREAKING: a fit of tier T3 (a nonlinear body, a `gp()` term, a random
@@ -197,11 +62,13 @@
 * The start check does not run on a fit whose own verdict says that it
   runs toward a limit or an edge (separation, a Frechet `nu` at its
   edge, ordbeta cutpoints, a prior's infinite end, a nonlinear body's
-  pole wall or ridge to a limit, an `asym_laplace()` quantile that runs
-  out). A start would only follow the fit there, and that verdict
-  stands. A `gp()` length scale at its white limit, or a pole gap
-  that the data do not place, is not such a verdict, so the check runs
-  there.
+  pole wall, an `asym_laplace()` quantile that runs out). A start would
+  only follow the fit there, and that verdict stands. A `gp()` length
+  scale at its white limit, or a pole gap that the data do not place, is
+  not such a verdict, so the check runs there.
+* The start check also runs on a fit that ends on a ridge toward a
+  nonlinear term's linear limit. On such a ridge it can find a higher
+  maximum inside, and it then returns the fit from there.
 * On a quadrature fit, each end is read with the rule anchored at that
   end, which can misread a point where a standard deviation is near 0.
   There a higher end whose second fit does not end above the first is
@@ -240,6 +107,153 @@
   outside it. `asym_laplace()` states a scale floor: every observation's
   scale at least 1e-8 times the median scale. The floor is not measured;
   it excludes the collapse of the scale onto one observation.
+
+## The certificate of a fit
+
+* BREAKING: the flat-direction test of the certificate reads a flat
+  natural reading again in the coordinates of the fixed designs and
+  clears it only at a ratio of 1e-3 or more (was 1e-6). Where the
+  differences of that reading are too asymmetric, it reads the natural
+  Hessian in coordinates that the data fix: the fixed designs, and the
+  parameters a nonlinear body is affine in, whitened by their columns.
+  The body's other parameters keep their own coordinates, so a ridge in
+  them stays flat. A degree-6 polynomial beside a nearly unidentified
+  `A * exp(-k * z)` is now certified on 15 of 20 rounding draws, all
+  20 at its maximum, with standard errors within 1% of `lm()`'s with `A`
+  and `k` held; it was "undetermined". On the other 5 the standard-error
+  check still loses the polynomial's standard errors (level "se").
+* BREAKING: a standard error that the standard-error check loses because
+  the data do not determine a direction gives the level "undetermined"
+  (new reason "lost_flat"), not "se". The same direction had two levels
+  by how flat it was: a poisson `y ~ x` whose slope runs along a ray
+  level to 1e-6 read "undetermined" with two counts 1e-3 apart at its
+  top and "se" with them 1e-4 or 1e-5 apart. It now reads
+  "undetermined" at all three. A loss along an exact null is
+  "undetermined" whatever tier or test reads it: a direction that a
+  fixed design makes exactly flat, a `mo()` simplex step that no row
+  reads, and the split of two gaussian group terms on the same columns,
+  such as `(1 | g) + (1 | g2)` with `g2` a relabeled `g` (it read "se"
+  on 6 of 10 seeds). Any other direction in the flat part of the check's
+  Hessian is "undetermined" only where the flat-direction test confirms
+  it, so an alias with no exact null (a residual sd against an
+  observation-level variance where no `olre` verdict fires) can still
+  read "se" by rounding. A loss at an edge (a group sd that the
+  likelihood ignores below its estimate, a `gp()` field whose sd and
+  length scale run together to its white limit, a coefficient run off
+  that the check labels "flat" and not "limit", such as a zero-inflation
+  intercept far below 0, a downward direction that a step does not
+  confirm) keeps "se", and
+  so does a direction another verdict names, which keeps that verdict's
+  level.
+* BREAKING: `vcov()` no longer gives NaN for parameters that a flat verdict does
+  not name. The verdict's directions can load slightly on other
+  parameters (below the 0.1 that names a parameter), and the
+  standard-error check took those parameters as lost.
+* BREAKING: a quadrature fit that stops on an optimizer's failure code is now
+  settled at the same Newton bound as the fit end,
+  `min(2e-5, grad_tol)`; it used 1e-5. A Newton gain between the two
+  bounds gave an "unsettled" verdict at a point the fit end certified.
+* BREAKING: the "nl_limit" verdict (a nonlinear body on a ridge to a
+  linear limit) names its parameters in
+  `fit$cert$reasons$nl_limit$pars`, and they
+  have no standard error (NaN, as the flat verdict gave them). The
+  flat-direction test holds them, so the ridge gets one warning where
+  it got two.
+* BREAKING: the flat-direction warnings say "At the reported point" in
+  place of "At the optimum": the point they describe is not known to be
+  one. A test that matches the old words must change.
+* BREAKING: `frm_warning(cert = )`: a reason that the certificate does
+  not have is an error of the caller's class, not an internal error of
+  frmtmb; an explicit `call. = TRUE` is an error, where it was ignored
+  (`call. = FALSE`, or no `call.`, is accepted). The help of
+  `frm_warning()` lists the reasons by level, generated from the table of
+  reasons. An extension cannot add a reason.
+* BREAKING: `frm_bootstrap()` marks a replicate as converged from the
+  verdicts of its refit: a replicate is not converged only where a
+  verdict is "short". A stop on an optimizer's failure code at a
+  measured maximum was not converged; it is now.
+
+## Standard errors at a run-off
+
+* BREAKING: a threshold of `thres()` that bounds only categories no row
+  takes, and the cutpoints of `ordbeta()` with no exact 0 or no exact 1,
+  have no standard error. `vcov()`, `fixef()`, `summary()` and
+  `confint()` show `NaN` for them, with the reason, where they showed
+  finite numbers such as 1520 for a `thres()` `Intercept[3]`. The
+  verdicts (reasons "thres_unplaced" and "ordbeta_no_max") are now of
+  level "edge" (class `frmtmb_cert_edge`, still a warning), not "se".
+  The other standard errors are kept. Predictions hold the run-off
+  directions at their estimates. A prediction that the run-off moves by
+  more than a small share of its standard error (under the `cauchit`
+  and `softit` links, by any amount) has none: `fitted()`
+  gives `NaN`, with the warning `frmtmb_se_lost_prediction`, for the
+  probability of a category that no row takes under `thres()`, where
+  `acat()` and `threshold = "sum_to_zero"` gave a finite one. The
+  categories the rows take keep theirs. With no exact 0 alone, `xi` and
+  `kappa` run off together and `xi + kappa` stays placed, so a contrast
+  of `xi ~ g` keeps its standard error, as does `fitted()`.
+* BREAKING: when the standard-error check finds coefficients that ran
+  off toward the end of their range, along which the likelihood gains
+  no more than its tolerance, the verdict is now of level "edge" (reason
+  "runoff", class `frmtmb_cert_edge`, still a warning), as separation
+  is, and not "se" (reason "lost_se", class `frmtmb_cert_se`). This
+  covers every such end and the parameters it leaves undetermined: a
+  poisson level whose counts are all 0, a gaussian whose every row is
+  right-censored (all three parameters), and a probability slope that
+  separates. Their standard errors were `NaN` already; their label in
+  `fit$cert$evidence$se_lost` stays "limit". An end along which the
+  likelihood still rises stays "se". Under
+  `frmtmb_control(check_se = "stop")` the error has the edge class.
+* BREAKING: under `threshold = "sum_to_zero"`, `thres()` with one empty category
+  at the top no longer warns that its threshold runs off: the
+  thresholds sum to zero, so the last one cannot run off alone, and the
+  fit has a maximum. With more empty categories, only the gaps between
+  their thresholds run off, and the first gaps keep their standard
+  errors.
+
+## The observation-level and one-level checks
+
+* BREAKING: the observation-level check also gives its verdict ("olre")
+  where `sigma` is an intercept and one `mo()` term, as in
+  `bf(y ~ x + (1 | obs), sigma ~ mo(z))`. The `mo()` term reaches every
+  monotone set of cell values over the levels of `z`. A change of the
+  observation-level variance keeps the order of the cell variances. So
+  each level identifies only the sum of the two variances. Before, such
+  a fit read "se" with the reason "lost_se", which does not say why.
+  The verdict names the simplex of the `mo()` term too. It needs the
+  same `w * exp(-2 * o)` on every row, where `w` is the weight and `o`
+  the offset of `sigma`.
+* BREAKING: the observation-level check no longer warns where `sigma`
+  has a random effect, as in `sigma ~ 1 + (1 | h)`. The check did not
+  see the random effect. It gave the verdict "olre" on fits whose two
+  standard deviations have standard errors. The normal law of the group
+  effects separates the two, but only weakly.
+* BREAKING: the observation-level check no longer warns on weights that
+  do not sum to the rows with a positive weight in each cell of `sigma`.
+  A weight multiplies the log-likelihood of its row, so such weights
+  identify the split between the two variances. Before, constant weights
+  of 0.5, or weights of 0.5 and 1.2 with a `sigma` offset that cancels
+  them in `w * exp(-2 * o)`, gave the verdict "olre". Such fits have
+  their maximum with the observation-level standard deviation at 0, and
+  now read "edge".
+* BREAKING: the one-level check ("nlev_1") also looks through a
+  nonlinear formula. A one-level term on one nlpar can be lost where the
+  formula reads that nlpar and another only through their sum (`a + b`,
+  `exp(a + b)`). It is lost where the fixed design of the other nlpar
+  holds the column of the term, as in
+  `bf(y ~ a + b, a ~ 1, b ~ 0 + (1 | g), nl = TRUE)` with one level of
+  `g`. Before, such a fit read "edge" with the boundary message only.
+* The observation-level check runs its test of the cells of `sigma`
+  only on a block with one level per row. Before, it ran on every
+  grouped block, at a cost of 0.11 s per block at 1e5 rows and 1.2 s at
+  1e6 rows.
+* `?frmtmb_control` states the observation-level rule in full. In each
+  cell of `sigma`, `w * exp(-2 * o)` must be the same on every row, and
+  the weights must sum to the rows with a positive weight. A numeric
+  predictor of `sigma` with two values is in effect a factor, so the
+  check applies to it. A student response is not checked. Its tails
+  separate the two variances where `nu` is small, and their standard
+  errors become large as `nu` grows.
 
 # frmtmb 0.89.1
 

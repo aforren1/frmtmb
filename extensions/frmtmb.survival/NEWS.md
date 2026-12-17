@@ -1,4 +1,4 @@
-# frmtmb.survival (development version)
+# frmtmb.survival 0.6.1
 
 Needs frmtmb 0.90.0. The families state their tier with the `tier`
 argument of `frmtmb_family()`, which frmtmb 0.90.0 adds.

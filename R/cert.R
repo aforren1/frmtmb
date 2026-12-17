@@ -53,9 +53,10 @@
 #'     search that did not settle, a proof that is only local, a stop
 #'     at a pole or a saddle, a higher point that only one start of the
 #'     start check reached (the search may be thin there; the fit need
-#'     not be wrong), or a start check whose fit from a higher end failed, did not
-#'     end above the first fit ("lost"), or is not at a maximum by its
-#'     own checks ("irregular"). A quadrature rule that did not settle or
+#'     not be wrong), or a start check whose fit from a higher end
+#'     failed, did not end above the first fit ("lost"), or is not at a
+#'     maximum by its own checks ("irregular"). A quadrature rule that did
+#'     not settle or
 #'     ran off, a local mode of a posterior that has no maximum, a stop
 #'     at the end of a prior's support that is not shown to be the
 #'     maximum, and a family's objective that is a floor at the estimate

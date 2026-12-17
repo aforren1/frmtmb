@@ -513,8 +513,9 @@ test_that("a gap fit that lost another direction warns in get_vcov()", {
   skip_if_not_installed("marginaleffects")
   # (mo(x) | g) with x in 1, 2, 5 (seed 23). Stopped short
   # by an iteration cap (the start check, which would leave the stop, off),
-  # the covariance on the determined directions is NaN itself. The first build of this change returned NaN in every
-  # entry with no warning; 0.76.0 kept the coefficient block and warned,
+  # the covariance on the determined directions is NaN itself. The first
+  # build of this change returned NaN in every entry with no warning;
+  # 0.76.0 kept the coefficient block and warned,
   # and so does this one
   set.seed(23)
   n <- 300

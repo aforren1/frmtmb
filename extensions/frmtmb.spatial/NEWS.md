@@ -1,4 +1,4 @@
-# frmtmb.spatial (development version)
+# frmtmb.spatial 0.6.0
 
 * BREAKING: `sar()` warns that rho runs to an end of its interval only
   where the likelihood has no maximum there: where the model's residuals

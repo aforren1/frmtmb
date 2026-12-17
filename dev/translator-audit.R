@@ -93,12 +93,12 @@ res <- local(envir = E, {
     if (!is.null(spec$l1_points)) {
       lapply(0:2, function(k) eq_frm_fit(spec_l1, ctrl = list(
         optimizer = eq_jitter_optimizer(spec$l1_points$scale, k),
-        restarts = 0, check_se = "ignore")))
+        restarts = 0, starts = 0, check_se = "ignore")))
     } else {
       f0 <- suppressWarnings(eq_frm_fit(spec_l1))
       c(list(f0), lapply(c(1, -1), function(s) {
         suppressWarnings(eq_frm_fit(spec_l1, ctrl = list(
-          optimizer = eq_step_optimizer(s), restarts = 0,
+          optimizer = eq_step_optimizer(s), restarts = 0, starts = 0,
           check_se = "ignore")))
       }))
     }

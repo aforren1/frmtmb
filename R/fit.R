@@ -3399,6 +3399,12 @@ sdr_of <- function(fit) {
 #'   }
 #'   frm(..., control = frmtmb_control(optimizer = nlopt))
 #'   ```
+#'
+#'   The start check (see `starts`) runs nlminb from its starts, whatever
+#'   the optimizer, and can return a fit from a higher point than this
+#'   optimizer reached. The restarts (`restarts`) also move the point.
+#'   To get the point that one run of this optimizer returns, set
+#'   `restarts = 0` and `starts = 0`.
 #' @param optCtrl Control list passed to the built-in optimizers
 #'   ([stats::nlminb()] / [stats::optim()]). `optimizer = "optim"` runs
 #'   the `"L-BFGS-B"` method, and passes `maxit`, `factr`, `pgtol`,
@@ -3814,11 +3820,13 @@ sdr_of <- function(fit) {
 #'   `frmtmb_cert_undetermined` says so.
 #'
 #'   A fit whose own verdict says that it runs toward a limit or an edge
-#'   (separation, a nonlinear body's pole wall or ridge, an asymmetric
-#'   Laplace quantile that runs out, and the like) runs no start check. A
-#'   start would only follow such a fit to that limit, and the verdict
-#'   stands. A `gp()` length scale at its white limit is not such a
-#'   verdict: the likelihood is level along that length scale only.
+#'   (separation, a nonlinear body's pole wall, an asymmetric Laplace
+#'   quantile that runs out, and the like) runs no start check. A start
+#'   would only follow such a fit to that limit, and the verdict stands.
+#'   A `gp()` length scale at its white limit is not such a verdict: the
+#'   likelihood is level along that length scale only. Nor is a nonlinear
+#'   body's ridge to its linear limit: the ridge has no maximum, but the
+#'   body can have a higher maximum inside, which the starts can find.
 #'
 #'   On a model with centered coordinates and no prior (a random slope
 #'   that autoscale centers), the starts run in those coordinates, where

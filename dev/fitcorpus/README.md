@@ -36,8 +36,7 @@ Run every script from the worktree root.
 | `data/defect-candidates.tsv`, `data/defect-decisions.tsv` | Every DEFECT candidate with its source and decision; the lane's decisions on candidates no considered row covers. |
 | `data/controls.tsv`, `data/controls-ext.tsv` | The generated core controls; the hand-written controls (extension controls and core controls written for a class or a fit path) with their sources. |
 | `data/baseline-088.tsv` | The baseline run on frmtmb 0.88.0 (`rellib-r29`). |
-| `data/baseline-089.tsv` | The baseline run on frmtmb 0.89.1 (`rellib-r31`: CRAN's RTMB 3.0 and TMB 1.9.27, brms 2.24.0). Compare a build with this file, not with baseline-088: the RTMB build moves draws. |
-| `data/baseline-089-new.tsv` | The cases added in round R2, run on frmtmb 0.89.1 (`rellib-r31`), in `baseline-088.tsv`'s columns. The consolidation binds it with the old cases' run. |
+| `data/baseline-089.tsv` | The baseline run on frmtmb 0.89.1 (`rellib-r31`: CRAN's RTMB 3.0 and TMB 1.9.27, brms 2.24.0), every case: 254 cases (51 DEFECT, 194 CONTROL, 9 NOREPRO), 5065 draws. The 199 cases of baseline-088 and the 55 cases added in round R2 were run apart, on the same library, and bound into one file at the 0.90.0 release. Compare a build with this file, not with baseline-088: the RTMB build moves draws. |
 | `rscript.sh` | Runs `Rscript` with Rtools at the end of `PATH`. |
 
 ## Case format

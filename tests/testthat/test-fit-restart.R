@@ -249,9 +249,13 @@ test_that("a ridge that bends is read after a step across it", {
   # warns, and the check itself finds the
   # ridge from each. On the ridge only a * b is determined, so the flat
   # test names a and b too: inside the limit warning at code 0, and in a
-  # warning of its own at code 1, where the stop is short
+  # warning of its own at code 1, where the stop is short. The subject is
+  # the first fit's reading of the ridge, so the start check is off: it
+  # finds a point 0.09 higher on the ridge's other branch (b < 0), where
+  # the flat test, not the limit, explains the fit
   got <- fit_conds(frm(bf(y ~ a * (exp(b * x) - 1), a + b ~ 1, nl = TRUE),
-                       data = d, start = list(beta = c(2, 0.5))),
+                       data = d, start = list(beta = c(2, 0.5)),
+                       control = frmtmb_control(starts = 0)),
                    allowed = c("The data do not determine the coefficients",
                                "Optimizer did not report convergence",
                                "Large maximum absolute gradient",
@@ -1212,42 +1216,58 @@ test_that("a fit on a ridge beyond a band is restarted past its other end", {
             1e-6 * gap)
 })
 
-test_that("a ridge to a linear limit is said once, by the limit warning", {
-  skip_on_cran()
-  # the ridge fit above (seed 9002, K far out): the limit warning named
-  # no parameter, so the flat test named the pair again in a second
-  # warning, on 13 of 20 ulp draws of xp
-  fm <- bf(y | trials(nt) ~ Vm * xp / (K + xp), Vm + K ~ 1, nl = TRUE)
-  ctl <- frmtmb_control(nl_starts = FALSE)
+mm_ridge_data <- function() {
   set.seed(9002)
   xp <- runif(200, 0.1, 5)
   d0 <- data.frame(xp = xp, nt = 10L)
   d0$y <- rbinom(200, 10, plogis(-0.5 * xp / (-6 + xp)))
+  d0
+}
+
+test_that("the start check leaves a ridge to a linear limit for the maximum", {
+  skip_on_cran()
+  # the ridge fit above (seed 9002, K far out): the first fit stops on a
+  # ridge to the body's linear limit on every ulp draw of xp, 8.31 below
+  # an interior maximum (Vm -0.94, K -7.38; the data are drawn at Vm
+  # -0.5, K -6). The ridge has no maximum, but the body has one inside,
+  # so the start check runs there; when the ridge verdict was on its
+  # no-maximum list, 13 of 20 draws stayed on the ridge
+  fm <- bf(y | trials(nt) ~ Vm * xp / (K + xp), Vm + K ~ 1, nl = TRUE)
+  ctl <- frmtmb_control(nl_starts = FALSE)
+  d0 <- mm_ridge_data()
+  ll_max <- -353.624261
   for (k in 0:19) {
     d <- d0
     d$xp <- d0$xp * (1 + 2e-15 * k)
-    off <- suppressMessages(allow_warnings(
-      frm(fm, family = binomial(), data = d, control = ctl),
-      allowed = c("Standard errors are not available",
-                  "The data do not determine the coefficients",
-                  "did not report convergence", "gradient",
-                  "the data do not determine a combination")))
+    # one start of 16 reaches the maximum, so the moved fit is short with
+    # the starts_disagree warning, the only warning
+    got <- fit_conds(frm(fm, family = binomial(), data = d, control = ctl),
+                     allowed = "The search may be thin there")
+    fit <- got$value
     info <- paste(k)
-    rs <- off$cert$reasons
-    # on every draw the ridge is named once, by the limit warning or by
-    # the flat test (a draw the limit probe does not take), and Vm and K
-    # have no standard error: an undetermined fit's named SEs are NaN
-    expect_true(xor("nl_limit" %in% names(rs), "flat" %in% names(rs)),
-                info = info)
-    expect_true(all(is.nan(suppressWarnings(sqrt(diag(vcov(off)))))),
-                info = info)
-    if ("nl_limit" %in% names(rs)) {
-      # the parameters the limit moves, by their outer names
-      expect_gt(length(rs$nl_limit$pars), 0L)
-      expect_true(all(rs$nl_limit$pars %in% outer_par_names(off)),
-                  info = info)
-    }
+    expect_equal(fit$opt$convergence, 0L, info = info)
+    expect_lt(abs(as.numeric(logLik(fit)) - ll_max), 1e-4)
+    expect_identical(fit$cert$evidence$starts$refit, "kept", info = info)
+    expect_setequal(names(fit$cert$reasons),
+                    c("starts_moved", "starts_disagree"))
+    expect_identical(fit$cert$level, "short", info = info)
+    warns <- Filter(function(cnd) inherits(cnd, "warning"), got$conds)
+    expect_length(warns, 1L)
+    expect_s3_class(warns[[1L]], "frmtmb_cert_short")
+    # an interior maximum: both standard errors are finite
+    expect_true(all(is.finite(sqrt(diag(vcov(fit))))), info = info)
   }
+})
+
+test_that("a fit held on a ridge to a linear limit says so once", {
+  skip_on_cran()
+  # the limit warning named no parameter, so the flat test named the pair
+  # again in a second warning. The subject is the ridge stop's verdicts,
+  # so the first fit that gives the stop runs no start check (it would
+  # move to the interior maximum, test above)
+  fm <- bf(y | trials(nt) ~ Vm * xp / (K + xp), Vm + K ~ 1, nl = TRUE)
+  ctl <- frmtmb_control(nl_starts = FALSE, starts = 0)
+  d0 <- mm_ridge_data()
   # forced: the ridge stop given as the start, an optimizer that stays
   # there with code 0. The limit warning holds the pair from the flat
   # test, and loses their standard errors itself: held, they were
@@ -1269,6 +1289,9 @@ test_that("a ridge to a linear limit is said once, by the limit warning", {
                                  restarts = 0)),
     allowed = "The data do not determine the coefficients"))
   expect_identical(names(f$cert$reasons), "nl_limit")
+  # the parameters the limit moves, by their outer names
+  expect_gt(length(f$cert$reasons$nl_limit$pars), 0L)
+  expect_true(all(f$cert$reasons$nl_limit$pars %in% outer_par_names(f)))
   expect_identical(f$cert$level, "undetermined")
   expect_true(all(is.nan(suppressWarnings(sqrt(diag(vcov(f)))))))
 })

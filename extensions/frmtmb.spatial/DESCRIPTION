@@ -1,6 +1,6 @@
 Package: frmtmb.spatial
 Title: Spatial Random Fields for 'frmtmb' Models
-Version: 0.5.3
+Version: 0.6.0
 Authors@R:
     person("Alex", "Forrence", email = "alex.forrence@gmail.com",
            role = c("aut", "cre"),

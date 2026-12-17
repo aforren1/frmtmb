@@ -43,7 +43,13 @@ nloptr, and friends without frmtmb depending on them. Example:
        convergence = as.integer(r$status < 0), message = r$message)
 \}
 frm(..., control = frmtmb_control(optimizer = nlopt))
-}\if{html}{\out{</div>}}}
+}\if{html}{\out{</div>}}
+
+The start check (see \code{starts}) runs nlminb from its starts, whatever
+the optimizer, and can return a fit from a higher point than this
+optimizer reached. The restarts (\code{restarts}) also move the point.
+To get the point that one run of this optimizer returns, set
+\code{restarts = 0} and \code{starts = 0}.}
 
 \item{optCtrl}{Control list passed to the built-in optimizers
 (\code{\link[stats:nlminb]{stats::nlminb()}} / \code{\link[stats:optim]{stats::optim()}}). \code{optimizer = "optim"} runs
@@ -488,11 +494,13 @@ no end can be compared with it, and a warning of class
 \code{frmtmb_cert_undetermined} says so.
 
 A fit whose own verdict says that it runs toward a limit or an edge
-(separation, a nonlinear body's pole wall or ridge, an asymmetric
-Laplace quantile that runs out, and the like) runs no start check. A
-start would only follow such a fit to that limit, and the verdict
-stands. A \code{gp()} length scale at its white limit is not such a
-verdict: the likelihood is level along that length scale only.
+(separation, a nonlinear body's pole wall, an asymmetric Laplace
+quantile that runs out, and the like) runs no start check. A start
+would only follow such a fit to that limit, and the verdict stands.
+A \code{gp()} length scale at its white limit is not such a verdict: the
+likelihood is level along that length scale only. Nor is a nonlinear
+body's ridge to its linear limit: the ridge has no maximum, but the
+body can have a higher maximum inside, which the starts can find.
 
 On a model with centered coordinates and no prior (a random slope
 that autoscale centers), the starts run in those coordinates, where

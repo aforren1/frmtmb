@@ -321,7 +321,7 @@ eq_measure <- function(key, row) {
   rec$joint <- joint
   refit <- function(k) {
     eq_frm_fit(spec_l1, ctrl = list(
-      optimizer = eq_step_optimizer(c(1, -1)[k]), restarts = 0,
+      optimizer = eq_step_optimizer(c(1, -1)[k]), restarts = 0, starts = 0,
       check_se = "ignore"))
   }
   if (!is.null(spec$l1_points) && !is.null(fit_l1)) {
@@ -330,7 +330,7 @@ eq_measure <- function(key, row) {
     refit <- function(k) {
       eq_frm_fit(spec_l1, ctrl = list(
         optimizer = eq_jitter_optimizer(spec$l1_points$scale, k),
-        restarts = 0, check_se = "ignore"))
+        restarts = 0, starts = 0, check_se = "ignore"))
     }
     fj <- eq_try(refit(0))
     rec$l1_points_why <- spec$l1_points$why

@@ -12,13 +12,64 @@ releases, 2026-09-30 at the 0.67.0 release, 2026-10-06 at the
 0.80.0 release, 2026-11-10 at the 0.81.0 release, 2026-11-12 at the
 0.82.0 release, 2026-11-14 at the 0.83.0 release, 2026-11-18 at the
 0.84.0 release, 2026-12-01 at the 0.85.0 release, 2026-12-01 at
-the 0.86.0 release, 2026-12-05 at the 0.87.0 release, 2026-12-07 at the 0.88.0 release
-and 2026-12-11 at the 0.89.0 release. Read this, then
+the 0.86.0 release, 2026-12-05 at the 0.87.0 release, 2026-12-07 at the 0.88.0 release,
+2026-12-11 at the 0.89.0 release and 2026-12-16 at the 0.90.0 release. Read this, then
 `dev/extension-gaps-plan.md`, then `dev/organizer-rules.md` and
 `dev/lane-rules.md`. Read `dev/machine-library.md` BEFORE you run
 anything: the library has been lost TEN times, the tenth on
 2026-12-10 at a Windows Update restart, with no known cause; the file
 records each loss and its restore.
+
+## The 0.90.0 release: round R2, consolidated 2026-12-15 to 2026-12-16
+
+`dev/round-2026-12-15.md` is the record, and `dev/rel090-log.md` the
+consolidator's running log. Six lanes on a7d3a6d2 (0.89.1): base3 (the
+0.89.1 corpus baseline on RTMB 3.0), r2cases (55 corpus cases), olre,
+runoff (a run-off coefficient or cutpoint is an edge without an SE),
+certlow (an SE lost on a flat direction is undetermined, lost_flat), and
+startchk (the start check on T3 fits; tiers from declarations). Main
+merged them; one release commit on `r90-merge`.
+
+At the release, main decided with the user's approval to take nl_limit
+off the start check's no-maximum list: on test-fit-restart.R's
+Michaelis-Menten ridge the body has an interior maximum 8.31 above the
+ridge, which the check reaches on 20 of 20 draws (7 of 20 while it was
+skipped); no [JOIN] fit carries nl_limit, and one suite test's verdict
+changes (pinned with `starts = 0`).
+
+[JOIN] on startchk's 199 cases: right 78, at the maximum 100, silent 16,
+controls 151 of 151 quiet, 0 worse than 0.89.1, as startchk's join-m8. All
+254 cases: silent 61 -> 26, controls 192 of 194 quiet (191 on 0.89.1); 1
+draw "worse", n-nl-body-asym (NOREPRO; its reference is known wrong).
+The ported suite and the survey's compat frames: 0 changes. The survey:
+172 pairs, 0 verdicts changed, headline 89.3 [84.8, 93.9] as at 0.89.0;
+translator audit 0 BLIND after a harness fix (below).
+
+Versions: frmtmb **0.90.0**; frmtmb.spatial 0.6.0 (`frmtmb (>= 0.89.0)`),
+frmtmb.survival 0.6.1 (`frmtmb (>= 0.90.0)`); the rest unchanged. The
+library is `C:/Users/adf44/source/r/rellib-r32`; `rellib-r31` keeps 0.89.1.
+
+### What to know next time
+
+- A fresh worktree lacks the gitignored `dev/brms-suite/` and
+  `dev/brmsport-bin2-log/`; copy or create them before the port phase.
+- A job file that R reads must hold `C:/...` paths: Git Bash converts
+  `/c/...` only in arguments, so `test_file()` found no file.
+- Reinstalling core while runs read the library risks them; install a
+  change into a scratch library ahead of the release one, and reinstall
+  the release library while only runs on another library are going.
+- A test's expectation count in a file several lanes changed is the
+  sum of each lane's change over the base; run the base and each lane's
+  file on its own build (the lane's worktree and review library ahead
+  of the base library) to read it.
+- R CMD check of core takes about 3.5 h beside two session processes
+  (tests 124 min, vignettes 37 min); plain sessions take about 4 h and
+  gated sessions about 12.7 h (test-fuzz.R alone runs for hours).
+- The start check runs after any optimizer frm() is given. A harness
+  that hands frm() an optimizer returning a chosen point (the survey's
+  L1 refits) must pass `starts = 0`, or a T3 fit comes back at a
+  maximum. The translator audit caught it (13 BLIND blocks); the survey
+  verdicts did not. Read the audit's BLIND count against 0 every release.
 
 ## The 0.89.0 release: design round d089 and round R1, consolidated 2026-12-10 to 2026-12-11
 

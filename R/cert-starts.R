@@ -200,8 +200,9 @@ cert_admissible <- function(fit, p) {
 #' failed, seconds)`. `par` is the best end (named) when `moved`; `reach`
 #' counts the points among the fit's and the k ends within
 #' `cert_starts_tol` of the best; `agree` is `reach >= 2`; `comparable` is
-#' FALSE where the fit's own value could not be read (nothing moves). `seconds` holds the time of the
-#' runs and of the reading. The objective's state is left as it was.
+#' FALSE where the fit's own value could not be read (nothing moves).
+#' `seconds` holds the time of the runs and of the reading. The
+#' objective's state is left as it was.
 #'
 #' @noRd
 cert_start_check <- function(fit, k) {
@@ -325,8 +326,8 @@ cert_start_check <- function(fit, k) {
   # on the user's tape are mapped there. A quadrature fit's tape holds the
   # rule anchored at the fit, which misreads a far point: on a nested skew
   # normal it read far ends above the fit, where the rule anchored at each
-  # end read them well below, and the refit from there did not end above. Each end is read with the rule
-  # anchored at it
+  # end read them well below, and the refit from there did not end above.
+  # Each end is read with the rule anchored at it
   qv <- if (isTRUE(fit$quadrature)) {
     tryCatch(cert_quad_value_fn(fit), error = keep_missing(NULL))
   }
@@ -566,7 +567,7 @@ cert_replay <- function(buf) {
 #' The reasons of the certificate whose verdict says the fit runs toward
 #' a limit or an edge of the parameters (separation, a Frechet nu at its
 #' edge, ordbeta cutpoints, a prior's infinite end, a pole of a nonlinear
-#' body that bounds the gap, a nonlinear ridge to a limit of the body). A
+#' body that bounds the gap). A
 #' start check would only follow such a fit there, and its refit would
 #' replace the verdict, so the verdict stands. The verdict is about that
 #' one limit or edge; it does not say that no higher maximum exists
@@ -582,11 +583,15 @@ cert_replay <- function(buf) {
 #' do not place ("nl_pole_refused"): fits that carried it stopped below
 #' the maximum, which the refused gap's fit was below too. The route
 #' refuses such a gap's fit itself (cert_starts_gap_refused()).
+#' Nor is a nonlinear body's ridge to its linear limit ("nl_limit"): the
+#' ridge has no maximum, but the body can have an interior maximum above
+#' it, which starts reach (a Michaelis-Menten fit 8.31 below one on 13 of
+#' 20 draws).
 #'
 #' @noRd
 cert_starts_nomax_reasons <- c("separation", "frechet_nu_edge",
                                "ordbeta_no_max", "prior_unbounded_local",
-                               "nl_pole_wall", "nl_limit")
+                               "nl_pole_wall")
 
 #' The no-maximum verdicts among `recs`, the records of `fit`, by reason:
 #' those of cert_starts_nomax_reasons, and "ald_local" where the ALD's

@@ -18,7 +18,7 @@ sin_data <- function(k = 0) {
 }
 sin_body <- bf(y ~ sin(b * x), b ~ 1, nl = TRUE)
 
-test_that("the tier is declared by families and blocks and read before the fit", {
+test_that("families and blocks declare the tier, read before the fit", {
   sp <- function(fo, fam = gaussian(), d = NULL) {
     set.seed(5)
     d <- d %||% data.frame(x = stats::rnorm(40), g = factor(rep(1:5, 8)))
@@ -65,7 +65,7 @@ test_that("the tier is declared by families and blocks and read before the fit",
   expect_identical(cert_starts_count(frmtmb_control(starts = 4), "NC"), 0L)
 })
 
-test_that("a family whose link is not its mu entry reads its tier at that link", {
+test_that("a family reads its tier at its link, not at its mu entry", {
   # an ordinal family's mu link is the identity on the latent scale and
   # its link reads the thresholds; the categorical and multinomial
   # families keep identity links because the softmax is in the density
@@ -352,7 +352,7 @@ test_that("iter.max = 0 runs no start check", {
 })
 
 
-test_that("a gain the refit does not reach is evidence only off an anchored rule", {
+test_that("a gain the refit does not reach counts only off an anchored rule", {
   # a check that reads an end higher, and a refit from it that does not
   # end above the first fit. On an anchored rule (a quadrature fit) the
   # reading is not the objective, so the first fit is reported and
@@ -402,7 +402,7 @@ test_that("a gain the refit does not reach is evidence only off an anchored rule
   }
 })
 
-test_that("a higher refit that its own checks do not place at a maximum is not reported", {
+test_that("a higher refit not at a maximum by its own checks is not reported", {
   # a refit that ends above the first fit with a convergence verdict or a
   # Laplace approximation that does not hold: the higher value is not a
   # regular maximum, so the first fit is reported, short. Where the first

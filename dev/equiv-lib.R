@@ -205,8 +205,11 @@ eq_l1 <- function(spec, bform, family, data, fit, prior, joint,
 
 # The two away points: frm() run with an optimizer that converges and
 # then steps by +/- 0.05 in every coordinate (the step a test of the
-# value can see and a well-posed model survives). newton_polish() and
-# the restarts would walk it back, so both are off for this refit.
+# value can see and a well-posed model survives). newton_polish(), the
+# restarts and the start check would walk it back, so all are off for
+# this refit. The start check (0.90.0) also moved eq_jitter_optimizer()'s
+# points to a maximum, where 13 latent blocks in 12 pairs were blind to
+# L1; callers of both pass starts = 0.
 eq_step_optimizer <- function(sign) {
   force(sign)
   function(par, fn, gr, lower, upper, control) {

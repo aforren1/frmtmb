@@ -1144,7 +1144,8 @@ Scope:
 - The start check of option A2 with k = 16, route B at a moved point,
   and the agreement rule of B2 (read on the centered tape where the
   package has one); `frmtmb_cert_moved`; `frmtmb_control(starts = )`
-  for every tier.
+  for every tier. The round changed the agreement rule; see section 8,
+  "Decisions in round R2".
 - The admissible region: R2 adds the interface (a family or block
   states a region the start check must stay in) and rejects a moved
   end outside it. On the corpus no gated move ends below its reference
@@ -1275,6 +1276,56 @@ Decided by the user on 2026-12-09: the recommended answer to each of the
 four questions. The gate as stated, k = 16, R2 waits for the new gp and
 T3 controls, and the switch stays until the corpus scores
 d-slope-facyear's determined coefficients.
+
+### Decisions in round R2 (recorded at the 0.90.0 release, 2026-12-15)
+
+1. The agreement rule of option B2 changed. As written above, a gated
+   fit warns `starts_disagree` where fewer than 2 of the k + 1 points
+   end within 1e-3 of the best. As shipped in 0.90.0, `starts_disagree`
+   fires only where an end is higher than the fit by more than 1e-3 and
+   no second point reaches that end. Starts that all end below the fit
+   say nothing. Why (`dev/startchk-findings.md`, "B. Change to the
+   design's B2 agreement rule"): under the old rule, 29 [JOIN] draws
+   had agree FALSE without a move, and none of them was silent on
+   rellib-r31, so that branch caught no draw; in the suite it warned on
+   correct fits (the lane's drive3 saw 151 escaped warnings in the
+   frmtmb suite, from this branch and the other causes the lane fixed
+   with it). The [JOIN] recount with this change and the centered-tape
+   fix (join-m3) changed no outcome against the old rule (join-m2) and
+   made no draw worse than rellib-r31.
+2. The user kept `starts_disagree` as a warning where the fit it
+   reports is right. This is an exception to the project rule that a
+   check must not warn on a correct fit. On the [JOIN] sample
+   (`dev/startchk-findings.md`, "starts_disagree counts (join-m7, for
+   a user decision)" and "The user's starts_disagree decision, N1 and
+   N2"), it is the only warning on 13 of the 78 right DEFECT draws
+   (d-gp-byiso-step 5, d-gp-hsgp-sigz 5, d-nl-hill3-probe-hole19 2,
+   d-nl-pole-reslope 1). It is also the only warning on 5 short draws
+   (d-nl-loose-pole k0 to k4, gap 6.68), which go silent without it
+   (silent 16 to 21). Nothing in the fit's own state (admissibility,
+   code, Hessian, standard errors, edge verdicts) tells the two groups
+   apart: the refits of hole19, pole-reslope k3 and loose-pole are all
+   interior regular maxima. Only the gain does (5.26 to 35.5 on the
+   right draws, 0.175 on loose-pole), and a cut on the gain would be
+   fit to 5 draws of one case. The text of the warning says only what
+   the starts know: one start found that point, so the search may be
+   thin there and another start may find a higher one. It does not say
+   that the fit is wrong.
+3. "nl_limit" is not a no-maximum verdict for the start check (main's
+   decision with the user's approval, at the release). Lane startchk
+   listed it beside the pole wall; the merged build showed the premise
+   false. On test-fit-restart.R's Michaelis-Menten ridge (seed 9002, 20
+   ulp draws), the body has a ridge to its linear limit and an interior
+   maximum 8.31 higher (Vm -0.94, K -7.38). With nl_limit skipped, the
+   13 draws whose first fit carries it stay on the ridge, undetermined,
+   and 7 of 20 reach the maximum; with it not skipped, 20 of 20 do
+   (level short, starts_moved and starts_disagree, one warning). No
+   [JOIN] fit carries nl_limit at the route (31 nonlinear cases, 79
+   draws: 0 changes), and in the suites one test's fit changes: a bent
+   ridge (a (exp(b x) - 1) on linear data) moves 0.09 higher to the
+   other branch, still undetermined, reason flat in place of nl_limit
+   (`dev/rel090-log.md`, "Main's nl_limit measurement" and "nl_limit
+   (b)", "(c)").
 
 ## Appendix A: per-case predictions
 
