@@ -12,17 +12,26 @@ jobs:
     name: ${{ matrix.config.os }} (${{ matrix.config.r }})
     strategy:
       fail-fast: false
+      # R CMD build runs every vignette, and R CMD check then runs every
+      # vignette again to rebuild it: at 0.90.0 each pass took 35 min on
+      # Ubuntu and 50 min on Windows. --ignore-vignettes drops the second
+      # pass. A vignette that fails still fails the build on all four
+      # jobs; the vignette checks themselves (index, unstated
+      # dependencies, rebuild) run on Ubuntu release only.
       matrix:
         config:
-          - {os: windows-latest, r: 'release'}
-          - {os: macos-latest,   r: 'release'}
+          - {os: windows-latest, r: 'release', args: 'c("--no-manual", "--as-cran", "--ignore-vignettes")'}
+          - {os: macos-latest,   r: 'release', args: 'c("--no-manual", "--as-cran", "--ignore-vignettes")'}
           # Pinned 2026-10-06: ubuntu-latest becomes Ubuntu 26.04 between
           # 2026-10-19 and 2026-11-19. Move with ubuntu-next.yaml (see there).
-          - {os: ubuntu-24.04,  r: 'release'}
-          - {os: ubuntu-24.04,  r: 'devel', http-user-agent: 'release'}
+          - {os: ubuntu-24.04,  r: 'release', args: 'c("--no-manual", "--as-cran")'}
+          - {os: ubuntu-24.04,  r: 'devel', http-user-agent: 'release', args: 'c("--no-manual", "--as-cran", "--ignore-vignettes")'}
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      # tests/testthat.R prints the time of each test file, which the
+      # check log does not give (it gives only the total)
+      FRMTMB_TEST_TIMES: true
     steps:
       - uses: actions/checkout@v4
       - uses: r-lib/actions/setup-pandoc@v2
@@ -53,6 +62,7 @@ jobs:
         id: check
         with:
           upload-snapshots: true
+          args: ${{ matrix.config.args }}
       # A skip on a broken or missing Suggests package passes R CMD
       # check; fail it here (.github/scripts/skip-gate.sh has why). The
       # check directory is check-r-package's default, check/ under its
