@@ -596,3 +596,45 @@ nothing outside `%LOCALAPPDATA%` was hit.
   included.
 - The manifest was regenerated beside the library:
   `win-library-4.6-manifest-2026-12-11.csv` (411 packages).
+
+## The eleventh loss, 2026-12-18, at a system restart
+
+205 of the user library's 411 package directories were emptied between
+12:26:13 and 12:26:20 EST on 2026-12-18. The loss was found on
+2026-12-21, when `library(testthat)` failed. Evidence collected BEFORE
+the restore:
+
+| | |
+|---|---|
+| user-library directories emptied | 205 of 411 (every file gone, directories kept) |
+| window | 8 s: 6 directories at 12:26:13 (`abind`, `ape`, `askpass` first), then 199 at 12:26:16 to 12:26:20 |
+| library size afterwards | 581 MB |
+| `ZZZ-canary.txt` | survived (2026-10-19 21:33:25) |
+| `00LOCK` present | none |
+| libraries under `source/r` | untouched: `rellib-r32` (12 of 12) |
+| free space | 157 GB |
+| preceded by | System log, 12:26:22: services stop for shutdown and the User Profile Service stops; 12:26:27: Kernel-Power 109, "a system initiated reboot" (reason: Kernel API); 12:27:25: the kernel shuts down |
+| what was running | nothing from R. The last command of the session ran at 10:25 EST |
+
+As in the ninth and tenth losses, the sweep falls inside the logoff of
+a restart, with plenty of free disk, and nothing outside
+`%LOCALAPPDATA%` was hit. The size afterwards, 581 MB, is the same as
+after the tenth loss.
+
+**The restore**, on the user's OK of 2026-12-21:
+
+- `dev/release/restore-library.R`, unchanged: 205 of 205 restored from
+  CRAN binaries, none of them off CRAN.
+- brms 2.24.0 again from `dev/brms-suite/brms_2.24.0.tar.gz` (sha256
+  `b8271615...` as in `dev/brms-suite-audit.md`).
+- 21 versions differ from the manifest of 2026-12-11, among them
+  RTMB 2.0 to 3.0, rstan 2.32.7 to 2.39.1, StanHeaders 2.39.1.1 to
+  2.39.2 and Matrix 1.7-7 to 1.7-8. The `-std=gnu++17` line in
+  `Makevars.win` was present.
+- 0 hollow and 0 `00LOCK` afterwards. All 411 namespaces load.
+- Verified by FITTING, with the fit of the removed
+  `dev/correct-libcheck.R` (its last version is in commit 259949fc^)
+  on `rellib-r32`: gaussian `(1 | g)` logLik -295.602189818, poisson
+  -332.137876329, identical to the seventh to ninth losses.
+- The manifest was regenerated beside the library:
+  `win-library-4.6-manifest-2026-12-21.csv` (411 packages).
