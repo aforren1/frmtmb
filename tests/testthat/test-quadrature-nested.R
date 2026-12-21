@@ -285,6 +285,29 @@ test_that("the memory guard refuses a tape above quad_max_gb", {
   expect_lt(nb$bytes, 4 * 2^30)
 })
 
+test_that("the fit collects the heap only where a second tape could pass quad_max_gb", {
+  # a full collection costs time in proportion to the whole session's
+  # heap, so it is kept for the fits whose memory it protects; it does
+  # not change the numbers
+  d <- quad_nest_data()
+  n <- 0L
+  suppressMessages(trace("gc", tracer = function() n <<- n + 1L,
+                         print = FALSE, where = baseenv()))
+  on.exit(suppressMessages(untrace("gc", where = baseenv())), add = TRUE)
+  free <- allow_boundary(frm(quad_nest_fo, data = d, quadrature = TRUE))
+  n_free <- n
+  n <- 0L
+  bytes <- free$quad_nested$memory$bytes
+  # a limit the predicted peak fits under, but not two tapes
+  tight <- allow_boundary(frm(quad_nest_fo, data = d, quadrature = TRUE,
+                              control = frmtmb_control(
+                                quad_max_gb = 1.5 * bytes / 2^30)))
+  expect_identical(n_free, 0L)
+  expect_gt(n, 0L)
+  expect_identical(tight$opt$par, free$opt$par)
+  expect_identical(as.numeric(logLik(tight)), as.numeric(logLik(free)))
+})
+
 test_that("a one-row inner block composes with the weights check", {
   d <- quad_nest_data()
   # (1 | obs) on a gaussian response is confounded with sigma, which the

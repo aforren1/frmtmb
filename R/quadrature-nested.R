@@ -862,6 +862,17 @@ quad_nest_fit <- function(nll, template, random, map, lap_obj, control,
   # and the escape on that rule alone ran out to there
   lap_opt <- escape_stationary(lap_obj, lap_opt, frame, control, bounds,
                                par_units, verbose = vb)
+  # A full collection costs time in proportion to the whole R heap, not
+  # to this fit: about 7 per fit took 25 to 35% of a skew-normal fit's
+  # time in a session with many packages loaded. Without them the peak
+  # rose by about one tape (72 to 120 MB on a 175 MB prediction). So
+  # collect only where a second tape on top of the predicted peak could
+  # pass the limit the user set
+  tidy <- if (2 * mem$bytes > (control$quad_max_gb %||% 4) * 2^30) {
+    function() gc(verbose = FALSE)
+  } else {
+    function() invisible(NULL)
+  }
   freeze <- function(at, first) {
     if (vb) tf <- vb_now()
     anc <- quad_nest_anchor(lap_obj, plan, at)
@@ -871,7 +882,7 @@ quad_nest_fit <- function(nll, template, random, map, lap_obj, control,
     if (first) quad_nest_verify(qo, nll, template, at, map)
     # the numeric passes above leave stacked-length garbage behind; the
     # tape below is the peak, so it starts from a collected heap
-    gc(verbose = FALSE)
+    tidy()
     obj <- RTMB::MakeADFun(qo$fn, otpl, map = omap, silent = TRUE)
     if (vb) {
       vb_stage("nested quadrature tape", tf,
@@ -931,7 +942,7 @@ quad_nest_fit <- function(nll, template, random, map, lap_obj, control,
       # the old tape is released before the new one is built: two alive
       # at once doubled the peak memory
       fz <- NULL
-      gc(verbose = FALSE)
+      tidy()
       fz <- freeze(cand, FALSE)
       ok <- is.finite(fz$value) &&
         fz$value <= f_old + 1e-8 * max(1, abs(f_old))
@@ -946,7 +957,7 @@ quad_nest_fit <- function(nll, template, random, map, lap_obj, control,
         radius <- step / 4
         rejected <- rejected + 1L
         fz <- NULL
-        gc(verbose = FALSE)
+        tidy()
         fz <- freeze(par, FALSE)
         grad <- grad_at(fz, par)
       }
