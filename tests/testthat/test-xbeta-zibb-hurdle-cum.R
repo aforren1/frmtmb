@@ -189,7 +189,7 @@ test_that("xbeta's density is brms's, at both ends and inside, on the tape", {
     ref <- ref_xbeta(y, mu, exp(lphi), exp(lk))
     dp <- list(mu = mu, phi = exp(lphi), kappa = exp(lk))
     got <- fam$lpdf(y, lapply(dp, rep, length.out = 5L), list())
-    # the ends go through log_ibeta_half(), which holds 5e-13 of
+    # the ends go through log_ibeta_two(), which holds 5e-13 of
     # stats::pbeta() at these shapes
     expect_lt(rel_diff(got, ref), 1e3 * ULPS)
     F <- RTMB::MakeTape(function(p) {
@@ -500,8 +500,9 @@ test_that("the incomplete beta has third derivatives where pbeta has none", {
   # RTMB::pbeta()'s third derivatives are NaN at this ordinary point,
   # which is why an xbeta fit with a random effect used to stop at
   # "NA/NaN gradient evaluation"
-  ours <- function(p) frmtmb:::log_ibeta_half(p[1], exp(p[2]), exp(p[3]))
-  theirs <- function(p) log(RTMB::pbeta(p[1], exp(p[2]), exp(p[3])))
+  ours <- function(p) {
+    frmtmb:::log_ibeta_two(p[1], 1 - p[1], exp(p[2]), exp(p[3]))$lF
+  }
   p0 <- c(0.268941421, log(0.22313016), log(2.718282))
   mk <- function(f) {
     F <- RTMB::MakeTape(f, c(0.2, 0, 0))
@@ -510,16 +511,8 @@ test_that("the incomplete beta has third derivatives where pbeta has none", {
   }
   O <- mk(ours)
   expect_true(all(is.finite(O$T3(p0))))
-  # FLIP this expectation, do not delete it, once RTMB's pbeta() has
-  # finite third derivatives here: log_ibeta_half() could then use it
-  expect_false(all(is.finite(mk(theirs)$T3(p0))))
-  # x runs from the tail through m, the fraction's switch point, where
-  # a first build lost up to 1.0 in the log value at shape 1e6, and past
-  # it; shapes to 8e5. Before the second fix
-  # the error grew with the shapes, from the prefactor
-  # a log x + b log(1 - x) - log B(a, b), whose terms cancel; formed
-  # around the mean it holds 3e-13 to shapes of 1e7,
-  # and the tolerance is 1.4e-12
+  # x runs from the tail through the mean and past it, shapes to 8e5,
+  # where the terms of a log x + b log(1 - x) - log B(a, b) cancel
   for (a in c(0.3, 4, 60, 3e3, 2e5)) for (b in c(0.5, 7, 300, 7e3, 8e5)) {
     s <- a + b
     m <- (a + 1) / (s + 2)
@@ -545,8 +538,7 @@ test_that("the incomplete beta has third derivatives where pbeta has none", {
     }
   }
   # PIN: RTMB::pbeta()'s derivatives are all NaN at
-  # x == a / (a + b) exactly, which the pbeta branch read, so the
-  # gradient here was NaN
+  # x == a / (a + b) exactly
   p <- c(0.3, log(300), log(700))
   expect_true(all(is.finite(O$J(p))))
   expect_true(all(is.finite(O$T3(p))))

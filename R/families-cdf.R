@@ -71,38 +71,6 @@ gl_unit <- function(n) {
   list(x = (e$values[o] + 1) / 2, w = e$vectors[1L, o]^2)
 }
 
-#' Both tails of the regularized incomplete beta: `lF = log I_x(a, b)`
-#' and `lS = log(1 - I_x(a, b)) = log I_y(b, a)`, where `y = 1 - x` is
-#' passed in because a caller often holds it more exactly than `1 - x`
-#' would (`z^2 / (nu + z^2)` beside `nu / (nu + z^2)`).
-#'
-#' `log_ibeta_half()` is exact to 1.1e-14 relative on `x <= 0.6` for
-#' shapes from 0.01 to 1e6 and `x` down to 1e-300.
-#' Above 0.6 it stays exact in the tail below the mean (5.0e-16 at
-#' `x = 0.8` with shapes (50000, 25), where `log I = -10991`, against
-#' 300-bit `Rmpfr::pbetaI()`), but not where `x` is
-#' within 1e-5 of 1 and both shapes are small: 0.21 relative at shapes
-#' (0.01, 0.01), where `log I = -0.44`. So each tail
-#' is taken directly below `x = 0.5` and as the complement of the other
-#' tail above 0.6, blended in between, where both direct forms hold. The
-#' complement of a log near zero keeps every digit of a small
-#' probability down to about 1e-300, where the log itself rounds to
-#' zero; below that the direct form is kept on either side, as a second
-#' weight in the value of its log.
-#'
-#' @noRd
-log_ibeta_two <- function(x, y, a, b) {
-  # the incomplete beta is NaN at exactly one; the largest double below
-  # it reads the same limit
-  top <- 1 - 2^-53
-  d <- log_ibeta_half(ad_min(x, top), a, b)
-  e <- log_ibeta_half(ad_min(y, top), b, a)
-  wF <- ad_smooth01((x - 0.5) / 0.1) * ad_smooth01((d + 680) / 40)
-  wS <- ad_smooth01((y - 0.5) / 0.1) * ad_smooth01((e + 680) / 40)
-  list(lF = (1 - wF) * d + wF * log1m_exp_ad(e),
-       lS = (1 - wS) * e + wS * log1m_exp_ad(d))
-}
-
 #' `log(x^a e^(-x) / Gamma(a))`, the prefactor of both tails of the
 #' incomplete gamma.
 #'
@@ -112,7 +80,7 @@ log_ibeta_two <- function(x, y, a, b) {
 #' where `lgamma_binet()` is exact, it is formed around `x = a` instead,
 #' as `a (log(x / a) - (x - a) / a) + log(a / (2 pi)) / 2 - binet(a)`,
 #' with the log ratio from `log1p()` of the relative distance near the
-#' mean, as `log_ibeta_pre()` does for the beta.
+#' mean.
 #'
 #' @noRd
 log_igamma_pre <- function(x, a) {

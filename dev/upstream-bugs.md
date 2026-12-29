@@ -1438,12 +1438,8 @@ Numbering is settled at consolidation. Not reported.
   GRADIENT (and Hessian, third derivative), e.g. x = 0.3, a = 300,
   b = 700; finite 1e-12 away.
 - Expected: finite derivatives (a Laplace fit needs up to the third).
-- Workaround: xbeta uses `log_ibeta_half()`
-  (`frmtmb-wt-fams2/R/families.R`), which calls `pbeta` only near the
-  mean at large shapes, blended with the shifted form
-  I_x(a+1, b) + x^a(1-x)^b / (a B(a, b)) whose tie sits at
-  (a+1)/(a+b+1) (`log_pbeta_ad()`, fams2 punch round 2); no family
-  calls the three otherwise.
+- Workaround: `log_ibeta_two()` (`R/ibeta.R`), an `RTMB::ADjoint()`
+  atomic with derivatives from a quadrature; no family calls the three.
 - Record: `frmtmb-wt-fams2/dev/reviews/2026-09-29-fams2.md` claim 2 and
   the re-check's n1.
 - Status: not reported.
@@ -1642,9 +1638,8 @@ Numbering is settled at consolidation. Not reported.
 - Expected: the derivative, -0.25242 at `a = 2` by finite differences
   of `stats::pbeta()`. The value is right.
 - Workaround: frmtmb's CDFs read the incomplete beta through
-  `log_ibeta_half()` (`R/families.R`), which calls `pbeta()` only at
-  shapes clamped to 150 or more and blended; a whole `nu / 2` is
-  frmtmb's own start for the student-t (`nu = 4`).
+  `log_ibeta_two()` (`R/ibeta.R`), which does not tape `pbeta()`; a
+  whole `nu / 2` is frmtmb's own start for the student-t (`nu = 4`).
 - Record: `dev/cdfs-findings.md`, section 3.
 - Status: filed by others as RTMB#93 (closed); the fix is not in CRAN
   RTMB 2.0.

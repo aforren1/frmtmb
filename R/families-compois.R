@@ -361,24 +361,24 @@ cmp_limit_warning <- function(limit) {
 #' emptied then, which bounds the cache.
 #'
 #' @noRd
-cmp_ids <- function(n) {
-  start <- compois_cache$next_id %||% 0
+cmp_ids <- function(n, cache = compois_cache) {
+  start <- cache$next_id %||% 0
   if (start + n > 2e5) {
     start <- 0
-    compois_cache$slots <- NULL
+    cache$slots <- NULL
   }
-  compois_cache$next_id <- start + n
+  cache$next_id <- start + n
   start + seq_len(n)
 }
 
 #' The slot of id `id`, in an environment keyed by the id's digits.
 #'
 #' @noRd
-cmp_slots <- function() {
-  s <- compois_cache$slots
+cmp_slots <- function(cache = compois_cache) {
+  s <- cache$slots
   if (is.null(s)) {
     s <- new.env(hash = TRUE, parent = emptyenv())
-    compois_cache$slots <- s
+    cache$slots <- s
   }
   s
 }

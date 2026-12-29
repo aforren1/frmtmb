@@ -11,4 +11,4 @@ t0 <- proc.time()[[3]]
 f <- suppressMessages(suppressWarnings(frm(eval(parse(text = fz$fuzz_bf_text(sp))), data = d, REML = ma$reml == "TRUE",
   quadrature = ma$quad == "TRUE", control = ctl)))
 cat("SLOW", a[2], a[3], "starts", a[4], "n", nrow(d), "npar", length(f$opt$par), "sec", round(proc.time()[[3]] - t0, 1),
-  "ll", format(as.numeric(logLik(f)), digits = 9), "evals", f$opt$evaluations, "check sec", round(unlist(f$cache$cert_starts$seconds), 1), "\n")
+  "ll", format(as.numeric(logLik(f)), digits = 9), "evals", f$opt$evaluations, "check sec", if (a[4] != "0") round(unlist(f$cache$cert_starts$seconds), 1), "\n")

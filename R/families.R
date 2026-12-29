@@ -3792,9 +3792,8 @@ fam_xbeta <- function(link = "logit", link_phi = "log", link_kappa = "log") {
       # lgamma() form loses digits in proportion to phi
       # (log_dbeta_blend())
       out <- (1 - ib) * (log_dbeta_blend(z, zc, mp$p, mp$q, phi) - log(d))
-      # The incomplete beta is taken on the boundary rows alone, at about
-      # 15 us a row in a gradient sweep; log_ibeta_half() says why it is
-      # not RTMB::pbeta().
+      # the incomplete beta is taken on the boundary rows alone, at tens
+      # of microseconds a row in a gradient sweep
       w0 <- which(i0 == 1)
       w1 <- which(i1 == 1)
       if (length(w0) || length(w1)) {
@@ -3802,8 +3801,12 @@ fam_xbeta <- function(link = "logit", link_phi = "log", link_kappa = "log") {
         q <- kap / d + 0 * y
         a <- a + 0 * y
         b <- b + 0 * y
-        if (length(w0)) out[w0] <- log_ibeta_half(q[w0], a[w0], b[w0])
-        if (length(w1)) out[w1] <- log_ibeta_half(q[w1], b[w1], a[w1])
+        if (length(w0)) {
+          out[w0] <- log_ibeta_two(q[w0], qc[w0], a[w0], b[w0])[["lF"]]
+        }
+        if (length(w1)) {
+          out[w1] <- log_ibeta_two(q[w1], qc[w1], b[w1], a[w1])[["lF"]]
+        }
       }
       out
     },
@@ -3828,6 +3831,7 @@ fam_xbeta <- function(link = "logit", link_phi = "log", link_kappa = "log") {
         xbeta_moments(dpars[["mu"]], dpars[["phi"]], dpars[["kappa"]])$m1
       },
       var_fn = function(dpars, aterms) {
+        qc <- (1 + kap) / d + 0 * y
         m <- xbeta_moments(dpars[["mu"]], dpars[["phi"]], dpars[["kappa"]])
         m$m2 - m$m1^2
       },
@@ -3938,148 +3942,6 @@ xbeta_kappa_se <- function(fit, lp) {
   se
 }
 
-#' `log I_x(a, b)`, the log regularized incomplete beta, for `x` below
-#' one half, on the tape or off it.
-#'
-#' `RTMB::pbeta()` is exact in its value and first two derivatives, and
-#' its THIRD derivatives come back `NaN` at ordinary points: 60 of 3840
-#' random points an xbeta fit visits, most where one shape is small and
-#' `I` is near one. The Laplace
-#' approximation needs third derivatives, so an xbeta fit with a random
-#' effect and rows at 0 or 1 stopped at "NA/NaN gradient evaluation" on
-#' its first try.
-#'
-#' Two methods, blended so that the value and its first two derivatives
-#' join everywhere:
-#'
-#' - The continued fraction of Numerical Recipes' `betacf()`, to a fixed
-#'   101 terms and evaluated from the bottom up, which is arithmetic and
-#'   differentiates to any order. It converges for `x` below
-#'   `m = (a + 1) / (a + b + 2)`, and its complement `1 - I_{1-x}(b, a)`
-#'   above. The two are blended over `[m + sd / 2, m + 3 sd / 2]` (`sd`
-#'   the beta's standard deviation), where both hold, each read at `x`
-#'   clamped to that band, so the one weighted zero cannot put a `NaN`
-#'   through its weight. Top down (Lentz's order) the first partial
-#'   denominator vanishes at `x = (a + 1) / (a + b)`, inside the band:
-#'   evaluated that way it gave `NaN` at `x = 0.041`, `a = 40`,
-#'   `b = 960`. The fraction needs about `sqrt(max(a, b))` steps within
-#'   a few `sd` of `m` (an Rmpfr run: over 1000 at shape
-#'   1e6), so on its own it was wrong there at large shapes: 2.5e-2 in
-#'   the log value at a shape sum of 1e5, and a jump in the gradient
-#'   across `x = m`.
-#' - `RTMB::pbeta()` within 6 `sd` of `m` once `a b / (a + b)` passes 150,
-#'   the region where the fraction is short. There the probability is
-#'   moderate, so `log()` of it neither underflows nor loses digits,
-#'   and its third derivatives were finite at all of 20000 random points.
-#'   They are all `NaN` at the mean itself,
-#'   which `log_pbeta_ad()` steps around. Where it carries no weight it
-#'   is read at shapes raised to 150 and `x` held within 6.5 `sd` of that
-#'   mean, a point of the same region, for the same reason.
-#'
-#' The blends are quintic smoothsteps, in `|x - m| / sd` between 5 and 6
-#' and in `log(a b / (a + b))` between `log(150)` and `log(450)`, where
-#' both methods hold. Measured against `stats::pbeta(log.p = TRUE)`,
-#' relative and floored at one (it is within 1e-13 of Rmpfr at the
-#' worst points): on a grid of 4867 points,
-#' shapes 1e-3 to 1e7 in half decades with `x` at `m`, near it and at
-#' every blend edge,
-#' the worst is 3.1e-14 while both shapes
-#' are below 1e4, and by the larger shape 4.9e-14 to 1e5, 1.7e-13 to 1e6
-#' and 3.0e-13 to 1e7. Against Rmpfr the bound at 1e7 is 7.2e-13, at
-#' (1e7, 1e7) just below the tie of `log_pbeta_ad()`, where
-#' `stats::pbeta()` itself is 2.9e-13 out (the final check). At 3167
-#' random points the worst is 5.5e-13 and 3.3e-13
-#' at `x == m` exactly; the gradient is within 6.7e-14 of
-#' `RTMB::pbeta()`'s exact one where the two are compared. First to
-#' third derivatives are finite at every point of both. The value moves
-#' across each blend edge as its gradient predicts, to 1.6e-13.
-#' A gradient
-#' sweep costs 14.5 us a row, 1.04 times the plain fraction's and 9.1 times
-#' `log(RTMB::pbeta())`.
-#'
-#' @noRd
-log_ibeta_half <- function(x, a, b, N = 50L) {
-  s <- a + b
-  m <- (a + 1) / (s + 2)
-  sd <- sqrt(a * b / (s * s * (s + 1)))
-  # The fraction and its complement, blended over [m + sd / 2,
-  # m + 3 sd / 2]. The band sits above m because there the fraction still
-  # holds (it reads 1e-11 at worst at m + 1.5 sd) and below m + sd / 2 the
-  # complement does not: it lost 2.7e-4 of the log value at m - 2 sd with
-  # a = 0.3, b = 7, and 1.9e-10 at m - sd with a = 60, b = 8e5.
-  # The complement's prefactor takes log(1 - y)
-  # and log(y) of y = 1 - xc from xc itself, which the rounded 1 - xc
-  # cost 1e-11 of at a = 0.3, b = 8e5, and its odd terms take xc too
-  # (log_ibeta_cf()).
-  sh <- ibeta_shape(a, b)
-  wd <- ad_smooth01((m + 1.5 * sd - x) / sd)
-  xd <- ad_min(x, m + 1.5 * sd)
-  ld <- log_ibeta_cf(xd, a, b, N, log_ibeta_pre(xd, sh))
-  xc <- ad_max(x, m + 0.5 * sd)
-  # the prefactor of I_{1 - xc}(b, a) is the one of I_xc(a, b)
-  lc <- log_ibeta_cf(1 - xc, b, a, N, log_ibeta_pre(xc, sh), xc = xc)
-  # I_{1-x}(b, a) is at most one half on its own side of the band; past
-  # it the weight is zero and the cap only keeps log1p() finite. The cap
-  # side has to come out exactly: cap - pos(cap - lc) is cap there, where
-  # the other spelling rounded to 0 and gave log(0)
-  cap <- log1p(-2^-53)
-  lc <- cap - ad_pos(cap - lc)
-  lcf <- wd * ld + (1 - wd) * log1p(-exp(lc))
-  # within 6 sd of the mean at large shapes, RTMB::pbeta()
-  k <- abs(x - m) / sd
-  # a b / (a + b) lies between min(a, b) / 2 and min(a, b) and, unlike
-  # min(), is smooth where a = b
-  ws <- ad_smooth01((log(a * b / s) - log(150)) / (log(450) - log(150)))
-  wp <- ws * ad_smooth01(6 - k)
-  a2 <- ad_max(a, 150)
-  b2 <- ad_max(b, 150)
-  s2 <- a2 + b2
-  m2 <- a2 / s2
-  sd2 <- sqrt(a2 * b2 / (s2 * s2 * (s2 + 1)))
-  x2 <- ad_max(ad_min(x, m2 + 6.5 * sd2), m2 - 6.5 * sd2)
-  (1 - wp) * lcf + wp * log_pbeta_ad(x2, a2, b2)
-}
-
-#' `log(RTMB::pbeta(x, a, b))` with finite derivatives at the mean.
-#'
-#' `RTMB::pbeta()`'s gradient, Hessian and third derivatives are all
-#' `NaN` at `x == a / (a + b)` to within an ulp, and finite from a
-#' relative distance of 1e-15 (the re-check's n1).
-#' Below the mean this uses `I_x(a, b) = I_x(a + 1, b) +
-#' x^a (1 - x)^b / (a B(a, b))`, whose `pbeta()` has ITS tie at
-#' `(a + 1) / (a + b + 1)`, above the mean by `b / ((a + b) (a + b + 1))`.
-#' The two forms are blended over the middle half of the gap between the
-#' two ties, each read at `x` clamped out of its own tie, so the one
-#' weighted zero never reaches a `NaN`. Both are exact, so the blend
-#' costs nothing in the value.
-#'
-#' It does cost the higher derivatives inside the blend: the weight's
-#' k-th derivative scales as `gap^-k`, with the gap about `1 / (a + b)`,
-#' and multiplies the rounding difference of the two forms. The third
-#' derivatives there are off by up to 0.12 relative at (1e6, 3e6) and
-#' 7.7e-5 at (3e4, 7e4), the second by up to 1.3e-6, where plain
-#' `log(RTMB::pbeta())` is good to 3e-9 (the final check). The blend cannot
-#' leave the gap between the
-#' two ties, so widening it within the gap gains at most a factor of 4.
-#' The band is about `1 / sqrt(a)` sd wide, few rows land in it, and
-#' values and first derivatives are unaffected.
-#'
-#' @noRd
-log_pbeta_ad <- function(x, a, b) {
-  s <- a + b
-  t1 <- a / s
-  gap <- b / (s * (s + 1))
-  lo <- t1 + 0.25 * gap
-  w <- ad_smooth01((x - lo) / (0.5 * gap))
-  xa <- ad_max(x, lo)
-  xb <- ad_min(x, lo + 0.5 * gap)
-  la <- log(RTMB::pbeta(xa, a, b))
-  lb <- log(RTMB::pbeta(xb, a + 1, b) +
-              exp(log_ibeta_pre(xb, ibeta_shape(a, b, large = TRUE)) -
-                    log(a)))
-  w * la + (1 - w) * lb
-}
-
 #' Tape-safe `max(u, 0)`, `min(x, m)` and `max(x, m)`. The last two
 #' return `x` bit for bit on its own side, because `(x - m) + (m - x)` is
 #' exactly zero; the symmetric `0.5 (x + m - |m - x|)` rounds `x + m`
@@ -4159,7 +4021,7 @@ ad_smooth01 <- function(t) {
 #' lgamma(b))` with the difference from `lgamma_shift_diff()` based at
 #' the LARGER shape, so a small shape beside a large one does not cancel
 #' two large `lgamma()` values. `RTMB::lbeta()` did, and cost the
-#' gradient of `log_ibeta_half()` seven digits at `a = 0.01`, `b = 5e6`.
+#' gradient of the log incomplete beta seven digits at `a = 0.01`, `b = 5e6`.
 #'
 #' The two orderings are blended over `|b - a| < 0.1 (a + b)`, where both
 #' are as good, rather than switched through `min()` and `max()`: RTMB's
@@ -4247,110 +4109,6 @@ lgamma_binet_any <- function(x) {
   xs <- ad_min_far(x, 1)
   small <- lgamma(xs) - (xs - 0.5) * log(xs) + xs - 0.5 * log(2 * pi)
   w * big + (1 - w) * small
-}
-
-#' `log I_x(a, b)` from the continued fraction alone, valid for
-#' `x < (a + 1) / (a + b + 2)`. See `log_ibeta_half()`. `lpre` is
-#' `log_ibeta_pre(x, ibeta_shape(a, b))`. `xc`, when given, is `1 - x` held more
-#' exactly than `x` holds it, and the odd terms are then formed from it.
-#'
-#' Each odd level is `1 + e_odd(k) / t`, where `e_odd(k)` is near -1
-#' once `a` is large, so `1 + e_odd(k)` cancels. From `x` that loses
-#' about `a` ulps; from `xc` it is
-#' `((a + k) (2k + 1 - b + (a + b + k) xc) + k (k + 1)) /
-#' ((a + 2k) (a + 2k + 1))`, whose large terms are gone. It matters for
-#' the complement at `1 - xc` with a large first shape and a small
-#' `xc`: 1.1e-11 of the log value at `a = 1`, `b = 1e7` one `sd` above
-#' the mean, formed from `x`.
-#'
-#' @noRd
-log_ibeta_cf <- function(x, a, b, N, lpre, xc = NULL) {
-  qab <- a + b
-  qap <- a + 1
-  qam <- a - 1
-  # Numerical Recipes' betacf() fraction, 1 / (1 + e1 / (1 + e2 / ...)),
-  # to 2 N + 1 terms, evaluated from the bottom up. Lentz's top-down
-  # evaluation of the same approximant forms 1 / (1 + e1) on the way,
-  # which is infinite at x = (a + 1) / (a + b); bottom up only the
-  # approximant's own poles are left. Each odd level 1 + e_odd / t is
-  # formed as (p_odd + r) / t with p_odd = 1 + e_odd and r = t - 1,
-  # both small where they cancel
-  p_odd <- if (is.null(xc)) {
-    function(k) 1 - (a + k) * (qab + k) * x / ((a + 2 * k) * (qap + 2 * k))
-  } else {
-    function(k) {
-      ((a + k) * (2 * k + 1 - b + (qab + k) * xc) + k * (k + 1)) /
-        ((a + 2 * k) * (qap + 2 * k))
-    }
-  }
-  e_even <- function(k) k * (b - k) * x / ((qam + 2 * k) * (a + 2 * k))
-  t <- p_odd(N)
-  for (k in rev(seq_len(N))) {
-    r <- e_even(k) / t
-    t <- (p_odd(k - 1) + r) / (1 + r)
-  }
-  lpre - log(a) - log(abs(t))
-}
-
-#' `log(x^a (1 - x)^b / B(a, b))`, the prefactor of the continued
-#' fraction, which is symmetric in `(x, a)` and `(1 - x, b)`. `sh` is
-#' `ibeta_shape(a, b)`. `lx` and `l1mx` are `log(x)` and `log(1 - x)`,
-#' for a caller that holds `1 - x` more exactly than `x`.
-#'
-#' Written as `a log x + b log(1 - x) - log B(a, b)` its three terms are
-#' each about `a + b` in size and cancel down to a few units near the
-#' mean, so at shapes of 1e7 the rounding left 6.5e-10 of the log
-#' incomplete beta (the re-check's n2). Once
-#' both shapes pass 12, where `lgamma_binet()` is exact, it is formed
-#' around the mean `mu = a / (a + b)` instead:
-#' `a log(x / mu) + b log((1 - x) / (1 - mu)) + C(a, b)`, with
-#' `C = log(a b / (2 pi (a + b))) / 2 + mu(a + b) - mu(a) - mu(b)` from
-#' Stirling's formula (`mu()` Binet's remainder), exact, and the two
-#' logs from `log1p()` of the relative distance to the mean. An error in
-#' the rounded `mu` drops out to first order, because the sum is
-#' stationary in `mu` there. The two forms are blended in
-#' `a b / (a + b)` over 15 to 30, where both hold; the old one is
-#' accurate while a shape is small, because `b log(1 - x)` is then about
-#' `a`. `log1p()` of a relative distance near -1 loses what `x` held, so
-#' from a relative distance of 1/4 to 1/2 each log is blended into a
-#' difference of logs, which is by then far from cancelling.
-#'
-#' @noRd
-log_ibeta_pre <- function(x, sh, lx = log(x), l1mx = log1p(-x)) {
-  a <- sh$a
-  b <- sh$b
-  d <- x - sh$mua
-  u <- d / sh$mua
-  v <- -d / sh$mub
-  wu <- ad_smooth01(4 * abs(u) - 1)
-  wv <- ad_smooth01(4 * abs(v) - 1)
-  # the argument is held off -1 where its weight is zero, so log1p()
-  # stays finite there
-  lu <- (1 - wu) * log1p(ad_max(u, -0.75)) + wu * (lx - log(sh$mua))
-  lv <- (1 - wv) * log1p(ad_max(v, -0.75)) + wv * (l1mx - log(sh$mub))
-  near <- a * lu + b * lv + sh$cst
-  if (is.null(sh$lb)) return(near)
-  (1 - sh$w) * (a * lx + b * l1mx - sh$lb) + sh$w * near
-}
-
-#' The parts of `log_ibeta_pre()` that depend on the shapes alone,
-#' formed once for the several points one `log_ibeta_half()` reads.
-#' `large = TRUE` promises `a b / (a + b)` of 30 or more, where the
-#' form around the mean has all the weight, and skips the other.
-#'
-#' @noRd
-ibeta_shape <- function(a, b, large = FALSE) {
-  s <- a + b
-  a2 <- ad_max(a, 12)
-  b2 <- ad_max(b, 12)
-  s2 <- a2 + b2
-  list(a = a, b = b, mua = a / s, mub = b / s,
-       cst = 0.5 * log(a2 * b2 / (2 * pi * s2)) + lgamma_binet(s2) -
-         lgamma_binet(a2) - lgamma_binet(b2),
-       lb = if (!large) lbeta_ad(a, b),
-       w = if (!large) {
-         ad_smooth01((log(a * b / s) - log(15)) / (log(30) - log(15)))
-       })
 }
 
 #' The first two moments of an extended-support beta response, off the

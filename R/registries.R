@@ -19,7 +19,7 @@ frmtmb_registry_envs <- list(
                  "frmtmb_covstruct_registry",
                  "frmtmb_autocor_registry"),
   caches = c("compat_accepts_cache", "compat_hand_cache", "nl_shadow_cache",
-             "compois_cache", "cert_live"))
+             "compois_cache", "ibeta_cache", "cert_live"))
 
 #' `pkgs` in an order that puts a package after the frmtmb packages of
 #' `pkgs` it imports (frmtmb.learn after frmtmb.eam).
