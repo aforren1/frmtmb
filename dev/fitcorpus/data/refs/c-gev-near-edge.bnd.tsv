@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-gev-near-edge	beta:(Intercept)	 0.0041362507096747766	NA	FALSE
+c-gev-near-edge	betad:sigma_(Intercept)	 0.0045155979040525547	NA	FALSE
+c-gev-near-edge	betad:xi_(Intercept)	-0.9990913463411960072	NA	FALSE

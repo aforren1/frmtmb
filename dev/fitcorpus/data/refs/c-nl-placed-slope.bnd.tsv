@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-nl-placed-slope	beta:a_(Intercept)	9.7086259967831428	NA	FALSE
+c-nl-placed-slope	beta:a_x	1.0489821417295169	NA	FALSE
+c-nl-placed-slope	betad:shape_(Intercept)	1.7717459604087984	NA	FALSE

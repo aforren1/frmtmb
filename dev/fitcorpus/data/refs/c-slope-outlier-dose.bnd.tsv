@@ -1,0 +1,7 @@
+id	key	p	shift_diff	at_limit
+c-slope-outlier-dose	beta:(Intercept)	-22.860357940842412461	NA	FALSE
+c-slope-outlier-dose	beta:x	  4.682789850537553811	NA	FALSE
+c-slope-outlier-dose	betad:sigma_(Intercept)	  0.023798878232476763	NA	FALSE
+c-slope-outlier-dose	theta:theta_1	  3.242274381774755021	NA	FALSE
+c-slope-outlier-dose	theta:theta_2	  1.642121481200786048	NA	FALSE
+c-slope-outlier-dose	theta:theta_3	-65.126391822428402634	0.0464806169343888	FALSE

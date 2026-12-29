@@ -1,0 +1,7 @@
+id	key	p	shift_diff	at_limit
+c-slope-zeroblock-year	beta:(Intercept)	 6.5121292349582116e-01	NA	FALSE
+c-slope-zeroblock-year	beta:x	-6.4493542168458072e-05	NA	FALSE
+c-slope-zeroblock-year	betad:sigma_(Intercept)	 1.4840432305338588e-01	NA	FALSE
+c-slope-zeroblock-year	theta:theta_1	-3.9911494526497870e-01	NA	FALSE
+c-slope-zeroblock-year	theta:theta_2	-8.7482615778093908e+00	3.49729393940288	FALSE
+c-slope-zeroblock-year	theta:theta_3	-6.9481562869774700e+02	-4.85952114104293e-08	TRUE

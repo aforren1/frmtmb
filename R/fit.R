@@ -4776,63 +4776,10 @@ fit_recovery_starts <- function(obj, nll, template, random, map, frame,
   lapply(out, function(p) pmin(pmax(p, bounds$lower), bounds$upper))
 }
 
-#' Second chance after the optimizer aborts the whole fit.
-#'
-#' nlminb hands RTMB a step that lands outside the region where the
-#' likelihood is defined, RTMB raises "NA/NaN gradient evaluation" from
-#' inside the optimizer, and the fit dies - on models that fit perfectly
-#' well from a different starting point (an ar1 block under
-#' profile = TRUE, a wide smooth under autoscale). The tape is not
-#' broken: it still holds the best point the line search reached, and
-#' restarting there steps around the hole. quad_fit() already does
-#' exactly this when a frozen Gauss-Kronrod rescaling expires the same
-#' way. One retry only, and only from a point the optimizer preferred to
-#' where it started: a second failure is an objective that is genuinely
-#' undefined nearby, not an unlucky step.
-#'
-#' The best point is the lowest objective the tape has seen, which is not
-#' always a point the optimizer can start from. A REML likelihood with
-#' no bound runs toward minus infinity, and the lowest value seen can be
-#' where its gradient is not finite, or where the objective itself is
-#' NaN once the inner problem is solved from another start (fuzz seed
-#' 20379118 under OpenBLAS's LAPACK). A start
-#' whose objective or gradient is not finite only raises again, so the
-#' original error stands and the caller keeps what it had.
-#'
-#' `fn` and `gr` are the caller's, so that the evaluations are counted.
-#'
-#' @noRd
-optimizer_from_best <- function(obj, par, e, optimizer, bounds, control,
-                                par_units, verbose = 0L, tally = NULL,
-                                fn = obj$fn, gr = obj$gr, to_q = identity) {
-  pb <- obj$env$last.par.best
-  # last.par.best spans the joint vector when the model has random
-  # effects (profiled parameters included); lfixed() selects the outer
-  # block the optimizer actually iterates on. `to_q` takes it to the
-  # coordinates `fn` and `par` are in (opt_basis())
-  p0 <- if (is.null(pb)) NULL else to_q(pb[obj$env$lfixed()])
-  usable <- !(is.null(p0) || length(p0) != length(par) || anyNA(p0) ||
-                isTRUE(all.equal(unname(as.numeric(p0)),
-                                 unname(as.numeric(par)))))
-  if (usable) {
-    p0 <- stats::setNames(as.numeric(p0), names(par))
-    usable <- tryCatch(is.finite(fn(p0)) && all(is.finite(gr(p0))),
-                       error = function(e2) FALSE)
-  }
-  if (!isTRUE(usable)) stop(e)
-  if (verbose) {
-    vb_say("optimizer failed (", conditionMessage(e),
-           "); restarting from the best point it reached")
-  }
-  run_optimizer(optimizer, p0, fn, gr, bounds$lower, bounds$upper,
-                control$optCtrl, par_units, tally)
-}
-
 #' The single entry point to the optimizer for every fit mode: it runs
 #' the objective to an optimum, restarts from there while the gradient
-#' stays above `grad_tol`, and keeps the better result. Bounds, autoscale
-#' units, and the restart-from-best recovery are applied here, so no
-#' caller has to repeat them.
+#' stays above `grad_tol`, and keeps the better result. Bounds and autoscale
+#' units are applied here, so no caller has to repeat them.
 #'
 #' The result's `nonfinite_trials` is the total over EVERY optimizer run
 #' here, not the count of the run that was kept: a restart that replaces
@@ -4904,17 +4851,8 @@ optimize_obj <- function(obj, control,
   gr_s <- if (fs == 1) gr_q else function(q) gr_q(q) / fs
   run <- function(par) {
     q <- cs$to_q(par)
-    res <- tryCatch(run_optimizer(optimizer, q, fn_s, gr_s,
-                                  cs$lower, cs$upper, control$optCtrl,
-                                  cs$units, tally),
-                    error = function(e) {
-                      optimizer_from_best(obj, q, e, optimizer,
-                                          list(lower = cs$lower,
-                                               upper = cs$upper),
-                                          control, cs$units, verbose,
-                                          tally, fn = fn_s, gr = gr_s,
-                                          to_q = cs$to_q)
-                    })
+    res <- run_optimizer(optimizer, q, fn_s, gr_s, cs$lower, cs$upper,
+                         control$optCtrl, cs$units, tally)
     res$par <- cs$to_p(res$par)
     if (fs != 1) res$objective <- res$objective * fs
     res
@@ -5690,8 +5628,7 @@ stationary_coef_idx <- function(obj, frame) {
 
 #' Refit from each escape start and keep the best optimum.
 #'
-#' Silent. The optimizer's other recoveries (restarts, the
-#' restart-from-best after a failure) say nothing either, and this one
+#' Silent. The optimizer's restarts say nothing either, and this one
 #' would speak on roughly half of all skew-normal fits of symmetric
 #' data, where alpha = 0 is reached legitimately. `verbose = TRUE`
 #' reports it with the other optimizer stages, and the result carries

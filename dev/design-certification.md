@@ -1185,6 +1185,9 @@ rise. A path whose switch-off loses a draw stays.
 
 Retires: the three paths (1,067 lines with helpers).
 
+Outcome (2026-12-29, `dev/prune-findings.md`): none of the three can go.
+Eleven paths were measured; only optimizer_from_best() was retired.
+
 ### Round R4: tier U opt-in
 
 Scope: an extension declares its tier and, for a model with a

@@ -1,0 +1,6 @@
+id	key	p	shift_diff	at_limit
+c-gp-nlbody	beta:a_(Intercept)	 2.18118926632544774	NA	FALSE
+c-gp-nlbody	beta:b_(Intercept)	 0.31210072443663500	NA	FALSE
+c-gp-nlbody	betad:sigma_(Intercept)	-1.68753296683639187	NA	FALSE
+c-gp-nlbody	theta:theta_1	-0.30136041930041219	NA	FALSE
+c-gp-nlbody	theta:theta_2	-1.68177432970818197	NA	FALSE

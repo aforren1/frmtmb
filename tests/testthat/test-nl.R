@@ -338,6 +338,27 @@ test_that("a flat combination of nonlinear coefficients warns", {
                fixed = TRUE)
 })
 
+test_that("a slope a prior places outside the domain is started at zero", {
+  # normal(2, 2) on every coefficient of `a` starts the slope at 2 too, so
+  # mu = 2 + 2 age is negative on some rows and the first run raises. The
+  # shape of brms's own second example model
+  set.seed(1)
+  d <- data.frame(age = rnorm(60))
+  d$y <- rgamma(60, 5, 5 / (10 + d$age))
+  fit <- suppressMessages(frm(bf(y ~ a, a ~ age, nl = TRUE), data = d,
+                              family = Gamma("identity"),
+                              prior = set_prior("normal(2, 2)",
+                                                nlpar = "a")))
+  expect_identical(as.integer(fit$opt$convergence), 0L)
+  # from a start inside the domain, which needs no recovery
+  ref <- suppressMessages(frm(bf(y ~ a, a ~ age, nl = TRUE), data = d,
+                              family = Gamma("identity"),
+                              prior = set_prior("normal(2, 2)",
+                                                nlpar = "a"),
+                              start = list(beta = c(8, 0))))
+  expect_lt(abs(fit$opt$objective - ref$opt$objective), 1e-6)
+})
+
 test_that("the flat check names coefficients or stays silent", {
   # an exact ridge a + b beside c0 ~ 1: with the noise of the
   # differenced Hessian in the naming threshold no coefficient cleared

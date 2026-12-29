@@ -776,6 +776,26 @@ test_that("two ordinal bodies leave the point without luck from a joint start", 
   expect_lt(abs(as.numeric(logLik(fit)) - sum1) / abs(sum1), 1e-6)
 })
 
+test_that("a saddle is left under quadrature too", {
+  # neither the sign probe nor the start check runs there, so the restarts
+  # are the only way off: without them this fit stops 2.64 short
+  set.seed(2007)
+  n <- 120
+  g <- factor(rep(1:12, 10))
+  x <- round(rnorm(n), 3)
+  e <- 1.5 * exp(0.6 * x) + rnorm(12, 0, 0.5)[g]
+  d <- data.frame(x, g, y = as.integer(cut(e + rlogis(n),
+                                           c(-Inf, 0.5, 1.5, 3, Inf))))
+  fm <- bf(y ~ b1 * exp(b2 * x), b1 ~ 1 + (1 | g), b2 ~ 1, nl = TRUE)
+  fit <- suppressMessages(frm(fm, data = d, family = cumulative(),
+                              quadrature = TRUE))
+  ref <- suppressMessages(frm(fm, data = d, family = cumulative(),
+                              quadrature = TRUE,
+                              start = list(beta = c(1.5, 0.6))))
+  expect_gt(as.numeric(logLik(fit)), as.numeric(logLik(ref)) - 1e-4)
+  expect_gt(diff(range(frm_linpred(fit, dpar = "mu"))), 0.1)
+})
+
 test_that("a body a restart did not move leaves the ridge it ran to", {
   # the saddle on disc was left, and mu, never moved, ran from its zeros to the
   # linear limit of exp(): -377.03 at code 1 against -371.54 from a start

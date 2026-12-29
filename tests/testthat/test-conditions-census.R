@@ -20,7 +20,6 @@ census_exempt <- c(
   "R/conditions.R | frm_warning | warning(cnd)",
   "R/conditions.R | frm_message | message(cnd)",
   "R/fit.R | fit_assembled | stop(e)",
-  "R/fit.R | optimizer_from_best | stop(e)",
   "R/fit.R | fit_error_context | stop(e)",
   "R/par-template.R | nl_fit_off_saddle | message(w)",
   "R/par-template.R | nl_fit_off_saddle | warning(w)",

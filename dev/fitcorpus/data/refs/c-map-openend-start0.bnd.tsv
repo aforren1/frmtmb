@@ -1,0 +1,4 @@
+id	key	p	shift_diff	at_limit
+c-map-openend-start0	beta:(Intercept)	 0.9246500938596655672	NA	FALSE
+c-map-openend-start0	beta:z	 0.0061958970347767324	NA	FALSE
+c-map-openend-start0	betad:sigma_(Intercept)	-0.6207507312549378486	NA	FALSE

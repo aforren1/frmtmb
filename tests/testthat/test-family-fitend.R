@@ -69,6 +69,18 @@ test_that("a GEV fit with xi below -0.5 says its maximum is not regular", {
   expect_gt(frm_linpred(r$value, dpar = "xi", type = "response")[1], -0.5)
 })
 
+test_that("a maximum within 1e-3 of xi = -1 is not called the edge", {
+  # the fit is at a true maximum at xi = -0.999092: the distance to the
+  # edge alone would say that the edge stopped it
+  set.seed(1030138)
+  d <- data.frame(y = (stats::rexp(1000)^0.99 - 1) / -0.99)
+  r <- fe_conds(frm(y ~ 1, family = gen_extreme_value(link_xi = "identity"),
+                    data = d))
+  xi <- frm_linpred(r$value, dpar = "xi", type = "response")[1]
+  expect_lt(abs(xi + 0.9990918), 1e-5)
+  expect_false(fe_has(r$warnings, "frmtmb_gev_xi_edge"))
+})
+
 test_that("a GEV row far below its support has a finite gradient", {
   # PIN: on 0.82.0 an outside row 19.47 to 20.26 scale units below the
   # location had a NaN gradient at xi from 0.06 to 10: exp(-w), up to

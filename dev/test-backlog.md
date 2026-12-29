@@ -11200,6 +11200,23 @@ CLOSED in the round of 2026-11-11 (lane names): the names part only: ar(cov = FA
   or below 1e-3 on small n stays unconverged at parity with brms, and
   `laplace = TRUE` is the route there.
 
+## Filed in the pruning round (2026-12-29)
+
+- MEDIUM (speed; Beta with trunc() and a group term): a fit at n 90 to 120
+  takes 329 to 368 s with `starts = 0` and 1,608 to 2,142 s on the defaults
+  (fuzz plan seeds and rows 20260901/58, 20260901/44, 20260904/39,
+  20260902/256; `dev/prune-slow.R`, on a loaded machine). 98 percent of the
+  time is in the tape's derivatives: the incomplete beta function under the
+  Laplace approximation. The same model with no group term takes 1.7 s at
+  n 90. A Gamma with trunc() takes 79 s and 521 s (20260904/217).
+- MEDIUM (false alarm): gaussian `y ~ x + (1 + x | g)` on a year column with
+  a block of zeros warns at its maximum on 3 of 5 ulp draws, and is quiet on
+  2. Measured by c-slope-zeroblock-year.
+- LOW (false alarm): gen_extreme_value(link_xi = "identity") at a true
+  maximum, xi = -0.999092, code 0, warns frmtmb_cert_undetermined on 5 of 5
+  draws. The near-edge message is not said there. Measured by
+  c-gev-near-edge.
+
 ## Reference
 
 Full agent report with per-item repro sketches and issue links:
