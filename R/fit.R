@@ -3198,8 +3198,11 @@ quad_gk_integrate <- function() {
 #' the sd at 4.8e-5 it moved by +2.5, -6.8 and +41 at sds of 0.01, 0.03
 #' and 1, where a rule taped at each point moved by 4e-4, 3.7e-3 and 4.2.
 #' Each call costs a tape, 0.01 to 0.04 s
-#' there. The template holds the fit's conditional modes, from which
-#' the rule's own calibration finds the mode at `q`.
+#' there. The rule is calibrated from the conditional modes at `q`,
+#' solved on the Laplace objective, as the fit's own rule is (quad_fit()).
+#' From the fit's modes the calibration has to find them itself: on a skew
+#' normal `(1 | g)` it was 0.19 off at a log sd of -20 and 3e6 off at -29,
+#' where from the modes at `q` it held 1e-8 to -60.
 #'
 #' NULL for a fit this does not apply to: no quadrature, or the nested
 #' route, whose rule needs the Laplace objective to anchor.
@@ -3227,8 +3230,25 @@ quad_reanchored_fn <- function(fit) {
   # the boundary checks ask the same points more than once (the
   # estimate, its move toward zero), and each answer costs a tape
   seen <- new.env(parent = emptyenv())
+  # imp_par_list() places the values by name, and a vector without names
+  # (a matrix product) would read the estimate itself at every point
+  pn <- names(fit$obj$par)
+  # taped at the first question: most fits ask none
+  lap <- new.env(parent = emptyenv())
+  modes_at <- function(q) {
+    if (is.null(lap$obj)) {
+      lap$obj <- RTMB::MakeADFun(nll, est, random = "b", map = map,
+                                 silent = TRUE, inner.control = inner_ctl)
+    }
+    se_quiet(solved_par_list(lap$obj, q))[["b"]]
+  }
   obj_at <- function(q) {
+    q <- stats::setNames(as.numeric(q), pn)
     tpl <- imp_par_list(est, q, map)
+    b <- tryCatch(modes_at(q), error = keep_missing(NULL))
+    if (length(b) == length(tpl[["b"]]) && all(is.finite(b))) {
+      tpl[["b"]][] <- b
+    }
     o <- RTMB::MakeADFun(nll, tpl, random = "b", map = map,
                          integrate = quad_gk_integrate(), silent = TRUE,
                          inner.control = inner_ctl)

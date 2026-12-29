@@ -418,7 +418,10 @@ cert_quad_value_fn <- function(fit) {
   plan <- quad_check_blocks(frame)
   nodes <- fit$quad_nested$nodes %||% quad_nest_nodes_default
   if (length(nodes) == 1L) nodes <- rep(nodes, 2L)
+  pn <- names(fit$obj$par)
   function(q) {
+    # by name, as quad_reanchored_fn() places the values
+    q <- stats::setNames(as.numeric(q), pn)
     anc <- quad_nest_anchor(lap, plan, q)
     pl <- imp_par_list(est, q, map)
     qo <- quad_nest_objective(frame, plan, anc, nodes, pl, nlp)

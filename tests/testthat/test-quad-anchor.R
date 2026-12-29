@@ -458,3 +458,100 @@ test_that("the rule's settle and the fit end read one Newton bound", {
     }
   }
 })
+
+# A skew normal whose group sd is small and not far from 0 in likelihood:
+# the log-likelihood falls by 0.055 from the estimate to an sd of 0
+quad_small_sd_fit <- function(...) {
+  set.seed(6)
+  n <- 200
+  xs <- -abs(stats::rnorm(n)) * 3
+  y <- xs + (abs(stats::rnorm(n)) - sqrt(2 / pi)) * 1.5 +
+    stats::rnorm(n, 0, 0.3)
+  d <- data.frame(y = y, xs = xs, g = factor(rep(1:20, length.out = n)))
+  list(d = d, fit = frm(y ~ xs + (1 | g), data = d, family = skew_normal(),
+                        quadrature = TRUE, ...))
+}
+
+test_that("the re-anchored objective reads a point far from the fit", {
+  skip_on_cran()
+  r <- quad_small_sd_fit()
+  fit <- r$fit
+  p <- fit$opt$par
+  k <- length(p)
+  fn <- quad_reanchored_fn(fit)
+  at <- function(t) replace(p, k, t)
+  # a vector without names, as a matrix product gives, read the estimate
+  # itself, so the start check saw every end as equal to the fit
+  expect_identical(fn(unname(at(-6))), fn(at(-6)))
+  expect_gt(fn(at(0)), fn(p) + 10)
+  # at an sd of 0 the model is the one with no group term. Calibrated from
+  # the modes at the estimate, the rule was 0.19 off at a log sd of -20
+  # and 3e6 off at -29
+  mu <- p[[1L]] + p[[2L]] * r$d$xs
+  al <- p[[4L]]
+  de <- al / sqrt(1 + al^2)
+  om <- exp(p[[3L]]) / sqrt(1 - 2 * de^2 / pi)
+  z <- (r$d$y - mu) / om + de * sqrt(2 / pi)
+  lim <- -sum(log(2) - log(om) + stats::dnorm(z, log = TRUE) +
+                stats::pnorm(al * z, log.p = TRUE))
+  for (t in c(-12, -20, -29, -55)) {
+    expect_lt(abs(fn(at(t)) - lim), 1e-6, label = paste("log sd", t))
+  }
+})
+
+test_that("a start check under quadrature reads each end at its own point", {
+  skip_on_cran()
+  # with the start check on, unlike the rest of this file
+  set.seed(8)
+  n <- 200
+  xs <- -abs(stats::rnorm(n)) * 3
+  y <- xs + (abs(stats::rnorm(n)) - sqrt(2 / pi)) * 1.5 +
+    stats::rnorm(n, 0, 0.3)
+  d <- data.frame(y = y, xs = xs, g = factor(rep(1:20, length.out = n)))
+  fit <- allow_warnings(
+    frmtmb::frm(y ~ xs + (1 | g), data = d, family = skew_normal(),
+                quadrature = TRUE),
+    c("did not settle", "Boundary"))
+  # every end read the fit's own value, so the check could find nothing
+  v <- fit$cache$cert_starts$values
+  expect_gt(max(v, na.rm = TRUE) - min(v, na.rm = TRUE), 1e-3)
+})
+
+test_that("a quadrature profile walks on a rule taped at each step", {
+  skip_on_cran()
+  fit <- quad_small_sd_fit()$fit
+  # the fit's own rule, frozen at the estimate, read a false rise at a log
+  # sd of -6.6 and gave the lower end -6.45. The likelihood falls by 0.055
+  # to an sd of 0, against the 1.92 of an end, so there is none; the upper
+  # end is that of a dense quadrature profiled by optim()
+  ci <- suppressWarnings(confint(fit, parm = "theta_1", method = "profile"))
+  expect_true(is.na(ci[1L, 1L]))
+  expect_equal(ci[1L, 2L], -1.38233, tolerance = 1e-4)
+  # the fit is left as it was
+  expect_equal(fit$obj$fn(fit$opt$par), -as.numeric(logLik(fit)),
+               tolerance = 1e-10)
+})
+
+test_that("the nested reader places an outer point by position", {
+  skip_on_cran()
+  set.seed(4)
+  d <- expand.grid(r = 1:3, gb = factor(1:3), ga = factor(1:6))
+  d$x <- stats::rnorm(nrow(d))
+  d$y <- 0.5 * d$x + stats::rnorm(6)[d$ga] + stats::rnorm(nrow(d), 0, 0.5)
+  fit <- allow_warnings(
+    frm(y ~ x + (1 | ga / gb), data = d, quadrature = TRUE,
+        control = frmtmb_control(starts = 0)),
+    c("Standard errors", "Boundary"))
+  fn <- cert_quad_value_fn(fit)
+  q <- fit$opt$par + 0.5
+  expect_identical(fn(unname(q)), fn(q))
+  # a gaussian response: the rule is exact, and so is the marginal normal
+  V <- exp(2 * q[["betad"]]) * diag(nrow(d)) +
+    exp(2 * q[names(q) == "theta"][[1L]]) * outer(d$ga, d$ga, "==") +
+    exp(2 * q[names(q) == "theta"][[2L]]) *
+      outer(paste(d$ga, d$gb), paste(d$ga, d$gb), "==")
+  r <- d$y - q[[1L]] - q[[2L]] * d$x
+  ex <- 0.5 * (nrow(d) * log(2 * pi) + as.numeric(determinant(V)$modulus) +
+                 drop(crossprod(r, solve(V, r))))
+  expect_lt(abs(fn(unname(q)) - ex), 1e-3)
+})

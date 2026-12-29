@@ -714,8 +714,11 @@ confint.frmtmb_fit <- function(object, parm = NULL, level = 0.95,
 #' "NA/NaN function evaluation" warning.
 #' In the fit's coordinates `q`, `p = M q`, the same profile is that of
 #' `M' lincomb` over `q`, and the other directions are well conditioned.
-#' A fit with no basis (or an importance or quadrature fit, whose tape
-#' carries none) is profiled as before, bit for bit.
+#' A fit with no basis (or an importance fit, whose tape carries none)
+#' is profiled as before, bit for bit.
+#'
+#' A one-block quadrature fit is profiled on a rule taped at each step
+#' (profile_quad_obj()).
 #'
 #' The handed object exposes `fn`, `gr`, `par` and an environment with
 #' the entries TMB saves and restores, holding the best point in `q`. The
@@ -733,12 +736,16 @@ profile_run <- function(object, i, fun, ..., lincomb = NULL) {
     if (is.null(lincomb)) fun(obj, name = i, ...) else
       fun(obj, lincomb = lincomb, ...)
   }
-  if (is.null(B) || !identical(nrow(B$M), np) ||
-        !is.null(object$importance) || isTRUE(object$quadrature)) {
+  l <- if (is.null(lincomb)) as.numeric(seq_len(np) == i) else lincomb
+  at <- if (is.null(object$importance)) profile_quad_obj(object, l)
+  if (!is.null(at)) {
+    B <- list(M = diag(np), Mi = diag(np))
+  } else if (is.null(B) || !identical(nrow(B$M), np) ||
+               !is.null(object$importance) || isTRUE(object$quadrature)) {
     return(plain())
   }
+  at <- at %||% function(p) obj
   args <- list(...)
-  l <- if (is.null(lincomb)) as.numeric(seq_len(np) == i) else lincomb
   if (identical(fun, TMB::tmbroot) && is.null(args[["parm.range"]])) {
     V <- tryCatch(sdr_of(object)$cov.fixed, error = keep_missing(NULL))
     sd0 <- if (is.matrix(V) && all(dim(V) == np)) {
@@ -761,9 +768,13 @@ profile_run <- function(object, i, fun, ..., lincomb = NULL) {
   }
   to_p <- function(q) drop(M %*% as.numeric(q))
   view <- list(par = e2$last.par.best,
-               fn = function(q, ...) obj$fn(to_p(q)),
+               fn = function(q, ...) {
+                 p <- to_p(q)
+                 at(p)$fn(p)
+               },
                gr = function(q, ...) {
-                 matrix(crossprod(M, as.numeric(obj$gr(to_p(q)))), nrow = 1L)
+                 p <- to_p(q)
+                 matrix(crossprod(M, as.numeric(at(p)$gr(p))), nrow = 1L)
                },
                env = e2)
   saved <- obj_state_save(obj)
@@ -771,6 +782,40 @@ profile_run <- function(object, i, fun, ..., lincomb = NULL) {
   nm <- if (!is.null(i)) names(obj$par)[i]
   do.call(fun, c(list(view), if (!is.null(nm)) list(name = nm),
                  list(lincomb = drop(crossprod(M, l))), args))
+}
+
+#' The objective a profile along `l` reads for a one-block quadrature
+#' fit: a function of the outer point that returns an objective whose
+#' rule was taped at the current value of the profiled combination, so
+#' one tape a step. NULL for any other fit.
+#'
+#' The fit's own rule is frozen at the estimate and misreads a far point.
+#' On a skew normal with a group sd of 0.078 it read 0.16 below the
+#' likelihood's value at an sd of 0.002 and `Inf` at 5e-5, and the
+#' profile of the log sd ended at -6.45 where the likelihood falls by
+#' only 0.055 on the way to an sd of 0, so that there is no lower end.
+#'
+#' @noRd
+profile_quad_obj <- function(fit, l) {
+  tape <- attr(quad_reanchored_fn(fit), "obj_at")
+  if (is.null(tape)) return(NULL)
+  now <- new.env(parent = emptyenv())
+  function(p) {
+    v <- sum(l * p)
+    if (is.null(now$v) || abs(now$v - v) > 1e-8 * abs(v)) {
+      o <- tryCatch(se_quiet(tape(p)), error = keep_missing(NULL))
+      ok <- !is.null(o) && isTRUE(is.finite(se_quiet(o$fn(p))))
+      now$obj <- if (ok) o
+      now$v <- v
+    }
+    # TMB records an error as a missing point of the curve. A NaN it hands
+    # to nlminb(), which returns Inf, and the interval interpolates to it
+    if (is.null(now$obj)) {
+      frm_stop("No quadrature rule can be taped at this step of the ",
+               "profile", call. = FALSE)
+    }
+    now$obj
+  }
 }
 
 #' Transformed-scale Wald rows for the covariance parameters of one fit:
