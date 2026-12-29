@@ -6669,7 +6669,12 @@ mo_search_terms <- function(obj, frame) {
 #'    with the distance. A term whose coordinates left the unit ball is
 #'    moved to the canonical coordinates of the same simplex
 #'    (`mo_coords()`, inside the ball), where the gradient is whole
-#'    again, and refitted from there.
+#'    again, and refitted from there. So is a term under a
+#'    `dirichlet()` prior on any other sheet: each sign pattern of the
+#'    sphere point holds a copy of the simplex, and the prior's density
+#'    on the coordinates falls with the distance from 0, so every copy is
+#'    a mode of its own and the canonical one is the highest. A long
+#'    first step over a face left a fit 0.50 below it, quiet.
 #' 2. The sign of the scale coefficient. For a fixed sign the term's
 #'    increments `b * D * w` range over a convex cone, and a likelihood
 #'    concave in the linear predictor has one maximum per cone; the
@@ -6736,12 +6741,21 @@ mo_search <- function(obj, opt, frame, control, bounds, par_units = NULL,
   # 1. back from the pole
   p <- best$par
   moved <- FALSE
+  at <- best$objective
   for (tm in terms) {
     z <- p[tm$z]
-    if (sum(z * z) > 1) {
-      p[tm$z] <- mo_coords(mo_simplex(z))
-      moved <- TRUE
+    cz <- mo_coords(mo_simplex(z))
+    if (sum(z * z) <= 1) {
+      if (max(abs(cz - z)) < 1e-6) next
+      # the same simplex, so the same value unless a prior reads the
+      # coordinates
+      f <- tryCatch(obj$fn(replace(p, tm$z, cz)),
+                    error = function(e) NA_real_)
+      if (!is.finite(f) || at - f <= 1e-6) next
+      at <- f
     }
+    p[tm$z] <- cz
+    moved <- TRUE
   }
   if (moved) {
     o <- refit(pmin(pmax(p, lower), upper))

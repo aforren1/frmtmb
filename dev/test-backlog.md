@@ -5335,13 +5335,19 @@ CLOSED (2026-12-29): the rule is right, to 4e-4 of the exact integral at inner
 - MEDIUM. **A MAP fit of a mo() term under a dirichlet prior is certified
   0.50 below a higher mode.** frmtmb.sample test-mo-simplex-draws, ls ~
   mo(income) on mo_strong_data() with dirichlet(c(2, 2, 2)) on
-  simo_moincome1: with starts = 0 the fit ends at objective 331.6128,
+  simo_moincome1 (CLOSED 2026-12-29, below): with starts = 0 the fit ends at 331.6128,
   code 0, gradient 2.3e-5, level certified; the check reaches 331.1090
   (code 0, gradient 6.7e-5), the simplex's zeta from (-0.160, -0.543)
   to (-0.125, -0.107), reach 1 (only the 4th of 16 starts ends
   there), and warns (probe19.log). The first fit says nothing: silent on
   rellib-r31 and with starts = 0. Pinned to starts = 0 (the test's
   subject is as_tmbstan()'s messages).
+  CLOSED (2026-12-29): the two modes are copies of one simplex on two
+  sheets of the sphere chart, whose Jacobian gives the canonical copy the
+  highest density. `mo_search()` went back to it only from outside the unit
+  ball. It now does so wherever the prior makes it higher. On 60 simulated
+  MAP fits (D 3 to 5, dirichlet 1, 2, 5) 12 were short by 0.19 to 0.90 and
+  certified; now 0. The test's pin is removed.
 - LOW. **A student() gp() fit on a link-scale row moves 4.65 to a code 1
   point (not probed).** test-gp-start, "a link-scale response starts
   where its working response reads": the default fit (code 0, quiet)

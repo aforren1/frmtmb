@@ -210,3 +210,34 @@ test_that("the tier refuses a monotonic simplex outside mu", {
   expect_error(stan_pars_from_fit(fit, sdat, code),
                "monotonic simplex outside")
 })
+
+test_that("a MAP fit of a simplex ends on the canonical copy of its mode", {
+  # each sign pattern of the sphere point holds a copy of the simplex, and
+  # under a dirichlet() prior a mode of its own: these stopped 0.88, 0.60
+  # and 0.19 below the highest, certified
+  for (r in list(c(8, 5, 1), c(41, 5, 2), c(29, 3, 5))) {
+    set.seed(r[1])
+    D <- sample(3:5, 1)
+    expect_equal(D, r[2])
+    x <- factor(sample(D, 100, TRUE), levels = 1:D, ordered = TRUE)
+    m <- cumsum(c(30, stats::rexp(D - 1, 1 / 15) * sample(c(-1, 1), 1)))
+    d <- data.frame(x, y = m[x] + stats::rnorm(100, sd = 7))
+    fit <- frm(y ~ mo(x), data = d, control = frmtmb_control(starts = 0),
+               prior = set_prior(sprintf("dirichlet(%g)", r[3]),
+                                 class = "simo", coef = "mox1"))
+    p <- fit$opt$par
+    z <- which(names(p) == "zeta1")
+    expect_equal(mo_coords(mo_simplex(p[z])), unname(p[z]),
+                 tolerance = 1e-6)
+    # no random start, brought to its canonical copy, ends higher
+    set.seed(1)
+    ends <- vapply(1:10, function(i) {
+      q <- p
+      q[z] <- stats::rnorm(length(z))
+      q <- stats::nlminb(q, fit$obj$fn, fit$obj$gr)$par
+      q[z] <- mo_coords(mo_simplex(q[z]))
+      stats::nlminb(q, fit$obj$fn, fit$obj$gr)$objective
+    }, 0)
+    expect_lt(fit$opt$objective - min(ends), 1e-5)
+  }
+})

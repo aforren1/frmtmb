@@ -238,10 +238,7 @@ test_that("as_tmbstan() leaves a MAP fit's priored simplex out", {
   skip_sampler()
   pr <- set_prior("dirichlet(c(2, 2, 2))", class = "simo",
                   coef = "moincome1")
-  # the route is the subject, not the mode: from 16 starts the start check
-  # finds a mode 0.50 higher that one start alone reaches, and warns
-  fit <- frm(ls ~ mo(income), data = mo_strong_data(), prior = pr,
-             control = frmtmb_control(starts = 0))
+  fit <- frm(ls ~ mo(income), data = mo_strong_data(), prior = pr)
   msg <- character()
   withCallingHandlers(
     suppressWarnings(as_tmbstan(fit, chains = 1, iter = 100, seed = 1,
