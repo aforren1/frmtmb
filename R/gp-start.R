@@ -621,16 +621,21 @@ gp_marginal_opt <- function(s, keep = 3L, distinct = 4L,
   old <- RTMB::TapeConfig()
   on.exit(RTMB::TapeConfig(old), add = TRUE)
   RTMB::TapeConfig(matmul = "atomic")
-  descend <- function(cc) {
+  # from a cell of the grid, or on from an earlier descent (`from`)
+  descend <- function(cc, iter = 300L, from = NULL) {
     if (!is.null(s$ar)) return(gp_ar_descend(s, cc))
-    p <- list(theta = gp_marginal_theta(frame, log(cc$s), cc$rho))
-    if (ncol(s$X)) p$beta <- cc$beta
-    if (s$has_sigma) p$betad <- log(cc$s) + cc$lr / 2
+    p <- if (is.null(from)) {
+      list(theta = gp_marginal_theta(frame, log(cc$s), cc$rho))
+    } else {
+      from["theta"]
+    }
+    if (ncol(s$X)) p$beta <- (from %||% cc)$beta
+    if (s$has_sigma) p$betad <- from$betad %||% (log(cc$s) + cc$lr / 2)
     ob <- RTMB::MakeADFun(nll, p, silent = TRUE)
     # beta in y's units, as everything else here, so the descent does not
     # depend on them
     sc <- ifelse(names(ob$par) == "beta", 1 / sy, 1)
-    ctl <- list(iter.max = 300L, eval.max = 400L)
+    ctl <- list(iter.max = iter, eval.max = iter + 100L)
     # this descent's own NaN steps are its business: a warning from it
     # would name nothing the caller wrote
     o <- tryCatch(suppressWarnings(stats::nlminb(ob$par, ob$fn, ob$gr,
@@ -666,7 +671,7 @@ gp_marginal_opt <- function(s, keep = 3L, distinct = 4L,
   out
 }
 
-#' The marginal's maxima from the two joint sweeps (gp_marginal_joint()):
+#' The marginal's maxima from the joint sweeps (gp_marginal_joint()):
 #' for each sweep, the best maximum its cells descend to, where it is
 #' higher than `out`, the maximum of the sweep of one block at a time, as
 #' a list of points (`value`, `beta`, `betad`, `theta`, with the full
@@ -686,8 +691,20 @@ gp_marginal_joint_max <- function(s, gpi, phis, prs, scales, lrs, descend,
   found <- list()
   for (cells in gp_marginal_joint(s, gpi, phis, prs, scales, lrs)) {
     best <- NULL
-    for (cc in cells) {
-      cand <- descend(cc)
+    from <- vector("list", length(cells))
+    # most cells of a long list go to a maximum that loses, and a few steps
+    # tell which: only the best go on (an AR term's descent has no steps to
+    # cap)
+    if (length(cells) > gp_joint_finish && is.null(s$ar)) {
+      part <- lapply(cells, descend, iter = gp_cross_iter)
+      v <- vapply(part, function(o) o$value %||% Inf, 0)
+      top <- order(v)[seq_len(gp_joint_finish)]
+      top <- top[is.finite(v[top])]
+      cells <- cells[top]
+      from <- part[top]
+    }
+    for (i in seq_along(cells)) {
+      cand <- descend(cells[[i]], from = from[[i]])
       if (is.null(cand) || !all(is.finite(cand$theta))) next
       if (is.null(best) || cand$value < best$value) best <- cand
     }
@@ -710,8 +727,8 @@ gp_marginal_joint_max <- function(s, gpi, phis, prs, scales, lrs, descend,
 #' of a sweep of one unit at a time from its best step, as cells of
 #' gp_marginal_opt()'s grid: `steps`, the best cell of each of the
 #' `gp_joint_steps` best steps `k`, best first (for two or more blocks),
-#' and `units`, the second sweep's best cell where it is not one of
-#' those. An empty list where the model has fewer than two exact length
+#' `units`, the second sweep's best cell where it is not one of those, and
+#' `cross`, the best of a crossed set (gp_marginal_cross()). An empty list where the model has fewer than two exact length
 #' scales.
 #'
 #' The sweep of one block at a time holds the blocks not yet swept at a
@@ -818,8 +835,56 @@ gp_marginal_joint <- function(s, gpi, phis, prs, scales, lrs) {
   units <- if (!any(vapply(steps, function(cc) {
     identical(cc$rho, cur$rho)
   }, NA))) list(cur)
-  Filter(length, list(steps = steps, units = units))
+  Filter(length, list(steps = steps, units = units,
+                      cross = gp_marginal_cross(cell_at, dd)))
 }
+
+#' The best cells of a crossed set of length scales, one coordinate for
+#' each: shares `2^-k` of the largest distances `dd`, `k` from 0 to
+#' `gp_cross_range` at the points of a Halton sequence. `cell_at(R)` is
+#' gp_marginal_joint()'s best cell at the length scales `R`. The cells
+#' kept differ from each other by more than `gp_cross_apart` in some `k`,
+#' because the best ones overall share a basin.
+#'
+#' A sweep that moves one length scale at a time misses a maximum that no
+#' single move leads to: a short scale in one level of `gp(x, by = g)`
+#' pays only with a small noise, which the other fields allow only at
+#' scales of their own. `y ~ gp(x2) + gp(x, by = g)` on a step stopped
+#' 6.02 nats short so, and none of the start check's 16 starts found it.
+#'
+#' @noRd
+gp_marginal_cross <- function(cell_at, dd) {
+  K <- gp_cross_range * halton_points(gp_cross_cells, sum(lengths(dd)))
+  cells <- apply(K, 1L, function(k) {
+    cell_at(utils::relist(unlist(dd) / 2^k, dd))
+  }, simplify = FALSE)
+  v <- vapply(cells, function(cc) cc$value %||% Inf, 0)
+  kept <- integer(0)
+  for (i in order(v)) {
+    if (length(kept) >= gp_cross_keep || !is.finite(v[i])) break
+    if (all(vapply(kept, function(j) {
+      max(abs(K[i, ] - K[j, ])) > gp_cross_apart
+    }, NA))) {
+      kept <- c(kept, i)
+    }
+  }
+  cells[kept]
+}
+
+# The crossed set, chosen on simulated curves and read on
+# new ones: 20 of 555 gaussian fits with two or more exact length scales ended
+# higher, by up to 14.0 nats, and none lower, for 16 to 19 percent more time.
+# Half the descents lost two of the first 15 (3.3 and 1.2 nats). Finishing
+# all 16 descents took 157 s of a 400-row marginal where finishing 4 took
+# 101 s, and gained 0.05 nats on one row.
+gp_cross_cells <- 64L
+gp_cross_range <- 7
+gp_cross_apart <- 1.5
+gp_cross_keep <- 16L
+gp_cross_iter <- 10L
+
+# How many of a longer list of cells are descended from to the end
+gp_joint_finish <- 4L
 
 # How many steps of the joint sweep, best first, are descended from
 # (gp_marginal_joint()). Over 660 fits with two or more exact blocks, 1, 3

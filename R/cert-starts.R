@@ -92,21 +92,18 @@ cert_starts_shift <- function(n, seed = cert_starts_seed) {
   stats::runif(n)
 }
 
-#' The k starts: the cold start `p0`, then k - 1 points of a shifted
-#' Halton sequence in `p0 +- width * units` on every coordinate, clipped
-#' just inside the bounds `lo`, `hi`. A k x length(p0) matrix.
+#' The first `n` points of the Halton sequence in `np` dimensions, a
+#' matrix with one point in each row.
 #'
 #' @noRd
-cert_starts_points <- function(p0, k, lo, hi, units = 1,
-                               width = cert_starts_width) {
-  np <- length(p0)
+halton_points <- function(n, np) {
   primes <- integer(0)
   x <- 2L
   while (length(primes) < np) {
     if (all(x %% primes[primes <= sqrt(x)] != 0L)) primes <- c(primes, x)
     x <- x + 1L
   }
-  halton <- function(i, b) {
+  digits <- function(i, b) {
     f <- 1
     r <- 0
     while (i > 0) {
@@ -116,11 +113,25 @@ cert_starts_points <- function(p0, k, lo, hi, units = 1,
     }
     r
   }
+  out <- vapply(primes, function(b) {
+    vapply(seq_len(n), digits, 0, b = b)
+  }, numeric(n))
+  matrix(out, n, np)
+}
+
+#' The k starts: the cold start `p0`, then k - 1 points of a shifted
+#' Halton sequence in `p0 +- width * units` on every coordinate, clipped
+#' just inside the bounds `lo`, `hi`. A k x length(p0) matrix.
+#'
+#' @noRd
+cert_starts_points <- function(p0, k, lo, hi, units = 1,
+                               width = cert_starts_width) {
+  np <- length(p0)
   sh <- cert_starts_shift(np)
   pts <- if (k > 1L) {
+    H <- halton_points(k - 1L, np)
     t(vapply(seq_len(k - 1L), function(i) {
-      u <- (vapply(primes, function(b) halton(i, b), 0) + sh) %% 1
-      p0 + width * units * (2 * u - 1)
+      p0 + width * units * (2 * ((H[i, ] + sh) %% 1) - 1)
     }, numeric(np)))
   }
   st <- rbind(p0, pts, deparse.level = 0)

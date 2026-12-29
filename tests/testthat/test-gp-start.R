@@ -930,3 +930,22 @@ test_that("beside an approximate gp() the working start stays a start", {
   l1 <- as.numeric(logLik(ref))
   expect_gte(as.numeric(logLik(fit)), l1 - 1e-6 * abs(l1))
 })
+
+test_that("two gp() terms of crossed length scales reach the higher maximum", {
+  # one level of gp(x, by = g) takes a short scale and the other fields long
+  # ones, which no move of a single scale leads to: this stopped 6.02 below,
+  # certified, and the start check's 16 starts did not find it
+  n <- 40
+  set.seed(91151)
+  x <- sort(round(stats::runif(n, 0, 10), 4))
+  stats::rnorm(n)
+  x2 <- round(stats::runif(n, 0, 10), 4)
+  g <- factor(sample(c("a", "b"), n, TRUE))
+  sample(c("a", "b", "c"), n, TRUE)
+  sample(c("a", "b", "c"), n, TRUE, prob = c(0.47, 0.47, 0.06))
+  y <- 2 * (x > 5) - 1 + 0.5 * cos(x2) + 0.05 * stats::rnorm(n)
+  fit <- frm(y ~ gp(x2) + gp(x, by = g), data = data.frame(x, x2, g, y),
+             control = frmtmb_control(starts = 0))
+  # the best of 560 starts of the same objective
+  expect_lt(abs(fit$opt$objective - 24.22221155), 1e-3)
+})

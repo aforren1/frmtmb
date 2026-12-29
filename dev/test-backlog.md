@@ -5281,6 +5281,9 @@ CLOSED (2026-12-29): the rule is right, to 4e-4 of the exact integral at inner
   (code 1) is quiet; the start check reaches 6.58 higher, with false
   convergence and a gradient of 3.9e8 in alpha's intercept. The same
   half-normal limit as the KEEP line above. The fixture is pinned.
+  CLOSED (2026-12-29): by design. On the defaults the fit warns
+  frmtmb_cert_short and says that a point 4.96 higher is not at a maximum;
+  only the fixture, with starts = 0, is quiet.
 - MEDIUM. **brms example 1 held at its correlation limit is 0.40 below
   another point.** test-se-conv, "a stop at a correlation's limit is
   measured as the maximum": the boundary fit (code 1, -logLik 109.3200)
@@ -6499,6 +6502,11 @@ Record: `dev/aldglobal2-findings.md`.
   sweep from each of the 3 best joint steps moved 2 of these
   (`byiso mix 40 3`, `byiso step 80 4`) and no step row
   (`dev/gpjoint-var.R`, `dev/gpjoint-findings.md`).
+  CLOSED in part (2026-12-29): the start check moves 8 of the 16. A crossed
+  set of length scales (`gp_marginal_cross()`) moves 6 more. Left: `zby step
+  80 3` 0.389, and `by step 80 4` 0.161, whose `sigma ~ z` has no marginal.
+  On 555 new rows (`dev/gpcross-new.R`, seeds 11 to 14 and 21 to 23) 20 fits
+  end higher, by up to 14.0, none lower, for 16 to 19 percent more time.
 - **LOW. Most non-gaussian rows of that grid are short only of a
   white-noise field.** Refitting each short row's reference
   (`dev/gpjoint-white.R`): of the 12 silent poisson 3-level `gp(by =
