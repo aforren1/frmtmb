@@ -1608,6 +1608,8 @@ CLOSED in the round of 2026-11-11 (lane names): by user decision, data passed by
   derivatives are unaffected; few rows land in the band. And `xbeta()`
   at `phi` 2e4 can stop 2.4e-5 short of the reference optimum without
   a warning, on a flat ridge. Lane fams2, m1 and n5.
+CLOSED in part (2026-12-29): `log_pbeta_ad()` and its blend are gone (R/ibeta.R).
+  The flat ridge at `phi` 2e4 is open.
 - **`posterior_average()`'s refusals** quote the variable without
   brms's quotes, and `pp_average()` and `model_weights()` are not
   exported. Lane postfit2, section 8.
@@ -4931,6 +4933,14 @@ none is a regression of this release.
     on 8 of 8. No route found a maximum, so the gap to it is unknown.
   - The GLM y ~ x converges on the same data, but it drops the group
     term, so it is not the same model.
+  CLOSED (2026-12-29): `RTMB::dgamma()` adds terms of size
+  `shape log(shape)` that cancel, so the objective was rounding noise from a
+  shape of about 1e8 up. `dgamma_mean_log()` replaces it in Gamma() and
+  hurdle_gamma(). Shapes 1e2 to 1e16, data seed 9304: code 0 on every fit,
+  the two profile settings agree in logLik to 1e-3, and at 1e10 the logLik is
+  1691.7135 for the 1691.7134 of `lme4::lmer(log(y))`. Open: at 1e16 with
+  profile = FALSE, 1 of 4 standard errors is missing. Cost: 20 percent on a
+  Gamma fit of n 3000 (0.25 to 0.30 s), 35 percent with `shape ~ x`.
 - MEDIUM (fit): **A one-block quadrature skew_normal fit from a stalled
   alpha start stops 0.11 short with no warning.** d-po-quadsd-sn is
   SHORT-SILENT on 20 of 20 draws on 0.89.1. The gap is 0.1073 to 0.1101
@@ -4949,6 +4959,21 @@ none is a regression of this release.
     warning, on 20 of 20 draws. The corpus scores that arm REF-BEATEN only
     because it reads the reference point on the off fit's rule, which is
     anchored at the stall.
+  CLOSED (2026-12-29): not a short fit. By a dense quadrature that shares no
+  code with the package the fit is the maximum (244.1005, 12 starts). The
+  corpus reference (243.9926, group sd e^-6.05) is a false dip of the fit's
+  own tape, whose rule is frozen at the fit: the exact value there is
+  244.1551. Two defects found on the way, both fixed:
+  - `quad_reanchored_fn()` and `cert_quad_value_fn()` place the outer values
+    by name, and the start check passes a vector without names. Every end of
+    every quadrature fit read the fit's own value (one block) or nonsense
+    (nested), so the check could find nothing.
+  - `confint(method = "profile")` and `profile()` walked on the frozen tape:
+    the log sd's lower end was -6.45 where there is none, and its upper end
+    -1.392 for -1.382.
+- MEDIUM (corpus): the reference of a quadrature case is searched on the
+  user's tape (`dev/fitcorpus/reference.R`), so d-po-quadsd-sn's is wrong and
+  d-sn-nest-limit's is not checked. It must read `cert_quad_value_fn()`.
 - LOW (fit; path elf_sawtooth_mark): d-po-elfsaw-ri is SHORT-WARNED on
   20 of 20 draws on 0.89.1, gap 1.8825, with frmtmb_cert_short. The
   parameters end up to 6.03 reference SEs from the reference (par_gap).
@@ -5235,6 +5260,13 @@ none is a regression of this release.
   with stats::integrate. quad_nest_anchor() is outside the start check.
   The start check now treats an anchored gain as "unreached" unless the
   refit ends above the first fit, so it does not warn on this.
+CLOSED (2026-12-29): the rule is right, to 4e-4 of the exact integral at inner
+  log sds from -1 to -9.4. The start check passed it a vector without names, and
+  it read the estimate's values on the anchor of another point.
+- LOW (fit): the default fit of the same data (quad_nest_sn_data(), no
+  `start`) ends with the inner sd at e^-8.95, and the exact log-likelihood is
+  0.0102 higher at an inner sd of e^-2 with the other parameters held. None of
+  the 16 starts reaches it, and sd_up_escape() is not on the nested route.
 - MEDIUM. **A prediction through one of two aliased centered
   random-slope blocks reads a finite SE at the maximum.**
   test-se-lost-re-predict, y ~ 1 + (1 + x | g) + (1 + x | g2) with g2 a
@@ -11209,13 +11241,41 @@ CLOSED in the round of 2026-11-11 (lane names): the names part only: ar(cov = FA
   time is in the tape's derivatives: the incomplete beta function under the
   Laplace approximation. The same model with no group term takes 1.7 s at
   n 90. A Gamma with trunc() takes 79 s and 521 s (20260904/217).
+CLOSED for the incomplete beta (R/ibeta.R, dev/ibeta-findings.md): 20260901/44
+  takes 15 s with `starts = 0` and 96 s on the defaults, 20260902/256 14 s and
+  104 s, at the same logLik. The Gamma is open.
+- MEDIUM (speed): student() with trunc() and `(1 | g)` at n 200 takes 105 s
+  on the defaults, 175 s before R/ibeta.R (`dev/ibeta-fits.R`, case
+  student). At n 100 the start check is 53 of 59 s and the quadrature 38
+  percent of the profile. At a shape of 1/2 its range is up to 50 logits,
+  10 panels; panels that grow away from the peak would need about 4.
 - MEDIUM (false alarm): gaussian `y ~ x + (1 + x | g)` on a year column with
   a block of zeros warns at its maximum on 3 of 5 ulp draws, and is quiet on
   2. Measured by c-slope-zeroblock-year.
+CLOSED (2026-12-29): the correlation is at -1 on every draw and nlminb stops at
+  code 0 or 8 by rounding. The code-8 rule refused any lost standard error, and
+  the boundary-stop rule refused a gradient above `grad_tol`, 0.0075 to 0.011
+  here by rounding. A stop with a Newton gain within `conv_at_max_tol` and only
+  boundary standard errors lost is now a boundary stop
+  (`conv_se_boundary_only()`), quiet on 5 of 5 draws.
+- MEDIUM (silent; family parameter on a plateau): a fit whose shape stops on
+  the plateau past an interior maximum could be called the family's limit,
+  with a message and no warning, 6.9 short (d-nb-cens-start30 and -start40
+  with a density free of rounding noise).
+  CLOSED (2026-12-29): `se_limit_dir()` read the way back at 2 units and at
+  zero only. It now walks it, and a higher point there is no limit. The fit
+  still stops there: it warns, it does not recover.
 - LOW (false alarm): gen_extreme_value(link_xi = "identity") at a true
   maximum, xi = -0.999092, code 0, warns frmtmb_cert_undetermined on 5 of 5
   draws. The near-edge message is not said there. Measured by
   c-gev-near-edge.
+- MEDIUM (false alarm; same fit): rounding put 1 of 10 ulp draws 2e-7 from
+  the maximum, where the slope in xi reads 0.17, and gev_xi_edge warned. It
+  failed the macOS check of d7eea22a (test-family-fitend.R).
+  CLOSED (2026-12-29): a slope above 0.1 is read again one Newton step on
+  (`dev/gev-edge-slope.R`: at most 0.004 at the maximum, 60 draws; above 34 or
+  not finite on 338 edge fits). The warnings of 320 simulated fits are the
+  same as before.
 
 ## Reference
 

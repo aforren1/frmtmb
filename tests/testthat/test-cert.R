@@ -201,6 +201,51 @@ test_that("a non-zero code measured at the maximum is certified", {
   }
 })
 
+test_that("a measured maximum at a boundary is an edge, whatever the code", {
+  # a year column with a block of zeros and a random slope: the correlation
+  # is at -1, and at the maximum the slope's gradient is rounding, above
+  # grad_tol on some draws, where the code alone decided which fits warned
+  skip_on_cran()
+  set.seed(1)
+  g <- factor(rep(1:20, each = 15))
+  z <- stats::rnorm(300)
+  b0 <- stats::rnorm(20, 0, 0.5)
+  b1 <- stats::rnorm(20, 0, 0.5)
+  y0 <- 0.5 + b0[g] + (0.3 + b1[g]) * z + stats::rnorm(300)
+  x <- 2000 + 3 * z
+  x[seq_len(300) %% 10 < 3] <- 0
+  d <- data.frame(g = g, x = x, y = y0)
+  for (k in 0:4) {
+    if (k > 0) {
+      set.seed(k)
+      d$y <- y0 * (1 + sample(c(-1, 0, 1), 300, TRUE) * 2^-52)
+    }
+    for (se in c(FALSE, TRUE)) {
+      r <- cert_conds(frm(y ~ x + (1 + x | g), data = d, se = se))
+      info <- paste("draw", k, "se", se)
+      expect_length(r$warnings, 0L)
+      expect_identical(r$value$cert$level, "edge", info = info)
+      # the correlation alone loses its standard error
+      expect_length(r$value$cert$evidence$se_lost, 1L)
+      expect_true(all(is.finite(fixef(r$value)[, "Est.Error"])), info = info)
+    }
+  }
+  # the guard: the same boundary with the intercept 0.05 off its maximum
+  # is short, on every draw of the code
+  off <- function(par, fn, gr, lower, upper, control) {
+    o <- stats::nlminb(par, fn, gr, lower = lower, upper = upper)
+    p <- o$par
+    p[1L] <- p[1L] + 0.05
+    list(par = p, objective = fn(p), convergence = 1L,
+         message = "false convergence (8)")
+  }
+  r <- cert_conds(frm(y ~ x + (1 + x | g), data = d,
+                      control = frmtmb_control(optimizer = off, restarts = 0,
+                                               starts = 0)))
+  expect_identical(r$value$cert$level, "short")
+  expect_s3_class(r$warnings[[1L]], "frmtmb_cert_short")
+})
+
 test_that("a code stop short of the bound never claims the maximum", {
   # a gaussian fit moved off its maximum by a Newton gain of about 1e-4:
   # within grad_tol, above the 2e-5 that certifies a code stop, so the

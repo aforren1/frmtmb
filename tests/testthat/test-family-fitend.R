@@ -79,6 +79,17 @@ test_that("a maximum within 1e-3 of xi = -1 is not called the edge", {
   xi <- frm_linpred(r$value, dpar = "xi", type = "response")[1]
   expect_lt(abs(xi + 0.9990918), 1e-5)
   expect_false(fe_has(r$warnings, "frmtmb_gev_xi_edge"))
+  # rounding puts some stops 2e-7 from the maximum, where the slope in xi
+  # is above the cut: a stop there is still a stop at a maximum
+  fit <- r$value
+  lp <- fit$frame[["linpreds"]][[linpred_key(names(fit$spec$responses), "xi")]]
+  # the stiff direction, which moves the largest row to the support's end
+  e <- eigen(fit_outer_hessian_at(fit, fit$opt$par), symmetric = TRUE)
+  fit$opt$par <- fit$opt$par + 1 / e$values[1] * e$vectors[, 1]
+  fit$obj$env$last.par.best <- fit$opt$par
+  expect_gt(abs(gev_xi_slope(fit, lp)), 0.1)
+  r <- fe_conds(gev_fit_check(fit, names(fit$spec$responses)))
+  expect_false(fe_has(r$warnings, "frmtmb_gev_xi_edge"))
 })
 
 test_that("a GEV row far below its support has a finite gradient", {

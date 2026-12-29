@@ -968,7 +968,8 @@ se_edge_screen <- 0.1
 #' too, at zero or `se_sd_far` units back, whichever is further). The
 #' last test asks that the likelihood reads the coefficient at all.
 #' Where both sides are level at `se_edge_step`, the end is the side away
-#' from zero. An interior maximum passes the first test only with a
+#' from zero, and no point on the way back to zero may be higher than the
+#' stop. An interior maximum passes the first test only with a
 #' curvature below about 5e-7 in natural units, a standard error above
 #' about 1400 of them.
 #'
@@ -1477,7 +1478,20 @@ se_limit_dir <- function(at, z) {
     s <- sign(z)
     if (!is.finite(s) || s == 0) return(0)
     back <- at(-s * max(se_sd_far, abs(z)))
+    # A maximum between the stop and zero shows at neither. A count model
+    # started at a log shape of 30 stopped on that plateau, the
+    # likelihood 6.9 higher at 1.6 and lower at zero, and was called the
+    # poisson limit. Asked last, since only an end pays for it.
+    walk <- function() {
+      by <- max(se_edge_step, abs(z) / se_edge_walk)
+      for (t in seq_len(floor(abs(z) / by)) * by) {
+        d <- at(-s * t)
+        if (is.finite(d) && d < -se_edge_tol) return(TRUE)
+      }
+      FALSE
+    }
   } else {
+    walk <- function() FALSE
     s <- if (lvl[1L]) 1 else -1
     back <- d[if (s > 0) 2L else 1L]
   }
@@ -1488,6 +1502,7 @@ se_limit_dir <- function(at, z) {
   far <- at(s * (se_edge_step + se_sd_far))
   # the likelihood turns down further out: not an end
   if (!is.finite(far) || far > near + se_edge_tol) return(0)
+  if (walk()) return(0)
   structure(s, gain = max(0, -min(near, far)))
 }
 
@@ -4892,6 +4907,11 @@ se_edge_tol <- 1e-6
 #' @noRd
 se_edge_step <- 2
 
+#' The most points se_limit_dir() reads on the way back to zero.
+#'
+#' @noRd
+se_edge_walk <- 24
+
 #' The message for variance components at their boundary.
 #'
 #' @noRd
@@ -6492,13 +6512,22 @@ se_boundary_stop <- function(fit, g, control, gvec = NULL) {
     if (isTRUE(room > tol)) ok <- FALSE
   }
   fit$cache$se_boundary_stop <- ok
-  # an sdreport taken at the fit (se = TRUE) predates the analysis and
-  # kept its own covariance, as for any fit that stopped short
-  if (ok && !is.null(fit$cache$sdr)) {
+  if (ok) se_boundary_stop_set(fit)
+  structure(ok, grad = g2)
+}
+
+#' Mark a fit as a boundary stop. An sdreport taken at the fit (`se =
+#' TRUE`) predates the analysis and kept its own covariance, as for any
+#' fit that stopped short, so it is taken again.
+#'
+#' @noRd
+se_boundary_stop_set <- function(fit) {
+  fit$cache$se_boundary_stop <- TRUE
+  if (!is.null(fit$cache$sdr)) {
     fit$cache$sdr <- tryCatch(autoscale_sdreport(fit),
                               error = keep_missing(function(e) fit$cache$sdr))
   }
-  structure(ok, grad = g2)
+  invisible(fit)
 }
 
 #' The largest gradient component, in the optimizer's units, left once

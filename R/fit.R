@@ -8088,6 +8088,27 @@ conv_se_all_finite <- function(fit, control) {
   !is.null(an) && !length(an$lost)
 }
 
+#' Are the standard errors the check loses at a stop all boundary ones?
+#' Asked where a Newton step over the other parameters gains at most
+#' `conv_at_max_tol` (conv_headroom() holds a parameter at its edge), it
+#' makes the stop a boundary stop as se_boundary_stop() does, whose own
+#' test reads the gradient: on a year column beside a block of zeros the
+#' slope's gradient was 0.0075 to 0.011 at the maximum, by rounding,
+#' where the step gained 2e-8, and the code decided which fits warned.
+#'
+#' @noRd
+conv_se_boundary_only <- function(fit, control) {
+  if (identical(control$check_se, "ignore") || !is.environment(fit$cache) ||
+        !se_edge_probed(fit)) {
+    return(FALSE)
+  }
+  an <- tryCatch(se_fit_analysis(fit, force = TRUE),
+                 error = keep_missing(NULL))
+  if (!length(an$lost) || !all(an$lost == "boundary")) return(FALSE)
+  se_boundary_stop_set(fit)
+  TRUE
+}
+
 #' The clause the "did not report convergence" warning ends with: what a
 #' Newton step from the stop gains (conv_headroom()) and what that
 #' makes of the standard errors, which the check judges either way.
@@ -8475,14 +8496,16 @@ check_convergence <- function(fit, control) {
   # step from the stop gains at most conv_at_max_tol, nothing else here
   # warned, and every standard error is finite, the stop is the maximum by
   # every measure the fit has: it is certified and says nothing, and the
-  # certificate's evidence keeps the measurement (`at_max`). Otherwise the
-  # warning stays: a curvature that is unusable, a standard error lost (a
-  # boundary, a flat direction) or another verdict means the stop is not
-  # known to be an interior maximum
+  # certificate's evidence keeps the measurement (`at_max`). With a
+  # boundary's standard errors lost and no others it is a boundary stop,
+  # which the standard-error check reports. Otherwise the warning stays: a
+  # curvature that is unusable, a standard error lost for another reason
+  # (a flat direction) or another verdict means the stop is not known to
+  # be a maximum
   if (max_8) {
     if (!length(msgs) && conv_se_all_finite(fit, control)) {
       if (is.environment(fit$cache)) fit$cache$conv_at_max <- TRUE
-    } else {
+    } else if (length(msgs) || !conv_se_boundary_only(fit, control)) {
       msgs <- c(code = code_msg, msgs)
     }
   }

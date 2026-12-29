@@ -746,7 +746,11 @@ rgev <- function(n, mu, sigma, xi) {
 #' d xi 154 to 238). Near 0 the fit is at a maximum inside the band and
 #' gets a message instead. On the 720 fits the
 #' edge fits have `|d logLik / d xi|` of 0.88 or more and the one
-#' interior maximum 3.3e-4; 0.1 separates them with room on both sides.
+#' interior maximum 3.3e-4. The likelihood is stiff there, though: a stop
+#' 2e-7 from that maximum reads 0.17, and rounding decides which stop it
+#' is. So a slope above 0.1 is read again one Newton step on, where a
+#' maximum has none: at most 0.004 over 60 stops at that maximum, and
+#' above 34 or not finite over 338 edge fits.
 #' A predicted `xi` has no one direction to read, and gets a warning
 #' that names the distance only.
 #'
@@ -774,6 +778,10 @@ gev_fit_check <- function(fit, resp) {
     return(invisible(NULL))
   }
   dll <- if (!dpar_has_predictor(fit$spec, lp)) gev_xi_slope(fit, lp)
+  if (!is.null(dll) && isTRUE(abs(dll) > 0.1)) {
+    at_max <- gev_xi_slope(fit, lp, newton = TRUE)
+    if (!is.null(at_max) && isTRUE(abs(at_max) <= 0.1)) dll <- at_max
+  }
   # the edge is the support's end, mu - sigma / xi, so a warning below
   # is about the coefficients of all three
   ex <- se_lp_pars(fit, resp, c("mu", "sigma", "xi"))
@@ -810,13 +818,26 @@ gev_fit_check <- function(fit, resp) {
 
 #' `d logLik / d xi` at the fit's stop for a scalar `xi`: the objective's
 #' gradient in the `xi` coefficient, divided by the link's `dxi / deta`.
-#' `NULL` where it cannot be read.
+#' `NULL` where it cannot be read. With `newton`, at the point one Newton
+#' step from the stop.
 #'
 #' @noRd
-gev_xi_slope <- function(fit, lp) {
+gev_xi_slope <- function(fit, lp, newton = FALSE) {
   p <- fit$opt$par
-  g <- tryCatch(drop(fit$obj$gr(p)), error = function(e) NULL)
+  saved <- obj_state_save(fit$obj)
+  on.exit(obj_state_restore(fit$obj, saved), add = TRUE)
+  gr <- function(p) {
+    tryCatch(se_quiet(drop(fit$obj$gr(p))), error = function(e) NULL)
+  }
+  g <- gr(p)
   if (is.null(g) || length(g) != length(p)) return(NULL)
+  if (newton) {
+    H <- fit_outer_hessian_at(fit, p)
+    step <- if (!is.null(H)) tryCatch(solve(H, g), error = function(e) NULL)
+    if (is.null(step) || !all(is.finite(step))) return(NULL)
+    g <- gr(p - step)
+    if (is.null(g) || length(g) != length(p)) return(NULL)
+  }
   fx <- if (identical(lp[["par"]], "betad")) fit$frame[["betad_fixed_idx"]]
   free <- setdiff(seq_along(fit$frame[["par_template"]][[lp[["par"]]]]), fx)
   j <- which(names(p) == lp[["par"]])[match(lp[["idx"]], free)]

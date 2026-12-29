@@ -217,6 +217,33 @@ test_that("a negbinomial shape with a maximum keeps its standard error", {
   expect_true(all(is.finite(limit_se(r$value))))
 })
 
+test_that("a stop on the plateau past a maximum is not a limit", {
+  # started far out, the shape stays there: the likelihood is level on
+  # both sides, lower at log shape 0, and 6.9 higher at 1.6
+  set.seed(2)
+  d <- data.frame(x = stats::rnorm(200))
+  d$y <- stats::rpois(200, exp(1 + 0.4 * d$x))
+  d$cc <- ifelse(d$y >= 5, "right", "none")
+  d$yc <- pmin(d$y, 5)
+  for (at in c(30, 40)) {
+    r <- limit_conds(frm(yc | cens(cc) ~ x, family = negbinomial(), data = d,
+                         start = list(betad = at)))
+    expect_false("limit" %in% sdr_of(r$value)$se_lost)
+    expect_match(r$warnings, "Standard errors are not available",
+                 fixed = TRUE, all = FALSE)
+  }
+  # the way back is read at most every 2 units, and the end is kept where
+  # nothing on it is higher
+  f <- function(peak) {
+    function(t) {
+      z <- 30 + t
+      0.5 * exp(-0.5 * z) - peak * exp(-(z - 5)^2)
+    }
+  }
+  expect_identical(as.numeric(se_limit_dir(f(1), 30)), 0)
+  expect_identical(as.numeric(se_limit_dir(f(0), 30)), 1)
+})
+
 test_that("a mixture precision at the binomial limit is a boundary fit", {
   # test-bcm-latent-mixtures.R's Malingering_2: log phi2 at 23.4, with a
   # standard error of 1.3e4 and no word on 0.81.0
