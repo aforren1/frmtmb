@@ -1921,6 +1921,38 @@ fam_binomial <- function(link = "logit") {
   )
 }
 
+#' The log density of a gamma with mean `mu`, for any positive `shape`.
+#'
+#' `RTMB::dgamma()` adds terms of size `shape log(shape)` that cancel. At
+#' a shape of 1e8 the sum over 200 rows was off by 1e-5, and from about
+#' there a nearly deterministic response had an objective of rounding
+#' noise: the optimizer stopped short or failed. Here the part that
+#' holds `mu` is the deviance `shape (exp(d) - 1 - d)` at `d = log(y) -
+#' log(mu)`, where a rounding error of `d` counts only times
+#' `exp(d) - 1`, and the rest is Stirling's formula, whose large terms
+#' cancel on paper. The ratio `y / mu` itself is not formed: at 1e-300
+#' its reciprocal, a derivative, overflows times a large shape. `lgamma()` serves the small shapes,
+#' where they do not cancel; between 20 and 100 the two are blended, and
+#' each arm's shape is held where that arm is finite.
+#'
+#' A simulated (`simref`) or `osa` response goes to `RTMB::dgamma()`,
+#' which holds their methods.
+#'
+#' @noRd
+dgamma_mean_log <- function(y, mu, shape) {
+  if (inherits(y, "simref") || inherits(y, "osa")) {
+    return(RTMB::dgamma(y, shape = shape, scale = mu / shape, log = TRUE))
+  }
+  ly <- log(y)
+  d <- ly - log(mu)
+  l <- log(shape)
+  w <- ad_smooth01((l - log(20)) / log(5))
+  s <- exp(ad_min(l, log(200)))
+  w * (0.5 * (l - log(2 * pi)) - lgamma_binet(ad_max(shape, 12))) +
+    (1 - w) * (s * (l - 1) - lgamma(s)) -
+    shape * (expm1(d) - d) - ly
+}
+
 #' Gamma family in the mean parameterization, dpars `mu` and `shape`.
 #' The scale is `mu / shape`, so `mu` stays the mean at any shape.
 #'
@@ -1934,9 +1966,7 @@ fam_Gamma <- function(link = "log", link_shape = "log") {
     dpars = c("mu", "shape"),
     links = list(mu = mu_link(link, "Gamma"), shape = lk_shape),
     lpdf = function(y, dpars, aterms) {
-      RTMB::dgamma(y, shape = dpars[["shape"]],
-                                       scale = dpars[["mu"]] / dpars[["shape"]],
-                   log = TRUE)
+      dgamma_mean_log(y, dpars[["mu"]], dpars[["shape"]])
     },
     cdf_log = function(q, dpars, aterms) {
       gamma_cdf_log(q, dpars[["mu"]], dpars[["shape"]])
@@ -3426,9 +3456,7 @@ fam_hurdle_gamma <- function(link = "log", link_shape = "log",
       g <- dpar_log_complement(dpars, "hu", lk_hu)
       i0 * g$l +
         (1 - i0) * (g$l1m +
-                      RTMB::dgamma(yp, shape = dpars[["shape"]],
-                                   scale = dpars[["mu"]] / dpars[["shape"]],
-                                   log = TRUE))
+                      dgamma_mean_log(yp, dpars[["mu"]], dpars[["shape"]]))
     },
     cdf_log = function(q, dpars, aterms) {
       hurdle_gamma_cdf_pair(q, dpars, aterms, lk_hu)
@@ -3799,6 +3827,7 @@ fam_xbeta <- function(link = "logit", link_phi = "log", link_kappa = "log") {
       if (length(w0) || length(w1)) {
         # scalars broadcast to one value per row before rows are picked
         q <- kap / d + 0 * y
+        qc <- (1 + kap) / d + 0 * y
         a <- a + 0 * y
         b <- b + 0 * y
         if (length(w0)) {
@@ -3831,7 +3860,6 @@ fam_xbeta <- function(link = "logit", link_phi = "log", link_kappa = "log") {
         xbeta_moments(dpars[["mu"]], dpars[["phi"]], dpars[["kappa"]])$m1
       },
       var_fn = function(dpars, aterms) {
-        qc <- (1 + kap) / d + 0 * y
         m <- xbeta_moments(dpars[["mu"]], dpars[["phi"]], dpars[["kappa"]])
         m$m2 - m$m1^2
       },

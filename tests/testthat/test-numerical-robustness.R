@@ -1047,3 +1047,55 @@ test_that("frm_linpred(se.fit) reports a standard error, not an interval", {
     expect_true(all(p$se.fit >= 0))
   }
 })
+
+test_that("the gamma density holds its precision at every shape", {
+  # value and derivatives in log mu and log shape, at 80 digits. The large
+  # shapes are where RTMB::dgamma() cancels, the first and last rows where
+  # y / mu is near or past underflow
+  ref <- rbind(
+    c(1e-200, 2, 0.004, 453.1309269029199, -0.004, -0.8606438864187641),
+    c(0.3, 1.7, 0.6, -0.6473994141769336, -0.4941176470588235,
+      0.07123316790227955),
+    c(2.5, 2, 35, -0.9999118259450136, 8.75, -0.4375949459096762),
+    c(2.5, 2, 99, -2.197299507883795, 24.75, -2.157946677639484),
+    c(3.0001, 3, 1e6, 4.889615497788044, 33.33333333340368,
+      0.4994445401231458),
+    c(3.00001, 3, 1e10, 9.439815877661533, 33333.33333355171,
+      0.4444445679085314),
+    c(1e-300, 1e8, 0.01, 679.0380342318901, -0.01, -6.122404933702855)
+  )
+  for (i in seq_len(nrow(ref))) {
+    r <- ref[i, ]
+    F <- RTMB::MakeTape(function(p) {
+      frmtmb:::dgamma_mean_log(r[1], exp(p[1]), exp(p[2]))
+    }, c(0, 0))
+    at <- log(r[2:3])
+    expect_equal(frmtmb:::dgamma_mean_log(r[1], r[2], r[3]), r[4],
+                 tolerance = 1e-9)
+    expect_equal(as.numeric(F$jacfun()(at)), r[5:6], tolerance = 1e-8)
+    expect_true(all(is.finite(F$jacfun()$jacfun()(at))))
+  }
+})
+
+test_that("a nearly deterministic gamma response fits", {
+  # its objective was rounding noise from a shape of about 1e8 up, and the
+  # optimizer stopped short or failed
+  skip_if_not_installed("lme4")
+  set.seed(9304)
+  g <- factor(rep(1:20, each = 10))
+  x <- stats::rnorm(200)
+  mu <- exp(0.5 + 0.3 * x + stats::rnorm(20, 0, 0.4)[g])
+  d <- data.frame(y = stats::rgamma(200, 1e10, rate = 1e10 / mu), x, g)
+  # log y is gaussian to order 1 / shape
+  ref <- lme4::lmer(log(y) ~ x + (1 | g), data = d, REML = FALSE)
+  for (profile in c(FALSE, TRUE)) {
+    expect_no_warning(
+      fit <- frm(y ~ x + (1 | g), data = d, family = stats::Gamma("log"),
+                 control = frmtmb_control(profile = profile, starts = 0)))
+    expect_equal(fit$opt$convergence, 0L)
+    expect_lt(abs(as.numeric(logLik(fit)) + sum(log(d$y)) -
+                    as.numeric(logLik(ref))), 1e-3)
+    expect_equal(unname(fixef(fit)[, "Estimate"][2]),
+                 unname(lme4::fixef(ref)[2]), tolerance = 1e-6)
+  }
+})
