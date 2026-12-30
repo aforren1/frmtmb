@@ -1840,6 +1840,7 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
     nonlin <- !se_linear_pars(fit)[free]
     ritz_k <- integer(0)
     ritz_all <- integer(0)
+    ritz_nz <- integer(0)
     if (any(nonlin)) {
       # a direction that curves downward beyond its noise is not a ridge
       # but an ascent, which se_line_probe() asks about below: on the
@@ -1869,6 +1870,7 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
         # and a straight step off the curved ridge does not
         ritz_k <- small[keep[small]]
         ritz_all <- small
+        ritz_nz <- small[!keep[small] & abs(ev[small]) <= rz$noise]
       }
     }
     # A small positive eigenvalue can be real curvature: a raw polynomial
@@ -1951,8 +1953,18 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
     rescued <- try_k[keep[try_k]]
     unmeas <- which(!keep & ev <= 100 * .Machine$double.eps * big &
                       ev >= -thr)
+    # So is one that the ridge's floor read within that reading's own error
+    # and the step test refused: the noise sized its step. On
+    # test-se-reparam.R's polynomial beside 0.05 exp(-k z) a curvature of
+    # 4.6e-13 read 1.2e-12 to 2.3e-12 on 5 of 20 draws, the step was too
+    # short to lose what the test asks, and up to five standard errors
+    # were lost at the maximum; the draws that read below zero kept them.
+    # One the step test passed keeps its reading: measured again over the
+    # longer step, a gen_extreme_value() fit at xi = -1 took standard
+    # errors 29 percent below the exact ones it had
+    unmeas <- union(unmeas, ritz_nz[!keep[ritz_nz]])
     unmeas <- setdiff(unmeas[!vapply(unmeas, in_design, NA)], ritz_k)
-    S <- c(unmeas, rescued)
+    S <- union(unmeas, rescued)
     if (length(unmeas) && length(S) <= se_span_max) {
       sp <- se_span_remeasure(fit, p, free, e, Df, S)
       if (!is.null(sp)) {

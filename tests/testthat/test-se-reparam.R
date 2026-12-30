@@ -565,19 +565,20 @@ test_that("a nearly unidentified nonlinear body is refused by the guard", {
   # largest curvature; the certificate reads it again in the design's
   # coordinates from the Hessian itself, where it is well conditioned,
   # so this identified fit is certified and keeps its standard errors.
-  # On 5 of 20 ulp draws the fit stops elsewhere and the standard-error
-  # check or the code gives its own verdict (which draws moves with the
-  # BLAS); the flat test clears the body on every draw
+  # The polynomial's weakest curvature is 4.6e-13 of the largest, below
+  # the error of the reading on the ridge's floor. On 5 of 20 ulp draws
+  # that error was read as a curvature too large, and the check lost up
+  # to five standard errors (which draws moves with the BLAS)
   skip_on_cran()
   for (k in 0:19) {
     info <- paste(k)
     r <- allow_warnings(reparam_aexp_fit(2, 0.05, k),
-                        c("Standard errors are not available",
-                          "did not report convergence"))
+                        "did not report convergence")
     fit <- r$fit
     p <- fit$opt$par
     expect_false(fit$cert$evidence$flat$flat, info = info)
     expect_false("flat" %in% names(fit$cert$reasons), info = info)
+    expect_false("lost_se" %in% names(fit$cert$reasons), info = info)
     if (length(fit$cert$reasons)) next
     expect_null(sdr_of(fit)$cov_fixed_root)
     M <- frmtmb:::reparam_basis(fit$frame, names(p), est = fit$estimates)
