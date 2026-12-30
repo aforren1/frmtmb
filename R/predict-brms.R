@@ -246,9 +246,13 @@ predict_type_retired <- c(
 #' posterior with its default priors reaches slopes of 240. Nothing
 #' warns of it: a tail that heavy in the expected response over the
 #' draws also comes from correct models, such as a new level of a
-#' log-link model with a large group standard deviation. `robust = TRUE`
-#' gives the median and the median absolute deviation, which such draws
-#' do not move.
+#' log-link model with a large group standard deviation, or a lognormal
+#' model whose `sigma` grows with a predictor. An `Estimate` outside its
+#' own interval is a sign of it, though a response that is almost always
+#' 0 gives one too. For such a row, use `robust = TRUE`, which gives the
+#' median and the median absolute deviation that such draws do not move,
+#' or, where you need a mean, `fitted()`. The quantile columns do not
+#' depend on how far out those draws are.
 #'
 #' A level the fit did NOT see is different: there is no conditional
 #' law to draw from, so `allow_new_levels = TRUE` draws its effect from
