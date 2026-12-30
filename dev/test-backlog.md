@@ -5074,6 +5074,8 @@ none is a regression of this release.
     the polynomial's SEs are within 1% of lm()'s with A and k held. So
     the rule's 1e-9 eigenvalue cut at unit diagonal needs the same
     review as the raw-diagonal cut. That case is NOREPRO for this reason.
+  CLOSED (2026-12-30): c-po-nlbasis-w1e6 and c-po-prior-icpt read
+  CORRECT-QUIET.
 - Line under the existing LOW "A fit beyond a band is not restarted on
   its own side" (lane nlpole2), raised to MEDIUM: on 0.89.1,
   d-nl-pole-ownside (that item's construction, seed 5) is SHORT-WARNED
@@ -5104,6 +5106,8 @@ none is a regression of this release.
   d-nl-ridge-weakprior-s78 and -s79 are SHORT-SILENT on 20 of 20 draws
   each on 0.89.1, gap 3.16e-3 on every draw (`data/baseline-089-new.tsv`).
   A silent wrong value is at least MEDIUM.
+  CLOSED (2026-12-30): both cases warn frmtmb_cert_undetermined and are at
+  the reference (gap below 3e-7) on 5 of 5 draws.
 - LOW (fit; false alarm on a control): c-po-elflate-nl is CORRECT-WARNED
   on 20 of 20 draws with frmtmb_cert_short. The reference is settled, and
   the gap is at most 2.8e-14.
@@ -5275,6 +5279,16 @@ CLOSED (2026-12-29): the rule is right, to 4e-4 of the exact integral at inner
   one-term SE is finite and no warning is said, where the test expects
   NaN and one warning. Not probed: the alias may be a different null at
   the maximum. The fixture is pinned to starts = 0.
+  CLOSED (2026-12-30): on the filed data (seeds 1 to 10) every default ML fit
+  read a finite standard error, 0 to 101. The alias null was read from
+  the raw covariances, whose Jacobian spans 16 orders of magnitude there,
+  and tested by a cosine the raw correlation parameter swamped. It is now
+  read where the summed covariance is the identity, with the group
+  effects' move in closed form: 50 of 50 fits (ML, REML, autoscale off,
+  starts = 0, the standardized twin) give NaN and one warning. LOW, left:
+  under REML on seeds 6 and 7 the prediction through both terms is NaN as
+  well, with the warning, since the SE check keeps one sd of the split and
+  its lost direction then moves the intercept.
 - MEDIUM. **A skew normal with random effects in alpha and sigma stops
   quietly 6.58 below a point where alpha runs out.** test-brms-layout,
   bf(ys ~ (1 | h), alpha ~ (1 | g), sigma ~ (1 | ga)): the first fit
@@ -5290,6 +5304,8 @@ CLOSED (2026-12-29): the rule is right, to 4e-4 of the exact integral at inner
   is judged as converged; the start check reaches 108.9211 (code 1, a
   large gradient, reach 1). Whether that point is a maximum or a stop
   on the way to the same limit is not probed. Pinned to starts = 0.
+  LOWERED to LOW (2026-12-30): the default fit stays at 109.3200 and warns
+  frmtmb_cert_short (and at 64 starts), so it is not silent.
 - LOW. **The hole fit of "a hole fit is kept where the data place its
   pole loosely" is not the highest maximum.** test-fit-restart: from
   the hole fit (-127.9431) and from the fit with nl_starts = FALSE
@@ -5337,6 +5353,10 @@ CLOSED (2026-12-29): the rule is right, to 4e-4 of the exact integral at inner
   -2572.1037). So silent-wrong on a supported path, by the gp() line's
   rule. The precomputed habit-hierarchical.csv
   (several starts per fit) is not rechecked.
+  LOWERED to LOW (2026-12-30): on the defaults 10 of the 116
+  per-participant fits are below the best of 128 starts, by 0.01 to 2.31, 9
+  of them quiet. Those higher points are ones that 16 starts do not reach,
+  the cost of the default accepted for 0.90.0.
 - MEDIUM. **A MAP fit of a mo() term under a dirichlet prior is certified
   0.50 below a higher mode.** frmtmb.sample test-mo-simplex-draws, ls ~
   mo(income) on mo_strong_data() with dirichlet(c(2, 2, 2)) on
@@ -5387,6 +5407,13 @@ CLOSED (2026-12-29): the rule is right, to 4e-4 of the exact integral at inner
   overflow). Fix candidates: write `x^h / (EC50^h + x^h)` as
   `plogis(h (log x - log EC50))` when the body is parsed, or warn when a
   power's tape goes non-finite beside a finite likelihood.
+  LOWERED to LOW (2026-12-30): the overflow is not what stops the fit. The
+  body written without it, `exp(-logspace_add(0, h (log EC50 - log x)))`,
+  stops at the same 758.3288 from the same start (seeds 1 to 4), so a
+  rewrite at parse gains nothing here. The likelihood is a change point's,
+  with several maxima over a gap in x that holds no data, and 256 starts of
+  the start check do not reach the higher one. The standard error of h, 101
+  on 62, says that h is not determined.
 - **MEDIUM. The cumulative `a * xp^b` fit of seed 22 has no maximum, and
   the fit returns a stop in silence.** Restates the 0.83.0 item "LOW.
   Cumulative `a * xp^b` seed 22 of the review's fresh rows stops". On the
@@ -5397,6 +5424,9 @@ CLOSED (2026-12-29): the rule is right, to 4e-4 of the exact integral at inner
   the fit's 408.3803. The item's best start (407.3511) was a point on the
   descent. The 0.88.0 baseline returns the fit on 20 of 20 draws with no
   warning (SHORT-SILENT).
+  LOWERED to LOW (2026-12-30): the fit is a real maximum, and the higher
+  values are on another branch, b to -Inf, that fits three rows alone. The
+  fit is quiet at 16 and 64 starts; at 256 it warns frmtmb_cert_short.
 - **LOW. Gaussian REML with weights summing below the number of
   coefficients has no maximum; frm() refuses it with an optimizer
   message.** Restates the 0.86.0 item "LOW. Gaussian REML with constant
@@ -5423,6 +5453,12 @@ CLOSED (2026-12-29): the rule is right, to 4e-4 of the exact integral at inner
   restart machinery that compares objective values on this tape can be
   misled. The corpus case moved to seed 7, where the objective is
   regular. Not traced.
+  LOWERED to LOW (2026-12-30): against a 40-node integral the fit is right on
+  seeds 1 to 5 and 7 to 10 (at most 0.033 in log-likelihood from the exact
+  maximum), seed 4 among them. Seed 6 ends in a dip and warns
+  frmtmb_cert_short. In the dip a subject's inner curvature is 7e-6: the
+  Laplace value itself goes to -Inf where two inner modes meet. Quadrature
+  would not have it, and is refused for this family.
 - **LOW. The same frmtmb.learn model at seed 6 stops with false
   convergence and a largest gradient of 9.2e8 (warned).** Same design
   (`dev/dcorpus-c-seeds-learn-rev-re.log`); not built as a corpus case
@@ -5458,6 +5494,11 @@ CLOSED (2026-12-29): the rule is right, to 4e-4 of the exact integral at inner
   `1 - rho`. `d-cs-slope-corlim` now gets the boundary message and the
   standard errors of `(1 + x | g)`; the far point reads NaN, which a search
   rejects, in place of -8263. The pole body is open.
+  CLOSED (2026-12-30): the pole body does not reproduce. Against the exact
+  marginal the centered tape is within 5e-12 (relative) at 2000 points in
+  +- 6 of the maximum. At 48,000 points within 1e-12 to 1 of a pole and
+  scales +- 15, 15 percent read more than 1e-3 below the exact value and
+  none below the maximum.
 - **LOW. The slopes2 item "A random slope in a block with no intercept
   stops at a lower maximum with no warning" does not reproduce, and
   compared two models.** On its construction the default equals
@@ -10134,6 +10175,11 @@ Record: `dev/predraw2-findings.md`.
   (median excess 0.04, -0.04) and reweighting by the likelihood could
   not help: the slope of an empty component is not identified. A prior
   could (`dev/predraw2-probe-p28.R`).
+  Replayed 2026-12-30: still so. The filed seeds 1 and 28 give row means of
+  1.3e3 and 1.0e6 beside 97.5 percent limits of 12 and 14, with no
+  warning. On 30 other data sets (n 200) every row mean more than 1.2 from
+  the truth comes with frmtmb_draw_pareto. In the two silent ones a single
+  replicate sets the mean, and the likelihood allows it.
 - **LOW. The reweighting evaluates the objective at every draw, every
   call.** On a fit with random effects each is an inner solve: 1000
   draws cost 33.9 s on a poisson GLMM with 2000 levels and 99.8 s on a
