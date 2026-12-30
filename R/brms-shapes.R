@@ -531,8 +531,9 @@ fit_draw_space <- function(fit) {
 #' it falls back to the absolute step at a parameter estimated near
 #' zero.
 #'
-#' Returns `NULL` when the covariance is not usable, so the caller
-#' reports `NA` standard errors rather than bounds built from `NaN`.
+#' Returns `NULL` when there is no covariance, so that the caller reports
+#' `NA`, and `NaN` for every output when the covariance is not finite: the
+#' standard errors are lost, as vcov() and frm_linpred() show them.
 #'
 #' Three routes for the group-effect columns, cheapest first:
 #'
@@ -580,10 +581,7 @@ fit_fd_se <- function(fit, f, eps = 1e-5, b_idx = NULL, b_batch = NULL,
     }
   }
   if (is.null(V)) return(NULL)
-  if (!all(is.finite(V))) {
-    fd_se_nonfinite_warn(fit, f)
-    return(NULL)
-  }
+  if (!all(is.finite(V))) return(fd_se_nonfinite(fit, f))
   jc <- ds$jc
   v0 <- fit_outer_vector(fit, map)
   b0 <- fit$estimates[["b"]]
@@ -761,25 +759,26 @@ fit_fd_se <- function(fit, f, eps = 1e-5, b_idx = NULL, b_batch = NULL,
   matrix(se, nrow(m0), ncol(m0), dimnames = dimnames(m0))
 }
 
-#' The warning of fit_fd_se() when the covariance it would propagate is
-#' not finite, so that every output's standard error is missing: worded
-#' by the reasons the joint covariance carries (se_pred_warn()). A
-#' cumulative REML fit that stopped with every outer parameter lost
-#' ("nocurv") gave fitted() NaN in 900 of 900 entries with only the
-#' fit's convergence warning.
+#' The answer of fit_fd_se() when the covariance it would propagate is
+#' not finite: `NaN` for every output, with a warning worded by the
+#' reasons the joint covariance carries (se_pred_warn()). A cumulative
+#' REML fit that stopped with every outer parameter lost ("nocurv") gave
+#' fitted() NaN in 900 of 900 entries with only the fit's convergence
+#' warning.
 #'
 #' @noRd
-fd_se_nonfinite_warn <- function(fit, f) {
-  m0 <- tryCatch(as.matrix(f(fit)), error = keep_missing(NULL))
-  n <- max(length(m0), 1L)
+fd_se_nonfinite <- function(fit, f) {
+  m0 <- as.matrix(f(fit))
   jc <- tryCatch(get_joint_cov(fit), error = keep_missing(NULL))
   why <- jc$lost_why
-  bad <- rep(TRUE, n)
+  bad <- rep(TRUE, length(m0))
   if (any(why %in% "repair")) attr(bad, "repair") <- bad
   if (length(why) && all(why %in% c("nocurv", ald_se_reason))) {
     attr(bad, "nocurv") <- bad
   }
   se_pred_warn(bad, fit = fit)
+  m0[] <- NaN
+  m0
 }
 
 #' `J` with its product along each lost direction (`jc$null`, over the

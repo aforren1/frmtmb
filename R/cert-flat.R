@@ -94,7 +94,10 @@
 #'   designs' coordinates). That tier 3 removed nothing is not enough: it
 #'   removes a direction only at 1e-9 of the largest, and its one-step
 #'   differences put an exact alias above that.
-#' `coords` says which reading stands: "natural", "design" or "se".
+#' - a flat direction along which the log-likelihood falls as its
+#'   curvature says is determined (cert_flat_curves()).
+#' `coords` says which reading stands: "natural", "design", "se" or
+#' "steps".
 #'
 #' One direction has one verdict. A parameter that another verdict of
 #' the fit names is explained and held: an edge (a variance at zero, a
@@ -265,6 +268,9 @@ cert_flat_check <- function(fit, hess = NULL, explained = character(0),
       # below where one-step differences put an exact alias
       out$flat <- FALSE
       out$coords <- "se"
+    } else if (own && cert_flat_curves(fit, N, Hs)) {
+      out$flat <- FALSE
+      out$coords <- "steps"
     } else {
       # the directions in natural units, so that the standard errors and
       # the predictions that move along them can drop them, and the
@@ -276,6 +282,30 @@ cert_flat_check <- function(fit, hess = NULL, explained = character(0),
     }
   }
   done(out)
+}
+
+#' Does the log-likelihood itself fall along every flat direction (the
+#' columns of `N`, natural units) as the curvature there says it does?
+#'
+#' The ratio of eigenvalues compares a direction with the steepest one, so
+#' one direction of extreme curvature makes every other look flat. A
+#' gen_extreme_value() fit near xi = -1 has one: the upper end of the
+#' support stops 9e-7 above the largest observation. Location and scale
+#' read 2.3e-7 there with xi held, although their standard errors are
+#' 0.04, and along the direction the likelihood falls as a quadratic, by
+#' at most twice what the curvature says, to a loss of 1.
+#' se_curvature_real() asks this. A ridge fails it: a straight step along
+#' the exact aliases and the nonlinear ridges this test names loses at
+#' least 1e4 times what the curvature says, or leaves the domain.
+#'
+#' @noRd
+cert_flat_curves <- function(fit, N, H) {
+  p <- fit$opt$par
+  NCOL(N) > 0L && all(vapply(seq_len(NCOL(N)), function(j) {
+    lam <- sum(N[, j] * (H %*% N[, j]))
+    isTRUE(lam > 0) &&
+      isTRUE(se_curvature_real(fit, p, seq_along(p), N[, j], lam))
+  }, NA))
 }
 
 #' The flat verdict's parameters (outer names) lose their standard

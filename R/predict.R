@@ -585,11 +585,11 @@ joint_move_aliases <- function(fit, m) {
 
 #' The directions of an exact alias of group terms, read off the design,
 #' as columns over the joint positions for `jc$null` (jc_nonest()), or
-#' NULL. Two blocks alias when their columns are the same columns of the
-#' design, level for level and component for component, as `(1 | g)` and
-#' `(1 | g2)` are with g2 a relabeled g: the likelihood then reads `G_a +
-#' G_b` only, at every parameter value, so the split between them is
-#' never identified. The SE check finds the split from the Hessian on some
+#' NULL. Two blocks alias when they share columns of the design, level for
+#' level, as `(1 | g)` and `(1 | g2)` are with g2 a relabeled g, or
+#' `(1 | g2)` and the intercept of `(1 + x | g)`: the likelihood then
+#' reads `G_a + G_b` only, at every parameter value, so the split between
+#' them is never identified. The SE check finds the split from the Hessian on some
 #' fits and not on others: of eight seeds of that design, three passed
 #' its first tier with the split's curvature at 6.4e-7 to 2.7e-6 and a
 #' prediction through `(1 | g)` alone read a finite standard error of
@@ -646,9 +646,9 @@ re_alias_outer <- function(fit) {
   out
 }
 
-#' The pairs of group terms whose blocks are the same columns of the
-#' design (re_alias_null()): list of `list(U, B, ba, bb, term)`, `U` the
-#' alias directions over all of `theta` and `B` the moves of the effects
+#' The pairs of group terms whose blocks share columns of the design
+#' (re_alias_null()): list of `list(U, B, ba, bb, term)`, `U` the alias
+#' directions over all of `theta` and `B` the moves of the shared effects
 #' `ba` along them, which the effects `bb` lose (re_alias_dirs()), and
 #' `term` the two terms for the message; empty when there is none.
 #'
@@ -663,10 +663,20 @@ re_alias_outer <- function(fit) {
 #' `G_a + G_b` fixed the objective of `(1 | gr(g, dist = "student")) +
 #' (1 | g2)`, g2 a relabeled g, moved 0.153 and 0.031 on two seeds.
 #' Nor has another package's structure: its density is its own, and its
-#' `vcov` need not determine it.
+#' `vcov` need not determine it. Read once per fit.
 #'
 #' @noRd
 re_alias_pairs <- function(fit) {
+  cache <- fit$cache
+  if (!is.environment(cache)) return(re_alias_pairs0(fit))
+  if (is.null(cache$re_alias_pairs)) {
+    cache$re_alias_pairs <- re_alias_pairs0(fit)
+  }
+  cache$re_alias_pairs
+}
+
+#' @noRd
+re_alias_pairs0 <- function(fit) {
   blocks <- fit$frame[["re_blocks_fit"]] %||% fit$frame[["re_blocks"]]
   lps <- fit$frame[["linpreds_fit"]] %||% fit$frame[["linpreds"]]
   th <- fit$estimates[["theta"]]
@@ -674,13 +684,24 @@ re_alias_pairs <- function(fit) {
         isTRUE(fit$frame[["has_expand"]])) {
     return(list())
   }
-  # each column of a block as a key: its predictor, rows and values
+  # a prior on a block's covariance curves the objective along the split,
+  # which then has a maximum and a standard error
+  ent <- tryCatch(fit_prior_entries(fit), error = keep_missing(NULL))
+  if (is.null(ent)) return(list())
+  pth <- unlist(lapply(Filter(function(e) {
+    identical(e[["comp"]], "theta") && !prior_entry_constant(e)
+  }, ent), `[[`, "idx"))
+  # each column of a block by its sum over the rows with weights that tell
+  # rows apart, which equal columns share to the bit; a string of every
+  # value took 9 percent of a fit on 1e5 rows. A match is read again below
+  # on the values
   keys <- lapply(blocks, function(bk) {
     if (bk[["covstruct"]] %in% c("smooth", "gp", "hsgp", "latres",
                                  "us_t", "diag_t") ||
           is_student_block(bk) || !is.null(bk[["t_share"]]) ||
           !identical(bk[["covstruct_package"]] %||% "frmtmb", "frmtmb") ||
-          cs_levels_coupled(bk) || !identical(bk[["b_idx"]], bk[["c_idx"]])) {
+          cs_levels_coupled(bk) || any(bk[["theta_idx"]] %in% pth) ||
+          !identical(bk[["b_idx"]], bk[["c_idx"]])) {
       return(NULL)
     }
     D <- bk[["dim"]]
@@ -690,58 +711,67 @@ re_alias_pairs <- function(fit) {
       comp_lp[cp[["offset"]] + seq_len(cp[["dim"]])] <- cp[["lp_key"]]
     }
     if (any(!nzchar(comp_lp))) return(NULL)
-    K <- matrix("", nlev, D)
-    for (cc in seq_len(D)) {
+    Zs <- lapply(seq_len(D), function(cc) {
       Z <- lps[[comp_lp[cc]]][["Z"]]
       if (is.null(Z)) return(NULL)
       cols <- bk[["c_idx"]][cc + (seq_len(nlev) - 1L) * D]
-      Zc <- methods::as(Z[, cols, drop = FALSE], "CsparseMatrix")
-      for (l in seq_len(nlev)) {
-        ix <- (Zc@p[l] + 1L):Zc@p[l + 1L]
-        if (Zc@p[l + 1L] <= Zc@p[l]) ix <- integer(0)
-        K[l, cc] <- paste(comp_lp[cc],
-                          paste(Zc@i[ix], sprintf("%.17g", Zc@x[ix]),
-                                collapse = ","))
-      }
-    }
-    K
+      methods::as(Z[, cols, drop = FALSE], "CsparseMatrix")
+    })
+    if (any(vapply(Zs, is.null, NA))) return(NULL)
+    K <- vapply(Zs, function(Z) {
+      as.numeric(Matrix::crossprod(Z, sin(seq_len(nrow(Z)))))
+    }, numeric(nlev))
+    list(K = matrix(K, nlev, D), Z = Zs, lp = comp_lp)
   })
+  same_cols <- function(A, B) {
+    identical(A@p, B@p) && identical(A@i, B@i) && identical(A@x, B@x)
+  }
   out <- list()
   for (a in seq_along(blocks)) {
     for (b in seq_along(blocks)) {
       if (b <= a) next
-      Ka <- keys[[a]]
-      Kb <- keys[[b]]
-      if (is.null(Ka) || is.null(Kb) || !identical(dim(Ka), dim(Kb)) ||
-            anyDuplicated(Ka[, 1L])) {
-        next
-      }
-      # the level and component matches, which must hold for every cell
+      qa <- keys[[a]]
+      qb <- keys[[b]]
+      Ka <- qa$K
+      Kb <- qb$K
+      if (is.null(Ka) || is.null(Kb) || nrow(Ka) != nrow(Kb)) next
+      # the levels, matched on one shared column whose levels all differ
       lv <- NULL
-      for (c2 in seq_len(ncol(Kb))) {
-        m <- match(Ka[, 1L], Kb[, c2])
+      cc <- expand.grid(a = seq_len(ncol(Ka)), b = seq_len(ncol(Kb)))
+      for (k in seq_len(nrow(cc))) {
+        m <- match(Ka[, cc$a[k]], Kb[, cc$b[k]])
         if (!anyNA(m) && !anyDuplicated(m)) {
           lv <- m
           break
         }
       }
       if (is.null(lv)) next
-      cm <- vapply(seq_len(ncol(Ka)), function(cc) {
-        hit <- which(vapply(seq_len(ncol(Kb)), function(c2) {
-          identical(Ka[, cc], Kb[lv, c2])
+      # each component of b as a component of a, or NA
+      cm <- vapply(seq_len(ncol(Kb)), function(c2) {
+        hit <- which(vapply(seq_len(ncol(Ka)), function(cc) {
+          qa$lp[cc] == qb$lp[c2] && identical(Ka[, cc], Kb[lv, c2]) &&
+            same_cols(qa$Z[[cc]], qb$Z[[c2]][, lv, drop = FALSE])
         }, NA))
         if (length(hit)) hit[1L] else NA_integer_
       }, 0L)
-      if (anyNA(cm) || anyDuplicated(cm)) next
-      # each block's effects, components by levels, b's in a's order
+      on <- which(!is.na(cm))
+      if (!length(on) || anyDuplicated(cm[on])) next
+      # each block's effects, components by levels, b's levels in a's order
       ba <- matrix(blocks[[a]][["b_idx"]], ncol(Ka))
-      bb <- matrix(blocks[[b]][["b_idx"]], ncol(Kb))[cm, lv, drop = FALSE]
+      bb <- matrix(blocks[[b]][["b_idx"]], ncol(Kb))[, lv, drop = FALSE]
       be <- fit$estimates[["b"]]
-      dirs <- re_alias_dirs(fit, blocks[[a]], blocks[[b]], cm,
-                            matrix(be[ba] + be[bb], nrow(ba)))
+      # the components of the sum: a's, and those b has alone
+      cm[-on] <- ncol(Ka) + seq_len(ncol(Kb) - length(on))
+      s <- matrix(0, max(ncol(Ka), cm), nrow(Ka))
+      s[seq_len(ncol(Ka)), ] <- be[ba]
+      s[cm, ] <- s[cm, ] + be[bb]
+      dirs <- re_alias_dirs(fit, blocks[[a]], blocks[[b]], cm, s)
       if (is.null(dirs)) next
+      shared <- rep(seq_len(nrow(s)), ncol(s)) %in% cm[on]
+      dirs$B <- dirs$B[shared, , drop = FALSE]
+      oa <- order(cm[on])
       out[[length(out) + 1L]] <- c(dirs, list(
-        ba = as.vector(ba), bb = as.vector(bb),
+        ba = as.vector(ba[sort(cm[on]), ]), bb = as.vector(bb[on[oa], ]),
         term = paste0(re_block_label(blocks[[a]]), " and ",
                       re_block_label(blocks[[b]]))))
     }
@@ -749,19 +779,22 @@ re_alias_pairs <- function(fit) {
   out
 }
 
-#' `null` with the columns `al` of an exact alias (re_alias_null())
-#' added, marked `alias` for jc_nonest_null(), their other flags FALSE.
+#' `null` with the columns `al` added, keeping the marks that cbind()
+#' drops. The new columns' marks for jc_nonest_null() are FALSE, but
+#' `alias`, which is TRUE for those of an exact alias (re_alias_null()).
 #'
 #' @noRd
-joint_null_add <- function(null, al) {
+joint_null_add <- function(null, al, alias = TRUE) {
   if (is.null(al)) return(null)
   k <- NCOL(null)
-  lim <- attr(null, "limit")
-  ro <- attr(null, "runoff")
+  old <- lapply(c(limit = "limit", runoff = "runoff", alias = "alias"),
+                function(a) attr(null, a))
   null <- cbind(null, al)
-  if (length(lim)) attr(null, "limit") <- c(lim, rep(FALSE, ncol(al)))
-  if (length(ro)) attr(null, "runoff") <- c(ro, rep(FALSE, ncol(al)))
-  attr(null, "alias") <- rep(c(FALSE, TRUE), c(k, ncol(al)))
+  for (a in names(old)) {
+    v <- if (length(old[[a]]) == k) old[[a]] else logical(k)
+    new <- rep(a == "alias" && alias, ncol(al))
+    if (any(v, new)) attr(null, a) <- c(v, new)
+  }
   null
 }
 
@@ -775,8 +808,8 @@ re_block_label <- function(bk) {
 }
 
 #' The directions of `theta`, over all of it, along which `G_a + G_b`
-#' (block b's components in block a's order, `cm`) does not move and both
-#' blocks do: the null space of the Jacobian of `vec(G_a + G_b)` in the
+#' (over the components of the sum, block a's first and block b's at `cm`)
+#' does not move and both blocks do: the null space of the Jacobian of `vec(G_a + G_b)` in the
 #' two blocks' parameters, by central differences of their factors. Per
 #' direction (column), `U` holds the move of `theta` and `B` that of
 #' block a's effects, `dG_a (G_a + G_b)^-1 s`, with `s` (components by
@@ -807,9 +840,14 @@ re_alias_dirs <- function(fit, bka, bkb, cm, s) {
     if (is.null(e$chol_L)) return(t(chol(as.matrix(e$vcov(t, bk)))))
     as.matrix(e$chol_L(t, bk))
   }
-  # M M' = G_a + G_b, block b's components in block a's order
+  # M M' = G_a + G_b, each block's factor in the rows of its components
   fac <- function(t) {
-    cbind(root(bka, t[na]), root(bkb, t[-na])[cm, , drop = FALSE])
+    Ra <- root(bka, t[na])
+    Rb <- root(bkb, t[-na])
+    m <- matrix(0, nrow(s), ncol(Ra) + ncol(Rb))
+    m[seq_len(nrow(Ra)), seq_len(ncol(Ra))] <- Ra
+    m[cm, ncol(Ra) + seq_len(ncol(Rb))] <- Rb
+    m
   }
   M <- tryCatch(fac(th[idx]), error = keep_missing(NULL))
   if (is.null(M) || !all(is.finite(M)) || !identical(nrow(M), nrow(s))) {

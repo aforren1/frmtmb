@@ -903,11 +903,15 @@ test_that("an end the data do not place is a verdict of the certificate", {
     expect_identical(fit$cert$level, "se")
     fit$cert$reasons
   }
-  r <- rs(suppressWarnings(frm(y ~ x, data = d,
-                               family = zero_one_inflated_beta())))
+  fit <- suppressWarnings(frm(y ~ x, data = d,
+                              family = zero_one_inflated_beta()))
+  r <- rs(fit)
   expect_identical(names(r), "zoi_coi")
-  expect_setequal(r$zoi_coi$pars, c("(Intercept)", "x", "phi_(Intercept)",
-                                    "zoi_(Intercept)", "coi_(Intercept)"))
+  expect_setequal(r$zoi_coi$pars, c("zoi_(Intercept)", "coi_(Intercept)"))
+  # the other standard errors are those of Beta(), as the warning says
+  expect_equal(vcov(fit)[1:2, 1:2], vcov(frm(y ~ x, data = d,
+                                             family = Beta()))[1:2, 1:2],
+               tolerance = 1e-4)
   d$y[1:25] <- 0
   r <- rs(suppressWarnings(frm(y ~ x, data = d,
                                family = zero_one_inflated_beta())))

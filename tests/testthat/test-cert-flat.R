@@ -31,6 +31,9 @@ cf_alias_data <- function(seed = 1) {
 cf_fields <- c("run", "ratio", "flat", "pars", "source", "coords",
                "se_first", "seconds")
 cf_undetermined <- "the data do not determine a combination"
+# the standard-error check names an exact alias of two group terms from
+# their design, before the flat test reads anything
+cf_alias <- "the data determine the sum of their covariances"
 
 test_that("an aliased pair of variances is flat and both are named", {
   skip_on_cran()
@@ -42,9 +45,9 @@ test_that("an aliased pair of variances is flat and both are named", {
   for (k in cf_draws) {
     fit <- allow_warnings(
       frm(y ~ x + (1 | g) + (1 | g2), data = cf_ulp(d0, k), REML = TRUE),
-      cf_undetermined, require = cf_undetermined)
+      cf_alias, require = cf_alias)
     expect_identical(fit$cert$level, "undetermined")
-    expect_setequal(fit$cert$reasons$flat$pars,
+    expect_setequal(fit$cert$reasons$lost_flat$pars,
                     c("sd_g__Intercept", "sd_g2__Intercept"))
     # the two sds lose their standard errors, as the verdict says; the
     # coefficient and sigma keep theirs
@@ -55,8 +58,8 @@ test_that("an aliased pair of variances is flat and both are named", {
     expect_true(all(is.finite(se[!th])), info = k)
     expect_true(all(sdr$se_lost %in% "flat"))
     expect_length(sdr$se_lost, 2L)
-    # read again, the verdict's own parameters explain nothing
-    r <- cf_ns$cert_flat_check(fit)
+    # the test reads the alias too, where that verdict does not hold it
+    r <- cf_ns$cert_flat_check(fit, unhold = names(sdr$se_lost))
     expect_identical(names(r), cf_fields)
     expect_true(r$run, info = k)
     expect_identical(r$source, "richardson", info = k)
@@ -185,7 +188,8 @@ test_that("a flat direction's loadings below the cut leave other SEs", {
       s0 <- sdr
       s0$cov.fixed <- V0
       dimnames(s0$cov.fixed) <- dimnames(sdr$cov.fixed)
-      s0[c("cov_fixed_prop", "cov_fixed_raw", "se_lost", "se_null")] <- NULL
+      s0[c("cov_fixed_prop", "cov_fixed_raw", "se_lost", "se_null",
+           "se_null_flat")] <- NULL
       f2 <- fit
       f2$cache <- list2env(as.list(fit$cache))
       f2$cache$se_flat_null <- N
@@ -210,9 +214,9 @@ test_that("an alias beside a group sd at zero is still flat", {
     fit <- allow_warnings(
       frm(y ~ x + (1 | g) + (1 | g2) + (1 | h), data = cf_ulp(d0, k),
           REML = TRUE),
-      cf_undetermined, require = cf_undetermined)
+      cf_alias, require = cf_alias)
     expect_identical(fit$cert$level, "undetermined", info = k)
-    expect_setequal(fit$cert$reasons$flat$pars,
+    expect_setequal(fit$cert$reasons$lost_flat$pars,
                     c("sd_g__Intercept", "sd_g2__Intercept"))
     se <- sqrt(diag(cf_ns$sdr_of(fit)$cov.fixed))
     th <- which(names(se) == "theta")
@@ -730,4 +734,25 @@ test_that("the check leaves the objective's state as it found it", {
   expect_identical(snap(fit$obj$env), env0)
   expect_identical(snap(fit$cache), cache0)
   expect_identical(fit$opt, opt0)
+})
+
+test_that("a steep direction does not make the others look flat", {
+  skip_on_cran()
+  # a maximum at xi = -0.99909: the upper end of the support lies 9e-7
+  # above the largest observation, so one direction is very steep, and
+  # location and scale read below the threshold against it
+  set.seed(1030138)
+  d0 <- data.frame(y = (stats::rexp(1000)^0.99 - 1) / -0.99)
+  for (k in 0:4) {
+    fit <- allow_warnings(
+      frm(y ~ 1, family = gen_extreme_value(link_xi = "identity"),
+          data = cf_ulp(d0, k)),
+      "Below -0.5 the maximum is not regular")
+    expect_identical(fit$cert$level, "edge", info = k)
+    H <- fit$obj$he(fit$opt$par)
+    D <- 1 / sqrt(diag(H))
+    ref <- D * sqrt(diag(chol2inv(chol(H * outer(D, D)))))
+    expect_equal(unname(sqrt(diag(cf_ns$sdr_of(fit)$cov.fixed))), ref,
+                 tolerance = 1e-3, info = k)
+  }
 })

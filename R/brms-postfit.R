@@ -280,6 +280,8 @@ gh_std_normal <- function(n = 40L) {
 logitnormal_sd <- function(p, q, lse, log = FALSE) {
   n <- length(p)
   out <- rep(NA_real_, n)
+  # a lost standard error stays NaN
+  out[is.nan(lse)] <- NaN
   ok <- which(is.finite(p) & is.finite(q) & is.finite(lse) & p > 0 &
                 q > 0)
   if (!length(ok)) return(out)

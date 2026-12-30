@@ -27,13 +27,13 @@ off the estimates rather than the Hessian).
 NON-FINITE TRIALS are points where the optimizer found the objective
 undefined and stepped back, for example a line search that crosses
 below zero on the \code{1/mu^2} link. They do not make a fit wrong, so they
-are reported as a count and do not count against "No convergence
-problems detected". A large count on a model with no restricted link
-can point to a density that is undefined where it should not be.
+are reported as a count and do not count against the fit. A large
+count on a model with no restricted link can point to a density that is
+undefined where it should not be.
 
 A DISTRIBUTIONAL PARAMETER AT THE END OF ITS LINK is one whose
 estimate is far out on the link scale AND whose standard error is
-larger than the estimate itself. The likelihood was still rising
+missing or larger than the estimate itself. The likelihood was rising
 where the optimizer stopped, so the number reported is the stopping
 point and not an estimate. \code{student()}'s \code{nu} does this on any data
 with no heavy tails, because a student-t reaches the gaussian only
@@ -89,10 +89,11 @@ gradient criterion applies to it at all. \code{grad_proj}, \code{grad_proj_par}
 and \code{grad_headroom} are \code{NA} there and the printed block says why. That
 fit's accuracy report is its effective sample sizes and its
 round-to-round move, and its gradient is in \code{fit$importance$grad}.
-"No convergence problems detected" is still decided there, by
-\code{max_grad} against \code{frmtmb_control(grad_tol =)}: an absent verdict is
-not a complaint, and withholding the line from every such fit would
-report a problem on fits that have none.
+
+THE LAST LINES are the certificate of the fit (see
+\code{\link{frmtmb-certificate}}). A fit that \code{\link[=refit]{refit()}} or \code{\link[=frm_allfit]{frm_allfit()}} made has
+no certificate. For such a fit, \code{diagnose()} prints "No convergence
+problems detected" when the checks above find nothing.
 
 A FLAT DIRECTION is an outer parameter the likelihood does not depend
 on: zero gradient and an empty Hessian row. It separates the two

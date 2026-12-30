@@ -32,6 +32,12 @@
 #' fit's certificate have the classes of its levels, such as
 #' `frmtmb_cert_edge` for a boundary fit and `frmtmb_cert_short` for a fit
 #' that may have stopped short of its maximum (see [`frmtmb-certificate`]).
+#' Other classes of warnings about a fit:
+#'
+#' - `frmtmb_se_lost`: a covariance has no finite value for a parameter, so
+#'   its standard error is `NaN`.
+#' - `frmtmb_importance_ess`: the draws of `frm(importance = )` cover the
+#'   random effects poorly.
 #'
 #' A condition that an extension package raises has one more class in
 #' front, made from the package name with each dot changed to an

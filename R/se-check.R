@@ -451,8 +451,10 @@ cov_from_hessian0 <- function(fit, H, E = NULL, exact = FALSE) {
   # a fit reported at the pre-fit's optimum: the covariance of the
   # pre-fit's curvature taken through the exact map (prefit_cov()), with
   # an exact gp() field's white limit applied, which se_edge_sd() below
-  # would have
-  if (!any(ec)) {
+  # would have. Not beside an exact alias of group terms, whose flat split
+  # that covariance holds as curvature of its size's noise
+  if (!any(ec) &&
+        !NCOL(tryCatch(re_alias_outer(fit), error = keep_missing(NULL)))) {
     pc <- tryCatch(prefit_cov(fit, H), error = keep_missing(NULL))
     if (!is.null(pc)) return(prefit_cov_gp_white(fit, pc))
   }
@@ -608,7 +610,8 @@ prefit_cov_gp_white <- function(fit, pc) {
 #'   or below `se_ridge_screen` when its curvature corrected for a
 #'   curved ridge is (se_ridge_curvature()).
 #'
-#' Two more of tier 3's reasons send it there too, so that they do not
+#' An exact alias of group terms (re_alias_outer()) sends it there
+#' whatever the Hessian reads. Two more of tier 3's reasons send it there too, so that they do not
 #' depend on an unrelated eigenvalue: a parameter a bound holds (`held`;
 #' a raw polynomial's top coefficient under an active `ub` was reported
 #' at degree 5 and not at degree 3), and a log
@@ -621,6 +624,11 @@ se_tier3_could_act <- function(fit, H, E, exact, held = logical(0),
   np <- NROW(H)
   if (any(held) || any(edge)) return(TRUE)
   if (!all(is.finite(H))) return(TRUE)
+  # two group terms on the same columns are flat by the design, and the
+  # Hessian reads up to 2.7e-6 of the largest there
+  if (NCOL(tryCatch(re_alias_outer(fit), error = keep_missing(NULL)))) {
+    return(TRUE)
+  }
   if (is.null(E) || !all(dim(E) == np)) E <- matrix(0, np, np)
   E[!is.finite(E)] <- 0
   u <- fit$par_units %||% rep(1, np)
@@ -1678,7 +1686,8 @@ se_sep_move <- 1e-3
 #'   kept, at the curvature it measured.
 #' - A flat direction is one the data do not determine. The part of the
 #'   flat subspace that a linear predictor's design makes exactly flat
-#'   (se_design_null()) is known exactly: every parameter it moves is
+#'   (se_design_null()), and the split of two group terms on the same
+#'   columns (re_alias_outer()), are known exactly: every parameter it moves is
 #'   named, and a prediction is tested against it to rounding. For the
 #'   rest, a parameter loses its standard error when its unit vector has
 #'   a projection onto it above `tau`, the larger of sqrt(`se_flat_tol`)
@@ -1798,7 +1807,32 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
   if (length(free)) {
     Hf <- H[free, free, drop = FALSE]
     Df <- sqrt(abs(diag(Hf)))
-    e <- eigen(Hf / outer(Df, Df), symmetric = TRUE)
+    # The split of two group terms on the same columns is flat by the
+    # design (re_alias_outer()), so it is taken out before the
+    # decomposition: a difference Hessian reads it at up to 2.7e-6 of the
+    # largest, of either sign, and mixes it with the directions the data
+    # determine. One that moves a parameter removed above is not taken,
+    # since with that parameter held there is no split
+    Qa <- NULL
+    al <- tryCatch(re_alias_outer(fit), error = keep_missing(NULL))
+    if (NCOL(al) && NROW(al) == np) {
+      al <- al[, colSums(al[-free, , drop = FALSE] != 0) == 0, drop = FALSE]
+      qa <- qr(al[free, , drop = FALSE] * Df)
+      if (qa$rank && qa$rank < length(free)) {
+        Qa <- qr.Q(qa, complete = TRUE)
+      }
+    }
+    e <- if (is.null(Qa)) {
+      eigen(Hf / outer(Df, Df), symmetric = TRUE)
+    } else {
+      C <- Qa[, -seq_len(qa$rank), drop = FALSE]
+      Qa <- Qa[, seq_len(qa$rank), drop = FALSE]
+      A <- crossprod(C, (Hf / outer(Df, Df)) %*% C)
+      e <- eigen((A + t(A)) / 2, symmetric = TRUE)
+      list(values = c(e$values, numeric(ncol(Qa))),
+           vectors = cbind(C %*% e$vectors, Qa))
+    }
+    alias_k <- length(e$values) + 1L - seq_len(NCOL(Qa))
     ev <- e$values
     big <- max(abs(ev))
     Es <- E[free, free, drop = FALSE] / outer(Df, Df)
@@ -1824,6 +1858,7 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
     keep <- if (min(ev) > se_flat_tol * big) rep(TRUE, length(ev)) else {
       ev > thr
     }
+    keep[alias_k] <- FALSE
     # A ridge the likelihood is flat along, beside a direction it curves
     # along weakly, is judged on the likelihood measured on the ridge's
     # floor (se_ridge_ritz()), not on the Hessian's eigenvectors: on
@@ -1846,7 +1881,8 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
       # but an ascent, which se_line_probe() asks about below: on the
       # binomial Michaelis-Menten run to K = 1e8 (test-nl-start.R) the
       # likelihood still rises along it
-      small <- which(ev <= se_ridge_screen * big & ev >= -thr)
+      small <- setdiff(which(ev <= se_ridge_screen * big & ev >= -thr),
+                       alias_k)
       small <- small[vapply(small, function(k) {
         sqrt(sum(e$vectors[nonlin, k]^2)) > se_ridge_nonlin
       }, NA)]
@@ -1925,6 +1961,7 @@ se_tier3 <- function(fit, H, E, p, exact = FALSE, held = NULL,
       Qs <- Nd[free, , drop = FALSE] * Df
       if (any(Qs != 0)) Qd <- qr.Q(qr(Qs))
     }
+    if (!is.null(Qa)) Qd <- qr.Q(qr(cbind(Qa, Qd)))
     in_design <- function(k) {
       !is.null(Qd) && sum(crossprod(Qd, e$vectors[, k])^2) > 0.99
     }
@@ -2391,8 +2428,15 @@ se_ridge_curvature <- function(fit, p, free, e, Df, k, keep) {
 #' the projected matrix plus what the extrapolation moved it by, the part
 #' of the change that is not quadratic (spectral norms).
 #'
+#' Where every eigenvalue is more than `se_ridge_shrink` of the Hessian's,
+#' in order, there is no ridge to take apart, and the Hessian's directions
+#' and curvatures stand, as in se_ridge_curvature(). On a
+#' gen_extreme_value() fit at xi = -1 the steps read 7.0e-4 where the
+#' curvature is 1.05e-3, and the standard errors were 9 percent too large.
+#'
 #' Returns `list(values, vectors, noise)` (vectors as columns of the free
-#' block, unit length), or NULL when a gradient is not finite.
+#' block, unit length), or NULL when a gradient is not finite or there is
+#' no ridge.
 #'
 #' @noRd
 se_ridge_ritz <- function(fit, p, free, e, Df, S, keep) {
@@ -2447,6 +2491,13 @@ se_ridge_ritz <- function(fit, p, free, e, Df, S, keep) {
   Bs <- (B + t(B)) / 2
   nz <- norm(abs(B - t(B)) / 2, "2") + norm(B1 - B, "2")
   eb <- eigen(Bs, symmetric = TRUE)
+  # No ridge among them, so the Hessian's own reading stands: the steps
+  # above are long for a likelihood with a wall near the point, whose
+  # curvature they misread by their own length
+  if (min(e$values[S]) > 0 &&
+        all(eb$values > se_ridge_shrink * sort(e$values[S], TRUE))) {
+    return(NULL)
+  }
   list(values = eb$values, vectors = V %*% eb$vectors,
        noise = rep(nz, NCOL(V)))
 }
@@ -3161,8 +3212,10 @@ sdr_sep_lost <- function(fit, sdr, named) {
   dimnames(sdr$cov.fixed) <- dimnames(sdr$cov_fixed_prop) <- dn
   sdr$se_lost <- c(lost, stats::setNames(rep("separation", length(j)),
                                          nm[j]))
-  sdr$se_null <- cbind(sdr$se_null %||% matrix(0, length(nm), 0L),
-                       diag(1, length(nm))[, j, drop = FALSE])
+  # a measured limit's marks stay with its columns (sdr_runoff_lost())
+  sdr$se_null <- joint_null_add(sdr$se_null %||% matrix(0, length(nm), 0L),
+                                diag(1, length(nm))[, j, drop = FALSE],
+                                alias = FALSE)
   sdr
 }
 
@@ -3493,7 +3546,8 @@ sdr_flat_lost <- function(fit, sdr, named, N = NULL, H = NULL) {
   Nn[-match(named[named %in% nm], nm), ] <- 0
   # keeping the marks of a limit's and a run-off's columns
   # (sdr_runoff_lost())
-  sdr$se_null <- joint_null_add(sdr$se_null %||% matrix(0, np, 0L), Nn)
+  sdr$se_null <- joint_null_add(sdr$se_null %||% matrix(0, np, 0L), Nn,
+                                alias = FALSE)
   sdr
 }
 
@@ -5832,6 +5886,20 @@ se_lost_clauses <- function(fit, lost) {
   # kinks, not because the data do not determine it
   kn <- tryCatch(ald_kink_names(fit), error = keep_missing(character(0)))
   lost[lost == "flat" & names(lost) %in% names(kn)] <- "kinkre"
+  # the split of two group terms on the same columns, by the terms
+  al <- list()
+  thn <- tryCatch({
+    om <- outer_par_map(fit)
+    om$names[om$comp == "theta"]
+  }, error = keep_missing(character(0)))
+  for (pr in tryCatch(re_alias_pairs(fit), error = keep_missing(NULL))) {
+    m <- rowSums(abs(pr$U))
+    if (length(m) != length(thn)) next
+    on <- names(lost) %in% thn[m > sqrt(.Machine$double.eps) * max(m)] &
+      lost %in% c("flat", "alias")
+    lost[on] <- "alias"
+    if (any(on)) al <- c(al, pr$term)
+  }
   # coefficients that ran off only in combination say so
   together <- function(n) {
     if (any(li$joint[n] %in% TRUE)) " together" else ""
@@ -5936,6 +6004,10 @@ se_lost_clauses <- function(fit, lost) {
                              "support does this too; give it a starting ",
                              "value that puts it back (see par_template())")
                     }),
+      alias = paste0("the group terms ", paste(al, collapse = "; "),
+                     " have columns of the design in common, so the data ",
+                     "determine the sum of their covariances there and not ",
+                     "the split between them. Drop one of the terms"),
       # the data do determine them: the design is ill-conditioned, and
       # the remedy is the design's
       illcond = paste0("the design is ill-conditioned: the likelihood ",
@@ -5974,8 +6046,8 @@ se_lost_clauses <- function(fit, lost) {
   out <- character(0)
   for (r in c("bound", "limit_end", "limit_rise", "limit_sep", "limit_sep1",
               "limit_sepother", "limit_undefined", "boundary", "gpwhite",
-              "separation", "runoff", "degenerate", "short", "flat",
-              "illcond",
+              "separation", "runoff", "degenerate", "short", "alias",
+              "flat", "illcond",
               "concave",
               "shortcor",
               "kinkre",

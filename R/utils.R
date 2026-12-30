@@ -521,7 +521,8 @@ warn_nonfinite_cov <- function(cache = NULL, fit = NULL) {
                 "summary() report NaN for them. ",
                 paste(se_lost_clauses(fit, lost), collapse = ". "),
                 ". See the 'Convergence problems' section of ",
-                "vignette('diagnostics')", call. = FALSE)
+                "vignette('diagnostics')", call. = FALSE,
+                class = "frmtmb_se_lost")
     return(invisible(NULL))
   }
   # the check's covariance that get_joint_cov() could not carry inward
@@ -532,7 +533,7 @@ warn_nonfinite_cov <- function(cache = NULL, fit = NULL) {
                 "replaced the curvature of the outer parameters, and the ",
                 "inner block of the joint precision does not invert to ",
                 "carry it to the others. diagnose() shows the check's ",
-                "verdicts", call. = FALSE)
+                "verdicts", call. = FALSE, class = "frmtmb_se_lost")
     return(invisible(NULL))
   }
   # "probably overparameterized" is a guess, and the wrong one when the
@@ -546,7 +547,8 @@ warn_nonfinite_cov <- function(cache = NULL, fit = NULL) {
               },
               ". diagnose() names the offending ",
               "parameters; see the 'Convergence problems' section of ",
-              "vignette('diagnostics')", call. = FALSE)
+              "vignette('diagnostics')", call. = FALSE,
+              class = "frmtmb_se_lost")
 }
 
 #' Invert the joint precision of a REML / profile fit.
@@ -594,7 +596,7 @@ solve_joint_precision <- function(Q, cache = NULL, fit = NULL) {
               },
               ". diagnose() names the offending parameter; see the ",
               "'Convergence problems' section of vignette('diagnostics')",
-              call. = FALSE)
+              call. = FALSE, class = "frmtmb_se_lost")
   matrix(NaN, nrow(Q), ncol(Q), dimnames = dimnames(Q))
 }
 

@@ -36,22 +36,21 @@ par_est_se <- function(fit, vcov = NULL) {
     # SE warning already named that block. Where the check measured the
     # outer covariance again (`cov_fixed_prop`), sdreport()'s own inverse
     # behind these is not the one read, and the coefficients' come from
-    # the joint covariance (par_se_beta_joint())
+    # the joint covariance (par_se_beta_joint()). Elsewhere the words name
+    # nothing, and the warning below says it
     muffled <- new.env(parent = emptyenv())
     withCallingHandlers(
       as.list(sdr, what = "Std. Error"),
       warning = function(w) {
-        if ((length(sdr$se_lost) || !is.null(sdr$cov_fixed_prop)) &&
-              identical(conditionMessage(w), "NaNs produced")) {
+        if (identical(conditionMessage(w), "NaNs produced")) {
           muffled$any <- TRUE
           invokeRestart("muffleWarning")
         }
       })
   }
   if (!degenerate) se$beta <- par_se_beta_joint(fit, se$beta)
-  # where the check changed the outer covariance, a NaN that summary()
-  # still shows with nothing lost is said once, as vcov() says it: the
-  # "NaNs produced" above was muffled on the word of that covariance
+  # a NaN that summary() still shows with nothing lost is said once, as
+  # vcov() says it: the "NaNs produced" above was muffled
   if (!degenerate && (isTRUE(muffled$any) || !is.null(sdr$cov_fixed_prop)) &&
         !length(sdr$se_lost) &&
         any(is.nan(unlist(se[setdiff(names(se), "b")])))) {
@@ -554,7 +553,16 @@ summary_fixed_frame <- function(object, ps, rdf, prob) {
     # error rather than being dropped from the table.
     Vx <- tryCatch(suppressWarnings(brms_fixef_extra_vcov(object, rows)),
                    error = keep_missing(NULL))
-    if (!is.null(Vx)) se[!co] <- sqrt(diag(Vx))[!co]
+    if (!is.null(Vx)) {
+      # at a stop short of the maximum the covariance need not be positive
+      # definite, and a threshold, a combination of parameters, can come
+      # out below zero where each parameter's own variance does not
+      v <- diag(Vx)[!co]
+      neg <- (v < 0) %in% TRUE
+      v[neg] <- NaN
+      se[!co] <- sqrt(v)
+      if (any(neg)) warn_nonfinite_cov(object$cache, object)
+    }
   }
   z <- est / se
   q <- if (is.null(rdf)) stats::qnorm(1 - (1 - prob) / 2) else {

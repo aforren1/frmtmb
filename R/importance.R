@@ -1757,7 +1757,7 @@ imp_ess_warning <- function(ess, lay, n_draw, floor_at) {
               n_draw, " draws, and below ", floor_at,
               " the group's estimate rests on a handful of them. Raise ",
               "`importance`, or fit the Laplace model first and check that ",
-              "it converged", call. = FALSE)
+              "it converged", call. = FALSE, class = "frmtmb_importance_ess")
   invisible(NULL)
 }
 
@@ -1873,6 +1873,6 @@ imp_profile_ess_warn <- function(fit, prop, parname, i, bounds) {
               "estimate, so a profile that walks far from it is reweighting ",
               "with the wrong Gaussian and this bound is not reliable. Use ",
               "confint(method = \"wald\"), or refit with more draws",
-              call. = FALSE)
+              call. = FALSE, class = "frmtmb_importance_ess")
   invisible(NULL)
 }

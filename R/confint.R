@@ -1687,13 +1687,13 @@ log_sd_theta_index <- function(fit) {
 #' NON-FINITE TRIALS are points where the optimizer found the objective
 #' undefined and stepped back, for example a line search that crosses
 #' below zero on the `1/mu^2` link. They do not make a fit wrong, so they
-#' are reported as a count and do not count against "No convergence
-#' problems detected". A large count on a model with no restricted link
-#' can point to a density that is undefined where it should not be.
+#' are reported as a count and do not count against the fit. A large
+#' count on a model with no restricted link can point to a density that is
+#' undefined where it should not be.
 #'
 #' A DISTRIBUTIONAL PARAMETER AT THE END OF ITS LINK is one whose
 #' estimate is far out on the link scale AND whose standard error is
-#' larger than the estimate itself. The likelihood was still rising
+#' missing or larger than the estimate itself. The likelihood was rising
 #' where the optimizer stopped, so the number reported is the stopping
 #' point and not an estimate. `student()`'s `nu` does this on any data
 #' with no heavy tails, because a student-t reaches the gaussian only
@@ -1749,10 +1749,11 @@ log_sd_theta_index <- function(fit) {
 #' and `grad_headroom` are `NA` there and the printed block says why. That
 #' fit's accuracy report is its effective sample sizes and its
 #' round-to-round move, and its gradient is in `fit$importance$grad`.
-#' "No convergence problems detected" is still decided there, by
-#' `max_grad` against `frmtmb_control(grad_tol =)`: an absent verdict is
-#' not a complaint, and withholding the line from every such fit would
-#' report a problem on fits that have none.
+#'
+#' THE LAST LINES are the certificate of the fit (see
+#' [`frmtmb-certificate`]). A fit that [refit()] or [frm_allfit()] made has
+#' no certificate. For such a fit, `diagnose()` prints "No convergence
+#' problems detected" when the checks above find nothing.
 #'
 #' A FLAT DIRECTION is an outer parameter the likelihood does not depend
 #' on: zero gradient and an empty Hessian row. It separates the two
@@ -2022,15 +2023,22 @@ diagnose <- function(fit, quiet = FALSE) {
     if (length(out$flat)) {
       # named BEFORE the covariance verdict is read as
       # over-parameterization: these are the parameters the likelihood
-      # does not depend on, and the others inherit their NaN
+      # does not depend on
       one <- length(out$flat) == 1L
+      # the others inherit their NaN only where the Hessian was inverted
+      # whole; the standard-error check loses the flat ones alone
+      all_lost <- any(!nm %in% out$flat) &&
+        !any(is.finite(c(se, unlist(ps$se))))
       cat("Flat directions (zero gradient, empty Hessian row): ",
           paste(flat_par_display(fit, out$flat), collapse = ", "),
           "\n  The likelihood does not depend on ",
           if (one) "this parameter" else "these parameters",
           " at this point, so the model is UNIDENTIFIED HERE rather ",
-          "than overparameterized, and every other standard error is ",
-          "NaN because the Hessian cannot be inverted. ",
+          "than overparameterized",
+          if (all_lost) {
+            paste0(", and every other standard error is NaN because the ",
+                   "Hessian cannot be inverted")
+          }, ". ",
           # the CAUSE is gated on the model: the check measures flatness
           # and nothing else, and finds it in models with no nonlinear
           # term at all (a saturated mo() simplex, say). Asserting a bump
@@ -2088,8 +2096,11 @@ diagnose <- function(fit, quiet = FALSE) {
                        " (se ", format(out$separation$std.error,
                                        digits = 3), ")"),
                 collapse = "; "),
-          "\n  Coefficients this large on the link scale with standard ",
-          "errors to match mean the maximum likelihood is at infinity: ",
+          "\n  Coefficients this large on the link scale with ",
+          if (all(is.finite(out$separation$std.error))) {
+            "standard errors to match"
+          } else "no usable standard error",
+          " mean the maximum likelihood is at infinity: ",
           "some combination of the predictors separates the outcome ",
           "perfectly. Drop or pool the offending predictor, or add a ",
           "prior (see set_prior()).\n", sep = "")
@@ -2105,7 +2116,13 @@ diagnose <- function(fit, quiet = FALSE) {
                 collapse = "; "),
           "\n  The likelihood was still rising when the optimizer ",
           "stopped, so this is where it stopped and not an estimate; ",
-          "its standard error is larger than the estimate itself. Read ",
+          if (all(is.finite(out$unbounded_dpar$std.error))) {
+            "its standard error is larger than the estimate itself"
+          } else if (!any(is.finite(out$unbounded_dpar$std.error))) {
+            "it has no standard error"
+          } else {
+            "its standard error is missing or larger than the estimate itself"
+          }, ". Read ",
           "the natural-scale value as the end of a range and not as a ",
           "number. student()'s nu runs UP on data with no heavy tails, ",
           "and the fit is then the gaussian one, so refit with ",
@@ -2135,6 +2152,7 @@ diagnose <- function(fit, quiet = FALSE) {
     clean <- out$convergence == 0 && out$pdHess && !length(out$bad_se) &&
       is.null(out$singular) && is.null(out$separation) &&
       is.null(out$unbounded_dpar) && is.null(out$predictor_scale) &&
+      !length(out$extreme_theta) &&
       # The fit's own gradient verdict, not a second threshold: the
       # hardcoded 1e-3 here ignored frmtmb_control(grad_tol =) and read
       # the raw gradient, so a fit with an active bound could not print a

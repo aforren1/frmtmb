@@ -3735,10 +3735,9 @@ fam_zoi_beta <- function(link = "logit", link_phi = "log",
 #' identify `coi` at all.
 #'
 #' `coi` is scored on the rows at exactly 0 or 1 and on nothing else.
-#' With no such row its likelihood is flat, the Hessian is singular, and
-#' every standard error of the fit comes back `NaN`. `frm()` itself
-#' said nothing; `vcov()` and `summary()` warn later, naming `zoi` and
-#' `coi` as flat but not why. With rows at one end only, `coi` runs to
+#' With no such row its likelihood is flat and `zoi` runs to 0; the
+#' standard-error check loses those two and keeps the rest, but does not
+#' say why. With rows at one end only, `coi` runs to
 #' that boundary without any warning. brms fits both through its
 #' `beta(1, 1)` prior on `coi`; maximum likelihood cannot, so the fit
 #' says which case it is in and what to use instead. A `coi` held at a
@@ -3753,9 +3752,9 @@ zoi_beta_fit_check <- function(fit, resp) {
   n1 <- sum(y == 1)
   if (n0 > 0L && n1 > 0L) return(invisible(NULL))
   what <- if (n0 + n1 == 0L) {
-    paste0("has no exact 0 or 1, so zoi goes to 0, coi has no data, the ",
-           "Hessian is singular and no standard error of the fit is ",
-           "usable. Use Beta(), or hold coi at a value with ",
+    paste0("has no exact 0 or 1, so zoi goes to 0 and coi has no data, ",
+           "and neither has a usable standard error. The rest of the fit ",
+           "is that of Beta(). Use Beta(), or hold coi at a value with ",
            "bf(coi = 0.5)")
   } else {
     paste0("has exact ", if (n0 > 0L) "0s but no 1" else "1s but no 0",
@@ -3764,9 +3763,7 @@ zoi_beta_fit_check <- function(fit, resp) {
            if (n0 > 0L) "y" else "1 - y", ", or hold coi at a value ",
            "with bf(coi = )")
   }
-  pars <- if (n0 + n1 == 0L) outer_par_names(fit) else {
-    se_lp_pars(fit, resp, "coi")
-  }
+  pars <- se_lp_pars(fit, resp, if (n0 + n1 == 0L) c("zoi", "coi") else "coi")
   se_explain(fit, pars)
   # a verdict of the certificate: the warning holds these parameters
   # from the standard-error check and the flat-direction test, so as a

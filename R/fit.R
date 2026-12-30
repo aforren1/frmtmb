@@ -7826,6 +7826,10 @@ headroom_ritz_flat <- function(fit) {
     Nd <- tryCatch(se_design_null(fit), error = keep_missing(NULL))
     if (is.matrix(Nd) && NROW(Nd) == np) N <- cbind(N, Nd)
   }
+  # and the split of two group terms on the same columns, which is none
+  # under a prior on their covariances (re_alias_pairs())
+  al <- tryCatch(re_alias_outer(fit), error = keep_missing(NULL))
+  if (is.matrix(al) && NROW(al) == np) N <- cbind(N, al)
   if (NCOL(N)) N
 }
 

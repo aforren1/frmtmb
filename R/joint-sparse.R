@@ -177,17 +177,15 @@ jcs_joint_cov <- function(fit, white = jcs_white_wanted(fit), whole = FALSE,
   Vfu <- NULL
   if (repair) {
     Vf <- unname(as.matrix(Vp))
-    # the coefficients' rows of `J` in natural coordinates, for the lift
-    # of the lost directions (joint_cov_lift())
+    # `J` in natural coordinates, for the lift of the lost directions into
+    # the coefficients (joint_cov_lift()) and an alias's into the group
+    # effects (joint_cov_lift_alias())
     jb <- which(rn == "beta")
     ib <- match(jb, r)
-    Jb <- if (!anyNA(ib)) {
-      if (is.null(M)) J[ib, , drop = FALSE] else {
-        Jn <- as.matrix(M[jb, r, drop = FALSE] %*% J)
-        if (is.null(Mfi)) Jn else Jn %*% Mfi
-      }
-    }
-    meta <- joint_cov_repair_meta(fit, sdr, p, r, f, Jb = Jb, jb = jb)
+    Ju <- if (is.null(M)) J else as.matrix(M[r, r, drop = FALSE] %*% J)
+    if (!is.null(Mfi)) Ju <- Ju %*% Mfi
+    meta <- joint_cov_repair_meta(fit, sdr, p, r, f, jb = jb, J = Ju,
+                                  Jb = if (!anyNA(ib)) Ju[ib, , drop = FALSE])
     Lf <- sdr$cov_fixed_root
     if ((white || center) && !is.null(Lf) && nrow(Lf) == length(f)) {
       Rf <- unname(Lf)
