@@ -37,9 +37,8 @@ conditional_effects(x, ...)
 
 \item{...}{\code{allow_new_levels}, passed to \code{\link[=predict.frmtmb_fit]{predict.frmtmb_fit()}}, and
 brms's \code{sample_new_levels}, which sets how a new group level is
-drawn (see "New group levels"; on a fit only \code{"gaussian"}). Anything
-else is reported as unknown, by name, against
-\code{conditional_effects()}.}
+drawn (see "New group levels"). Anything else is reported as
+unknown, by name, against \code{conditional_effects()}.}
 
 \item{effects}{Character vector of variable names, or \code{"x:z"} pairs;
 for a pair, the first variable is varied over its range while the
@@ -145,7 +144,8 @@ many, and a \code{frmtmb_boot} object from an earlier identical call
 numeric grid are profiled, the band being interpolated between them
 on the link scale.}
 
-\item{seed}{Seed for \code{band = "boot"}, passed to \code{\link[=frm_bootstrap]{frm_bootstrap()}}.}
+\item{seed}{Seed for \code{band = "boot"}, passed to \code{\link[=frm_bootstrap]{frm_bootstrap()}}, and
+for the level that \code{sample_new_levels = "old_levels"} picks.}
 
 \item{conditions}{Named list overriding reference values, e.g.
 \code{list(x2 = 1, g = "b")}; or a data frame whose rows define
@@ -339,7 +339,8 @@ through it. The band is not symmetric and does not assume a
 quadratic log-likelihood, which is what makes it worth its cost
 near a boundary or at a small sample size.
 \item \code{"boot"}: percentiles of the grid predictions across ONE
-parametric bootstrap of refits, run as \code{\link[=frm_bootstrap]{frm_bootstrap()}} runs it.
+parametric bootstrap of refits, run and read as \code{\link[=frm_bootstrap]{frm_bootstrap()}}
+and its \code{confint()} do it.
 One bootstrap serves every effect, condition set and ordinal
 category of the call; \code{attr(ce, "boot")} returns it, and passing
 it back as \verb{boot =} costs no refits at all. The responses are
@@ -464,15 +465,24 @@ levels of the row's \code{f} level.
 \item \code{"gaussian"}: a draw from the term's covariance at that draw.
 }
 
-On a fit, \code{band = "boot"} draws a new level's effects from the term's
-covariance in each replicate (\code{"gaussian"}), as \code{\link[=predict.frmtmb_fit]{predict.frmtmb_fit()}}
-and \code{\link[=fitted.frmtmb_fit]{fitted.frmtmb_fit()}} do. \code{"uncertainty"} and \code{"old_levels"} are
-refused there by name: a refit holds each level's conditional mode,
-not a draw of its effect, so a lent level would bring none of its
-conditional variance and the band would be too narrow where the
-levels are shrunk. The Wald band does not draw: it adds the term's
-variance for a new level, which is the \code{"gaussian"} law, and refuses
-any other value.
+On a fit the default is \code{"gaussian"}, as in \code{\link[=predict.frmtmb_fit]{predict.frmtmb_fit()}}
+and \code{\link[=fitted.frmtmb_fit]{fitted.frmtmb_fit()}}:
+\itemize{
+\item \code{"gaussian"}: \code{band = "boot"} draws a new level's effects from the
+term's covariance in each replicate. The Wald band does not draw.
+It adds the term's variance for a new level.
+\item \code{"uncertainty"}: needs \code{band = "boot"}. Each replicate reads the new
+level as one level the fit saw, picked at random, with the
+replicate's prediction error at that level. The estimate stays the
+curve of a level whose effects are zero.
+\item \code{"old_levels"}: \code{band = "boot"} and the Wald band. One level that the
+fit saw is picked for the whole call, and the estimate and the band
+are those of that level. \code{seed} sets the pick. To choose the level,
+set it in \code{conditions}.
+}
+
+The terms of one grouping factor read the same picked level, as in
+brms.
 
 The rows are predicted at a placeholder level of the term, and the
 draw replaces the effects of that level. The placeholder can change

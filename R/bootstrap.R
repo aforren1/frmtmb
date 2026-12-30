@@ -75,7 +75,9 @@
 #' @return A `frmtmb_boot` object: `t0` (FUN at the original fit), `t`
 #'   (`nsim` x `length(t0)` matrix), and `converged` (`FALSE` where the
 #'   refit failed or its certificate says "short"). `confint()` gives
-#'   percentile intervals.
+#'   percentile intervals. A limit is the draw of rank `p * (nsim + 1)`,
+#'   as in `boot::boot.ci()`. With fewer than 39 draws a 95 percent
+#'   interval is the range of the draws.
 #' @examples
 #' set.seed(3)
 #' dd <- data.frame(x = rnorm(80), g = factor(rep(1:8, 10)))
@@ -103,15 +105,17 @@ boot_refits <- function(fit, FUN, nsim, seed, re_formula, re_plan = NULL) {
   # bootstrap loop
   check_count(nsim, "nsim", min = 1L)
   if (!is.null(seed)) set.seed(seed)
-  t0 <- FUN(fit)
-  if (!is.numeric(t0)) {
-    frm_stop("FUN must return a numeric vector", call. = FALSE)
-  }
   # refit() replaces the response of the FITTED rows, so the na.exclude
   # padding simulate() adds has to come back off
   sims <- na_unpad(fit, sim_fit_draws(fit, nsim = nsim,
                                      re_formula = re_formula,
                                      re_plan = re_plan))
+  # after the simulations: a FUN that draws (a display's new level) would
+  # otherwise shift the stream they are drawn from
+  t0 <- FUN(fit)
+  if (!is.numeric(t0)) {
+    frm_stop("FUN must return a numeric vector", call. = FALSE)
+  }
   # An ordinal draw arrives as an ordered factor carrying the response's
   # own levels, but the fit stores the 1..K codes and refit() takes
   # newresp as given: handed a factor, as.vector() turns it into text and
@@ -164,8 +168,8 @@ print.frmtmb_boot <- function(x, ...) {
     estimate = x$t0,
     bias = bmean - x$t0,
     se = apply(x$t, 2, stats::sd, na.rm = TRUE),
-    lwr = apply(x$t, 2, stats::quantile, 0.025, na.rm = TRUE),
-    upr = apply(x$t, 2, stats::quantile, 0.975, na.rm = TRUE)
+    lwr = ce_pctl(x$t, 0.025),
+    upr = ce_pctl(x$t, 0.975)
   )
   rownames(tab) <- names(x$t0) %||% paste0("t", seq_along(x$t0))
   print(signif(tab, 5))
@@ -177,8 +181,8 @@ confint.frmtmb_boot <- function(object, parm = NULL, level = 0.95, ...) {
   frm_check_dots(...)
   a <- (1 - level) / 2
   ci <- cbind(
-    lwr = apply(object$t, 2, stats::quantile, a, na.rm = TRUE),
-    upr = apply(object$t, 2, stats::quantile, 1 - a, na.rm = TRUE),
+    lwr = ce_pctl(object$t, a),
+    upr = ce_pctl(object$t, 1 - a),
     est = object$t0
   )
   rownames(ci) <- names(object$t0) %||% paste0("t", seq_along(object$t0))

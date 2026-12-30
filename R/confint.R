@@ -607,9 +607,7 @@ confint.frmtmb_fit <- function(object, parm = NULL, level = 0.95,
     # (profile = TRUE excludes beta from both)
     bs <- frm_bootstrap(object, FUN = function(f) f$opt$par,
                         nsim = nsim, seed = seed, ...)
-    ci <- cbind(lwr = apply(bs$t, 2, stats::quantile, a, na.rm = TRUE),
-                upr = apply(bs$t, 2, stats::quantile, 1 - a,
-                            na.rm = TRUE),
+    ci <- cbind(lwr = ce_pctl(bs$t, a), upr = ce_pctl(bs$t, 1 - a),
                 est = est)
     rownames(ci) <- nm
     return(ci[idx, , drop = FALSE])
@@ -4934,10 +4932,10 @@ hypothesis.frmtmb_fit <- function(x, hypothesis, class = "b", group = "",
     })
     se <- vapply(fin, stats::sd, 1)
     lwr <- vapply(seq_len(k_n), function(i) {
-      unname(stats::quantile(fin[[i]], lo_p[i]))
+      ce_pctl(as.matrix(fin[[i]]), lo_p[i])
     }, 1)
     upr <- vapply(seq_len(k_n), function(i) {
-      unname(stats::quantile(fin[[i]], 1 - lo_p[i]))
+      ce_pctl(as.matrix(fin[[i]]), 1 - lo_p[i])
     }, 1)
     p <- vapply(seq_len(k_n), function(i) hyp_tail_p(fin[[i]], hp$dir[i]),
                 1)

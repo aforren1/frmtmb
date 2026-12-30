@@ -59,6 +59,44 @@ test_that("a bernoulli latent residual still gets the warning", {
   expect_false(latres_quadratic(r$value, frame_latres(r$value$frame)[[1L]]))
 })
 
+test_that("the warning names the term's parameters and no wild number", {
+  # the correction's step is linear in the fit's covariance, and along the
+  # flat skewness of skew_normal() it named a move of sderr by 216
+  skip_on_cran()
+  say <- function(f, fam, d) {
+    m <- NULL
+    fit <- withCallingHandlers(frm(f, family = fam, data = d),
+      frmtmb_latres_laplace = function(w) {
+        m <<- conditionMessage(w)
+        invokeRestart("muffleWarning")
+      }, message = function(e) invokeRestart("muffleMessage"))
+    list(m = m, s = latres_shift_tk(fit, frame_latres(fit$frame)[[1L]]))
+  }
+  # 60 groups of 3: ar 0.5, sderr 0.7, and a skewed row error of sd 0.6
+  set.seed(1010)
+  d <- expand.grid(t = 1:3, g = factor(1:60))
+  d$x <- stats::rnorm(180)
+  L <- t(chol(0.49 / 0.75 * 0.5^abs(outer(1:3, 1:3, "-"))))
+  de <- 4 / sqrt(17)
+  om <- 0.6 / sqrt(1 - 2 / pi * de^2)
+  d$y <- 0.4 * d$x + as.vector(L %*% matrix(stats::rnorm(180), 3L)) +
+    om * (de * (abs(stats::rnorm(180)) - sqrt(2 / pi)) +
+            sqrt(1 - de^2) * stats::rnorm(180))
+  big <- say(y ~ x + ar(t, g, cov = TRUE), skew_normal(), d)
+  expect_gt(big$s, 1)
+  expect_match(big$m, "too large for the fit's curvature", fixed = TRUE)
+  expect_no_match(big$m, "moves log(sderr)", fixed = TRUE)
+  # low counts under a term that has no ar[1]
+  set.seed(8)
+  d <- expand.grid(t = 1:3, g = factor(1:40))
+  d$n <- stats::rpois(120, exp(-0.5 + rep(stats::rnorm(40, 0, 0.8), each = 3)))
+  few <- say(n ~ cosy(t, g), poisson(), d)
+  expect_gt(few$s, 0.15)
+  expect_lt(few$s, 1)
+  expect_match(few$m, "moves log(sderr) or cosy by more than 0.15",
+               fixed = TRUE)
+})
+
 test_that("the quadratic gate does not read a vanishing step as exact", {
   # a bernoulli in 4 groups of 5 whose sderr stops at exp(-10.12): the
   # latent's marginal sd is 7.6e-5, and differences at that step read

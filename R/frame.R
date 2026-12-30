@@ -3452,7 +3452,10 @@ raw_rhs <- function(spec, rhs) {
 #' computed from every row, as `predvar_map` keeps a `poly()` basis.
 #' `gp_map` (`gp_map_of()`) does the same for a `gp()` term's scale: the
 #' largest distance between its positions, and the approximate form's
-#' center and boundary.
+#' center and boundary. `aterm_held` is the fitted frame's
+#' `aterm_values`, for a family that builds data from the response
+#' (`aterm_data`): the family gets what it built at the fit, as in
+#' `refit()`, so a `cox()` baseline keeps its knots.
 #'
 #' @noRd
 assemble_frame <- function(spec, data, na.action = stats::na.omit,
@@ -3460,7 +3463,7 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
                            check_response = TRUE, thres_pin = NULL,
                            drop_unused_levels = TRUE, predvar_map = NULL,
                            refit_na_action = NULL, smooth_map = NULL,
-                           gp_map = NULL) {
+                           gp_map = NULL, aterm_held = NULL) {
   # a saved fit's family from a package this session lacks
   require_model_packages(spec)
   # every fit, refit and newdata frame passes here, whichever way its
@@ -4274,7 +4277,10 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
     # validated response, so it is built here, once, and rides with the
     # addition-term values the objective already bakes into the tape.
     if (!is.null(resp$family[["aterm_data"]])) {
-      av <- c(av, resp$family[["aterm_data"]](y[[resp$resp_name]], av))
+      held <- aterm_held[[resp$resp_name]]
+      held <- held[setdiff(names(held), names(av))]
+      av <- c(av, resp$family[["aterm_data"]](y[[resp$resp_name]],
+                                              c(av, held)))
     }
     if (!is.null(resp$family[["extra_pars"]])) {
       ex_r <- resp$family[["extra_pars"]](y[[resp$resp_name]], av)

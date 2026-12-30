@@ -26,8 +26,9 @@ observations (refuses for large n unless \code{force = TRUE}).}
 fit holds: the model frame and the variables the formula reads
 through a transform (\code{x} of \code{poly(x, 2)} or \code{log(x)}), on the rows
 the fit used. A data-dependent basis (\code{poly()}, \code{splines::ns()},
-\code{scale()}, and a smooth such as \code{s(x)}) keeps the knots,
-coefficients or center of the fit in every deletion refit, as in
+\code{scale()}, a smooth such as \code{s(x)}, and the baseline of
+frmtmb.survival's \code{cox()}) keeps the knots, coefficients or center
+of the fit in every deletion refit, as in
 lme4's \code{influence.merMod()}, so a coefficient change is not a
 change of basis.}
 

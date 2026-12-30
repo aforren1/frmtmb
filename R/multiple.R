@@ -1122,6 +1122,12 @@ conditional_effects.frmtmb_multiple <- function(x, effects = NULL, ...,
              "and a ", dots$band, " band does not. Use band = \"wald\" ",
              "(the default)", call. = FALSE)
   }
+  if (identical(dots$sample_new_levels, "old_levels")) {
+    frm_stop("conditional_effects() of a frm_multiple() result cannot ",
+             "honor sample_new_levels = \"old_levels\": each imputation's ",
+             "fit would pick a level of its own, and the pooled curve ",
+             "would mix levels. Set the level in conditions", call. = FALSE)
+  }
   for (a in c("spaghetti", "surface")) {
     if (isTRUE(dots[[a]])) {
       frm_stop("conditional_effects() of a frm_multiple() result cannot ",

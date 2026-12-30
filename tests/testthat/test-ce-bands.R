@@ -40,9 +40,9 @@ test_that("boot bands are percentiles of one shared bootstrap", {
   )
   expect_true(all(bsm$converged))
   expect_equal(dx$lower__,
-               unname(apply(bsm$t, 2, stats::quantile, 0.025)))
+               unname(apply(bsm$t, 2, stats::quantile, 0.025, type = 6)))
   expect_equal(dx$upper__,
-               unname(apply(bsm$t, 2, stats::quantile, 0.975)))
+               unname(apply(bsm$t, 2, stats::quantile, 0.975, type = 6)))
   # se__ is the draw sd under band = "boot", not the Wald se
   expect_equal(dx$se__, unname(apply(bsm$t, 2, stats::sd)))
   expect_false(isTRUE(all.equal(dx$se__, cw$se__)))
@@ -86,8 +86,10 @@ test_that("boot bands on a mixed model match a hand-run bootstrap", {
   )
   ok <- apply(bsm$t, 2, function(v) all(is.finite(v)))
   expect_true(all(ok))
-  expect_equal(ce$lower__, unname(apply(bsm$t, 2, stats::quantile, 0.025)))
-  expect_equal(ce$upper__, unname(apply(bsm$t, 2, stats::quantile, 0.975)))
+  expect_equal(ce$lower__,
+               unname(apply(bsm$t, 2, stats::quantile, 0.025, type = 6)))
+  expect_equal(ce$upper__,
+               unname(apply(bsm$t, 2, stats::quantile, 0.975, type = 6)))
   # the band is a population-level band: the group effects are excluded
   # from the predictions but present in every refit
   expect_true(all(ce$lower__ < ce$estimate__ & ce$estimate__ < ce$upper__))

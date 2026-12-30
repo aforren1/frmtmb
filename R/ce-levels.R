@@ -121,6 +121,13 @@ ce_level_plan <- function(fit, grids, base, re_formula,
     rr <- identical(bk[["covstruct"]], "rr")
     blocks[[length(blocks) + 1L]] <- list(
       id = i, bk = bk, gv = gv, parts = parts, rr = rr, mm = mm,
+      # a grouping factor's terms lend one seen level between them, as
+      # brms picks once per factor: the first block of the same levels
+      # stands for all of them
+      lend = Position(function(o) {
+        identical(o$bk[["group_name"]], bk[["group_name"]]) &&
+          identical(as.character(o$bk[["levels"]]), lv)
+      }, blocks, nomatch = length(blocks) + 1L),
       # the levels a member may name: a by-split mm() block holds one
       # by-level's, and a member at another by-level's is still observed
       known = bk[["by"]][["group_levels"]] %||% lv,
@@ -440,7 +447,8 @@ ce_plan_eval <- function(f, plan, gi, cache, categorical, resp, dpar,
       for (e in p$new) {
         ck <- paste0(e$block, "\r", e$key)
         if (is.null(cache[[ck]])) {
-          cache[[ck]] <- ce_plan_draw(fp, plan$blocks[[e$block]], plan, ck)
+          cache[[ck]] <- ce_plan_draw(fp, plan$blocks[[e$block]], plan,
+                                      e$key, cache)
         }
         b[e$idx] <- cache[[ck]]
         if (!is.null(e$relabel)) {
@@ -466,13 +474,13 @@ ce_plan_eval <- function(f, plan, gi, cache, categorical, resp, dpar,
 #' rule, which the plan carries:
 #'
 #' - `"uncertainty"`, brms's default on draws: the effects of a level the
-#'   fit saw, picked at random per draw, read at the parameters of `f`.
-#'   A fit's bootstrap does not reach it (`ce_snl_fit()`): a replicate's
-#'   `b` is a mode, not a draw. A `gr(g, by = f)` block holds one
-#'   by-level's levels, so the pick is within the row's by-level, as
+#'   fit saw, picked at random per draw (`cache` holds the draw's pick),
+#'   read at the parameters of `f`. The terms of one grouping factor
+#'   read one level (`lend`), as in brms. A `gr(g, by = f)` block holds
+#'   one by-level's levels, so the pick is within the row's by-level, as
 #'   brms picks it.
 #' - `"old_levels"`: the same, with the level picked once per call and
-#'   new level (`ck`), so every draw reads the same level.
+#'   new level (`key`), so every draw reads the same level.
 #' - `"gaussian"`: a draw from the covariance the parameters of `f`
 #'   imply.
 #'
@@ -482,20 +490,18 @@ ce_plan_eval <- function(f, plan, gi, cache, categorical, resp, dpar,
 #' level, as the Wald band assumes too.
 #'
 #' @noRd
-ce_plan_draw <- function(f, b, plan = NULL, ck = "") {
+ce_plan_draw <- function(f, b, plan = NULL, key = "",
+                         cache = new.env(parent = emptyenv())) {
   snl <- plan$snl %||% "gaussian"
   pick <- !identical(snl, "gaussian") &&
     (isTRUE(b$draw) || b$bk[["covstruct"]] %in% c("gr_cov", "gr_prec"))
   if (pick) {
     nlev <- length(b$bk[["b_idx"]]) %/% b$d
-    lv <- if (identical(snl, "old_levels")) {
-      if (is.null(plan$pick[[ck]])) {
-        assign(ck, sample.int(nlev, 1L), envir = plan$pick)
-      }
-      plan$pick[[ck]]
-    } else {
-      sample.int(nlev, 1L)
-    }
+    held <- if (identical(snl, "old_levels")) plan$pick else cache
+    # the dot keeps the pick out of a listing of the cache's draws
+    pk <- paste0(".lent\r", b$lend, "\r", key)
+    if (is.null(held[[pk]])) held[[pk]] <- sample.int(nlev, 1L)
+    lv <- held[[pk]]
     return(f$estimates[["b"]][b$bk[["b_idx"]][(lv - 1L) * b$d +
                                                  seq_len(b$d)]])
   }
@@ -525,15 +531,59 @@ ce_plan_has_new <- function(plan) {
 #' rows read the error and the new rows a fresh level. Through 0.85.0
 #' such a call was refused, because the observed rows then held the
 #' block at its fitted effects in the simulation and the new rows needed
-#' it redrawn.
+#' it redrawn. A new level that borrows an observed one reads it with
+#' its error too, so there the blocks read new count as well.
 #'
 #' @noRd
 ce_plan_kept <- function(plan) {
+  lends <- !identical(plan$snl %||% "gaussian", "gaussian")
   kept <- integer(0)
   for (k in seq_along(plan$blocks)) {
-    if (plan$status[[k]][["observed"]]) kept <- c(kept, plan$blocks[[k]]$id)
+    st <- plan$status[[k]]
+    if (st[["observed"]] || (lends && st[["new"]])) {
+      kept <- c(kept, plan$blocks[[k]]$id)
+    }
   }
   kept
+}
+
+#' A fit's `"old_levels"` choice for each grid of a call: one seen level
+#' per grouping factor and written level, shared by every row and panel
+#' that names it, in the form the design reads
+#' (`new_level_pick_apply()`). The rows then read that level as an
+#' observed one, on every band. The design numbers unset levels by row,
+#' so a row index means another by-level in another grid, and each grid
+#' has its own list.
+#'
+#' @noRd
+ce_old_picks <- function(fit, grids, resp) {
+  chosen <- new.env(parent = emptyenv())
+  lapply(grids, function(g) {
+    pick <- list()
+    for (lp in fit$frame[["linpreds"]] %||% list()) {
+      if (!identical(lp[["resp"]], resp) || is.null(lp[["Z"]])) next
+      ed <- tryCatch(suppressWarnings(
+        lp_eta_design(fit, lp, g$nd, TRUE, TRUE)),
+        error = keep_missing(NULL))
+      for (rp in ed[["re_parts"]]) {
+        bk <- rp$bk
+        if (cs_levels_coupled(bk) &&
+              !bk[["covstruct"]] %in% c("gr_cov", "gr_prec")) next
+        lv <- as.character(bk[["levels"]])
+        keys <- new_level_key(bk, rp$new_key)
+        for (i in which(rp$is_new %||% is.na(rp$j))) {
+          if (!is.null(pick[[keys[i]]])) next
+          said <- paste(bk[["group_name"]], bk[["by"]][["level"]] %||% "",
+                        rp$new_key[i], sep = "\r")
+          if (is.null(chosen[[said]])) {
+            chosen[[said]] <- lv[sample.int(length(lv), 1L)]
+          }
+          pick[[keys[i]]] <- chosen[[said]]
+        }
+      }
+    }
+    pick
+  })
 }
 
 #' A comparable key of a level plan: which rows of which grid draw which

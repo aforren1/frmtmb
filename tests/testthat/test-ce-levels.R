@@ -363,9 +363,9 @@ test_that("an mm() term with a by variable draws each new member's level", {
   # 0.66.0 refused every new member on band = "boot" ("multi-membership
   # term ... with a by variable"). A new member is drawn in the block of
   # its own by-value; the Wald band carries the same variance, so the
-  # bootstrap band has about its width (0.81 to 0.95 at 60 refits),
-  # where a band drawing nothing is the
-  # observed-level band, 0.25 of the Wald width or less
+  # bootstrap band has about its width (0.95 to 1.32 of it over 18 runs of
+  # 100 refits), where a band drawing nothing is the observed-level band,
+  # 0.25 of the Wald width or less
   set.seed(45)
   d <- data.frame(x = stats::rnorm(300),
                   g1 = factor(sample(1:10, 300, TRUE)),
@@ -379,7 +379,7 @@ test_that("an mm() term with a by variable draws each new member's level", {
              family = gaussian(), data = d)
   ratio <- function(cond) {
     w <- at_g(fit, cond)
-    b <- at_g(fit, cond, band = "boot", boot = 40, seed = 5)
+    b <- at_g(fit, cond, band = "boot", boot = 100, seed = 5)
     expect_true(all(b$lower__ <= w$estimate__ & w$estimate__ <= b$upper__))
     width(b) / width(w)
   }
@@ -419,9 +419,11 @@ test_that("crossed terms at an unseen combination draw its new level", {
   w <- at_g(fc, cond)
   # the band of the gaussian law, which the Wald band reads: brms's
   # default "uncertainty" lends one of 29 observed g:h modes instead,
-  # whose mean over 40 refits sits off the Wald estimate by chance
+  # whose mean over 40 refits sits off the Wald estimate by chance. A
+  # mean of 40 draws has a standard error near 0.13, against the 0.18
+  # the last check below allows, so it takes 160
   bo <- conditional_effects(fc, "x", resolution = 3, re_formula = NULL,
-                            conditions = cond, band = "boot", boot = 40,
+                            conditions = cond, band = "boot", boot = 160,
                             seed = 5, sample_new_levels = "gaussian")
   b <- bo$x
   # the frame keeps the levels asked for: nothing was moved

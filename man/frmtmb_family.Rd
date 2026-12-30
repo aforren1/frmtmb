@@ -344,9 +344,10 @@ list of DATA the densities read, built once from the observed
 response at frame assembly (step 3 of "Slot call order") and added
 to the addition terms every slot receives. It is for a quantity
 that is a function of the observed response and not a parameter,
-such as a spline basis over the observed times. \code{\link[=refit]{refit()}} calls it
-again with the new response, and \code{aterms} then also holds what it
-returned at the fit, so that it can keep fixed what the fit fixed
+such as a spline basis over the observed times. \code{\link[=refit]{refit()}} and
+\code{\link[=influence.frmtmb_fit]{influence.frmtmb_fit()}} call it again with the new response or the
+kept rows, and \code{aterms} then also holds what it returned at the
+fit, so that it can keep fixed what the fit fixed
 (knots, a grid) and rebuild only the rows.}
 
 \item{simplex_pars}{Optional named character vector that declares

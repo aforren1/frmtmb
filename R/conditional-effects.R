@@ -728,9 +728,8 @@ ce_dots <- function(dots) {
 #' the default is brms's, `"uncertainty"`: each draw lends the effects
 #' of a level the fit saw. `"gaussian"` draws from the estimated
 #' covariance, and `"old_levels"` lends one level for the whole call.
-#' `default` is the caller's: the fit method passes `"gaussian"`, since
-#' a bootstrap replicate holds the lent level's mode and not a draw of it
-#' (see `ce_snl_fit()`).
+#' `default` is the caller's: the fit method passes `"gaussian"`, as
+#' `predict()` and `fitted()` have it.
 #'
 #' @noRd
 ce_snl <- function(dots, default = "uncertainty") {
@@ -744,38 +743,31 @@ ce_snl <- function(dots, default = "uncertainty") {
   snl
 }
 
-#' The `sample_new_levels` a fit's display can honor: `"gaussian"`, its
-#' default, as `predict()` and `fitted()` have it. A bootstrap replicate
-#' lends a level's conditional MODE, whose spread is the group variance
-#' times the shrinkage, where brms lends a posterior draw of the level's
-#' effect: on 30 groups of 2 rows the "uncertainty" band was 29 percent
-#' narrower than brms's. So
-#' `"uncertainty"` and `"old_levels"` are refused by name on
-#' `band = "boot"`, and on a band that draws nothing (Wald, profile) any
-#' rule but the gaussian law it already reads is refused, rather than
-#' changing nothing in silence.
+#' The `sample_new_levels` a fit's display can honor. The default is
+#' `"gaussian"`, as `predict()` and `fitted()` have it.
+#'
+#' `"uncertainty"` picks a level per draw, so it needs `band = "boot"`.
+#' There a replicate lends the picked level's effects as it reads an
+#' observed level's, with the replicate's prediction error in them. The
+#' refit's mode alone has the group variance times the shrinkage for its
+#' spread, and on 30 groups of 2 rows that band was 29 percent narrower
+#' than brms's. `"old_levels"` reads one seen level throughout, which
+#' the Wald band has too (`ce_old_picks()`). A rule that a band would
+#' ignore is refused, rather than changing nothing in silence.
 #'
 #' @noRd
 ce_snl_fit <- function(dots, band) {
   snl <- ce_snl(dots, default = "gaussian")
-  if (identical(snl, "gaussian")) return(snl)
-  if (!identical(band, "boot")) {
-    frm_stop("conditional_effects(band = \"", band, "\") cannot honor ",
-             "sample_new_levels = \"", snl, "\": this band draws no new ",
-             "level; it adds the group-level term's variance for one, ",
-             "which is the \"gaussian\" law. Leave sample_new_levels ",
-             "unset, or draw from the posterior with ",
-             "frmtmb.sample::frm_sample(), whose display lends a level's ",
-             "draw", call. = FALSE)
+  if (identical(snl, "gaussian") || identical(band, "boot") ||
+        (identical(snl, "old_levels") && identical(band, "wald"))) {
+    return(snl)
   }
-  frm_stop("conditional_effects(band = \"boot\") on a fit cannot honor ",
-           "sample_new_levels = \"", snl, "\": a refit holds each level's ",
-           "conditional mode and not a draw of its effect, so a lent ",
-           "level would carry none of its conditional variance and the ",
-           "band would be too narrow. Use sample_new_levels = ",
-           "\"gaussian\" (the default here, as in predict() and fitted()), ",
-           "or the posterior draws of frmtmb.sample::frm_sample(), where ",
-           "brms's \"uncertainty\" is the default", call. = FALSE)
+  frm_stop("conditional_effects(band = \"", band, "\") cannot honor ",
+           "sample_new_levels = \"", snl, "\": this band draws no new ",
+           "level; it adds the group-level term's variance for one, ",
+           "which is the \"gaussian\" law. Leave sample_new_levels ",
+           "unset, or use band = \"boot\", which draws one per refit",
+           call. = FALSE)
 }
 
 #' The grouping variables a curve conditions on. Smooth, gp() and hsgp()
@@ -1188,7 +1180,8 @@ ce_re_label <- function(k) {
 #'
 #' @noRd
 ce_boot_draws <- function(x, grids, categorical, resp, dpar, boot,
-                          seed, re_form = NA, anl = FALSE, plan = NULL) {
+                          seed, re_form = NA, anl = FALSE, plan = NULL,
+                          picks = NULL) {
   lens <- vapply(grids, function(g) {
     length(ce_boot_one(x, g$nd, categorical, resp, dpar, re_form, anl))
   }, 1L)
@@ -1292,7 +1285,9 @@ ce_boot_draws <- function(x, grids, categorical, resp, dpar, boot,
     cache <- new.env(parent = emptyenv())
     v <- tryCatch(
       unlist(lapply(seq_along(grids), function(gi) {
-        if (is.null(plan)) {
+        if (is.null(plan) || !is.null(picks)) {
+          # the design reads each new level at the seen one picked for it
+          f[["new_level_pick"]] <- picks[[gi]]
           ce_boot_one(f, grids[[gi]]$nd, categorical, resp, dpar, re_form,
                       anl)
         } else {
@@ -1320,6 +1315,7 @@ ce_boot_draws <- function(x, grids, categorical, resp, dpar, boot,
   bs$ce_new <- nkey
   bs$ce_kept <- kept
   bs$ce_re <- ce_re_key(re_form)
+  bs$ce_picks <- picks
   list(bs = bs, lens = lens, offsets = cumsum(c(0L, lens)))
 }
 
@@ -1595,7 +1591,8 @@ ce_profile_eta_ci <- function(x, lp, nd, v1, n1, n2, prob,
 #' @param profile_points For `band = "profile"`: how many points of a
 #'   numeric grid are profiled, the band being interpolated between them
 #'   on the link scale.
-#' @param seed Seed for `band = "boot"`, passed to [frm_bootstrap()].
+#' @param seed Seed for `band = "boot"`, passed to [frm_bootstrap()], and
+#'   for the level that `sample_new_levels = "old_levels"` picks.
 #' @param method `"epred"` (default): Wald bands for the expected
 #'   response, which for a family whose mean is not the inverse link of
 #'   its `mu` predictor (zero-inflated, hurdle, `trials()`, truncated)
@@ -1676,9 +1673,8 @@ ce_profile_eta_ci <- function(x, lp, nd, v1, n1, n2, prob,
 #'   categories to average and refuses `FALSE`.
 #' @param ... `allow_new_levels`, passed to [predict.frmtmb_fit()], and
 #'   brms's `sample_new_levels`, which sets how a new group level is
-#'   drawn (see "New group levels"; on a fit only `"gaussian"`). Anything
-#'   else is reported as unknown, by name, against
-#'   `conditional_effects()`.
+#'   drawn (see "New group levels"). Anything else is reported as
+#'   unknown, by name, against `conditional_effects()`.
 #' @return A named list of data frames (one per effect), in brms's
 #'   column layout: the varied variable(s), then every other model
 #'   variable at the value it is held at, then `cond__` (the condition
@@ -1783,7 +1779,8 @@ ce_profile_eta_ci <- function(x, lp, nd, v1, n1, n2, prob,
 #'   quadratic log-likelihood, which is what makes it worth its cost
 #'   near a boundary or at a small sample size.
 #' - `"boot"`: percentiles of the grid predictions across ONE
-#'   parametric bootstrap of refits, run as [frm_bootstrap()] runs it.
+#'   parametric bootstrap of refits, run and read as [frm_bootstrap()]
+#'   and its `confint()` do it.
 #'   One bootstrap serves every effect, condition set and ordinal
 #'   category of the call; `attr(ce, "boot")` returns it, and passing
 #'   it back as `boot =` costs no refits at all. The responses are
@@ -1904,15 +1901,23 @@ ce_profile_eta_ci <- function(x, lp, nd, v1, n1, n2, prob,
 #' - `"old_levels"`: the same, with one level picked for the whole call.
 #' - `"gaussian"`: a draw from the term's covariance at that draw.
 #'
-#' On a fit, `band = "boot"` draws a new level's effects from the term's
-#' covariance in each replicate (`"gaussian"`), as [predict.frmtmb_fit()]
-#' and [fitted.frmtmb_fit()] do. `"uncertainty"` and `"old_levels"` are
-#' refused there by name: a refit holds each level's conditional mode,
-#' not a draw of its effect, so a lent level would bring none of its
-#' conditional variance and the band would be too narrow where the
-#' levels are shrunk. The Wald band does not draw: it adds the term's
-#' variance for a new level, which is the `"gaussian"` law, and refuses
-#' any other value.
+#' On a fit the default is `"gaussian"`, as in [predict.frmtmb_fit()]
+#' and [fitted.frmtmb_fit()]:
+#'
+#' - `"gaussian"`: `band = "boot"` draws a new level's effects from the
+#'   term's covariance in each replicate. The Wald band does not draw.
+#'   It adds the term's variance for a new level.
+#' - `"uncertainty"`: needs `band = "boot"`. Each replicate reads the new
+#'   level as one level the fit saw, picked at random, with the
+#'   replicate's prediction error at that level. The estimate stays the
+#'   curve of a level whose effects are zero.
+#' - `"old_levels"`: `band = "boot"` and the Wald band. One level that the
+#'   fit saw is picked for the whole call, and the estimate and the band
+#'   are those of that level. `seed` sets the pick. To choose the level,
+#'   set it in `conditions`.
+#'
+#' The terms of one grouping factor read the same picked level, as in
+#' brms.
 #'
 #' The rows are predicted at a placeholder level of the term, and the
 #' draw replaces the effects of that level. The placeholder can change
@@ -2933,6 +2938,13 @@ conditional_effects.frmtmb_fit <- function(x, effects = NULL, resp = NULL,
   # that is an answer, not an error
   # a display holds a me(gr = ) group at NA, a new level per row
   anl <- allow_new_levels || !pop_level || ce_me_grouped(x)
+  picks <- if (!pop_level && identical(snl, "old_levels")) {
+    # a reused bootstrap's draws read the levels its own call picked
+    if (inherits(boot, "frmtmb_boot")) boot$ce_picks else {
+      if (!is.null(seed)) set.seed(seed)
+      ce_old_picks(x, grids, resp)
+    }
+  }
   z <- stats::qnorm(1 - (1 - prob) / 2)
   bd <- if (band == "boot") {
     # a new level's effects are DRAWN per replicate rather than left at
@@ -2942,7 +2954,7 @@ conditional_effects.frmtmb_fit <- function(x, effects = NULL, resp = NULL,
       ce_level_plan(x, grids, base, re_formula, snl)
     }
     ce_boot_draws(x, grids, categorical, resp, pred_dpar, boot, seed,
-                  re_formula, anl, plan)
+                  re_formula, anl, plan, picks)
   }
   pfail <- c(0L, 0L)
   # grid points whose band the link's domain does not reach, counted
@@ -2960,6 +2972,7 @@ conditional_effects.frmtmb_fit <- function(x, effects = NULL, resp = NULL,
     n <- g$n
     ci <- g$ci
     cset <- g$cset
+    if (!is.null(picks)) x[["new_level_pick"]] <- picks[[gi]]
     bcols <- if (band == "boot") {
       bd$bs$t[, bd$offsets[gi] + seq_len(bd$lens[gi]), drop = FALSE]
     }
@@ -3230,14 +3243,22 @@ ce_pool_scale <- function(band, method, categorical, cats_mean, hook,
   list(link = link %||% lp[["link"]], se_on = "response")
 }
 
-#' Pointwise percentile of a draws matrix (draws in rows), NA where a
-#' column has no usable draw rather than an error out of `quantile()`.
+#' Pointwise percentile of a matrix of bootstrap draws (in rows), NA
+#' where a column has no usable draw rather than an error out of
+#' `quantile()`.
+#'
+#' The percentile is the draw of rank `p (B + 1)`, as `boot::boot.ci()`
+#' reads it: a new draw falls below that one with probability `p`. R's
+#' default rank, `1 + p (B - 1)`, lies further in. At 200 draws its 95
+#' percent band holds a new draw 94.1 percent of the time, and it
+#' covered an observed level's mean 1.0 to 1.3 points of 100 less often
+#' on poisson and bernoulli models of 20 groups of 5.
 #'
 #' @noRd
 ce_pctl <- function(m, p) {
   apply(m, 2, function(v) {
     v <- v[is.finite(v)]
-    if (!length(v)) NA_real_ else unname(stats::quantile(v, p))
+    if (!length(v)) NA_real_ else unname(stats::quantile(v, p, type = 6L))
   })
 }
 

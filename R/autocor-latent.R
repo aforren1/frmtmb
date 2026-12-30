@@ -1092,8 +1092,23 @@ latres_laplace_reason <- function(fit, bk) {
   if (!is.finite(s)) {
     return("the fit has no curvature to read its first-order correction by")
   }
-  paste0("the first-order correction moves log(sderr) or ar[1] by ",
-         format(s, digits = 2), ", above 0.15")
+  # `s` is a step of the fit's own quadratic. A larger one leaves the range
+  # where that holds: it goes along whatever direction is flat, and on
+  # skew_normal() it read 354 where the exact estimates of the two had
+  # moved by 0.07 and 0.04, and the coefficients by 2.6 standard errors
+  if (s > 1) {
+    return(paste0("its first-order correction is too large for the fit's ",
+                  "curvature to say how far the estimates move, those of ",
+                  "the coefficients and the dispersion included"))
+  }
+  # latres_shift_tk() maps the second parameter as the AR and MA charts do
+  by <- if (bk[["aux"]][["kind"]] %in% c("ar1", "ma1", "arma1")) {
+    paste0("by ", format(s, digits = 2), ", above 0.15")
+  } else {
+    "by more than 0.15"
+  }
+  paste0("the first-order correction moves log(sderr) or ",
+         latres_theta_names(bk)[2L], " ", by)
 }
 
 #' Is every row's log density quadratic in its linear predictor, so that

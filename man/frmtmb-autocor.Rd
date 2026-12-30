@@ -469,7 +469,16 @@ the rows' share of the latent, a row's trials and the dispersion's trade-off.
 \code{suppressWarnings(expr, classes = "frmtmb_latres_laplace")} silences it, and
 \code{check_se} does not reach it. \code{frmtmb.sample::frm_sample()} samples the same
 model and agrees
-with brms. A silent skew_normal() is right to be silent: at a coverage of 0.725,
+with brms.
+
+On \code{skew_normal()} expect the warning. Data were simulated with \code{ar(t, g)}
+at both values of \code{cov}, in 60 or 150 groups of 3 rows, and 86 fits were
+compared with the exact marginal likelihood. 73 warned. In those, the
+log-likelihood was 6.6 above the exact value at the same estimates in the
+median, and at most 34. The skewness ran past 10 in 43 of them, where it was
+simulated at 1 to 10. In 40, \code{sderr} was off the exact estimate by more than a
+factor of 1.25 or \code{ar} by more than 0.3. \code{frmtmb.sample::frm_sample()} samples
+the model. A silent skew_normal() is right to be silent: at a coverage of 0.725,
 the exact estimate with this fit's standard error covers at 0.725 too, so the
 fault is the Wald interval and not the approximation.
 

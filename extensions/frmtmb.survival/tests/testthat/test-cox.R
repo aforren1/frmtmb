@@ -312,3 +312,24 @@ test_that("refit() fits a new response on the fit's own knots", {
   expect_lt(abs(as.numeric(logLik(same)) - as.numeric(logLik(fit))),
             1e-8 * abs(as.numeric(logLik(fit))))
 })
+
+test_that("influence() keeps the baseline's knots in a deletion refit", {
+  # knots placed again on the kept rows change the model, so a
+  # displacement would hold that change beside the deletion's
+  set.seed(5)
+  d <- data.frame(x = stats::rnorm(60), g = factor(rep(1:6, 10)))
+  d$t <- stats::rexp(60, exp(0.5 * d$x))
+  d$cens <- as.integer(d$t > 2)
+  d$t <- pmin(d$t, 2)
+  fit <- frm(bf(t | cens(cens) ~ x), family = cox(), data = d)
+  sp <- fit$frame$aterm_values$t$bhaz_spec
+  inf <- influence(fit, groups = "g", data = d)
+  by_hand <- vapply(c("3", "4", "5"), function(k) {
+    fit_k <- frm(bf(t | cens(cens) ~ x), data = d[d$g != k, ],
+                 family = cox(knots = sp$internal,
+                              Boundary.knots = sp$boundary))
+    fixef_by_dpar(fit_k)$mu[["x"]]
+  }, 1)
+  # the default knots were off by 1.8e-3, 7.2e-4 and 2.2e-4
+  expect_lt(max(abs(inf$fixed[c("3", "4", "5"), "x"] - by_hand)), 2e-5)
+})

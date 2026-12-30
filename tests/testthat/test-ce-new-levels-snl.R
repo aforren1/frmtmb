@@ -44,9 +44,8 @@ test_that("a new level lends an observed level's effects by default", {
 })
 
 test_that("a fit's display draws a new level by the gaussian law", {
-  # a refit holds each level's mode, not a draw of it, so the fit keeps
-  # "gaussian", as predict() and fitted() do, and refuses the rules that
-  # lend a level
+  # the default is "gaussian", as predict() and fitted() have it, and a
+  # band refuses the rules it would ignore
   fit <- snl_fit()
   ic <- list(x = c(-1, 0, 1))
   ce_d <- suppressMessages(conditional_effects(
@@ -56,19 +55,14 @@ test_that("a fit's display draws a new level by the gaussian law", {
     fit, "x", re_formula = NULL, band = "boot", boot = 4, seed = 2,
     int_conditions = ic, sample_new_levels = "gaussian"))
   expect_identical(ce_d$x, ce_g$x)
-  for (snl in c("uncertainty", "old_levels")) {
-    expect_error(conditional_effects(fit, "x", re_formula = NULL,
-                                     band = "boot", boot = 4,
-                                     int_conditions = ic,
-                                     sample_new_levels = snl),
-                 "cannot carry|carry none of its conditional variance",
-                 info = snl)
-    # a band that draws nothing refuses a rule it would ignore
-    expect_error(conditional_effects(fit, "x", re_formula = NULL,
-                                     int_conditions = ic,
-                                     sample_new_levels = snl),
-                 "this band draws no new level", fixed = TRUE, info = snl)
-  }
+  expect_error(conditional_effects(fit, "x", re_formula = NULL,
+                                   int_conditions = ic,
+                                   sample_new_levels = "uncertainty"),
+               "this band draws no new level", fixed = TRUE)
+  expect_error(conditional_effects(fit, "x", band = "profile",
+                                   int_conditions = ic,
+                                   sample_new_levels = "old_levels"),
+               "this band draws no new level", fixed = TRUE)
   # the guard's absent case: the Wald band takes its own law, named
   ce_w <- conditional_effects(fit, "x", re_formula = NULL,
                               int_conditions = ic)
@@ -104,6 +98,116 @@ test_that("a fit's boot band at a new level is as wide as the Wald band", {
   wb <- wid(suppressMessages(conditional_effects(
     fit, "x", re_formula = NULL, band = "boot", boot = 200, seed = 2,
     int_conditions = ic)))
+  ww <- wid(conditional_effects(fit, "x", re_formula = NULL,
+                                int_conditions = ic))
+  expect_gt(min(wb / ww), 0.8)
+})
+
+test_that("terms of one grouping factor lend one level per draw", {
+  # brms picks once per grouping factor, so an intercept and a slope that
+  # sit in two blocks come from the same seen group
+  set.seed(12)
+  dg <- data.frame(x = stats::rnorm(80), g = factor(rep(1:8, each = 10)))
+  dg$y <- 1 + stats::rnorm(8)[dg$g] + stats::rnorm(8, 0.5)[dg$g] * dg$x +
+    stats::rnorm(80, sd = 0.5)
+  fit <- frm(bf(y ~ x + (1 | g) + (0 + x | g)), data = dg)
+  expect_length(fit$frame$re_blocks, 2L)
+  lp <- find_linpred(fit, "y", "mu")
+  gb <- ce_grids_build(fit, fit$spec$responses[[1L]], lp, "x", "y", "mu", 3,
+                       list(), NULL, na_vars = ce_group_vars(fit))
+  modes <- lapply(fit$frame$re_blocks, function(bk) {
+    fit$estimates$b[bk$b_idx]
+  })
+  set.seed(4)
+  for (snl in c("uncertainty", "old_levels")) {
+    plan <- ce_level_plan(fit, gb$grids, gb$base, NULL, snl)
+    lv <- vapply(1:15, function(i) {
+      cache <- new.env(parent = emptyenv())
+      ce_plan_eval(fit, plan, 1L, cache, FALSE, "y", "mu", NULL, TRUE)
+      v <- unlist(as.list(cache), use.names = FALSE)
+      c(which(modes[[1L]] %in% v), which(modes[[2L]] %in% v))
+    }, c(1L, 1L))
+    expect_identical(lv[1L, ], lv[2L, ], info = snl)
+    expect_identical(length(unique(lv[1L, ])) == 1L, snl == "old_levels")
+  }
+})
+
+test_that("\"old_levels\" is the display of one seen level", {
+  cols <- c("estimate__", "se__", "lower__", "upper__")
+  ic <- list(x = c(-1, 0, 1))
+  same <- function(fit, levels, ...) {
+    got <- suppressMessages(conditional_effects(
+      fit, "x", re_formula = NULL, int_conditions = ic, seed = 5,
+      sample_new_levels = "old_levels", ...))$x
+    # an unset group stays unset in the frame, as on every other rule
+    expect_true(all(is.na(got$g)))
+    d <- vapply(levels, function(l) {
+      at <- suppressMessages(conditional_effects(
+        fit, "x", re_formula = NULL, int_conditions = ic, seed = 5,
+        conditions = data.frame(g = l), ...))$x
+      max(abs(as.matrix(got[cols]) - as.matrix(at[cols])))
+    }, 1)
+    expect_identical(sum(d == 0), 1L)
+  }
+  fit <- snl_fit()
+  same(fit, as.character(1:6))
+  same(fit, as.character(1:6), band = "boot", boot = 4)
+  # two blocks of one factor, one of them in another dpar
+  set.seed(13)
+  d <- data.frame(x = stats::rnorm(120), g = factor(rep(1:6, each = 20)))
+  d$y <- stats::rnorm(120, d$x + stats::rnorm(6)[d$g],
+                      exp(stats::rnorm(6, sd = 0.5)[d$g]))
+  f2 <- frm(bf(y ~ x + (1 | g), sigma ~ (1 | g)), data = d)
+  same(f2, as.character(1:6))
+  same(f2, as.character(1:6), dpar = "sigma")
+})
+
+test_that("a reused bootstrap reads the level its own call picked", {
+  fit <- snl_fit()
+  ic <- list(x = c(-1, 0, 1))
+  a <- suppressMessages(conditional_effects(
+    fit, "x", re_formula = NULL, band = "boot", boot = 4, seed = 2,
+    int_conditions = ic, sample_new_levels = "old_levels"))
+  set.seed(99)
+  b <- conditional_effects(
+    fit, "x", re_formula = NULL, band = "boot", boot = attr(a, "boot"),
+    int_conditions = ic, sample_new_levels = "old_levels")
+  expect_identical(a$x, b$x)
+  for (snl in c("uncertainty", "gaussian")) {
+    expect_error(conditional_effects(
+      fit, "x", re_formula = NULL, band = "boot", boot = attr(a, "boot"),
+      int_conditions = ic, sample_new_levels = snl), "was not produced by")
+  }
+})
+
+test_that("an observed level's boot band does not read the other rows", {
+  # the estimate's own draws of a new level once came off the stream of
+  # the simulations, so the band at x = 1 moved with the rows beside it
+  fit <- snl_fit()
+  band <- function(g) {
+    ce <- suppressMessages(conditional_effects(
+      fit, "x", re_formula = NULL, band = "boot", boot = 4, seed = 6,
+      int_conditions = list(x = 1), conditions = data.frame(g = g)))$x
+    unlist(ce[1L, c("lower__", "upper__")])
+  }
+  ref <- band("1")
+  expect_identical(band(c("1", "99")), ref)
+  expect_identical(band(c("1", NA, "98")), ref)
+})
+
+test_that("a lent level brings its conditional variance to the boot band", {
+  # the data of the test above. The refits' modes alone gave 0.71 to 0.73
+  # of the Wald width; brms's "uncertainty" is 0.92 of its "gaussian"
+  skip_on_cran()
+  set.seed(100)
+  d <- data.frame(x = stats::rnorm(60), g = factor(rep(1:30, each = 2)))
+  d$y <- 1 + 0.5 * d$x + stats::rnorm(30)[d$g] + stats::rnorm(60, sd = 2)
+  fit <- frm(bf(y ~ x + (1 | g)), family = gaussian(), data = d)
+  ic <- list(x = c(-1, 0, 1))
+  wid <- function(ce) ce$x$upper__ - ce$x$lower__
+  wb <- wid(suppressMessages(conditional_effects(
+    fit, "x", re_formula = NULL, band = "boot", boot = 200, seed = 2,
+    int_conditions = ic, sample_new_levels = "uncertainty")))
   ww <- wid(conditional_effects(fit, "x", re_formula = NULL,
                                 int_conditions = ic))
   expect_gt(min(wb / ww), 0.8)

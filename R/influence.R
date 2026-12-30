@@ -43,8 +43,9 @@
 #'   fit holds: the model frame and the variables the formula reads
 #'   through a transform (`x` of `poly(x, 2)` or `log(x)`), on the rows
 #'   the fit used. A data-dependent basis (`poly()`, `splines::ns()`,
-#'   `scale()`, and a smooth such as `s(x)`) keeps the knots,
-#'   coefficients or center of the fit in every deletion refit, as in
+#'   `scale()`, a smooth such as `s(x)`, and the baseline of
+#'   frmtmb.survival's `cox()`) keeps the knots, coefficients or center
+#'   of the fit in every deletion refit, as in
 #'   lme4's `influence.merMod()`, so a coefficient change is not a
 #'   change of basis.
 #' @param force Allow observation-wise deletion for n > 500.
@@ -121,6 +122,8 @@ influence.frmtmb_fit <- function(model, groups = NULL, data = NULL,
   # and a gp() term its scale: from the kept rows the largest distance,
   # and an approximate field's center and boundary, moved with them
   gmap <- gp_map_of(model$frame)
+  # and a family's own basis, a cox() baseline's knots
+  avals <- model$frame[["aterm_values"]]
   # A refit that fails leaves its row NA, and a table of nothing but NA
   # used to come back without a word. Count them and say so: on a
   # documented argument (`data = `) whose categories do not match the
@@ -140,7 +143,8 @@ influence.frmtmb_fit <- function(model, groups = NULL, data = NULL,
                                   model$frame[["drop_unused_levels"]] %||%
                                   TRUE,
                                 predvar_map = model$frame[["predvar_map"]],
-                                smooth_map = smap, gp_map = gmap)
+                                smooth_map = smap, gp_map = gmap,
+                                aterm_held = avals)
       if (!is.null(y_fit)) {
         frame_i <- influence_set_response(frame_i, y_fit, unit_rows[[i]])
       }

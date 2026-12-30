@@ -86,7 +86,7 @@ test_that("spaghetti needs draws: boot refits have them, Wald does not", {
   expect_identical(levels(sp$sample__), as.character(1:6))
   # each curve is one refit's: the percentiles of the curves are the band
   m <- matrix(sp$estimate__, 6, 5, byrow = TRUE)
-  expect_equal(ce$x$lower__, apply(m, 2, stats::quantile, 0.025),
+  expect_equal(ce$x$lower__, apply(m, 2, stats::quantile, 0.025, type = 6),
                ignore_attr = TRUE)
   ce2 <- conditional_effects(fit, "x:z", spaghetti = TRUE, band = "boot",
                              boot = 6, seed = 1, resolution = 5)

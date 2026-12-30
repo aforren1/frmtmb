@@ -45,7 +45,9 @@ curve.}
 A \code{frmtmb_boot} object: \code{t0} (FUN at the original fit), \code{t}
 (\code{nsim} x \code{length(t0)} matrix), and \code{converged} (\code{FALSE} where the
 refit failed or its certificate says "short"). \code{confint()} gives
-percentile intervals.
+percentile intervals. A limit is the draw of rank \code{p * (nsim + 1)},
+as in \code{boot::boot.ci()}. With fewer than 39 draws a 95 percent
+interval is the range of the draws.
 }
 \description{
 Simulates \code{nsim} response vectors from the fitted model (by default

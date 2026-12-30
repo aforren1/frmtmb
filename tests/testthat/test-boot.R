@@ -243,3 +243,18 @@ test_that("hypothesis wald with RE names works under REML", {
                tolerance = 1e-8)
   expect_true(is.finite(h$Est.Error) && h$Est.Error > 0)
 })
+
+test_that("a bootstrap interval ends at the draws of rank p (B + 1)", {
+  # R's default rank lies further in, so an interval of 200 draws held a
+  # new draw 94.1 percent of the time and not 95
+  bs <- structure(list(t0 = c(a = 100, b = 0),
+                       t = cbind(a = rev(1:199), b = c(NA, 1:198)),
+                       nsim = 199L, converged = rep(TRUE, 199L)),
+                  class = "frmtmb_boot")
+  ci <- confint(bs)
+  expect_equal(unname(ci["a", c("lwr", "upr")]), c(5, 195))
+  # a failed refit's NA is left out: 198 draws, rank 0.025 * 199
+  expect_equal(ci[["b", "lwr"]], 0.025 * 199)
+  expect_equal(unname(confint(bs, level = 0.9)["a", c("lwr", "upr")]),
+               c(10, 190))
+})
