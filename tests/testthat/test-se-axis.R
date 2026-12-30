@@ -48,18 +48,17 @@ axis_reference <- function(d, K, grp, at) {
     RTMB::getAll(p)
     eta <- drop(Qx %*% gamma)
     if (grp) eta <- eta + b[gi]
-    F1 <- 1 / (1 + exp(-(a1 - eta)))
-    # In log space: the raw threshold is near 4e3, so from the inner
-    # start (gamma = 0) 1 - F1 rounds to 0 and the naive log made the
-    # objective NaN on some ulp draws, which draws depending on the
-    # platform's rounding
+    # In log space: the raw threshold is -1.5e3 to 4.4e4, so from the
+    # inner start (gamma = 0) a probability rounds to 0 and its log is not
+    # finite
+    z <- a1 - eta
+    lo <- function(x) RTMB::logspace_add(0 * x, -x)
     out <- if (K == 2) {
-      z <- a1 - eta
-      sum(I1 * RTMB::logspace_add(0 * z, -z) +
-            (1 - I1) * RTMB::logspace_add(0 * z, z))
+      sum(I1 * lo(z) + (1 - I1) * lo(-z))
     } else {
-      F2 <- 1 / (1 + exp(-(a1 + exp(a2) - eta)))
-      -sum(I1 * log(F1) + I2 * log(F2 - F1) + I3 * log(1 - F2))
+      z2 <- z + exp(a2)
+      sum(I1 * lo(z) + I2 * (lo(z2) + lo(-z) - log(1 - exp(-exp(a2)))) +
+            I3 * lo(-z2))
     }
     if (grp) out <- out - sum(RTMB::dnorm(b, 0, exp(theta), log = TRUE))
     out

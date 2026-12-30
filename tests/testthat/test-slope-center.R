@@ -673,3 +673,74 @@ test_that("a zero variance outside the centered slope keeps the route", {
                      names(fz$cache$se_boundary_kind))
   }
 })
+
+test_that("raw powers beside a year's slope keep the twin's REML errors", {
+  # the centered tape held the powers' coefficients as they are, where the
+  # user's tape takes the design's coordinates, and a row of its Hessian
+  # that the differences do not resolve was not measured again: the first
+  # threshold's standard error was 0.88 to 1.28 times the twin's or lost,
+  # and at degree 7 a gaussian fit lost every coefficient's
+  skip_on_cran()
+  set.seed(1)
+  n <- 300L
+  d <- data.frame(x = stats::runif(n, 1, 2),
+                  g = factor(rep(1:30, length.out = n)))
+  z <- stats::rnorm(n)
+  u <- stats::rnorm(30, 0, 0.5)[d$g]
+  s <- stats::rnorm(30, 0, 0.4)[d$g]
+  e <- 0.8 * (sin(3 * d$x) + u + s * z)
+  d$o <- ordered(cut(e + stats::rlogis(n), c(-Inf, -0.5, 0.3, 1.1, Inf),
+                     labels = 1:4))
+  d$y <- e + stats::rnorm(n, 0, 0.5)
+  for (j in 1:7) d[[paste0("x", j)]] <- d$x^j
+  fit <- function(y, deg, v, family) {
+    d$v <- v
+    fo <- stats::as.formula(paste(y, "~", paste0("x", 1:deg, collapse = "+"),
+                                  "+ (1 + v | g)"))
+    frm(fo, data = d, family = family, REML = TRUE,
+        control = frmtmb_control(starts = 0))
+  }
+  expect_no_warning(a <- fit("o", 6, 2000 + 3 * z, cumulative()))
+  b <- fit("o", 6, 3 * z, cumulative())
+  # the threshold, and the slope's sd and correlation past the intercept's
+  se <- function(f) {
+    suppressWarnings(sqrt(diag(stats::vcov(f, full = TRUE))))
+  }
+  expect_equal(unname(se(a))[4], unname(se(b))[4], tolerance = 1e-3)
+  expect_no_warning(a <- fit("y", 7, 2000 + 3 * z, gaussian()))
+  b <- fit("y", 7, 3 * z, gaussian())
+  keep <- paste0("x", 1:7)
+  expect_equal(fixef(a)[keep, "Est.Error"], fixef(b)[keep, "Est.Error"],
+               tolerance = 1e-4)
+  expect_equal(frm_linpred(a, se = TRUE)$se.fit,
+               frm_linpred(b, se = TRUE)$se.fit, tolerance = 1e-4)
+})
+test_that("a REML threshold too flat for its gradient reaches the maximum", {
+  # the first threshold's curvature is 1.5e-9 here, so the stop at its start
+  # had a gradient below grad_tol 0.066 short of the maximum
+  skip_on_cran()
+  set.seed(7)
+  d <- data.frame(x = stats::runif(300, 1, 2),
+                  g = factor(rep(1:30, length.out = 300)))
+  z <- stats::rnorm(300)
+  u <- stats::rnorm(30, 0, 0.5)[d$g]
+  s <- stats::rnorm(30, 0, 0.1)[d$g]
+  d$v <- 2000 + 3 * z
+  d$o <- ordered(cut(0.8 * (sin(3 * d$x) + u + s * z) + stats::rlogis(300),
+                     c(-Inf, 0, 0.8, Inf), labels = 1:3))
+  for (j in 1:7) d[[paste0("x", j)]] <- d$x^j
+  expect_no_warning(
+    f <- frm(o ~ x1 + x2 + x3 + x4 + x5 + x6 + x7 + (1 + v | g), data = d,
+             family = cumulative(), REML = TRUE,
+             control = frmtmb_control(starts = 0)))
+  p <- f$opt$par
+  j <- which(names(p) == "tau_raw")[1]
+  along <- function(t) as.numeric(f$obj$fn(replace(p, j, t)))
+  best <- stats::optimize(along, p[[j]] + c(-3e4, 3e4), tol = 1)$objective
+  expect_lt(f$opt$objective - best, 1e-3)
+  h <- 3000
+  curv <- (along(p[[j]] + h) + along(p[[j]] - h) - 2 * along(p[[j]])) / h^2
+  se <- sqrt(diag(stats::vcov(f, full = TRUE)))[[grep("tau|Intercept",
+    rownames(stats::vcov(f, full = TRUE)))[1]]]
+  expect_equal(se, 1 / sqrt(curv), tolerance = 0.01)
+})

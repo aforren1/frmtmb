@@ -1458,7 +1458,10 @@ vb_trace_ctrl <- function(optCtrl, optimizer) {
 #' exactly that: NUTS wants the density, not the mode, and every guard
 #' above the optimizer (REML, quadrature and the structured families'
 #' own refusals) still has to run. The autoscale pre-fit is skipped, because
-#' it is an optimization and there is nothing here to warm-start.
+#' it is an optimization and there is nothing here to warm-start. The
+#' sampler reads `beta` as itself, so an integrated one is taped in the
+#' design's coordinates (beta_whitener()) only with `whiten`; the object
+#' then carries them as `beta_whiten`.
 #'
 #' @noRd
 fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
@@ -1466,6 +1469,7 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                           importance = 0L,
                           template = NULL, data2 = list(),
                           objective_only = FALSE,
+                          whiten = !objective_only,
                           announce_start = FALSE,
                           check_se = announce_start,
                           gp_body = is.null(start),
@@ -1805,7 +1809,7 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
   # design's coordinates, where the inner Hessian is well conditioned
   # (beta_whitener()); the estimates and the sdreport are carried back
   bw <- NULL
-  if (!objective_only && (REML || isTRUE(control$profile)) &&
+  if (whiten && (REML || isTRUE(control$profile)) &&
         is.null(integrate) && n_imp == 0L) {
     bw <- tryCatch(beta_whitener(frame), error = function(e) NULL)
     if (!is.null(bw)) {
@@ -1857,8 +1861,10 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                "Sample the Laplace objective instead (importance = 0)",
                call. = FALSE)
     }
-    return(unfitted_object(spec, frame, obj, template, bform, cl, REML,
-                           prior, data2, control, lower_arg, upper_arg))
+    un <- unfitted_object(spec, frame, obj, template, bform, cl, REML,
+                          prior, data2, control, lower_arg, upper_arg)
+    if (!is.null(bw)) un$beta_whiten <- bw
+    return(un)
   }
   # control must ride along: outer_par_names drops beta under
   # profile = TRUE, and a shim without it misaligns every bound
@@ -2069,6 +2075,9 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                ", gained ", format(opt$polish[["gain"]], digits = 3),
                " in log-likelihood")
       }
+      if (ill) {
+        opt <- flat_axis_escape(obj, opt, ctl_opt, bounds, par_units, tally)
+      }
     }
   }
   # said once the restarts above have moved the estimate or not
@@ -2161,11 +2170,10 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
   # the coordinates an integrated beta was taped in (beta_whitener())
   if (!is.null(bw)) fit$beta_whiten <- bw
   # the pre-fit's tape, which the fit-time checks read as the centered
-  # tape (centered_tape0()); dropped at the end of the fit. A pre-fit
-  # that taped an integrated beta whitened (beta_whitener()) holds other
-  # coordinates for it, so it is not that tape
-  if (!is.null(pre_kept$fit$obj) && is.null(pre_kept$fit$beta_whiten)) {
-    fit$cache$prefit_obj <- list(obj = pre_kept$fit$obj, plan = ascale)
+  # tape (centered_tape0()); dropped at the end of the fit
+  if (!is.null(pre_kept$fit$obj)) {
+    fit$cache$prefit_obj <- list(obj = pre_kept$fit$obj, plan = ascale,
+                                 beta_whiten = pre_kept$fit$beta_whiten)
   }
   # the nested route's nodes and how its re-anchoring ended; post-fit
   # methods that cannot read the frozen tape refuse on it
@@ -6164,6 +6172,91 @@ sd_up_escape <- function(fit, control, bounds, par_units = NULL,
   }
   obj_settle(obj, fit$opt, o, saved)
   o$sd_escape <- c(gain = fit$opt$objective - o$objective)
+  o
+}
+
+#' Follow an outer parameter that is not a covariance's along its own axis
+#' where the likelihood is too flat for the gradient to show what is left,
+#' and optimize again from there. Returns the better optimum, with the
+#' objective's state left at it, or `opt`.
+#'
+#' A cumulative REML fit of raw powers x..x^7 with `(1 + v | g)` has a
+#' first threshold whose curvature is 1.5e-9: the stop at its start, 0.61,
+#' had a gradient of 1.4e-5, a hundredth of `grad_tol`, and the maximum
+#' was at 9295, 0.066 higher. newton_polish() had no Hessian to step
+#' with: the row was noise and both group variances were at 0.
+#'
+#' One evaluation per parameter decides. A step of `2 tol / |g|` against
+#' the gradient `g` changes a quadratic by `tol^2 / G - 2 tol`, with `G`
+#' the gain of its Newton step, so it falls by `tol` exactly where `G` is
+#' at least that.
+#'
+#' @noRd
+flat_axis_escape <- function(obj, opt, control, bounds, par_units = NULL,
+                             tally = NULL) {
+  if (is.function(control$optimizer) ||
+        !identical(control$optimizer %||% "nlminb", "nlminb") ||
+        optctrl_stops_earlier(control$optCtrl) || !is.finite(opt$objective)) {
+    return(opt)
+  }
+  # per unit of mean case weight below weights 1, as newton_polish()
+  tol <- (control$grad_tol %||% 1e-3) * opt_fn_scale(obj, control$optimizer)
+  p <- opt$par
+  lower <- rep_len(bounds$lower %||% -Inf, length(p))
+  upper <- rep_len(bounds$upper %||% Inf, length(p))
+  saved <- obj_state_save(obj)
+  g <- tryCatch(se_quiet(as.numeric(obj$gr(p))), error = keep_missing(NULL))
+  if (length(g) != length(p)) g <- rep(NA_real_, length(p))
+  q <- p
+  f0 <- opt$objective
+  for (i in which(names(p) != "theta" & is.finite(g) & g != 0)) {
+    f <- function(s) {
+      x <- replace(q, i, q[i] - s * sign(g[i]))
+      if (x[i] < lower[i] || x[i] > upper[i]) return(Inf)
+      v <- tryCatch(se_quiet(as.numeric(obj$fn(x))),
+                    error = keep_missing(NA_real_))
+      if (is.finite(v)) v else Inf
+    }
+    s <- 2 * tol / abs(g[i])
+    fs <- f(s)
+    if (!(fs <= f0 - tol)) next
+    # double the step while it gains, then the minimum in the bracket
+    for (k in 1:30) {
+      f2 <- f(2 * s)
+      if (!(f2 < fs)) break
+      s <- 2 * s
+      fs <- f2
+    }
+    o1 <- stats::optimize(f, c(s / 2, 2 * s), tol = 1e-3 * s)
+    if (o1$objective < fs) {
+      s <- o1$minimum
+      fs <- o1$objective
+    }
+    q[i] <- q[i] - s * sign(g[i])
+    f0 <- fs
+  }
+  run <- function(at) {
+    tryCatch(optimize_obj(obj, control, bounds, par_units, start_par = at,
+                          tally = tally), error = keep_missing(NULL))
+  }
+  o <- if (!identical(q, p)) run(q)
+  # The gain is near the optimizer's relative tolerance by then, so the run
+  # can end with another parameter's gradient above `grad_tol`: the
+  # headroom is then asked for, and with this row noise in the
+  # Hessian it cannot be measured, which cost every standard error on 6
+  # of 8 ulp draws. A second run brought it down on all of them
+  if (!is.null(o) && is.finite(o$objective)) {
+    ge <- tryCatch(max(abs(obj$gr(o$par) * (par_units %||% 1))),
+                   error = keep_missing(NA_real_))
+    o2 <- if (!isTRUE(ge <= tol)) run(o$par)
+    if (!is.null(o2) && isTRUE(o2$objective <= o$objective)) o <- o2
+  }
+  if (is.null(o) || !is.finite(o$objective) ||
+        o$objective > opt$objective - tol) {
+    obj_settle(obj, opt, opt, saved)
+    return(opt)
+  }
+  obj_settle(obj, opt, o, saved)
   o
 }
 

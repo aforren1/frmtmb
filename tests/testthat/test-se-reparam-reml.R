@@ -407,10 +407,13 @@ cum7_reference <- function(d, at = NULL) {
   nll <- function(p) {
     RTMB::getAll(p)
     eta <- drop(Qx %*% gamma) + b[gi]
-    F1 <- 1 / (1 + exp(-(a1 - eta)))
-    F2 <- 1 / (1 + exp(-(a1 + exp(a2) - eta)))
-    -sum(I1 * log(F1) + I2 * log(F2 - F1) + I3 * log(1 - F2)) -
-      sum(RTMB::dnorm(b, 0, exp(theta), log = TRUE))
+    # in log space: at a threshold of 2e4 the inner start (gamma = 0) has
+    # probabilities that round to 0
+    z <- a1 - eta
+    z2 <- z + exp(a2)
+    lo <- function(x) RTMB::logspace_add(0 * x, -x)
+    sum(I1 * lo(z) + I2 * (lo(z2) + lo(-z) - log(1 - exp(-exp(a2)))) +
+          I3 * lo(-z2)) - sum(RTMB::dnorm(b, 0, exp(theta), log = TRUE))
   }
   obj <- RTMB::MakeADFun(nll, list(a1 = 0, a2 = 0, theta = log(0.4),
                                    gamma = rep(0, 7), b = rep(0, 30)),

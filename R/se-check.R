@@ -86,9 +86,20 @@ fit_outer_hessian <- function(fit, pull = NULL) {
     # in a calendar year's units the correlation's row read as noise
     # beside sds whose curvature is 1e7 times larger; in the centered
     # coordinates every curvature is of one size (autoscale_re_basis())
-    h <- fd_hessian(stats::setNames(numeric(length(at)), names(at)),
-                    function(q) rc$grad(q, as.numeric(gr(rc$p(q)))),
-                    eps = outer_fd_steps(fit$frame, pn, u %||% 1))
+    q0 <- stats::setNames(numeric(length(at)), names(at))
+    gq <- function(q) rc$grad(q, as.numeric(gr(rc$p(q))))
+    h <- fd_hessian(q0, gq, eps = outer_fd_steps(fit$frame, pn, u %||% 1))
+    # a row the differences do not resolve, as prefit_outer_hessian() has
+    # it measured: with both group variances at 0 that route is refused,
+    # and a cumulative REML threshold beside x..x^7 read a standard error
+    # of 1.2 to 8108 here, where its conditional one is 25462
+    ax <- if (!any(pull)) {
+      tryCatch(se_axis_measure(fit, h$H, h$E, q0,
+                               function(q) obj$fn(rc$p(q)), gq, obj,
+                               rep(1, length(at))),
+               error = keep_missing(NULL))
+    }
+    if (!is.null(ax)) h <- ax
     Hn <- crossprod(rc$Ji, h$H %*% rc$Ji)
     Hn <- (Hn + t(Hn)) / 2
     dimnames(Hn) <- list(names(at), names(at))
@@ -2743,11 +2754,8 @@ se_axis_remeasure <- function(fit, H, E) {
   # coordinates (its kept record carries the map `J`) is not asked. Its
   # noise here is a bound mapped from those coordinates, not a row's own,
   # and these natural axes are not the coordinates such a fit's covariance
-  # is read in (prefit_cov()). An unresolved row there stays a known gap:
-  # a cumulative REML threshold beside (1 + v | g) with v = 2000 + 3 z,
-  # whose diagonal there read 4.0e-8 to 9.3e-7 against a curvature of
-  # 5.44e-8, is lost "flat" on 11 of 20 draws or kept at 0.88 to 1.28 of
-  # its standard error, as in 0.87.1
+  # is read in (prefit_cov()). prefit_outer_hessian() asks its rows, on
+  # the centered tape
   env <- fit$obj$env
   kept <- if (is.environment(env)) env$.frmtmb_outer_h$h
   if (!is.null(kept$J) && identical(kept$H, H)) return(NULL)

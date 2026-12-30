@@ -1538,7 +1538,7 @@ autoscale_centered_value <- function(fit) {
   v <- tryCatch({
     ct <- centered_tape(fit)
     as.numeric(ct$obj$fn(ct$pc)) -
-      if (isTRUE(fit$REML) && !is.null(ct$A)) log(abs(det(ct$A))) else 0
+      if (isTRUE(fit$REML)) ct$ldA else 0
   }, error = keep_missing(NA_real_))
   if (is.environment(fit$cache)) {
     rm(list = intersect("centered_tape", ls(fit$cache)), envir = fit$cache)
@@ -2490,13 +2490,18 @@ outer_into_template <- function(tpl, p, frame) {
 #' user's outer parameters in the centered ones at `pc` (extrapolated
 #' central differences of the exact map; every centered parameter is of
 #' order one), `Ji` its inverse, and under REML or `profile` `A`, the
-#' linear map of the integrated beta (`beta = A beta_c`). NULL where the
-#' fit has no block of outer_re_basis(), or where the centered objective
-#' is not the same model: under quadrature or importance sampling, or a
-#' prior on an integrated component. The tape carries no prior; a prior
-#' on the outer parameters is added to its Hessian in the centered
-#' coordinates (centered_prior_hessian(), `prior`, `raw_tpl`), and does
-#' not reach the inner block of the joint precision.
+#' linear map of the integrated beta (`beta = A beta_c`), and `ldA`, its
+#' part in the REML criterion. An integrated beta on an ill-conditioned
+#' design is taped in the design's coordinates, as on the user's tape
+#' (beta_whitener()), and `A` maps from those: on the centered powers
+#' x..x^6 themselves the REML criterion was 1e-4 off at its own maximum
+#' and its Hessian's noise 300 times the standardized twin's. NULL where
+#' the fit has no block of outer_re_basis(), or where the centered
+#' objective is not the same model: under quadrature or importance
+#' sampling, or a prior on an integrated component. The tape carries no
+#' prior; a prior on the outer parameters is added to its Hessian in the
+#' centered coordinates (centered_prior_hessian(), `prior`, `raw_tpl`),
+#' and does not reach the inner block of the joint precision.
 #'
 #' A fit reported at the pre-fit's optimum (autoscale_route_b()) is at
 #' its `pc`; any other such fit is at its estimates mapped into the
@@ -2553,6 +2558,7 @@ centered_tape0 <- function(fit) {
   # engaged designs
   po <- if (is.environment(fit$cache) && !length(pri)) fit$cache$prefit_obj
   obj <- if (identical(po$plan, plan)) po$obj
+  bw <- po$beta_whiten
   if (is.null(obj) || !identical(names(obj$par), names(fit$opt$par))) {
     ctl$autoscale <- FALSE
     ctl$verbose <- FALSE
@@ -2561,10 +2567,11 @@ centered_tape0 <- function(fit) {
                     fit$call, REML = fit$REML, start = NULL, control = ctl,
                     se = FALSE, lower = NULL, upper = NULL, prior = NULL,
                     quadrature = FALSE, template = est, data2 = fit$data2,
-                    objective_only = TRUE),
+                    objective_only = TRUE, whiten = TRUE),
       warning = function(w) invokeRestart("muffleWarning"),
       message = function(m) invokeRestart("muffleMessage"))
     obj <- u$obj
+    bw <- u$beta_whiten
   }
   if (is.null(obj) || !identical(names(obj$par), names(fit$opt$par))) {
     return(NULL)
@@ -2595,6 +2602,7 @@ centered_tape0 <- function(fit) {
   # an inner beta (REML, profile) is not in J; its map is linear, column j
   # the image of the j-th unit vector
   A <- NULL
+  ldA <- 0
   nb <- length(est[["beta"]])
   if (nb && !"beta" %in% names(fit$opt$par)) {
     A <- vapply(seq_len(nb), function(j) {
@@ -2607,10 +2615,17 @@ centered_tape0 <- function(fit) {
           is.null(tryCatch(solve(A), error = keep_missing(NULL)))) {
       return(NULL)
     }
+    ldA <- log(abs(det(A)))
+    # the tape holds beta in the design's coordinates (beta_whitener()),
+    # whose own determinant is in its value already
+    for (blk in bw[["blocks"]]) {
+      A[, blk[["idx"]]] <- A[, blk[["idx"]], drop = FALSE] %*% blk[["T"]]
+    }
   }
   # the inner solve at the point, before any reader asks
   if (!is.finite(as.numeric(obj$fn(pc)))) return(NULL)
   list(obj = obj, pc = pc, est = est, plan = plan, J = J, Ji = Ji, A = A,
+       ldA = ldA,
        raw_tpl = raw_tpl, prior = pri, at = unname(fit$opt$par))
 }
 
@@ -2681,6 +2696,16 @@ prefit_outer_hessian <- function(fit, U) {
                            eps = 1e-3),
                 error = keep_missing(NULL))
   if (is.null(h) || !all(is.finite(h$H))) return(NULL)
+  # a row the differences do not resolve, measured by the objective as
+  # se_axis_remeasure() does on the user's tape: a cumulative REML
+  # threshold beside raw powers and a year's slope had a standard error
+  # 0.88 to 1.28 times the standardized twin's, or none
+  ax <- tryCatch(se_axis_measure(fit, h$H, h$E, ct$pc,
+                                 function(q) sobj$fn(q),
+                                 function(q) sobj$gr(q), sobj,
+                                 rep(1, length(ct$pc))),
+                 error = keep_missing(NULL))
+  if (!is.null(ax)) h <- ax
   Hp <- tryCatch(centered_prior_hessian(ct), error = keep_missing(NULL))
   if (is.null(Hp) || !all(is.finite(Hp))) return(NULL)
   Hq <- h$H + Hp
