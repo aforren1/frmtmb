@@ -229,8 +229,8 @@ test_that("xbeta's interior density keeps its digits at a large phi", {
 })
 
 test_that("xbeta's interior density holds at a small phi and mu near 0, 1", {
-  # below phi 100 the density is the written-out form: the deviance form
-  # alone was up to 9.5e-14 off there (about 400 ulps), against 3 ulps
+  # an earlier deviance form was up to 9.5e-14 off here (about 400 ulps),
+  # against 3 ulps for the written-out form
   fam <- xbeta()
   kappa <- 0.1
   d <- 1 + 2 * kappa
@@ -244,9 +244,8 @@ test_that("xbeta's interior density holds at a small phi and mu near 0, 1", {
               label = paste("phi", phi, "mu", mu))
   }
   # a first shape below 1.2e-307 overflowed 12 / x in Binet's remainder
-  # to NaN, below the band (phi e^-7) through the blend's weight of 0;
-  # held at 1e-300 instead, it moved the density by 0.47 inside the band
-  # (e^5) and 1.1 above it (e^7). The reference is lgamma(), exact enough
+  # to NaN; held at 1e-300 instead, it moved the density by 0.47 at phi
+  # e^5 and 1.1 at e^7. The reference is lgamma(), exact enough
   # at these shapes
   for (e in c(-700, -705, -708)) for (lphi in c(-7, 5, 7)) {
     m <- stats::plogis(e)

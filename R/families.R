@@ -2574,10 +2574,10 @@ fam_beta <- function(link = "logit", link_phi = "log") {
     links = list(mu = lk, phi = lk_phi),
     lpdf = function(y, dpars, aterms) {
       # the SECOND shape is (1 - mu) * phi, and 1 - plogis(eta) is
-      # exactly 0 past eta = 37: dbeta at shape 0 is -Inf. Taking the
-      # pair off the log-odds keeps both shapes strictly positive.
-      mp <- dpar_complement(dpars, "mu", lk)
-      RTMB::dbeta(y, mp$p * dpars[["phi"]], mp$q * dpars[["phi"]], log = TRUE)
+      # exactly 0 past eta = 37, where the density is -Inf. The two logs
+      # taken off the log-odds are finite at any eta.
+      m <- dpar_log_complement(dpars, "mu", lk)
+      dbeta_mean_log(y, m$l, m$l1m, dpars[["phi"]])
     },
     cdf_log = function(q, dpars, aterms) {
       beta_cdf_pair(q, dpars, aterms, lk)
@@ -3616,11 +3616,10 @@ fam_zi_beta <- function(link = "logit", link_phi = "log", link_zi = "logit") {
       i0 <- as.numeric(y == 0)
       ya <- y + i0 * 0.5   # dodge dbeta(0) = -Inf; term carries weight 0
       g <- dpar_log_complement(dpars, "zi", lk_zi)
-      mp <- dpar_complement(dpars, "mu", lk)
+      m <- dpar_log_complement(dpars, "mu", lk)
       i0 * g$l +
         (1 - i0) * (g$l1m +
-                      RTMB::dbeta(ya, mp$p * dpars[["phi"]],
-                                  mp$q * dpars[["phi"]], log = TRUE))
+                      dbeta_mean_log(ya, m$l, m$l1m, dpars[["phi"]]))
     },
     cdf_log = function(q, dpars, aterms) {
       zi_beta_cdf_pair(q, dpars, aterms, lk, lk_zi)
@@ -3676,11 +3675,10 @@ fam_zoi_beta <- function(link = "logit", link_phi = "log",
       ya <- y + 0.5 * (i0 - i1)
       gz <- dpar_log_complement(dpars, "zoi", lk_zoi)
       gc <- dpar_log_complement(dpars, "coi", lk_coi)
-      mp <- dpar_complement(dpars, "mu", lk)
+      m <- dpar_log_complement(dpars, "mu", lk)
       ib * gz$l + i0 * gc$l1m + i1 * gc$l +
         (1 - ib) * (gz$l1m +
-                      RTMB::dbeta(ya, mp$p * dpars[["phi"]],
-                                  mp$q * dpars[["phi"]], log = TRUE))
+                      dbeta_mean_log(ya, m$l, m$l1m, dpars[["phi"]]))
     },
     cdf_log = function(q, dpars, aterms) {
       zoib_cdf_log(q, beta_cdf_pair(q, dpars, aterms, lk),
@@ -3814,12 +3812,10 @@ fam_xbeta <- function(link = "logit", link_phi = "log", link_kappa = "log") {
       # carries weight 0 there, so that the density is not read at an edge
       z <- (y * (1 - ib) + 0.5 * ib + kap) / d
       zc <- ((1 - y) * (1 - ib) + 0.5 * ib + kap) / d
-      # The beta log density is formed here rather than by
-      # RTMB::dbeta(): with z on the tape (it moves with kappa) that
-      # returns a NaN gradient once the shapes pass about 1e3, and its
-      # lgamma() form loses digits in proportion to phi
-      # (log_dbeta_blend())
-      out <- (1 - ib) * (log_dbeta_blend(z, zc, mp$p, mp$q, phi) - log(d))
+      # Not RTMB::dbeta(): with z on the tape (it moves with kappa) that
+      # returns a NaN gradient once the shapes pass about 1e3
+      m <- dpar_log_complement(dpars, "mu", lk)
+      out <- (1 - ib) * (log_dbeta_dev(z, zc, m$l, m$l1m, phi) - log(d))
       # the incomplete beta is taken on the boundary rows alone, at tens
       # of microseconds a row in a gradient sweep
       w0 <- which(i0 == 1)
@@ -4063,80 +4059,84 @@ lbeta_ad <- function(a, b) {
     (1 - w) * (lgamma(b) - lgamma_shift_diff(a, b))
 }
 
-#' The log of the beta density with shapes `p phi` and `q phi` (`q` the
-#' complement of `p`) at `z`, with `zc` the complement of `z` formed on
-#' its own, for the tape: the written-out form below `phi = 100`, the
-#' deviance form (`log_dbeta_dev()`) above `phi = 10^2.5`, and a blend
-#' in `log(phi)` between, as `lbeta_ad()` blends its two orderings.
+#' The log of the beta density with shapes `exp(lp) phi` and `exp(lq)
+#' phi` at `z`, with `zc` the complement of `z` formed on its own, for
+#' the tape.
 #'
-#' The written-out form `(a - 1) log z + (b - 1) log zc - log B(a, b)`
-#' cancels terms of about `phi log 2` to leave one of about `log phi`, so
-#' it loses digits in proportion to `phi`. Below the band the density is
-#' the written-out form bit for bit, so a fit there is unchanged.
-#' Against 256 bits, the largest error over `p` from 1e-12 to
-#' `1 - 1e-12` and `z` from 1e-300 to `1 - 1e-9`, relative to
-#' `max(1, |log density|)`, at every half decade of `phi`: 4.8e-15 from
-#' `phi = 1e-8` to 10 and 8.2e-15 to 100; 3.4e-14 inside the band,
-#' never above the worse of the two forms; 1.2e-14 above it to
-#' `phi = 1e8` (6.7e-16 at 1e8), where the written-out form alone was
-#' 1.5e-12 at `phi = 1e4` and 1.5e-8 at 1e8. The deviance form alone is
-#' within 1.7e-14 at every `phi` measured. The band sits where both forms
-#' are within 1e-13.
+#' The written-out form `(a - 1) log z + (b - 1) log zc - log B(a, b)`,
+#' which `RTMB::dbeta()` takes, cancels terms of size `phi`: it was off
+#' by 4e-8 a row at `phi = 1e8`, and from about 1e6 a response that
+#' followed its mean closely had an objective of rounding noise, so that
+#' the optimizer stopped short of a maximum it had reached. Here the part
+#' that holds the means is the deviance `phi sum(p (exp(d) - 1 - d))` at
+#' `d = log(z) - log(p)`, where a rounding error of `d` counts only times
+#' `exp(d) - 1`, and the rest is Stirling's formula, whose large terms
+#' cancel on paper. Against 256 bits, relative to `max(1, |log
+#' density|)`, on draws at means from 1e-12 to 1 - 1e-9: 3e-14 up to
+#' `phi = 1e4`, 1e-13 at 1e6, 2e-12 at 1e8 and 4e-12 at 1e10.
+#' A fit with `(1 | g)` takes 1.4 times as long as on `RTMB::dbeta()`.
 #'
 #' @noRd
-log_dbeta_blend <- function(z, zc, p, q, phi) {
-  w <- ad_smooth01((log(phi) - log(100)) / (0.5 * log(10)))
-  a <- p * phi
-  b <- q * phi
-  w * log_dbeta_dev(z, zc, p, q, phi) +
-    (1 - w) * ((a - 1) * log(z) + (b - 1) * log(zc) - lbeta_ad(a, b))
+log_dbeta_dev <- function(z, zc, lp, lq, phi) {
+  dp <- log(z) - lp
+  dq <- log(zc) - lq
+  phi * (beta_dev_part(dp, z) + beta_dev_part(dq, zc)) - dp - dq -
+    stirling_rest(phi * exp(lp)) - stirling_rest(phi * exp(lq)) +
+    stirling_rest(phi) + log(phi) - 0.5 * log(2 * pi)
 }
 
-#' The log of the beta density in the deviance form R's `dbeta()` takes
-#' (Loader's saddle point), with the arguments of `log_dbeta_blend()`:
-#' `-phi (z f(p / z) + zc f(q / zc)) - log(z zc) + log(p q phi / (2 pi))
-#' / 2 - m(p phi) - m(q phi) + m(phi)`, with `f(r) = r log r + (1 - r)`
-#' and `m()` Binet's remainder (`lgamma_binet_any()`). Each term of `f()`
-#' is about `r - 1` and their sum is about `(r - 1)^2 / 2`, so `1 - r` is
-#' added last: `r log r + 1` first loses the sum to the rounding of 1.
+#' `-p (exp(d) - 1 - d)` at `d = log(y) - log(p)`, formed as `y ((1 + d)
+#' exp(-d) - 1)`, which is finite beside a mean `p` that underflows.
 #'
 #' @noRd
-log_dbeta_dev <- function(z, zc, p, q, phi) {
-  r1 <- p / z
-  r2 <- q / zc
-  -phi * (z * (r1 * log(r1) + (1 - r1)) + zc * (r2 * log(r2) + (1 - r2))) -
-    log(z) - log(zc) + 0.5 * (log(p) + log(q) + log(phi) - log(2 * pi)) -
-    lgamma_binet_any(p * phi) - lgamma_binet_any(q * phi) +
-    lgamma_binet_any(phi)
+beta_dev_part <- function(d, y) {
+  e <- expm1(-d)
+  y * (d + e * (1 + d))
 }
 
-#' Binet's remainder `lgamma(x) - (x - 1/2) log x + x - log(2 pi) / 2`
-#' at any `x > 0`, for the tape.
-#'
-#' From `x = 1` up it is `lgamma_binet()` at `x + 12`, carried down by
-#' the recurrence in the form that cancels nothing large, as in
-#' `lgamma_shift_diff()`; below `x = 0.1` it is the definition itself,
-#' whose terms are then small; between, a blend in `log(x)`. The
-#' recurrence alone is weak at a small `x` (4.3e-14 at 1e-10), and below
-#' about 1.2e-307 `12 / x` overflows to NaN; held at 1e-300 instead, it
-#' moved the beta log density by up to 1.1 where a shape is below that.
-#' So each branch reads its argument held inside its own range, and the
-#' branch the blend weighs by 0 stays finite. Against 256 bits the
-#' error is 0 at `x = 1e-300`, 1.4e-14 at 1e-100 (of a value of 114),
-#' 1.8e-15 at 1e-10 and at most 2.1e-15 from 1e-3 to 1e15.
+#' `log_dbeta_dev()` of a response on the tape. Off it R's `dbeta()`,
+#' which `RTMB::dbeta()` calls for doubles, has its digits and its limits
+#' at a response of 0 or 1; a simulated (`simref`) or `osa` response goes
+#' there for its methods.
 #'
 #' @noRd
-lgamma_binet_any <- function(x) {
-  w <- ad_smooth01(log(x / 0.1) / log(10))
-  xl <- ad_max(x, 0.1)
-  m <- 12L
-  acc <- 0
-  for (j in seq_len(m - 1L)) acc <- acc + log1p(j / xl)
-  big <- lgamma_binet(xl + m) + (xl + m - 0.5) * log1p(m / xl) - m - acc
-  # ad_min() returns 0 past 2^53, where lgamma(0) is Inf
-  xs <- ad_min_far(x, 1)
-  small <- lgamma(xs) - (xs - 0.5) * log(xs) + xs - 0.5 * log(2 * pi)
-  w * big + (1 - w) * small
+dbeta_mean_log <- function(y, lp, lq, phi) {
+  ad <- inherits(y, "advector") || inherits(lp, "advector") ||
+    inherits(lq, "advector") || inherits(phi, "advector")
+  if (!ad || inherits(y, "simref") || inherits(y, "osa")) {
+    return(RTMB::dbeta(y, exp(lp) * phi, exp(lq) * phi, log = TRUE))
+  }
+  log_dbeta_dev(y, 1 - y, lp, lq, phi)
+}
+
+#' `lgamma(1 + x) - x log x + x - log(2 pi) / 2` at any `x >= 0`, for the
+#' tape: `log(x) / 2` at a large `x`, by Stirling's formula, and regular
+#' at 0.
+#'
+#' It is Binet's remainder at `x + 6`, carried down by the recurrence. Its
+#' factors `x + j`, `j` from 1 to 5, are read as `(x + 6) (1 - k u)` at
+#' `u = 1 / (x + 6)`, `k = 6 - j`, and `prod` is the product of the
+#' `1 - k u`, taken in the pairs `(1 - k u) (1 - (6 - k) u) = x u + k (6 -
+#' k) u^2`, whose terms are positive. No term is large at either end, so
+#' there is no second form to blend in, and without `lgamma()` the Laplace
+#' approximation does not pay for its fourth derivative on every row. The
+#' 1e-300 keeps `0 * log(1 + 6 / 0)` at 0.
+#'
+#' The coefficients interpolate the remainder over `x + 6` in `u^2` at
+#' Chebyshev points of `[0, 1 / 36]`, and are within 1.6e-16 of it over
+#' all `x >= 0`. The asymptotic ones of `lgamma_binet()` need `x + 12`
+#' for that, and with it three more factors.
+#'
+#' @noRd
+stirling_rest <- function(x) {
+  u <- 1 / (x + 6)
+  u2 <- u * u
+  v <- x * u
+  prod <- (v + 5 * u2) * (v + 8 * u2) * (1 - 3 * u)
+  x * log1p(6 / (x + 1e-300)) - 6 - 0.5 * log(prod * prod * u) +
+    u * (0.08333333333333232 + u2 * (-0.0027777777751344535 +
+      u2 * (0.0007936496742199968 + u2 * (-0.000595063165821715 +
+        u2 * (0.0008291957739417447 - u2 * 0.0014860066665680393)))))
 }
 
 #' The first two moments of an extended-support beta response, off the

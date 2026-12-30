@@ -154,9 +154,9 @@ fam_ordbeta <- function(link = "logit", link_phi = "log",
       # and a row at 0 or 1 weighting it by 0 would read NaN
       w <- which(ib == 0)
       if (length(w)) {
-        a <- (pr[["p"]] * phi + 0 * y)[w]
-        b <- (pr[["q"]] * phi + 0 * y)[w]
-        out[w] <- out[w] + RTMB::dbeta(y[w], a, b, log = TRUE)
+        rows <- function(v) (v + 0 * y)[w]
+        out[w] <- out[w] + dbeta_mean_log(
+          y[w], rows(log(pr[["p"]])), rows(log(pr[["q"]])), rows(phi))
       }
       # added to the whole sum: a guard inside a term that a row weights
       # by a data 0 would be folded away on the tape
