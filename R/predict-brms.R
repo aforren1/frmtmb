@@ -3216,8 +3216,8 @@ gp_drawn_b <- function(fit) {
 
 #' What gp_field_draw() needs of the exact gp() blocks among the drawn
 #' coefficients `gov`: where their z sit in the objective's full vector
-#' and in `gov`, and the Newton plan (gp_field_newton_plan()) where it
-#' applies. `NULL` under quadrature or importance sampling, which leave no
+#' and in `gov`, and one Newton plan per block (gp_field_newton_plans())
+#' where they apply. `NULL` under quadrature or importance sampling, which leave no
 #' inner mode: those keep the first-order draw.
 #'
 #' Under `REML = TRUE` or `profile = TRUE` beta is inner (`inner`), so the
@@ -3235,19 +3235,20 @@ gp_field_draw_plan <- function(fit, gov) {
         !is.null(fit$beta_whiten) || is.null(fit$obj)) {
     return(NULL)
   }
-  nt <- tryCatch(gp_field_newton_plan(fit), error = function(e) NULL)
-  # beside other group effects, the field and they are drawn together
-  joint <- if (!is.null(nt) && length(fit$frame[["re_blocks"]]) > 1L) {
-    tryCatch(gp_joint_plan(fit), error = function(e) NULL)
+  nts <- tryCatch(gp_field_newton_plans(fit), error = function(e) NULL)
+  # beside other random effects, another field among them, the field and
+  # they are drawn together
+  joint <- if (!is.null(nts) && length(fit$frame[["re_blocks"]]) > 1L) {
+    tryCatch(gp_joint_plan(fit, nts), error = function(e) NULL)
   }
   if (isTRUE(fit$REML) || isTRUE(fit$control$profile)) {
-    if (is.null(nt)) return(NULL)
-    at <- match(nt$bk[["b_idx"]], gov)
-    if (anyNA(at)) return(NULL)
-    return(list(obj = fit$obj, newton = nt, joint = joint, gov = gov,
-                inner = TRUE,
-                blocks = list(list(b_idx = nt$bk[["b_idx"]], at = at,
-                                   pos = NULL))))
+    if (is.null(nts) || (length(nts) > 1L && is.null(joint)) ||
+          anyNA(match(unlist(lapply(nts, function(nt) nt$bk[["b_idx"]])),
+                      gov))) {
+      return(NULL)
+    }
+    return(list(obj = fit$obj, newton = nts, joint = joint, gov = gov,
+                inner = TRUE))
   }
   bnames <- which(names(fit$obj$env$last.par) == "b")
   blocks <- list()
@@ -3261,25 +3262,35 @@ gp_field_draw_plan <- function(fit, gov) {
   if (!length(blocks) || anyNA(unlist(lapply(blocks, `[[`, "pos")))) {
     return(NULL)
   }
-  list(obj = fit$obj, blocks = blocks, newton = nt, joint = joint,
+  list(obj = fit$obj, blocks = blocks, newton = nts, joint = joint,
        gov = gov, inner = FALSE)
 }
 
-#' What gp_field_newton() needs, or `NULL` where it does not apply: one exact
-#' gp() block (the `k`th), in a linear predictor that is no nonlinear
+#' One plan of gp_field_newton_plan() for each exact gp() block, or `NULL`
+#' where a block has none: the fields are drawn together, so one field
+#' without a plan leaves none.
+#'
+#' @noRd
+gp_field_newton_plans <- function(fit) {
+  k <- which(vapply(fit$frame[["re_blocks"]] %||% list(),
+                    function(bk) identical(bk[["covstruct"]], "gp"), NA))
+  nts <- lapply(k, function(i) gp_field_newton_plan(fit, i))
+  if (!length(nts) || any(vapply(nts, is.null, NA))) return(NULL)
+  nts
+}
+
+#' What gp_field_newton() needs, or `NULL` where it does not apply: the exact
+#' gp() block at `k`, in a linear predictor that is no nonlinear
 #' body's, each row reading at most one of its positions. Other random
 #' effects are held at the replicate's draw of them. The rows that read a
 #' position (`ri`), the position (`pj`, sorted) and the row's multiplier
 #' (`pm`), and the field at the estimates there (`c0`).
 #'
 #' @noRd
-gp_field_newton_plan <- function(fit) {
+gp_field_newton_plan <- function(fit, k) {
   fr <- fit$frame
-  bks <- fr[["re_blocks"]] %||% list()
-  k <- which(vapply(bks, function(bk) identical(bk[["covstruct"]], "gp"),
-                    NA))
-  if (length(k) != 1L ||
-        length(fit$spec$responses) != 1L || length(fr[["autocor"]]) ||
+  bks <- fr[["re_blocks"]]
+  if (length(fit$spec$responses) != 1L || length(fr[["autocor"]]) ||
         length(fr[["me"]]$terms) || length(fr[["par_template"]][["miss"]])) {
     return(NULL)
   }
@@ -3409,6 +3420,39 @@ gp_field_newton <- function(fs, nt, bc = NULL, draw = FALSE, cache = NULL,
   list(z = forwardsolve(L, f[p]) / sd1, cache = cache, K = K)
 }
 
+#' Every exact field at its mode given the others, one pass over the
+#' fields: the start of the joint Newton steps. Each field starts at the
+#' fit's own, read through the replicate's kernel, and not at its
+#' first-order draw, which is far off where the data pin the field. The
+#' `st` of each field (gp_field_newton()'s value), the `b` they leave and
+#' `fs` holding each kernel's factor; `NULL` where a mode is not found.
+#'
+#' @noRd
+gp_fields_start <- function(fs, nts, b) {
+  if (length(nts) > 1L) {
+    for (nt in nts) {
+      bk <- nt$bk
+      th <- fs$estimates[["theta"]][bk[["theta_idx"]]]
+      p <- bk[["gp_order"]]
+      L <- t(gp_chol_num(gp_corr(th, bk)[p, p, drop = FALSE]))
+      fs$frame[["re_blocks"]][[nt$k]][["gp_factor_cache"]] <-
+        list(theta = as.numeric(th), L = L)
+      b[bk[["b_idx"]]] <- forwardsolve(L, nt$c0[p]) / sd_floored(th[1L])
+    }
+  }
+  st <- vector("list", length(nts))
+  for (j in seq_along(nts)) {
+    nt <- nts[[j]]
+    s <- gp_field_newton(fs, nt, b, cache = fs$frame[["re_blocks"]][[nt$k]][[
+      "gp_factor_cache"]])
+    if (is.null(s) || !all(is.finite(s$z))) return(NULL)
+    fs$frame[["re_blocks"]][[nt$k]][["gp_factor_cache"]] <- s$cache
+    b[nt$bk[["b_idx"]]] <- s$z
+    st[[j]] <- s
+  }
+  list(st = st, b = b, fs = fs)
+}
+
 # How many Newton steps gp_field_newton() takes toward a replicate's mode
 # before the tape's own solve decides. From the fit's field a poisson
 # field at 300 positions settles in a few; one step alone left the field
@@ -3427,8 +3471,11 @@ gp_field_newton_steps <- 8L
 #' 3.4. Elsewhere, on the ML route only, z at the tape's inner mode plus
 #' the drawn deviation `xn`.
 #'
-#' Beside other group effects the field and they are drawn together
+#' Beside other group effects, or another field, they are drawn together
 #' (gp_joint_draw()), each from its law at the replicate's parameters.
+#' Two fields drawn to first order spread a prediction 3.5 times (ML) and
+#' 12 times (REML) as wide as their exact law, and the two of
+#' `gp(x, by = g)` 6 to 8 times under REML.
 #' Drawn given the other effects at their first-order draw, whose
 #' variance is read once at the estimates, the field missed their share
 #' when `re_formula = NA` dropped them: the prediction spread 0.82 to 0.94
@@ -3441,20 +3488,19 @@ gp_field_draw <- function(fs, plan, xn, bc = NULL) {
   if (!is.null(plan$joint)) {
     zn <- tryCatch(gp_joint_draw(fs, plan, bc), error = function(e) NULL)
     if (!is.null(zn)) {
+      fs <- zn$fs
       fs$estimates[["b"]][plan$gov] <- zn$b[plan$gov]
-      fs$frame[["re_blocks"]][[plan$newton$k]][["gp_factor_cache"]] <-
-        zn$cache
       return(fs)
     }
   }
-  if (!is.null(plan$newton)) {
-    zn <- tryCatch(gp_field_newton(fs, plan$newton, bc, draw = TRUE),
+  if (length(plan$newton) == 1L) {
+    nt <- plan$newton[[1L]]
+    zn <- tryCatch(gp_field_newton(fs, nt, bc, draw = TRUE),
                    error = function(e) NULL)
     if (!is.null(zn) && all(is.finite(zn$z))) {
-      fs$estimates[["b"]][plan$newton$bk[["b_idx"]]] <- zn$z
+      fs$estimates[["b"]][nt$bk[["b_idx"]]] <- zn$z
       # the factor at this replicate's theta, which its field reads next
-      fs$frame[["re_blocks"]][[plan$newton$k]][["gp_factor_cache"]] <-
-        zn$cache
+      fs$frame[["re_blocks"]][[nt$k]][["gp_factor_cache"]] <- zn$cache
       return(fs)
     }
   }
@@ -3481,9 +3527,11 @@ gp_field_draw <- function(fs, plan, xn, bc = NULL) {
 #' estimates b is the mode of the joint density given the other
 #' parameters, so the Newton step there must be negligible against the
 #' conditional standard deviations; otherwise the plan is `NULL`.
+#' `quadratic` says that one Newton step is the mode: every field of the
+#' plans `nts` is quadratic and no random effect sits outside the mean.
 #'
 #' @noRd
-gp_joint_plan <- function(fit) {
+gp_joint_plan <- function(fit, nts) {
   env <- fit$obj$env
   full <- env$last.par
   pn <- names(full)
@@ -3503,7 +3551,13 @@ gp_joint_plan <- function(fit) {
   if (any(vapply(fill, is.null, NA))) return(NULL)
   # under maximum likelihood the random set is b alone, in order
   sub <- !identical(bin, seq_along(env$random))
-  jp <- list(bpos = bpos, bin = bin, sub = sub, fill = fill, full = full)
+  quadratic <- all(vapply(nts, `[[`, NA, "quadratic")) &&
+    all(vapply(fit$frame[["linpreds"]], function(lp) {
+      is.null(lp[["Z"]]) || !any(lp[["Z"]] != 0) ||
+        identical(lp[["dpar"]], "mu")
+    }, NA))
+  jp <- list(bpos = bpos, bin = bin, sub = sub, fill = fill, full = full,
+             quadratic = quadratic)
   saved <- obj_state_save(fit$obj)
   on.exit(obj_state_restore(fit$obj, saved), add = TRUE)
   f0 <- gp_joint_full(fit$estimates, jp)
@@ -3545,29 +3599,28 @@ gp_joint_full <- function(est, jp) {
 #' Every random effect of a replicate drawn from its law at the
 #' replicate's parameters: Newton steps on the tape's joint density in `b`
 #' alone (beta held at the replicate's draw under `REML = TRUE` or
-#' `profile = TRUE`), from the other effects' draw `bc` and the field's own
-#' mode given them (gp_field_newton()), then a normal draw with the
-#' precision there, of which the other effects are kept and the field is
-#' drawn again given them by its own law (gp_field_newton(draw = TRUE)).
+#' `profile = TRUE`), from the other effects' draw `bc` and each field's own
+#' mode given them (gp_fields_start()), then a normal draw with the
+#' precision there, of which the other effects are kept and each field in
+#' turn is drawn again given the rest by its own law
+#' (gp_field_newton(draw = TRUE)).
 #' Exact for a gaussian mean with the identity link, where one step is
-#' the mode. `NULL` where a factor fails or the steps do not settle: the
-#' field alone is drawn then.
+#' the mode. `NULL` where a factor fails or the steps do not settle.
 #'
 #' @noRd
 gp_joint_draw <- function(fs, plan, bc) {
-  nt <- plan$newton
   jp <- plan$joint
-  st <- gp_field_newton(fs, nt, bc, draw = FALSE)
-  if (is.null(st) || !all(is.finite(st$z))) return(NULL)
+  s0 <- gp_fields_start(fs, plan$newton, bc %||% fs$estimates[["b"]])
+  if (is.null(s0)) return(NULL)
+  fs <- s0$fs
+  b <- s0$b
   obj <- plan$obj
   env <- obj$env
   saved <- obj_state_save(obj)
   on.exit(obj_state_restore(obj, saved), add = TRUE)
   full <- gp_joint_full(fs$estimates, jp)
-  b <- bc %||% fs$estimates[["b"]]
-  b[nt$bk[["b_idx"]]] <- st$z
   done <- FALSE
-  for (it in seq_len(if (nt$quadratic) 1L else gp_field_newton_steps)) {
+  for (it in seq_len(if (jp$quadratic) 1L else gp_field_newton_steps)) {
     full[jp$bpos] <- b
     g <- as.numeric(env$f(full, order = 1))[jp$bpos]
     # a precision that is not positive definite ends the joint draw
@@ -3577,7 +3630,7 @@ gp_joint_draw <- function(fs, plan, bc) {
     step <- as.numeric(Matrix::solve(ch, g, system = "A"))
     if (!all(is.finite(step))) return(NULL)
     b <- b - step
-    if (nt$quadratic || max(abs(step)) <= 1e-6 * max(1, abs(b))) {
+    if (jp$quadratic || max(abs(step)) <= 1e-6 * max(1, abs(b))) {
       done <- TRUE
       break
     }
@@ -3587,15 +3640,19 @@ gp_joint_draw <- function(fs, plan, bc) {
                                        system = "Lt"), system = "Pt")
   b <- b + as.numeric(x)
   if (!all(is.finite(b))) return(NULL)
-  # the field again, given the other effects of that draw, by its own law
-  # at the mode: for a gaussian mean the pair keeps the joint law, and on
+  # each field again, given the other effects of that draw, by its own law
+  # at the mode: for a gaussian mean this keeps the joint law, and on
   # a log link the joint normal law put a poisson field's mu 1.7 to 4.8
   # percent above its exact mean where the field's own law read 0.5 to
   # 2.9 percent
-  fd <- gp_field_newton(fs, nt, b, draw = TRUE, cache = st$cache, K = st$K)
-  if (is.null(fd) || !all(is.finite(fd$z))) return(NULL)
-  b[nt$bk[["b_idx"]]] <- fd$z
-  list(b = b, cache = st$cache)
+  for (j in seq_along(plan$newton)) {
+    nt <- plan$newton[[j]]
+    st <- s0$st[[j]]
+    fd <- gp_field_newton(fs, nt, b, draw = TRUE, cache = st$cache, K = st$K)
+    if (is.null(fd) || !all(is.finite(fd$z))) return(NULL)
+    b[nt$bk[["b_idx"]]] <- fd$z
+  }
+  list(b = b, fs = fs)
 }
 
 #' Positions in `b` of the group effects the ROWS being predicted

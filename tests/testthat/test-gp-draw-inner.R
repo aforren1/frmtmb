@@ -182,3 +182,64 @@ test_that("the field's draw is its exact law at the replicate's parameters", {
     }
   }
 })
+
+test_that("two fields are drawn from their joint law", {
+  # The plan took one exact field; two of them, those of gp(x, by = g)
+  # among them, were drawn to first order: 2.3 to 3.8 times the exact
+  # law's spread under ML, 6 to 12.5 times under REML = TRUE, where the
+  # estimate moved as well (-1.30 for -2.02). The latent mean at a
+  # replicate's parameters is normal with the law computed here from the
+  # data alone.
+  skip_on_cran()
+  ns <- asNamespace("frmtmb")
+  set.seed(5483)
+  n <- 40
+  d <- data.frame(x = sort(stats::runif(n, 0, 8)), w = stats::runif(n, 0, 5),
+                  g = factor(rep(c("a", "b"), n / 2)))
+  e <- stats::rnorm(n, 0, 0.25)
+  d$y1 <- 2 * sin(d$x) + cos(d$w) + e
+  d$y2 <- ifelse(d$g == "a", 2 * sin(d$x), 1.5 * cos(d$x)) + e
+  N <- 2000
+  rows <- c(5L, 20L)
+  se_kernel <- function(v, th) {
+    exp(2 * th[1L]) * exp(-outer(v, v, "-")^2 / (2 * exp(2 * th[2L])))
+  }
+  for (f in list(bf(y1 ~ gp(x) + gp(w)), bf(y2 ~ gp(x, by = g)))) {
+    two <- length(all.vars(f$formula)) == 3L && "w" %in% all.vars(f$formula)
+    for (a in list(list(), list(REML = TRUE))) {
+      fit <- do.call(frm, c(list(f, data = d, family = gaussian()), a))
+      bks <- fit$frame$re_blocks
+      expect_length(bks, 2L)
+      map <- ns$fit_draw_space(fit)$map
+      v0 <- ns$fit_outer_vector(fit, map)
+      dl <- numeric(length(v0))
+      dl[which(map$comp == "theta")] <- c(0.3, -0.2, -0.2, 0.2)
+      fs <- ns$fit_set_outer(fit, v0 + dl, map)
+      est <- fs$estimates
+      sig <- exp(est$betad[1L])
+      K <- if (two) {
+        se_kernel(d$x, est$theta[bks[[1L]]$theta_idx]) +
+          se_kernel(d$w, est$theta[bks[[2L]]$theta_idx])
+      } else {
+        A <- outer(d$g == "a", d$g == "a")
+        B <- outer(d$g == "b", d$g == "b")
+        A * se_kernel(d$x, est$theta[bks[[1L]]$theta_idx]) +
+          B * se_kernel(d$x, est$theta[bks[[2L]]$theta_idx])
+      }
+      y <- if (two) d$y1 else d$y2
+      H <- K[rows, ] %*% solve(K + diag(sig^2, n))
+      m <- est$beta[1L] + as.vector(H %*% (y - est$beta[1L]))
+      v <- diag(K[rows, rows] - H %*% K[, rows])
+      set.seed(5)
+      drawer <- ns$predict_b_drawer(fit, NULL, function(s) dl, N, TRUE)
+      M <- t(vapply(seq_len(N), function(s) {
+        out <- drawer(fs, s)
+        as.numeric(ns$eval_dpars(out)[[1L]]$mu)[rows]
+      }, numeric(2L)))
+      for (j in 1:2) {
+        expect_lt(abs(stats::var(M[, j]) / v[j] - 1) / sqrt(2 / N), 4)
+        expect_lt(abs(mean(M[, j]) - m[j]) / sqrt(v[j] / N), 4)
+      }
+    }
+  }
+})
