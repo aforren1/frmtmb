@@ -29,8 +29,12 @@ axis_formula <- function(grp) {
 # The same REML fit in RTMB, the coefficients inner on an orthonormal
 # basis of the design and the group effects inner, at the package's outer
 # estimates `at` (thresholds, then the log sd): the marginal SE of every
-# coefficient, from solve() of sdreport()'s joint precision
-axis_reference <- function(d, K, grp, at) {
+# coefficient, from solve() of sdreport()'s joint precision. The outer
+# Hessian is differenced over `step`, a share of each outer parameter's
+# standard error: sdreport()'s own step of 1e-3 against a threshold whose
+# standard error is 2.8e4 read the curvature up to 1.5 percent off, and
+# the reference with it
+axis_reference <- function(d, K, grp, at, step) {
   X <- as.matrix(d[, paste0("x", 1:7)])
   qx <- qr(X)
   Qx <- qr.Q(qx)
@@ -65,7 +69,17 @@ axis_reference <- function(d, K, grp, at) {
   }
   obj <- RTMB::MakeADFun(nll, pars, random = c("gamma", if (grp) "b"),
                          silent = TRUE)
-  rp <- RTMB::sdreport(obj, par.fixed = at, getJointPrecision = TRUE)
+  slope <- function(i, h) {
+    e <- replace(numeric(length(at)), i, h)
+    (as.numeric(obj$gr(at + e)) - as.numeric(obj$gr(at - e))) / (2 * h)
+  }
+  H <- vapply(seq_along(at), function(i) {
+    (4 * slope(i, step[i] / 2) - slope(i, step[i])) / 3
+  }, numeric(length(at)))
+  H <- matrix(H, length(at))
+  obj$fn(at)
+  rp <- RTMB::sdreport(obj, par.fixed = at, hessian.fixed = (H + t(H)) / 2,
+                       getJointPrecision = TRUE)
   V <- as.matrix(solve(rp$jointPrecision))
   ig <- which(names(obj$env$last.par) == "gamma")
   Ri <- backsolve(qr.R(qx), diag(7))
@@ -75,7 +89,7 @@ axis_reference <- function(d, K, grp, at) {
 }
 
 # Over 20 ulp draws: nothing is lost and every coefficient SE is within
-# 1e-2 of the reference's marginal one at the package's estimates
+# 1e-3 of the reference's marginal one at the package's estimates
 axis_check <- function(K, grp, seed) {
   for (k in 0:19) {
     d <- axis_data(K, grp, seed, k)
@@ -83,10 +97,12 @@ axis_check <- function(K, grp, seed) {
                REML = TRUE)
     expect_length(sdr_of(fit)$se_lost, 0L)
     th <- fit$opt$par
-    at <- c(th[names(th) == "tau_raw"], th[names(th) == "theta"])
-    ref <- axis_reference(d, K, grp, at)
+    o <- c(which(names(th) == "tau_raw"), which(names(th) == "theta"))
+    V <- suppressWarnings(vcov(fit, full = TRUE))
+    ref <- axis_reference(d, K, grp, unname(th[o]),
+                          0.04 * sqrt(unname(diag(V))[o]))
     se <- unname(summary(fit)$fixed[paste0("x", 1:7), "Est.Error"])
-    expect_lt(max(abs(se / ref - 1)), 1e-2)
+    expect_lt(max(abs(se / ref - 1)), 1e-3)
   }
 }
 
