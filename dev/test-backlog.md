@@ -5317,6 +5317,8 @@ CLOSED (2026-12-29): the rule is right, to 4e-4 of the exact integral at inner
   maximum. MEDIUM (main): a user start is ordinary use, and starts = 0
   is the documented way to turn the check off, so this is silent-wrong
   on a supported path.
+  LOWERED to LOW (2026-12-29): only with `starts = 0` beside a user start;
+  the default control moves the fit to the maximum.
 - MEDIUM. **The habit vignette's categorical nonlinear fits stop 0.003
   to 17.24 below a higher point from the vignette's own starts.**
   cost2-habit.checks-install12: 23 of the loop's 58 per-participant habit fits
@@ -5495,6 +5497,8 @@ LOW items are readings of the code, hypotheses until a run reaches them.
   draws (startchk score2.log). The rule in autoscale_starts() is
   unchanged; whether this item stays (as LOW, the rule's cause) or
   closes is main's decision.
+  CLOSED (2026-12-29): the start check reaches the maximum, 5 of 5 draws of
+  d-slope-grbyz CORRECT-QUIET.
 
 - HIGH. **A nested-quadrature fit that escape_stationary() moves reports
   a log-likelihood above the maximum, and says the stop is fine.** On
@@ -5533,6 +5537,12 @@ LOW items are readings of the code, hypotheses until a run reaches them.
   the same data take 35 to 95 s and warn `frmtmb_quad_unsettled` and
   `frmtmb_conv_gradient` on 4 of 5 seeds. HIGH by main's decision: the
   reported objective is above the maximum and the message reassures.
+  CLOSED (2026-12-29) as HIGH: replayed on the five seeds from both starts,
+  with and without the start check. The reported value is within 0.11 of the
+  independent integral, where it was 1.26 to 3.14 off, and the 16 of 20 fits
+  more than 2e-4 off all warn (frmtmb_quad_unsettled and
+  frmtmb_cert_short). What is left is LOW: the rule does not settle at alpha
+  13 to 21.
 - MEDIUM. **The quantile_elf() automatic quadrature route stops on a rule
   breakdown instead of falling back to Laplace.**
   elf_quad_attempt() turns only class `frmtmb_quad_refused` into the
@@ -5548,6 +5558,7 @@ LOW items are readings of the code, hypotheses until a run reaches them.
   x 8 seeds) broke down. The package's fuzz harness lists the breakdown
   as a known safe refusal (`FUZZ_KNOWN_REFUSAL` "quad-breakdown",
   tests/testthat/helper-fuzz.R), which the missing class contradicts.
+  LOWERED to LOW (2026-12-29): no natural breakdown is known (0 of 48).
 - LOW. **The kept runs of mixture_starts() and ald_polish() skip the
   stop checks every other kept run gets (by reading).**
   check_map_unbounded() and nonfinite_not_converged() run on the first
@@ -5731,6 +5742,10 @@ a run on lane dcorpus's corpus (`dev/dcert-probe.R`, findings 6.1).
   `dev/dcond-out/axisgap2-msg.txt`); first seen by
   `dev/dcond-axisgap-probe.R`, whose "1.422e-4" was a scan of steps of at
   most 10 and understated the shortfall.
+  LOWERED to LOW (2026-12-29): 7 of 12 draws are still short by 0.066, 2 of
+  them (draws 4 and 8) with the boundary message only. The gain is along a
+  first threshold of 9295 beside raw powers x..x^7; the inner solve for
+  the coefficients does not follow a move of the threshold there.
 - **MEDIUM. At the maximum, the same fit keeps a threshold SE that is
   provably too small, in silence, or loses every coefficient's SE.**
   This duplicates in part the 0.88.0 item "An unresolved row of a
@@ -5873,6 +5888,9 @@ Record: `dev/round-20261209.md`. Lane hmmst filed no new item.
   (the likelihood rises without end) is wrong for it. On data that are
   not separated, nothing is said. Pre-existing; not caused by this
   round.
+  LOWERED to LOW (2026-12-29): on data that are not separated the fit says
+  frmtmb_prior_unbounded, as brms does, and reports the inner mode, which
+  is the point a user wants.
 - LOW. **A flat prior with `lb`/`ub` on a separating coefficient and
   `uniform()` with the same bounds get different verdicts.** Same data,
   slope bounded to [-5, 5]: the objectives differ by the constant
@@ -5996,6 +6014,10 @@ Record: `dev/rel089-log.md`, sections "Flat fix" to "V1 to V3"; review
   verdict (natural 6.18e-8) is its only signal, and it is right; the
   stop is also 267 below the maximum, which nothing reports. On 0.87.1
   the stop raised no condition. Outside the flat fix's scope.
+  LOWERED to LOW (2026-12-29): only with `nl_starts = FALSE`, which turns off
+  the starts that find the maximum. The default fit reaches it on 12 of 12
+  data seeds; with the switch off all 12 stop 248 to 319 short and all
+  warn frmtmb_cert_undetermined.
 - LOW. **A poisson fit whose coefficients run off together along a ray
   level to 1e-6 reads undetermined.** test-se-limit.R's `y ~ x`, two
   counts 1e-3 apart at x = 15: a finite maximum, 1.22e-8 in the design's
@@ -6538,6 +6560,9 @@ Record: `dev/aldglobal2-findings.md`.
   of the gaussian marginal, and the working start reads exact blocks
   only (`gp_start_working()`), so the approximate field starts at its
   default. 1 of 20 rows of that class.
+  LOWERED to LOW (2026-12-29): the start check moves the default fit to the
+  higher point (-2.2457, also the best of 40 random starts). It still warns
+  frmtmb_cert_short, since only 1 of the 16 starts ends there.
 - **LOW. Poisson `g + gp(x, by = g) + gp(x2, k = 10)` stops silently
   short on 7 of 20 fits, by up to 1.621.** Same grid, the response
   poisson with log mean f(x) / 2 + 0.5 cos(x2) + 1; the same on 0.87.1
@@ -6557,6 +6582,10 @@ Record: `dev/aldglobal2-findings.md`.
   declines. `?frmtmb_control` now says so. Options: a second start from
   the centered pre-fit where a slope's variance stops at its boundary,
   or a message naming the default.
+  LOWERED to LOW (2026-12-29): with the start check 9 of 130 such fits are
+  short (up to 32.6) and 7 of the 9 warn; the two silent ones are `outfar`
+  seeds 2 and 5 (8.23, 1.87). The user turned the centering off, and
+  ?frmtmb_control says what that costs.
 - **MEDIUM. Route (b) does not take a pre-fit at a boundary, and the
   convergence checks read the gradient in the user's coordinates** (items
   5778 and 5732). On the proportional-slope design (`dev/slopes2-bnd2.R`
@@ -6598,6 +6627,11 @@ Record: `dev/aldglobal2-findings.md`.
   the shift), so the default's starts do not run there; whether a start
   that scales the column by its median absolute deviation reaches the
   best is not measured.
+  CLOSED (2026-12-29): not a defect. On the filed design all 20 fits are
+  at the highest point of the exact profile over the variance ratio (within
+  7e-8), which has at most one minimum. The best of four fits it was
+  compared with included fits on a centered column, which is another model
+  where the block has no intercept.
 - **MEDIUM. The default's starts cost a median of 3.2 times the single
   fit, at worst 6.3 times** (`dev/slopes2-mscost.R`), on every fit with
   a random slope centered exactly, most of which reach the same maximum
@@ -6687,6 +6721,14 @@ Record: `dev/aldglobal2-findings.md`.
   tape's density in b at the replicate's parameters, a normal draw with
   the precision there) does not need the one-field Newton plan except
   as its start; a start for two fields would let it apply.
+  CLOSED (2026-12-29): worse than filed. The two fields of the ordinary
+  `gp(x, by = g)` took the same route: 6 to 8 times the exact law's spread
+  under REML, 2.7 to 4.5 under profile, and `gp(x) + gp(w)` 3.5 (ML) and 12
+  (REML), with the REML estimates moved as well (-1.30 for -2.02). Every
+  exact field is now drawn with the others from their joint law
+  (gp_joint_draw()): 0.99 to 1.03 of the exact spread, at 6 to 10 ms a
+  draw for 60 rows where the wrong draw took 2 to 7.
+  test-gp-draw-inner.R.
 - **LOW. On a log-link field predict()'s draw of mu is high by up to 2.9
   percent at low counts: the field is drawn normal on the log scale at
   its mode, so mu carries exp(v / 2) of its conditional variance.** The
@@ -6744,6 +6786,10 @@ Record: `dev/aldglobal2-findings.md`.
   (`dev/silent3-mean.R`). `me_band_end()` gives a row with no draw
   (variance 0) a share of 0 for the coefficients, so its band has no
   width. Owner: fitted()'s draw band.
+  CLOSED (2026-12-29): a row with no draw takes the band it has alone
+  (me_rows_drawn()). The category probabilities collapsed the same way
+  (prob_band_draw()), and so could conditional_effects().
+  test-predict-draw-mean.R.
 - LOW. **`fitted()`'s Q97.5 on `mixture(lognormal, lognormal)` with
   `sigma1 ~ me(zo, sz)` reads 2.74e9 at sz 3 and 2.80 at sz 10** (seed
   7201, `dev/silent3-mean.R`, 0.87.1 and the lane alike): the
@@ -6756,6 +6802,10 @@ Record: `dev/aldglobal2-findings.md`.
   (`P[i, ]` without `drop = FALSE`), on 0.87.1 and the lane alike: the
   fit of `dev/silent3-mean.R` part A, `predict(fm, newdata =
   data.frame(zo = 1, sz = 3))`. Two rows run. Loud.
+  CLOSED (2026-12-29): the simulator's weights keep their row dimension.
+  predict(), simulate() and fitted() with one row ran on 159 fits of the
+  fuzz plan (seed 20261229), with no error but fitted()'s refusal of a
+  truncated mean. test-mixture-reference.R.
 - LOW. **The alias lift of lost directions into the group effects does
   not run on the sparse joint-covariance route** (`jcs_joint_cov()`,
   `R/joint-sparse.R`, a fit with a latent residual): it does not pass
@@ -6837,6 +6887,8 @@ Record: `dev/seremeas-findings.md`.
   multi-start runs 3 to 5 times per fit and the pole escape once; neither
   reaches the hole. Warned, not silent. Owner: the nonlinear pole start
   with group terms.
+  CLOSED (2026-12-29): the default fit, the fit from the hole and the fit
+  with autoscale = FALSE reach the same maximum on seeds 1 to 3.
 - MEDIUM. **A latent `ar(cov = TRUE)` block beside a random slope on a
   column far from zero: the fit stops short with every outer SE lost, and
   fitted() keeps finite SEs with no prediction warning.**
@@ -6899,6 +6951,12 @@ fit's point, `dev/routeb-lme4chk.R`, checks that re-evaluation).
   taken on none of the 8 fits (x = 2000 + 0.1 z, seeds 11 to 14, at the
   maximum with the converged-at-max message). The smooth's sd at zero is
   not a boundary the lane's route maps.
+  CLOSED (2026-12-29): the pre-fit was at the maximum; its one flat
+  direction, the smooth's log sd at zero, is outside the centered block, and
+  autoscale_fit_boundary() now takes it. 8 of 8 certified, within 1e-12 of
+  the standardized twin (4 of 8 warned). The same for `(1 | h)` with no
+  variance, `sigma ~ s(w)` and REML; fitted() standard errors within 2e-6
+  of the twin's, 9e-4 before. test-slope-center.R.
 - **MEDIUM. Route (b) does not run under a prior** (the priors part of
   item 5732). `y ~ x + (1 + x | g)`, x = 2000 + s z, s = 3, 0.3, 0.03,
   a normal() prior on the slope or a student_t() prior on its sd, wide to
@@ -6908,6 +6966,8 @@ fit's point, `dev/routeb-lme4chk.R`, checks that re-evaluation).
   1.89e-3), all warned, and warns at the reference on 5 of 18 (0.87.1:
   9 short, up to 7.98). A pre-fit that carries the prior mapped to its
   coordinates would let the route run.
+  Replayed 2026-12-29: 2.01 short on one of 18 (case 302, warned), and 6
+  warn within 1.1e-3 of the twin (104, 203, 205, 303, 304, 305).
 - **LOW. A fit off route (b) reports a log-likelihood up to 1.9e-3 above
   its point's value near a singular covariance.** The user's tape loses
   those digits: 0.88.0's default on the out-of-sample set, largest
@@ -7845,6 +7905,8 @@ Record: `dev/slopecenter-findings.md`.
   held, as tier 3 holds one), and a density through the triangular
   factor (`dev/slopecenter-dbg7.R`: 11 of 24 warnings removed on 12
   fits, 5 fits 9.7e-5 to 1.3e-3 lower, one "NaNs produced").
+  LOWERED to LOW (2026-12-29): on 15 of the out-of-sample designs, seeds 1 to
+  4, one fit warns (fac_year 1), and its standardized twin warns too.
 - **LOW (pre-existing). A random slope proportional to its intercept on
   a year column warns instead of the boundary message.** x = 2000 + 3 z,
   y = 0.5 + b0 + 0.5 b0 z + ..., `dev/slopecenter-bnd.R` seeds 1 and 3
@@ -8101,6 +8163,9 @@ Record: `dev/slopecenter-findings.md`.
   "SEP linear prior", both builds). The nonlinear certificate now reads
   the penalized objective at the points it scales to; the linear one
   (`sep_certificate()`) does not (review of lane nlpole, finding 1).
+  CLOSED (2026-12-29): replayed, seeds 801 to 804 are certified with no
+  warning, and estimates and standard errors match a direct optimization of
+  the penalized likelihood.
 - **LOW. A gap run whose end has a higher point toward a wall is
   refused, though the gap may have a maximum beyond that point.**
   `nl_wall_rises()` refuses an end with a point lower in the objective
@@ -8277,6 +8342,8 @@ Record: `dev/round-20261122.md`.
   `frmtmb_conv_code` / `frmtmb_conv_gradient`, logLik 7e-6 to 3e-5 above
   the standardized twin's (`dev/reviews/2026-12-01-rel085.md`, merge step
   3; `dev/reviews/rel085-review-probe.R`, part C).
+  CLOSED (2026-12-29): the same item as the one above under "From lane
+  slopecenter", and its smooth class is fixed.
 - **MEDIUM. `get_joint_cov()` on a fit with a centered random slope is
   slow**: 32.6 s at 6006 joint parameters (3000 groups x 4 rows,
   `y ~ x + (1 + x | g)`, x = 2000 + z), where the same design without
@@ -8805,6 +8872,8 @@ Lane record: `dev/nbrobust-findings.md`; review
   a local plateau and say so (or restart from there), rather than "the
   data do not determine it". Not built in this lane. Owner: the SE
   check's flat verdict (`R/se-check.R`) or the fit-end restarts.
+  LOWERED to LOW (2026-12-29): from a user start of 15 the default now
+  reaches the maximum; from 20 and 30 it stays, and warns.
 - **LOW. `nbinom_cdf_log()` returns NaN from a log shape of about 37.5
   for a count of 1 or more.** First non-finite log shape (by 1/8, log
   mean 0): 37.875 at q = 1, 37.5 at q = 3, 39.625 at q = 8 and q = 20,
@@ -8879,6 +8948,11 @@ Record: `dev/squant-findings.md`.
   NA. `frm_compat("asym_laplace", "cens()")` says "works ...
   one-step-ahead residuals cover the uncensored rows only": a loud error
   against a documented "works".
+  CLOSED (2026-12-29): a censored continuous response takes
+  osa_method = "cdf" like every other response of a core family with a
+  CDF. It matches the closed form to 2e-13 on gaussian() and lognormal(),
+  and the old route to 7e-12 where that ran and there is no group term;
+  with (1 | g) the two differ by up to 0.011. test-osa-cdf.R.
 - **LOW. quantile_elf() is not in the per-family lists of autoscale
   and gp starts.** `predictor_unit_families` (R/autoscale.R) and the
   response-scale list of R/gp-start.R do not name it, as they do not
@@ -11258,11 +11332,16 @@ CLOSED in the round of 2026-11-11 (lane names): the names part only: ar(cov = FA
 CLOSED for the incomplete beta (R/ibeta.R, dev/ibeta-findings.md): 20260901/44
   takes 15 s with `starts = 0` and 96 s on the defaults, 20260902/256 14 s and
   104 s, at the same logLik. The Gamma is open.
+  Gamma (2026-12-29): LOW. 20260904/217 takes 27 s with `starts = 0` and 160 s on
+  the defaults. A plain truncated Gamma with (1 | g) at n 100 takes 3.3 s, less than
+  a truncated Student on the row atomics (4.1 s), so atomics would gain nothing.
 - MEDIUM (speed): student() with trunc() and `(1 | g)` at n 200 takes 105 s
   on the defaults, 175 s before R/ibeta.R (`dev/ibeta-fits.R`, case
   student). At n 100 the start check is 53 of 59 s and the quadrature 38
   percent of the profile. At a shape of 1/2 its range is up to 50 logits,
   10 panels; panels that grow away from the peak would need about 4.
+  LOWERED to LOW (2026-12-29): at n 100 it takes 4 s with starts = 0 and 42 s
+  on the defaults.
 - MEDIUM (false alarm): gaussian `y ~ x + (1 + x | g)` on a year column with
   a block of zeros warns at its maximum on 3 of 5 ulp draws, and is quiet on
   2. Measured by c-slope-zeroblock-year.
