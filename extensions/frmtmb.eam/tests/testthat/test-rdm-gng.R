@@ -55,6 +55,43 @@ test_that("the single-accumulator density is the averaged inverse Gaussian", {
   expect_identical(sum(mine == 0), 0L)
 })
 
+test_that("the survival keeps its digits as the drift goes to zero", {
+  # An accumulator that never wins sends its log drift to minus infinity.
+  # The form divided by 2 v read a survivor that was too large there, and
+  # a fit gained up to 3 in log-likelihood from it. Log survivors from
+  # 256-bit arithmetic
+  ref <- matrix(c(
+    # v, k, A, t, log survivor
+    1e-60, 0.5, 0.5, 0.3, -0.2052853857566529,
+    1e-17, 0.5, 0.5, 0.3, -0.2052853857566529,
+    1e-12, 0.05, 0.5, 2, -1.7889354384609977,
+    1e-8, 0.5, 0.01, 50, -2.8658496662286838,
+    1e-4, 0.05, 4, 1e4, -4.125551821234116,
+    0.049, 0.5, 0.5, 1, -0.6428402586205234,
+    0.051, 0.5, 0.5, 1, -0.64410945404246708), ncol = 5, byrow = TRUE)
+  p <- acc(ref[, 1], ref[, 3], ref[, 2])
+  expect_equal(law$lsurv(ref[, 4], p), ref[, 5], tolerance = 1e-10)
+  # on the tape, both forms are evaluated at every drift: the value and
+  # two derivatives stay finite, and they join at the switch
+  f <- RTMB::MakeADFun(function(q) {
+    -sum(law$lsurv(c(0.01, 0.3, 40), acc(exp(q$lv), 0.5, 0.5)))
+  }, list(lv = 0), silent = TRUE)
+  for (lv in c(-800, -140, -40, -10, 0, 5, 12)) {
+    expect_true(is.finite(f$fn(lv)))
+    expect_true(is.finite(f$gr(lv)))
+    expect_true(is.finite(f$he(lv)))
+  }
+  expect_equal(f$fn(-40), f$fn(-800), tolerance = 1e-12)
+  for (t in c(0.01, 0.3, 40)) {
+    at <- log(0.05 / sqrt(t))
+    h <- RTMB::MakeADFun(function(q) {
+      -sum(law$lsurv(t, acc(exp(q$lv), 0.5, 0.5)))
+    }, list(lv = 0), silent = TRUE)
+    expect_equal(h$fn(at - 1e-9), h$fn(at + 1e-9), tolerance = 1e-8)
+    expect_equal(h$gr(at - 1e-9), h$gr(at + 1e-9), tolerance = 1e-6)
+  }
+})
+
 test_that("the survival is the averaged inverse-Gaussian upper tail", {
   skip_if_not_installed("statmod")
   gr <- expand.grid(t = c(0.05, 0.2, 0.5, 1, 2, 5), v = c(0.3, 1, 2, 4),

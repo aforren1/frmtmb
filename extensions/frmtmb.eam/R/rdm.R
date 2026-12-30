@@ -367,16 +367,69 @@ rdm_law <- list(
       RTMB::pnorm(-(p$v * t + p$k) / st, log.p = TRUE)
     le2 <- 2 * p$v * (p$k + p$A) +
       RTMB::pnorm(-(p$v * t + p$k + p$A) / st, log.p = TRUE)
-    # The 1 / (2 v) is a removable singularity, not a division by
-    # something that reaches zero: the bracket is the change across the
-    # range of a quantity that is identically one at zero drift, so it
-    # vanishes linearly in v and the ratio stays finite. Dividing rather
-    # than expanding is what keeps the result EXACT away from zero,
-    # which is where every fit lives, and the log link on the drifts is
-    # what keeps v off zero itself.
-    s <- (i1 - (ddm_expdiff(le2, le1) + dPhi) / (2 * p$v)) / p$A
+    # The 1 / (2 v) is a removable singularity: the bracket is the change
+    # across the range of a quantity that is identically one at zero
+    # drift, so it vanishes linearly in v. Its rounding does not, and an
+    # accumulator that never wins sends its log drift to minus infinity:
+    # at v = 1e-12 the survivor was off by 1e-4, and at 1e-17 by orders
+    # of magnitude, which a fit took for a gain in likelihood. So the
+    # division is used only where the drift is not small on the scale of
+    # the diffusion, and rdm_small_drift() below that.
+    d <- p$v * st
+    on <- 0.5 * (1 + sign(d - rdm_small_d))
+    big <- (ddm_expdiff(le2, le1) + dPhi) /
+      (2 * ddm_floor(d, rdm_small_d) / st)
+    s <- (i1 - on * big - (1 - on) * rdm_small_drift(p, st, d, le1, le2)) /
+      p$A
     log(ddm_floor(s, 1e-300))
   })
+
+# Below this v sqrt(t) the survivor reads rdm_small_drift(). Against
+# 256-bit values on 864 points (v 1e-60 to 8, k 0.05 to 3, A 0.01 to 4,
+# t 1e-4 to 1e4) that form is within 6e-10 relative up to 0.05 and
+# 1.3e-7 off by 0.3, where the divided form is within 5e-9.
+rdm_small_d <- 0.05
+
+#' The reflected term of rdm_law's survivor at a small drift.
+#'
+#' With `b` the distance and `d = v sqrt(t)`, the divided form's bracket
+#' over `2 v` is, less a constant,
+#' `expm1(2 v b) / (2 v) Phi(-(b + v t) / sqrt(t))` less
+#' `(Phi(z + d) - Phi(z - d)) / (2 v)`, `z = b / sqrt(t)`. The first is
+#' finite at any drift, and the second is `sqrt(t) phi(z)` times the
+#' series in `d^2` below, so nothing is divided by the drift that does
+#' not vanish with it to the last digit.
+#'
+#' `le1` and `le2` are the logs of `exp(2 v b) Phi(-(b + v t) / sqrt(t))`
+#' at the two ends of the range. Both forms are evaluated on a tape,
+#' which records no comparison, so this one must stay finite at a large
+#' drift: `d` is capped, and the exponentials are at most one.
+#'
+#' @noRd
+rdm_small_drift <- function(p, st, d, le1, le2) {
+  # its third derivative divides by v^4, which must not overflow
+  v2 <- 2 * ddm_floor(p$v, 1e-60)
+  b2 <- p$k + p$A
+  d <- ddm_smin(d, rdm_small_d)
+  d2 <- d * d
+  c1 <- d2 / 6
+  c2 <- c1 * d2 / 20
+  c3 <- c2 * d2 / 42
+  c0 <- 3 * c2 - c1 - 15 * c3
+  c1 <- c1 - 6 * c2 + 45 * c3
+  c2 <- c2 - 15 * c3
+  z1 <- p$k / st
+  z2 <- b2 / st
+  q1 <- z1 * z1
+  q2 <- z2 * z2
+  s1 <- c0 + q1 * (c1 + q1 * (c2 + q1 * c3))
+  s2 <- c0 + q2 * (c1 + q2 * (c2 + q2 * c3))
+  l1 <- ddm_lphi(z1)
+  # the change of phi(z) (1 + series), with no difference of two values
+  # of it: at t = 1e4 that would lose five digits of the survivor
+  g <- (1 + s2) * ddm_expdiff(ddm_lphi(z2), l1) + exp(l1) * (s2 - s1)
+  (exp(le1) * expm1(-v2 * p$k) - exp(le2) * expm1(-v2 * b2)) / v2 - st * g
+}
 
 #' Split the distributional parameters into one list per accumulator.
 #'
