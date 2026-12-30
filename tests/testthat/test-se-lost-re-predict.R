@@ -128,6 +128,12 @@ test_that("an alias of two centered random-slope blocks has no one-term SE", {
   # held sparse in the centered coordinates, a route that returns before
   # the dense one. Without the alias null there, a prediction through
   # (1 + x | g) alone read a finite SE (0.26 to 0.28) with no warning.
+  # At the maximum, where the correlation is within 1e-6 of -1 in the
+  # units of x, the null read from the raw covariances mixed the alias
+  # with directions that move the fit, and that prediction read 0 to 101.
+  quiet <- c("Standard errors are not available",
+             "the data do not determine a combination",
+             "did not report convergence", "maximum absolute gradient")
   for (seed in 1:2) {
     set.seed(seed)
     g <- factor(rep(1:20, each = 15))
@@ -136,23 +142,34 @@ test_that("an alias of two centered random-slope blocks has no one-term SE", {
       stats::rnorm(20, 0, 0.5)[g] * z + 0.3 * z
     d <- data.frame(g = g, g2 = factor(paste0("h", as.integer(g))),
                     x = 2000 + 3 * z, y = eta + stats::rnorm(300))
-    # starts = 0: this fit stops 15.7 (seed 1) and 41.1 (seed 2) below
-    # the maximum the start check reaches (where the one-term SE reads
-    # finite, not yet probed); the guard on this fit is the subject
-    fit <- allow_warnings(
-      frm(y ~ 1 + (1 + x | g) + (1 + x | g2), data = d,
-          control = frmtmb_control(autoscale = FALSE, starts = 0)),
-      "Standard errors are not available")
-    lab <- paste("seed", seed)
-    expect_s3_class(get_joint_cov(fit)$V, "frm_joint_sparse")
     nd <- d[c(1, 16, 31, 46), ]
-    one <- lost_warnings(fitted(fit, newdata = nd,
-                                re_formula = ~ (1 + x | g)))
-    both <- lost_warnings(fitted(fit, newdata = nd))
-    expect_true(all(is.finite(both$value[, "Est.Error"])), info = lab)
-    expect_identical(both$n, 0L, info = lab)
-    expect_true(all(is.nan(one$value[, "Est.Error"])), info = lab)
-    expect_identical(one$n, 1L, info = lab)
+    # at the maximum, and at a stop 15.7 (seed 1) and 41.1 (seed 2) below
+    for (at in c("maximum", "stop")) {
+      ctl <- if (at == "maximum") frmtmb_control() else {
+        frmtmb_control(autoscale = FALSE, starts = 0)
+      }
+      fit <- allow_warnings(
+        frm(y ~ 1 + (1 + x | g) + (1 + x | g2), data = d, control = ctl),
+        quiet)
+      lab <- paste("seed", seed, at)
+      expect_s3_class(get_joint_cov(fit)$V, "frm_joint_sparse")
+      one <- lost_warnings(fitted(fit, newdata = nd,
+                                  re_formula = ~ (1 + x | g)))
+      both <- lost_warnings(fitted(fit, newdata = nd))
+      expect_true(all(is.finite(both$value[, "Est.Error"])), info = lab)
+      expect_identical(both$n, 0L, info = lab)
+      expect_true(all(is.nan(one$value[, "Est.Error"])), info = lab)
+      expect_identical(one$n, 1L, info = lab)
+      if (at == "maximum") {
+        # the two terms are one block with twice the variance
+        f1 <- frm(y ~ 1 + (1 + z | g),
+                  data = transform(d, z = (x - 2000) / 3))
+        nz <- transform(nd, z = (x - 2000) / 3)
+        expect_equal(both$value[, "Est.Error"],
+                     fitted(f1, newdata = nz)[, "Est.Error"],
+                     tolerance = 0.01, info = lab)
+      }
+    }
   }
 })
 

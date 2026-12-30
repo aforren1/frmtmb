@@ -6301,6 +6301,15 @@ jc_nonest_null <- function(jc, G, pos) {
       gn <- sqrt(rowSums(Gq^2))
     }
     den <- outer(gn, sqrt(colSums(Nq^2)))
+    # the split of two group terms with the same design moves their
+    # effects by exact opposites, so a row moves along it wherever its
+    # terms do not cancel. The cosine is not asked: far from zero a slope's
+    # intercept and correlation move by thousands of what the row does
+    al <- attr(N, "alias")
+    if (length(al) == NCOL(N) && any(al[oc])) {
+      ac <- which(al[oc])
+      den[, ac] <- as.matrix(abs(Gq) %*% abs(Nq[pos, ac, drop = FALSE]))
+    }
     cos_bad <- num > se_pred_tol * den
     # A direction of a parameter at its limit, or one the limit leaves
     # undetermined (se_null_drop_held()), is asked how far the quantity
@@ -6369,7 +6378,7 @@ jc_drop_boundary <- function(jc) {
   # would take the cosine
   N <- jc$null
   jc$null <- N[, keep, drop = FALSE]
-  for (a in c("limit", "runoff")) {
+  for (a in c("limit", "runoff", "alias")) {
     v <- attr(N, a)
     if (length(v) == NCOL(N)) attr(jc$null, a) <- v[keep]
   }

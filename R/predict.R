@@ -26,7 +26,9 @@ get_joint_cov <- function(fit, dense = TRUE) {
     if (!is.null(sp)) {
       # a centered fit is held here, not on the dense route below, and
       # its exact alias of group terms is a lost direction all the same
-      cache$Vjoint <- jcs_alias_add(fit, sp)
+      sp$null <- joint_null_add(sp$null, tryCatch(
+        re_alias_null(fit), error = keep_missing(NULL)))
+      cache$Vjoint <- sp
       return(cache$Vjoint)
     }
   }
@@ -135,7 +137,7 @@ get_joint_cov <- function(fit, dense = TRUE) {
   # an exact alias of group terms is a lost direction whatever the SE
   # check found on this fit (re_alias_null())
   al <- if (!is.null(Q)) {
-    tryCatch(re_alias_null(fit, Q), error = function(e) NULL)
+    tryCatch(re_alias_null(fit), error = keep_missing(NULL))
   }
   null <- joint_null_add(null, al)
   # the reasons beside the positions, which the prediction warning reads
@@ -585,53 +587,38 @@ joint_move_aliases <- function(fit, m) {
 #' as columns over the joint positions for `jc$null` (jc_nonest()), or
 #' NULL. Two blocks alias when their columns are the same columns of the
 #' design, level for level and component for component, as `(1 | g)` and
-#' `(1 | g2)` are with g2 a relabeled g: the likelihood then reads `G_1 +
-#' G_2` only, at every parameter value, so the split between them is
+#' `(1 | g2)` are with g2 a relabeled g: the likelihood then reads `G_a +
+#' G_b` only, at every parameter value, so the split between them is
 #' never identified. The SE check finds the split from the Hessian on some
 #' fits and not on others: of eight seeds of that design, three passed
 #' its first tier with the split's curvature at 6.4e-7 to 2.7e-6 and a
 #' prediction through `(1 | g)` alone read a finite standard error of
 #' 0.57 to 1231 with no warning. A direction here changes `theta` within
-#' the two blocks so that `G_1 + G_2` does not move (the null space of
-#' its Jacobian, by central differences), and moves the inner positions
-#' by `J = -Qrr^-1 Qrf`; it is kept only where it moves both blocks and
-#' no fitted predictor (joint_move_aliases()). A near alias (one row of
-#' another level) has other columns and is not read. `Q` is the joint
-#' precision; a caller that holds `J` already (jcs_alias_add()) passes it
-#' instead. The names of the aliased terms go to
+#' the two blocks so that `G_a + G_b` does not move (re_alias_dirs()),
+#' and moves one block's effects by exactly what the other's lose, so no
+#' fitted predictor moves. A near alias (one row of another level) has
+#' other columns and is not read. The names of the aliased terms go to
 #' `fit$cache$re_alias_terms` for the prediction warning.
 #'
 #' @noRd
-re_alias_null <- function(fit, Q, J = NULL) {
-  th <- fit$estimates[["theta"]]
-  if (is.null(Q) && is.null(J)) return(NULL)
+re_alias_null <- function(fit) {
   pn <- names(fit$obj$env$par)
-  r <- fit$obj$env$random
-  f <- setdiff(seq_along(pn), r)
-  thpos <- f[pn[f] == "theta"]
-  if (length(thpos) != length(th) ||
-        (!is.null(Q) && nrow(Q) != length(pn)) ||
-        (!is.null(J) && !identical(dim(J), c(length(r), length(f))))) {
+  thpos <- setdiff(which(pn == "theta"), fit$obj$env$random)
+  bpos <- which(pn == "b")
+  if (length(thpos) != length(fit$estimates[["theta"]]) ||
+        length(bpos) != length(fit$estimates[["b"]])) {
     return(NULL)
   }
   out <- NULL
   terms <- character(0)
   for (pr in re_alias_pairs(fit)) {
-    U <- pr$U
-    M <- matrix(0, length(pn), ncol(U))
-    M[thpos, ] <- U
-    if (is.null(J)) {
-      J <- tryCatch(-as.matrix(Matrix::solve(Q[r, r, drop = FALSE],
-                                             Q[r, f, drop = FALSE])),
-                    error = function(e) NULL)
-    }
-    if (is.null(J) || !all(is.finite(J))) next
-    M[r, ] <- J %*% M[f, , drop = FALSE]
-    keep <- vapply(seq_len(ncol(M)), function(k) {
-      joint_move_aliases(fit, M[, k])
-    }, NA)
+    keep <- colSums(pr$B != 0) > 0
     if (!any(keep)) next
-    out <- cbind(out, M[, keep, drop = FALSE])
+    M <- matrix(0, length(pn), sum(keep))
+    M[thpos, ] <- pr$U[, keep]
+    M[bpos[pr$ba], ] <- pr$B[, keep]
+    M[bpos[pr$bb], ] <- -pr$B[, keep]
+    out <- cbind(out, M)
     terms <- c(terms, pr$term)
   }
   if (is.null(out)) return(NULL)
@@ -643,8 +630,7 @@ re_alias_null <- function(fit, Q, J = NULL) {
 #' parameters (outer_par_map()), one column per direction, or NULL: the
 #' `theta` part alone, which is all the SE check reads
 #' (se_lost_undetermined()). The keys prove the likelihood reads only
-#' `G_a + G_b`, so a direction here is exactly flat without the inner
-#' solve that re_alias_null() makes to move the group terms with it.
+#' `G_a + G_b`, so a direction here is exactly flat.
 #'
 #' @noRd
 re_alias_outer <- function(fit) {
@@ -661,9 +647,10 @@ re_alias_outer <- function(fit) {
 }
 
 #' The pairs of group terms whose blocks are the same columns of the
-#' design (re_alias_null()): list of `list(U, term)`, `U` the alias
-#' directions over all of `theta` (re_alias_dirs()) and `term` the two
-#' terms for the message; empty when there is none.
+#' design (re_alias_null()): list of `list(U, B, ba, bb, term)`, `U` the
+#' alias directions over all of `theta` and `B` the moves of the effects
+#' `ba` along them, which the effects `bb` lose (re_alias_dirs()), and
+#' `term` the two terms for the message; empty when there is none.
 #'
 #' A block has a key only where its levels are independent gaussians
 #' with the covariance its structure's `vcov` gives, so that two blocks
@@ -746,55 +733,36 @@ re_alias_pairs <- function(fit) {
         if (length(hit)) hit[1L] else NA_integer_
       }, 0L)
       if (anyNA(cm) || anyDuplicated(cm)) next
-      U <- re_alias_dirs(fit, blocks[[a]], blocks[[b]], cm)
-      if (is.null(U)) next
-      out[[length(out) + 1L]] <- list(
-        U = U, term = paste0(re_block_label(blocks[[a]]), " and ",
-                             re_block_label(blocks[[b]])))
+      # each block's effects, components by levels, b's in a's order
+      ba <- matrix(blocks[[a]][["b_idx"]], ncol(Ka))
+      bb <- matrix(blocks[[b]][["b_idx"]], ncol(Kb))[cm, lv, drop = FALSE]
+      be <- fit$estimates[["b"]]
+      dirs <- re_alias_dirs(fit, blocks[[a]], blocks[[b]], cm,
+                            matrix(be[ba] + be[bb], nrow(ba)))
+      if (is.null(dirs)) next
+      out[[length(out) + 1L]] <- c(dirs, list(
+        ba = as.vector(ba), bb = as.vector(bb),
+        term = paste0(re_block_label(blocks[[a]]), " and ",
+                      re_block_label(blocks[[b]]))))
     }
   }
   out
 }
 
-#' `null` with the columns `al` added, each column's limit flag FALSE.
+#' `null` with the columns `al` of an exact alias (re_alias_null())
+#' added, marked `alias` for jc_nonest_null(), their other flags FALSE.
 #'
 #' @noRd
 joint_null_add <- function(null, al) {
   if (is.null(al)) return(null)
+  k <- NCOL(null)
   lim <- attr(null, "limit")
   ro <- attr(null, "runoff")
   null <- cbind(null, al)
   if (length(lim)) attr(null, "limit") <- c(lim, rep(FALSE, ncol(al)))
   if (length(ro)) attr(null, "runoff") <- c(ro, rep(FALSE, ncol(al)))
+  attr(null, "alias") <- rep(c(FALSE, TRUE), c(k, ncol(al)))
   null
-}
-
-#' The alias null of group terms (re_alias_null()) added to a joint
-#' covariance held sparse in centered coordinates (jcs_joint_cov()), as the
-#' dense route of get_joint_cov() adds it. Its inner positions move by the
-#' sparse route's own solve carried to the user's coordinates by the exact
-#' map, `J = K_rr J_c K_ff^-1`: a solve of the mapped precision in the
-#' user's coordinates is the near-singular step the centering avoids.
-#'
-#' @noRd
-jcs_alias_add <- function(fit, jc) {
-  S <- jc$V
-  if (!inherits(S, "frm_joint_sparse") || !isTRUE(S[["center"]]) ||
-        is.null(S[["M"]])) {
-    return(jc)
-  }
-  Ki <- sdr_joint_of(fit)$joint_center[["Ki"]]
-  if (is.null(Ki)) return(jc)
-  r <- S[["r"]]
-  f <- S[["f"]]
-  J <- tryCatch(as.matrix(S[["M"]][r, r, drop = FALSE] %*% S[["J"]]) %*%
-                  as.matrix(Ki[f, f, drop = FALSE]),
-                error = function(e) NULL)
-  al <- if (!is.null(J)) {
-    tryCatch(re_alias_null(fit, NULL, J = J), error = function(e) NULL)
-  }
-  jc$null <- joint_null_add(jc$null, al)
-  jc
 }
 
 #' A block's term as a formula writes it, for a message.
@@ -809,54 +777,94 @@ re_block_label <- function(bk) {
 #' The directions of `theta`, over all of it, along which `G_a + G_b`
 #' (block b's components in block a's order, `cm`) does not move and both
 #' blocks do: the null space of the Jacobian of `vec(G_a + G_b)` in the
-#' two blocks' parameters, by central differences of their covariances.
-#' NULL where there is none, as at a block whose sd is at 0, where the
-#' null direction moves that block alone.
+#' two blocks' parameters, by central differences of their factors. Per
+#' direction (column), `U` holds the move of `theta` and `B` that of
+#' block a's effects, `dG_a (G_a + G_b)^-1 s`, with `s` (components by
+#' levels) the sum of the two blocks' effects: the mode of one part of a
+#' gaussian sum given the sum. NULL where there is no direction, as at a
+#' block whose sd is at 0, where the null direction moves that block
+#' alone.
+#'
+#' The Jacobian is taken where `G_a + G_b` is the identity. In the units
+#' of a slope on a calendar year its singular values ran from 2.6e5 to
+#' 6e-11 where three are 0 and three are not, so a cut read 4 or 5
+#' directions, the alias mixed with others: a prediction through one of
+#' two terms `(1 + x | g)`, x = 2000 + 3 z, kept a finite standard error
+#' (0 to 101) on every default fit of ten seeds. Here the least of the others is
+#' the inverse of the covariance's condition number, 2e-5 at a year with
+#' sd 0.03, and the zeros are below 1e-11.
 #'
 #' @noRd
-re_alias_dirs <- function(fit, bka, bkb, cm) {
+re_alias_dirs <- function(fit, bka, bkb, cm, s) {
   th <- fit$estimates[["theta"]]
   ia <- bka[["theta_idx"]]
   ib <- bkb[["theta_idx"]]
   idx <- c(ia, ib)
   if (!length(ia) || !length(ib)) return(NULL)
-  vc <- function(bk, t) cs_entry(bk[["covstruct"]])$vcov(t, bk)
-  gsum <- function(t) {
-    tt <- th
-    tt[idx] <- t
-    Ga <- as.matrix(vc(bka, tt[ia]))
-    Gb <- as.matrix(vc(bkb, tt[ib]))
-    if (!identical(dim(Ga), dim(Gb))) return(NULL)
-    # block b's components in block a's order
-    as.vector(Ga + Gb[cm, cm, drop = FALSE])
+  na <- seq_along(ia)
+  root <- function(bk, t) {
+    e <- cs_entry(bk[["covstruct"]])
+    if (is.null(e$chol_L)) return(t(chol(as.matrix(e$vcov(t, bk)))))
+    as.matrix(e$chol_L(t, bk))
   }
-  g0 <- tryCatch(gsum(th[idx]), error = function(e) NULL)
-  if (is.null(g0)) return(NULL)
-  A <- tryCatch(vapply(seq_along(idx), function(k) {
+  # M M' = G_a + G_b, block b's components in block a's order
+  fac <- function(t) {
+    cbind(root(bka, t[na]), root(bkb, t[-na])[cm, , drop = FALSE])
+  }
+  M <- tryCatch(fac(th[idx]), error = keep_missing(NULL))
+  if (is.null(M) || !all(is.finite(M)) || !identical(nrow(M), nrow(s))) {
+    return(NULL)
+  }
+  rs <- sqrt(rowSums(M^2))
+  if (!all(rs > 0)) return(NULL)
+  sv <- svd(M / rs)
+  W <- t(sv$u) / pmax(sv$d, 1e-12 * sv$d[1L])
+  W <- W / rep(rs, each = nrow(W))
+  WM <- W %*% M
+  # the move of the factor per unit of each parameter
+  dM <- tryCatch(lapply(seq_along(idx), function(k) {
     h <- 1e-5 * max(1, abs(th[idx][k]))
     up <- dn <- th[idx]
     up[k] <- up[k] + h
     dn[k] <- dn[k] - h
-    (gsum(up) - gsum(dn)) / (2 * h)
-  }, numeric(length(g0))), error = function(e) NULL)
-  if (is.null(A)) return(NULL)
-  A <- matrix(A, nrow = length(g0))
+    (fac(up) - fac(dn)) / (2 * h)
+  }), error = keep_missing(NULL))
+  if (is.null(dM)) return(NULL)
+  A <- vapply(dM, function(m) {
+    D <- tcrossprod(W %*% m, WM)
+    as.vector(D + t(D))
+  }, numeric(nrow(M)^2))
+  A <- matrix(A, ncol = length(idx))
   if (!all(is.finite(A))) return(NULL)
-  sv <- svd(A, nv = ncol(A))
-  d <- c(sv$d, rep(0, ncol(A) - length(sv$d)))
-  tol <- 1e-6 * max(d, 1e-300)
-  N <- sv$v[, d <= tol, drop = FALSE]
-  if (!ncol(N)) return(NULL)
-  na <- seq_along(ia)
-  both <- apply(N, 2L, function(u) {
-    s <- sqrt(sum(u^2))
-    sqrt(sum(u[na]^2)) > 1e-3 * s && sqrt(sum(u[-na]^2)) > 1e-3 * s
-  })
-  N <- N[, both, drop = FALSE]
-  if (!ncol(N)) return(NULL)
+  # a parameter that moves neither block, as one of a block at sd 0, is
+  # no part of a split
+  cn <- sqrt(colSums(A^2))
+  on <- which(cn > 1e-10 * max(cn))
+  if (!length(on)) return(NULL)
+  sv <- svd(A[, on, drop = FALSE] / rep(cn[on], each = nrow(A)),
+            nv = length(on))
+  d <- c(sv$d, rep(0, length(on) - length(sv$d)))
+  N <- sv$v[, d <= 1e-9 * max(d), drop = FALSE]
+  a <- on %in% na
+  both <- colSums(N[a, , drop = FALSE]^2) > 1e-6 &
+    colSums(N[!a, , drop = FALSE]^2) > 1e-6
+  if (!any(both)) return(NULL)
+  N <- N[, both, drop = FALSE] / cn[on]
+  N <- N / rep(sqrt(colSums(N^2)), each = nrow(N))
   U <- matrix(0, length(th), ncol(N))
-  U[idx, ] <- N
-  U
+  U[idx[on], ] <- N
+  # (G_a + G_b)^-1 s, and block a's part of the factor
+  x <- W %*% s
+  ja <- seq_len(ncol(M) - ncol(root(bkb, th[ib])))
+  y <- crossprod(WM[, ja, drop = FALSE], x)
+  x <- crossprod(W, x)
+  B <- matrix(0, length(s), ncol(N))
+  for (k in which(on %in% na)) {
+    m <- dM[[on[k]]][, ja, drop = FALSE]
+    B <- B + tcrossprod(as.vector(m %*% y + M[, ja, drop = FALSE] %*%
+                                    crossprod(m, x)), N[k, ])
+  }
+  list(U = U, B = B)
 }
 
 #' The repaired outer covariance `Vf` (and its factor `Lf`, where there is
@@ -1000,9 +1008,11 @@ jc_at <- function(jc, pos, V, boundary = NULL) {
   if (NCOL(null)) {
     lim <- attr(null, "limit")
     ro <- attr(null, "runoff")
+    al <- attr(null, "alias")
     null <- null[pos, , drop = FALSE]
     if (length(lim) == NCOL(null)) attr(null, "limit") <- lim
     if (length(ro) == NCOL(null)) attr(null, "runoff") <- ro
+    if (length(al) == NCOL(null)) attr(null, "alias") <- al
   }
   flat <- jc$flat
   if (!is.null(flat)) {
