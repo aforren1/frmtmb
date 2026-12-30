@@ -1767,33 +1767,22 @@ gr_cov_matrix <- function(expr, data2, data, env, lv, what) {
 
 #' A known-covariance block fits an unstructured covariance within the
 #' levels, so a term that asked for another structure there is refused
-#' once its columns are known: one column needs none. With `split`, an
-#' uncorrelated term passes: the caller fits it as one block per column
+#' once its columns are known: one column needs none. An uncorrelated
+#' term passes: the caller fits it as one block per column
 #' (`gr_known_split()`).
 #'
 #' @noRd
-gr_cov_check_within <- function(re, cnms, split = FALSE) {
+gr_cov_check_within <- function(re, cnms) {
   ws <- re[["within_struct"]]
   d <- length(cnms)
-  if (is.null(ws) || d < 2L) return(invisible(NULL))
-  if (split && identical(ws, "diag")) return(invisible(NULL))
-  lab <- re[["within_label"]]
-  if (!identical(ws, "diag")) {
-    frm_stop(lab, " has ", d, " columns. ",
-             "gr(cov = ) and gr(prec = ) fix the covariance over ",
-             "the levels and fit an unstructured one within ",
-             "them, so several columns do not combine with ",
-             "another structure", call. = FALSE)
+  if (is.null(ws) || d < 2L || identical(ws, "diag")) {
+    return(invisible(NULL))
   }
-  frm_stop(lab, " has a term with ", d,
-           " columns (", paste(cnms, collapse = ", "),
-           "), and an uncorrelated term over the known matrix of a ",
-           "multi-membership term, mm(cov = ), gives each column its own ",
-           "sd. That is brms's model, but frmtmb's multi-membership ",
-           "known-covariance block correlates the columns within a ",
-           "level, so it is not available yet. Write each column as a ",
-           "numeric variable of its own in the || term, or fit the ",
-           "columns correlated with |", call. = FALSE)
+  frm_stop(re[["within_label"]], " has ", d, " columns. ",
+           "gr(cov = ) and gr(prec = ) fix the covariance over ",
+           "the levels and fit an unstructured one within ",
+           "them, so several columns do not combine with ",
+           "another structure", call. = FALSE)
 }
 
 #' One component per column of an uncorrelated term over a known matrix,
@@ -4626,6 +4615,15 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
             )
             comp_ids <- c(comp_ids, length(components))
             dup_cps[[length(dup_cps) + 1L]] <- components[[length(components)]]
+            if (identical(dp[["re"]][[k]][["within_struct"]], "diag") &&
+                  cs_name == "gr_cov" && length(md$cnms) > 1L) {
+              subs <- gr_known_split(components[[length(components)]])
+              components[[length(components)]] <- subs[[1L]]
+              for (s in subs[-1L]) {
+                components[[length(components) + 1L]] <- s
+                comp_ids <- c(comp_ids, length(components))
+              }
+            }
             if (!is.null(mms$by)) {
               # mm(g1, g2, by = cbind(f1, f2)): brms maps each POOLED
               # level to one by-level, read across every member column
@@ -4654,7 +4652,7 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
             rt$cnms[[kk]] <- rt$cnms[[kk]][keep]
           }
           d_k <- length(rt$cnms[[kk]])
-          gr_cov_check_within(dp[["re"]][[k]], rt$cnms[[kk]], split = TRUE)
+          gr_cov_check_within(dp[["re"]][[k]], rt$cnms[[kk]])
           len_k <- length(zrows)
           dist_cs <- c("ou", "exp", "gau", "mat")
           if (cs_name %in% c("ar1", "hetar1", "cs", "homcs", "toep",

@@ -213,7 +213,7 @@ mixture_starts <- function(fit, control, bounds, par_units = NULL,
   obj_v <- vapply(cands, `[[`, 0, "objective")
   tier <- vapply(degs, tier_of, 0L)
   keep <- if (run_jit) {
-    mixture_starts_pick(obj_v, tier, tol, converged, sticky = travel)
+    mixture_starts_pick(obj_v, tier, tol, converged)
   } else {
     # the swap alone: a higher converged proper run, else the default
     up <- which(kind == "swap" & tier == 0L & obj_v < obj_v[1L] - tol)
@@ -284,22 +284,20 @@ mixture_starts <- function(fit, control, bounds, par_units = NULL,
 #' A proper default is replaced only by a better point that is proper
 #' too, so no fit the fit-end check passes gains its warning: on
 #' cum_sratio seed 10 a start 0.23 higher had a threshold no row is near.
-#' A default flat by its thresholds' travel (`sticky`: run off,
-#' collapsed) stays, so that its warning does: on cum_cum seed 10 under
-#' autoscale the better point (+2.78) had a gap of 1e-10 where the plain
-#' fit's had one of 0, and the warning went. A default flat only by a
-#' threshold's standard error, or a lost one, is no such flag of the
-#' optimizer's travel, and a better proper point replaces it as it does
-#' a proper default (test-compat.R's sum_to_zero cell: 1.77 higher, no
-#' warning). A step function is left for the best point without one,
-#' whatever its likelihood. A default the optimizer did not call
-#' converged (`converged = FALSE`) gives way only if it is a step
-#' function, and only to the best proper point.
+#' A default flat by its thresholds' travel (run off, collapsed) stays,
+#' so that its warning does: `mixture_starts()` runs no start there. On
+#' cum_cum seed 10 under autoscale the better point (+2.78) had a gap of
+#' 1e-10 where the plain fit's had one of 0, and the warning went. A
+#' default flat only by a threshold's standard error, or a lost one, is
+#' no such flag of the optimizer's travel, and a better proper point
+#' replaces it as it does a proper default (test-compat.R's sum_to_zero
+#' cell: 1.77 higher, no warning). A step function is left for the best
+#' point without one, whatever its likelihood. A default the optimizer
+#' did not call converged (`converged = FALSE`) gives way only if it is
+#' a step function, and only to the best proper point.
 #'
 #' @noRd
-mixture_starts_pick <- function(obj_v, tier, tol, converged = TRUE,
-                                sticky = TRUE) {
-  if (tier[1L] == 1L && sticky) return(1L)
+mixture_starts_pick <- function(obj_v, tier, tol, converged = TRUE) {
   # an unconverged default: only a step function gives way, and only to
   # a converged proper point (every candidate after it converged)
   if (!converged) {

@@ -1581,6 +1581,40 @@ drop_twin_bar_terms <- function(form) {
   form
 }
 
+#' A formula without the variables that only a removed term names.
+#'
+#' brms reads the terms that stay, so `y ~ x + w - w` fits data without
+#' `w`, and an `NA` in `w` drops no row. The formula is written again
+#' from its term labels, and only when a variable goes: a formula whose
+#' labels change, as the order of the factors in an interaction can, is
+#' returned as it was.
+#'
+#' @noRd
+drop_removed_vars <- function(form) {
+  if (!"-" %in% all.names(form)) return(form)
+  tms <- function(f, keep) {
+    tryCatch(stats::terms(f, keep.order = keep), error = function(e) NULL)
+  }
+  tt <- tms(form, FALSE)
+  if (is.null(tt)) return(form)
+  vars <- as.list(attr(tt, "variables"))[-1L]
+  labs <- attr(tms(form, TRUE), "term.labels")
+  parts <- c(lapply(labs, function(l) {
+    e <- str2lang(l)
+    bar <- is.call(e) && as.character(e[[1L]])[1L] %in% c("|", "||")
+    if (bar) call("(", e) else e
+  }), vars[attr(tt, "offset")])
+  int <- attr(tt, "intercept")
+  if (int == 0L || !length(parts)) parts <- c(list(int), parts)
+  new <- form
+  reformulas::RHSForm(new) <- Reduce(function(a, b) call("+", a, b), parts)
+  if (!length(setdiff(all.vars(form), all.vars(new)))) return(form)
+  tn <- tms(new, FALSE)
+  same <- identical(attr(tn, "term.labels"), attr(tt, "term.labels")) &&
+    identical(attr(tn, "intercept"), attr(tt, "intercept"))
+  if (same) new else form
+}
+
 #' Every nested grouping `(x | a/b)` written as brms writes it:
 #' `(x | a) + (x | a:b)`, outer factor first.
 #'
@@ -1999,6 +2033,7 @@ unsub_specials <- function(e, specials) {
 #' @noRd
 parse_linpred <- function(rhs_form, env) {
   environment(rhs_form) <- env
+  rhs_form <- drop_removed_vars(rhs_form)
   rhs_form <- drop_twin_bar_terms(rhs_form)
   # after the twin check, which compares terms as written, as brms does
   rhs_form <- expand_slash_groups(rhs_form)
@@ -2814,6 +2849,9 @@ parse_one_response <- function(bform) {
   # a mixture's reference component is the one whose theta has no
   # formula, as in brms, so the family's theta dpars follow the formula
   fam <- mixture_theta_reference(fam, names(pforms))
+  held <- mixture_fixed_weights(fam, pfix, names(pforms))
+  fam <- held[["fam"]]
+  pfix <- held[["pfix"]]
   nlforms <- bform$nlforms %||% list()
   nl_bodies <- lapply(nlforms, reformulas::RHSForm)
   nl_envs <- lapply(nlforms, function(nf) environment(nf) %||% env)

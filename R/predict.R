@@ -2074,6 +2074,14 @@ mm_newdata_parts <- function(comp, bk, newdata, env, xlevels,
                           predvar_map = predvar_map,
                           xlev = xlev_for(xlevels, tt2),
                           use_model_frame = TRUE)
+  # one column of an uncorrelated term over a known matrix, fitted as a
+  # block of its own (gr_known_split())
+  if (!is.null(comp[["col_pick"]])) {
+    md$cnms <- md$cnms[comp[["col_pick"]]]
+    md$designs <- lapply(md$designs, function(D) {
+      D[, comp[["col_pick"]], drop = FALSE]
+    })
+  }
   if (!identical(md$cnms, comp$cnms)) {
     frm_stop("Multi-membership design for `", comp$label, "` does not match ",
              "the fitted model (columns: ",

@@ -43,11 +43,73 @@ fit_refit_data <- function(fit, rows = c("fit", "data")) {
   structure(cols, class = "data.frame", row.names = rn)
 }
 
+#' A univariate frame with another response, for `refit()` and for a
+#' refit of such a fit (`refit_channel()`). `y_data` keeps the response
+#' the frame was assembled with, which says that `y` is not the data's.
+#'
+#' Family data built from the response (`frmtmb_family(aterm_data =)`),
+#' such as a Cox baseline's bases at the observed times, must follow the
+#' new response, or the refit reads the old times' rows. The family gets
+#' the frame's addition terms, which still hold what it built before, so
+#' it can keep the model's structure (the knots) fixed.
+#'
+#' The columns of the data that are the response take the new values
+#' too: the display's points and the data handed to marginaleffects are
+#' read from them. A column the response is computed from, such as the
+#' `z` of `log(z)`, keeps the old values, and so does a column that an
+#' addition term reads.
+#'
+#' @noRd
+frame_set_response <- function(frame, newresp) {
+  y0 <- frame[["y"]][[1L]]
+  if (is.null(frame[["y_data"]])) frame[["y_data"]] <- y0
+  frame[["y"]][[1L]] <- newresp
+  rs <- frame[["spec"]]$responses[[1L]]
+  if (is.function(rs$family[["aterm_data"]])) {
+    av <- frame[["aterm_values"]][[rs$resp_name]]
+    new <- rs$family[["aterm_data"]](newresp, av)
+    av[names(new)] <- new
+    frame[["aterm_values"]][[rs$resp_name]] <- av
+  }
+  same <- function(col, y) {
+    is.numeric(col) && identical(dim(col), dim(y)) &&
+      identical(as.numeric(col), as.numeric(y))
+  }
+  put <- function(slot, nm, y, new) {
+    d <- frame[[slot]]
+    if (is.null(d) || !same(d[[nm]], y)) return(d)
+    dimnames(new) <- dimnames(d[[nm]])
+    d[[nm]] <- new
+    d
+  }
+  ex <- rs[["resp_expr"]]
+  # cbind(s, f) of a binomial() reads `s` for its trials, s + f, as well:
+  # the new successes beside the old failures would be other trials
+  ats <- unlist(lapply(rs[["aterms"]], all.vars))
+  if (any(all.vars(ex) %in% ats)) return(frame)
+  frame[["data_frame"]] <- put("data_frame", deparse1(ex), y0, newresp)
+  # cbind(a, b, c): the variables behind the matrix's columns
+  if (is.matrix(y0) && is.call(ex) && identical(ex[[1L]], as.name("cbind")) &&
+        length(ex) == ncol(y0) + 1L) {
+    for (j in seq_len(ncol(y0))) {
+      if (!is.name(ex[[j + 1L]])) next
+      nm <- as.character(ex[[j + 1L]])
+      for (slot in c("raw_vars", "data_frame")) {
+        frame[[slot]] <- put(slot, nm, as.vector(y0[, j]),
+                             as.vector(newresp[, j]))
+      }
+    }
+  }
+  frame
+}
+
 #' The variables a formula, a [bf()] or an [mvbf()] reads, over every
-#' formula it holds.
+#' formula it holds. A variable that only a removed term names is not
+#' read, and the fit does not hold it (`drop_removed_vars()`).
 #'
 #' @noRd
 formula_vars <- function(x) {
+  if (inherits(x, "formula")) x <- drop_removed_vars(x)
   if (is.language(x)) return(all.vars(x))
   if (is.list(x) && !is.data.frame(x)) {
     return(unique(unlist(lapply(unclass(x), formula_vars),
@@ -59,7 +121,9 @@ formula_vars <- function(x) {
 #' `data` with the channel `frm()` reads from it, the "frmtmb_refit"
 #' attribute: `call` is the call the refit records, which names the
 #' data as the original call did; `predvar_map` is the fit's frozen
-#' bases; `na_action` is the rows the fit's `na.action` removed. A
+#' bases; `na_action` is the rows the fit's `na.action` removed;
+#' `response` is the response of a `refit()`, whose data still hold the
+#' one before it. A
 #' refit on the fit's own rows (`fit` given) takes all three, so it
 #' reproduces the fit: computed again on those rows, a spline's knots
 #' or `scale()`'s center would differ when `na.action` removed rows. A
@@ -73,8 +137,32 @@ refit_channel <- function(data, formula, family = NULL, call = NULL,
   attr(data, "frmtmb_refit") <- list(
     formula = formula, family = family, n = NROW(data), call = call,
     predvar_map = if (!is.null(fit)) fit[["frame"]][["predvar_map"]],
-    na_action = if (!is.null(fit)) fit[["frame"]][["na_action"]])
+    na_action = if (!is.null(fit)) fit[["frame"]][["na_action"]],
+    response = refit_response(fit))
   data
+}
+
+#' The response a `refit()` gave a fit, with the one its data hold, or
+#' `NULL` for a fit whose response is its data's.
+#'
+#' @noRd
+refit_response <- function(fit) {
+  fr <- fit[["frame"]]
+  if (is.null(fr[["y_data"]])) return(NULL)
+  list(data = fr[["y_data"]], y = fr[["y"]][[1L]])
+}
+
+#' The frame of a refit with the response of `refit_response()`. Only
+#' where the frame read the response that the `refit()` replaced: a new
+#' formula or new data with another response keeps its own.
+#'
+#' @noRd
+frame_keep_response <- function(frame, response) {
+  if (is.null(response) || length(frame[["y"]]) != 1L ||
+        !identical(frame[["y"]][[1L]], response[["data"]])) {
+    return(frame)
+  }
+  frame_set_response(frame, response[["y"]])
 }
 
 #' The channel `data` carries, when it was made for this `frm()` call:
@@ -174,8 +262,9 @@ refit_data_matches <- function(fit, data, ignore_response = FALSE) {
     x
   }
   skip <- if (ignore_response) {
-    vapply(fit[["spec"]][["responses"]],
-           function(r) deparse1(r[["resp_expr"]]), "")
+    unlist(lapply(fit[["spec"]][["responses"]], function(r) {
+      c(deparse1(r[["resp_expr"]]), all.vars(r[["resp_expr"]]))
+    }))
   }
   for (v in setdiff(intersect(names(rd), names(data)), skip)) {
     x <- data[[v]]

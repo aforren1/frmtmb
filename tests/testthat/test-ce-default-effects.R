@@ -126,3 +126,41 @@ test_that("a factor-smooth lists its factor, and each level reads its curve", {
   expect_identical(levels(droplevels(ce[["g"]]$g)), levels(g))
   expect_gt(diff(range(ce[["g"]]$estimate__)), 0)
 })
+
+test_that("a numeric variable under factor() is drawn at its values", {
+  # the grid took kk as a number: "factor factor(kk) has new levels"
+  set.seed(21)
+  n <- 120
+  d <- data.frame(x = rnorm(n), kk = sample(1:6, n, TRUE))
+  d$y <- d$x + d$kk * 0.3 + rnorm(n)
+  d$fk <- factor(d$kk)
+  a <- frm(y ~ factor(kk) * x, data = d)
+  b <- frm(y ~ fk * x, data = d)
+  cols <- c("estimate__", "lower__", "upper__")
+  ca <- conditional_effects(a)
+  cb <- conditional_effects(b)
+  expect_identical(names(ca), c("kk", "x", "x:kk"))
+  for (i in 1:3) expect_equal(ca[[i]][cols], cb[[i]][cols])
+  expect_identical(as.character(ca$kk$effect1__), as.character(1:6))
+  expect_equal(
+    conditional_effects(a, "x", conditions = list(kk = 3))[[1]][cols],
+    conditional_effects(b, "x", conditions = list(fk = "3"))[[1]][cols])
+  # a variable the model also reads as a number stays one
+  e <- frm(y ~ kk + x, data = d)
+  expect_true(is.numeric(conditional_effects(e, "kk")[[1]]$effect1__))
+})
+
+test_that("mo(), me() and mi() terms are listed as written", {
+  # brms 2.24.0's get_all_effects() on the same formulas
+  set.seed(1)
+  n <- 60
+  d <- data.frame(y = rnorm(n), k = sample(0:3, n, TRUE), w = rnorm(n),
+                  s = 0.1, z = rnorm(n), x = rnorm(n))
+  eff <- function(f) {
+    frmtmb:::ce_default_effects(suppressWarnings(frm(f, data = d)))
+  }
+  expect_identical(eff(y ~ me(w, s) + mo(k) + z), c("z", "w", "k"))
+  expect_identical(eff(y ~ mo(k) * z + me(w, s)), c("z", "k", "w", "k:z"))
+  expect_identical(eff(y ~ me(w, s) * z + mo(k) * x),
+                   c("z", "x", "w", "k", "w:z", "k:x"))
+})

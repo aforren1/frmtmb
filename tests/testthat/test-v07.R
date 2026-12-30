@@ -104,18 +104,36 @@ test_that("confint_varcorr matches glmmTMB's natural-scale intervals", {
                       tol = 0.05)
 })
 
-test_that("smooth edf approximates mgcv's", {
+test_that("the smooth edf is mgcv's", {
   set.seed(205)
   n <- 300
-  dd <- data.frame(x = runif(n))
+  dd <- data.frame(x = runif(n), z = runif(n))
   dd$y <- sin(3 * dd$x) + rnorm(n, 0, 0.3)
-  fit <- frm(bf(y ~ s(x)) + gaussian(), data = dd)
-  s <- summary(fit)
-  expect_false(is.null(s$smooth_edf))
-  ref <- mgcv::gam(y ~ s(x), data = dd, method = "ML")
-  edf_gam <- sum(ref$edf) - 1   # gam's s(x) edf (intercept removed)
-  # ours counts the penalized part; add the 1 null-space column to align
-  expect_lt(abs((s$smooth_edf[[1]] + 1) - edf_gam), 1)
+  # few rows, where the uncertainty of the standard deviation is large:
+  # an edf that counts it gave 0.28 for mgcv's 0.90 on such data
+  small <- dd[1:40, ]
+  # mgcv's edf over the penalized coefficients, which are the first ones
+  pen <- function(g) {
+    vapply(g$smooth, function(s) {
+      sum(g$edf[s$first.para:s$last.para]) - s$null.space.dim
+    }, 0)
+  }
+  for (d in list(dd, small)) {
+    for (reml in c(FALSE, TRUE)) {
+      fit <- frm(y ~ s(x, k = 8), data = d, REML = reml)
+      ref <- mgcv::gam(y ~ s(x, k = 8), data = d,
+                       method = if (reml) "REML" else "ML")
+      expect_lt(abs(unname(summary(fit)$smooth_edf) - pen(ref)), 1e-2)
+    }
+  }
+  # a standard deviation at 0 is an edf of 0; -0.12 to -40 were printed
+  flat <- dd
+  y0 <- 2 * dd$x + rnorm(n)
+  for (k in 0:4) {
+    flat$y <- y0 * (1 + 2e-15 * k)
+    e <- unname(summary(frm(y ~ s(z), data = flat))$smooth_edf)
+    expect_lt(abs(e), 1e-3)
+  }
 })
 
 test_that("marginaleffects works through the extension generics", {

@@ -433,7 +433,13 @@ summary.frmtmb_fit <- function(object, priors = FALSE, prob = 0.95,
            fx <- Filter(function(lp) {
              !is.null(lp[["constant"]]) && !lp_hidden_fixed(object, lp)
            }, object$frame[["linpreds"]])
-           stats::setNames(vapply(fx, `[[`, numeric(1), "constant"),
+           stats::setNames(vapply(fx, function(lp) {
+             # mixing proportions that are all held are held as logs
+             # (mixture_fixed_weights())
+             held <- grepl("^theta[0-9]+$", lp[["dpar"]]) &&
+               mixture_no_reference(brms_lp_family(object, lp))
+             if (held) exp(lp[["constant"]]) else lp[["constant"]]
+           }, numeric(1)),
                            vapply(fx, function(lp) {
                              coef_block_key(object, lp)
                            }, character(1)))
@@ -1108,11 +1114,12 @@ n_outer_est <- function(object) {
 #' `NA` with the reason as attribute `df_why`, and `anova()` and
 #' `drop1()` refuse with it. Every other fit keeps `n_outer_est()`,
 #' less the coefficient of each `mo()` term on one value
-#' (`mo_const_df()`).
+#' (`mo_const_df()`) and the shift that every `theta<k>` of a
+#' `mixture(refcat = NA)` shares (`mixture_shift_df()`).
 #'
 #' @noRd
 loglik_df <- function(object) {
-  n <- n_outer_est(object) - mo_const_df(object)
+  n <- n_outer_est(object) - mo_const_df(object) - mixture_shift_df(object)
   fams <- lapply(object$spec$responses, `[[`, "family")
   na_ref <- vapply(fams, function(f) is.function(f[["refcat_first"]]), NA)
   if (!any(na_ref)) return(n)
@@ -1139,6 +1146,75 @@ loglik_df <- function(object) {
 #' @noRd
 mo_const_df <- function(object) {
   length(interop_mo_const(object))
+}
+
+#' Whether every component of a mixture has a `theta<k>` of its own. A
+#' family an extension builds, such as frmtmb.latent's `lca()`, has a
+#' `mix` that names no reference and holds one all the same.
+#'
+#' @noRd
+mixture_no_reference <- function(fam) {
+  isTRUE(is.na(fam[["mix"]][["ref"]]))
+}
+
+#' The dimension of the common shift of a `mixture(refcat = NA)`.
+#'
+#' One vector added to every `theta<k>` predictor leaves the weights
+#' unchanged, so the vectors that every theta design can make are flat
+#' directions, not degrees of freedom: the dimension of the intersection
+#' of the designs' column spaces. A `mo()` column is left out, as its
+#' values follow a simplex of its own in each formula.
+#'
+#' @noRd
+mixture_shift_df <- function(object) {
+  sum(vapply(object$spec$responses, function(rs) {
+    if (!mixture_no_reference(rs[["family"]])) return(0L)
+    mix <- rs[["family"]][["mix"]]
+    lps <- lapply(paste0("theta", seq_len(mix[["K"]])), function(dp) {
+      object$frame[["linpreds"]][[linpred_key(rs[["resp_name"]], dp)]]
+    })
+    # held proportions, and a nonlinear body, have no design to share
+    fixed <- vapply(lps, function(lp) {
+      is.null(lp[["X"]]) || !is.null(lp[["constant"]]) ||
+        !is.null(lp[["nl_body"]])
+    }, NA)
+    if (any(fixed)) return(0L)
+    Xs <- lapply(lps, function(lp) {
+      X <- as.matrix(lp[["X"]])
+      mo <- vapply(lp[["mo"]] %||% list(),
+                   function(e) as.integer(e[["col"]]), 1L)
+      X <- X[, setdiff(seq_len(ncol(X)), mo), drop = FALSE]
+      sweep(X, 2L, pmax(sqrt(colSums(X^2)), .Machine$double.xmin), "/")
+    })
+    p <- vapply(Xs, ncol, 1L)
+    if (any(p == 0L)) return(0L)
+    M <- do.call(rbind, lapply(seq_along(Xs)[-1L], function(k) {
+      do.call(cbind, lapply(seq_along(Xs), function(j) {
+        if (j == 1L) Xs[[1L]] else if (j == k) -Xs[[k]] else 0 * Xs[[j]]
+      }))
+    }))
+    as.integer(sum(p) - qr(M)$rank)
+  }, 1L))
+}
+
+#' Whether the directions a fit lost are the common shift of its
+#' `mixture(refcat = NA)` and no others: `n_null` of them, over the
+#' parameters at `lost` of the outer map, which are all theta<k>
+#' coefficients. The weights, and so the response, do not move along it.
+#'
+#' @noRd
+mixture_shift_only <- function(fit, map, lost, n_null) {
+  n <- mixture_shift_df(fit)
+  if (n == 0L || n_null != n) return(FALSE)
+  th <- unlist(lapply(fit$spec$responses, function(rs) {
+    if (!mixture_no_reference(rs[["family"]])) return(NULL)
+    mix <- rs[["family"]][["mix"]]
+    lapply(paste0("theta", seq_len(mix[["K"]])), function(dp) {
+      lp <- fit$frame[["linpreds"]][[linpred_key(rs[["resp_name"]], dp)]]
+      outer_index_of(lp, map$comp, fit$frame)
+    })
+  }))
+  all(lost %in% th)
 }
 
 #' The parameter count of a `refcat = NA` model's reference twin, for

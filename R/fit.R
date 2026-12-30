@@ -1136,6 +1136,7 @@ frm <- function(formula, data, family = NULL, REML = FALSE, start = NULL,
                           drop_unused_levels = drop_unused_levels,
                           predvar_map = refit[["predvar_map"]],
                           refit_na_action = refit[["na_action"]])
+  frame <- frame_keep_response(frame, refit[["response"]])
   if (vb) vb_stage("frame", t0, vb_frame_detail(frame))
   # brms's `data_name` attribute: the data as the call spelled it, which
   # update(newdata = ) re-records. A value passed by do.call() has no
@@ -2263,6 +2264,10 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                                         nll = nll_bare), obj, frame)
                          })
     if (isTRUE(ms$moved)) {
+      # the kept run's own stop, as for the sd refit's above. The starts
+      # keep only runs the optimizer called converged, so
+      # nonfinite_not_converged() has nothing to mark
+      check_map_unbounded(ms$opt, bounds)
       opt <- newton_polish(obj, ms$opt, bounds, par_units, ctl_opt,
                            ill = ill, frame = frame)
       est <- est_at(opt)

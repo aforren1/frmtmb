@@ -386,3 +386,53 @@ test_that("an uncorrelated factor over gr(cov = ) is brms's model", {
   expect_equal(as.numeric(logLik(g1)), as.numeric(logLik(f1)),
                tolerance = 1e-8)
 })
+
+test_that("a later refit of a refit() reads the refit's response", {
+  set.seed(5)
+  n <- 50
+  d <- data.frame(x = stats::rnorm(n), z = stats::rnorm(n),
+                  w = stats::rnorm(n), s = stats::rbinom(n, 10, 0.4))
+  d$f <- 10 - d$s
+  d$y <- d$x + stats::rnorm(n)
+  d$p <- exp(d$y)
+  d$b <- stats::rbinom(n, 1, 0.5) + 1
+  y2 <- stats::rnorm(n, 1)
+  s2 <- stats::rbinom(n, 10, 0.6)
+  b2 <- stats::rbinom(n, 1, 0.5)
+  # the response, the refit's response, and the data that hold it
+  cases <- list(
+    list(y ~ x + z, gaussian(), y2, transform(d, y = y2)),
+    list(log(p) ~ x + z, gaussian(), y2, transform(d, p = exp(y2))),
+    list(cbind(s, f) ~ x + z, binomial(), s2,
+         transform(d, s = s2, f = 10 - s2)),
+    # coded 1 and 2 in the data
+    list(b ~ x + z, bernoulli(), b2, transform(d, b = b2 + 1)))
+  for (cs in cases) {
+    r <- refit(frm(cs[[1L]], family = cs[[2L]], data = d), cs[[3L]])
+    g <- frm(cs[[1L]], family = cs[[2L]], data = cs[[4L]])
+    expect_equal(as.numeric(logLik(update(r))), as.numeric(logLik(r)),
+                 tolerance = 1e-8)
+    # 0.90.0 dropped a term from the first response's model and compared
+    # it with the refit
+    expect_equal(drop1(r)$AIC, drop1(g)$AIC, tolerance = 1e-6)
+    # a variable that only the call's data hold
+    expect_equal(as.numeric(logLik(update(r, . ~ . + w))),
+                 as.numeric(logLik(update(g, . ~ . + w,
+                                          newdata = cs[[4L]]))),
+                 tolerance = 1e-8)
+  }
+  r <- refit(frm(y ~ x + z, data = d), y2)
+  expect_identical(model.frame(r)$y, y2)
+})
+
+test_that("a refit of a cbind() response holds its raw columns", {
+  set.seed(5)
+  m <- t(stats::rmultinom(50, 8, c(0.2, 0.3, 0.5)))
+  d <- data.frame(Ya = m[, 1], Yb = m[, 2], Yc = m[, 3],
+                  x = stats::rnorm(50))
+  fm <- frm(bf(cbind(Ya, Yb, Yc) | trials(8) ~ x), family = multinomial(),
+            data = d)
+  Y2 <- m[50:1, ]
+  a <- attr(refit(fm, Y2), "marginaleffects_modeldata")
+  expect_identical(unname(as.matrix(a[c("Ya", "Yb", "Yc")])), Y2)
+})

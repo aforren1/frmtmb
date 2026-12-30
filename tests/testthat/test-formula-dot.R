@@ -20,7 +20,7 @@ test_that("`.` expands to brms's formula and brms's design", {
                                          as.form = TRUE))
     if (identical(deparse1(f), "y ~ . - x2")) {
       expect_identical(want, "~(x1 + x2 + g) - x2")
-      want <- "~(x1 + g)"
+      want <- "~x1 + g"
     }
     expect_identical(deparse1(fr$spec$responses$y$dpars$mu$fixed), want,
                      label = deparse1(f))
@@ -102,4 +102,39 @@ test_that("update() reads a bf() delta as brms does", {
   up2 <- update(fg, bf(. ~ . + z, sigma ~ z))
   direct2 <- frm(bf(y ~ x + z, sigma ~ z), data = dg)
   expect_identical(as.numeric(logLik(up2)), as.numeric(logLik(direct2)))
+})
+
+test_that("a variable that only a removed term names is not read", {
+  # brms 2.24.0 reads the terms that stay: standata() of each gives
+  # Intercept and x with N = 60, with and without the column in the data
+  set.seed(1)
+  d <- data.frame(x = rnorm(60), g = gl(6, 10))
+  d$y <- d$x + rnorm(60)
+  ll <- as.numeric(logLik(frm(y ~ x, data = d)))
+  # `q` and `w`: base R has a function of the first name
+  for (f in list(y ~ x + w - w, y ~ x - w, y ~ x * w - w - x:w,
+                 y ~ x + log(w) - log(w), y ~ . - g - w, y ~ . - g - q)) {
+    expect_no_warning(fit <- frm(f, data = d))
+    expect_identical(rownames(fixef(fit)), c("Intercept", "x"))
+    expect_identical(as.numeric(logLik(fit)), ll)
+  }
+  expect_identical(
+    as.numeric(logLik(frm(y ~ x + (1 | g) + w - w, data = d))),
+    as.numeric(logLik(frm(y ~ x + (1 | g), data = d))))
+  # the fit does not hold such a variable, so a later update reads it
+  # from the data
+  dw <- cbind(d, w = rnorm(60))
+  expect_identical(
+    as.numeric(logLik(update(frm(y ~ x + w - w, data = dw), . ~ . + w))),
+    as.numeric(logLik(frm(y ~ x + w, data = dw))))
+  # an NA there drops no row, and new data does not need the column
+  dn <- cbind(d, w = c(rep(NA, 5), rnorm(55)))
+  fit <- frm(y ~ x + w - w, data = dn)
+  expect_identical(nobs(fit), 60L)
+  expect_identical(as.numeric(logLik(fit)), ll)
+  expect_identical(nrow(fitted(fit, newdata = data.frame(x = 1:2))), 2L)
+  # a variable that a term or an offset still reads is needed
+  for (f in list(y ~ x + w + x:w - w, y ~ x + offset(w) - w)) {
+    expect_error(frm(f, data = d), "`w`", class = "frmtmb_error")
+  }
 })

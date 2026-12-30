@@ -182,9 +182,9 @@ identified, so you can use them. The theta coefficients are not
 identified, so do not interpret them. Their standard errors are
 \code{NaN}. A predicted weight (\code{fitted(dpar = "theta<k>")}) has a
 standard error, the same as in the fit with a reference component,
-because it does not move along the flat direction. \code{predict()} takes
-its draws at the estimates and gives a warning, because it draws all
-the parameters. brms recommends informative priors on the theta
+because it does not move along the flat direction, and the draws of
+\code{predict()} hold that direction at the estimates. brms recommends
+informative priors on the theta
 parameters for this model. A prior with a density on the shared
 coefficients of
 one or more \verb{theta<k>} (\code{frm(prior = )}) removes the flat direction
@@ -192,11 +192,18 @@ from the fit. \code{frm_sample()} (frmtmb.sample) on a \code{refcat = NA} fit
 samples an improper posterior unless each coefficient that the theta
 formulas share has a proper prior in one or more \verb{theta<k>}: brms's
 default priors, which it uses, are proper on the theta intercepts but
-flat on the slopes. \code{logLik()} counts
-every theta coefficient in its
-degrees of freedom, so \code{AIC()} and \code{BIC()} are larger than for the
-same model with a reference component. If no theta has a formula,
+flat on the slopes. The degrees of freedom of \code{logLik()} do not count
+the flat direction, so \code{AIC()} and \code{BIC()} are those of the same model
+with a reference component. If no theta has a formula,
 \code{refcat = NA} has no effect, as in brms.
+}
+
+\section{Mixing weights with given values}{
+
+To hold the mixing weights, give a value to every \verb{theta<k>}:
+\code{bf(y ~ x, theta1 = 0.3, theta2 = 0.7)}. The values are proportions.
+If they do not sum to 1, they are scaled to sum to 1, as in brms.
+Each value must be greater than 0.
 }
 
 \examples{

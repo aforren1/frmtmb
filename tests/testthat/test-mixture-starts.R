@@ -70,10 +70,10 @@ test_that("the pick keeps a proper default and leaves a step function", {
   expect_identical(pick(c(10, 9), c(0L, 1L), 1e-3), 1L)
   expect_identical(pick(c(10, 9), c(0L, 2L), 1e-3), 1L)
   expect_identical(pick(c(10, 10 - 5e-4), c(0L, 0L), 1e-3), 1L)
-  # a flat boundary default stays, so that its warning does: the rule
-  # flags one of two points of one likelihood by how far the optimizer
-  # ran (cum_cum seed 10 under autoscale lost it)
-  expect_identical(pick(c(10, 9, 11), c(1L, 0L, 0L), 1e-3), 1L)
+  # a default flat by a threshold's standard error gives way to a better
+  # proper point, and to nothing else. One flat by its thresholds' travel
+  # runs no start (mixture_starts())
+  expect_identical(pick(c(10, 9, 11), c(1L, 0L, 0L), 1e-3), 2L)
   expect_identical(pick(c(10, 9), c(1L, 1L), 1e-3), 1L)
   expect_identical(pick(c(10, 10 - 5e-4), c(1L, 0L), 1e-3), 1L)
   expect_identical(pick(c(10, 9), c(1L, 2L), 1e-3), 1L)
@@ -361,14 +361,11 @@ test_that("a threshold above the cut, or lost, is flat to the ranking", {
   cl <- frmtmb:::mixture_ord_start_class(NULL, "y")
   expect_identical(cl$boundary, integer(0))
   expect_identical(cl$unplaced, integer(0))
-  # the pick: a default flat by travel stays (sticky), one flat by its
-  # standard errors gives way to a better proper point, and only to a
-  # better one
+  # the pick: only a better proper point replaces it
   pick <- frmtmb:::mixture_starts_pick
-  expect_identical(pick(c(10, 9), c(1L, 0L), 1e-3, sticky = TRUE), 1L)
-  expect_identical(pick(c(10, 9), c(1L, 0L), 1e-3, sticky = FALSE), 2L)
-  expect_identical(pick(c(10, 11), c(1L, 0L), 1e-3, sticky = FALSE), 1L)
-  expect_identical(pick(c(10, 9), c(1L, 1L), 1e-3, sticky = FALSE), 1L)
+  expect_identical(pick(c(10, 9), c(1L, 0L), 1e-3), 2L)
+  expect_identical(pick(c(10, 11), c(1L, 0L), 1e-3), 1L)
+  expect_identical(pick(c(10, 9), c(1L, 1L), 1e-3), 1L)
 })
 
 test_that("a lost threshold has no standard error, not its entry's", {

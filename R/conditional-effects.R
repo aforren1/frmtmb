@@ -445,7 +445,7 @@ ce_lp_effects <- function(lp, rspec) {
   }), lapply(lp[["mi"]] %||% list(), function(m) {
     c(m[["var"]], all.vars(m[["mult_expr"]]))
   }))
-  for (s in sp) out <- c(out, ce_star(s))
+  for (s in sp[ce_special_order(sp, lp, rspec)]) out <- c(out, ce_star(s))
   for (si in lp[["smooths"]] %||% list()) {
     by <- si$sm$by %||% "NA"
     parts <- c(si$sm$term, if (!identical(by, "NA")) by)
@@ -453,6 +453,35 @@ ce_lp_effects <- function(lp, rspec) {
   }
   for (vv in ce_gp_terms(lp)) out <- c(out, ce_star(vv))
   out
+}
+
+#' The order of the `mo()`, `me()` and `mi()` terms `sp` (each its
+#' variables) in the formula of the predictor `lp`: brms lists them as
+#' `terms()` does, whatever their kind. A term the formula does not show
+#' as such goes last.
+#'
+#' @noRd
+ce_special_order <- function(sp, lp, rspec) {
+  rhs <- rspec[["dpars"]][[lp[["dpar"]]]][["rhs"]]
+  if (length(sp) < 2L || is.null(rhs)) return(seq_along(sp))
+  # me(x, sdx) and mi(x, idx = ) are terms in `x`
+  vars <- function(e) {
+    if (!is.call(e)) return(all.vars(e))
+    args <- as.list(e)[-1L]
+    if (as.character(e[[1L]])[1L] %in% c("me", "mi")) args <- args[1L]
+    unlist(lapply(args, vars))
+  }
+  tt <- tryCatch(stats::terms(rhs), error = function(e) NULL)
+  labs <- lapply(attr(tt, "term.labels"), str2lang)
+  labs <- labs[vapply(labs, function(e) {
+    any(c("mo", "me", "mi") %in% all.names(e)) &&
+      !any(c("|", "||") %in% all.names(e))
+  }, NA)]
+  key <- function(v) paste(sort(unique(v)), collapse = "\r")
+  at <- match(vapply(sp, function(s) {
+    key(unlist(lapply(s, function(p) all.vars(str2lang(p)))))
+  }, ""), vapply(labs, function(e) key(vars(e)), ""))
+  order(at)
 }
 
 #' The grouping variables of the group-level terms `re_formula` keeps
@@ -2039,7 +2068,7 @@ ce_grids_build <- function(x, rspec, lp, effects, resp, dpar, resolution,
                            conditions, data, int_conditions = list(),
                            na_vars = character(0), surface = FALSE,
                            too_far = 0, re_formula = NA) {
-  base <- data %||% ce_base_frame(x)
+  base <- ce_code_factors(x, data %||% ce_base_frame(x))
   ce_mi_idx_check(x, resp)
 
   # an offset's variable is held at its mean like any other, but it is
@@ -2247,6 +2276,30 @@ ce_base_frame <- function(x) {
   if (is.null(raw) || !nrow(mf) || nrow(raw) != nrow(mf)) return(mf)
   # the frame a refit reads, on the fitted rows
   fit_refit_data(x)
+}
+
+#' The numeric columns that the model reads as `factor(v)` alone, made
+#' factors. The model has a coefficient for each value in the data and
+#' none between them, so the display takes the values one by one, as for
+#' a factor column. A variable the model also reads as a number stays
+#' one.
+#'
+#' @noRd
+ce_code_factors <- function(x, base) {
+  reads <- as.list(attr(attr(x$frame[["data_frame"]], "terms"),
+                        "variables"))[-1L]
+  codes <- vapply(reads, function(e) {
+    is.call(e) && length(e) > 1L && is.name(e[[2L]]) &&
+      as.character(e[[1L]])[1L] %in% c("factor", "as.factor", "ordered",
+                                       "as.ordered")
+  }, NA)
+  for (v in unique(vapply(reads[codes], function(e) deparse1(e[[2L]]), ""))) {
+    on <- vapply(reads, function(e) v %in% all.vars(e), NA)
+    if (is.numeric(base[[v]]) && !is.matrix(base[[v]]) && all(codes[on])) {
+      base[[v]] <- factor(base[[v]])
+    }
+  }
+  base
 }
 
 #' The refusal of a display whose response reads `mi(x, idx = )`.

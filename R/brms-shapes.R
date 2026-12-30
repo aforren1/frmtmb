@@ -479,8 +479,12 @@ fit_draw_space <- function(fit) {
                       (sdr$se_lost == "limit" &
                          draw_limit_quiet(fit, sdr$se_lost))),
                   raw = sdr$cov_fixed_raw, lost = sdr$se_lost,
-                  mo_const_only = length(cpos) > 0L &&
-                    !anyNA(lost_pos) && all(lost_pos %in% cpos)))
+                  # nor does a prediction move along the shift that the
+                  # theta<k> of a mixture(refcat = NA) share
+                  unread_only = !anyNA(lost_pos) &&
+                    ((length(cpos) > 0L && all(lost_pos %in% cpos)) ||
+                       mixture_shift_only(fit, map, lost_pos,
+                                          NCOL(sdr$se_null)))))
     }
     # a covariance held as a factor (se_reparam_cov()) is drawn and
     # propagated through it

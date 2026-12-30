@@ -226,13 +226,6 @@ test_that("messages name a || term as it is written", {
   dimnames(A) <- list(levels(dd$g), levels(dd$g))
   fa <- function(form) frm(bf(form), family = gaussian(), data = dd,
                            data2 = list(A = A), dry_run = "frame")
-  Am <- diag(10) * 0.5 + 0.5
-  dimnames(Am) <- list(sprintf("m%02d", 1:10), sprintf("m%02d", 1:10))
-  expect_error(frm(bf(y ~ f + (1 + f || mm(m1, m2, cov = Am))),
-                   family = gaussian(), data = dd, data2 = list(Am = Am),
-                   dry_run = "frame"),
-               "(1 + f || mm(m1, m2, cov = Am)) has a term with 3 columns",
-               fixed = TRUE)
   expect_error(fa(y ~ x + rr(0 + f | gr(g, cov = A), d = 1)),
                "rr(0 + f | gr(g, cov = A), d = 1) has 3 columns",
                fixed = TRUE)

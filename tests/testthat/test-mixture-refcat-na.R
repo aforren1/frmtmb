@@ -77,6 +77,31 @@ test_that("refcat = NA has brms's names and the reference fit's model", {
   expect_lt(max(abs(w1 - (1 - w2))) / stats::sd(w2), 1e-3)
 })
 
+test_that("the flat direction is not a degree of freedom", {
+  d <- rcna_data()
+  f0 <- frm(bf(y ~ 1, theta2 ~ x),
+            family = mixture(gaussian(), gaussian()), data = d)
+  expect_identical(attr(logLik(rcna_fit(d)), "df"), attr(logLik(f0), "df"))
+  expect_lt(abs(AIC(rcna_fit(d)) - AIC(f0)), 1e-3)
+  # only the intercept is shared: x is in theta1's formula alone
+  f1 <- allow_warnings(
+    frm(bf(y ~ 1, theta1 ~ x, theta2 ~ 1),
+        family = mixture(gaussian(), gaussian(), refcat = NA), data = d),
+    rcna_flat, require = rcna_flat)
+  expect_identical(attr(logLik(f1), "df"), attr(logLik(f0), "df"))
+  # the designs of two thetas share columns that the third does not
+  f3 <- allow_warnings(
+    frm(bf(y ~ 1, theta1 ~ x, theta2 ~ I(2 * x + 1), theta3 ~ 1),
+        family = mixture(gaussian(), gaussian(), gaussian(), refcat = NA),
+        data = d), rcna_flat, require = rcna_flat)
+  expect_identical(mixture_shift_df(f3), 1L)
+  f4 <- allow_warnings(
+    frm(bf(y ~ 1, theta1 ~ x, theta2 ~ I(2 * x + 1)),
+        family = mixture(gaussian(), gaussian(), refcat = NA), data = d),
+    rcna_flat, require = rcna_flat)
+  expect_identical(mixture_shift_df(f4), 2L)
+})
+
 test_that("the standard-error check names the flat direction", {
   d <- rcna_data()
   msg <- NULL
@@ -105,6 +130,22 @@ test_that("the standard-error check names the flat direction", {
                                                refcat = NA),
                               data = d, prior = pr))
   expect_true(all(is.finite(fixef(fp)[, "Est.Error"])))
+})
+
+test_that("predict() draws as it does with a reference component", {
+  d <- rcna_data()
+  f <- rcna_fit(d)
+  f0 <- frm(bf(y ~ 1, theta2 ~ x), family = mixture(gaussian(), gaussian()),
+            data = d)
+  nd <- data.frame(x = c(-2, 0, 2))
+  set.seed(1)
+  p <- expect_no_warning(predict(f, newdata = nd, ndraws = 4000))
+  set.seed(1)
+  p0 <- predict(f0, newdata = nd, ndraws = 4000)
+  # the shift both weights share is held, so the draws are of one model;
+  # 4000 draws give Est.Error to about 0.04
+  expect_equal(p[, "Est.Error"], p0[, "Est.Error"], tolerance = 0.05)
+  expect_equal(p[, "Estimate"], p0[, "Estimate"], tolerance = 0.1)
 })
 
 test_that("ordinal components and latent classes take refcat = NA", {

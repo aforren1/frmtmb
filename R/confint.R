@@ -1255,37 +1255,56 @@ block_display_label <- function(fit, labels) {
   out
 }
 
-#' Effective degrees of freedom of the smooth blocks: for an iid wiggly
-#' block, `edf = k - tr(posterior cov)/prior variance` (the ridge
-#' identity).
+#' Effective degrees of freedom of the penalized part of each smooth:
+#' `edf = k - tr(V_b) / prior variance`, with `V_b` the covariance of the
+#' smooth's weights given the standard deviations and the other
+#' dispersion parameters. This is the trace mgcv reports.
+#'
+#' The covariance `sdreport()` gives also holds the uncertainty of the
+#' standard deviations. Divided by the prior variance, that part is
+#' subtracted from the edf: it made 0.28 of mgcv's 0.90 at 40 rows, and
+#' -40 at a standard deviation near 0. So the block is taken from the
+#' joint precision, whose rows of the coefficients and weights alone are
+#' their precision given the rest.
 #'
 #' @noRd
 smooth_edf <- function(fit) {
   blocks <- Filter(function(bk) bk[["covstruct"]] == "smooth",
                    fit$frame[["re_blocks"]])
   if (!length(blocks)) return(NULL)
-  # the group effects' variances on the centered tape where there is one
-  sdr <- sdr_joint_of(fit)
-  dcr <- sdr$diag.cov.random
-  if (is.null(dcr)) return(NULL)
-  # par.random holds the `random` components in template order; b entries
-  # are the ones named "b"
-  b_pos <- which(names(sdr$par.random) == "b")
-  # on a fit whose covariance is held as a factor (se_reparam_cov()),
-  # sdreport()'s own inverse of the natural Hessian is not the
-  # covariance; the joint one formed through the factor is
-  if (!is.null(sdr$cov_fixed_root)) {
-    jc <- tryCatch(get_joint_cov(fit), error = keep_missing(NULL))
-    bj <- if (!is.null(jc)) which(jc$names == "b")
-    if (length(bj) == length(b_pos)) dcr[b_pos] <- pmax(jc_diag(jc, bj), 0)
-  }
+  Q <- tryCatch(joint_precision(fit), error = keep_missing(NULL))
+  if (is.null(Q)) return(NULL)
+  nm <- rownames(Q)
+  # the coefficients of a dispersion parameter without a formula are a
+  # scale, which the edf holds as it does the standard deviations
+  modeled <- unlist(lapply(fit$frame[["linpreds"]], function(lp) {
+    if (identical(lp[["par"]], "betad") &&
+          (NCOL(lp[["X"]]) > 1L || !is.null(lp[["Z"]]))) lp[["idx"]]
+  }))
+  loc <- sort(c(which(nm %in% c("beta", "b") | startsWith(nm, "tau_raw")),
+                which(nm == "betad")[modeled]))
+  H <- Matrix::forceSymmetric(Q[loc, loc, drop = FALSE])
+  pos <- lapply(blocks, function(bk) {
+    match(which(nm == "b")[bk[["b_idx"]]], loc)
+  })
+  all <- unlist(pos)
+  V <- tryCatch({
+    E <- Matrix::sparseMatrix(i = all, j = seq_along(all), x = 1,
+                              dims = c(length(loc), length(all)))
+    # scaled to a unit diagonal: a weight's precision grows without
+    # bound as its standard deviation falls to 0
+    s <- 1 / sqrt(Matrix::diag(H))
+    S <- Matrix::Diagonal(x = s)
+    W <- Matrix::solve(Matrix::forceSymmetric(S %*% H %*% S), E)
+    Matrix::colSums(E * W) * s[all]^2
+  }, error = keep_missing(NULL))
+  if (is.null(V) || !all(is.finite(V))) return(NULL)
   th <- fit$estimates[["theta"]]
-  out <- vapply(blocks, function(bk) {
+  out <- vapply(seq_along(blocks), function(i) {
+    bk <- blocks[[i]]
     prior_var <- exp(th[bk[["theta_idx"]]])^2
-    k <- bk[["dim"]]
-    # +1 null-space columns live in beta; conventionally reported as the
-    # penalized-part edf
-    k - sum(dcr[b_pos[bk[["b_idx"]]]]) / prior_var
+    # the unpenalized columns of the smooth are coefficients in beta
+    bk[["dim"]] - sum(V[match(pos[[i]], all)]) / prior_var
   }, numeric(1))
   stats::setNames(out, vapply(blocks, `[[`, "", "term_label"))
 }
@@ -3455,7 +3474,9 @@ update.frmtmb_fit <- function(object, formula., ..., evaluate = TRUE) {
                      error = function(err) NULL)
       if (!is.null(cd)) break
     }
-    if (!refit_data_matches(object, cd)) {
+    # a refit()'s response is not its call's data's, and goes along
+    if (!refit_data_matches(object, cd,
+                            !is.null(refit_response(object)))) {
       frm_stop("New variables found: ",
                paste0("'", new_vars, "'", collapse = ", "),
                "\nPlease supply your data again via argument 'newdata'. ",
@@ -3468,6 +3489,7 @@ update.frmtmb_fit <- function(object, formula., ..., evaluate = TRUE) {
                call. = FALSE)
     }
     cl$data <- refit_channel(cd, fv, famv, call = shown)
+    attr(cl$data, "frmtmb_refit")$response <- refit_response(object)
   }
   if (!evaluate) return(cl)
   eval(cl, parent.frame())

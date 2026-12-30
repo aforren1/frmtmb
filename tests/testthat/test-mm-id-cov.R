@@ -228,11 +228,27 @@ test_that("mm(cov = ) under || is one block per column, as gr(cov = )", {
             data = dd, data2 = list(A = A))
   expect_lt(abs(as.numeric(logLik(fit)) - as.numeric(logLik(f3))) /
               abs(as.numeric(logLik(f3))), 1e-7)
-  # several columns in one piece have no structure to keep: as for gr()
-  dd$fc <- factor(rep(c("p", "q", "r"), length.out = nrow(dd)))
-  expect_error(frm(bf(y ~ (1 + fc || mm(g1, g2, cov = A))), data = dd,
-                   data2 = list(A = A), dry_run = "frame"),
-               "has a term with", fixed = TRUE)
+})
+
+test_that("a factor under || over mm(cov = ) is one block per column", {
+  # brms fits r_1_k = sd_1[k] * (Lcov_1 * z_1[k]) for each column, the
+  # model of the same columns written as numeric variables
+  dd <- mmid_data()
+  A <- mmid_A()
+  dd$fc <- factor(rep(c("p", "q"), length.out = nrow(dd)))
+  dd$fp <- as.numeric(dd$fc == "p")
+  dd$fq <- as.numeric(dd$fc == "q")
+  a <- frm(bf(y ~ x + (0 + fc || mm(g1, g2, cov = A))), data = dd,
+           data2 = list(A = A))
+  b <- frm(bf(y ~ x + (0 + fp + fq || mm(g1, g2, cov = A))), data = dd,
+           data2 = list(A = A))
+  expect_length(a$frame$re_blocks, 2L)
+  expect_lt(abs(as.numeric(logLik(a)) - as.numeric(logLik(b))), 1e-6)
+  expect_identical(rownames(VarCorr(a)$mmg1g2$sd), c("fcp", "fcq"))
+  # new rows read each column's own effects
+  nd <- dd[c(3, 8, 20), ]
+  expect_equal(unname(fitted(a, newdata = nd)), unname(fitted(a)[c(3, 8, 20), ]),
+               tolerance = 1e-8)
 })
 
 test_that("mm(cov = ) refuses what its matrix cannot cover", {

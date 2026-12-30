@@ -1099,3 +1099,22 @@ test_that("a nearly deterministic gamma response fits", {
                  unname(lme4::fixef(ref)[2]), tolerance = 1e-6)
   }
 })
+
+test_that("a mixture has a gradient where a component's mean saturates", {
+  # plogis() of 40 is exactly 1, so a component that reads the mean and
+  # not its linear predictor has a likelihood of 0 for a row below 1
+  set.seed(5)
+  n <- 200
+  x <- stats::rnorm(n)
+  y <- stats::rbeta(n, 6 * stats::plogis(0.5 * x), 6 * stats::plogis(-0.5 * x))
+  yo <- replace(replace(y, 1:20, 0), 21:40, 1)
+  for (case in list(list(Beta(), y), list(ordbeta(), yo))) {
+    fit <- frm(y ~ x, family = mixture(case[[1]], case[[1]]),
+               data = data.frame(y = case[[2]], x = x),
+               control = frmtmb_control(starts = 0))
+    p <- fit$obj$env$last.par.best
+    p[1] <- p[1] + 40
+    expect_true(is.finite(fit$obj$fn(p)))
+    expect_true(all(is.finite(fit$obj$gr(p))))
+  }
+})

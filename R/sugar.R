@@ -289,18 +289,6 @@ refit.frmtmb_fit <- function(object, newresp, start = NULL, ...) {
       frm_stop("newresp must be a ", nrow(y0), " x ", ncol(y0), " matrix",
                call. = FALSE)
     }
-    # the frame's copy of the response too, which the data handed to
-    # marginaleffects are built from (me_modeldata()); it held the old
-    # response after a refit
-    nm <- deparse1(object$spec$responses[[1L]]$resp_expr)
-    df <- frame[["data_frame"]]
-    if (!is.null(df) && is.matrix(df[[nm]]) &&
-          identical(dim(df[[nm]]), dim(newresp))) {
-      m <- newresp
-      dimnames(m) <- dimnames(df[[nm]])
-      df[[nm]] <- m
-      frame[["data_frame"]] <- df
-    }
   } else {
     if (is.data.frame(newresp)) newresp <- newresp[[1L]]
     # a factor states values and a logical states codes, whatever the
@@ -324,19 +312,7 @@ refit.frmtmb_fit <- function(object, newresp, start = NULL, ...) {
     lv <- object$spec$responses[[1L]]$family[["bin_levels"]]
     if (!is.null(lv)) newresp <- refit_bernoulli_codes(newresp, lv, kind)
   }
-  frame[["y"]][[1L]] <- newresp
-  # Family data built from the response (frmtmb_family(aterm_data =)),
-  # such as a Cox baseline's bases at the observed times, must follow
-  # the new response, or the refit reads the old times' rows. The family
-  # gets the fit's addition terms, which still hold what it built at the
-  # fit, so it can keep the model's structure (the knots) fixed.
-  rs <- frame[["spec"]]$responses[[1L]]
-  if (is.function(rs$family[["aterm_data"]])) {
-    av <- frame[["aterm_values"]][[rs$resp_name]]
-    new <- rs$family[["aterm_data"]](newresp, av)
-    av[names(new)] <- new
-    frame[["aterm_values"]][[rs$resp_name]] <- av
-  }
+  frame <- frame_set_response(frame, newresp)
   fit_assembled(object$spec, frame, object$bform, object$call,
                 REML = object$REML, start = start,
                 control = object$control %||% frmtmb_control(),

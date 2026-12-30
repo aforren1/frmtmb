@@ -1656,7 +1656,7 @@ predict_par_drawer <- function(object, propagate_error, ndraws,
   # from the covariance that holds them; any other loss keeps the
   # plug-in fallback and its warning
   if (!is.null(ds$jc) && !isTRUE(ds$boundary_only) &&
-        !isTRUE(ds$mo_const_only)) {
+        !isTRUE(ds$unread_only)) {
     V <- NULL
   }
   # a "limit" that is not the family's own limiting case is a mean or

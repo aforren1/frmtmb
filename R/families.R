@@ -6481,9 +6481,9 @@ mixture_mu_start <- function(y, aterms, p, bounded) {
 #' identified, so do not interpret them. Their standard errors are
 #' `NaN`. A predicted weight (`fitted(dpar = "theta<k>")`) has a
 #' standard error, the same as in the fit with a reference component,
-#' because it does not move along the flat direction. `predict()` takes
-#' its draws at the estimates and gives a warning, because it draws all
-#' the parameters. brms recommends informative priors on the theta
+#' because it does not move along the flat direction, and the draws of
+#' `predict()` hold that direction at the estimates. brms recommends
+#' informative priors on the theta
 #' parameters for this model. A prior with a density on the shared
 #' coefficients of
 #' one or more `theta<k>` (`frm(prior = )`) removes the flat direction
@@ -6491,11 +6491,16 @@ mixture_mu_start <- function(y, aterms, p, bounded) {
 #' samples an improper posterior unless each coefficient that the theta
 #' formulas share has a proper prior in one or more `theta<k>`: brms's
 #' default priors, which it uses, are proper on the theta intercepts but
-#' flat on the slopes. `logLik()` counts
-#' every theta coefficient in its
-#' degrees of freedom, so `AIC()` and `BIC()` are larger than for the
-#' same model with a reference component. If no theta has a formula,
+#' flat on the slopes. The degrees of freedom of `logLik()` do not count
+#' the flat direction, so `AIC()` and `BIC()` are those of the same model
+#' with a reference component. If no theta has a formula,
 #' `refcat = NA` has no effect, as in brms.
+#'
+#' @section Mixing weights with given values:
+#' To hold the mixing weights, give a value to every `theta<k>`:
+#' `bf(y ~ x, theta1 = 0.3, theta2 = 0.7)`. The values are proportions.
+#' If they do not sum to 1, they are scaled to sum to 1, as in brms.
+#' Each value must be greater than 0.
 #'
 #' @param ... Two or more component families.
 #' @param groups Optional one-sided formula naming the latent-class
@@ -6684,6 +6689,33 @@ mixture_theta_reference <- function(fam, written) {
   rebuild(ref)
 }
 
+#' A mixture whose formula gives every `theta<k>` a value.
+#'
+#' brms reads the values as proportions, scaled to sum to 1, and refuses
+#' them for some components only. The density here works with the log
+#' ratios of the weights, so the values are held as `log(theta<k>)`,
+#' with no reference component. A formula that gives fewer values is
+#' returned unchanged.
+#'
+#' @noRd
+mixture_fixed_weights <- function(fam, pfix, written) {
+  same <- list(fam = fam, pfix = pfix)
+  K <- fam[["mix"]][["K"]]
+  if (is.null(K) || !is.function(fam[["mix_rebuild"]])) return(same)
+  th <- paste0("theta", seq_len(K))
+  if (!all(th %in% names(pfix)) || any(th %in% written)) return(same)
+  # an equated weight is refused where the formula is read
+  w <- vapply(pfix[th], as.numeric, 0)
+  if (!all(is.finite(w) & w > 0)) {
+    bad <- which(!(is.finite(w) & w > 0))[1L]
+    frm_stop("Parameter '", th[bad], "' must be positive: a mixing ",
+             "proportion of ", format(w[bad]), " leaves its component out ",
+             "of the model", call. = FALSE)
+  }
+  pfix[th] <- as.list(log(w / sum(w)))
+  list(fam = fam[["mix_rebuild"]](NA_integer_), pfix = pfix)
+}
+
 #' A mixture family whose mixing weights are the multinomial logit
 #' against component `ref`: `theta<k>` for every `k` but `ref`, and
 #' `ref`'s own log ratio held at 0.
@@ -6715,11 +6747,18 @@ mixture_build <- function(comps, groups, ref, refcat_na = FALSE) {
     links[[nm]] <- "identity"
   }
 
+  # component k's view of the dpars: its own under their plain names,
+  # with the linear predictors the objective supplies beside them. A
+  # component whose accessors do not find them reads a mean that has
+  # saturated, and its density has no gradient there
   comp_dpars <- function(dpars_all, k) {
-    stats::setNames(
-      lapply(comps[[k]]$dpars, function(dp) dpars_all[[paste0(dp, k)]]),
-      comps[[k]]$dpars
-    )
+    out <- list()
+    for (dp in comps[[k]]$dpars) {
+      out[[dp]] <- dpars_all[[paste0(dp, k)]]
+      e <- dpars_all[[paste0(".eta_", dp, k)]]
+      if (!is.null(e)) out[[paste0(".eta_", dp)]] <- e
+    }
+    out
   }
   # log mixing weights: multinomial logit against the reference
   # component, one list entry per component in component order
