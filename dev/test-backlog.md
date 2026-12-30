@@ -4974,6 +4974,12 @@ none is a regression of this release.
 - MEDIUM (corpus): the reference of a quadrature case is searched on the
   user's tape (`dev/fitcorpus/reference.R`), so d-po-quadsd-sn's is wrong and
   d-sn-nest-limit's is not checked. It must read `cert_quad_value_fn()`.
+  CLOSED (2026-12-30): the reference and the gaps read each point with the
+  rule anchored at it (fc_quad_obj()). d-po-quadsd-sn's reference is now
+  244.100466 (243.992624 before, where the exact integral is 244.155), within
+  4e-8 of an independent integral in the case, and the fit is at it.
+  d-sn-nest-limit's stated limit is confirmed by a second search of the closed
+  form, 154.6475740 against 154.6475739.
 - LOW (fit; path elf_sawtooth_mark): d-po-elfsaw-ri is SHORT-WARNED on
   20 of 20 draws on 0.89.1, gap 1.8825, with frmtmb_cert_short. The
   parameters end up to 6.03 reference SEs from the reference (par_gap).
@@ -5192,7 +5198,27 @@ none is a regression of this release.
   and the SEs are NaN with lost_se (level se; two also short by code
   1). The flat test does not confirm the direction. The other 15 draws
   are certified with SEs within 1% of lm()'s.
-- MEDIUM. **An alias with no exact null reads "se" or "undetermined" by
+  CLOSED (2026-12-30): the weakest curvature, 4.6e-13 of the largest, was
+  read on the ridge's floor within that reading's error (6e-12 to 2.4e-11).
+  A reading below zero went to the objective, which measured it right; one of
+  1.2e-12 to 2.3e-12 sized the step test's step too short and was removed. A
+  reading within its error that the step test refuses now goes to the
+  objective. 20 of 20 draws
+  keep their standard errors.
+- LOW. **sigma's standard error is lost beside an alias far from zero.**
+  `y ~ 1 + (1 + x | g) + (1 + x | g2)`, g2 a relabeled g, x = 2000 + 3 z:
+  on 1 of 20 rounding draws (seed 1, draw 15) tier 3, which reads the
+  Hessian in the units of x, loses sigma with the alias ("subspace"),
+  warned. Predictions are right there since jcs_alias_root() takes the
+  alias out in the centered coordinates; vcov() and summary() still read
+  tier 3.
+- LOW. **A gen_extreme_value() fit at xi = -1 has standard errors up to 9
+  percent off.** d-po-gev-edge (warned, no maximum): 0.0584 for the
+  intercept on draws 0, 1, 2 and 4, where the exact Hessian at the point,
+  inverted in 400-bit arithmetic, gives 0.0536; draw 3 is exact. The Hessian
+  tier 3 reads is right to 1e-7, so the reading on the ridge's floor
+  (se_ridge_ritz()) is what moves it.
+- LOW. **An alias with no exact null reads "se" or "undetermined" by
   rounding.** A lost SE is "undetermined" with no test only on an exact
   null: a fixed design's, a mo() step no row reads, or two group terms
   on the same columns. Every other alias depends on the flat test's 1e-6
@@ -5214,6 +5240,11 @@ none is a regression of this release.
   A fix needs an exact null per kind (the olre test's cells, the mo()
   lowest-category direction at the estimate), or a rule that the olre
   verdict and lost_flat agree.
+  Lowered to LOW (2026-12-30): what varies is the label, not the warning.
+  Three aliased bodies (n-skewn-three-bodies, data seeds 107 to 126) warn on
+  20 of 20 fits, 15 "undetermined", 4 "se" and 1 "short", and 19 lose all
+  four aliased standard errors. Seed 113, called short, keeps two of them at
+  up to 31.1.
 - LOW, record. **A Frechet fit at nu = 1 reads undetermined if its edge
   check is off.** test-family-fitend.R mocks `frechet_fit_check()` off;
   the SE check's loss of nu and the mean intercept (nu - 1 = 4.9e-9) then
@@ -5865,7 +5896,7 @@ Record: `dev/round-20261209.md`. Lane hmmst filed no new item.
 
 ### From lane flat
 
-- MEDIUM. **The flat test reads an exact alias at the first-order error
+- LOW. **The flat test reads an exact alias at the first-order error
   of the stop.** The test file's own alias construction (two labels of
   one factor) under ML, data seeds 1 to 20, draw 0: missed on 7 of 20
   (ratio 1.26e-6 to 5.03e-6 and -1.59e-6 to -2.31e-6, max |gradient|
@@ -5879,6 +5910,9 @@ Record: `dev/round-20261209.md`. Lane hmmst filed no new item.
   design change for main; raising the constant is not supported (ML
   seed 18 reads 5.03e-6). Evidence: review `dev/reviews/2026-12-09-flat.md`
   finding 1, `dev/flat-rev-probe2.log`, `dev/flat-rev-probe4.log`.
+  Lowered to LOW (2026-12-30): two terms on one factor are now named by an
+  exact rule that reads no Hessian (re_alias_outer()), and the other kinds
+  warn on every seed (the entry above, "An alias with no exact null").
 - LOW. **The flat test's Richardson Jacobian costs 8 Laplace gradients
   per outer parameter.** Poisson, n = 4000, `(1 | g)` with 200 levels,
   ML: 10 covariates (np 12) 0.65 s against frm()'s 1.02 s (0.64 times);
@@ -5904,6 +5938,9 @@ Record: `dev/round-20261209.md`. Lane hmmst filed no new item.
   the integral. In the R1 design search, 14 of 16 run-off designs end the same
   way. The Laplace Gaussian anchors the rule poorly near the density's
   near-step edge.
+  Replayed 2026-12-30: still so, warned. Seeds 20261210, 20261211 and
+  20261213 end with frmtmb_quad_unsettled and a "short" certificate after 79
+  to 99 s.
 - MEDIUM, R2 scope (the start check). **A skew-normal fit stops quietly at an
   interior local maximum when the supremum is the half-normal limit (alpha ->
   infinity).** dstarts-nest.R, seed 20261212, quadrature = TRUE: every fit from
@@ -6993,6 +7030,11 @@ Record: `dev/seremeas-findings.md`.
   0.87.1, but lrb seed 3, where both builds give NaN and 0.88.0 warns.
   Silent at prediction, warned at the fit. Owner: centering beside a
   latent residual, and the SE check on a stopped fit.
+  CLOSED (2026-12-30), no longer occurs. The filed designs, seeds 1 to 3: 5
+  of 6 reach the standardized column's log-likelihood within 1e-6, lose the
+  same correlations ("boundary") and give fitted() standard errors within
+  3e-4 of its. osa seed 2 ends 1.4e-5 above its twin, warned (cert_short),
+  with fitted() standard errors 0.79 to 1.00 of the twin's (LOW).
 - LOW. **One SE the re-measure makes finite has no reference that decides
   it.** frmtmb.sample's test-flat-prior.R, `frm(y ~ x + (1 + x + z | g))`
   on its seed-5 data: theta_6 lost "flat" on 0.87.1 (NaN), 143.6 after
