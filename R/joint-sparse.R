@@ -221,7 +221,12 @@ jcs_joint_cov <- function(fit, white = jcs_white_wanted(fit), whole = FALSE,
     # base solve() refuses below its reciprocal-condition limit, and the fit
     # then takes the dense route, which inverts the whole `Q` as before: an
     # `unstr()` fit with 95 lost standard errors reads rcond 1.6e-101 here
-    Vf <- tryCatch(solve(S), error = function(e) NULL)
+    ra <- if (!is.null(Mfi) && !whole) {
+      tryCatch(jcs_alias_root(fit, sdr, S, Mfi), error = keep_missing(NULL))
+    }
+    Vf <- if (!is.null(ra)) tcrossprod(ra) else {
+      tryCatch(solve(S), error = function(e) NULL)
+    }
     if (is.null(Vf) || !all(is.finite(Vf))) return(NULL)
     meta <- list(null = NULL, flat = NULL, units = NULL, lost_pos = integer(0))
   }
@@ -254,10 +259,15 @@ jcs_joint_cov <- function(fit, white = jcs_white_wanted(fit), whole = FALSE,
 #' x = 2000 + 3 z, it took one of those with the alias on 14 of 20
 #' rounding draws, and fitted() through both terms had standard errors up
 #' to 2.7 percent below those of one term with the same covariance.
+#' Rounding decides that check's verdict too: on other draws it lost
+#' nothing, or gave the inverse's own reason ("nocurv"), and the inverse
+#' then carried the noise of the alias into those standard errors, up to
+#' 0.5 percent. The alias comes from the design, so it is taken out under
+#' each of these verdicts.
 #'
 #' @noRd
 jcs_alias_root <- function(fit, sdr, S, Mfi) {
-  if (!length(sdr$se_lost) || !all(sdr$se_lost == "flat") ||
+  if (!all(sdr$se_lost %in% c("flat", "nocurv")) ||
         any(sdr$se_flat_src %in% c("edge", "row", "joint"))) {
     return(NULL)
   }

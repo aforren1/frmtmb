@@ -134,6 +134,10 @@ test_that("an alias of two centered random-slope blocks has no one-term SE", {
   # There the check of the Hessian in the units of x took a direction the
   # data determine with the alias, on 14 of 20 rounding draws, and the
   # standard errors through both terms were up to 2.7 percent too small.
+  # On draws where that check lost nothing, or lost the split for another
+  # reason, they were up to 0.5 percent off. A fit that stops 1e-8 below
+  # its maximum can move a parameter by 1e-4 of its standard error, so
+  # the comparison allows 5e-4
   quiet <- c("Standard errors are not available",
              "the data do not determine a combination",
              "did not report convergence", "maximum absolute gradient")
@@ -169,14 +173,14 @@ test_that("an alias of two centered random-slope blocks has no one-term SE", {
                   data = transform(d, z = (x - 2000) / 3))
         nz <- transform(nd, z = (x - 2000) / 3)
         ref <- fitted(f1, newdata = nz)[, "Est.Error"]
-        expect_equal(both$value[, "Est.Error"], ref, tolerance = 1e-4,
+        expect_equal(both$value[, "Est.Error"], ref, tolerance = 5e-4,
                      info = lab)
         for (k in 1:6) {
           du <- transform(d, y = y * (1 + 2e-15 * k))
           fu <- allow_warnings(
             frm(y ~ 1 + (1 + x | g) + (1 + x | g2), data = du), quiet)
           expect_equal(lost_warnings(fitted(fu, newdata = nd))$value[
-            , "Est.Error"], ref, tolerance = 1e-4, info = paste(lab, k))
+            , "Est.Error"], ref, tolerance = 5e-4, info = paste(lab, k))
         }
       }
     }
