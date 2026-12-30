@@ -701,6 +701,52 @@ ar1_lpdf <- function(b, sdv, tphi, d) {
     0.5 * (sum(z1 * z1) + inv_omr2 * sum(e * e))
 }
 
+# ------------------------------------- compound symmetry, at O(d) ---
+
+#' The two eigenvalues of a compound symmetric correlation matrix, in
+#' logs, at its correlation parameter `t`.
+#'
+#' `rho = -a + (1 + a) p`, with `a = 1 / (d - 1)` and `p` the inverse
+#' logit of `t`, so `1 - rho = d / (d - 1) (1 - p)`, of multiplicity
+#' `d - 1`, and `1 + (d - 1) rho = d p`: neither needs the subtraction
+#' that a correlation next to its limit loses its digits to.
+#'
+#' @noRd
+cs_log_eigen <- function(t, d) {
+  list(within = log(d / (d - 1)) - RTMB::logspace_add(0 * t, t),
+       mean = log(d) - RTMB::logspace_add(0 * t, -t))
+}
+
+#' Log-density of a level-major `b` under compound symmetry with
+#' correlation parameter `t` and scales `sdv` (length `d`, or 1).
+#'
+#' `z' C^-1 z` is the sum of squares of `z` about its level's mean over
+#' the first eigenvalue plus `d` times that mean squared over the second.
+#' A dense covariance built from `rho` is singular to rounding from `t`
+#' about 37 and has few digits well before that: with one of the
+#' two sds small, a gaussian `cs(1 + x | g)` read -8263 for a negative
+#' log-likelihood of 1054.
+#'
+#' @noRd
+cs_lpdf <- function(b, sdv, t, d) {
+  n_levels <- length(b) %/% d
+  hom <- length(sdv) == 1L
+  z <- if (hom) b / sdv else b / rep(sdv, length.out = d * n_levels)
+  ldet_D <- if (hom) d * log(sdv) else sum(log(sdv))
+  # centered on each level's first value and then on the mean, so that the
+  # rounding of the mean of near-equal values is not divided by 1 - rho
+  z1 <- rep(z[(seq_len(n_levels) - 1L) * d + 1L], each = d)
+  r <- z - z1
+  dim(r) <- c(d, n_levels)
+  r <- r - rep(RTMB::colSums(r) / d, each = d)
+  dim(z) <- c(d, n_levels)
+  m <- RTMB::colSums(z) / d
+  ev <- cs_log_eigen(t, d)
+  -n_levels * (0.5 * d * log(2 * pi) + ldet_D +
+                 0.5 * ((d - 1) * ev$within + ev$mean)) -
+    0.5 * (exp(-ev$within) * sum(r * r) + d * exp(-ev$mean) * sum(m * m))
+}
+
 covstruct_core <- list(
   us = list(
     npar = by_dim(function(dim) dim + dim * (dim - 1L) / 2L),
@@ -845,13 +891,7 @@ covstruct_core <- list(
     sd_idx = by_dim(function(dim) seq_len(dim)),
     nll = function(b, theta, blk) {
       d <- blk[["dim"]]
-      sdv <- sd_floored(theta[seq_len(d)])
-      a <- 1 / (d - 1)
-      rho <- -a + (1 + a) / (1 + exp(-theta[d + 1L]))
-      C <- diag(d) * (1 - rho) + rho
-      Sigma <- C * (RTMB::matrix(sdv, ncol = 1) %*% RTMB::matrix(sdv, nrow = 1))
-      dim(b) <- c(d, length(b) %/% d)
-      sum(RTMB::dmvnorm(t(b), 0, Sigma, log = TRUE))
+      cs_lpdf(b, sd_floored(theta[seq_len(d)]), theta[d + 1L], d)
     },
     vcov = function(theta, blk) {
       d <- blk[["dim"]]
@@ -990,13 +1030,7 @@ covstruct_core[["homcs"]] <- list(
   npar = by_dim(function(dim) 2L),
   sd_idx = by_dim(function(dim) 1L),
   nll = function(b, theta, blk) {
-    d <- blk[["dim"]]
-    a <- 1 / (d - 1)
-    rho <- -a + (1 + a) / (1 + exp(-theta[2]))
-    C <- diag(d) * (1 - rho) + rho
-    Sigma <- sd2_floored(theta[1]) * C
-    dim(b) <- c(d, length(b) %/% d)
-    sum(RTMB::dmvnorm(t(b), 0, Sigma, log = TRUE))
+    cs_lpdf(b, sqrt(sd2_floored(theta[1])), theta[2], blk[["dim"]])
   },
   vcov = function(theta, blk) {
     d <- blk[["dim"]]
@@ -2226,27 +2260,28 @@ block_cor_prior <- function(bk) {
 #' Lower Cholesky factor of the equicorrelation matrix
 #' `(1 - rho) I + rho J`.
 #'
-#' Every row below the diagonal repeats one value per column, so the
-#' factor follows an O(d) recursion rather than the general O(d^3) one:
-#' with `t_j` the squared norm of row j's entries left of the diagonal,
-#' `L[j, j] = sqrt(1 - t_j)` and the shared below-diagonal entry is
-#' `(rho - t_j) / L[j, j]`. AD-safe.
+#' Every row below the diagonal repeats one value per column. With
+#' `u_j = 1 + (j - 1) rho`, `L[j, j]^2 = (1 - rho) u_j / u_(j-1)` and the
+#' shared entry below it is `rho (1 - rho) / (u_(j-1) L[j, j])`. `1 - rho`
+#' and `u_d` are the two eigenvalues, taken from `t` (cs_log_eigen())
+#' because they are the ones that vanish at the correlation's limits.
+#' AD-safe.
 #'
 #' @noRd
-cs_chol_cor <- function(rho, d) {
+cs_chol_cor <- function(t, d) {
   "[<-" <- RTMB::ADoverload("[<-")
+  ev <- cs_log_eigen(t, d)
+  omr <- exp(ev$within)
+  a <- 1 / (d - 1)
+  rho <- -a + (1 + a) / (1 + exp(-t))
   L <- RTMB::matrix(rep(rho * 0, d * d), d, d)
   L[1L, 1L] <- 1
   if (d > 1L) L[seq.int(2L, d), 1L] <- rho
-  tj <- rho * rho
   for (j in seq_len(d - 1L) + 1L) {
-    dj <- sqrt(1 - tj)
+    u0 <- 1 + (j - 2) * rho
+    dj <- sqrt(omr * (if (j < d) 1 + (j - 1) * rho else exp(ev$mean)) / u0)
     L[j, j] <- dj
-    if (j < d) {
-      cj <- (rho - tj) / dj
-      L[seq.int(j + 1L, d), j] <- cj
-      tj <- tj + cj * cj
-    }
+    if (j < d) L[seq.int(j + 1L, d), j] <- rho * omr / (u0 * dj)
   }
   L
 }
@@ -2301,15 +2336,10 @@ covstruct_core[["equalto"]]$chol_L <- function(theta, blk) {
 }
 covstruct_core[["cs"]]$chol_L <- function(theta, blk) {
   d <- blk[["dim"]]
-  a <- 1 / (d - 1)
-  rho <- -a + (1 + a) / (1 + exp(-theta[d + 1L]))
-  cs_chol_cor(rho, d) * exp(theta[seq_len(d)])
+  cs_chol_cor(theta[d + 1L], d) * exp(theta[seq_len(d)])
 }
 covstruct_core[["homcs"]]$chol_L <- function(theta, blk) {
-  d <- blk[["dim"]]
-  a <- 1 / (d - 1)
-  rho <- -a + (1 + a) / (1 + exp(-theta[2]))
-  cs_chol_cor(rho, d) * exp(theta[1])
+  cs_chol_cor(theta[2], blk[["dim"]]) * exp(theta[1])
 }
 covstruct_core[["ar1"]]$chol_L <- function(theta, blk) {
   rho <- theta[2] / sqrt(1 + theta[2]^2)

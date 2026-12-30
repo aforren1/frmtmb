@@ -224,3 +224,46 @@ test_that("the per-scale floor leaves the tape unchanged above it", {
     expect_false(identical(tn$obj$fn(p), old), info = nm)
   }
 })
+test_that("compound symmetry keeps its digits at the correlation's limits", {
+  # From a covariance built with 1 - rho, cs() lost its digits as the
+  # correlation neared a limit, and a gaussian cs(1 + x | g) read -8263 for
+  # a negative log-likelihood of 1054, which a fit can take for a maximum
+  nll <- function(s, b, th, d) {
+    frmtmb:::cs_entry(s)$nll(b, th, list(dim = d))
+  }
+  set.seed(1)
+  for (d in c(2L, 3L, 6L)) {
+    b <- stats::rnorm(4 * d)
+    s <- stats::rnorm(d, 0, 0.3)
+    B <- matrix(b, d)
+    # ordinary correlations, against the dense covariance
+    for (t in c(-3, 0, 2)) {
+      rho <- -1 / (d - 1) + d / (d - 1) * stats::plogis(t)
+      dense <- function(sdv) {
+        L <- chol((diag(d) * (1 - rho) + rho) * tcrossprod(sdv))
+        -4 * (d / 2 * log(2 * pi) + sum(log(diag(L)))) -
+          sum(backsolve(L, B, transpose = TRUE)^2) / 2
+      }
+      expect_equal(nll("cs", b, c(s, t), d), dense(exp(s)),
+                   tolerance = 1e-12)
+      expect_equal(nll("homcs", b, c(0.2, t), d), dense(rep(exp(0.2), d)),
+                   tolerance = 1e-12)
+    }
+    # at the limits, a field with every coefficient of a level equal has the
+    # density of the level's value where rho goes to 1: the contrasts add
+    # only their normalizing constant
+    u <- stats::rnorm(4)
+    for (t in c(30, 60, 300)) {
+      lsd <- 0.5 * (log(d / (d - 1)) - t)
+      con <- -4 * (d - 1) * (0.5 * log(2 * pi) + lsd) - 2 * log(d)
+      expect_equal(nll("homcs", rep(u, each = d), c(0, t), d),
+                   sum(stats::dnorm(u, log = TRUE)) + con, tolerance = 1e-12)
+    }
+    for (t in c(-30, 0, 30)) {
+      e <- frmtmb:::cs_entry("cs")
+      expect_equal(tcrossprod(as.matrix(e$chol_L(c(s, t), list(dim = d)))),
+                   e$vcov(c(s, t), list(dim = d)), tolerance = 1e-12,
+                   ignore_attr = TRUE)
+    }
+  }
+})
