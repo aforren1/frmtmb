@@ -5449,6 +5449,15 @@ CLOSED (2026-12-29): the rule is right, to 4e-4 of the exact integral at inner
   reach), is not reproduced: at the 5-digit point the review recorded the
   tape is NaN (`dev/dcorpus-tape-carpois.log`); it needs the unrounded
   point.
+  PARTLY CLOSED (2026-12-29): `rdm()` is fixed. Its survivor divided a
+  rounding error by the drift; against 256 bits it is now within 6e-10 at
+  drifts from 1e-60. With an alternative nobody chose, a fit had gained 3.1
+  in log-likelihood from the error (1 of 6 seeds), and all 6 were called
+  short instead of at the edge. `cs()` and `homcs()` are fixed as well:
+  their density is written from the matrix's two eigenvalues, without
+  `1 - rho`. `d-cs-slope-corlim` now gets the boundary message and the
+  standard errors of `(1 + x | g)`; the far point reads NaN, which a search
+  rejects, in place of -8263. The pole body is open.
 - **LOW. The slopes2 item "A random slope in a block with no intercept
   stops at a lower maximum with no warning" does not reproduce, and
   compared two models.** On its construction the default equals
@@ -5752,6 +5761,10 @@ a run on lane dcorpus's corpus (`dev/dcert-probe.R`, findings 6.1).
   them (draws 4 and 8) with the boundary message only. The gain is along a
   first threshold of 9295 beside raw powers x..x^7; the inner solve for
   the coefficients does not follow a move of the threshold there.
+  CLOSED (2026-12-29): `flat_axis_escape()` follows such an axis to its
+  maximum. The fit reaches 241.588413 on 8 of 8 draws, with no warning. The
+  same silent stop was 1.25 short on `test-se-axis.R`'s K = 2 design without
+  `(1 | g)` and 0.33 on its K = 3 design with it; both reach the maximum.
 - **MEDIUM. At the maximum, the same fit keeps a threshold SE that is
   provably too small, in silence, or loses every coefficient's SE.**
   This duplicates in part the 0.88.0 item "An unresolved row of a
@@ -5771,6 +5784,9 @@ a run on lane dcorpus's corpus (`dev/dcert-probe.R`, findings 6.1).
   outer_re_basis() replaced by NULL in the process (the Hessian then in
   par_units) loses nothing and gives 25464 to 25466 on 40 of 40.
   `dev/dcond-axisgap2.R`.
+  CLOSED (2026-12-29): the row is measured again from the objective in the
+  centered coordinates too. 25464 to 25466 on 8 of 8 draws, against the
+  conditional 25462, and nothing is lost.
 - **LOW. On a fit the optimizer steps in a design basis, the
   convergence check's trip wire fires at the maximum on every draw.**
   poisson `y ~ x + (1 | g)`, x = 1e6 + z, 400 rows, seed 101, 20 ulp
@@ -6319,6 +6335,8 @@ runs are in `dev/rel089-log.md`, "Final runs".
   is one of the 16 silent [JOIN] draws; the start check does not move
   it. The target of 15 silent draws was set on the old library; on
   rellib-r31 the same rule reads 16.
+  CLOSED (2026-12-29): the density of `cs()` no longer loses its digits at
+  the limit, and the fit gets the standard errors of `(1 + x | g)`.
 
 ## Filed at the 0.88.0 release (2026-12-07)
 
@@ -6883,6 +6901,13 @@ Record: `dev/seremeas-findings.md`.
   coordinates (this lane, not shipped) gave 4309.2 to 4309.4 on 9 of 20
   draws; 3 draws were measured but the reported SE did not follow (5506.6,
   4118.0, 4012.3), and 8 failed the measurement checks.
+  CLOSED (2026-12-29): the centered tape now takes an integrated beta in the
+  design's coordinates, as the user's tape does, which lowers its Hessian's
+  noise 300 times, and the unresolved row is measured again there. The
+  threshold's error is the twin's within 1e-3 on 24 of 24 fits. A gaussian
+  REML fit of x..x^7 lost every coefficient's error on 3 of 3 seeds and now
+  agrees with the twin within 1e-6. Cumulative x..x^7, seed 2, warns
+  frmtmb_cert_short, and its twin loses a standard error as well.
 
 ### From the consolidation
 
@@ -9004,6 +9029,10 @@ Record: `dev/squant-findings.md`.
   (`dev/reviews/squant-short-compat2.txt`). On data with a slope sd of
   1.5 both structures fit at code 0 with no condition, 20 of 20 (5
   seeds, quantiles 0.5 and 0.9, part (b)).
+  CLOSED (2026-12-29): the density of `cs()` no longer loses its digits at
+  the limit. Under gaussian(), student() and quantile_elf() both terms give
+  the boundary message, no warning and the same standard errors; student()
+  had lost the slope's.
 ### From lane drawdir
 
 Record: `dev/drawdir-findings.md`.
