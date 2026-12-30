@@ -1171,11 +1171,16 @@ autoscale_fit_sound <- function(fit) {
 #' every standard error it loses is a boundary one, a Newton step with
 #' the boundary held gains at most `grad_tol`, and nothing else warned;
 #' its largest gradient in its own units is within `grad_tol`; and what
-#' it loses is the correlation of two-dimensional `us()` blocks, the one
-#' boundary whose parameter is the same one in the user's coordinates (a
-#' covariance is singular in both or in neither). The value carries that
+#' it loses is a boundary of the user's coordinates too: the correlation
+#' of a two-dimensional `us()` block (a covariance is singular in both or
+#' in neither), or a covariance parameter of a block the centering `plan`
+#' leaves alone, whose map is at most a shift. The value carries that
 #' gradient as attribute `grad` and the standard-error analysis as `se`
-#' (prefit_cov_boundary()).
+#' (prefit_cov_boundary()), with each lost parameter's `kind`.
+#'
+#' Without the second, a flat `s(w)` beside a year slope, whose sd is at
+#' zero, kept the user's tape, and 4 of 8 such fits at the maximum warned
+#' that they had stopped short, from gradients of rounding up to 8e4.
 #'
 #' A random slope proportional to its intercept on a year column stops
 #' with the correlation at 1 in the centered coordinates, at code 1 and
@@ -1185,7 +1190,7 @@ autoscale_fit_sound <- function(fit) {
 #' is the same check on the same point.
 #'
 #' @noRd
-autoscale_fit_boundary <- function(fit) {
+autoscale_fit_boundary <- function(fit, plan = NULL) {
   cc <- fit$cache
   if (!is.environment(cc) || length(cc$conv_classes) ||
         !length(fit$opt$par)) {
@@ -1216,12 +1221,25 @@ autoscale_fit_boundary <- function(fit) {
       om$names[thpos[bk[["theta_idx"]][3L]]]
     }
   }))
+  # the parameters of the blocks the plan does not center
+  inside <- unlist(lapply(plan, function(pl) {
+    lapply(pl$z, function(zz) zz$cblock$theta)
+  }))
+  alone <- if (length(plan) && is.null(fit$frame[["map"]][["theta"]])) {
+    om$names[thpos[setdiff(seq_along(thpos), inside)]]
+  }
   k <- length(fit$opt$par)
   if (!length(lost) || !all(lost == "boundary") ||
-        !all(names(lost) %in% cor2) || !identical(dim(an$V), c(k, k))) {
+        !all(names(lost) %in% c(cor2, alone)) ||
+        !identical(dim(an$V), c(k, k))) {
     return(FALSE)
   }
-  structure(TRUE, grad = g, se = list(V = an$V, lost = lost))
+  kind <- (cc$se_boundary_kind %||% character(0))[names(lost)]
+  kind[is.na(kind) | names(lost) %in% cor2] <- "limit"
+  structure(TRUE, grad = g,
+            se = list(V = an$V, lost = lost,
+                      kind = stats::setNames(as.character(kind), names(lost)),
+                      cor = names(lost) %in% cor2))
 }
 
 #' Whether the reported fit may start from the pre-fit: `TRUE`, `FALSE`
@@ -2352,7 +2370,7 @@ autoscale_route_b <- function(pre, obj, opt, frame, plan = NULL) {
   # keeps the pre-fit's verdict (check_convergence())
   sound <- tryCatch(autoscale_fit_sound(sf), error = keep_missing(FALSE))
   bnd <- if (!isTRUE(sound)) {
-    tryCatch(autoscale_fit_boundary(sf), error = keep_missing(FALSE))
+    tryCatch(autoscale_fit_boundary(sf, plan), error = keep_missing(FALSE))
   }
   if (!isTRUE(sound) && !isTRUE(bnd)) return(NULL)
   ps <- tryCatch(outer_from_template(pre$template, obj, frame),
@@ -2367,8 +2385,11 @@ autoscale_route_b <- function(pre, obj, opt, frame, plan = NULL) {
   # trt + 0.01 z), and the user's own check then read its SEs 0.6
   # percent off the twin's
   if (isTRUE(bnd)) {
-    L <- match(names(attr(bnd, "se")$lost), outer_par_names(sf))
-    if (anyNA(L) || !all(abs(ps[L]) > se_cor_clamp_theta())) return(NULL)
+    se <- attr(bnd, "se")
+    L <- match(names(se$lost), outer_par_names(sf))
+    if (anyNA(L) || !all(abs(ps[L[se$cor]]) > se_cor_clamp_theta())) {
+      return(NULL)
+    }
   }
   rb <- tryCatch(autoscale_re_basis(frame, names(ps), pre$template[["theta"]]),
                  error = keep_missing(list()))
@@ -3075,8 +3096,8 @@ prefit_cov <- function(fit, H) {
 #' The covariance of the outer parameters of a fit reported at a
 #' pre-fit's boundary stop (autoscale_route_b(), autoscale_fit_boundary()),
 #' for cov_from_hessian(): the pre-fit's own analysis, which held each
-#' correlation at its limit in the centered coordinates, taken through
-#' the exact map, `J V J'`, with the same correlations held in the
+#' boundary parameter in the centered coordinates, taken through
+#' the exact map, `J V J'`, with the same parameters held in the
 #' user's coordinates. A two-dimensional block's covariance is singular
 #' in both coordinates or in neither, so each such correlation is at its
 #' limit in the user's too, and its parameter is past the clamp there.
@@ -3102,9 +3123,15 @@ prefit_cov_boundary <- function(fit, H) {
   L <- match(names(se$lost), nm)
   if (!identical(dim(J), c(k, k)) || !identical(dim(se$V), c(k, k)) ||
         !identical(dim(H), c(k, k)) || !length(L) || anyNA(L) ||
-        !all(abs(fit$opt$par[L]) > se_cor_clamp_theta())) {
+        !all(abs(fit$opt$par[L[se$cor]]) > se_cor_clamp_theta())) {
     return(NULL)
   }
+  # a parameter outside the centered blocks is the same one in both
+  # coordinates: no other moves it, and it moves no other
+  own <- L[!se$cor]
+  off <- J
+  diag(off) <- 0
+  if (any(abs(off[own, ]) > 1e-8) || any(abs(off[, own]) > 1e-8)) return(NULL)
   V <- J %*% se$V %*% t(J)
   V <- (V + t(V)) / 2
   V[L, ] <- 0
@@ -3128,7 +3155,7 @@ prefit_cov_boundary <- function(fit, H) {
   # what the boundary message names them (se_boundary_message())
   if (is.environment(fit$cache)) {
     kd <- fit$cache$se_boundary_kind %||% character(0)
-    kd[names(se$lost)] <- "limit"
+    kd[names(se$lost)] <- se$kind
     fit$cache$se_boundary_kind <- kd
   }
   list(V = V, shown = shown, lost = se$lost, null = null,

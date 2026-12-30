@@ -643,3 +643,33 @@ test_that("marginaleffects reads a centered fit's covariance where it can", {
   expect_lt(abs(a$std.error / b$std.error - 1), 1e-4,
             label = "REML average")
 })
+
+test_that("a zero variance outside the centered slope keeps the route", {
+  # A flat s(w) or a (1 | h) with no variance beside a year slope sent the
+  # fit back to the tape in the year's units, whose gradient there is
+  # rounding (up to 8e4): fits at the maximum warned that they had stopped
+  # short. The standardized column gives the same model
+  skip_on_cran()
+  set.seed(901)
+  g <- factor(rep(1:20, each = 15))
+  h <- factor(sample(rep(1:10, 30)))
+  z <- stats::rnorm(300)
+  d <- data.frame(g = g, h = h, w = stats::runif(300), x = 2000 + 0.03 * z)
+  d$y <- 0.5 + stats::rnorm(20, 0, 0.5)[g] +
+    (0.3 + stats::rnorm(20, 0, 0.5)[g]) * z + stats::rnorm(300)
+  dz <- d
+  dz$x <- (d$x - mean(d$x)) / stats::sd(d$x)
+  for (fo in list(y ~ s(w) + x + (1 + x | g), y ~ x + (1 + x | g) + (1 | h))) {
+    f <- allow_boundary(frm(fo, data = d))
+    fz <- allow_boundary(frm(fo, data = dz))
+    # the condition: a pre-fit stop at a boundary, reported there
+    expect_true(isTRUE(f$opt$prefit_point$boundary))
+    expect_identical(f$cert$level, fz$cert$level)
+    expect_lt(abs(as.numeric(logLik(f) - logLik(fz))), 1e-9)
+    # 1.6e-5 and 2.5e-5 off on the year's own tape
+    expect_lt(max(abs(fitted(f)[, "Est.Error"] /
+                        fitted(fz)[, "Est.Error"] - 1)), 1e-6)
+    expect_identical(names(f$cache$se_boundary_kind),
+                     names(fz$cache$se_boundary_kind))
+  }
+})
