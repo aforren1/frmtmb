@@ -502,9 +502,10 @@
 #' median, and at most 34. The skewness ran past 10 in 43 of them, where it was
 #' simulated at 1 to 10. In 40, `sderr` was off the exact estimate by more than a
 #' factor of 1.25 or `ar` by more than 0.3. `frmtmb.sample::frm_sample()` samples
-#' the model. A silent skew_normal() is right to be silent: at a coverage of 0.725,
-#' the exact estimate with this fit's standard error covers at 0.725 too, so the
-#' fault is the Wald interval and not the approximation.
+#' the model. Of the 13 fits without a warning, 10 were at the exact maximum and 3
+#' were 0.4 to 1.2 below it. Where the intervals of such fits covered at 0.725,
+#' the exact estimate with this fit's standard error covered at 0.725 too, so the
+#' fault there is the Wald interval and not the approximation.
 #'
 #' [frm()] refuses `cov = FALSE` after the inverse link before the fit, with its
 #' reason: no number from a fit says whether it reads true. `frm_sample()`

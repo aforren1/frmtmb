@@ -560,11 +560,11 @@ the true slope in 0.54 to 0.60 of the data sets at quantile 0.9 and in
 To bootstrap the rows, refit the model to rows sampled with
 replacement. The rows must be independent.
 
-\if{html}{\out{<div class="sourceCode r">}}\preformatted{est <- replicate(200, {
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{est <- replicate(200, \{
   i <- sample(nrow(dd), replace = TRUE)
   f <- suppressWarnings(update(fit, newdata = dd[i, ]))
   fixef(f, flatten = TRUE)
-})
+\})
 apply(est, 1, quantile, c(0.025, 0.975))
 }\if{html}{\out{</div>}}
 
