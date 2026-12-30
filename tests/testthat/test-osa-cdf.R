@@ -1,5 +1,5 @@
 # One-step-ahead residuals read off the family's CDF (osa_method = "cdf",
-# the default for a core family with a CDF, but an untruncated gaussian()).
+# the default for a core family with a CDF, but a plain gaussian()).
 #
 # Reference: with no group-level term the one-step predictive of a row is
 # its fitted distribution, so the residual of a count lies in
@@ -545,4 +545,37 @@ test_that("a fractional weight on a continuous response reads a fresh copy", {
   expect_true(all(is.na(r[1:2])))
   f <- d$w > 0
   expect_lt(max(abs(r[f] - ref[f])) / max(abs(ref[f])), 1e-10)
+})
+
+test_that("a censored continuous response is read on its window", {
+  # student() and asym_laplace() stopped in oneStepPredict() with an S4
+  # type error: a censored fit took the route that hands the density the
+  # osa object
+  set.seed(601)
+  n <- 200
+  x <- stats::rnorm(n)
+  cases <- list(
+    student = list(y = 1 + x + stats::rt(n, 6), fam = student(),
+                   F = function(q, dp) stats::pt((q - dp$mu) / dp$sigma,
+                                                 dp$nu)),
+    gaussian = list(y = 1 + x + stats::rnorm(n), fam = gaussian(),
+                    F = function(q, dp) stats::pnorm(q, dp$mu, dp$sigma)),
+    lognormal = list(y = exp(0.3 * x + stats::rnorm(n, 0, 0.5)),
+                     fam = lognormal(),
+                     F = function(q, dp) stats::plnorm(q, dp$mu, dp$sigma)))
+  for (nm in names(cases)) {
+    cs <- cases[[nm]]
+    w <- stats::quantile(cs$y, c(0.1, 0.85), names = FALSE)
+    d <- data.frame(x = x, y = pmin(pmax(cs$y, w[1L]), w[2L]),
+                    cc = ifelse(cs$y < w[1L], "left",
+                                ifelse(cs$y > w[2L], "right", "none")))
+    fit <- frm(y | cens(cc) ~ x, family = cs$fam, data = d)
+    r <- osa_r(fit)
+    u <- d$cc == "none"
+    expect_true(all(is.na(r[!u])), info = nm)
+    dp <- lapply(osa_dp(fit), function(v) rep_len(v, n)[u])
+    lo <- cs$F(w[1L], dp)
+    ref <- stats::qnorm((cs$F(d$y[u], dp) - lo) / (cs$F(w[2L], dp) - lo))
+    expect_lt(max(abs(r[u] - ref)) / max(abs(ref)), 1e-8)
+  }
 })

@@ -68,3 +68,20 @@ test_that("three components take a formula for exactly two thetas", {
   f0 <- frm(bf(y ~ 1) + mixture(gaussian(), gaussian()), data = d)
   expect_true(all(c("theta1", "theta2") %in% variables(f0)))
 })
+
+test_that("a mixture simulates one row", {
+  # the simulator's weights lost their row dimension: predict() stopped
+  # with "incorrect number of dimensions"
+  set.seed(1)
+  x <- stats::rnorm(200)
+  y <- ifelse(stats::runif(200) < 0.4, -2, 2) + 0.3 * x +
+    stats::rnorm(200, 0, 0.5)
+  fit <- frm(y ~ x, data = data.frame(x, y),
+             family = mixture(gaussian(), gaussian()))
+  set.seed(2)
+  p <- predict(fit, newdata = data.frame(x = 0), ndraws = 2000,
+               summary = FALSE)
+  expect_identical(dim(p), c(2000L, 1L))
+  m <- as.numeric(fitted(fit, newdata = data.frame(x = 0))[, "Estimate"])
+  expect_lt(abs(mean(p) - m), 4 * stats::sd(p) / sqrt(2000) + 0.15)
+})

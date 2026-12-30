@@ -29,12 +29,13 @@ brms's \code{residuals()} takes \code{newdata} in this position; this one
 has always taken \code{type} there, so give \code{newdata} by name.}
 
 \item{osa_method}{Method for \code{\link[TMB:oneStepPredict]{TMB::oneStepPredict()}}. The default
-is \code{"cdf"} for an uncensored core family with a CDF: each row is
-read against its family's own CDF, inside its own \code{trunc()} window,
+is \code{"cdf"} for a core family with a CDF: each row is
+read against its family's own CDF, inside its own \code{trunc()} window
+and its censoring window,
 and a count is randomized over its own step of that CDF. An
-untruncated, unweighted \code{gaussian()} defaults to \code{"fullGaussian"},
-which is exact for a gaussian response. A censored, ordinal or
-CDF-less response uses \code{"oneStepGeneric"}, with the integration
+untruncated, uncensored, unweighted \code{gaussian()} defaults to
+\code{"fullGaussian"}, which is exact for a gaussian response. An ordinal
+or CDF-less response uses \code{"oneStepGeneric"}, with the integration
 domain and discrete support taken from the \code{trunc()} bounds or the
 censoring window, which must then be the same for every row. On a
 count, \code{"oneStepGeneric"} needs a finite \code{discreteSupport}, and the
@@ -152,9 +153,8 @@ is renormalized on \code{F(hi) - F(lo)}. A count is read on the integer
 lattice, as its censoring bound is (left censoring at \code{k} is
 \code{Y <= k}, right censoring \code{Y > k}; see \code{\link[=frmtmb_family]{frmtmb_family()}}): an
 uncensored count lies in \verb{lo + 1, ..., hi}, and its residual is
-randomized over its own step of the renormalized CDF. A core count
-family with a CDF takes \code{osa_method = "cdf"} there, and a continuous
-family \code{"oneStepGeneric"} by default, which \code{"cdf"} reproduces.
+randomized over its own step of the renormalized CDF. A core
+family with a CDF takes \code{osa_method = "cdf"} there.
 \code{\link[=dharma_residuals]{dharma_residuals()}} covers what is refused here: it scores each
 censored row on the event it observes, with any censoring times and
 an interval included (see its section "Censored responses").

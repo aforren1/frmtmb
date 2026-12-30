@@ -2578,8 +2578,10 @@ ce_me_band <- function(df, x, nd, re_formula, resp, dpar, anl, prob) {
   df$se__ <- sqrt((as.numeric(cf) * mm$slope)^2 + mm$var)
   # no standard error where the exact mean is infinite (fitted_me_moments())
   if (any(mm$inf)) df$se__[mm$inf] <- NA_real_
-  df$lower__ <- me_band_end(mm, cf, (1 - prob) / 2)
-  df$upper__ <- me_band_end(mm, cf, 1 - (1 - prob) / 2)
+  # a row with no draw keeps the band it came with
+  at <- mm$drawn
+  df$lower__[at] <- me_band_end(mm, cf, (1 - prob) / 2)[at]
+  df$upper__[at] <- me_band_end(mm, cf, 1 - (1 - prob) / 2)[at]
   df
 }
 

@@ -5215,6 +5215,12 @@ fitted_response_band <- function(out, object, rs, rnm, dpar, se, probs, mm) {
     for (i in seq_along(probs)) {
       out[, qc[i]] <- me_band_end(mm, cf, probs[i])
     }
+    still <- which(!mm$drawn)
+    if (length(still)) {
+      out[still, ] <- fitted_response_band(
+        out[still, , drop = FALSE], object, rs, rnm, dpar,
+        as.numeric(se)[still], probs, NULL)
+    }
     return(out)
   }
   link <- if (!is.null(hook) && all(m0 > 0 & m0 < 1, na.rm = TRUE)) {
@@ -5346,7 +5352,15 @@ prob_band_draw <- function(out, probs, mm, up) {
 prob_band_quantiles <- function(out, probs, mm = NULL, upper = 1) {
   q <- setdiff(seq_len(dim(out)[2L]), 1:2)
   up <- rep_len(upper, dim(out)[1L])
-  if (!is.null(mm)) return(prob_band_draw(out, probs, mm, up))
+  if (!is.null(mm)) {
+    res <- prob_band_draw(out, probs, mm, up)
+    still <- which(!mm$drawn)
+    if (length(still)) {
+      res[still, , ] <- prob_band_quantiles(out[still, , , drop = FALSE],
+                                            probs, NULL, up[still])
+    }
+    return(res)
+  }
   for (k in seq_len(dim(out)[3L])) {
     mk <- as.numeric(out[, 1L, k]) / up
     pk <- mk
@@ -5440,6 +5454,7 @@ fitted_me_moments <- function(object, newdata, re_formula, resp, dpar,
   }
   val <- me_node_value(object, loads, what)
   v0 <- val(0)
+  drawn <- me_rows_drawn(loads, NROW(v0))
   loads <- me_keep_dirs(loads, val, v0, rn)
   val <- me_node_value(object, loads, what)
   r <- length(loads$dirs)
@@ -5453,7 +5468,7 @@ fitted_me_moments <- function(object, newdata, re_formula, resp, dpar,
     if (mean_only) return(list(mean = drop(m1)))
     return(list(mean = drop(m1), var = drop(m1^2 * expm1(s2)),
                 plug = drop(v0), slope = drop(exp(s2 / 2) + 0 * v0),
-                grad = drop(v0), s2 = loads$s2, val = val))
+                grad = drop(v0), s2 = loads$s2, val = val, drawn = drawn))
   }
   div <- me_mean_diverges(object, rspec, loads, dpar)
   proved <- div
@@ -5515,7 +5530,7 @@ fitted_me_moments <- function(object, newdata, re_formula, resp, dpar,
   slope <- ifelse(abs(grad) > 0, gmean / grad, 1)
   out <- list(mean = drop(me_na_rows(mo$m1, inf)), var = drop(v),
               plug = drop(v0), slope = drop(slope), grad = drop(grad),
-              s2 = loads$s2, val = val, inf = inf)
+              s2 = loads$s2, val = val, inf = inf, drawn = drawn)
   if (r > 1L) {
     b <- me_band_dir(val, r, if (div) me_gh_div else 41L)
     out$val <- b$val
@@ -6630,9 +6645,8 @@ residuals_unsupported <- c(
 #' lattice, as its censoring bound is (left censoring at `k` is
 #' `Y <= k`, right censoring `Y > k`; see [frmtmb_family()]): an
 #' uncensored count lies in `lo + 1, ..., hi`, and its residual is
-#' randomized over its own step of the renormalized CDF. A core count
-#' family with a CDF takes `osa_method = "cdf"` there, and a continuous
-#' family `"oneStepGeneric"` by default, which `"cdf"` reproduces.
+#' randomized over its own step of the renormalized CDF. A core
+#' family with a CDF takes `osa_method = "cdf"` there.
 #' [dharma_residuals()] covers what is refused here: it scores each
 #' censored row on the event it observes, with any censoring times and
 #' an interval included (see its section "Censored responses").
@@ -6711,12 +6725,13 @@ residuals_unsupported <- c(
 #'   brms's `residuals()` takes `newdata` in this position; this one
 #'   has always taken `type` there, so give `newdata` by name.
 #' @param osa_method Method for [TMB::oneStepPredict()]. The default
-#'   is `"cdf"` for an uncensored core family with a CDF: each row is
-#'   read against its family's own CDF, inside its own `trunc()` window,
+#'   is `"cdf"` for a core family with a CDF: each row is
+#'   read against its family's own CDF, inside its own `trunc()` window
+#'   and its censoring window,
 #'   and a count is randomized over its own step of that CDF. An
-#'   untruncated, unweighted `gaussian()` defaults to `"fullGaussian"`,
-#'   which is exact for a gaussian response. A censored, ordinal or
-#'   CDF-less response uses `"oneStepGeneric"`, with the integration
+#'   untruncated, uncensored, unweighted `gaussian()` defaults to
+#'   `"fullGaussian"`, which is exact for a gaussian response. An ordinal
+#'   or CDF-less response uses `"oneStepGeneric"`, with the integration
 #'   domain and discrete support taken from the `trunc()` bounds or the
 #'   censoring window, which must then be the same for every row. On a
 #'   count, `"oneStepGeneric"` needs a finite `discreteSupport`, and the
@@ -7458,14 +7473,16 @@ residual_values <- function(object, type = c("response", "pearson",
     # precision. An extension's family keeps its own route, because an
     # extension's `cdf` need not be a CDF of the response alone (the
     # Wiener first-passage families).
-    # A censored count takes "cdf" too, its tails read on the window the
-    # censoring leaves (osa_cdf_tails()); a censored continuous response
-    # keeps "oneStepGeneric", whose exact quadrature "cdf" reproduces
+    # A censored response takes "cdf" too, its tails read on the window the
+    # censoring leaves (osa_cdf_tails()): "oneStepGeneric" there stopped
+    # on student() and asym_laplace(), whose densities do not take the osa
+    # object
     wv <- av0[["weights"]]
     weighted <- !is.null(wv) && any(wv != 1)
-    cdf_default <- (is.null(cb) || disc) && !ordinal && osa_has_cdf(fam) &&
+    cdf_default <- !ordinal && osa_has_cdf(fam) &&
       identical(frm_family_package(fam), "frmtmb") &&
-      (!identical(fam[["family"]], "gaussian") || !is.null(tb) || weighted)
+      (!identical(fam[["family"]], "gaussian") || !is.null(tb) ||
+         !is.null(cb) || weighted)
     method <- osa_method %||%
       if (cdf_default) "cdf"
       else if (!is.null(tb) || !is.null(cb) || ordinal) "oneStepGeneric"

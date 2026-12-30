@@ -237,6 +237,9 @@ test_that("a lognormal whose sigma reads a draw has no mean, NA", {
   expect_lt(abs(f[2, "Estimate"] /
                   exp(dm_lp(fit, nd[2, ], "mu") + sg^2 / 2) - 1), 1e-12)
   expect_true(is.finite(f[2, "Est.Error"]))
+  # its band is the one it has alone: both ends fell on the estimate
+  expect_equal(f[2, ], fitted(fit, newdata = nd[2, ])[1, ],
+               tolerance = 1e-10)
   # a sweep of the draw's size on sigma: NA and said at every size; the
   # rule's moments stay behind it for the band
   set.seed(7101)
@@ -663,4 +666,20 @@ test_that("a category band under me() is the draw's quantiles", {
   expect_equal(ce0$lower__, stats::plogis(stats::qlogis(pk) -
                                             stats::qnorm(0.975) * sl),
                tolerance = 1e-12)
+})
+
+test_that("a seen level keeps its category bands beside a new level", {
+  # the draw's band divides by the row's own draw variance, which is 0 here
+  set.seed(12)
+  g <- factor(rep(1:15, each = 20))
+  x <- stats::rnorm(300)
+  y <- factor(findInterval(0.8 * x + stats::rnorm(15)[g] + stats::rlogis(300),
+                           c(-1, 1)) + 1, ordered = TRUE)
+  fit <- frm(y ~ x + (1 | g), data = data.frame(x, g, y),
+             family = cumulative())
+  nd <- data.frame(x = 0.5, g = c("new", "3"))
+  both <- fitted(fit, newdata = nd, allow_new_levels = TRUE)
+  alone <- fitted(fit, newdata = nd[2, ])
+  expect_equal(both[2, , ], alone[1, , ], tolerance = 1e-10)
+  expect_true(all(both[1, "Q2.5", ] < both[1, "Q97.5", ]))
 })

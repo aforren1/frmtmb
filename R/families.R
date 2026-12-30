@@ -6923,8 +6923,9 @@ mixture_build <- function(comps, groups, ref, refcat_na = FALSE) {
     )),
     sim = function(dpars, aterms, n) {
       lp <- log_pi(dpars)
-      P <- vapply(lp, function(l) rep(exp(l), length.out = n),
-                  numeric(n))
+      # a matrix at one row too, where vapply() gives a vector
+      P <- matrix(vapply(lp, function(l) rep(exp(l), length.out = n),
+                         numeric(n)), n)
       ks <- vapply(seq_len(n), function(i) {
         sample.int(K, 1L, prob = P[i, ])
       }, integer(1))

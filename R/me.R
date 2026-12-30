@@ -935,6 +935,19 @@ me_gh_moments <- function(val, r, K, second = TRUE) {
   list(m1 = m1, m2 = m2)
 }
 
+#' Whether each of `n` rows holds a draw at all: beside a new level, a row
+#' of a level the fit saw holds none, and its band is the ordinary one.
+#'
+#' @noRd
+me_rows_drawn <- function(loads, n) {
+  out <- logical(n)
+  for (d in unlist(loads$dirs, recursive = FALSE, use.names = FALSE)) {
+    m <- as.matrix(d)
+    out <- out | rep_len(rowSums(abs(m)) > 0, n)
+  }
+  out
+}
+
 #' Whether the exact mean over a new row's draws is infinite, decided from
 #' the model and not from the numbers: a lognormal mean is
 #' `exp(mu + sigma^2 / 2)`, and a normal draw on `sigma`'s log link gives
@@ -1249,7 +1262,9 @@ me_rule_tol <- c(1e-3, 0.02)
 #'
 #' @noRd
 me_band_end <- function(mm, se_coef, p) {
-  # the coefficients' share against the draw's own variance on the response
+  # rows that hold a draw only (me_rows_drawn()): without one there is no
+  # variance to take a share of, and the ends fell on the estimate.
+  # The coefficients' share against the draw's own variance on the response
   # scale: the first predictor's gradient alone understates the draw when others
   # read the term, up to 3.3 times too wide on me() in mu and zi
   extra <- ifelse(mm$var > 0, as.numeric(se_coef)^2 / mm$var, 0)
