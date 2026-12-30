@@ -5637,6 +5637,9 @@ a run on lane dcorpus's corpus (`dev/dcert-probe.R`, findings 6.1).
   can depend on the platform (the run forces the code; OpenBLAS not
   run). The importance-rounds, "Hessian is not positive definite" and
   sawtooth warnings set the same flag (reading).
+  CLOSED (2026-12-29): only a verdict that the stop is short sets the flag
+  now. Four separated bernoulli fits with (1 | g) give the same warning
+  with nlminb's own code and with code 1 forced on every run.
 - MEDIUM. **A family fit check or the nonlinear flat message removes
   every lost-SE verdict, not only its own parameters.**
   `se_explained_pars()` returns `family = TRUE` for these, and
@@ -5646,6 +5649,9 @@ a run on lane dcorpus's corpus (`dev/dcert-probe.R`, findings 6.1).
   warning and no boundary message on 20 of 20 ulp draws, although the
   analysis lost `boundary`; without the alias, `frmtmb_boundary_fit` on
   20 of 20. Objective 101.1147038 both ways.
+  CLOSED (2026-12-29): `se_explained_pars()` names parameters only, and the
+  certificate, summary() and diagnose() each name both causes on this
+  design (seed 80).
 - MEDIUM. **frmtmb.latent's `hmm_starts()` muffles its refits'
   conditions and calls a refit "converged" that `frm()` warns on (shown at
   `frmtmb_control(grad_tol = 1e-9)` only).** It
@@ -6427,12 +6433,21 @@ runs are in `dev/rel089-log.md`, "Final runs".
   (dev/parity4-bareacc.R). A form that keeps the digits at about 1.5 times
   needs a cheaper Binet remainder or an atomic. 0.87.1's `xbeta()` blend
   keeps its own form. 0.87.1 follow-up.
+  CLOSED (2026-12-29): all four families read `log_dbeta_dev()`, Loader's
+  form with a shifted Stirling series and no lgamma(). Against 256 bits:
+  3e-14 up to phi 1e4, 1e-13 at 1e6, 2e-12 at 1e8. A fit with (1 | g) takes
+  1.3 to 1.4 times as long, and xbeta() 0.3 times. The loss was not only
+  digits: from phi 1e6, 2 of 6 Beta() fits at their maximum warned
+  frmtmb_cert_short, and 6 of 6 at 1e8; none does now. At 1e10 and above
+  most still warn.
 - LOW. **0.87.1's `log_dbeta_blend()` (xbeta's interior density) is NaN
   where `z` is subnormal at a small phi.** Its deviance branch forms
   `p / z`, which overflows, and the blend's weight of 0 carries the NaN:
   every `z` near 1e-320 from phi 1e-8 to 0.56 (dev/parity4-bd0proto.R,
   rellib-r27). xbeta's `z` is at least `kappa / (1 + 2 kappa)`, so a fit
   meets it only at a subnormal kappa.
+  CLOSED (2026-12-29): the blend is gone; `log_dbeta_dev()` forms no
+  quotient by `z`.
 - LOW. **frmtmb.sample `rhat()` and `neff_ratio()` ignored an argument they
   do not have** (`variable = "x"`), where brms errors. 0.87.1 follow-up.
   CLOSED in the round of 2026-12-05 (lane parity4): both call frm_check_dots(..., .allow = "inc_warmup").
@@ -6446,6 +6461,10 @@ runs are in `dev/rel089-log.md`, "Final runs".
   for rows that sum to 1 within 1.5e-8 would hold it, at the cost the beta
   families cost (5.1 times a fit, above). Not done in the round of
   2026-12-05, for that cost.
+  2026-12-29: the form the beta families took holds 1e-13 at phi 1e8 here
+  too, but a fit with (1 | g) and K = 3 takes 1.7 times as long, and
+  dirichlet2() 3.8 times, since its total ties the categories together in
+  the Hessian. Over the 1.5 limit, so not taken.
 - LOW. **`lbeta_ad()` returns NaN where one shape is below 1e-308 of the
   other.** The ordering its weight sets to 0 reads lgamma_shift_diff(a, b)
   with b / a overflowing, and 0 * Inf is NaN: lbeta_ad(2^-1074, 1) is NaN
@@ -6838,6 +6857,9 @@ Record: `dev/seremeas-findings.md`.
   fitted() is NaN (`dev/seremeas-routes.R lane`). A dpar with a
   reporting hook (a mixture weight) and the category probabilities of
   an ordinal or categorical fit are not asked either.
+  CLOSED (2026-12-29): predict() warns (frmtmb_se_lost_prediction) and
+  names the rows of newdata that fitted() gives no standard error. The
+  draws stay as they were: they hold the parameter at its estimate.
 - **LOW. diagnose() says every other standard error is NaN where they
   are finite.** On the cumulative REML fit of x..x^5 with `(1 | g)`
   whose group log sd runs to -354.9 (seed 2), its flat-parameter note
@@ -6875,6 +6897,9 @@ Record: `dev/seremeas-findings.md`.
   not identified. The same on the dense route of silent3's own build.
   With autoscale = FALSE the fits stay off the limit and the SE is NaN
   with one warning. Silent. Owner: the alias null's cosine test.
+  LOWERED to LOW (2026-12-29): the standard errors are still finite (0.3 to
+  101, seeds 1 to 3), but every fit now warns frmtmb_cert_short, two of the
+  three frmtmb_cert_undetermined as well.
 - MEDIUM. **A nonlinear pole body with a centered random slope on its
   numerator stops 556 to 623 below the hole start's maximum.**
   `a / (x + b)`, `a ~ 1 + (1 + t | g)`, b ~ 1, band data
@@ -9376,6 +9401,9 @@ Lane record: `dev/selimit2-findings.md`.
   Certify a mixing weight's end, single or joint, by holding the rows it
   moves by less than `se_sep_move` and checking each row's side, as for
   the mean families.
+  LOWERED to LOW (2026-12-29): with the reversed pair 1e-2, 1e-4 or 1e-6
+  apart the fit is finite, code 0 and quiet. Only the 1e-8 pair still reads
+  as separated, a gap of 5e-9 of the range of z.
 - **MEDIUM. asym_laplace() has no Hessian standard error by design**
   (items 3389 and 3575). Every fit measured (dev/cdfs-dbg14.R's data,
   gaussian data, a fixed quantile, zero_inflated_asym_laplace) stops
