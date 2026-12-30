@@ -119,7 +119,9 @@ test_that("the rule's escape takes alpha off its point on every rounding", {
   # local builds), are left out for the cost: the
   # rules the escape tapes at its endings. The data of the two designs
   # before it in the original script (ALPHAX seed 11) are drawn first,
-  # as there
+  # as there. Without the start check: the likelihood is nearly level far
+  # out, so one of its starts can end a little higher by rounding, and the
+  # fit it puts in place never sat on the point and has no record
   skip_on_cran()
   sn <- function(n, alpha) {
     dl <- alpha / sqrt(1 + alpha^2)
@@ -169,7 +171,8 @@ test_that("the rule's escape takes alpha off its point on every rounding", {
     # reaches the test
     fit <- allow_warnings(
       frm(fo, family = skew_normal(), data = d, quadrature = TRUE,
-          start = list(betad = c(0, 0, 0))),
+          start = list(betad = c(0, 0, 0)),
+          control = frmtmb_control(starts = 0)),
       allowed = c("Optimizer did not report convergence",
                   "Large maximum absolute gradient at the optimum",
                   "quadrature = TRUE did not settle the Gauss-Kronrod rule",
@@ -189,7 +192,8 @@ test_that("the rule's escape takes alpha off its point on every rounding", {
     # and the fit is not short against the Laplace fit, which escapes on
     # its own objective, both scored exactly
     lap_fit <- frm(fo, family = skew_normal(), data = d,
-                   start = list(betad = c(0, 0, 0)))
+                   start = list(betad = c(0, 0, 0)),
+                   control = frmtmb_control(starts = 0))
     expect_gt(exact(fit$opt$par, d), exact(lap_fit$opt$par, d))
   }
 })
