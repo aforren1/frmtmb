@@ -131,6 +131,9 @@ test_that("an alias of two centered random-slope blocks has no one-term SE", {
   # At the maximum, where the correlation is within 1e-6 of -1 in the
   # units of x, the null read from the raw covariances mixed the alias
   # with directions that move the fit, and that prediction read 0 to 101.
+  # There the check of the Hessian in the units of x took a direction the
+  # data determine with the alias, on 14 of 20 rounding draws, and the
+  # standard errors through both terms were up to 2.7 percent too small.
   quiet <- c("Standard errors are not available",
              "the data do not determine a combination",
              "did not report convergence", "maximum absolute gradient")
@@ -165,9 +168,16 @@ test_that("an alias of two centered random-slope blocks has no one-term SE", {
         f1 <- frm(y ~ 1 + (1 + z | g),
                   data = transform(d, z = (x - 2000) / 3))
         nz <- transform(nd, z = (x - 2000) / 3)
-        expect_equal(both$value[, "Est.Error"],
-                     fitted(f1, newdata = nz)[, "Est.Error"],
-                     tolerance = 0.01, info = lab)
+        ref <- fitted(f1, newdata = nz)[, "Est.Error"]
+        expect_equal(both$value[, "Est.Error"], ref, tolerance = 1e-4,
+                     info = lab)
+        for (k in 1:6) {
+          du <- transform(d, y = y * (1 + 2e-15 * k))
+          fu <- allow_warnings(
+            frm(y ~ 1 + (1 + x | g) + (1 + x | g2), data = du), quiet)
+          expect_equal(lost_warnings(fitted(fu, newdata = nd))$value[
+            , "Est.Error"], ref, tolerance = 1e-4, info = paste(lab, k))
+        }
       }
     }
   }

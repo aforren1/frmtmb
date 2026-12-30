@@ -204,6 +204,16 @@ jcs_joint_cov <- function(fit, white = jcs_white_wanted(fit), whole = FALSE,
       Vfu <- Vf
       Vf <- Mfi %*% Vf %*% t(Mfi)
       if (!is.null(Rf)) Rf <- Mfi %*% Rf
+      S <- as.matrix(Q[f, f, drop = FALSE]) +
+        as.matrix(Matrix::crossprod(Qrf, J))
+      ra <- tryCatch(jcs_alias_root(fit, sdr, S, Mfi),
+                     error = keep_missing(NULL))
+      if (!is.null(ra)) {
+        Vf <- tcrossprod(ra)
+        Mf <- as.matrix(M[f, f, drop = FALSE])
+        Vfu <- tcrossprod(Mf %*% ra)
+        if (!is.null(Rf)) Rf <- ra
+      }
     }
   } else {
     S <- as.matrix(Q[f, f, drop = FALSE]) +
@@ -226,6 +236,43 @@ jcs_joint_cov <- function(fit, white = jcs_white_wanted(fit), whole = FALSE,
        Vrest = NULL,
        lost_why = if (length(why) == length(lost)) why[!is.na(lost)],
        limit_range = meta$limit_range, repaired = repair)
+}
+
+#' The factor of the outer covariance of a centered fit with an exact
+#' alias of group terms (re_alias_outer()): the inverse of `S`, the outer
+#' block of the centered precision with the inner positions taken out,
+#' over the complement of the alias. `Mfi` carries the alias into the
+#' centered coordinates. NULL where the complement is not well
+#' conditioned, or where a parameter is lost for more than its curvature
+#' (an sd at zero, a limit, a bound); the repaired covariance then stands.
+#' Well conditioned there, the complement shows that nothing but the
+#' alias is flat, whatever the check lost beside it.
+#'
+#' The standard-error check removes the alias from the Hessian in the
+#' user's units, where a direction the data determine is as small as the
+#' alias is: with `(1 + x | g) + (1 + x | g2)`, g2 a relabeled g and
+#' x = 2000 + 3 z, it took one of those with the alias on 14 of 20
+#' rounding draws, and fitted() through both terms had standard errors up
+#' to 2.7 percent below those of one term with the same covariance.
+#'
+#' @noRd
+jcs_alias_root <- function(fit, sdr, S, Mfi) {
+  if (!length(sdr$se_lost) || !all(sdr$se_lost == "flat") ||
+        any(sdr$se_flat_src %in% c("edge", "row", "joint"))) {
+    return(NULL)
+  }
+  U <- re_alias_outer(fit)
+  if (is.null(U) || nrow(U) != nrow(S)) return(NULL)
+  D <- sqrt(pmax(diag(S), 0))
+  if (!all(is.finite(S)) || !all(D > 0)) return(NULL)
+  q <- qr((Mfi %*% U) * D)
+  if (q$rank >= nrow(S)) return(NULL)
+  W <- qr.Q(q, complete = TRUE)[, -seq_len(q$rank), drop = FALSE] / D
+  H <- crossprod(W, S %*% W)
+  H <- (H + t(H)) / 2
+  ev <- eigen(H, symmetric = TRUE, only.values = TRUE)$values
+  if (min(ev) <= se_reparam_floor * max(ev)) return(NULL)
+  W %*% backsolve(chol(H), diag(ncol(W)))
 }
 
 # A block of a sparse joint covariance as a dense matrix: `V[i, j]` at
