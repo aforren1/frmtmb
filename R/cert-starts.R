@@ -715,8 +715,12 @@ cert_starts_route <- function(fit, recs, re_recs, k, held, refit) {
   # replaced the verdict (an ALD quantile run out to 0 and a nonlinear
   # body's pole wall reported "moved", without it)
   nomax <- cert_starts_nomax(fit, recs)
-  if (length(nomax)) {
-    if (is.environment(fit$cache)) fit$cache$cert_starts_nomax <- nomax
+  # and no start ends above a maximum that ald_polish() has proved the
+  # highest: the check took half of such a fit's time at 5000 rows
+  if (length(nomax) || isTRUE(fit$opt$ald_cert$global)) {
+    if (length(nomax) && is.environment(fit$cache)) {
+      fit$cache$cert_starts_nomax <- nomax
+    }
     cert_replay(held)
     return(list(fit = fit, records = recs))
   }

@@ -349,6 +349,115 @@ test_that("a quantile model on skewed errors is searched to its end", {
   expect_no_match(conditionMessage(w), "work cap", fixed = TRUE)
 })
 
+# the state ald_qmodel_search() hands its bounds, with rows at `lam` of the
+# way between the quantile model's two ends
+ald_qm_state <- function(x, y, lam, w = rep(1, length(y))) {
+  list2env(list(X = cbind(1, x), y = y, w = w, W = sum(w), lam = lam,
+                n = length(y), b0 = c(stats::median(y), 0), h0 = NULL,
+                evals = 0L))
+}
+
+test_that("the quantile model's bound is above the profile on its box", {
+  skip_on_cran()
+  set.seed(1130)
+  errs <- list(stats::rnorm, stats::rexp, function(n) stats::rt(n, 1.5),
+               function(n) round(2 * stats::rnorm(n)))
+  for (it in 1:120) {
+    n <- c(12L, 40L, 200L)[it %% 3L + 1L]
+    # a heavy tail puts one row at an end of the box and the rest together
+    lam <- if (it %% 2L) stats::runif(n) else stats::rt(n, 1.5)
+    lam <- (lam - min(lam)) / diff(range(lam))
+    st <- ald_qm_state(stats::rnorm(n), errs[[it %% 4L + 1L]](n), lam,
+                       if (it %% 5L) rep(1, n) else sample(3L, n, TRUE))
+    cen <- stats::rnorm(2L, 0, c(1, 5, 15)[it %% 3L + 1L])
+    size <- 10^stats::runif(1L, -3, 1)
+    u <- stats::rnorm(2L) * size
+    v <- stats::rnorm(2L) * size * stats::runif(1L)
+    V <- rbind(cen - u - v, cen + u - v, cen + u + v, cen - u + v)
+    prof <- function(s) {
+      q <- cen + s[1L] * u + s[2L] * v
+      frmtmb:::ald_qm_prof(st, q[1L], q[2L])$value
+    }
+    S <- rbind(c(0, 0), expand.grid(c(-1, 1), c(-1, 1)),
+               matrix(stats::runif(12L, -1, 1), ncol = 2L,
+                      dimnames = list(NULL, c("Var1", "Var2"))))
+    f <- unlist(apply(as.matrix(S), 1L, prof))
+    slack <- 1e-8 * (1 + abs(max(f)))
+    # a low cut takes the first bound that stops, a high one reads all
+    for (cut in c(-1e300, 1e300)) {
+      b <- frmtmb:::ald_qm_box_ub(st, V, cut)
+      expect_gte(b$ub, max(f) - slack)
+      if (!is.null(b$at)) expect_lte(b$at, f[[1L]] + slack)
+    }
+  }
+})
+
+test_that("the scale search's least sum is below every slope's", {
+  skip_on_cran()
+  set.seed(1131)
+  for (it in 1:30) {
+    n <- c(40L, 150L)[it %% 2L + 1L]
+    x <- stats::rnorm(n)
+    z <- if (it %% 3L) stats::rnorm(n) else stats::rt(n, 1.5)
+    z <- z - mean(z)
+    y <- if (it %% 4L) stats::rnorm(n) else stats::rexp(n)
+    p <- stats::runif(1L, 0.05, 0.95)
+    blk <- list(X = cbind(1, x), y = y, w = rep(1, n))
+    s <- frmtmb:::ald_scale_search(blk, z, p, 0, c(stats::median(y), 0),
+                                   2e-5)
+    expect_true(s$proved)
+    g <- s$g + c(-1, 1) %o% 10^seq(-6, 1, by = 0.25) / max(abs(z))
+    at <- vapply(as.vector(g), function(g) {
+      a <- exp(-g * z)
+      v <- frmtmb:::ald_vertex_try(blk$X, y, a / max(a), rep(p, n), s$b)
+      log(v$S) + log(max(a))
+    }, 0)
+    expect_gte(min(at), s$logS - 2.1e-5 / n)
+  }
+})
+
+test_that("the searches settle in few linear programs, on every rounding", {
+  skip_on_cran()
+  set.seed(5001)
+  d <- data.frame(x = stats::rnorm(200), z = stats::rnorm(200))
+  y0 <- 1 + 0.5 * d$x + stats::rnorm(200)
+  ys <- 1 + 0.5 * d$x + exp(0.4 * d$z) * (y0 - 1 - 0.5 * d$x)
+  for (k in 0:4) {
+    # about 920 and 500 of them; 3300 and 1600 with bounds of first order
+    # and boxes along the model's two ends
+    d$y <- y0 * (1 + 2e-15 * k)
+    r <- ald_conds(frm(bf(y ~ x, quantile ~ z), family = asym_laplace(),
+                       data = d))
+    expect_true(isTRUE(r$value$opt$ald_cert$global))
+    expect_lt(r$value$opt$ald_cert$search$evals, 1500)
+    # a proved highest maximum needs no other starts
+    expect_null(r$value$cache$cert_starts)
+    d$y <- ys * (1 + 2e-15 * k)
+    r <- ald_conds(frm(bf(y ~ x, sigma ~ z), family = asym_laplace(),
+                       data = d))
+    expect_true(isTRUE(r$value$opt$ald_cert$global))
+    expect_lt(r$value$opt$ald_cert$search$evals, 900)
+  }
+})
+
+test_that("a local run deep in a corner does not hold up the search", {
+  skip_on_cran()
+  # exponential errors, no maximum: a first box drawn around the local
+  # run's point, 21 out, ran to the work cap
+  set.seed(5008)
+  x <- stats::rnorm(200)
+  z <- stats::rnorm(200)
+  y <- 1 + 0.5 * x + stats::rexp(200)
+  lam <- (z - min(z)) / diff(range(z))
+  for (k in 0:4) {
+    blk <- list(X = cbind(1, x), y = y * (1 + 2e-15 * k), w = rep(1, 200))
+    s <- frmtmb:::ald_qmodel_search(blk, list(lam = lam), -21.3, -21.2,
+                                    c(1, 0.5), 2e-5)
+    expect_identical(s$nomax, -1L)
+    expect_false(s$capped)
+  }
+})
+
 test_that("a quantile model the search does not read is a local maximum", {
   set.seed(5018)
   d <- data.frame(x = stats::rnorm(200), z = stats::rnorm(200))
@@ -527,15 +636,48 @@ test_that("a bound keeps the fit inside it, and the proof reads it", {
     all(f$opt$par >= rep_len(bx$lower %||% -Inf, np) &
           f$opt$par <= rep_len(bx$upper %||% Inf, np))
   }
-  # a box on sigma: the search profiles sigma freely, so the fit is local
-  r <- ald_conds(frm(bf(y ~ x, sigma ~ 1), family = asym_laplace(), data = d,
-                     prior = set_prior("", class = "Intercept",
-                                       dpar = "sigma", lb = -1.1, ub = 2)))
-  f <- r$value
-  expect_true(inside_box(f))
-  expect_false(isTRUE(f$opt$ald_cert$global))
-  expect_false(identical(f$opt$convergence, 0L))
-  expect_setequal(r$wnames, c("ald_local", "ald_no_se"))
+  # a box on sigma beside an estimated quantile: the search reads the
+  # clamped sigma. A binding lower and a binding upper end, on every
+  # rounding, against the profile on a fine grid of quantiles
+  y0 <- d$y
+  X <- cbind(1, d$x)
+  for (box in list(c(-1.1, 2), c(-9, -1.6))) {
+    ll <- NULL
+    for (k in 0:3) {
+      d$y <- y0 * (1 + 2e-15 * k)
+      r <- ald_conds(frm(bf(y ~ x, sigma ~ 1), family = asym_laplace(),
+                         data = d,
+                         prior = set_prior("", class = "Intercept",
+                                           dpar = "sigma", lb = box[1L],
+                                           ub = box[2L])))
+      f <- r$value
+      expect_true(inside_box(f))
+      expect_true(isTRUE(f$opt$ald_cert$global))
+      expect_identical(f$opt$convergence, 0L)
+      expect_identical(r$wclass, "ald_no_se")
+      ll <- c(ll, as.numeric(logLik(f)))
+    }
+    expect_lte(diff(range(ll)), 1e-9)
+    prof <- vapply(seq(0.005, 0.995, by = 0.0025), function(p) {
+      v <- frmtmb:::ald_vertex_try(X, y0, rep(1, 100), rep(p, 100),
+                                   c(1, 0.5))
+      s <- min(max(v$S / 100, exp(box[1L])), exp(box[2L]))
+      100 * (log(p) + log1p(-p) - log(s)) - v$S / s
+    }, 0)
+    expect_lte(max(prof), ll[1L] + 2e-5)
+    expect_gte(max(prof), ll[1L] - 0.1)
+  }
+  d$y <- y0
+  # beside a scale model the search profiles sigma freely, so the fit is
+  # local
+  d$z <- rev(d$x)
+  r <- ald_conds(frm(bf(y ~ x, sigma ~ z), family = asym_laplace(), data = d,
+                     prior = set_prior("", class = "b", coef = "z",
+                                       dpar = "sigma", lb = -2, ub = 2)))
+  expect_true(inside_box(r$value))
+  expect_false(isTRUE(r$value$opt$ald_cert$global))
+  expect_false(identical(r$value$opt$convergence, 0L))
+  expect_true("ald_local" %in% r$wnames)
   # a box on the quantile: the search runs over the box's quantiles, and
   # the fit is the highest maximum inside it
   r <- ald_conds(frm(bf(y ~ x, quantile ~ 1), family = asym_laplace(),
@@ -595,15 +737,15 @@ test_that("a binding bound is read at the bound", {
   expect_identical(r$wclass, "ald_no_se")
   expect_true(isTRUE(r$value$opt$ald_cert$global))
   expect_true(isTRUE(r$value$opt$ald_cert$bound))
-  # with the quantile estimated: local, said once, and no generic
+  # with the quantile estimated: the search reads the box, and no generic
   # convergence warning
   r <- ald_conds(frm(bf(y ~ x, quantile ~ 1, sigma ~ 1),
                      family = asym_laplace(), data = d,
                      prior = set_prior("", class = "Intercept",
                                        dpar = "sigma", lb = -1.8059,
                                        ub = 3)))
-  expect_setequal(r$wnames, c("ald_local", "ald_no_se"))
-  expect_true(isTRUE(r$value$opt$ald_cert$ok))
+  expect_identical(r$wclass, "ald_no_se")
+  expect_true(isTRUE(r$value$opt$ald_cert$global))
   # the guard's absent case: a held parameter from which the likelihood
   # rises into the box is not proved
   fit <- r$value

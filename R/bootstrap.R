@@ -67,10 +67,9 @@
 #' highest maximum in every replicate (see [frmtmb-families], "Quantile
 #' regression inference"), so each replicate is proved the highest
 #' maximum where the fit is, and costs the search: for `quantile ~ z`,
-#' 20 replicates of 200 rows took 17.5 to 17.6 s where a refit without
-#' the search took 0.4 s (none of those replicates proved), and 5
-#' replicates of 1000 rows 14.2 s against 0.3 s. On data where the
-#' search does not settle each replicate pays up to its work cap.
+#' 20 replicates of 200 rows took 7.7 s, and 5 replicates of 1000 rows
+#' 5.5 s. On data where the search does not settle each replicate pays up
+#' to its work cap.
 #'
 #' @return A `frmtmb_boot` object: `t0` (FUN at the original fit), `t`
 #'   (`nsim` x `length(t0)` matrix), and `converged` (`FALSE` where the

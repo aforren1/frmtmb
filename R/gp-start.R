@@ -1709,6 +1709,13 @@ gp_mean_relin <- function(obj, frame, par) {
     if (length(oc)) yt <- yt - as.vector(Z[, oc, drop = FALSE] %*% cvec[oc])
     ok <- is.finite(yt) & is.finite(w) & w > 0
     if (any(ok)) ok <- ok & w > 1e-8 * max(w[ok])
+    # a row far out where its log density is almost linear (quantile_elf())
+    # has almost no curvature, and its quadratic promises a gain of
+    # g^2 / (2 w) that the density does not have: one such row put the
+    # start at a field sd of 2000 for a response of range 3, and the
+    # descent from it took 95 percent of a 141 s fit. A row is read where
+    # its working response is within about 5.5 of its own noise sds of `u`
+    ok <- ok & g^2 < 30 * w
     n <- sum(ok)
     if (n < 3L) next
     at <- 0L

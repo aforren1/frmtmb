@@ -949,3 +949,19 @@ test_that("two gp() terms of crossed length scales reach the higher maximum", {
   # the best of 560 starts of the same objective
   expect_lt(abs(fit$opt$objective - 24.22221155), 1e-3)
 })
+
+test_that("a row with almost no curvature does not set the field's sd", {
+  skip_on_cran()
+  # the smoothed quantile density is almost linear far out, so one row's
+  # quadratic put the start read at the optimum at a field sd of 2127, and
+  # the descent from it took 95 percent of the fit's 141 s
+  set.seed(20261207)
+  d <- data.frame(x = stats::rnorm(60), z = stats::runif(60))
+  d$y <- 1 + 0.5 * d$x + sin(4 * d$z) + stats::rnorm(60, 0, 0.5)
+  f <- suppressWarnings(frm(bf(y ~ x + gp(z), quantile = 0.5),
+                            family = quantile_elf(smoothing = 1), data = d))
+  for (k in 0:4) {
+    m <- frmtmb:::gp_mean_relin(f$obj, f$frame, f$opt$par * (1 + 1e-9 * k))
+    expect_lt(exp(m$theta[1L]), 10 * stats::sd(d$y))
+  }
+})

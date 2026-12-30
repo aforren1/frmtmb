@@ -449,14 +449,15 @@ ald_est_at <- function(fit, par) {
 #' can then cycle, which ald_vertex_ties() resolves. Returns `b`, the
 #' basis `h`, `margin` (the least distance of an `s` inside its
 #' interval; negative outside, 0 for a solution that is not unique),
-#' `ok` and the residuals `r` (0 on the basis); NULL when no vertex was
-#' reached. `q` is `1 - p`, given apart where `p` is within rounding of 1
-#' (a quantile model's rows far in its tail), so that the weight on the
-#' negative residuals is not lost.
+#' `ok`, the residuals `r` (0 on the basis) and the sum `S`; NULL when no
+#' vertex was reached. `q` is `1 - p`, given apart where `p` is within
+#' rounding of 1 (a quantile model's rows far in its tail), so that the
+#' weight on the negative residuals is not lost. `mtol` is the violation
+#' the test allows, with `rel` as a fraction of `min(p, q)` of the row.
 #'
 #' @noRd
 ald_vertex <- function(X, y, w, p, b0, h0 = NULL, iter = NULL, q = 1 - p,
-                       mtol = ald_margin_tol) {
+                       mtol = ald_margin_tol, rel = FALSE) {
   n <- nrow(X)
   k <- ncol(X)
   if (n < k) return(NULL)
@@ -474,15 +475,18 @@ ald_vertex <- function(X, y, w, p, b0, h0 = NULL, iter = NULL, q = 1 - p,
     h <- cand[qc$pivot[seq_len(k)]]
   }
   iter <- iter %||% (50L + 10L * k)
+  wp <- w * p
+  wq <- w * q
   for (it in seq_len(iter)) {
     Xh <- X[h, , drop = FALSE]
     b <- tryCatch(solve(Xh, y[h]), error = function(e) NULL)
     if (is.null(b)) return(NULL)
     r <- y - drop(X %*% b)
     r[h] <- 0
-    psi <- w * p
     neg <- r < 0
-    psi[neg] <- -(w[neg] * q[neg])
+    # one of the two products is 0 on each row, so neither rounds the
+    # other: a masked assignment took three times as long
+    psi <- wp * (!neg) - wq * neg
     psi[h] <- 0
     g <- drop(crossprod(X, psi))
     u <- tryCatch(solve(t(Xh), -g), error = function(e) NULL)
@@ -491,10 +495,10 @@ ald_vertex <- function(X, y, w, p, b0, h0 = NULL, iter = NULL, q = 1 - p,
     lo <- -q[h]
     hi <- p[h]
     margin <- min(hi - s, s - lo)
-    mt <- if (length(mtol) == 1L) mtol else mtol[h]
+    mt <- if (rel) mtol * pmin(p[h], q[h]) else mtol
     if (all(hi - s >= -mt & s - lo >= -mt)) {
       return(list(b = b, h = h, margin = margin, ok = TRUE, iter = it,
-                  r = r, s = s))
+                  r = r, s = s, S = sum(r * psi)))
     }
     # the leaving row: the steepest descent of the objective along its
     # edge, per unit move of its residual
@@ -512,18 +516,40 @@ ald_vertex <- function(X, y, w, p, b0, h0 = NULL, iter = NULL, q = 1 - p,
     xd[h] <- 0
     # rows whose residual crosses zero as t grows: a row at zero counts
     # as positive (psi above), so it crosses when it moves down
-    cross <- (r > 0 & xd > 0) | (r < 0 & xd < 0) | (r == 0 & xd > 0)
-    cross[h] <- FALSE
-    ci <- which(cross)
+    ci <- which(neg == (xd < 0) & xd != 0)
     if (!length(ci)) return(NULL)
-    t_i <- pmax(r[ci] / xd[ci], 0)
-    o <- order(t_i)
-    sl <- slope[j] + cumsum(w[ci][o] * abs(xd[ci][o]))
-    hit <- which(sl >= 0)
-    if (!length(hit)) return(NULL)
-    h[j] <- ci[o][hit[1L]]
+    h_new <- ald_edge_stop(r[ci] / xd[ci], w[ci] * abs(xd[ci]), slope[j])
+    if (is.null(h_new)) return(NULL)
+    h[j] <- ci[h_new]
   }
   NULL
+}
+
+#' The row at which the line search of ald_vertex() stops: the first, in
+#' the order of the steps `t`, where the slope `s0` (below 0) plus the
+#' rows' gains `a` passed so far reaches 0. NULL where none does.
+#'
+#' A warm start is a few rows from its solution, so the row is looked for
+#' first among the rows below a small quantile of a sample of `t`: on
+#' 5000 rows the sort of all of them was a third of the step's time.
+#'
+#' @noRd
+ald_edge_stop <- function(t, a, s0) {
+  m <- length(t)
+  if (m > 200L) {
+    near <- which(t <= sort(t[seq.int(1L, m, length.out = 50L)])[3L])
+    if (s0 + sum(a[near]) >= 0) {
+      hit <- ald_edge_stop_all(t[near], a[near], s0)
+      if (!is.null(hit)) return(near[hit])
+    }
+  }
+  ald_edge_stop_all(t, a, s0)
+}
+
+ald_edge_stop_all <- function(t, a, s0) {
+  o <- order(t)
+  hit <- which(s0 + cumsum(a[o]) >= 0)
+  if (length(hit)) o[hit[1L]]
 }
 
 #' The size of the perturbation that breaks ties (ald_vertex_ties()),
@@ -552,12 +578,13 @@ ald_tie_eps <- 1e-9
 #' perturbation only finds the basis, it is not in the proof.
 #'
 #' @noRd
-ald_vertex_ties <- function(X, y, w, p, b0, q = 1 - p, mtol = ald_margin_tol) {
+ald_vertex_ties <- function(X, y, w, p, b0, q = 1 - p, mtol = ald_margin_tol,
+                            rel = FALSE) {
   n <- length(y)
   scale <- 1 + max(abs(y))
   pat <- ((seq_len(n) * 0.6180339887498949) %% 1) - 0.5
   yp <- y + ald_tie_eps * scale * pat
-  v <- ald_vertex(X, yp, w, p, b0, q = q, mtol = mtol)
+  v <- ald_vertex(X, yp, w, p, b0, q = q, mtol = mtol, rel = rel)
   if (is.null(v)) return(NULL)
   h <- v$h
   Xh <- X[h, , drop = FALSE]
@@ -578,10 +605,10 @@ ald_vertex_ties <- function(X, y, w, p, b0, q = 1 - p, mtol = ald_margin_tol) {
   if (is.null(u)) return(NULL)
   s <- u / w[h]
   margin <- min(p[h] - s, s + q[h])
-  mt <- if (length(mtol) == 1L) mtol else mtol[h]
+  mt <- if (rel) mtol * pmin(p[h], q[h]) else mtol
   if (!all(p[h] - s >= -mt & s + q[h] >= -mt)) return(NULL)
   list(b = b, h = h, margin = margin, ok = TRUE, iter = v$iter, ties = TRUE,
-       r = r, s = s)
+       r = r, s = s, S = sum(w * (p * pmax(r, 0) + q * pmax(-r, 0))))
 }
 
 #' ald_vertex() from the last basis, then from the rows nearest `b0`,
@@ -589,12 +616,12 @@ ald_vertex_ties <- function(X, y, w, p, b0, q = 1 - p, mtol = ald_margin_tol) {
 #'
 #' @noRd
 ald_vertex_try <- function(X, y, w, p, b0, h0 = NULL, q = 1 - p,
-                           mtol = ald_margin_tol) {
-  v <- ald_vertex(X, y, w, p, b0, h0, q = q, mtol = mtol)
+                           mtol = ald_margin_tol, rel = FALSE) {
+  v <- ald_vertex(X, y, w, p, b0, h0, q = q, mtol = mtol, rel = rel)
   if (is.null(v) && length(h0)) {
-    v <- ald_vertex(X, y, w, p, b0, q = q, mtol = mtol)
+    v <- ald_vertex(X, y, w, p, b0, q = q, mtol = mtol, rel = rel)
   }
-  v %||% ald_vertex_ties(X, y, w, p, b0, q = q, mtol = mtol)
+  v %||% ald_vertex_ties(X, y, w, p, b0, q = q, mtol = mtol, rel = rel)
 }
 
 #' One local run of ald_polish(): from `par`, solve the location exactly
@@ -757,9 +784,11 @@ ald_scale_dir <- function(ls, ps, blk) {
 #' onto the parameter's range: the likelihood is then the same function
 #' of sigma or the quantile. A box on log sigma keeps the concave case
 #' (an interval in `t` is convex); a box on the quantile's coefficient
-#' limits the search to the quantiles inside it. The searches profile
-#' sigma freely, so a bound on it, or on the scale model, leaves the fit
-#' local (a bound was seen crossed).
+#' limits the search to the quantiles inside it, and a box on a constant
+#' sigma beside a constant quantile is in the profile the search reads.
+#' The searches of a scale or a quantile model profile sigma freely, so a
+#' bound on it, or on the scale model, leaves the fit local (a bound was
+#' seen crossed).
 #'
 #' Responses that share no parameter separate: the log-likelihood is
 #' the sum of theirs, so the highest maximum is each response's highest
@@ -875,15 +904,27 @@ ald_case_one <- function(fit, r, blk, bounds, om) {
                      paste0("Without the bound on the quantile model, the ",
                             "maximum is proved the highest")))
   }
-  # the concave case holds in a box on sigma, and the search over the
-  # quantile ranges over the box's quantiles; the searches profile sigma
-  # freely, so a box on it leaves them open
-  if (kind != "convex" && boxed(ps)) {
+  # the concave case holds in a box on sigma, and the search over a
+  # constant quantile reads the box of a constant sigma; the searches of a
+  # scale or a quantile model profile sigma freely, so a box on it leaves
+  # them open
+  if (!kind %in% c("convex", "search") && boxed(ps)) {
     return(local_why(paste0("a bound on sigma limits the profile the ",
                             "search reads"),
-                     paste0("Without the bound on sigma, or with the ",
-                            "quantile fixed and sigma constant, the maximum ",
+                     paste0("Without the bound on sigma, or with a constant ",
+                            "quantile and a constant sigma, the maximum ",
                             "is proved the highest")))
+  }
+  s_range <- c(0, Inf)
+  if (kind == "search" && boxed(ps)) {
+    # every link of a positive parameter rises
+    ends <- c(lower[ps], upper[ps])
+    at <- ls[["link"]][["linkinv"]](ls[["X"]][1L] * ends)
+    s_range <- ifelse(is.finite(ends), pmax(at, 0), s_range)
+    if (!isTRUE(s_range[1L] < s_range[2L])) {
+      return(local_why("the bounds leave sigma no range",
+                       "Widen the bounds on sigma"))
+    }
   }
   p_range <- c(0, 1)
   if (!fixed_q && is.null(qdir)) {
@@ -904,20 +945,24 @@ ald_case_one <- function(fit, r, blk, bounds, om) {
        sig = ps, sig_c = if (sig_const) ls[["X"]][1L],
        sig_link = ls[["link"]], dir = dir, qdir = qdir,
        q = if (!fixed_q) pq, q_c = if (!fixed_q) lq[["X"]][1L],
-       q_link = if (!fixed_q) lq[["link"]], p_range = p_range)
+       q_link = if (!fixed_q) lq[["link"]], p_range = p_range,
+       s_range = s_range)
 }
 
 #' The upper bound of the profile `W (log p + log(1 - p) - log(S / W) -
 #' 1)` on `[a, b]` when `S` is concave and is at least `Sa` and `Sb` at
 #' the ends (at least 0 at 0 and 1): `S` lies above the chord
 #' `c0 + c1 p`, whose profile is largest at an end or at a root of
-#' `c1 p^2 + 2 c0 p - c0 = 0`. Returns the bound and the point to split
-#' at.
+#' `c1 p^2 + 2 c0 p - c0 = 0`. In a box `s_range` on sigma the profile
+#' (ald_const_value()) falls as `S` grows too, so the chord bounds it the
+#' same way. Returns the bound and the point to split at.
 #'
 #' @noRd
-ald_chord_bound <- function(a, b, Sa, Sb, W) {
-  if (a == 0) return(c(W * (log(b / Sb) + log(W) - 1), (a + b) / 2))
-  if (b == 1) {
+ald_chord_bound <- function(a, b, Sa, Sb, W, s_range = c(0, Inf)) {
+  if (a == 0 && s_range[1L] == 0) {
+    return(c(W * (log(b / Sb) + log(W) - 1), (a + b) / 2))
+  }
+  if (b == 1 && s_range[1L] == 0) {
     return(c(W * (log((1 - a) / Sa) + log(W) - 1), (a + b) / 2))
   }
   c1 <- (Sb - Sa) / (b - a)
@@ -929,8 +974,12 @@ ald_chord_bound <- function(a, b, Sa, Sb, W) {
   } else if (disc >= 0) {
     cand <- c(cand, (-c0 + c(-1, 1) * sqrt(disc)) / c1)
   }
+  # where sigma is held at an end `s` of its box the profile is
+  # `W log(p (1 - p)) - S / s`, stationary at one point of (0, 1)
+  s <- s_range[s_range > 0 & is.finite(s_range)]
+  cand <- c(cand, 2 * W / (c1 / s + 2 * W + sqrt((c1 / s)^2 + 4 * W^2)))
   cand <- cand[cand >= a & cand <= b]
-  v <- W * (log(cand) + log1p(-cand) - log(c0 + c1 * cand) + log(W) - 1)
+  v <- ald_const_value(cand, c0 + c1 * cand, W, s_range)
   k <- which.max(v)
   at_p <- cand[k]
   # a split at an end would not shrink the interval
@@ -938,6 +987,16 @@ ald_chord_bound <- function(a, b, Sa, Sb, W) {
     at_p <- (a + b) / 2
   }
   c(v[k], at_p)
+}
+
+#' The profile of a constant sigma, in its box `s_range`, at the quantile
+#' `p` with the check sum `S`: sigma is `S / W` where the box holds it,
+#' else the box's nearer end.
+#'
+#' @noRd
+ald_const_value <- function(p, S, W, s_range = c(0, Inf)) {
+  s <- pmin(pmax(S / W, s_range[1L]), s_range[2L])
+  W * (log(p) + log1p(-p) - log(s)) - S / s
 }
 
 #' The highest maximum of the asymmetric Laplace part over an estimated
@@ -968,7 +1027,7 @@ ald_chord_bound <- function(a, b, Sa, Sb, W) {
 #'
 #' @noRd
 ald_quantile_search <- function(blk, p_fit, b_fit, tol, range = c(0, 1),
-                                z = NULL, g_fit = 0) {
+                                z = NULL, g_fit = 0, s_range = c(0, Inf)) {
   X <- blk[["X"]]
   y <- blk[["y"]]
   w <- blk[["w"]]
@@ -1012,7 +1071,7 @@ ald_quantile_search <- function(blk, p_fit, b_fit, tol, range = c(0, 1),
                  S_lo = exp(min(s$lower, s$logS - tin / W)),
                  b = s$b, h = s$h, g = s$g)
     }
-    pt$value <- W * (log(p) + log1p(-p) - log(pt$S / W) - 1)
+    pt$value <- ald_const_value(p, pt$S, W, s_range)
     acc$pts[[length(acc$pts) + 1L]] <- pt
     pt
   }
@@ -1043,7 +1102,7 @@ ald_quantile_search <- function(blk, p_fit, b_fit, tol, range = c(0, 1),
     }
     m <- length(ps) - 1L
     out <- vapply(seq_len(m), function(j) {
-      ald_chord_bound(ps[j], ps[j + 1L], Ss[j], Ss[j + 1L], W)
+      ald_chord_bound(ps[j], ps[j + 1L], Ss[j], Ss[j + 1L], W, s_range)
     }, numeric(2))
     list(ub = out[1L, ], split = out[2L, ], width = diff(ps))
   }
@@ -1085,9 +1144,9 @@ ald_search_evals <- 600L
 #' scale model: all of them in ald_quantile_search(), a tenth of it in
 #' one ald_scale_search(); `options(frmtmb.ald_scale_work = )` moves it.
 #' A linear program's cost grows with the rows, so the cap bounds the
-#' time: about 40 s here (38 s at 20000 rows, where a search with an
-#' estimated quantile reached it). A search that does not settle within it
-#' leaves the fit local, and the warning names the cap.
+#' time, at about 35 s. At 20000 rows the search with an estimated
+#' quantile settles at a third of it. A search that does not settle within
+#' it leaves the fit local, and the warning names the cap.
 #'
 #' @noRd
 ald_scale_work <- 5e7
@@ -1117,18 +1176,23 @@ ald_scale_work_limit <- function() {
 #' `W (log p + log(1 - p) - log(S(g) / W) - 1)`, `S(g)` the least
 #' `sum w_i exp(-g z_i) rho_p(y_i - x_i b)` over b (the term `g sum w z`
 #' is 0 by the centering). So the search finds the least `S`, by branch
-#' and bound on `g`. On `[g0 - h, g0 + h]` each weight `exp(-g z_i)` is
-#' above its tangent at the centre, which is linear in `g` and positive
-#' while `h |z_i| < 1`; the least sum at those weights is a minimum of
-#' functions linear in `g`, so concave, and least at an end. So two
-#' linear programs bound `S` from below on the interval, short of it by
-#' a factor of about `exp(h^2 z^2 / 2)` at most. Beyond a far end `G`,
-#' the rows on the far side of `z` alone, at their weights at `G`, bound
-#' it: `exp(-g z_i)` only grows there. An interval whose bound is within
-#' `tol` of the best value seen is dropped; the others are halved. A
-#' scale model with no maximum (sigma to 0 along a set of rows the
-#' location fits exactly) has no far end, and the search fails. Returns
-#' the least `logS` and its `g`, `b` and `h`, `proved` and `evals`.
+#' and bound on `g`. Between two slopes `g1` and `g2` with
+#' `S(g1) <= S(g2)`, each weight `exp(-g z_i)` is above its tangent at
+#' `g1`, which is linear in `g` and positive while `(g2 - g1) |z_i| < 1`;
+#' the least sum at those weights is a minimum of functions linear in
+#' `g`, so concave, and least at an end. At `g1` it is `S(g1)` itself, so
+#' one linear program at `g2` bounds `S` from below on the interval. The
+#' tangent at the lower end, not at the center, closes an interval beside
+#' the minimum as soon as `S` rises across it. A row whose tangent would
+#' reach 0 takes one farther in, and the bound then reads both ends.
+#' Beyond a far end `G`, the rows on the far side of `z` alone, at their
+#' weights at `G`, bound it: `exp(-g z_i)` only grows there. An interval
+#' whose bound is within `tol` of the best value seen is dropped; the
+#' others are cut nearer their lower end, until none is left or every
+#' bound is above `stop_at`. A scale model with no maximum (sigma to 0
+#' along a set of rows the location fits exactly) has no far end, and the
+#' search fails. Returns the least `logS` and its `g`, `b` and `h`,
+#' `proved` and `evals`.
 #'
 #' @noRd
 ald_scale_search <- function(blk, z, p, g0, b0, tol, h0 = NULL,
@@ -1148,37 +1212,66 @@ ald_scale_search <- function(blk, z, p, g0, b0, tol, h0 = NULL,
   fail <- function(nomax = FALSE, capped = FALSE) {
     list(proved = FALSE, evals = acc$evals, nomax = nomax, capped = capped)
   }
-  # the least sum at weights exp(lw), on the log scale; rows whose weight
-  # is 0 in double precision leave the program, which only lowers it
-  lp <- function(lw, bb = NULL, hb = NULL) {
-    m <- max(lw)
-    om <- exp(lw - m)
-    full <- all(om > 0)
-    idx <- if (full) seq_len(n) else which(om > 0)
+  # the least sum at weights a * exp(m), on the log scale; rows whose
+  # weight is 0 in double precision leave the program, which only lowers
+  # it
+  lp <- function(a, m, bb, hb) {
+    full <- all(a > 0)
+    idx <- if (full) seq_len(n) else which(a > 0)
     if (length(idx) <= ncol(X)) return(list(logS = -Inf))
     hh <- if (length(hb)) match(hb, idx)
     if (anyNA(hh)) hh <- NULL
     acc$evals <- acc$evals + 1L
     v <- if (full) {
-      ald_vertex_try(X, y, om, pv, bb %||% b0, hh)
+      ald_vertex_try(X, y, a, pv, bb %||% b0, hh)
     } else {
-      ald_vertex_try(X[idx, , drop = FALSE], y[idx], om[idx], pv[idx],
+      ald_vertex_try(X[idx, , drop = FALSE], y[idx], a[idx], pv[idx],
                      bb %||% b0, hh)
     }
     if (is.null(v)) return(NULL)
-    r <- v$r
-    S <- sum(om[idx] * r * (p - (r < 0)))
-    list(logS = if (S > 0) log(S) + m else -Inf, b = v$b, h = idx[v$h])
+    list(logS = if (v$S > 0) log(v$S) + m else -Inf, b = v$b, h = idx[v$h])
   }
+  # the least sum at slope g; the point keeps its weights, which the
+  # bounds next to it read
   at <- function(g, bb = NULL, hb = NULL) {
-    v <- lp(lwb - g * z, bb, hb)
-    if (!is.null(v) && is.finite(v$logS) &&
+    lw <- lwb - g * z
+    m <- max(lw)
+    a <- exp(lw - m)
+    v <- lp(a, m, bb, hb)
+    if (is.null(v)) return(NULL)
+    pt <- list(g = g, logS = v$logS, b = v$b, h = v$h, a = a, m = m)
+    if (is.finite(v$logS) &&
           (is.null(acc$best) || v$logS < acc$best$logS)) {
-      acc$best <- list(g = g, b = v$b, h = v$h, logS = v$logS)
+      acc$best <- pt
     }
-    v
+    pt
+  }
+  # the best point moved to the local minimum of S next to it: the least
+  # over g at its location, then the location there, in turn. A box whose
+  # end is that minimum closes at a wider width.
+  polish <- function() {
+    for (it in seq_len(20L)) {
+      bs <- acc$best
+      r <- y - drop(X %*% bs$b)
+      e <- w * r * (p - (r < 0))
+      g <- bs$g
+      for (nw in seq_len(30L)) {
+        q <- -g * z
+        q <- e * exp(q - max(q))
+        q <- q / sum(q)
+        zb <- sum(q * z)
+        dg <- zb / sum(q * (z - zb)^2)
+        if (!is.finite(dg)) break
+        g <- g + max(-1 / zmax, min(1 / zmax, dg))
+        if (abs(dg) * zmax < 1e-9) break
+      }
+      if (is.null(at(g, bs$b, bs$h))) return(FALSE)
+      if (!(acc$best$logS < bs$logS - ltol / 100)) break
+    }
+    TRUE
   }
   if (is.null(at(g0, b0, h0)) || is.null(acc$best)) return(fail())
+  if (!polish()) return(fail())
   # the rows on one side of z that the location fits exactly: sigma can
   # go to 0 there while S goes to 0, so the likelihood has no maximum
   exact_side <- function(rows) {
@@ -1188,15 +1281,18 @@ ald_scale_search <- function(blk, z, p, g0, b0, tol, h0 = NULL,
     v <- ald_vertex_try(Xr, y[rows], w[rows], rep(0.5, sum(rows)), b0)
     !is.null(v) && all(v$r == 0)
   }
-  ends <- c(g0, g0)
+  mid <- acc$best
+  ends <- c(mid$g, mid$g)
   for (side in c(-1, 1)) {
     rows <- if (side > 0) z < 0 else z > 0
     # the far end starts one unit of z out, so the units of z do not set
     # the first step (in units of 1000 every first step underflowed)
     d <- 1 / zmax
     repeat {
-      G <- g0 + side * d
-      v <- lp(ifelse(rows, lwb - G * z, -Inf))
+      G <- mid$g + side * d
+      lw <- ifelse(rows, lwb - G * z, -Inf)
+      m <- max(lw)
+      v <- lp(exp(lw - m), m, mid$b, NULL)
       if (is.null(v)) return(fail())
       if (v$logS >= acc$best$logS - ltol) break
       if (!is.finite(v$logS) &&
@@ -1208,26 +1304,59 @@ ald_scale_search <- function(blk, z, p, g0, b0, tol, h0 = NULL,
     }
     ends[(side + 3) / 2] <- G
   }
-  boxb <- function(bx) {
-    gm <- (bx$ga + bx$gb) / 2
-    h <- (bx$gb - bx$ga) / 2
-    bx$gm <- gm
-    # the tangent must stay positive, with room for rounding
-    if (h * zmax > 0.5) {
-      bx$lb <- -Inf
-      return(bx)
+  # the bound between the points P and Q (see above); `up` is the interval
+  # this one was cut from, whose bound holds here too
+  bound <- function(P, Q, up = NULL) {
+    iv <- list(P = P, Q = Q, lb = up$lb %||% -Inf, loss = Inf)
+    near <- if (P$logS <= Q$logS) P else Q
+    far <- if (P$logS <= Q$logS) Q else P
+    step <- far$g - near$g
+    iv$near <- near$g
+    iv$step <- step
+    x <- step * z
+    # the bound falls short of the near end by the square of the width, so
+    # one that would still be far short is not read
+    if (identical(up$near, near$g) && is.finite(up$loss)) {
+      loss <- up$loss * (step / up$step)^2
+      if (loss > 2 * slack() + near$logS - acc$best$logS) {
+        iv$loss <- loss
+        return(iv)
+      }
     }
-    ta <- lp(lwb - gm * z + log1p(h * z), bx$b0, bx$h0)
-    if (is.null(ta)) return(NULL)
-    tb <- lp(lwb - gm * z + log1p(-h * z), ta$b, ta$h)
-    if (is.null(tb)) return(NULL)
-    bx$lb <- min(ta$logS, tb$logS)
-    bx$b0 <- tb$b
-    bx$h0 <- tb$h
-    bx
+    # a row whose tangent at the near end would reach 0 takes the tangent
+    # farther in, below its weight at the near end too
+    s_n <- near$logS
+    a <- near$a
+    if (any(cutr <- x > 0.75)) {
+      tx <- x[cutr] - 0.75
+      a[cutr] <- a[cutr] * exp(-tx) * (1 + tx)
+      v <- lp(a, near$m, near$b, near$h)
+      if (is.null(v)) return(NULL)
+      s_n <- v$logS
+      a <- a * (1 - x)
+      a[cutr] <- near$a[cutr] * exp(-tx) * 0.25
+    } else a <- a * (1 - x)
+    v <- lp(a, near$m, far$b, far$h)
+    if (is.null(v)) return(NULL)
+    iv$lb <- max(iv$lb, min(s_n, v$logS))
+    iv$loss <- near$logS - min(s_n, v$logS)
+    iv
   }
-  boxes <- list(boxb(list(ga = ends[1L], gb = ends[2L], b0 = b0, h0 = h0)))
-  if (is.null(boxes[[1L]])) return(fail())
+  # how far below the best point a bound may stay
+  slack <- function() max(ltol, acc$best$logS - stop_at)
+  boxes <- list()
+  # cuts the interval `j` at the point `pt`; NULL where a bound fails
+  cut_at <- function(j, pt) {
+    bx <- boxes[[j]]
+    kids <- list(bound(bx$P, pt, bx), bound(pt, bx$Q, bx))
+    if (any(vapply(kids, is.null, NA))) return(NULL)
+    c(boxes[-j], kids)
+  }
+  lo <- at(ends[1L], mid$b, mid$h)
+  hi <- at(ends[2L], mid$b, mid$h)
+  if (is.null(lo) || is.null(hi)) return(fail())
+  boxes <- list(bound(lo, mid), bound(mid, hi))
+  if (any(vapply(boxes, is.null, NA))) return(fail())
   proved <- FALSE
   repeat {
     lbs <- vapply(boxes, `[[`, 0, "lb")
@@ -1245,16 +1374,25 @@ ald_scale_search <- function(blk, z, p, g0, b0, tol, h0 = NULL,
     }
     j <- open[which.min(lbs[open])]
     bx <- boxes[[j]]
-    boxes <- boxes[-j]
-    for (kd in list(utils::modifyList(bx, list(gb = bx$gm)),
-                    utils::modifyList(bx, list(ga = bx$gm)))) {
-      kd <- boxb(kd)
-      if (is.null(kd) || is.null(at(kd$gm, kd$b0, kd$h0))) return(fail())
-      boxes[[length(boxes) + 1L]] <- kd
+    old <- acc$best
+    near <- if (bx$P$logS <= bx$Q$logS) bx$P else bx$Q
+    # a quarter of the way from the lower end, where S has usually risen
+    # enough for the rest to close, or where the bound is due to close
+    frac <- if (is.finite(bx$loss)) {
+      max(0.25, min(0.5, sqrt(0.7 * slack() / max(bx$loss, slack()))))
+    } else 0.5
+    pt <- at(near$g + frac * bx$step, near$b, near$h)
+    if (is.null(pt) || is.null(boxes <- cut_at(j, pt))) return(fail())
+    if (acc$best$logS < old$logS - ltol) {
+      if (!polish()) return(fail())
+      bg <- acc$best$g
+      j <- which(vapply(boxes, function(b) b$P$g < bg && bg < b$Q$g, NA))
+      if (length(j) && is.null(boxes <- cut_at(j, acc$best))) return(fail())
     }
   }
-  c(acc$best, list(proved = proved, evals = acc$evals, lower = lower,
-                   capped = isTRUE(acc$capped)))
+  best <- acc$best[c("g", "b", "h", "logS")]
+  c(best, list(proved = proved, evals = acc$evals, lower = lower,
+               capped = isTRUE(acc$capped)))
 }
 
 #' The profile value `W (log p + log(1 - p) - log(S / W) - 1)` of a
@@ -1285,8 +1423,10 @@ ald_case_value <- function(cs, blk, par, p_fix) {
   lw <- log(w) - g * z
   m <- max(lw)
   S <- sum(exp(lw - m) * r * (p - (r < 0)))
-  list(value = W * (log(p) + log1p(-p) - (log(S) + m) + log(W) - 1),
-       p = p, g = g)
+  list(value = if (is.null(cs$dir)) {
+    ald_const_value(p, S * exp(m), W, cs$s_range)
+  } else W * (log(p) + log1p(-p) - (log(S) + m) + log(W) - 1),
+  p = p, g = g)
 }
 
 #' The global search of one response's case from the local run's
@@ -1315,7 +1455,8 @@ ald_case_search <- function(cs, blk, par, p_fix, tol) {
     return(c(out, list(start = start)))
   }
   if (identical(cs$kind, "search")) {
-    s <- ald_quantile_search(blk, cur$p, b, tol, range = cs$p_range)
+    s <- ald_quantile_search(blk, cur$p, b, tol, range = cs$p_range,
+                             s_range = cs$s_range)
   } else if (is.null(cs$q)) {
     s <- ald_scale_search(blk, cs$dir$z, p_fix, cur$g, b, tol)
     if (isTRUE(s$proved)) {
@@ -1342,7 +1483,7 @@ ald_case_search <- function(cs, blk, par, p_fix, tol) {
                           s$h)
       if (!is.null(v)) {
         S2 <- sum(blk[["w"]] * v$r * (p2 - (v$r < 0)))
-        if (S2 > 0) W * (log(p2) + log1p(-p2) - log(S2 / W) - 1)
+        if (S2 > 0) ald_const_value(p2, S2, W, cs$s_range)
       }
     } else {
       s2 <- ald_scale_search(blk, cs$dir$z, p2, s$g, s$b, tol / 4, s$h)
@@ -1363,7 +1504,8 @@ ald_case_search <- function(cs, blk, par, p_fix, tol) {
     start[cs$q] <- cs$q_link$linkfun(s$p) / cs$q_c
   }
   if (identical(cs$kind, "search")) {
-    start[cs$sig] <- cs$sig_link$linkfun(s$S / W) / cs$sig_c
+    sg <- min(max(s$S / W, cs$s_range[1L]), cs$s_range[2L])
+    start[cs$sig] <- cs$sig_link$linkfun(sg) / cs$sig_c
   } else {
     start[cs$sig] <- cs$dir$gam_of(log(s$S / W), s$g)
   }
@@ -1668,7 +1810,7 @@ ald_polish <- function(fit, bounds) {
   bound_held <- length(c(hb$lo, hb$hi)) > 0L ||
     (!inherits(case, "ald_local_why") &&
        any(vapply(case$cases, function(cs) {
-         !identical(cs$p_range, c(0, 1))
+         !identical(cs$p_range, c(0, 1)) || !identical(cs$s_range, c(0, Inf))
        }, NA)))
   new <- opt
   new$par[] <- par

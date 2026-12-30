@@ -547,9 +547,26 @@ help for the choice of \code{smoothing}). Or use \code{quantreg::rq()} with
 \code{se = "nid"}, or a bootstrap of the rows. \code{\link[=frm_bootstrap]{frm_bootstrap()}} and
 \code{frmtmb.sample::frm_sample()} read the same asymmetric Laplace
 likelihood, so their intervals hold only where the data are
-asymmetric Laplace: on gaussian data at quantile 0.9,
-\code{frm_bootstrap()}'s slope standard errors were less than half the
-Monte Carlo spread.
+asymmetric Laplace.
+
+A coverage run shows the difference: \code{y ~ x} with gaussian errors, of
+one sd or an sd that grows with \code{x}, on 100 and 400 rows, 500 data sets
+of each kind. The 95\% percentile intervals of \code{\link[=frm_bootstrap]{frm_bootstrap()}} held
+the true slope in 0.54 to 0.60 of the data sets at quantile 0.9 and in
+0.80 to 0.84 at the median. Those of a bootstrap of the rows held it in
+0.94 to 0.97 at both, and the Wald intervals of \code{se = "nid"} in 0.95 to
+0.96.
+
+To bootstrap the rows, refit the model to rows sampled with
+replacement. The rows must be independent.
+
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{est <- replicate(200, {
+  i <- sample(nrow(dd), replace = TRUE)
+  f <- suppressWarnings(update(fit, newdata = dd[i, ]))
+  fixef(f, flatten = TRUE)
+})
+apply(est, 1, quantile, c(0.025, 0.975))
+}\if{html}{\out{</div>}}
 
 Such a fit ends at the exact quantile regression solution. The
 optimizer stops on the kinks of the likelihood, so \code{frm()} solves
@@ -570,34 +587,32 @@ concave in a reparameterization, so the local maximum is the
 highest, also in a box on \code{sigma} (\code{set_prior(lb =, ub =)}). With an
 estimated constant \code{quantile}, \code{frm()} searches the quantile by
 branch and bound and moves to the highest maximum; a box on the
-quantile limits the search to the box. With a scale model of one
-term on the log link (\code{sigma ~ z}), with a fixed or an estimated
-constant \code{quantile}, \code{frm()} searches the slope of \code{z} the same way:
+quantile or on \code{sigma} limits the search to the box. With a scale
+model of one term on the log link (\code{sigma ~ z}), with a fixed or an
+estimated constant \code{quantile}, \code{frm()} searches the slope of \code{z} the same way:
 on 40 simulated data sets of 200 rows with an estimated quantile, the
 first maximum reached was below the highest on 18, by up to 0.67, and
-the search took up to 1.2 s (6 to 7 s at 5000 rows; a work cap,
+the fit took up to 0.3 s (1.3 to 1.6 s at 5000 rows; a work cap,
 \code{options(frmtmb.ald_scale_work = )}, stops it). With a quantile model
 of one term on the logit link (\code{quantile ~ z}) and a constant
 \code{sigma}, \code{frm()} searches the model's two coefficients over the whole
 plane: on 40 simulated data sets of 200 rows, the first maximum
 reached was below the highest on 17, by up to 1.89, and the search
-took 0.83 to 1.3 s of CPU time (3.4 to 4.1 s at 1000 rows and 22 to
-25 s at 5000), and 0.96 to 5.69 s on skewed and heavy-tailed errors
-and an outlying \code{z}. Where the
+took up to 0.9 s of CPU time (1.4 to 1.8 s at 1000 rows and 5.9 to
+6.9 s at 5000), and 0.7 to 3.9 s on skewed errors. Where the
 likelihood has no maximum (it still rises as the quantile of a
 response goes to 0 or 1 at every value of the term), the fit warns
 so and keeps the highest point the search found. The same work cap
-stops the search after 34.4 s at 200 rows and 53.6 s at 20000 rows,
-one fit at a time; the fit keeps the highest point found and warns
-that it is local. Each \code{\link[=frm_bootstrap]{frm_bootstrap()}}
-replicate pays the search again. Proved fits get code 0 and no
-convergence warning, also where a bound holds a parameter (the
+stops a search that does not settle, after about 35 s at 200 rows; the
+fit keeps the highest point found and warns that it is local. Each
+\code{\link[=frm_bootstrap]{frm_bootstrap()}} replicate pays the search again. Proved fits get code
+0 and no convergence warning, also where a bound holds a parameter (the
 highest maximum inside the box), and \code{fit$opt$ald_cert} keeps the
 optimizer's own code. Several \code{asym_laplace()} responses that share
 no parameter are searched one by one. A fit with a quantile model of
 more terms or another link, a quantile model beside a scale model, a
 bound on the quantile model, a scale model with more terms or another
-link, or a bound on \code{sigma} with a searched quantile or slope, is
+link, or a bound on \code{sigma} with a searched slope or quantile model, is
 proved a local maximum only, keeps a nonzero code, and warns (class
 \code{frmtmb_cert_short}). For a quantile regression, fix the quantile:
 \code{bf(y ~ x, quantile = 0.5)}.

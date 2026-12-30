@@ -52,26 +52,16 @@ ald_qm_h <- function(e) {
   -a - 2 * log1p(exp(-a))
 }
 
-#' The largest `|plogis''|`, at `e = log(2 + sqrt(3))` and its negative.
+#' `plogis(e)` and `plogis(-e)`, each to full relative accuracy, from one
+#' exponential (the exponentials were a quarter of the search's time).
 #'
 #' @noRd
-ald_qm_m2 <- 1 / (6 * sqrt(3))
-ald_qm_e2 <- log(2 + sqrt(3))
-
-#' The half-width, in the linear predictor, of the first box the search
-#' bounds directly; beyond it the bounds of ald_qm_cone_ub() take over.
-#' Toward the corners where every quantile goes to 0 or 1 the profile
-#' tends to a finite limit, and a diagonal strip's bound exceeds that
-#' limit by about `2 W exp(-A)` at a base `A` out (each row's log term
-#' bounded by its linear predictor). `A = log(2 W)` keeps that excess
-#' below 1; the box also takes in the local run's point. With a fixed
-#' half-width of 3 a strip next to the box never closed where the limit
-#' was within some tens of the highest point (log-normal and chi-square
-#' errors, 200 rows), and at 1.5 and 2 not even on gaussian errors.
-#'
-#' @noRd
-ald_qm_half <- function(W, qa0, qb0) {
-  max(log(2 * W), 1 + max(abs(c(qa0, qb0))))
+ald_qm_pq <- function(e) {
+  x <- exp(-abs(e))
+  big <- 1 / (1 + x)
+  small <- x * big
+  neg <- e < 0
+  list(p = big * (!neg) + small * neg, q = small * (!neg) + big * neg)
 }
 
 #' The least of `sum alpha_i r_i^+ + beta_i r_i^-` over the location
@@ -108,12 +98,11 @@ ald_qm_lp <- function(st, alpha, beta) {
   st$evals <- st$evals + 1L
   v <- ald_vertex_try(if (full) st$X else st$X[idx, , drop = FALSE],
                       if (full) st$y else st$y[idx], wn, pe, st$b0, hh,
-                      q = qe, mtol = 1e-10 * pmin(pe, qe))
+                      q = qe, mtol = 1e-10, rel = TRUE)
   if (is.null(v)) return(NULL)
   st$h0 <- idx[v$h]
   st$b0 <- v$b
-  r <- v$r
-  S <- sum(alpha * pmax(r, 0) + beta * pmax(-r, 0))
+  S <- v$S * m
   ph <- pe[v$h]
   qh <- qe[v$h]
   viol <- pmax(0, v$s - ph, -qh - v$s)
@@ -131,162 +120,187 @@ ald_qm_lp <- function(st, alpha, beta) {
 #' @noRd
 ald_qm_prof <- function(st, qa, qb) {
   e <- (1 - st$lam) * qa + st$lam * qb
-  v <- ald_qm_lp(st, st$w * stats::plogis(e), st$w * stats::plogis(-e))
+  pq <- ald_qm_pq(e)
+  v <- ald_qm_lp(st, st$w * pq$p, st$w * pq$q)
   if (is.null(v) || !(v$S > 0)) return(NULL)
   list(value = sum(st$w * ald_qm_h(e)) - st$W * log(v$S / st$W) - st$W,
        qa = qa, qb = qb, S = v$S, b = v$b, h = v$h)
 }
 
-#' A concave minorant of `plogis` on each row's interval `[e1, e2]`,
-#' nonnegative there: `plogis` itself where it is concave (`e1 >= 0`,
-#' `ex`), the tangent at the center where it is convex (moved toward
-#' `e1` so that it stays nonnegative), and across 0 the Taylor line less
-#' `max|plogis''| h^2 / 2` (0 where that goes below 0). Returns
-#' `cbind(t, f0, d, ex)`, the minorant `f0 + d (e - t)` where `ex` is 0.
-#'
-#' @noRd
-ald_qm_minor <- function(e1, e2) {
-  n <- length(e1)
-  t <- (e1 + e2) / 2
-  f0 <- numeric(n)
-  d <- numeric(n)
-  cv <- e2 <= 0
-  ex <- !cv & e1 >= 0
-  mx <- !cv & !ex
-  if (any(cv)) {
-    tt <- pmin(t[cv], e1[cv] + 1)
-    t[cv] <- tt
-    fc <- stats::plogis(tt)
-    f0[cv] <- fc
-    # 1 - fc is exact enough at tt <= 0
-    d[cv] <- fc * (1 - fc)
-  }
-  if (any(mx)) {
-    l <- e1[mx]
-    u <- e2[mx]
-    g2 <- function(e) {
-      f <- stats::plogis(e)
-      f * stats::plogis(-e) * abs(1 - 2 * f)
-    }
-    # |plogis''| rises in |e| up to ald_qm_e2 and falls after it
-    M2 <- ifelse((l <= ald_qm_e2 & u >= ald_qm_e2) |
-                   (l <= -ald_qm_e2 & u >= -ald_qm_e2),
-                 ald_qm_m2, pmax(g2(l), g2(u)))
-    m <- t[mx]
-    h <- (u - l) / 2
-    fm <- stats::plogis(m)
-    dm <- fm * stats::plogis(-m)
-    f00 <- fm - M2 * h^2 / 2
-    ok <- f00 + dm * (l - m) >= 0
-    f0[mx] <- f00 * ok
-    d[mx] <- dm * ok
-  }
-  cbind(t, f0, d, ex)
-}
-
-#' ald_qm_minor()'s minorants at `e`.
-#'
-#' @noRd
-ald_qm_minor_at <- function(mn, e) {
-  v <- mn[, 2L] + mn[, 3L] * (e - mn[, 1L])
-  ex <- mn[, 4L] > 0
-  v[ex] <- stats::plogis(e[ex])
-  v
-}
-
-#' Each row's linear predictor at the vertices `V` (a matrix of `(qa,
-#' qb)` rows), and its least and largest value over them.
+#' Each row's least and largest linear predictor over the points `V` (a
+#' matrix of `(qa, qb)` rows).
 #'
 #' @noRd
 ald_qm_rows <- function(st, V) {
-  E <- outer(1 - st$lam, V[, 1L]) + outer(st$lam, V[, 2L])
-  lo <- E[, 1L]
-  hi <- E[, 1L]
-  for (k in seq_len(ncol(E))[-1L]) {
-    lo <- pmin(lo, E[, k])
-    hi <- pmax(hi, E[, k])
-  }
-  list(E = E, lo = lo, hi = hi)
+  E <- lapply(seq_len(nrow(V)), function(k) {
+    V[k, 1L] + st$lam * (V[k, 2L] - V[k, 1L])
+  })
+  list(lo = do.call(pmin, E), hi = do.call(pmax, E))
 }
 
-#' An upper bound of the profile on the convex polygon with vertices
-#' `V`. First the interval bound: `S(p)`, a minimum of functions linear
-#' in the vector `p`, is at least the least sum with each row's weight on
-#' its positive residual at its least `p` and on its negative residual at
-#' its least `1 - p` (one linear program); the log term is concave, so
-#' below its tangent plane at the center (read at the vertices) and below
-#' the sum of each row's largest value. That bound is first order in the
-#' box's width. When it does not reach `cut`, the sandwich: with each
-#' `p_i` above a concave minorant and below a convex majorant of `plogis`
-#' (ald_qm_minor()), the least sum at those weights is a minimum of
-#' functions concave in `(qa, qb)`, so concave, and least at a vertex; the
-#' tangent plane less `W log` of it is convex, so largest at a vertex
-#' too. One linear program per vertex; its gap is second order (0.06 at
-#' a width of 0.1 and 2.1 at 0.5, against 5.2 and 27 for the interval
-#' bound, on 200 rows of y = 1 + x / 2 + N(0, 1) with quantile ~ z). It
-#' stops at the first vertex above `cut` and then keeps the interval
-#' bound.
+#' The largest value on `[-1, 1]^2` of the quadratic
+#' `k + a s + b t + c s t - A s^2 - C t^2`: at a corner, at a stationary
+#' point of an edge or at the stationary point inside.
+#'
+#' @noRd
+ald_qm_quad_max <- function(k, a, b, c, A, C) {
+  s <- c(-1, 1, 1, -1)
+  t <- c(-1, -1, 1, 1)
+  e <- c(-1, 1)
+  if (A > 0) {
+    s <- c(s, pmin(pmax((a + c * e) / (2 * A), -1), 1))
+    t <- c(t, e)
+  }
+  if (C > 0) {
+    s <- c(s, e)
+    t <- c(t, pmin(pmax((b + c * e) / (2 * C), -1), 1))
+  }
+  det <- 4 * A * C - c^2
+  if (A > 0 && det > 0) {
+    s0 <- (2 * C * a + c * b) / det
+    t0 <- (2 * A * b + c * a) / det
+    if (abs(s0) <= 1 && abs(t0) <= 1) {
+      s <- c(s, s0)
+      t <- c(t, t0)
+    }
+  }
+  max(k + a * s + b * t + c * s * t - A * s^2 - C * t^2)
+}
+
+#' An upper bound of the profile on the parallelogram with vertices `V`
+#' (in order around it), and a value the profile reaches at its center.
+#'
+#' The interval bound: `S(p)`, a minimum of functions linear in the vector
+#' `p`, is at least the least sum with each row's weight on its positive
+#' residual at its least `p` and on its negative residual at its least
+#' `1 - p` (one linear program); the log term is concave, so below its
+#' tangent plane at the center and below the sum of each row's largest
+#' value. That bound is first order in the box's width.
+#'
+#' The sandwich is second order. Write a point as the center plus
+#' `s u + t v`, `s` and `t` in `[-1, 1]`, so that row `i`'s linear
+#' predictor moves by `d_i = s du_i + t dv_i`. With `p_i` and `1 - p_i`
+#' each above a concave quadratic in `d_i` (ald_qm_minor()), the least sum
+#' `S_lb` at those weights is a minimum of functions concave in `(s, t)`,
+#' so concave; `-W log S_lb` is then convex, so below the bilinear
+#' interpolation of its values at the four vertices, one linear program
+#' each. The log term has second derivative `-2 p (1 - p)`, so it lies
+#' below its tangent plane less a quadratic. The largest value of the
+#' whole, a quadratic, is read exactly (ald_qm_quad_max()). It stops at
+#' the first vertex above `cut` and then keeps the interval bound.
+#'
+#' Returns `ub` and, where the box stays above `cut`, `at`: the profile
+#' at the center with the location of the last linear program, below the
+#' profile's own value there.
 #'
 #' @noRd
 ald_qm_box_ub <- function(st, V, cut = -Inf, parent_ub = Inf) {
-  R <- ald_qm_rows(st, V)
+  lam <- st$lam
   w <- st$w
   W <- st$W
   cen <- colMeans(V)
-  ec <- (1 - st$lam) * cen[1L] + st$lam * cen[2L]
-  hp <- w * (1 - 2 * stats::plogis(ec))
-  gt <- sum(w * ald_qm_h(ec)) + sum(hp * (1 - st$lam)) * (V[, 1L] - cen[1L]) +
-    sum(hp * st$lam) * (V[, 2L] - cen[2L])
-  width <- max(R$hi - R$lo)
+  u <- (V[2L, ] - V[1L, ]) / 2
+  v <- (V[3L, ] - V[2L, ]) / 2
+  ec <- cen[1L] + lam * (cen[2L] - cen[1L])
+  du <- u[1L] + lam * (u[2L] - u[1L])
+  dv <- v[1L] + lam * (v[2L] - v[1L])
+  hw <- abs(du) + abs(dv)
+  width <- 2 * max(hw)
+  pq <- ald_qm_pq(ec)
+  H <- sum(w * ald_qm_h(ec))
+  wd <- w * (pq$q - pq$p)
+  gu <- sum(wd * du)
+  gv <- sum(wd * dv)
+  ss <- c(-1, 1, 1, -1)
+  tt <- c(-1, -1, 1, 1)
   interval <- function() {
-    gpart <- min(sum(w * ald_qm_h(pmin(pmax(0, R$lo), R$hi))), max(gt))
-    v1 <- ald_qm_lp(st, w * stats::plogis(R$lo), w * stats::plogis(-R$hi))
+    al <- be <- rep(Inf, st$n)
+    for (k in 1:4) {
+      pk <- ald_qm_pq(ec + ss[k] * du + tt[k] * dv)
+      tilt <- exp(-(ss[k] * gu + tt[k] * gv) / W)
+      al <- pmin(al, pk$p * tilt)
+      be <- pmin(be, pk$q * tilt)
+    }
+    v1 <- ald_qm_lp(st, w * al, w * be)
     if (is.null(v1) || !(v1$S_lo > 0)) return(Inf)
-    gpart - W * log(v1$S_lo / W) - W
+    H - W * log(v1$S_lo / W) - W
   }
   # the sandwich's bound, or Inf where it stops above `cut` (a partial
   # maximum bounds nothing) or a linear program fails
   sandwich <- function() {
-    mn <- ald_qm_minor(R$lo, R$hi)
-    # 1 - plogis(e) is plogis(-e): its minorant is the majorant's
-    # complement
-    mj <- ald_qm_minor(-R$hi, -R$lo)
-    u2 <- -Inf
-    # the vertex with the highest tangent plane first: where the box
-    # stays open, it is the likeliest to show it in one linear program
-    for (k in order(-gt)) {
-      e <- R$E[, k]
-      al <- w * ald_qm_minor_at(mn, e)
-      be <- w * ald_qm_minor_at(mj, -e)
-      if (any(al < 0) || any(be < 0)) return(Inf)
-      v <- ald_qm_lp(st, al, be)
-      if (is.null(v) || !(v$S_lo > 0)) return(Inf)
-      u2 <- max(u2, gt[k] - W * log(v$S_lo / W) - W)
-      if (u2 > cut) return(Inf)
+    mn <- ald_qm_minor(pq$p, pq$q, ec, hw)
+    # p (1 - p) falls by at most the factor 1 - hw across the row's range
+    k2 <- w * pq$p * pq$q * pmax(0, 1 - hw)
+    A <- sum(k2 * du^2)
+    B <- 2 * sum(k2 * du * dv)
+    C <- sum(k2 * dv^2)
+    top <- H + ss * gu + tt * gv - A - B * ss * tt - C
+    U <- numeric(4L)
+    # the vertex with the highest log term first: where the box stays
+    # open, it is the likeliest to show it in one linear program
+    for (k in (which.max(top) + 0:3 - 1L) %% 4L + 1L) {
+      d <- ss[k] * du + tt[k] * dv
+      vk <- ald_qm_lp(st, w * (mn$p0 + d * (mn$p1 - mn$p2 * d)),
+                      w * (mn$q0 - d * (mn$q1 + mn$q2 * d)))
+      if (is.null(vk) || !(vk$S_lo > 0)) return(Inf)
+      U[k] <- -W * log(vk$S_lo / W) - W
+      if (top[k] + U[k] > cut) return(Inf)
     }
-    u2
+    ald_qm_quad_max(H + mean(U), gu + sum(ss * U) / 4, gv + sum(tt * U) / 4,
+                    sum(ss * tt * U) / 4 - B, A, C)
   }
-  # past a width of 6 the minorants are 0 on most rows
-  if (width > 6) return(min(parent_ub, interval()))
-  # on a box no wider than ald_qm_narrow the interval bound closed 15 of
-  # 509 boxes the sandwich closed, so the sandwich goes first there; the
-  # box always keeps the bound of the box it was cut from (`parent_ub`),
-  # which holds on it too
+  # a narrow box closes by the sandwich if at all, so that goes first
+  # there; the box always keeps the bound of the box it was cut from
+  # (`parent_ub`), which holds on it too
+  ub <- parent_ub
   if (width > ald_qm_narrow) {
-    u1 <- min(parent_ub, interval())
-    if (u1 <= cut) return(u1)
-    return(min(u1, sandwich()))
+    ub <- min(ub, interval())
+    if (ub > cut && width <= 6) ub <- min(ub, sandwich())
+  } else {
+    ub <- min(ub, sandwich())
+    # where the sandwich cannot close the box (far in the tails, where a
+    # linear program at its weights can fail), the interval bound still
+    # tightens as the box shrinks
+    if (ub > cut) ub <- min(ub, interval())
   }
-  u2 <- sandwich()
-  if (u2 <= cut) return(min(parent_ub, u2))
-  # where the sandwich cannot close the box (far in the tails, where a
-  # linear program at its weights can fail), the interval bound still
-  # tightens as the box shrinks
-  min(parent_ub, u2, interval())
+  if (!(ub > cut)) return(list(ub = ub))
+  r <- st$y - drop(st$X %*% st$b0)
+  neg <- r < 0
+  up <- w * pq$p * r * (!neg)
+  dn <- -w * pq$q * r * neg
+  # how far the rows' tilted weights move along a side, over the terms of
+  # the sum
+  reach <- function(d, g) {
+    sum(up * (pq$q * d - g / W)^2 + dn * (pq$p * d + g / W)^2)
+  }
+  list(ub = ub, at = H - W * log((sum(up) + sum(dn)) / W) - W,
+       turn = reach(du, gu) < reach(dv, gv))
+}
+
+#' Concave quadratics below `plogis(e + d)` and `plogis(-e - d)` for
+#' `|d| <= hw`, nonnegative there: `p0 + p1 d - p2 d^2` and
+#' `q0 - q1 d - q2 d^2`, from `p = plogis(e)` and `q = 1 - p`. By Taylor
+#' at `d = 0`: the second derivative is `p q (q - p)` and the third at
+#' most `p q` at the row's own point, itself at most `exp(hw)` times its
+#' value at the center. Where `hw` is above 1/2 the quadratic could go
+#' below 0, so such a row takes its least value on the range.
+#'
+#' @noRd
+ald_qm_minor <- function(p, q, e, hw) {
+  pq <- p * q
+  m3 <- hw * (1 + hw * (1 + hw)) / 3
+  mn <- list(p0 = p, p1 = pq, p2 = pq * pmax(0, p - q + m3) / 2,
+             q0 = q, q1 = pq, q2 = pq * pmax(0, q - p + m3) / 2)
+  if (length(far <- which(hw > 0.5))) {
+    mn$p0[far] <- stats::plogis(e[far] - hw[far])
+    mn$q0[far] <- stats::plogis(-e[far] - hw[far])
+    mn$p1[far] <- mn$p2[far] <- mn$q1[far] <- mn$q2[far] <- 0
+  }
+  mn
 }
 
 #' The width, in the linear predictor, at or below which
-#' ald_qm_box_ub() reads the sandwich alone.
+#' ald_qm_box_ub() reads the sandwich first.
 #'
 #' @noRd
 ald_qm_narrow <- 1
@@ -343,8 +357,7 @@ ald_qm_cone_ub <- function(st, V, G) {
 #' The fixed cost of one of the search's linear programs, in rows: the
 #' work cap counts linear programs times `(rows + ald_qm_lp_rows)`, so
 #' that it bounds the time at a few rows as at many (a linear program
-#' took 0.8 ms at 12 rows and 33.7 ms at 20000, about the time of 500
-#' more rows).
+#' with its weights took 0.45 ms at 200 rows and about 15 ms at 20000).
 #'
 #' @noRd
 ald_qm_lp_rows <- 500
@@ -387,20 +400,23 @@ ald_qm_hull <- function(P) {
 #' `sum w log p_i (1 - p_i) - W log(S(p) / W) - W`, `S` the least check
 #' sum with a quantile per row, a minimum of functions linear in the
 #' vector of quantiles. The plane is covered by a box of half-width
-#' ald_qm_half() and the regions beyond it, each a base polygon moved
+#' `A = log(2 W)` and the regions beyond it, each a base polygon moved
 #' along a cone of one or two directions: four strips off the box's
 #' sides; toward `p = 0` and `p = 1` on every row, where the profile
 #' tends to a finite limit along the diagonal, strips along the diagonal
 #' and two tails beside them; and two sectors where the quantile turns
 #' into a step in `z`. A box is bounded by ald_qm_box_ub(), a region
-#' reaching infinity by ald_qm_cone_ub(). The region with the highest
-#' bound is split until every bound is within `tol` of the best point
-#' read: a box in two, a strip at the middle of its base (a diagonal
-#' strip only so, since its limit along the diagonal is finite) or into
-#' a box near the base and the same strip farther out, a tail into a
-#' diagonal strip and a farther tail, a sector into two or into a box and
-#' a farther sector. A box that stays open is read at its center, and a
-#' center that raises the best point is polished to its local maximum.
+#' reaching infinity by ald_qm_cone_ub(). A diagonal strip's bound is
+#' above its limit by about `2 W exp(-a)` at a base `a` out (each row's
+#' log term bounded by its linear predictor), so `A` keeps that excess
+#' below 1 at first. The region with the highest bound is split until
+#' every bound is within `tol` of the best point read: a box in two, a
+#' strip at the middle of its base or into a box near the base and the
+#' same strip farther out (a diagonal strip so only once its base is so
+#' narrow that the excess is what keeps it open), a tail into a diagonal
+#' strip and a farther tail, a sector into two or into a box and a
+#' farther sector. A center of an open box that raises the best point is
+#' polished to its local maximum.
 #' A search past the work cap (linear programs times rows,
 #' ald_scale_work_limit()) is not proved. Returns `value`, `qa`, `qb`,
 #' `S`, `b`, `h` of the best point, `proved`, `capped` and `evals`.
@@ -444,9 +460,8 @@ ald_qmodel_search <- function(blk, dir, qa0, qb0, b0, tol) {
       st$b0 <- warm$b
       st$h0 <- warm$h
     }
-    ub <- if (length(G)) {
-      ald_qm_cone_ub(st, V, G)
-    } else ald_qm_box_ub(st, V, acc$best$value + tol, parent_ub)
+    bx <- if (!length(G)) ald_qm_box_ub(st, V, acc$best$value + tol, parent_ub)
+    ub <- if (length(G)) ald_qm_cone_ub(st, V, G) else bx$ub
     # a bound that is not a number proves nothing
     if (is.na(ub)) ub <- Inf
     # the corner a region reaches: -1 where every quantile goes to 0
@@ -455,9 +470,12 @@ ald_qmodel_search <- function(blk, dir, qa0, qb0, b0, tol) {
     end <- if (g1[1L] == g1[2L] && g1[1L] != 0) as.integer(sign(g1[1L])) else
       0L
     if (ub > acc$best$value + tol) {
-      # an open box is read at its center, an open diagonal strip twice as
-      # far out as its base, where the profile nears its limit
-      at <- if (!length(G)) colMeans(V) else if (end != 0L) {
+      # an open box is read at its center where that is seen to be above
+      # the best point, an open diagonal strip twice as far out as its
+      # base, where the profile nears its limit
+      at <- if (!length(G)) {
+        if (isTRUE(bx$at > acc$best$value)) colMeans(V)
+      } else if (end != 0L) {
         colMeans(V) + max(abs(V)) * g1
       }
       pv <- if (!is.null(at)) ald_qm_prof(st, at[1L], at[2L])
@@ -474,6 +492,7 @@ ald_qmodel_search <- function(blk, dir, qa0, qb0, b0, tol) {
     acc$ubs[k] <- ub
     acc$ends[k] <- end
     acc$regs[[k]] <- list(V = V, G = G, kind = kind, ub = ub, end = end,
+                          turn = isTRUE(bx$turn),
                           warm = list(b = st$b0, h = st$h0))
   }
   box <- function(a1, a2, b1, b2) {
@@ -482,10 +501,17 @@ ald_qmodel_search <- function(blk, dir, qa0, qb0, b0, tol) {
   bbox <- function(P) {
     box(min(P[, 1L]), max(P[, 1L]), min(P[, 2L]), max(P[, 2L]))
   }
-  A <- ald_qm_half(st$W, qa0, qb0)
+  A <- log(2 * st$W)
   st$A <- A
   Dm <- 2 * A
-  add(box(-A, A, -A, A), list(), "box")
+  # the first box is a parallelogram around the square, with sides along
+  # the level and the slope of the linear predictor about its mean: the
+  # profile's level sets are near ellipses along those, long in the slope,
+  # which boxes along qa and qb cover badly
+  lb <- sum(st$w * st$lam) / st$W
+  mg <- function(m, g) c(m - lb * g, m + (1 - lb) * g)
+  add(rbind(mg(-A, -Dm), mg(A, -Dm), mg(A, Dm), mg(-A, Dm)), list(), "box")
+  acc$regs[[1L]]$first <- TRUE
   add(rbind(c(-A, -A), c(-A, A)), list(c(-1, 0)), "strip")
   add(rbind(c(A, -A), c(A, A)), list(c(1, 0)), "strip")
   add(rbind(c(-A, -A), c(A, -A)), list(c(0, -1)), "strip")
@@ -506,16 +532,21 @@ ald_qmodel_search <- function(blk, dir, qa0, qb0, b0, tol) {
     if (st$evals * (st$n + ald_qm_lp_rows) > cap) {
       return(fail(capped = TRUE))
     }
-    # every region still open reaches the same corner, and the profile
-    # still rises toward it from the best point, which lies beyond the
-    # box: the likelihood's highest value is that corner's limit, which
-    # no point reaches (ald_qm_nomax())
-    if (acc$regs[[j]]$end != 0L &&
-          !identical(acc$nomax_read, acc$best$value)) {
-      ends <- acc$ends[acc$ubs > acc$best$value + tol]
-      if (all(ends == ends[1L])) {
+    # the profile still rises toward a corner from the best point, which
+    # lies beyond the box: the regions reaching that corner cannot close,
+    # so the others go first, and when none of them is open the
+    # likelihood's highest value is that corner's limit, which no point
+    # reaches (ald_qm_nomax())
+    if (acc$regs[[j]]$end != 0L) {
+      if (!identical(acc$nomax_read, acc$best$value)) {
         acc$nomax_read <- acc$best$value
-        if (identical(ald_qm_nomax(st, acc$best), ends[1L])) return(fail())
+        acc$nomax_end <- ald_qm_nomax(st, acc$best)
+      }
+      if (identical(acc$nomax_end, acc$regs[[j]]$end)) {
+        other <- which(acc$ubs > acc$best$value + tol &
+                         acc$ends != acc$nomax_end)
+        if (!length(other)) return(fail())
+        j <- other[which.max(acc$ubs[other])]
       }
     }
     best <- acc$best
@@ -540,26 +571,29 @@ ald_qmodel_search <- function(blk, dir, qa0, qb0, b0, tol) {
     V <- rg$V
     G <- rg$G
     if (rg$kind == "box") {
-      a1 <- min(V[, 1L]); a2 <- max(V[, 1L])
-      b1 <- min(V[, 2L]); b2 <- max(V[, 2L])
-      if (a2 - a1 >= b2 - b1) {
-        am <- (a1 + a2) / 2
-        add(box(a1, am, b1, b2), G, "box", rg$warm, rg$ub)
-        add(box(am, a2, b1, b2), G, "box", rg$warm, rg$ub)
-      } else {
-        bm <- (b1 + b2) / 2
-        add(box(a1, a2, b1, bm), G, "box", rg$warm, rg$ub)
-        add(box(a1, a2, bm, b2), G, "box", rg$warm, rg$ub)
+      if (rg$turn) V <- V[c(2L, 3L, 4L, 1L), ]
+      m1 <- (V[1L, ] + V[2L, ]) / 2
+      m2 <- (V[3L, ] + V[4L, ]) / 2
+      for (half in list(rbind(V[1L, ], m1, m2, V[4L, ]),
+                        rbind(m1, V[2L, ], V[3L, ], m2))) {
+        # the first box's corners reach past the square, into the regions
+        # the strips and sectors cover
+        if (isTRUE(rg$first) && any(colSums(half >= A) == 4L |
+                                      colSums(half <= -A) == 4L)) next
+        add(half, G, "box", rg$warm, rg$ub)
+        acc$regs[[acc$nreg]]$first <- rg$first
       }
     } else if (rg$kind == "strip") {
       g <- G[[1L]]
       R <- ald_qm_rows(st, V)
+      wide <- max(R$hi - R$lo)
       # along the diagonal the profile tends to a finite limit, which the
-      # strip's bound approaches as its base narrows (the box's half-width
-      # keeps the rest of its excess below 1): moving the base out would
-      # put boxes deep in the corner, where they close slowly
-      if (nrow(V) == 2L && (rg$end != 0L || (rg$split_base %||% TRUE)) &&
-            max(R$hi - R$lo) > 1e-6) {
+      # strip's bound nears as its base narrows and as it moves out: the
+      # one that leaves more is taken, since boxes deep in the corner
+      # close slowly
+      cut_base <- if (rg$end != 0L) wide > 2 * exp(-min(abs(V))) else
+        rg$split_base %||% TRUE
+      if (cut_base && wide > 1e-6) {
         mid <- colMeans(V)
         for (half in list(rbind(V[1L, ], mid), rbind(mid, V[2L, ]))) {
           add(half, G, "strip", rg$warm)
@@ -568,7 +602,8 @@ ald_qmodel_search <- function(blk, dir, qa0, qb0, b0, tol) {
       } else {
         stp <- max(2, max(abs(V)))
         Vf <- sweep(V, 2L, stp * g, "+")
-        add(bbox(rbind(V, Vf)), list(), "box", rg$warm)
+        add(rbind(V[1L, ], V[2L, ], Vf[2L, ], Vf[1L, ]), list(), "box",
+            rg$warm)
         add(Vf, G, "strip", rg$warm)
       }
     } else if (rg$kind == "tail") {
