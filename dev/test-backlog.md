@@ -10205,7 +10205,7 @@ Record: `dev/predraw2-findings.md`.
   CLOSED in the round of 2026-11-16 (lane drawdir): per-direction
   reading (draw_check_dirs()); 18 of 18 at every K, 4 of the 7 real
   fits (the rest filed).
-- **MEDIUM. A near-empty mixture component's slope gives predict() a
+- **LOW, CLOSED. A near-empty mixture component's slope gives predict() a
   heavy tail that no check sees.** `mixture(poisson(), poisson())` on
   one-component data (the sweep generator, seeds 1 and 28): a second
   component of weight about 0.01 has a slope sd of 1.8 to 2.6, its
@@ -10222,6 +10222,16 @@ Record: `dev/predraw2-findings.md`.
   warning. On 30 other data sets (n 200) every row mean more than 1.2 from
   the truth comes with frmtmb_draw_pareto. In the two silent ones a single
   replicate sets the mean, and the likelihood allows it.
+  CLOSED (2026-12-30) as documented, not detected. The rule measured: one
+  draw holds over half of the absolute deviation of a row's expected
+  response over the draws, and the row's mean is outside its 95 percent
+  interval. At 1000 draws it fired on 6 of 440 correct fits chosen to be
+  hard (all lognormal with a sigma slope), 13 at 200 draws and 9 at 100, on
+  none of 225 corpus fits, and on 2 of the 4 mixture fits that are silently
+  wrong. It agrees with the earlier decision on the single-draw share (the
+  entry "DECIDED NOT TO DETECT"). On the 4 mixture fits the medians
+  (`robust = TRUE`) are inside their intervals at every row. The help page
+  of predict() names the sign and what to use.
 - **LOW. The reweighting evaluates the objective at every draw, every
   call.** On a fit with random effects each is an inner solve: 1000
   draws cost 33.9 s on a poisson GLMM with 2000 levels and 99.8 s on a
