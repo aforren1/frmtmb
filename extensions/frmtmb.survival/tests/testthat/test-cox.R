@@ -190,7 +190,7 @@ test_that("cox() validation", {
                "strictly positive")
   d2 <- data.frame(time = rep(c(1, 2, 3), 20), x = rnorm(60))
   expect_error(frm(bf(time ~ x), family = cox(), data = d2),
-               "fewer distinct event times")
+               "fewer distinct observed times (3)", fixed = TRUE)
 })
 
 # ------------------------------------------ moved from other core files

@@ -140,7 +140,7 @@ log_window_two <- function(pl, ph, r) {
 #' A discrete bound that is not a whole number (newdata can carry one;
 #' `frm()` refuses it) admits the counts on its side of it, so `lb = 2.5`
 #' is `Y >= 3`, as brms 2.24.0 reads it (brms#1923). The edges are taken
-#' to whole numbers here because the count families' CDF slots are exact
+#' to whole numbers here because a count family's CDF slot need be exact
 #' only there: at `lb = 1.999999` the raw edge gave a poisson row a log
 #' density of +689.
 #'

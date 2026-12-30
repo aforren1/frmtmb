@@ -341,6 +341,27 @@ test_that("the log-space names take Stan's values at their edges", {
   # beside a data column at -Inf
   tp <- RTMB::MakeTape(function(p) nl_stan_funs$log_sum_exp(p, -Inf), 0)
   expect_identical(tp(-Inf), -Inf)
+  # and with both on the tape, with no NaN in a derivative
+  for (nm in c("log_sum_exp", "log_diff_exp")) {
+    tp <- RTMB::MakeTape(function(p) nl_stan_funs[[nm]](p[1], p[2]), c(0, 0))
+    x <- c(-Inf, -Inf)
+    expect_identical(tp(x), -Inf, label = nm)
+    expect_identical(as.vector(tp$jacobian(x)), c(0, 0), label = nm)
+    expect_identical(as.vector(tp$jacfun()$jacobian(x)), rep(0, 4),
+                     label = nm)
+  }
+})
+
+test_that("a body whose terms are both the log of 0 on a row fits", {
+  # the mean of row 1 is exp(log(0) + ...) = 0; its NaN stopped the fit
+  set.seed(3)
+  d <- data.frame(x = c(0, stats::rexp(199)), z = stats::rnorm(200))
+  d$y <- (exp(0.5) + exp(-0.3 + d$z)) * d$x + stats::rnorm(200, 0, 0.3)
+  fit <- frm(bf(y ~ exp(log_sum_exp(a + log(x), b + z + log(x))),
+                a ~ 1, b ~ 1, nl = TRUE), data = d, start = list(beta = c(0, 0)))
+  ref <- frm(bf(y ~ (exp(a) + exp(b + z)) * x, a ~ 1, b ~ 1, nl = TRUE),
+             data = d, start = list(beta = c(0, 0)))
+  expect_equal(fixef(fit)[, 1:2], fixef(ref)[, 1:2], tolerance = 1e-6)
 })
 
 test_that("the edge values are Stan's", {

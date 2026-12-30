@@ -329,3 +329,17 @@ test_that("a stop on a bound at an infinite objective is not converged", {
                 message = ""), lower = c(0, -Inf), upper = c(Inf, Inf))
   expect_identical(r2$convergence, 0L)
 })
+
+test_that("a bound outside (0, 1) is no box through the cauchit link", {
+  # tan() is finite outside (0, 1): lb = -0.5 was a box at 0.5
+  bi <- frmtmb:::internal_bound
+  pm <- list(scale = "natural", link = frmtmb:::frmtmb_links$cauchit)
+  expect_identical(bi(-0.5, pm, "lb"), -Inf)
+  expect_identical(bi(0, pm, "lb"), -Inf)
+  expect_identical(bi(1, pm, "ub"), Inf)
+  expect_equal(bi(0.25, pm, "lb"), -1)
+  for (v in c(-0.5, 0, 1.5, 2.5)) {
+    expect_error(bi(v, pm, "ub"), "outside the support")
+  }
+  expect_equal(pm$link$linkfun(1e-20), stats::qcauchy(1e-20))
+})

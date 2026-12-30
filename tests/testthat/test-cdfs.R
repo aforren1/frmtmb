@@ -872,3 +872,81 @@ test_that("a count's cheap forms keep both tails exact", {
                  tolerance = 1e-12, info = paste(pr, collapse = " "))
   }
 })
+
+test_that("a count's CDF slots read floor(q), as R's own do", {
+  fams <- list(
+    poisson = poisson(), negbinomial = negbinomial(),
+    geometric = geometric(), binomial = binomial(),
+    bernoulli = bernoulli(), beta_binomial = beta_binomial(),
+    compois = compois(), discrete_weibull = discrete_weibull(),
+    zero_inflated_poisson = zero_inflated_poisson(),
+    zero_inflated_negbinomial = zero_inflated_negbinomial(),
+    zero_inflated_binomial = zero_inflated_binomial(),
+    zero_inflated_beta_binomial = zero_inflated_beta_binomial(),
+    hurdle_poisson = hurdle_poisson(),
+    hurdle_negbinomial = hurdle_negbinomial())
+  q <- c(-0.5, 0.5, 0.999999, 1.5, 5.5)
+  dp <- list(mu = 0.4, shape = 2, phi = 5, nu = 1.5, zi = 0.2, hu = 0.3)
+  dp <- lapply(dp, rep, length(q))
+  av <- list(trials = rep(10, length(q)))
+  for (nm in names(fams)) {
+    f <- fam_of(fams[[nm]])
+    expect_identical(f$cdf_log(q, dp, av)[c("lF", "lS")],
+                     f$cdf_log(floor(q), dp, av)[c("lF", "lS")], info = nm)
+  }
+  expect_equal(fam_of(poisson())$cdf_log(5.5, list(mu = 3), list())$lF,
+               stats::ppois(5.5, 3, log.p = TRUE), tolerance = 1e-13)
+})
+
+test_that("the gamma and count tails hold past 2^53 of the mean", {
+  # a min() that is x - (x - m) read 0 there, so the blend weights took
+  # the wrong form: log F of a Gamma of shape 3 at 1e16 was -0.43, and of
+  # a poisson at count 40 and mean 1e17 -3.2e18
+  pair <- function(f, x) {
+    tp <- RTMB::MakeTape(function(p) {
+      z <- f(p)
+      c(z$lF, z$lS)
+    }, x)
+    expect_true(all(is.finite(tp$jacobian(x))))
+    expect_true(all(is.finite(tp$jacfun()$jacobian(x))))
+    tp(x)
+  }
+  for (sh in c(0.3, 3, 80, 1000)) {
+    for (q in c(1e10, 1e16, 1e17, 1e19, 1e100)) {
+      got <- pair(function(p) {
+        frmtmb:::gamma_cdf_log(q, exp(p[1]), exp(p[2]))
+      }, c(0, log(sh)))
+      expect_equal(got, c(0, stats::pgamma(q, sh, sh, lower.tail = FALSE,
+                                           log.p = TRUE)),
+                   tolerance = 1e-12, info = paste("shape", sh, "q", q))
+    }
+  }
+  for (k in c(3, 40, 100)) {
+    for (m in c(1e10, 1e16, 1e17, 1e19)) {
+      got <- pair(function(p) frmtmb:::poisson_cdf_log(k, exp(p)), log(m))
+      expect_equal(got, c(stats::ppois(k, m, log.p = TRUE), 0),
+                   tolerance = 1e-12, info = paste("count", k, "mean", m))
+    }
+  }
+})
+
+test_that("an NA count gives NA on its own row", {
+  nb <- frmtmb:::nb_lpmf
+  y <- c(1, NA, 3, 30)
+  ref <- stats::dnbinom(y, size = 2, mu = 3, log = TRUE)
+  expect_equal(nb(y, log(3), log(2)), ref, tolerance = 1e-13)
+  expect_equal(nb(y, log(3), rep(log(2), 4)), ref, tolerance = 1e-13)
+  bb <- frmtmb:::beta_binomial_lpmf(y[1:3], 10, 2, 3, 5)
+  expect_identical(is.na(bb), c(FALSE, TRUE, FALSE))
+})
+
+test_that("lbeta_ad() holds where one shape vanishes beside the other", {
+  # a quotient of the ordering that has weight 0 overflowed: NaN
+  for (x in list(c(1e-300, 1e10), c(1, 1e-300), c(1e-10, 1e300), c(2, 3),
+                 c(3, 3))) {
+    tp <- RTMB::MakeTape(function(p) frmtmb:::lbeta_ad(p[1], p[2]), x)
+    expect_equal(tp(x), base::lbeta(x[1], x[2]), tolerance = 1e-13)
+    expect_equal(as.vector(tp$jacobian(x)), digamma(x) - digamma(sum(x)),
+                 tolerance = 1e-12)
+  }
+})

@@ -7,8 +7,8 @@
 
 ordt_tau <- c(-1, 0.5, 2)
 # |eta| = 1e16 is left out: there the gap 1.5 between two thresholds is
-# one ulp of tau - eta, and no log-scale form recovers the category
-# (brms 2.24.0's log_lik() is -Inf there too)
+# one ulp of tau - eta, and only the links that read the gap itself
+# recover the category (brms 2.24.0's log_lik() is -Inf there)
 # 1e8: cauchit's categories; 1e4 and 1000: past probit's switch to its
 # tail series and cloglog's clamp; 40: where the logit saturates
 ordt_eta <- c(-1e8, -1e4, -1000, -40, 0, 40, 1000, 1e8)
@@ -187,6 +187,42 @@ test_that("every ordinal density is finite where its log probability is", {
       }
     }
   }
+})
+
+test_that("softit's category keeps its digits however close its thresholds", {
+  skip_if_not_installed("Rmpfr")
+  # F(a) - F(b) from the gap itself: as a difference of two log odds it
+  # was 1e-4 off at a gap of 1e-10 and eta = -1000, and -Inf at 1e16
+  mp <- function(x) Rmpfr::mpfr(x, 600)
+  s <- function(X) {
+    if (X < -1000) exp(X) else if (X > 1000) X + exp(-X) else log1p(exp(X))
+  }
+  ref <- function(e, g) {
+    b <- -e
+    a <- b + mp(g)
+    log(s(a) - s(b)) - log1p(s(a)) - log1p(s(b))
+  }
+  fam <- cumulative("softit")
+  for (eta in c(-1e16, -1e8, -1000, -45, -39, 0, 5, 40, 1000)) {
+    for (g in c(1e-10, 1.5, 60)) {
+      lab <- paste("eta", eta, "gap", g)
+      x <- c(eta, 0, log(g))
+      tp <- RTMB::MakeTape(function(p) {
+        fam$lpdf(2, list(mu = p[1]), list(), list(tau_raw = p[2:3]))
+      }, x)
+      e <- mp(eta)
+      h <- mp(1e-60) * max(1, abs(eta))
+      v <- ref(e, g)
+      d <- Rmpfr::asNumeric((ref(e + h, g) - v) / h)
+      v <- Rmpfr::asNumeric(v)
+      expect_lt(abs(tp(x) - v), 1e-14 * max(1, abs(v)), label = lab)
+      expect_lt(abs(tp$jacobian(x)[1] - d), 1e-13, label = lab)
+      expect_true(all(is.finite(tp$jacfun()$jacobian(x))), label = lab)
+    }
+  }
+  # thresholds that touch hold no probability
+  expect_identical(fam$lpdf(2, list(mu = 0), list(),
+                            list(tau_raw = c(1, -Inf))), -Inf)
 })
 
 test_that("a crossed cs() category leaves the other rows' one-step density", {

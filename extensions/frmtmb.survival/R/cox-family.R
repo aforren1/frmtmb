@@ -769,7 +769,7 @@ fam_cox <- function(link = "log", df = 5, degree = 3, intercept = TRUE,
                  "strictly positive", call. = FALSE)
       }
       if (length(unique(y)) < df) {
-        frm_stop("cox: fewer distinct event times (", length(unique(y)),
+        frm_stop("cox: fewer distinct observed times (", length(unique(y)),
                  ") than baseline basis functions (", df,
                  "); lower df in cox(df = )", call. = FALSE)
       }

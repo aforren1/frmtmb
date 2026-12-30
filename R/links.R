@@ -252,13 +252,8 @@ frmtmb_links <- list(
     # overflows once t = exp(eta) is subnormal: the derivative was NaN
     # below eta = -708 and the value -Inf below -745, where a degenerate
     # ordinal mixture component went.
-    # The clamp is exact above -40, where this
-    # is the plain form in value; its derivative is not, by an ulp: the
-    # tape's adjoint adds f'(e) + 1 - 1, so a fit's estimates move by
-    # up to 3.6e-12 relative.
     logit_eta = function(eta) {
-      lo <- -40
-      e <- eta + 0.5 * ((lo - eta) + abs(lo - eta))
+      e <- ad_max(eta, -40)
       t <- exp(e)
       log(-expm1(-t)) + t + (eta - e)
     },
@@ -268,20 +263,15 @@ frmtmb_links <- list(
     # as 0 * Inf = NaN: a certain category, cumulative("cloglog") at
     # y = 1 and eta = -1000, had a NaN gradient.
     # Below 709.78 too, because the reverse sweep forms products of
-    # exp(eta) with its own adjoints, which overflowed from 709.4. And
-    # at 500 because the
-    # clamp lands on the multiple of eta's ulp nearest its bound: from
-    # 500 that is below 709.78 for every eta, where from 700 it is 768
-    # at eta near 2^60. So log(1 - F) = -exp(eta) is exact down to
+    # exp(eta) with its own adjoints, which overflowed from 709.4. So
+    # log(1 - F) = -exp(eta) is exact down to
     # -1.4e217, and a finite stand-in below, where the derivative of a
     # certain category is 0 as it should be. Kept off logit_eta because
     # the binomial-type densities gain nothing from it and would pay for
     # it on every row.
     ord_logit_eta = function(eta) {
-      lo <- -40
-      hi <- 500
-      e <- eta + 0.5 * ((lo - eta) + abs(lo - eta))
-      h <- e - 0.5 * ((e - hi) + abs(e - hi))
+      e <- ad_max(eta, -40)
+      h <- ad_min(e, 500)
       t <- exp(h)
       log(-expm1(-t)) + t + (eta - e) + (e - h)
     }
@@ -319,8 +309,7 @@ frmtmb_links <- list(
     # the log(pnorm()) form, through its error of up to 4.3e-12.
     logit_eta = function(eta) {
       cap <- 1000
-      e <- eta - 0.5 * ((eta - cap) + abs(eta - cap))
-      e <- e + 0.5 * ((-cap - e) + abs(-cap - e))
+      e <- ad_max(ad_min(eta, cap), -cap)
       RTMB::pnorm(e, log.p = TRUE) - RTMB::pnorm(-e, log.p = TRUE) +
         0.5 * (eta - e) * (eta + e) * e / cap
     },
@@ -334,14 +323,9 @@ frmtmb_links <- list(
     # s(a) = -1 / a^2 + 3 / a^4 - ..., is under 1e-6 in value (2e-12
     # relative) and is left out. It is kept off logit_eta because the
     # binomial-type densities would pay for it on every row.
-    # sign() rather than e / cap: the
-    # tape's derivative of the clamped e is 0 only to rounding, 2e-17,
-    # and times the quadratic that put 1e-4 into the derivative at
-    # eta = 1e16.
     ord_logit_eta = function(eta) {
       cap <- 1000
-      e <- eta - 0.5 * ((eta - cap) + abs(eta - cap))
-      e <- e + 0.5 * ((-cap - e) + abs(-cap - e))
+      e <- ad_max(ad_min(eta, cap), -cap)
       # |eta| - 1000 outside, exactly 0 inside. Formed as sign(eta) times
       # eta - e rather than as abs(eta - e): the tape's derivative of
       # abs() at 0 is 1, which at eta = -1000 itself put the wrong sign
@@ -381,7 +365,13 @@ frmtmb_links <- list(
   # its log is -37.6.
   cauchit = list(
     name    = "cauchit",
-    linkfun = function(mu) tan(pi * (mu - 0.5)),
+    # not tan(pi (mu - 1 / 2)), which is finite outside (0, 1), so a
+    # prior's bound at -0.5 became a box at 0.5, and which loses the
+    # digits of a mu near 0
+    linkfun = function(mu) {
+      if (inherits(mu, "advector")) return(-1 / tan(pi * mu))
+      stats::qcauchy(mu)
+    },
     linkinv = function(eta) 0.5 + atan(eta) / pi,
     mu_eta  = function(eta) 1 / (pi * (1 + eta^2)),
     # The ordinal families read the Cauchy distribution through
@@ -442,12 +432,20 @@ frmtmb_links <- list(
     # double precision and is used as such, read at -40 with slope one,
     # as for the cloglog: the log of the softplus lost its derivative
     # below -708 and its value below -745, where the softplus underflows.
-    # Exact above -40 in value; the derivative
-    # moves by an ulp, as the cloglog's does.
-    logit_eta = function(eta) {
-      lo <- -40
-      e <- eta + 0.5 * ((lo - eta) + abs(lo - eta))
-      log(RTMB::logspace_add(0 * e, e)) + (eta - e)
+    logit_eta = function(eta) log_softplus(eta),
+    # An ordinal category from the gap g = a - b of its thresholds: with
+    # s the softplus, F(a) - F(b) = (s(a) - s(b)) / ((1 + s(a)) (1 +
+    # s(b))), and s(a) - s(b) = log(1 + plogis(b) (exp(g) - 1)), which
+    # is the softplus of t. The difference of the two log odds loses the
+    # gap once |eta| is large against it.
+    ord_log_gap = function(a, b, g) {
+      u <- log_inv_logit(b) + g
+      t <- u + log(-expm1(-g))
+      # log(s(t)) as t plus a rest that is 0 far down, read at a gap
+      # above 0, so that two thresholds that touch give -Inf
+      e <- ad_max(u + log(-expm1(-g - 1e-300)), -40)
+      t + (log_softplus(e) - e) - log1p(RTMB::logspace_add(0 * a, a)) -
+        log1p(RTMB::logspace_add(0 * b, b))
     }
   ),
   inverse = list(
@@ -545,6 +543,15 @@ frmtmb_links <- list(
     mu_eta  = function(eta) -0.5 * eta^(-1.5)
   )
 )
+
+#' The log of the softplus `log(1 + exp(eta))`, which is `eta` to double
+#' precision below -40, and is read there with slope one.
+#'
+#' @noRd
+log_softplus <- function(eta) {
+  e <- ad_max(eta, -40)
+  log(RTMB::logspace_add(0 * e, e)) + (eta - e)
+}
 
 #' `log(p)` from a log-odds, as `-log(1 + exp(-x))`. RTMB's
 #' `logspace_add()` is exact at both ends and differentiable through

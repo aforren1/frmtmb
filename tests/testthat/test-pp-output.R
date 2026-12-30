@@ -431,3 +431,47 @@ test_that("a bisected count's quantile compares in the tail p names", {
                                          lower.tail = FALSE)),
                    as.numeric(d$tr))
 })
+
+test_that("cdf_root() takes few passes and lands on the CDF's own point", {
+  set.seed(2)
+  n <- 400
+  mu <- stats::runif(n, -3, 3)
+  s <- exp(stats::runif(n, -3, 2))
+  passes <- 0
+  for (p in c(1e-300, 1e-5, 0.3, 0.5)) {
+    gap <- function(x) {
+      passes <<- passes + 1
+      stats::pnorm(x, mu, s, log.p = TRUE) - log(p)
+    }
+    want <- stats::qnorm(p, mu, s)
+    got <- frmtmb:::cdf_root(gap, want - stats::runif(n),
+                             want + stats::runif(n), rep(TRUE, n))
+    expect_lt(max(abs(got - want) / pmax(abs(want), s)), 1e-14)
+  }
+  # halving to neighboring doubles took about 55 a call
+  expect_lt(passes / 4, 25)
+  # a jump, the point mass of a hurdle, is the point itself
+  step <- function(x) ifelse(x >= 0.3, 1, -1)
+  expect_equal(frmtmb:::cdf_root(step, 0, 1, TRUE), 0.3,
+               tolerance = 4 * .Machine$double.eps)
+  expect_gte(frmtmb:::cdf_root(step, 0, 1, TRUE), 0.3)
+  # a row that is off keeps its upper end
+  expect_identical(frmtmb:::cdf_root(step, c(0, 0), c(1, 7),
+                                     c(TRUE, FALSE))[2], 7)
+})
+
+test_that("a truncated draw is the window's quantile at its uniform", {
+  # one inversion serves both, so a window deep in an upper tail is drawn
+  # to its own digits
+  n <- 200
+  dp <- list(mu = rep(0, n), sigma = rep(1, n))
+  lb <- rep(30, n)
+  ub <- rep(31, n)
+  y <- withr::with_seed(1, frmtmb:::sim_trunc_inverse(
+    frmtmb:::brmsfamily("gaussian"), dp,
+    list(trunc_lb = lb, trunc_ub = ub), n, seq_len(n), lb, ub))
+  u <- withr::with_seed(1, stats::runif(n))
+  lS <- function(x) stats::pnorm(x, lower.tail = FALSE, log.p = TRUE)
+  got <- -expm1(lS(y) - lS(30)) / -expm1(lS(31) - lS(30))
+  expect_equal(got, u, tolerance = 1e-10)
+})

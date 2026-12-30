@@ -506,8 +506,7 @@ frechet_ridge_gain <- function(fit, resp, lp_nu) {
 #'
 #' @noRd
 log1p_ratio <- function(z) {
-  # z is unbounded above (a GEV row far out), where ad_min() read 0
-  zc <- ad_min_far(ad_max(z, -1), 1)
+  zc <- ad_min(ad_max(z, -1), 1)
   u <- (zc / 0.01)^2
   b <- exp(-(u * u)^2)
   s <- 0
@@ -1289,7 +1288,7 @@ fam_discrete_weibull <- function(link = "logit", link_shape = "log") {
       lm <- log(-dpar_log(dpars, "mu", lk))
       k <- dpars[["shape"]]
       positive_pair(q, function(qq) {
-        swap_tails(gumbel_tails_log(-(lm + k * log(qq + 1))))
+        swap_tails(gumbel_tails_log(-(lm + k * log(floor(qq) + 1))))
       }, below = q < 0)
     },
     valid_y = count_y("discrete_weibull"),

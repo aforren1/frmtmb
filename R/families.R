@@ -2158,7 +2158,7 @@ lgamma_count_shift <- function(a, s) {
   short <- s
   short[long] <- 0
   acc <- rep(0, n)
-  for (j in seq_len(max(short, 0L)) - 1L) {
+  for (j in seq_len(max(short, 0L, na.rm = TRUE)) - 1L) {
     i <- which(short > j)
     acc[i] <- acc[i] + log(a[i] + j)
   }
@@ -2255,7 +2255,7 @@ nb_rising <- function(y, lsh) {
   long <- which(y > 24 | y != round(y))
   short <- y
   short[long] <- 0
-  top <- max(short, 1) - 1
+  top <- max(short, 1, na.rm = TRUE) - 1
   out <- 0 * (if (one) lsh[rep_len(1L, n)] else lsh)
   if (one && top > 0) {
     # one shape for every row: the partial sums serve all of them, which
@@ -3967,68 +3967,27 @@ xbeta_kappa_se <- function(fit, lp) {
   se
 }
 
-#' Tape-safe `max(u, 0)`, `min(x, m)` and `max(x, m)`. The last two
-#' return `x` bit for bit on its own side, because `(x - m) + (m - x)` is
-#' exactly zero; the symmetric `0.5 (x + m - |m - x|)` rounds `x + m`
-#' and cost `x` eleven digits at `x = 6.5e-6` against `m = 0.69`.
+#' Tape-safe `max(u, 0)`.
 #'
 #' @noRd
 ad_pos <- function(u) 0.5 * (u + abs(u))
 
-#' Tape-safe `min(x, m)`, which is `x` bit for bit when `x <= m`.
-#'
-#' On `m`'s side it is `x - (x - m)`, which keeps the rounding of
-#' `x - m`: within half an ulp of `x`, and 0 once `|x|` passes about
-#' `2^53 |m|`. A caller whose `x` can lie that far beyond `m` uses
-#' `ad_min_far()`.
-#'
-#' @noRd
-ad_min <- function(x, m) x - ad_pos(x - m)
-
-#' Tape-safe `max(x, m)`, which is `x` bit for bit when `x >= m`; on
-#' `m`'s side as `ad_min()`'s, so a far `x` uses `ad_max_far()`.
+#' Tape-safe `min(x, m)` and `max(x, m)`, each argument bit for bit on its
+#' own side however far the other is: `i` is exactly 0 or 1, so each side
+#' enters as itself times 1 plus a finite value times 0. The shorter
+#' `x - ad_pos(x - m)` keeps the rounding of `x - m`, and is 0 rather than
+#' `m` once `x` is past about `2^53 |m|`. At a tie each argument has half
+#' of the derivative.
 #'
 #' @noRd
-ad_max <- function(x, m) x + ad_pos(m - x)
-
-#' `ad_min()` that is also `m` bit for bit when `x > m`, however far `x`
-#' is. The two exact sides are blended by `i`, which is exactly 0 on
-#' `x`'s side and exactly 1 on `m`'s side once `|x - m|` is above 9e-85
-#' (`0 / q` and `p / p` are exact), and each side enters as an exact
-#' value times 1 plus a finite value times 0. At a tie `x = m` the
-#' quotient `i` has gradient `1 / floor` and second derivative
-#' `-2 / floor^2`, 1e100 and -2e200 with the floor 1e-100, and the
-#' helper multiplies them by `m - (x - p)`, which is 0 there: its own
-#' gradient and Hessian at a tie are 0.
-#' With a floor of 1e-300 the second derivative overflows, and
-#' `0 * Inf` made 3 entries of the GEV's tape Hessian `NaN` at
-#' `xi x = 1`. It costs twice the operations of `ad_min()`, which made a
-#' censored Gamma fit with a random intercept 1.5 times as slow when
-#' every caller used it, so
-#' only a caller whose `x` is unbounded beyond `m` reads it: the GEV's
-#' clamp of `xi x` to 1, which lost the clamp past `xi x = 1e16`, so that
-#' the log density at `xi = -0.9`, `x = -1e19` read `+1e19` where the
-#' exact value is `-1.15e21`.
-#'
-#' @noRd
-ad_min_far <- function(x, m) {
-  d <- x - m
-  a <- abs(d)
-  p <- 0.5 * (d + a)
-  i <- p / (a + 1e-100)
-  (x - p) * (1 - i) + m * i
+ad_min <- function(x, m) {
+  i <- 0.5 * (1 + sign(x - m))
+  x * (1 - i) + m * i
 }
 
-#' `ad_max()` that is also `m` bit for bit when `x < m`, however far `x`
-#' is, by the blend of `ad_min_far()`.
-#'
-#' @noRd
-ad_max_far <- function(x, m) {
-  d <- m - x
-  a <- abs(d)
-  p <- 0.5 * (d + a)
-  i <- p / (a + 1e-100)
-  (x + p) * (1 - i) + m * i
+ad_max <- function(x, m) {
+  i <- 0.5 * (1 + sign(m - x))
+  x * (1 - i) + m * i
 }
 
 #' 0 below 0, 1 above 1, and the quintic smoothstep `10 t^3 - 15 t^4 +
@@ -4053,11 +4012,15 @@ ad_smooth01 <- function(t) {
 #' `abs()` has derivative one at zero, so at `a == b` exactly both of
 #' those followed `b` alone and the derivative in `a` came out 0.
 #'
+#' Each ordering's base is held at 0.8 of the other shape, which it is
+#' above wherever its weight is not 0: a base below 1e-308 of the shift
+#' overflows a quotient, and 0 times that is `NaN`.
+#'
 #' @noRd
 lbeta_ad <- function(a, b) {
   w <- ad_smooth01((b - a) / (0.2 * (a + b)) + 0.5)
-  w * (lgamma(a) - lgamma_shift_diff(b, a)) +
-    (1 - w) * (lgamma(b) - lgamma_shift_diff(a, b))
+  w * (lgamma(a) - lgamma_shift_diff(ad_max(b, 0.8 * a), a)) +
+    (1 - w) * (lgamma(b) - lgamma_shift_diff(ad_max(a, 0.8 * b), b))
 }
 
 #' The log of the beta density with shapes `exp(lp) phi` and `exp(lq)
@@ -5023,10 +4986,10 @@ ord_cumulative_logpmf <- function(y, eta, tau, lk, disc = 1, cs = NULL,
 #' probability from its upper and lower arguments and their gap
 #' `g = xa - xb`, formed from the thresholds themselves.
 #'
-#' A link with `ord_log_gap` (cauchit) reads a category through it and
-#' its tails through `ord_lF` and `ord_l1mF`; every other link through
-#' its log odds `ord_q()` (`ord_log_interior()`), which never reads `g`,
-#' so `g` is not formed on the tape for it.
+#' A link with `ord_log_gap` (cauchit, softit) reads a category through
+#' it; every other link through its log odds `ord_q()`
+#' (`ord_log_interior()`), which never reads `g`, so `g` is not formed on
+#' the tape for it. The tails are `ord_log_cdf_pair()`'s.
 #'
 #' `gap_floor` holds a category of an ordinal mixture away from an
 #' exact zero. `crossable` (the `cs()` case) makes a touch undefined
@@ -5035,8 +4998,9 @@ ord_cumulative_logpmf <- function(y, eta, tau, lk, disc = 1, cs = NULL,
 #' @noRd
 ord_cum_pieces <- function(lk) {
   gf <- lk[["ord_log_gap"]]
+  tl <- ord_log_cdf_pair(lk)
   if (!is.null(gf)) {
-    return(list(lF = lk[["ord_lF"]], l1mF = lk[["ord_l1mF"]],
+    return(list(lF = tl$lF, l1mF = tl$l1mF,
                 mid = function(xa, xb, g, gap_floor, crossable) {
                   if (gap_floor && !crossable && !ord_gap_exact(g)) {
                     g <- ord_gap_lo + 0.5 * ((g - ord_gap_lo) +
@@ -5047,8 +5011,7 @@ ord_cum_pieces <- function(lk) {
                 }))
   }
   q <- ord_q(lk)
-  list(lF = function(x) log_inv_logit(q(x)),
-       l1mF = function(x) log1m_inv_logit(q(x)),
+  list(lF = tl$lF, l1mF = tl$l1mF,
        mid = function(xa, xb, g, gap_floor, crossable) {
          a <- q(xa)
          b <- q(xb)
@@ -5100,7 +5063,7 @@ ord_q <- function(lk) lk[["ord_logit_eta"]] %||% lk[["logit_eta"]]
 #' `1e-300` added so that a touching pair it is not observed in stays
 #' finite.
 #'
-#' A link with `ord_log_gap` (cauchit) takes its tails and its interior
+#' A link with `ord_log_gap` takes its tails and its interior
 #' categories from the same pieces as the data path
 #' (`ord_cum_pieces()`), the gap's sign as `s_k` and `1e-300` added to
 #' `|g|` for the touch. Through the log odds its category was 4.3e-9
@@ -5118,10 +5081,11 @@ ord_cumulative_osa <- function(ov, eta, tau, lk, disc, cs, K1) {
   s <- vector("list", K)
   gf <- lk[["ord_log_gap"]]
   if (!is.null(gf)) {
+    tl <- ord_log_cdf_pair(lk)
     xk <- lapply(seq_len(K1), function(j) disc * (th(j) - eta))
-    L[[1L]] <- lk$ord_lF(xk[[1L]])
+    L[[1L]] <- tl$lF(xk[[1L]])
     s[[1L]] <- 1
-    L[[K]] <- lk$ord_l1mF(xk[[K1]])
+    L[[K]] <- tl$l1mF(xk[[K1]])
     s[[K]] <- 1
     if (K1 >= 2L) {
       for (k in 2:K1) {
@@ -5167,7 +5131,7 @@ ord_osa_combine <- function(L, s, sel, K, keep) {
 #' `log P(Y = k)` of a cumulative model on the rows `rows`, from the
 #' pieces `pc` of its link (`ord_cum_pieces()`), with the `cs()` offsets
 #' `cs` (or `NULL`) taken off each row's thresholds. Below, `q` is the
-#' log-odds form the pieces of every link but the cauchit read.
+#' log-odds form the pieces of a link without `ord_log_gap` read.
 #'
 #' `log(F(a) - F(b))` is formed entirely in log space. `q` is the log
 #' odds of F, so F is the logistic of it exactly, and for a logistic

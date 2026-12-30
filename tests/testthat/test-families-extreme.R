@@ -371,11 +371,10 @@ test_that("the tape's log survivors have a finite Hessian near w = 700", {
 })
 
 test_that("the GEV's tape log density keeps its far tails", {
-  # ad_min() and ad_max() are x - (x - m) on m's side, which is 0 once
-  # |x| passes 2^53 |m|. Through 0.84.0 the GEV read them, so the clamp
-  # of xi x to 1 read 0, h read x, and the log density at xi = -0.9,
+  # a min() written x - (x - m) is 0 once |x| passes 2^53 |m|. Through
+  # 0.84.0 the GEV read one, so the clamp of xi x to 1 read 0, h read x, and the log density at xi = -0.9,
   # x = -1e19 was +1e19, where it is -1.15e21 (a likelihood that rises
-  # without bound far off); it reads ad_min_far() and ad_max_far() now
+  # without bound far off)
   fam <- gen_extreme_value()
   ref <- function(x, xi) {
     l <- log1p(xi * x)
@@ -393,11 +392,11 @@ test_that("the GEV's tape log density keeps its far tails", {
   }
 })
 
-test_that("ad_min_far() and ad_max_far() are exact on both sides", {
+test_that("ad_min() and ad_max() are exact on both sides", {
   # each side's value to the bit, far from the other argument as near
   # it, on doubles and on the tape, with the gradient 0 or 1
-  amin <- frmtmb:::ad_min_far
-  amax <- frmtmb:::ad_max_far
+  amin <- frmtmb:::ad_min
+  amax <- frmtmb:::ad_max
   x <- c(-1e19, -2^53, -3, -0.1, 0, 6.5e-6, 0.69, 1, 3, 2^53, 1e17, 1e300)
   for (m in c(-700, -1 + 1e-15, 0, 0.69, 1, 700)) {
     expect_identical(amin(x, m), pmin(x, m))

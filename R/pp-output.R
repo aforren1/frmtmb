@@ -201,9 +201,8 @@ pp_output_y <- function(fit, rspec, newdata, what) {
 #' Both log tails of a family's CDF at `x`, on doubles, one per row: the
 #' `cdf_log` pair with what `log_window()` reads beside it, or the pair
 #' built from `cdf` and `lccdf`. A `NaN` tail (an `x` outside a support
-#' the slot does not guard) is read as the lower edge of the support, as
-#' `sim_cdf_pair()` reads it; the callers only evaluate inside the
-#' truncation window.
+#' the slot does not guard) is read as the lower edge of the support; the
+#' callers only evaluate inside the truncation window.
 #'
 #' @noRd
 pp_pair <- function(fam, x, dp, av, extra, n, fast = NULL,
@@ -513,6 +512,82 @@ pp_output_draw <- function(ctx, spec, q = NULL, p = NULL, v = NULL,
     return(pp_output_cats(fam, dp, av, extra, n, spec, q, p, v,
                           prep$codes))
   }
+  tl <- pp_tails(fam, dp, av, extra, n, prep)
+  tails <- tl$tails
+  te <- tl$te
+  disc <- tl$disc
+  fast <- tl$fast
+  # only the tail the output reads
+  tail1 <- if (spec$lower.tail) "F" else "S"
+  switch(spec$output,
+    probability = pp_tail_out(tails(q, tail1), spec),
+    pit = if (disc) {
+      F1 <- exp(tails(q - 1, "F")$lF)
+      if (!is.null(fast$mass) && !any(tl$on)) {
+        pp_pit_out(F1, NULL, v, spec, mass = fast$mass(floor(q)))
+      } else {
+        pp_pit_out(F1, exp(tails(q, "F")$lF), v, spec)
+      }
+    } else {
+      pp_tail_out(tails(q, tail1), spec)
+    },
+    density = {
+      bad <- is.na(q) | q < tl$lbv | q > tl$ubv | (disc & q != round(q)) |
+        q < tl$slo | q > tl$shi
+      if (!is.null(prep$valid)) bad <- bad | !prep$valid
+      bad[is.na(bad)] <- TRUE
+      ll <- rep(-Inf, n)
+      if (any(!bad)) {
+        avd <- av
+        avd[["trunc_lb"]] <- NULL
+        avd[["trunc_ub"]] <- NULL
+        x <- ifelse(bad, tl$inner, q)
+        l <- as.numeric(row_lpdf(fam, x, x, dp, avd, extra, exact = TRUE)) +
+          numeric(n)
+        ll[!bad] <- l[!bad] - tl$lW[!bad]
+      }
+      ll[is.na(q)] <- NA
+      if (spec$log) ll else exp(ll)
+    },
+    quantile = {
+      # p = 0 and p = 1 are the ends of the support within the window:
+      # read off it, because a search for where the computed CDF leaves
+      # 0 stops where it underflows (about -1e154 for gaussian(), or
+      # 0.44 for one frechet() row whose support starts at 0), and a
+      # count's sum-based CDF at the top of an unbounded support runs
+      # one term per count (compois())
+      lt <- if (spec$log.p) p else log(p)
+      at_lo <- if (spec$lower.tail) lt == -Inf else lt == 0
+      at_hi <- if (spec$lower.tail) lt == 0 else lt == -Inf
+      known <- rep(NA_real_, n)
+      if (!disc) {
+        known[at_lo] <- pmax(tl$slo, tl$lbv)[at_lo]
+        known[at_hi] <- pmin(tl$shi, tl$ubv)[at_hi]
+      } else if (!is.null(prep$unbounded)) {
+        top <- at_hi & prep$unbounded & !is.finite(tl$ubv)
+        known[top] <- Inf
+      }
+      # an untruncated row of a family with R's own quantile function
+      # takes it, which is also what brms calls
+      if (!is.null(fast)) {
+        free <- !tl$on & is.na(known)
+        if (any(free)) {
+          known[free] <- fast$quant(p, spec$lower.tail, spec$log.p)[free]
+        }
+      }
+      pp_quantile_out(tails, p, spec, disc, te, n, known)
+    }
+  )
+}
+
+#' Both log tails of each row's distribution inside its `trunc()` window,
+#' as a function `tails(x, need)`, with what the outputs read beside it:
+#' the window's edges `te`, bounds `lbv` and `ubv` and log mass `lW`, the
+#' rows `on` that have one, the support `slo` to `shi`, and `pp_fast()`'s
+#' functions `fast`.
+#'
+#' @noRd
+pp_tails <- function(fam, dp, av, extra, n, prep = list()) {
   disc <- identical(fam[["type"]], "discrete")
   fast <- pp_fast(fam, dp, av, n)
   ps <- pp_param_support(fam, dp, n)
@@ -538,7 +613,6 @@ pp_output_draw <- function(ctx, spec, q = NULL, p = NULL, v = NULL,
     lW[on] <- log_window(pl, ph, te$lo_abs, te$hi_abs, which(on))
   }
   none <- rep(FALSE, n)
-  tail1 <- if (spec$lower.tail) "F" else "S"
   # both log tails of the truncated distribution at x
   tails <- function(x, need = "both") {
     if (disc) x <- floor(x)
@@ -565,65 +639,8 @@ pp_output_draw <- function(ctx, spec, q = NULL, p = NULL, v = NULL,
     lS[na] <- NA
     list(lF = lF, lS = lS)
   }
-  switch(spec$output,
-    probability = pp_tail_out(tails(q, tail1), spec),
-    pit = if (disc) {
-      F1 <- exp(tails(q - 1, "F")$lF)
-      if (!is.null(fast$mass) && !any(on)) {
-        pp_pit_out(F1, NULL, v, spec, mass = fast$mass(floor(q)))
-      } else {
-        pp_pit_out(F1, exp(tails(q, "F")$lF), v, spec)
-      }
-    } else {
-      pp_tail_out(tails(q, tail1), spec)
-    },
-    density = {
-      bad <- is.na(q) | q < lbv | q > ubv | (disc & q != round(q)) |
-        q < slo | q > shi
-      if (!is.null(prep$valid)) bad <- bad | !prep$valid
-      bad[is.na(bad)] <- TRUE
-      ll <- rep(-Inf, n)
-      if (any(!bad)) {
-        avd <- av
-        avd[["trunc_lb"]] <- NULL
-        avd[["trunc_ub"]] <- NULL
-        x <- ifelse(bad, inner, q)
-        l <- as.numeric(row_lpdf(fam, x, x, dp, avd, extra, exact = TRUE)) +
-          numeric(n)
-        ll[!bad] <- l[!bad] - lW[!bad]
-      }
-      ll[is.na(q)] <- NA
-      if (spec$log) ll else exp(ll)
-    },
-    quantile = {
-      # p = 0 and p = 1 are the ends of the support within the window:
-      # read off it, because a search for where the computed CDF leaves
-      # 0 stops where it underflows (about -1e154 for gaussian(), or
-      # 0.44 for one frechet() row whose support starts at 0), and a
-      # count's sum-based CDF at the top of an unbounded support runs
-      # one term per count (compois())
-      lt <- if (spec$log.p) p else log(p)
-      at_lo <- if (spec$lower.tail) lt == -Inf else lt == 0
-      at_hi <- if (spec$lower.tail) lt == 0 else lt == -Inf
-      known <- rep(NA_real_, n)
-      if (!disc) {
-        known[at_lo] <- pmax(slo, lbv)[at_lo]
-        known[at_hi] <- pmin(shi, ubv)[at_hi]
-      } else if (!is.null(prep$unbounded)) {
-        top <- at_hi & prep$unbounded & !is.finite(ubv)
-        known[top] <- Inf
-      }
-      # an untruncated row of a family with R's own quantile function
-      # takes it, which is also what brms calls
-      if (!is.null(fast)) {
-        free <- !on & is.na(known)
-        if (any(free)) {
-          known[free] <- fast$quant(p, spec$lower.tail, spec$log.p)[free]
-        }
-      }
-      pp_quantile_out(tails, p, spec, disc, te, n, known)
-    }
-  )
+  list(tails = tails, te = te, disc = disc, fast = fast, inner = inner,
+       lbv = lbv, ubv = ubv, slo = slo, shi = shi, lW = lW, on = on)
 }
 
 #' The probability output from both log tails.
@@ -645,7 +662,8 @@ pp_pit_out <- function(F1, F0, v, spec, mass = F0 - F1) {
 }
 
 #' The quantile at `p`, `inf{x : F(x) >= p}`, by bracketing and
-#' bisection on the truncated CDF that `tails()` gives.
+#' `cdf_root()` on the truncated CDF that `tails()` gives, or bisection
+#' for a count.
 #'
 #' On a continuous response `F(x) >= p` is compared on the log scale in
 #' the tail where the probability is below one half, `S(x) <= 1 - p`
@@ -690,19 +708,21 @@ pp_quantile_out <- function(tails, p, spec, disc, te, n,
   wS <- top | (use_s & !bot)
   wF <- bot | (!use_s & !top)
   need <- if (!any(wF)) "S" else if (!any(wS)) "F" else "both"
-  past <- function(x) {
+  # how far past the quantile x is, on the log scale: 0 or above there
+  gap <- function(x) {
     t <- tails(x, need)
-    ifelse(top, t$lS == -Inf,
-           ifelse(bot, t$lF > -Inf,
-                  ifelse(use_s, t$lS <= lpu, t$lF >= lpl)))
+    ifelse(top, ifelse(t$lS == -Inf, 1, -1),
+           ifelse(bot, ifelse(t$lF > -Inf, 1, -1),
+                  ifelse(use_s, lpu - t$lS, t$lF - lpl)))
   }
+  past <- function(x) gap(x) >= 0
   lo_f <- !te$lo_abs & is.finite(te$lo)
   hi_f <- !te$hi_abs & is.finite(te$hi)
   a <- ifelse(live, ifelse(lo_f, te$lo, ifelse(hi_f, te$hi - 1, 0)), 0)
   b <- ifelse(live, ifelse(hi_f, te$hi, a + 1), 0)
   # the step squares once past 4, so an end at 1e300 is reached in a
-  # dozen steps where doubling took a thousand, and the bisection below
-  # halves the far bracket geometrically
+  # dozen steps where doubling took a thousand, and cdf_root() halves the
+  # far bracket geometrically
   big <- 1e300
   grow <- function(s) ifelse(s < 4, 2 * s, s * s)
   step <- rep(1, n)
@@ -762,20 +782,60 @@ pp_quantile_out <- function(tails, p, spec, disc, te, n,
     b[za & px] <- 0
     a[za & !px] <- tiny
   }
+  ifelse(live, cdf_root(gap, a, b, fin), known)
+}
+
+#' The first point past a root of `gap()`, one per row, from brackets with
+#' `gap(a) < 0 <= gap(b)` on the rows `on`; `b` on the others.
+#'
+#' Chandrupatla's method (1997): inverse quadratic interpolation where the
+#' three last points allow it, and halving where they do not, at a jump of
+#' the CDF too. It takes about a dozen calls where halving down to
+#' neighboring doubles took 60, and each call is a pass of the family's CDF
+#' over every row. A bracket of one sign whose ends are far apart in ratio
+#' is halved geometrically first.
+#'
+#' @noRd
+cdf_root <- function(gap, a, b, on) {
+  # x1 the newest point, x2 the end of the bracket across from it, x3 the
+  # point x1 or x2 replaced
+  rows <- on
+  x1 <- x3 <- a
+  x2 <- b
+  f1 <- f3 <- gap(a)
+  f2 <- gap(b)
+  t <- rep(0.5, length(a))
   for (k in seq_len(4000L)) {
-    geo_p <- a > 0 & b > 2 * a
-    geo_n <- b < 0 & a < 2 * b
-    # each arm on a value it is defined at: ifelse() evaluates both
-    mid <- ifelse(geo_p, sqrt(pmax(a, 0)) * sqrt(pmax(b, 0)),
-                  ifelse(geo_n, -sqrt(pmax(-a, 0)) * sqrt(pmax(-b, 0)),
-                         a + (b - a) / 2))
-    open <- fin & mid > a & mid < b
-    if (!any(open)) break
-    ps <- past(ifelse(open, mid, b))
-    b <- ifelse(open & ps, mid, b)
-    a <- ifelse(open & !ps, mid, a)
+    lo <- pmin(x1, x2)
+    hi <- pmax(x1, x2)
+    width <- hi - lo
+    # to two ulps of the root, or a point exactly on it
+    tl <- 2 * .Machine$double.eps * pmax(-lo, hi) / width
+    on <- on & width > 0 & tl < 0.5 & f1 != 0
+    on[is.na(on)] <- FALSE
+    if (!any(on)) break
+    x <- x1 + pmin(pmax(t, tl), 1 - tl) * (x2 - x1)
+    geo_p <- lo > 0 & hi > 2 * lo
+    geo_n <- hi < 0 & lo < 2 * hi
+    x[geo_p] <- sqrt(lo[geo_p]) * sqrt(hi[geo_p])
+    x[geo_n] <- -sqrt(-lo[geo_n]) * sqrt(-hi[geo_n])
+    x <- ifelse(on, x, x1)
+    f <- gap(x)
+    same <- (f < 0) == (f1 < 0)
+    x3 <- ifelse(on, ifelse(same, x1, x2), x3)
+    f3 <- ifelse(on, ifelse(same, f1, f2), f3)
+    x2 <- ifelse(on & !same, x1, x2)
+    f2 <- ifelse(on & !same, f1, f2)
+    x1 <- x
+    f1 <- ifelse(on, f, f1)
+    xi <- (x1 - x2) / (x3 - x2)
+    ph <- (f1 - f2) / (f3 - f2)
+    t <- f1 / (f2 - f1) * f3 / (f2 - f3) +
+      (x3 - x1) / (x2 - x1) * f1 / (f3 - f1) * f2 / (f3 - f2)
+    half <- is.na(t) | !(ph^2 < xi & (1 - ph)^2 < 1 - xi)
+    t[half | is.na(half)] <- 0.5
   }
-  ifelse(live, b, known)
+  ifelse(rows & f1 >= 0, x1, x2)
 }
 
 #' The outputs of a finite-support response (ordinal, categorical) from

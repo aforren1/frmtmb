@@ -7059,7 +7059,7 @@ osa_is_cdf <- function(y) methods::is(y, "osa") && NCOL(y@keep) == 3L
 
 #' Both log tails of a family's CDF at `q` (data) for the one-step route,
 #' from `cdf_log` where the family declares it and from `cdf` (a
-#' probability) and `lccdf` (a log) otherwise, as `sim_cdf_pair()` reads
+#' probability) and `lccdf` (a log) otherwise, as `pp_pair()` reads
 #' them, but on the tape; core's bernoulli in closed form
 #' (`osa_bernoulli_pair()`).
 #'

@@ -208,6 +208,7 @@ igamma_gl_tails <- function(x, a) {
 }
 
 #' Rows of a discrete CDF outside the support, resolved off the tape.
+#' Every count's pair reads `floor(q)`, as R's own `ppois()` does.
 #'
 #' `lp` is the log pair evaluated at a clamped, in-support `q`;
 #' `below` and `above` mark rows whose `q` lies under the support
@@ -769,7 +770,7 @@ inverse_gaussian_cdf_log <- function(q, mu, shape) {
 nbinom_cdf_log <- function(q, lmu, lsh) {
   "[<-" <- RTMB::ADoverload("[<-")
   n <- max(length(q), length(lmu), length(lsh))
-  q <- rep_len(q, n)
+  q <- floor(rep_len(q, n))
   below <- q < 0
   lmu <- cdf_rows(lmu, n)
   lsh <- cdf_rows(lsh, n)
@@ -807,7 +808,7 @@ nbinom_cdf_log <- function(q, lmu, lsh) {
 #' @noRd
 binomial_cdf_log <- function(q, size, pq) {
   n <- max(length(q), length(size), length(pq[["p"]]))
-  q <- rep_len(q, n)
+  q <- floor(rep_len(q, n))
   size <- rep_len(size, n)
   below <- q < 0
   above <- q >= size
@@ -846,7 +847,7 @@ binomial_cdf_log <- function(q, size, pq) {
 poisson_cdf_log <- function(q, mu, qmax = 30L, K = 40L) {
   "[<-" <- RTMB::ADoverload("[<-")
   n <- max(length(q), length(mu))
-  q <- rep_len(q, n)
+  q <- floor(rep_len(q, n))
   below <- q < 0
   mu <- cdf_rows(mu, n)
   # every row at 0, as in a zero-truncated model's normalizer: the closed
@@ -915,6 +916,7 @@ poisson_cdf_log <- function(q, mu, qmax = 30L, K = 40L) {
 #' @noRd
 discrete_sum_cdf_log <- function(q, lpmf, top = NULL) {
   "[<-" <- RTMB::ADoverload("[<-")
+  q <- floor(q)
   n <- length(q)
   below <- q < 0
   above <- if (!is.null(top)) q >= top else rep(FALSE, n)
@@ -1240,7 +1242,7 @@ hurdle_negbinomial_cdf_pair <- function(q, dpars, aterms, lk, lk_shape,
   base <- nbinom_cdf_log(q, lp[["lmu"]], lp[["lsh"]])
   lp0 <- -exp(lp[["lsh"]]) *
     RTMB::logspace_add(0 * lp[["lmu"]], lp[["lmu"]] - lp[["lsh"]])
-  hurdle_cdf_log(q, base, dpar_log_complement(dpars, "hu", lk_hu),
+  hurdle_cdf_log(floor(q), base, dpar_log_complement(dpars, "hu", lk_hu),
                  RTMB::logspace_sub(0 * lp0, lp0))
 }
 
@@ -1266,7 +1268,7 @@ zi_poisson_cdf_pair <- function(q, dpars, aterms, lk_zi) {
 hurdle_poisson_cdf_pair <- function(q, dpars, aterms, lk_hu) {
   mu <- dpars[["mu"]]
   base <- poisson_cdf_log(q, mu)
-  hurdle_cdf_log(q, base, dpar_log_complement(dpars, "hu", lk_hu),
+  hurdle_cdf_log(floor(q), base, dpar_log_complement(dpars, "hu", lk_hu),
                  log(-expm1(-mu)))
 }
 
@@ -1472,37 +1474,11 @@ nbinom_trunc_mean <- function(mu, size, lb, ub) {
 
 # --- Truncated draws by inversion ---------------------------------------
 
-#' Both log tails of a family's CDF at `q`, numerically, for draws: from
-#' `cdf_log` where the family declares it, else from `cdf` and `lccdf`.
-#' A tail that is `NaN` (a `q` outside a support the slot does not
-#' guard) is read as the edge of the support on that side.
-#'
-#' @noRd
-sim_cdf_pair <- function(fam, q, dp, av, extra) {
-  n <- length(q)
-  if (!is.null(fam[["cdf_log"]])) {
-    lp <- fam_log_pair(fam, q, dp, av, extra, n)
-    lF <- as.numeric(lp[["lF"]])
-    lS <- as.numeric(lp[["lS"]])
-  } else {
-    Fp <- as.numeric(fam_cdf(fam, q, dp, av, extra)) + numeric(n)
-    lS <- if (has_lccdf(fam)) {
-      as.numeric(fam_lccdf(fam, q, dp, av, extra)) + numeric(n)
-    } else {
-      log1p(-Fp)
-    }
-    lF <- ifelse(Fp > 0.5, log(-expm1(lS)), log(Fp))
-  }
-  list(lF = ifelse(is.nan(lF), -Inf, lF), lS = ifelse(is.nan(lS), 0, lS))
-}
-
 #' Draws of the rows `idx` from their family truncated to `[lb, ub]`, by
-#' inverting the CDF: a uniform point of the window's mass, then
-#' bisection on `q`. The point is placed in the small tail at the
-#' window's lower edge, on the log scale, as `log_window()` forms the
-#' window, so a window deep in an upper tail is still drawn to its own
-#' digits. A count is drawn as the smallest value whose CDF reaches the
-#' point. `sim_response()` falls back to this for the rows rejection
+#' inverting the CDF: the quantiles of the window's distribution at
+#' uniform points (`pp_quantile_out()`), whose tails are read on the log
+#' scale, so a window deep in an upper tail is still drawn to its own
+#' digits. `sim_response()` falls back to this for the rows rejection
 #' sampling has not filled: a valid truncated fit may put a row's mean
 #' far outside its window, and there rejection accepts a few draws in a
 #' hundred.
@@ -1511,72 +1487,12 @@ sim_cdf_pair <- function(fam, q, dp, av, extra) {
 sim_trunc_inverse <- function(fam, dpars, aterms, n, idx, lb, ub,
                               extra = NULL) {
   m <- length(idx)
-  dp <- subset_obs(dpars, idx, n)
   av <- subset_obs(aterms, idx, n)
-  disc <- identical(fam[["type"]], "discrete")
-  # a count's edges in whole numbers, as trunc_edges() takes them
-  lo <- if (disc) ceiling(lb[idx]) - 1 else lb[idx]
-  if (disc) lo[lo < 0] <- -Inf
-  hi <- if (disc) floor(ub[idx]) else ub[idx]
-  pair <- function(q) sim_cdf_pair(fam, q, dp, av, extra)
-  pl <- pair(ifelse(is.finite(lo), lo, 0))
-  ph <- pair(ifelse(is.finite(hi), hi, 0))
-  lFl <- ifelse(is.finite(lo), pl$lF, -Inf)
-  lSl <- ifelse(is.finite(lo), pl$lS, 0)
-  lFh <- ifelse(is.finite(hi), ph$lF, 0)
-  lSh <- ifelse(is.finite(hi), ph$lS, -Inf)
-  v <- stats::runif(m)
-  useS <- lSl < log(0.5)
-  # the point, as a log tail: S(lo) - v (S(lo) - S(hi)) or
-  # F(lo) + v (F(hi) - F(lo))
-  tS <- lSl + log1p(-v * (-expm1(lSh - lSl)))
-  wF <- lFh + log(-expm1(pmin(lFl - lFh, 0)))
-  tF <- ifelse(is.finite(lFl), pmax(lFl, log(v) + wF) +
-                 log1p(exp(-abs(lFl - log(v) - wF))), log(v) + wF)
-  # past the point: S below it, or F at or above it
-  past <- function(q) {
-    p <- pair(q)
-    ifelse(useS, p$lS <= tS, p$lF >= tF)
-  }
-  # a bracket [a, b] with a short of the point and b past it, widened
-  # outward from a finite edge where the window is open
-  a <- ifelse(is.finite(lo), lo, ifelse(is.finite(hi), hi - 1, 0))
-  b <- ifelse(is.finite(hi), hi, a + 1)
-  step <- rep(1, m)
-  for (k in 1:200) {
-    out <- !is.finite(hi) & !past(b)
-    if (!any(out)) break
-    a[out] <- b[out]
-    step[out] <- 2 * step[out]
-    b[out] <- b[out] + step[out]
-  }
-  step <- rep(1, m)
-  for (k in 1:200) {
-    out <- !is.finite(lo) & past(a)
-    if (!any(out)) break
-    b[out] <- a[out]
-    step[out] <- 2 * step[out]
-    a[out] <- a[out] - step[out]
-  }
-  if (disc) {
-    a <- floor(a)
-    b <- ceiling(b)
-    for (k in 1:200) {
-      open <- b - a > 1
-      if (!any(open)) break
-      mid <- floor((a + b) / 2)
-      p <- past(mid)
-      b <- ifelse(open & p, mid, b)
-      a <- ifelse(open & !p, mid, a)
-    }
-    return(b)
-  }
-  for (k in 1:200) {
-    mid <- 0.5 * (a + b)
-    p <- past(mid)
-    b <- ifelse(p, mid, b)
-    a <- ifelse(p, a, mid)
-    if (all(b - a <= 1e-13 * pmax(1, abs(a)))) break
-  }
-  pmin(pmax(0.5 * (a + b), lb[idx]), ub[idx])
+  av[["trunc_lb"]] <- lb[idx]
+  av[["trunc_ub"]] <- ub[idx]
+  tl <- pp_tails(fam, subset_obs(dpars, idx, n), av, extra, m)
+  y <- pp_quantile_out(tl$tails, stats::runif(m),
+                       list(lower.tail = TRUE, log.p = FALSE), tl$disc,
+                       tl$te, m)
+  if (tl$disc) y else pmin(pmax(y, lb[idx]), ub[idx])
 }

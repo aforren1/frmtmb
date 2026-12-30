@@ -202,11 +202,14 @@ nl_stan_funs <- list(
   },
   log_diff_exp = function(x, y) {
     if (nl_on_doubles(x, y)) return(stan_log_diff_exp(x, y))
-    RTMB::logspace_sub(x + nl_zero(y), y + nl_zero(x))
+    # y held below x's hold, so that two at -Inf leave a gap
+    nl_unhold(RTMB::logspace_sub(nl_hold(x + nl_zero(y), -1e300),
+                                 nl_hold(y + nl_zero(x), -1.5e300)))
   },
   log_sum_exp = function(x, y) {
     if (nl_on_doubles(x, y)) return(stan_log_sum_exp(x, y))
-    RTMB::logspace_add(x + nl_zero(y), y + nl_zero(x))
+    nl_unhold(RTMB::logspace_add(nl_hold(x + nl_zero(y), -1e300),
+                                 y + nl_zero(x)))
   },
   log_inv_logit = function(x) {
     if (nl_on_doubles(x)) return(stats::plogis(x, log.p = TRUE))
@@ -242,6 +245,19 @@ nl_on_doubles <- function(...) {
 nl_zero <- function(v) {
   if (inherits(v, "advector")) 0 * v else numeric(length(v))
 }
+
+#' `v` on the tape, held at or above `at` where it is `-Inf`, and
+#' `nl_unhold()` that sends a result past the hold back to `-Inf`.
+#'
+#' `logspace_add(-Inf, -Inf)` is `NaN`, where a body reaches it with two
+#' terms that are both the log of 0. Any `v` a double holds above `at` is
+#' itself to the bit, since the exponential of the difference is 0, and
+#' neither step has a derivative at `-Inf`.
+#'
+#' @noRd
+nl_hold <- function(v, at) RTMB::logspace_add(rep(at, length(v)), v)
+
+nl_unhold <- function(v) v - 0.5 * (1 - sign(v + 9e299)) * 1e200 * 1e200
 
 #' Stan's `log1p_exp()` on doubles.
 #'
