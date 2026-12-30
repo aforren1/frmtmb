@@ -586,11 +586,13 @@ quad_nest_sn_fit <- function(k) {
   }
   d <- d0
   d$y <- d0$y * (1 + 2e-15 * k)
-  # the ga:gb sd of these data is at 0, which the SE check names
+  # restarted from its stop with the ga:gb sd at 0, the fit runs to
+  # alpha 13, where the rule does not settle
   fit <- allow_warnings(
     frm(fo, data = d, family = skew_normal(), quadrature = TRUE,
         start = st),
-    "Standard errors are not available for 1 of 6 parameters. theta_2")
+    c("did not settle the nested rule", "Large maximum absolute gradient",
+      "the log-likelihood is higher by"))
   ll <- as.numeric(logLik(fit))
   at <- quad_nest_at(fit, fit$opt$par, c(11, 15))[["nested"]]
   list(fit = fit, d = d, ll = ll, at = at)
@@ -614,5 +616,65 @@ test_that("the anchored rule is reported on every rounding of the data", {
   for (k in 1:19) {
     r <- quad_nest_sn_fit(k)
     expect_lt(abs(r$ll - r$at) / abs(r$ll), 1e-8, label = paste("k =", k))
+  }
+})
+
+# y ~ x + (1 | ga/gb), 12 groups of three cells of 4 rows with no variance
+# between the cells, on ulp draw k
+quad_nest_zero_data <- function(seed, k = 0) {
+  set.seed(seed)
+  d <- data.frame(x = stats::rnorm(144) * (1 + 2e-15 * k),
+                  ga = factor(rep(1:12, each = 12)),
+                  gb = factor(rep(1:3, 48)))
+  eta <- 0.2 + 0.6 * d$x + stats::rnorm(12)[d$ga]
+  d$y <- stats::rbinom(144, 1, stats::plogis(eta))
+  d
+}
+
+test_that("a nested fit leaves an inner sd of zero that is not the maximum", {
+  # The Laplace fit ends with the inner sd at zero, and the integral has its
+  # maximum at 0.26, 0.0105 higher. The gradient at zero is zero for both, so
+  # the rule started there cannot leave by itself.
+  for (k in 0:4) {
+    lab <- paste("draw", k)
+    d <- quad_nest_zero_data(2, k)
+    fit <- frm(bf(y ~ x + (1 | ga / gb)), data = d, family = bernoulli(),
+               quadrature = TRUE)
+    expect_identical(fit$cert$level, "certified", info = lab)
+    sds <- exp(fit$estimates$theta)
+    expect_equal(sds[[2]], 0.26, tolerance = 0.02, info = lab)
+    # the integral itself, on a trapezoid that shares no code with the rule
+    nll <- function(s2) {
+      u <- seq(-8, 8, length.out = 201)
+      lw <- stats::dnorm(u, log = TRUE) + log(u[2] - u[1])
+      lse <- function(m) {
+        top <- apply(m, 1, max)
+        top + log(rowSums(exp(m - top)))
+      }
+      eta <- drop(cbind(1, d$x) %*% fit$estimates$beta)
+      cell <- as.integer(interaction(d$gb, d$ga))
+      sgn <- 2 * d$y - 1
+      by_a <- vapply(u, function(a) {
+        lp <- stats::plogis(sgn * (outer(eta + sds[[1]] * a, s2 * u, `+`)),
+                            log.p = TRUE)
+        colSums(matrix(lse(sweep(rowsum(lp, cell), 2, lw, `+`)), 3))
+      }, numeric(12))
+      -sum(lse(sweep(by_a, 2, lw, `+`)))
+    }
+    expect_lt(abs(fit$opt$objective - nll(sds[[2]])), 1e-5)
+    expect_lt(fit$opt$objective, nll(0) - 1e-3)
+  }
+})
+
+test_that("a nested fit with an inner sd at zero says it is at its boundary", {
+  # as the Laplace and the one-block fits do
+  for (k in 0:4) {
+    lab <- paste("draw", k)
+    expect_message(
+      fit <- frm(bf(y ~ x + (1 | ga / gb)), data = quad_nest_zero_data(3, k),
+                 family = bernoulli(), quadrature = TRUE),
+      "boundary")
+    expect_identical(names(fit$cert$reasons), "boundary", info = lab)
+    expect_lt(exp(fit$estimates$theta[[2]]), 0.01)
   }
 })

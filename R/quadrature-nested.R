@@ -828,8 +828,9 @@ quad_nest_mem_plain_kb <- 67.6
 #' Besides the fit, returns `score(par)`, the rule anchored at `par` on
 #' doubles (NA where none anchors), which ranks the endings of the
 #' escape on the frozen tape; `gains(par)`, whether that rule is no worse
-#' there than at the estimate; and `settle(opt)`, the loop again from a
-#' restart's estimate that gains.
+#' there than at the estimate; `settle(opt)`, the loop again from a
+#' restart's estimate that gains; and `restart(par)`, the loop from
+#' another point, which the caller keeps or not.
 #'
 #' @noRd
 quad_nest_fit <- function(nll, template, random, map, lap_obj, control,
@@ -1025,6 +1026,14 @@ quad_nest_fit <- function(nll, template, random, map, lap_obj, control,
     st$ref <- res$opt$objective
     res
   }
+  # a restart from another outer vector (quad_sd_up_escape()), whose tape
+  # is alive beside the fit's: not where the two could pass the limit
+  restart <- function(par) {
+    if (2 * mem$bytes > (control$quad_max_gb %||% 4) * 2^30) return(NULL)
+    opt <- lap_opt
+    opt$par <- par
+    rounds_from(opt, freeze(par, FALSE))
+  }
   # built in a frame of its own: the closures above keep this function's
   # frame alive, and the tape must not be held there
   finish <- function(res) {
@@ -1034,6 +1043,7 @@ quad_nest_fit <- function(nll, template, random, map, lap_obj, control,
     res$score <- score
     res$gains <- gains
     res$settle <- settle
+    res$restart <- restart
     res
   }
   finish(rounds_from(lap_opt, freeze(lap_opt$par, TRUE)))

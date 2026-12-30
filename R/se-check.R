@@ -468,9 +468,9 @@ cov_from_hessian0 <- function(fit, H, E = NULL, exact = FALSE) {
   held <- se_bound_held(fit, p, H)
   edge <- se_edge_sd(fit, H) | ec
   # a coefficient run to the end of its range, and what it leaves
-  # undetermined. Not on the nested quadrature route or under importance
-  # sampling, which give no boundary verdict either (se_edge_sd())
-  if (se_edge_probed(fit) && is.null(fit$importance)) {
+  # undetermined. Not under importance sampling, which gives no boundary
+  # verdict either
+  if (is.null(fit$importance)) {
     # a probe that fails leaves the other rules' verdicts
     el <- tryCatch(se_edge_limit(fit, H, held | edge),
                    error = keep_missing(logical(np)))
@@ -481,7 +481,7 @@ cov_from_hessian0 <- function(fit, H, E = NULL, exact = FALSE) {
   joint <- attr(el, "joint")
   # and the ridge of an approximate field proved at its basis's white
   # limit, whatever the Hessian measured along it (gp_white_dirs())
-  if (se_edge_probed(fit) && is.null(fit$importance)) {
+  if (is.null(fit$importance)) {
     joint <- cbind(joint, tryCatch(gp_white_dirs(fit, np),
                                    error = keep_missing(NULL)))
   }
@@ -564,7 +564,7 @@ cov_from_hessian0 <- function(fit, H, E = NULL, exact = FALSE) {
 #' @noRd
 prefit_cov_gp_white <- function(fit, pc) {
   np <- NROW(pc$V)
-  if (!se_edge_probed(fit) || !is.null(fit$importance)) return(pc)
+  if (!is.null(fit$importance)) return(pc)
   th <- fit$estimates[["theta"]]
   om <- outer_par_map(fit)
   thpos <- which(om$comp == "theta")
@@ -677,13 +677,6 @@ se_bound_held <- function(fit, p, H = NULL) {
 se_edge_sd <- function(fit, H) {
   np <- NROW(H)
   out <- logical(np)
-  # Not on the nested quadrature route: the upward check
-  # (se_sd_gain_up()) cannot run on that objective, and without it a fit
-  # stuck near sd = 0 is called a boundary (4 of 4 rescaled-response fits
-  # 0.0007 to 0.825 below lme4, 20 of 20 GLMMs started at exp(-12));
-  # such an sd keeps base's "flat"
-  # verdict and its warning
-  if (!se_edge_probed(fit)) return(out)
   th <- fit$estimates[["theta"]]
   if (!length(th)) return(out)
   om <- outer_par_map(fit)
@@ -4213,8 +4206,7 @@ se_limit_edge <- function(fit, lost) {
 #' coefficients alone is the limit check's.
 #'
 #' The check's "flat" is also an edge: a log sd the likelihood ignores
-#' below its estimate (on the nested quadrature route, where no boundary
-#' verdict is made, a group sd at log -8.8), a row emptied by a
+#' below its estimate, a row emptied by a
 #' coefficient run off (a zero-inflation intercept at -21), a downward
 #' direction the line probe did not confirm, a combination run off
 #' together. Those keep the level "se" they had. So does a direction
@@ -4465,8 +4457,6 @@ se_boundary_act <- function(what, msg, cert = "boundary",
 #'
 #' @noRd
 se_boundary_names <- function(fit, lost) {
-  # Not on the nested quadrature route (se_edge_sd())
-  if (!se_edge_probed(fit)) return(character(0))
   th <- fit$estimates[["theta"]]
   if (!length(th)) return(character(0))
   om <- outer_par_map(fit)
@@ -4617,10 +4607,8 @@ se_sd_gain_up0 <- function(fit, k) {
   # a quadrature tape is not accurate above the sd it was fitted at: on
   # test-quadrature-defects.R's nested beta fit, an sd at exp(-11.2)
   # moved up by 2 lowered it by 0.009 and moved to 0.01 by 17, where the
-  # Laplace objective rose by 0.0015. A one-block
-  # rule is taped again at each value (se_probe_fn()); the nested one
-  # is not asked
-  if (!se_edge_probed(fit)) return(none)
+  # Laplace objective rose by 0.0015. So the rule is anchored again at
+  # each value (se_probe_fn())
   obj <- fit$obj
   fn <- se_probe_fn(fit)
   saved <- obj_state_save(obj)
@@ -6577,9 +6565,7 @@ se_pred_warn <- function(bad, what = "predictions", fit = NULL) {
 #' @noRd
 se_boundary_stop <- function(fit, g, control, gvec = NULL) {
   tol <- control$grad_tol %||% 1e-3
-  # (not on the nested quadrature route, where no boundary verdict is
-  # given: se_boundary_names())
-  if (!se_edge_probed(fit) || !is.finite(g) ||
+  if (!is.finite(g) ||
         (g > tol && length(gvec) != length(fit$opt$par)) ||
         identical(control$check_se, "ignore") ||
         !is.environment(fit$cache)) {

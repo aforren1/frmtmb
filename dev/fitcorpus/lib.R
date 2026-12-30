@@ -462,7 +462,7 @@ fc_polish <- function(obj, p0, newton = TRUE, lower = -Inf, upper = Inf) {
 # not a quadrature fit.
 fc_quad_obj <- function(fit) {
   if (!isTRUE(fit$quadrature)) return(NULL)
-  fn <- fc_ns()$cert_quad_value_fn(fit)
+  fn <- fc_ns()$quad_reanchored_fn(fit)
   at <- attr(fn, "obj_at")
   if (is.null(at)) {
     return(list(fn = fn, gr = function(p) numDeriv::grad(fn, p),

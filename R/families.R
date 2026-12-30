@@ -4643,7 +4643,8 @@ fam_skew_normal <- function(link = "identity", link_sigma = "log",
       # gradient and the curvature both vanish and no convergence test
       # can see it. An optimizer that stops there has to be sent out
       # from both sides to find out whether it is the maximum.
-      stationary = list(alpha = list(at = 0, tol = 0.05, from = c(2, -2)))
+      stationary = list(alpha = list(at = 0, tol = 0.05, from = c(2, -2))),
+      fit_check = skew_limit_check
     ),
     sim = function(dpars, aterms, n) {
       RTMBdist::rskewnorm2(n, dpars[["mu"]], resid_sd(dpars[["sigma"]], aterms),

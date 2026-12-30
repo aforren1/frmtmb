@@ -340,7 +340,7 @@ cert_start_check <- function(fit, k) {
   # end read them well below, and the refit from there did not end above.
   # Each end is read with the rule anchored at it
   qv <- if (isTRUE(fit$quadrature)) {
-    tryCatch(cert_quad_value_fn(fit), error = keep_missing(NULL))
+    tryCatch(quad_reanchored_fn(fit), error = keep_missing(NULL))
   }
   if (!is.null(qv)) {
     val_q <- function(q) {
@@ -403,42 +403,6 @@ cert_start_check <- function(fit, k) {
     }
   }
   out
-}
-
-#' The objective of a quadrature fit at an outer point `q` (in the fit's
-#' coordinates), with the rule anchored at `q`, as the fit's own loop
-#' reads a candidate: quad_reanchored_fn() on the one-level route, and on
-#' the nested route the rule anchored at the Laplace modes at `q`
-#' (quad_nest_fit()'s own reading). NULL where the fit is not a
-#' quadrature fit.
-#'
-#' @noRd
-cert_quad_value_fn <- function(fit) {
-  if (!isTRUE(fit$quadrature)) return(NULL)
-  if (is.null(fit[["quad_nested"]])) return(quad_reanchored_fn(fit))
-  frame <- fit[["frame"]]
-  nll0 <- build_objective(frame)
-  ent <- fit_prior_entries(fit)
-  nlp <- if (length(ent)) neg_log_prior_fn(ent)
-  nll <- if (is.null(nlp)) nll0 else function(pars) nll0(pars) + nlp(pars)
-  est <- fit[["estimates"]]
-  map <- frame[["map"]]
-  lap <- RTMB::MakeADFun(nll, est, random = "b", map = map, silent = TRUE,
-                         inner.control = predictor_inner_control(
-                           predictor_units(frame)))
-  plan <- quad_check_blocks(frame)
-  nodes <- fit$quad_nested$nodes %||% quad_nest_nodes_default
-  if (length(nodes) == 1L) nodes <- rep(nodes, 2L)
-  pn <- names(fit$obj$par)
-  function(q) {
-    # by name, as quad_reanchored_fn() places the values
-    q <- stats::setNames(as.numeric(q), pn)
-    anc <- quad_nest_anchor(lap, plan, q)
-    pl <- imp_par_list(est, q, map)
-    qo <- quad_nest_objective(frame, plan, anc, nodes, pl, nlp)
-    qo$prime(pl)
-    as.numeric(qo$fn(pl))
-  }
 }
 
 #' The certificate's records of a start check `sc`: the news that route

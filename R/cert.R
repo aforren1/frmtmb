@@ -59,8 +59,9 @@
 #'     not settle or
 #'     ran off, a local mode of a posterior that has no maximum, a stop
 #'     at the end of a prior's support that is not shown to be the
-#'     maximum, and a family's objective that is a floor at the estimate
-#'     are short too.
+#'     maximum, a family's objective that is a floor at the estimate, and
+#'     a `skew_normal()` fit by quadrature whose log-likelihood is higher
+#'     in the half-normal limit (reason "skew_limit") are short too.
 #'     The estimates and standard errors are those of the stop.}
 #'   \item{not certified: undetermined}{Class `frmtmb_cert_undetermined`,
 #'     a warning. At the point the data do not determine a combination of
@@ -377,6 +378,9 @@ cert_reasons <- local({
     r("quad_unsettled", "short", "warning", "quad_unsettled"),
     r("quad_unanchored", "short", "warning", "quad_unanchored"),
     r("quad_runoff", "short", "warning", "quad_runoff"),
+    # a skew-normal quadrature fit below its half-normal limit
+    # (skew_limit_check())
+    r("skew_limit", "short", "warning"),
     # a MAP fit at a local mode of a posterior that has no maximum
     r("prior_unbounded_local", "short", "warning", "prior_unbounded_local"),
     # a MAP fit moved to an infinite-density end where the posterior was

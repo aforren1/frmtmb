@@ -2179,7 +2179,7 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
   # the nested route's nodes and how its re-anchoring ended; post-fit
   # methods that cannot read the frozen tape refuse on it
   if (!is.null(qnest)) fit$quad_nested <- qf$info
-  if (is.null(imp) && !is.null(integrate) && is.null(qnest)) {
+  if (is.null(imp) && !is.null(integrate)) {
     esc <- quad_sd_up_escape(fit, ctl_opt, bounds, qf$restart)
     if (!is.null(esc)) {
       if (vb) {
@@ -2187,8 +2187,9 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                format(esc$opt$sd_escape[["gain"]], digits = 3),
                " in log-likelihood")
       }
-      if (!is.null(esc$info$msg)) {
-        (esc$info$warn %||% quad_unsettled_warn)(esc$info$msg)
+      msg <- if (is.null(qnest)) esc$info$msg else esc$msg
+      if (!is.null(msg)) {
+        (esc$info$warn %||% quad_unsettled_warn)(msg)
       }
       # the escapes before the restart still describe this fit
       for (nm in c("stationary_escape", "stationary_escape_laplace")) {
@@ -2205,6 +2206,7 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
       fit$obj <- obj
       fit$opt <- opt
       fit$estimates <- est
+      if (!is.null(qnest)) fit$quad_nested <- esc$info
       # the probe's answers belong to the stop the restart left
       fit$cache <- new.env(parent = emptyenv())
     }
@@ -2645,12 +2647,31 @@ quad_fit <- function(nll, template, random, map, integrate, lap_obj,
   # can recalibrate there.
   inner_ctl <- predictor_inner_control(
     if (is.null(frame)) numeric(0) else predictor_units(frame))
+  # the last tape a reader only took a value from (value_at()), handed
+  # to the next caller that asks for its point: a fit scores a point and
+  # then goes on from it, and a tape costs 1 s and more on a run-off
+  # skew normal. It leaves the store with its caller, which moves its
+  # state, so no two hold one tape
+  kept <- new.env(parent = emptyenv())
+  key_of <- function(par) paste(sprintf("%a", par), collapse = ",")
   tape_at <- function(par) {
+    hit <- if (identical(kept$key, key_of(par))) kept$obj
+    kept$obj <- kept$key <- NULL
+    if (!is.null(hit)) return(hit)
     o <- tryCatch(RTMB::MakeADFun(nll, anchor(par), random = random,
                                   map = map, integrate = integrate,
                                   silent = TRUE, inner.control = inner_ctl),
                   error = function(e) NULL)
     if (is.null(o) || length(o$env$random)) NULL else o
+  }
+  # the value at `par` of the rule taped there, NA where none tapes
+  value_at <- function(par) {
+    o <- tape_at(par)
+    if (is.null(o)) return(NA_real_)
+    kept$obj <- o
+    kept$key <- key_of(par)
+    v <- tryCatch(as.numeric(o$fn(par)), error = function(e) NA_real_)
+    if (length(v) == 1L && is.finite(v)) v else NA_real_
   }
   attempt <- function(tpl) {
     if (vb) t0 <- vb_now()
@@ -2685,13 +2706,7 @@ quad_fit <- function(nll, template, random, map, integrate, lap_obj,
     st <- isTRUE(g < control$grad_tol)
     # whether a rule tapes at a non-stationary end (quad_keep_best())
     anchored <- NULL
-    if (!st) {
-      ot <- tape_at(op$par)
-      v <- if (is.null(ot)) NA_real_ else {
-        tryCatch(as.numeric(ot$fn(op$par)), error = function(e) NA_real_)
-      }
-      anchored <- length(v) == 1L && is.finite(v)
-    }
+    if (!st) anchored <- is.finite(value_at(op$par))
     list(obj = o, opt = op, stationary = st, anchored = anchored)
   }
 
@@ -2743,15 +2758,9 @@ quad_fit <- function(nll, template, random, map, integrate, lap_obj,
   # fit repeated a point already scored
   scored <- new.env(parent = emptyenv())
   out$score <- function(par) {
-    key <- paste(sprintf("%a", par), collapse = ",")
-    if (!is.null(scored[[key]])) return(scored[[key]])
-    o <- tape_at(par)
-    v <- if (is.null(o)) NA_real_ else {
-      tryCatch(as.numeric(o$fn(par)), error = function(e) NA_real_)
-    }
-    v <- if (length(v) == 1L && is.finite(v)) v else NA_real_
-    scored[[key]] <- v
-    v
+    key <- key_of(par)
+    if (is.null(scored[[key]])) scored[[key]] <- value_at(par)
+    scored[[key]]
   }
   # the other parameters re-optimized with the coordinates `hold` fixed,
   # on a rule taped at `par`; the point and its score, or NULL. A point
@@ -3204,27 +3213,26 @@ quad_gk_integrate <- function() {
                      class = "GK"))
 }
 
-#' The objective of a one-block quadrature fit at an outer vector `q`,
-#' by a Gauss-Kronrod rule taped at `q`, for the standard-error check's
-#' probes away from the estimate. The fit's own tape is frozen at the
-#' estimate and reads garbage there: on a bernoulli `(1 | g)` fit with
+#' The objective of a quadrature fit at an outer vector `q`, by a rule
+#' anchored at `q`, for the standard-error check's probes and the start
+#' check's ends away from the estimate. The fit's own tape is frozen at
+#' the estimate and reads garbage there: on a bernoulli `(1 | g)` fit with
 #' the sd at 4.8e-5 it moved by +2.5, -6.8 and +41 at sds of 0.01, 0.03
 #' and 1, where a rule taped at each point moved by 4e-4, 3.7e-3 and 4.2.
-#' Each call costs a tape, 0.01 to 0.04 s
-#' there. The rule is calibrated from the conditional modes at `q`,
-#' solved on the Laplace objective, as the fit's own rule is (quad_fit()).
+#' The one-block rule is a tape per call, 0.01 to 0.04 s
+#' there; the nested rule is evaluated on doubles. Either is calibrated
+#' from the conditional modes at `q`, solved on the Laplace objective, as
+#' the fit's own rule is (quad_fit(), quad_nest_fit()).
 #' From the fit's modes the calibration has to find them itself: on a skew
 #' normal `(1 | g)` it was 0.19 off at a log sd of -20 and 3e6 off at -29,
 #' where from the modes at `q` it held 1e-8 to -60.
 #'
-#' NULL for a fit this does not apply to: no quadrature, or the nested
-#' route, whose rule needs the Laplace objective to anchor.
+#' Attribute `obj_at` gives the tape of the rule at a point. NULL for a
+#' fit without quadrature.
 #'
 #' @noRd
 quad_reanchored_fn <- function(fit) {
-  if (!isTRUE(fit$quadrature) || !is.null(fit[["quad_nested"]])) {
-    return(NULL)
-  }
+  if (!isTRUE(fit$quadrature)) return(NULL)
   cached <- is.environment(fit$cache)
   hit <- if (cached) fit$cache$quad_fn
   if (!is.null(hit) && identical(hit$est, fit[["estimates"]])) {
@@ -3233,61 +3241,77 @@ quad_reanchored_fn <- function(fit) {
   frame <- fit[["frame"]]
   nll0 <- build_objective(frame)
   ent <- fit_prior_entries(fit)
-  nll <- if (length(ent)) {
-    nlp <- neg_log_prior_fn(ent)
-    function(pars) nll0(pars) + nlp(pars)
-  } else nll0
+  nlp <- if (length(ent)) neg_log_prior_fn(ent)
+  nll <- if (is.null(nlp)) nll0 else function(pars) nll0(pars) + nlp(pars)
   est <- fit[["estimates"]]
   map <- frame[["map"]]
   inner_ctl <- predictor_inner_control(predictor_units(frame))
   # the boundary checks ask the same points more than once (the
-  # estimate, its move toward zero), and each answer costs a tape
+  # estimate, its move toward zero), and each answer costs a rule
   seen <- new.env(parent = emptyenv())
   # imp_par_list() places the values by name, and a vector without names
   # (a matrix product) would read the estimate itself at every point
   pn <- names(fit$obj$par)
   # taped at the first question: most fits ask none
   lap <- new.env(parent = emptyenv())
-  modes_at <- function(q) {
+  lap_obj <- function() {
     if (is.null(lap$obj)) {
       lap$obj <- RTMB::MakeADFun(nll, est, random = "b", map = map,
                                  silent = TRUE, inner.control = inner_ctl)
     }
-    se_quiet(solved_par_list(lap$obj, q))[["b"]]
+    lap$obj
   }
-  obj_at <- function(q) {
-    q <- stats::setNames(as.numeric(q), pn)
-    tpl <- imp_par_list(est, q, map)
-    b <- tryCatch(modes_at(q), error = keep_missing(NULL))
-    if (length(b) == length(tpl[["b"]]) && all(is.finite(b))) {
-      tpl[["b"]][] <- b
+  if (is.null(fit[["quad_nested"]])) {
+    obj_at <- function(q) {
+      q <- stats::setNames(as.numeric(q), pn)
+      tpl <- imp_par_list(est, q, map)
+      b <- tryCatch(se_quiet(solved_par_list(lap_obj(), q))[["b"]],
+                    error = keep_missing(NULL))
+      if (length(b) == length(tpl[["b"]]) && all(is.finite(b))) {
+        tpl[["b"]][] <- b
+      }
+      o <- RTMB::MakeADFun(nll, tpl, random = "b", map = map,
+                           integrate = quad_gk_integrate(), silent = TRUE,
+                           inner.control = inner_ctl)
+      if (length(o$env$random)) NULL else o
     }
-    o <- RTMB::MakeADFun(nll, tpl, random = "b", map = map,
-                         integrate = quad_gk_integrate(), silent = TRUE,
-                         inner.control = inner_ctl)
-    if (length(o$env$random)) NULL else o
+    value_at <- function(q) {
+      o <- obj_at(q)
+      if (is.null(o)) NA_real_ else o$fn(o$par)
+    }
+  } else {
+    nodes <- fit$quad_nested$nodes
+    plan <- quad_check_blocks(frame)
+    rule_at <- function(q) {
+      q <- stats::setNames(as.numeric(q), pn)
+      pl <- imp_par_list(est, q, map)
+      qo <- quad_nest_objective(frame, plan,
+                                quad_nest_anchor(lap_obj(), plan, q), nodes,
+                                pl, nlp)
+      qo$prime(pl)
+      list(fn = qo$fn, pl = pl)
+    }
+    obj_at <- function(q) {
+      r <- rule_at(q)
+      otpl <- imp_template(r$pl, "b")
+      omap <- map[intersect(names(map), names(otpl))]
+      RTMB::MakeADFun(r$fn, otpl, map = if (length(omap)) omap,
+                      silent = TRUE)
+    }
+    value_at <- function(q) {
+      r <- rule_at(q)
+      as.numeric(r$fn(r$pl))
+    }
   }
   fn <- function(q) {
     key <- paste(sprintf("%a", q), collapse = ",")
-    if (!is.null(seen[[key]])) return(seen[[key]])
-    o <- obj_at(q)
-    v <- if (is.null(o)) NA_real_ else o$fn(o$par)
-    seen[[key]] <- v
-    v
+    if (is.null(seen[[key]])) seen[[key]] <- value_at(q)
+    seen[[key]]
   }
   # the tape itself, for a curvature read near `q` (se_limit_curv())
   attr(fn, "obj_at") <- obj_at
   if (cached) fit$cache$quad_fn <- list(fn = fn, est = est)
   fn
-}
-
-#' Can the standard-error check probe this fit's objective away from the
-#' estimate, as its boundary verdicts need? Not on the nested quadrature
-#' route (quad_reanchored_fn()).
-#'
-#' @noRd
-se_edge_probed <- function(fit) {
-  !isTRUE(fit$quadrature) || is.null(fit[["quad_nested"]])
 }
 
 #' The objective the standard-error check's probes evaluate at an outer
@@ -6265,10 +6289,11 @@ flat_axis_escape <- function(obj, opt, control, bounds, par_units = NULL,
   o
 }
 
-#' sd_up_escape() on the one-block quadrature route. The probe reads
-#' rules taped at each larger sd (se_probe_fn()), and the restart is a
+#' sd_up_escape() on a quadrature fit. The probe reads
+#' rules anchored at each larger sd (se_probe_fn()), and the restart is a
 #' rule taped at the start, optimized and settled (`restart`, from
-#' quad_fit()), since the fit's own rule is frozen at the stop. A skew
+#' quad_fit() or quad_nest_fit()), since the fit's own rule is frozen at
+#' the stop. A skew
 #' normal with `(1 | g)` started at alpha's stall stopped with its sd at
 #' exp(-20.4), 5.5e-2 below the maximum at exp(-2.55), where the Laplace
 #' fit restarts and reaches it.
@@ -6277,10 +6302,7 @@ flat_axis_escape <- function(obj, opt, control, bounds, par_units = NULL,
 #'
 #' @noRd
 quad_sd_up_escape <- function(fit, control, bounds, restart) {
-  if (!isTRUE(fit$quadrature) || !is.null(fit[["quad_nested"]]) ||
-        !is.function(restart)) {
-    return(NULL)
-  }
+  if (!isTRUE(fit$quadrature) || !is.function(restart)) return(NULL)
   q <- sd_up_start(fit, control, bounds)
   if (is.null(q)) return(NULL)
   saved <- obj_state_save(fit$obj)
@@ -6303,11 +6325,9 @@ quad_sd_up_escape <- function(fit, control, bounds, restart) {
 sd_up_start <- function(fit, control, bounds) {
   obj <- fit$obj
   quad <- isTRUE(fit$quadrature)
-  # a one-block quadrature tape has integrated its random effects away;
-  # the nested route's rule cannot be probed away from its anchor
+  # a quadrature tape has integrated its random effects away
   if ((!quad && !length(obj$env$random)) ||
-        (quad && (!se_edge_probed(fit) ||
-                    !length(fit$frame[["re_blocks"]]))) ||
+        (quad && !length(fit$frame[["re_blocks"]])) ||
         !is.null(fit$importance) || is.function(control$optimizer) ||
         !identical(control$optimizer %||% "nlminb", "nlminb") ||
         optctrl_stops_earlier(control$optCtrl) ||
@@ -7986,14 +8006,14 @@ conv_headroom <- function(fit, g) {
 #' The covariance parameters at the edge of their range that the
 #' standard-error check holds (se_edge_cor(), se_edge_sd()), as a logical
 #' vector over the outer parameters; `ec` is headroom_edge_cor()'s
-#' answer. Not asked on the nested quadrature route or under importance
-#' sampling, where the check gives no boundary verdict.
+#' answer. Not asked under importance sampling, where the check gives no
+#' boundary verdict.
 #'
 #' @noRd
 headroom_edge <- function(fit, H, ec = headroom_edge_cor(fit, NROW(H))) {
   np <- NROW(H)
   out <- logical(np)
-  if (!se_edge_probed(fit) || !is.null(fit$importance)) return(out)
+  if (!is.null(fit$importance)) return(out)
   es <- tryCatch(se_edge_sd(fit, H), error = keep_missing(out))
   if (length(ec) != np) ec <- out
   if (length(es) != np) es <- out
@@ -8214,8 +8234,7 @@ conv_se_all_finite <- function(fit, control) {
 #'
 #' @noRd
 conv_se_boundary_only <- function(fit, control) {
-  if (identical(control$check_se, "ignore") || !is.environment(fit$cache) ||
-        !se_edge_probed(fit)) {
+  if (identical(control$check_se, "ignore") || !is.environment(fit$cache)) {
     return(FALSE)
   }
   an <- tryCatch(se_fit_analysis(fit, force = TRUE),

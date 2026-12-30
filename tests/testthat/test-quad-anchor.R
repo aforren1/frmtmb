@@ -542,7 +542,7 @@ test_that("the nested reader places an outer point by position", {
     frm(y ~ x + (1 | ga / gb), data = d, quadrature = TRUE,
         control = frmtmb_control(starts = 0)),
     c("Standard errors", "Boundary"))
-  fn <- cert_quad_value_fn(fit)
+  fn <- quad_reanchored_fn(fit)
   q <- fit$opt$par + 0.5
   expect_identical(fn(unname(q)), fn(q))
   # a gaussian response: the rule is exact, and so is the marginal normal

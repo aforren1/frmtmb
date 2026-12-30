@@ -57,8 +57,9 @@ maximum by its own checks ("irregular"). A quadrature rule that did
 not settle or
 ran off, a local mode of a posterior that has no maximum, a stop
 at the end of a prior's support that is not shown to be the
-maximum, and a family's objective that is a floor at the estimate
-are short too.
+maximum, a family's objective that is a floor at the estimate, and
+a \code{skew_normal()} fit by quadrature whose log-likelihood is higher
+in the half-normal limit (reason "skew_limit") are short too.
 The estimates and standard errors are those of the stop.}
 \item{not certified: undetermined}{Class \code{frmtmb_cert_undetermined},
 a warning. At the point the data do not determine a combination of
