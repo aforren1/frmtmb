@@ -988,7 +988,50 @@ predict_simulate <- function(object, rspecs, newdata, re_formula,
   }
   predict_report_masked(out, masked, ndraws)
   predict_report_sim_na(simna[setdiff(names(simna), na_said)], ndraws)
+  if (!is.null(attr(draw, "delta"))) {
+    predict_report_limit(object, names(rspecs), newdata, re_formula,
+                         allow_new_levels)
+  }
   out
+}
+
+#' Say which new rows a parameter at the end of its range moves. The
+#' draws hold such a parameter at its estimate, since it has no variance
+#' to draw from, so at a row it moves they leave its uncertainty out:
+#' where a zero inflation's slope ran to -Inf, predict() at a row between
+#' the data's gave an Est.Error of 1.4 to 2.5 while zi goes from 0.9 to 0
+#' over values of the slope that fit as well. The rows are those
+#' fitted() gives no standard error.
+#'
+#' Only on a fit with such a parameter, which pays for one fitted() call.
+#'
+#' @noRd
+predict_report_limit <- function(object, resps, newdata, re_formula,
+                                 allow_new_levels) {
+  lost <- tryCatch(sdr_of(object)$se_lost, error = keep_missing(NULL))
+  lost <- names(lost)[lost %in% "limit"]
+  if (is.null(newdata) || !length(lost)) return(invisible(NULL))
+  for (nm in resps) {
+    f <- tryCatch(se_quiet(fitted(
+      object, newdata = newdata, re_formula = re_formula,
+      resp = if (length(object$spec$responses) > 1L) nm,
+      allow_new_levels = allow_new_levels)), error = keep_missing(NULL))
+    if (is.null(f)) next
+    se <- if (length(dim(f)) == 3L) f[, "Est.Error", ] else f[, "Est.Error"]
+    bad <- which(rowSums(is.nan(matrix(se, dim(f)[1L]))) > 0)
+    if (!length(bad)) next
+    frm_warning("predict(): ", if (length(resps) > 1L) {
+      paste0("response '", nm, "': ")
+    }, if (length(bad) == 1L) "row " else "rows ",
+    paste(utils::head(bad, 10L), collapse = ", "),
+    if (length(bad) > 10L) paste0(" and ", length(bad) - 10L, " more"),
+    " of newdata move with a parameter at the end of its range (",
+    paste(lost, collapse = ", "), "), which the draws hold at its ",
+    "estimate. Its uncertainty is not in Est.Error and the interval ",
+    "there; fitted() gives these rows no standard error",
+    call. = FALSE, class = "frmtmb_se_lost_prediction")
+  }
+  invisible(NULL)
 }
 
 #' Route `newdata`'s grouping levels at the estimates, so that an unseen

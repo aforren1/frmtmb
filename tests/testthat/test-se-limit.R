@@ -740,6 +740,16 @@ test_that("a row inside the data that the limit moves has no SE", {
   expect_true(all(is.nan(r$value[, "Est.Error"])))
   expect_match(r$warnings, "move along a direction the fit does not",
                fixed = TRUE)
+  # predict() holds zi_x at its estimate, and says so: its Est.Error was
+  # 1.4 to 2.5 there with no warning
+  set.seed(1)
+  r <- limit_conds(stats::predict(f, newdata = data.frame(
+    x = c(0, 1, 1), z = c(0.5, 1, 0.8)), ndraws = 50))
+  expect_match(r$warnings, "rows 2, 3 of newdata move with a parameter",
+               fixed = TRUE)
+  r <- limit_conds(stats::predict(f, newdata = data.frame(
+    x = c(0, 3), z = c(0.5, 0)), ndraws = 50))
+  expect_length(r$warnings, 0L)
   # the absent case: rows zi_x does not reach, and the fitted rows
   r <- limit_conds(stats::fitted(f, newdata = data.frame(x = c(0, 3),
                                                          z = c(0.5, 0))))
