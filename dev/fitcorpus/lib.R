@@ -454,6 +454,34 @@ fc_polish <- function(obj, p0, newton = TRUE, lower = -Inf, upper = Inf) {
   list(par = p, value = f, grad = if (any(free)) max(abs(g[free])) else 0)
 }
 
+# The objective of a quadrature fit, each point read with the rule anchored
+# at it. The fit's tape holds the rule anchored at the fit and misreads a
+# far point: on d-po-quadsd-sn it reads 243.993 where the exact integral is
+# 244.155, below the maximum of 244.100, so a search on it finds a false
+# reference and a gap read on it a false shortfall. NULL where the fit is
+# not a quadrature fit.
+fc_quad_obj <- function(fit) {
+  if (!isTRUE(fit$quadrature)) return(NULL)
+  fn <- fc_ns()$cert_quad_value_fn(fit)
+  at <- attr(fn, "obj_at")
+  if (is.null(at)) {
+    return(list(fn = fn, gr = function(p) numDeriv::grad(fn, p),
+                env = list(random = integer(0))))
+  }
+  # one tape a point, for its value, gradient and Hessian
+  last <- list(p = NULL, o = NULL)
+  tape <- function(p) {
+    if (!identical(last$p, as.numeric(p))) {
+      last <<- list(p = as.numeric(p), o = at(p))
+    }
+    last$o
+  }
+  list(fn = function(p) { o <- tape(p); o$fn(o$par) },
+       gr = function(p) { o <- tape(p); o$gr(o$par) },
+       he = function(p) { o <- tape(p); o$he(o$par) },
+       env = list(random = integer(0)))
+}
+
 # The multi-start route on the fit's own objective.
 fc_multistart <- function(obj, keys, p_fit, p_start, se_fit, cs,
                           n = cs$ref$nstart %||% 50L, seed = 20261208L,

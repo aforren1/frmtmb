@@ -86,7 +86,7 @@ run_draw <- function(cs, k, ref) {
     row$diag_wcls <- paste(unique(capd$wcls), collapse = ";")
     keys <- fc_outer_keys(fit)
     p_fit <- as.numeric(fit$opt$par)
-    fn <- fc_safe_fn(fit$obj)
+    fn <- fc_safe_fn(fc_quad_obj(fit) %||% fit$obj)
     row$fn_fit <- fn(p_fit)
     if (!is.null(se_pkg)) {
       # every SE the fit reports, so a run can be scored again under
@@ -118,7 +118,7 @@ run_draw <- function(cs, k, ref) {
         row$fn_ref_k <- fn(p_ref)
         row$gap <- row$fn_fit - row$fn_ref_k
         row$gap_user <- row$gap
-        row$gap_tape <- "user"
+        row$gap_tape <- if (isTRUE(fit$quadrature)) "anchored" else "user"
         if (identical(ref$meta$tape, "centered")) {
           # the gap on the centered tape of this draw's fit, where the
           # values keep their digits (fc_centered()); a draw whose fit has

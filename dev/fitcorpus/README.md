@@ -123,6 +123,12 @@ REML the two criteria differ by the constant `log |det A|` of the
 coefficients' linear map, which the reference adds back. A case forces a
 tape with `ref$tape = "user"` or `"centered"`.
 
+**A quadrature fit** is read on neither. Its tape holds the rule anchored
+at the fit, which misreads a far point. The reference and the gaps read
+each point with the rule anchored at that point (`fc_quad_obj()`, tape
+`"anchored"`). That takes about 0.4 s a point, so such a case sets a small
+`ref$nstart` and brings its own integral in `ref$indep`.
+
 **Route A** is a multi-start. It takes 50 Latin hypercube starts in a
 box, plus the fit's estimate, the tape's start (from the same call with
 `dry_run = "objective"`) and the case's own starts. Each start runs

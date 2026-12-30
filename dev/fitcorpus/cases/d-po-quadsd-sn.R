@@ -34,5 +34,42 @@ case <- list(
         data = d, quadrature = TRUE,
         start = list(betad = c(log(stats::sd(d$y)), 2 * sign(m3) + 0.5 * m3)),
         ...)
-  }
+  },
+  ref = list(
+    nstart = 12L,
+    # The marginal by the trapezoid rule in the standardized effect, 401
+    # points on +-9 (within 1e-10 of 4001 points), from ten starts.
+    indep = function(d) {
+      u <- seq(-9, 9, length.out = 401)
+      lu <- stats::dnorm(u, log = TRUE) + log(u[2] - u[1])
+      g <- as.integer(d$g)
+      nll <- function(p) {
+        dl <- p[4] / sqrt(1 + p[4]^2)
+        om <- exp(p[3]) / sqrt(1 - 2 / pi * dl^2)
+        r <- d$y - p[1] - p[2] * d$xs + om * dl * sqrt(2 / pi)
+        z <- outer(r, exp(p[5]) * u, `-`) / om
+        L <- rowsum(log(2 / om) + stats::dnorm(z, log = TRUE) +
+                      stats::pnorm(p[4] * z, log.p = TRUE), g)
+        L <- L + rep(lu, each = nrow(L))
+        m <- apply(L, 1, max)
+        v <- -sum(m + log(rowSums(exp(L - m))))
+        if (is.finite(v)) v else 1e10
+      }
+      set.seed(1)
+      e <- d$y - d$xs
+      runs <- lapply(1:10, function(i) {
+        st <- c(mean(e), 1, log(stats::sd(e)), 0, -1) +
+          c(0.3, 0.1, 0.4, 4, 2) * stats::rnorm(5)
+        o <- stats::nlminb(st, nll)
+        stats::nlminb(o$par, nll)
+      })
+      o <- runs[[which.min(vapply(runs, `[[`, 0, "objective"))]]
+      se <- sqrt(diag(solve(numDeriv::hessian(nll, o$par))))
+      names(se) <- c("beta:(Intercept)", "beta:xs",
+                     "betad:sigma_(Intercept)", "betad:alpha_(Intercept)",
+                     "theta:theta_1")
+      list(nll = o$objective, se = se,
+           how = "the marginal by the trapezoid rule, ten starts")
+    }
+  )
 )

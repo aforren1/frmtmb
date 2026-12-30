@@ -22,8 +22,8 @@ for (cs in cases) {
   tf <- file.path(refdir, paste0(cs$id, ".tsv"))
   if (!file.exists(mf) || !file.exists(tf)) next
   meta <- fc_read_tsv(mf)
-  if (isTRUE(meta$no_max) || !identical(meta$tape %in% c("user", "centered"),
-                                        TRUE)) next
+  if (isTRUE(meta$no_max) ||
+        !isTRUE(meta$tape %in% c("user", "centered", "anchored"))) next
   tab <- fc_read_tsv(tf)
   tab <- tab[tab$outer %in% c(TRUE, "TRUE"), ]
   res <- tryCatch({
@@ -33,6 +33,9 @@ for (cs in cases) {
       cen <- fc_centered(fit)
       obj <- cen$obj
       p <- as.numeric(tab$p_ref_t)
+    } else if (identical(meta$tape, "anchored")) {
+      obj <- fc_quad_obj(suppressWarnings(suppressMessages(cs$fit(d))))
+      p <- as.numeric(tab$p_ref)
     } else {
       obj <- suppressWarnings(suppressMessages(
         cs$fit(d, dry_run = "objective")))$obj

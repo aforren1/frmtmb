@@ -1,0 +1,6 @@
+id	key	p	shift_diff	at_limit
+d-po-quadsd-sn	beta:(Intercept)	-0.027496586146345731	NA	FALSE
+d-po-quadsd-sn	beta:xs	 0.988727504145877290	NA	FALSE
+d-po-quadsd-sn	betad:sigma_(Intercept)	-0.123271334890664955	NA	FALSE
+d-po-quadsd-sn	betad:alpha_(Intercept)	 5.267461077752364496	NA	FALSE
+d-po-quadsd-sn	theta:theta_1	-2.548067240823015389	NA	FALSE

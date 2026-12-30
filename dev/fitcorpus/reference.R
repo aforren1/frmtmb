@@ -117,11 +117,12 @@ ref_one <- function(cs) {
   # The reference is taken on the fit's centered tape wherever the fit has
   # one and no prior (ref$tape NULL); a case forces "user" or "centered"
   cen0 <- if (!refused && !identical(cs$ref$tape, "user")) fc_centered(fit)
-  centered <- identical(cs$ref$tape, "centered") ||
-    (is.null(cs$ref$tape) && !is.null(cen0) && !cen0$has_prior)
+  qob <- if (!refused) fc_quad_obj(fit)
+  centered <- is.null(qob) && (identical(cs$ref$tape, "centered") ||
+    (is.null(cs$ref$tape) && !is.null(cen0) && !cen0$has_prior))
   why <- character(0)
   # the tape the reference is taken on
-  obj <- fit$obj
+  obj <- if (is.null(qob)) fit$obj else qob
   cen <- NULL
   const_c <- 0
   if (centered) {
@@ -215,7 +216,8 @@ ref_one <- function(cs) {
   } else {
     # a second multi-start: another stream, a box twice as wide
     cs2 <- cs
-    cs2$ref$nstart <- 30L
+    cs2$ref$nstart <- if (is.null(qob)) 30L else
+      min(30L, cs$ref$nstart)
     bx <- fc_box(keys, p_fit_t, p_start_t, se_t, cs)
     mid <- rowMeans(bx)
     half <- (bx[, "hi"] - bx[, "lo"])
@@ -296,7 +298,8 @@ ref_one <- function(cs) {
               "box_lo", "box_hi")) tab[[j]] <- fc_num(tab[[j]])
   fc_write_tsv(tab, file.path(outdir, paste0(cs$id, ".tsv")))
   meta <- data.frame(
-    id = cs$id, kind = cs$kind, tape = if (centered) "centered" else "user",
+    id = cs$id, kind = cs$kind, tape = if (centered) "centered" else
+      if (is.null(qob)) "user" else "anchored",
     fn_ref = fc_num(fn_ref_user), const_c = const_c,
     grad_ref = ms$grad, n_starts = ms$n_starts, n_lhs = ms$n_lhs,
     n_finite = ms$n_finite, n_reached = ms$n_reached,
