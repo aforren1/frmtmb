@@ -127,10 +127,12 @@
 #' With `scale = FALSE`, a level of `gp(x, by = g)` can have rows at one
 #' distinct position only. The likelihood of such a level does not depend on
 #' its length scale, so `frm()` leaves the length scale at its start, gives
-#' it no standard error, and says so. The estimate shown for it has no meaning.
+#' it no standard error, and says so in a message (class `frmtmb_cert_edge`,
+#' reason "boundary"). The estimate shown for it has no meaning.
 #' The level's `sdgp` and every other parameter are at the maximum. A prediction
 #' in that level at a position with no rows depends on the length scale, so it
-#' has no standard error (`NaN`) unless `sdgp` is at 0. A prior on
+#' has no standard error (`NaN`) unless `sdgp` is at 0, and `predict()` names
+#' the row in a warning. A prior on
 #' the length scale ([set_prior()], class `lscale`) determines it, as brms's
 #' default prior does. With `scale = TRUE` such a level stops with brms's error.
 #'

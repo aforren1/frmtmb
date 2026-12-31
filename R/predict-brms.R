@@ -1007,8 +1007,9 @@ predict_simulate <- function(object, rspecs, newdata, re_formula,
 #' to draw from, so at a row it moves they leave its uncertainty out:
 #' where a zero inflation's slope ran to -Inf, predict() at a row between
 #' the data's gave an Est.Error of 1.4 to 2.5 while zi goes from 0.9 to 0
-#' over values of the slope that fit as well. The rows are those
-#' fitted() gives no standard error.
+#' over values of the slope that fit as well. A gp() length scale the
+#' likelihood does not read is held at its start in the same way. The rows
+#' are those fitted() gives no standard error.
 #'
 #' Only on a fit with such a parameter, which pays for one fitted() call.
 #'
@@ -1016,8 +1017,17 @@ predict_simulate <- function(object, rspecs, newdata, re_formula,
 predict_report_limit <- function(object, resps, newdata, re_formula,
                                  allow_new_levels) {
   lost <- tryCatch(sdr_of(object)$se_lost, error = keep_missing(NULL))
+  kind <- if (is.environment(object$cache)) object$cache$se_boundary_kind
+  unread <- names(lost)[kind[names(lost)] %in% "gpflat"]
   lost <- names(lost)[lost %in% "limit"]
-  if (is.null(newdata) || !length(lost)) return(invisible(NULL))
+  if (is.null(newdata) || !length(c(lost, unread))) return(invisible(NULL))
+  what <- c(if (length(lost)) {
+    paste0("a parameter at the end of its range (",
+           paste(lost, collapse = ", "), ")")
+  }, if (length(unread)) {
+    paste0("a gp() length scale that the likelihood does not read (",
+           paste(unread, collapse = ", "), ")")
+  })
   for (nm in resps) {
     f <- tryCatch(se_quiet(fitted(
       object, newdata = newdata, re_formula = re_formula,
@@ -1032,10 +1042,12 @@ predict_report_limit <- function(object, resps, newdata, re_formula,
     }, if (length(bad) == 1L) "row " else "rows ",
     paste(utils::head(bad, 10L), collapse = ", "),
     if (length(bad) > 10L) paste0(" and ", length(bad) - 10L, " more"),
-    " of newdata move with a parameter at the end of its range (",
-    paste(lost, collapse = ", "), "), which the draws hold at its ",
-    "estimate. Its uncertainty is not in Est.Error and the interval ",
-    "there; fitted() gives these rows no standard error",
+    " of newdata ", if (length(bad) == 1L) "moves" else "move", " with ",
+    paste(what, collapse = " or "),
+    ", which the draws hold at its estimate. Its uncertainty is not in ",
+    "Est.Error and the interval there; fitted() gives ",
+    if (length(bad) == 1L) "this row" else "these rows",
+    " no standard error",
     call. = FALSE, class = "frmtmb_se_lost_prediction")
   }
   invisible(NULL)

@@ -2490,8 +2490,7 @@ gp_far_log <- 300
 #' for, as positions in `theta`. A prior on the length scale determines it.
 #' Where the field's own sd is at 0 the prediction does not depend on them.
 #' The sd is asked and not the length scale's reason: the standard-error
-#' check reads "boundary" for a length scale that is flat both ways wherever
-#' its log is not exactly 0.
+#' check reads "boundary" for the length scale in both cases.
 #'
 #' @noRd
 gp_lost_scales <- function(fit, blocks = fit$frame[["re_blocks"]]) {

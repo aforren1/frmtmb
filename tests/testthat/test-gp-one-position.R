@@ -69,10 +69,44 @@ test_that("a gp() level with one distinct position is fitted", {
   }
 })
 
-test_that("frm() says that the data do not determine the length scale", {
-  d <- gp1_data(c(5, 5, 5))
-  expect_warning(frm(y ~ 0 + gp(x, by = g, scale = FALSE), data = d),
-                 "do not determine", class = "frmtmb_cert_se")
+test_that("one verdict for an unread length scale, whatever its start", {
+  skip_on_cran()
+  # at a log of 0, the default start, it was "flat", with a warning, and at
+  # any other start "boundary", in silence
+  f <- y ~ 0 + gp(x, by = g, scale = FALSE)
+  nd <- data.frame(g = c("c", "c", "a"), x = c(5, 6, 3))
+  for (k in c(0, 3, 11)) {
+    d <- gp1_data(c(5, 5, 5), k)
+    th <- c(0, 0, -0.5, 0.5, 0.5, 0)
+    for (s in c(0, 1, -1, 7)) {
+      at <- paste(k, s)
+      said <- NULL
+      fit <- expect_no_warning(withCallingHandlers(
+        frm(f, data = d, start = list(theta = replace(th, 6L, s))),
+        frmtmb_cert_edge = function(m) {
+          said <<- c(said, conditionMessage(m))
+          invokeRestart("muffleMessage")
+        }))
+      expect_length(said, 1L)
+      expect_match(said, "The likelihood does not depend on", fixed = TRUE)
+      expect_match(said, "theta_6", fixed = TRUE)
+      expect_identical(sdr_of(fit)$se_lost, c(theta_6 = "boundary"), info = at)
+      expect_identical(fit$estimates$theta[6L], s, info = at)
+      # the draws hold it at its start, so the row that reads it is named
+      p <- NULL
+      expect_warning(p <- predict(fit, newdata = nd, ndraws = 50),
+                     "row 2 of newdata", fixed = TRUE,
+                     class = "frmtmb_se_lost_prediction")
+      expect_no_warning(predict(fit, newdata = nd[-2L, ], ndraws = 50))
+    }
+  }
+  # where the field's sd is at 0 no prediction reads it: nothing to say
+  expect_no_condition(frm(y ~ g + gp(x, by = g, scale = FALSE),
+                          data = gp1_data(c(5, 5, 5))),
+                      class = "frmtmb_cert_edge")
+  expect_error(suppressWarnings(
+    frm(f, data = d, control = frmtmb_control(check_se = "stop"))),
+    "The likelihood does not depend on", fixed = TRUE)
 })
 
 test_that("a prior determines the length scale of a one-position level", {

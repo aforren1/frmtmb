@@ -4129,6 +4129,13 @@ se_report <- function(fit, lost, act) {
   # fit, the same split check_re_structure() makes
   said <- bnd & se_par_grouped(fit, names(lost)) &
     !latres_limit_par(fit, names(lost))
+  # a length scale the likelihood does not read keeps its start's value,
+  # and a prediction at a new position depends on it
+  unread <- bnd & fit$cache$se_boundary_kind[names(lost)] %in% "gpflat"
+  if (any(unread)) {
+    se_boundary_act(act, gp_flat_message(fit, names(lost)[unread]),
+                    pars = names(lost)[unread])
+  }
   if (any(said)) {
     se_boundary_act(act, se_boundary_message(fit, lost[said]),
                     pars = names(lost)[said])
@@ -4452,7 +4459,9 @@ se_boundary_act <- function(what, msg, cert = "boundary",
 #' observation-level sd against sigma) is flat too, but moving it alone
 #' costs likelihood, so it keeps its warning.
 #'
-#' Each name's kind ("zero", "limit", "undefined", or "gpwhite" for an
+#' Each name's kind ("zero", "limit", "undefined", "gpflat" for an exact
+#' gp() length scale the likelihood does not read (gp_flat_scales()), or
+#' "gpwhite" for an
 #' approximate gp() at the white limit of its basis) is kept in
 #' `fit$cache$se_boundary_kind` for the message.
 #'
@@ -4543,6 +4552,12 @@ se_boundary_names <- function(fit, lost) {
       # only jointly, and a move of either by -2 costs 0.99
       k <- stats::setNames(rep("limit", length(cand)), thn[cand])
     }
+    # a length scale the likelihood does not read has no end to be at: the
+    # probe above has no direction from a log of 0, the default start, and
+    # calls any other start a limit. One verdict for every start
+    unreadls <- setdiff(intersect(cand, gp_flat_scales(list(bk))),
+                        if (any(edge %in% sd_i)) cand)
+    k[thn[unreadls]] <- rep("gpflat", length(unreadls))
     kind <- c(kind, k, stats::setNames(rep("short", length(short)),
                                        thn[short]),
               stats::setNames(rep("shortcor", length(shortcor)),
@@ -5006,6 +5021,26 @@ se_boundary_message <- function(fit, lost) {
          " no standard error (NaN in summary(), vcov() and confint()); ",
          "the other standard errors are kept. lme4 reports such a fit as ",
          "singular; diagnose() lists the components at the boundary")
+}
+
+#' The message for the length scales of an exact gp() that the likelihood
+#' does not read (gp_flat_scales()).
+#'
+#' @noRd
+gp_flat_message <- function(fit, nms) {
+  one <- length(nms) == 1L
+  paste0("The likelihood does not depend on ",
+         paste(se_boundary_labels(fit, nms), collapse = ", "),
+         ", ", if (one) "a gp() length scale" else "gp() length scales",
+         " along which every row of a level has the same position. ",
+         if (one) "It keeps" else "They keep",
+         " the starting value and ", if (one) "has" else "have",
+         " no standard error (NaN in summary(), vcov() and confint()); ",
+         "no other estimate depends on ", if (one) "it" else "them",
+         ". A prediction at another ",
+         "position of that level depends on the starting value, and ",
+         "fitted() gives it no standard error. A prior on the length ",
+         "scale determines it (set_prior(), class \"lscale\")")
 }
 
 #' brms's name for a covariance parameter where it has one of its own
@@ -5895,6 +5930,7 @@ se_lost_clauses <- function(fit, lost) {
   # at its limit, does not describe: sdgp is neither
   bkind <- if (is.environment(fit$cache)) fit$cache$se_boundary_kind
   lost[lost == "boundary" & bkind[names(lost)] %in% "gpwhite"] <- "gpwhite"
+  lost[lost == "boundary" & bkind[names(lost)] %in% "gpflat"] <- "gpflat"
   # asym_laplace()'s location, lost as flat where the refusal by name does
   # not reach (a random effect outside mu): its curvature is 0 by the
   # kinks, not because the data do not determine it
@@ -5985,6 +6021,10 @@ se_lost_clauses <- function(fit, lost) {
                        "function gets the same prior weight, and reads only ",
                        "sdgp^2 times the product of the length scales, ",
                        "which hypothesis() reports: a boundary fit"),
+      gpflat = paste0("the likelihood does not depend on ", it, ", since ",
+                      "every row of a gp() level has the same position ",
+                      "there; ", if (one) "the estimate is its start" else
+                        "the estimates are their starts"),
       separation = paste0("the data separate the outcomes, so ",
                           if (one) "the estimate runs" else
                             "the estimates run",

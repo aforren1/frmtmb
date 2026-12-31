@@ -148,10 +148,12 @@ derivative and an \code{"exponential"} field has none at all, so
 With \code{scale = FALSE}, a level of \code{gp(x, by = g)} can have rows at one
 distinct position only. The likelihood of such a level does not depend on
 its length scale, so \code{frm()} leaves the length scale at its start, gives
-it no standard error, and says so. The estimate shown for it has no meaning.
+it no standard error, and says so in a message (class \code{frmtmb_cert_edge},
+reason "boundary"). The estimate shown for it has no meaning.
 The level's \code{sdgp} and every other parameter are at the maximum. A prediction
 in that level at a position with no rows depends on the length scale, so it
-has no standard error (\code{NaN}) unless \code{sdgp} is at 0. A prior on
+has no standard error (\code{NaN}) unless \code{sdgp} is at 0, and \code{predict()} names
+the row in a warning. A prior on
 the length scale (\code{\link[=set_prior]{set_prior()}}, class \code{lscale}) determines it, as brms's
 default prior does. With \code{scale = TRUE} such a level stops with brms's error.
 }
