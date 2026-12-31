@@ -652,7 +652,8 @@ test_that("a point no restart leaves is a warning that names the body", {
   # every restart is mocked to fail, so the fit still sits on the point
   d <- nl_saddle_data()
   body <- bf(y ~ b1 * exp(b2 * x), b1 + b2 ~ 1, nl = TRUE)
-  local_mocked_bindings(nl_saddle_starts = function(...) list())
+  local_mocked_bindings(nl_saddle_starts = function(...) list(),
+                        .package = "frmtmb")
   # the sign probe would leave the point too (test-nl-start.R), and so
   # would the start check
   withr::local_options(frmtmb.nl_sign_probe = FALSE)

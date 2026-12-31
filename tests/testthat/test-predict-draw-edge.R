@@ -271,13 +271,13 @@ test_that("a 'limit' parameter is drawn only when it is the family's limit", {
     ds$boundary_only <- TRUE
     ds
   }
-  local_mocked_bindings(fit_draw_space = with_limit)
+  local_mocked_bindings(fit_draw_space = with_limit, .package = "frmtmb")
   # kind (a): the family's limit, restored and read side by side
   local_mocked_bindings(
     draw_limit_quiet = function(object, lost) TRUE,
     draw_limit_held = function(object, lost) {
       stats::setNames(lost == "limit", names(lost))
-    })
+    }, .package = "frmtmb")
   fa <- frm(bf(y | trials(N) ~ x), family = zero_inflated_binomial(),
             data = pde_zib_data(0))
   set.seed(1)
@@ -295,7 +295,7 @@ test_that("a 'limit' parameter is drawn only when it is the family's limit", {
     draw_limit_quiet = function(object, lost) TRUE,
     draw_limit_held = function(object, lost) {
       stats::setNames(logical(length(lost)), names(lost))
-    })
+    }, .package = "frmtmb")
   fu <- frm(bf(y | trials(N) ~ x), family = zero_inflated_binomial(),
             data = pde_zib_data(0))
   set.seed(1)
@@ -308,7 +308,7 @@ test_that("a 'limit' parameter is drawn only when it is the family's limit", {
     draw_limit_quiet = function(object, lost) FALSE,
     draw_limit_held = function(object, lost) {
       stats::setNames(logical(length(lost)), names(lost))
-    })
+    }, .package = "frmtmb")
   fb <- frm(bf(y | trials(N) ~ x), family = zero_inflated_binomial(),
             data = pde_zib_data(0))
   set.seed(1)

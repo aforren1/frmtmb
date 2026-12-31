@@ -145,7 +145,7 @@ test_that("a given psis_object is used as it is, and checked", {
   # without a log_lik() of its own: a mock that fails proves none runs
   testthat::local_mocked_bindings(loo_draws_weights = function(...) {
     stop("computed the weights")
-  })
+  }, .package = "frmtmb.sample")
   got <- loo_epred(d, psis_object = ps)
   ref <- by_hand_e(posterior_epred(d), ps, "mean")
   colnames(ref) <- "mean"
@@ -184,7 +184,8 @@ test_that("a subset of draws is weighted on one chain, everywhere", {
   cs <- lp_case()
   d <- cs$ri
   # two chains, so the two rules give different efficiencies
-  testthat::local_mocked_bindings(draws_nchains = function(x) 2L)
+  testthat::local_mocked_bindings(draws_nchains = function(x) 2L,
+                                  .package = "frmtmb.sample")
   ids <- c(seq(2L, 60L, by = 2L), seq(61L, 119L, by = 3L))
   ll <- log_lik(d, draw_ids = ids)
   one <- quiet(loo::relative_eff(exp(ll), chain_id = rep(1L, length(ids))))
@@ -195,7 +196,7 @@ test_that("a subset of draws is weighted on one chain, everywhere", {
   expect_identical(stats::weights(lo$psis_object), stats::weights(ps))
   testthat::local_mocked_bindings(draws_bayesplot_fun = function(nm, what) {
     function(y, yrep, lw, ...) lw
-  })
+  }, .package = "frmtmb.sample")
   lw <- quiet(pp_check(d, type = "loo_pit_overlay", draw_ids = ids))
   expect_identical(lw, stats::weights(ps, log = TRUE))
   # the absent case: every draw keeps both chains
@@ -292,7 +293,7 @@ test_that("add_criterion() stores loo_R2, and loo_R2() reads it", {
   # nothing asked beyond the summary: the stored draws, so no weights
   testthat::local_mocked_bindings(draws_psis_of = function(...) {
     stop("computed the weights")
-  })
+  }, .package = "frmtmb.sample")
   expect_identical(loo_R2(d), posterior_summary(d$criteria$loo_R2))
   expect_identical(loo_R2(d, summary = FALSE), d$criteria$loo_R2)
   # a call that changes the draws behind it recomputes
@@ -343,7 +344,7 @@ test_that("pp_check()'s loo weights are psis()'s on every draw", {
   d <- cs$ri
   testthat::local_mocked_bindings(draws_bayesplot_fun = function(nm, what) {
     function(y, yrep, lw, ...) lw
-  })
+  }, .package = "frmtmb.sample")
   lw <- quiet(pp_check(d, type = "loo_pit_overlay"))
   expect_identical(lw, stats::weights(quiet(psis(d)), log = TRUE))
 })

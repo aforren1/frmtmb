@@ -359,7 +359,7 @@ test_that("kappa running to 0 warns, and nothing else does", {
   mu <- stats::plogis(0.2 + 0.5 * x)
   yb <- stats::rbeta(300, mu * 5, (1 - mu) * 5)
   d <- data.frame(x = x, y = yb)
-  msg <- "this fit does not place it: kappa ran to 0 (at most"
+  msg <- "and kappa goes to 0, where the model is Beta()"
   allow_warnings(frm(bf(y ~ x), family = xbeta(), data = d), msg,
                  require = msg)
   # PIN: kappa ~ x ran to 1.3e-10 at some rows and
@@ -404,21 +404,21 @@ test_that("kappa running to 0 warns, and nothing else does", {
       seen <<- c(seen, conditionMessage(w))
       invokeRestart("muffleWarning")
     })
-  expect_false(any(grepl("kappa ran to 0", seen, fixed = TRUE)))
+  expect_false(any(grepl("kappa goes to 0", seen, fixed = TRUE)))
   fb <- frm(y ~ 1, family = Beta(), data = da)
   expect_gt(as.numeric(stats::logLik(fa)), as.numeric(stats::logLik(fb)))
   expect_gt(frmtmb:::eval_dpars(fa)[[1]]$kappa[1], 1)
   # PIN: at n 2000, seed 7, kappa stopped at 3.4e-5
   # on its way to 0, above the 1e-6 the fitted value is read against,
   # with a standard error of 96 on the log scale, and nothing was said.
-  # The standard error says it
+  # The fit is Beta()'s there, which says it
   sim_beta <- function(n, phi, seed) {
     set.seed(seed)
     x <- rnorm(n)
     mu <- stats::plogis(0.2 + 0.5 * x)
     data.frame(x = x, y = stats::rbeta(n, mu * phi, (1 - mu) * phi))
   }
-  msg <- "the standard error of kappa_(Intercept) is"
+  msg <- "and kappa goes to 0, where the model is Beta()"
   allow_warnings(frm(y ~ x, family = xbeta(), data = sim_beta(2000, 5, 7)),
                  msg, require = msg)
   # and where the interior shape does place kappa (0.248, standard error
@@ -892,15 +892,19 @@ test_that("the compatibility registry lists the three families", {
 
 test_that("an end the data do not place is a verdict of the certificate", {
   # zero_one_inflated_beta() with no 0 or 1, or with 0s and no 1, and
-  # xbeta() whose kappa ran to 0: each warning holds its parameters from
-  # the standard-error check and the flat test, and as a plain warning
-  # left the fit "certified"
+  # xbeta() whose kappa ran to 0: the likelihood has no maximum in the
+  # parameter, so each is an edge, as ordbeta()'s cutpoints are, and the
+  # parameter has no standard error
   set.seed(3)
   x <- rnorm(200)
   d <- data.frame(y = stats::plogis(0.3 + 0.5 * x + rnorm(200, 0, 0.8)),
                   x = x)
   rs <- function(fit) {
-    expect_identical(fit$cert$level, "se")
+    expect_identical(fit$cert$level, "edge")
+    V <- vcov(fit, full = TRUE)
+    lost <- unname(is.na(diag(V)))
+    pars <- unlist(lapply(fit$cert$reasons, `[[`, "pars"))
+    expect_setequal(rownames(confint(fit))[lost], pars)
     fit$cert$reasons
   }
   fit <- suppressWarnings(frm(y ~ x, data = d,
@@ -922,6 +926,54 @@ test_that("an end the data do not place is a verdict of the certificate", {
   mu <- stats::plogis(0.2 + 0.5 * x)
   d <- data.frame(x = x, y = stats::rbeta(300, mu * 5, (1 - mu) * 5))
   r <- rs(suppressWarnings(frm(bf(y ~ x), family = xbeta(), data = d)))
-  expect_identical(names(r), "xbeta_kappa")
-  expect_identical(r$xbeta_kappa$pars, "kappa_(Intercept)")
+  expect_identical(names(r), "xbeta_no_max")
+  expect_identical(r$xbeta_no_max$pars, "kappa_(Intercept)")
+})
+
+test_that("coi and kappa at an end are the same edge on every rounding", {
+  skip_on_cran()
+  for (k in c(0, 1, 2, 5)) {
+    lab <- paste("draw", k)
+    set.seed(11)
+    d <- data.frame(x = stats::rnorm(200))
+    d$y <- stats::rbeta(200, 4 * stats::plogis(0.3 * d$x), 2)
+    xb <- d
+    d$y[1:20] <- 1
+    xb$y <- xb$y * (1 + 2e-15 * k)
+    d$y[21:200] <- xb$y[21:200]
+    for (cs in list(list(zero_one_inflated_beta(), d, "zoi_coi"),
+                    list(xbeta(), xb, "xbeta_no_max"))) {
+      w <- NULL
+      fit <- withCallingHandlers(
+        frm(y ~ x, data = cs[[2L]], family = cs[[1L]]),
+        warning = function(e) {
+          w <<- c(w, class(e)[1L], conditionMessage(e))
+          invokeRestart("muffleWarning")
+        })
+      expect_identical(w[1L], "frmtmb_cert_edge", info = lab)
+      expect_length(w, 2L)
+      expect_match(w[2L], "The likelihood has no maximum in ")
+      expect_identical(fit$cert$level, "edge", info = lab)
+      expect_identical(names(fit$cert$reasons), cs[[3L]], info = lab)
+      # the mean's standard errors stay
+      expect_true(all(is.finite(sqrt(diag(vcov(fit)))[1:2])), info = lab)
+    }
+  }
+})
+
+test_that("coi with a maximum inside its range is silent", {
+  skip_on_cran()
+  set.seed(11)
+  d <- data.frame(x = stats::rnorm(200))
+  d$y <- stats::rbeta(200, 4 * stats::plogis(0.3 * d$x), 2)
+  d$y[1:20] <- 1
+  # a prior with density, a constant, and a design without an intercept
+  # whose rows lie on both sides of 0
+  for (a in list(list(bf(y ~ x), prior = set_prior("beta(2, 2)",
+                                                   class = "coi")),
+                 list(bf(y ~ x, coi = 0.9)), list(bf(y ~ x, coi ~ 0 + x)))) {
+    fit <- expect_silent(do.call(frm, c(a, list(
+      data = d, family = zero_one_inflated_beta()))))
+    expect_identical(fit$cert$level, "certified")
+  }
 })

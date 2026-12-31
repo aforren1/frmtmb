@@ -437,7 +437,8 @@ test_that("the coherence refusal is the same at both ends", {
   }
   # both ends, past the bound by a tenth of a standard error
   for (s in c(-1, 1)) {
-    local_mocked_bindings(cp_link_se = link(s * (edge - 9.9 * z), 10))
+    local_mocked_bindings(cp_link_se = link(s * (edge - 9.9 * z), 10),
+                          .package = "frmtmb.coupling")
     e <- tryCatch(frm_coherence(NULL), error = function(e) e)
     expect_s3_class(e, "error")
     expect_match(conditionMessage(e), "no interval exists", fixed = TRUE)
@@ -445,7 +446,8 @@ test_that("the coherence refusal is the same at both ends", {
   # the absent case: the same intervals a tenth of a standard error
   # inside the bound, at both ends
   local_mocked_bindings(
-    cp_link_se = link(c(-1, 1) * (edge - 10.1 * z), c(10, 10)))
+    cp_link_se = link(c(-1, 1) * (edge - 10.1 * z), c(10, 10)),
+    .package = "frmtmb.coupling")
   co <- frm_coherence(NULL)
   expect_true(all(co$.lower > 0 & co$.upper < 1))
   expect_true(all(co$.lower < co$.estimate & co$.estimate < co$.upper))

@@ -92,7 +92,19 @@ intercept to start apart, so component \code{k} starts with its
 thresholds shifted by \code{-F^-1(k / (K + 1))} on its link's scale, which
 gives component 1 the lowest latent location; under \code{order = "mu"}
 the slopes of \verb{mu<k>} start apart instead. \verb{groups = } is not
-available with ordinal components. Three designs have a flat
+available with ordinal components.
+
+A component takes a group-level term with one coefficient per level,
+such as \code{(1 | g)}. \code{\link[=frm]{frm()}} refuses random slopes beside it,
+\code{(1 + x | g)} and \code{(1 + x || g)}: the Laplace approximation has
+singular points in such a model, and 9 of 10 and 5 of 10 simulated
+fits stopped at one, with a
+log-likelihood 4 to 7 above the exact value. With \code{(1 | g)} this
+occurred in 2 of 10 simulated fits, and the fit then gives the warning
+that it did not converge. \code{frmtmb.sample::frm_sample()} samples all of
+these models.
+
+Three designs have a flat
 direction in the likelihood, and the fit warns about each while the
 parameters no prior holds outnumber what the data identify (a
 threshold prior holds none of the hurdle's \verb{hu<k>} or mixing
@@ -203,7 +215,8 @@ with a reference component. If no theta has a formula,
 To hold the mixing weights, give a value to every \verb{theta<k>}:
 \code{bf(y ~ x, theta1 = 0.3, theta2 = 0.7)}. The values are proportions.
 If they do not sum to 1, they are scaled to sum to 1, as in brms.
-Each value must be greater than 0.
+Each value must be greater than 0. A value for some \verb{theta<k>} but
+not for all is refused, as in brms.
 }
 
 \examples{

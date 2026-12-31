@@ -553,7 +553,8 @@ test_that("a stop the proof does not cover still warns", {
   expect_identical(ok$wclass, "ald_no_se")
   # the vertex search taken away: the optimizer's own stop keeps its
   # convergence warnings beside the refusal
-  testthat::local_mocked_bindings(ald_vertex = function(...) NULL)
+  testthat::local_mocked_bindings(ald_vertex = function(...) NULL,
+                                  .package = "frmtmb")
   r <- ald_conds(frm(y ~ x, family = asym_laplace(), data = d,
                      control = ctl))
   f <- r$value
@@ -1023,5 +1024,59 @@ test_that("a quantile that runs out to 0 or 1 has no maximum", {
     r <- ald_conds(frm(fo, family = asym_laplace(), data = mk(2)))
     expect_true(isTRUE(r$value$opt$ald_cert$global))
     expect_identical(r$wclass, "ald_no_se")
+  }
+})
+
+test_that("ties do not send the linear program round a cycle", {
+  # rounded data: a step of length 0 goes to the program with the ties
+  # broken. The plain steps ran to the end of their 70 on most programs
+  set.seed(5)
+  n <- 200
+  d <- data.frame(x = round(stats::rnorm(n)))
+  d$y <- round(2 + d$x + 2 * stats::rnorm(n))
+  X <- cbind(1, d$x)
+  calls <- 0L
+  real <- frmtmb:::ald_vertex
+  testthat::local_mocked_bindings(ald_vertex = function(...) {
+    calls <<- calls + 1L
+    real(...)
+  }, .package = "frmtmb")
+  for (p in seq(0.05, 0.95, by = 0.1)) {
+    calls <- 0L
+    v <- frmtmb:::ald_vertex_try(X, d$y, rep(1, n), rep(p, n), c(2, 1))
+    # one program, and at most one with the ties broken
+    expect_lte(calls, 2L)
+    expect_lt(v$iter, 30L)
+    # no vertex of the data is lower
+    b <- expand.grid(a = seq(-6, 10, by = 1), b = seq(-2, 4, by = 0.5))
+    rho <- function(a, b) {
+      r <- d$y - a - b * d$x
+      sum(r * (p - (r < 0)))
+    }
+    expect_lte(v$S, min(mapply(rho, b$a, b$b)) + 1e-9)
+  }
+})
+
+test_that("a quantile model with no maximum names that, not the curvature", {
+  skip_on_cran()
+  # exponential errors: the quantile runs to 0, where the local run fails
+  # on a curvature that vanishes
+  set.seed(5002)
+  n <- 200
+  d <- data.frame(x = stats::rnorm(n), z = stats::rnorm(n))
+  d$y <- 1 + 0.5 * d$x + stats::rexp(n)
+  for (k in c(0, 1, 3)) {
+    w <- NULL
+    withCallingHandlers(
+      frm(bf(y ~ x, quantile ~ z), family = asym_laplace(),
+          data = transform(d, y = y * (1 + 2e-15 * k))),
+      warning = function(e) {
+        w <<- c(w, conditionMessage(e))
+        invokeRestart("muffleWarning")
+      }, message = function(e) invokeRestart("muffleMessage"))
+    expect_true(any(grepl(paste0("the likelihood has no maximum: it still ",
+                                 "rises as the quantile of response y goes ",
+                                 "to 0"), w, fixed = TRUE)))
+    expect_false(any(grepl("is not positive definite", w, fixed = TRUE)))
   }
 })

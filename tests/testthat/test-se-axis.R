@@ -272,7 +272,8 @@ test_that("a repair that cannot reach the inner block says so", {
   fit <- frm(axis_formula(TRUE), data = axis_data(3, TRUE, 1),
              family = cumulative(), REML = TRUE)
   expect_false(is.null(sdr_of(fit)$cov_fixed_prop))
-  local_mocked_bindings(joint_cov_repair = function(...) NULL)
+  local_mocked_bindings(joint_cov_repair = function(...) NULL,
+                        .package = "frmtmb")
   why <- "inner block of the joint precision does not invert"
   quiet <- "a product such as a' V a"
   sm <- allow_warnings(summary(fit), c(why, quiet), require = why)
@@ -365,7 +366,7 @@ test_that("fitted() warns where the covariance it propagates is not finite", {
     ds <- orig(fit)
     ds$V[] <- NaN
     ds
-  })
+  }, .package = "frmtmb")
   w <- new.env()
   fi <- withCallingHandlers(fitted(fit),
                             frmtmb_se_lost_prediction = function(x) {

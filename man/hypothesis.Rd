@@ -41,7 +41,8 @@ hypothesis(x, ...)
 \item{...}{Backend controls: passed to \code{\link[TMB:tmbprofile]{TMB::tmbprofile()}} for
 \code{method = "profile"} (e.g. \code{ytol}, \code{ystep}, \code{maxit},
 \code{parm.range}) and to \code{\link[=frm_bootstrap]{frm_bootstrap()}} for \code{method = "boot"}
-(e.g. \code{re_formula = NULL} for a conditional bootstrap). Refused for
+(e.g. \code{re_formula = NULL} for a conditional bootstrap, or
+\code{type = "rows"} to resample the rows). Refused for
 \code{"wald"}.}
 
 \item{hypothesis}{Character vector of hypotheses. Names on it become
@@ -309,7 +310,7 @@ the joint precision).
 a \code{lincomb} direction. Only for hypotheses that are linear in the
 parameters, and only for ML fits; the standard error and the test
 stay Wald-based, because the method changes the interval.
-\item \code{"boot"}: parametric bootstrap through \code{\link[=frm_bootstrap]{frm_bootstrap()}}
+\item \code{"boot"}: bootstrap through \code{\link[=frm_bootstrap]{frm_bootstrap()}}
 (percentile interval; \code{p} is the two-sided percentile p-value,
 whose resolution is limited by \code{nsim}; \code{Est.Error} is the bootstrap
 SD). Handles any expression, including the variance-component

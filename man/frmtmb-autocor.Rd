@@ -471,15 +471,21 @@ the rows' share of the latent, a row's trials and the dispersion's trade-off.
 model and agrees
 with brms.
 
-On \code{skew_normal()} expect the warning. Data were simulated with \code{ar(t, g)}
-at both values of \code{cov}, in 60 or 150 groups of 3 rows, and 86 fits were
-compared with the exact marginal likelihood. 73 warned. In those, the
-log-likelihood was 6.6 above the exact value at the same estimates in the
-median, and at most 34. The skewness ran past 10 in 43 of them, where it was
-simulated at 1 to 10. In 40, \code{sderr} was off the exact estimate by more than a
-factor of 1.25 or \code{ar} by more than 0.3. \code{frmtmb.sample::frm_sample()} samples
-the model. Of the 13 fits without a warning, 10 were at the exact maximum and 3
-were 0.4 to 1.2 below it. Where the intervals of such fits covered at 0.725,
+\code{\link[=frm]{frm()}} refuses \code{skew_normal()} with \code{ar(cov = FALSE)}, and
+\code{frmtmb.sample::frm_sample()} samples it. Data were simulated with \code{ar(t, g)}
+in 60 or 150 groups of 3 rows, and the fits were compared with the exact
+marginal likelihood. Of 39 fits with \code{cov = FALSE}, 36 gave the warning
+above. Their log-likelihood was 7 above the exact value at the same
+estimates in the median, and at most 34, and the slope was up to 5 standard
+errors from the exact estimate.
+
+On \code{skew_normal()} with \code{cov = TRUE} expect the warning: 37 of 47 fits gave
+it. In those, the log-likelihood was 5.9 too high in the median, and at most
+32. The skewness ran past 10 in 21 of them, where it was simulated at 1 to 10.
+In 25, \code{sderr} was off the exact estimate by more than a factor of 1.25 or
+\code{ar} by more than 0.3. \code{frm_sample()} samples this model too. Of the 10 fits
+without a warning, 7 were within 0.2 of the exact maximum and 3 were 0.4 to
+1.2 below it. Where the intervals of such fits covered at 0.725,
 the exact estimate with this fit's standard error covered at 0.725 too, so the
 fault there is the Wald interval and not the approximation.
 

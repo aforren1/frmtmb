@@ -1,15 +1,20 @@
-# Parametric bootstrap over refits (the bootMer analog).
+# Bootstrap over refits: of simulated responses (the bootMer analog), or
+# of resampled rows (R/boot-rows.R).
 
-#' Parametric bootstrap
+#' Bootstrap of a fit
 #'
-#' Simulates `nsim` response vectors from the fitted model (by default
-#' with new group effects each draw; see `re_formula`), refits the model
-#' to each through [refit()] (warm-started, no re-parsing), and collects
-#' `FUN` of every refit. Draws whose refit fails are kept as `NA` rows;
-#' draws whose refit's certificate (see [`frmtmb-certificate`]) says
-#' "short", a point that may not be the maximum, are kept but flagged.
-#' A stop on an optimizer's failure code that the certificate calls the
-#' maximum counts as converged.
+#' Refits the model to `nsim` new data sets and collects `FUN` of every
+#' refit. With `type = "parametric"` a data set is a response simulated
+#' from the fitted model (by default with new group effects each draw;
+#' see `re_formula`), refitted through [refit()]. With `type = "rows"` it
+#' is the rows of the data sampled with replacement. The refits start at
+#' the estimates of the fit.
+#'
+#' Draws whose refit fails are kept as `NA` rows; draws whose refit's
+#' certificate (see [`frmtmb-certificate`]) says "short", a point that
+#' may not be the maximum, are kept but flagged. A stop on an optimizer's
+#' failure code that the certificate calls the maximum counts as
+#' converged.
 #'
 #' Each refit of a model with a `gp()` term reads the field again at its
 #' optimum (see [refit()]). On simulated `bf(y ~ gp(x), sigma ~ z)`
@@ -44,6 +49,36 @@
 #'   estimates it again, so the spread is the uncertainty of the fitted
 #'   curve.
 #'
+#'   It is an error with `type = "rows"`, which simulates nothing.
+#' @param type `"parametric"` (the default) simulates the response from
+#'   the fitted model, so its intervals hold where the family is right.
+#'   `"rows"` samples the rows of the data with replacement, so its
+#'   intervals hold where the rows are independent. See "Bootstrap of
+#'   the rows".
+#'
+#' @section Bootstrap of the rows:
+#' `type = "rows"` does not assume that the data have the distribution of
+#' the family. Use it for a family that is a working likelihood, such as
+#' `asym_laplace()` (see [frmtmb-families], "Quantile regression
+#' inference"), or for errors whose variance the model does not
+#' describe.
+#'
+#' The rows must be independent given the coefficients. These models are
+#' refused, with an error of class `frmtmb_boot_rows`: group-level terms
+#' and smooths over a grouping factor (`bs = "re"`, `bs = "fs"`),
+#' residual correlation (`ar()`, `cosy()`, `fcor()`), `gp()` terms,
+#' `me()` and `mi()` terms, and families whose likelihood is joint over
+#' groups of rows (`mixture(groups = )`). frmtmb cannot see dependence
+#' that the model does not state: rows of one subject are not
+#' independent, also when the formula has no term for the subject.
+#'
+#' A data-dependent basis (`poly()`, `s()`) keeps the knots and the
+#' center of the fit. The addition terms, such as `weights()`, `trials()`
+#' and `cens()`, go with their row. A resample can hold no row of a
+#' factor level or of a cell of an interaction. The model then has a
+#' coefficient without data, and the draw is an `NA` row and counts as
+#' not converged.
+#'
 #' @section Ordinal thresholds:
 #' Every refit reuses the assembled design, so the number of thresholds
 #' is the fitted model's and `FUN` receives the same parameters in the
@@ -72,8 +107,9 @@
 #' to its work cap.
 #'
 #' @return A `frmtmb_boot` object: `t0` (FUN at the original fit), `t`
-#'   (`nsim` x `length(t0)` matrix), and `converged` (`FALSE` where the
-#'   refit failed or its certificate says "short"). `confint()` gives
+#'   (`nsim` x `length(t0)` matrix), `converged` (`FALSE` where the
+#'   refit failed or its certificate says "short"), and `type`.
+#'   `confint()` gives
 #'   percentile intervals. A limit is the draw of rank `p * (nsim + 1)`,
 #'   as in `boot::boot.ci()`. With fewer than 39 draws a 95 percent
 #'   interval is the range of the draws.
@@ -85,10 +121,25 @@
 #' bs <- frm_bootstrap(fit, nsim = 20, seed = 1)
 #' bs
 #' confint(bs)
+#'
+#' # errors whose sd grows with x, which the model does not describe
+#' dd$y2 <- 1 + 0.5 * dd$x + exp(dd$x) * rnorm(80)
+#' fit2 <- frm(y2 ~ x, data = dd)
+#' confint(frm_bootstrap(fit2, nsim = 40, seed = 1, type = "rows"))
 #' @export
 frm_bootstrap <- function(fit, FUN = function(f) fixef(f, flatten = TRUE),
-                          nsim = 500, seed = NULL, re_formula = NA) {
-  boot_refits(fit, FUN, nsim, seed, re_formula)
+                          nsim = 500, seed = NULL, re_formula = NA,
+                          type = c("parametric", "rows")) {
+  type <- frm_match_arg(type)
+  if (type == "rows") {
+    if (!missing(re_formula)) {
+      frm_stop("frm_bootstrap(type = \"rows\") simulates nothing, so ",
+               "`re_formula` has no effect there. Leave it out",
+               call. = FALSE)
+    }
+    boot_rows_guard(fit)
+  }
+  boot_refits(fit, FUN, nsim, seed, re_formula, type = type)
 }
 
 #' The body of `frm_bootstrap()`, with one setting the public function
@@ -98,18 +149,28 @@ frm_bootstrap <- function(fit, FUN = function(f) fixef(f, flatten = TRUE),
 #' reads off its grid rather than off a formula.
 #'
 #' @noRd
-boot_refits <- function(fit, FUN, nsim, seed, re_formula, re_plan = NULL) {
+boot_refits <- function(fit, FUN, nsim, seed, re_formula, re_plan = NULL,
+                        type = "parametric") {
   # nsim is passed straight to simulate() as a length, and a bad one
   # used to surface as "invalid 'length' argument" from inside the
   # bootstrap loop
   check_count(nsim, "nsim", min = 1L)
   if (!is.null(seed)) set.seed(seed)
-  # refit() replaces the response of the FITTED rows, so the na.exclude
-  # padding simulate() adds has to come back off
-  sims <- na_unpad(fit, sim_fit_draws(fit, nsim = nsim,
-                                     re_formula = re_formula,
-                                     re_plan = re_plan))
-  # after the simulations: a FUN that draws (a display's new level) would
+  rows <- identical(type, "rows")
+  if (rows) {
+    held <- refit_rows_held(fit)
+    n <- nrow(held$data)
+    sims <- lapply(seq_len(nsim), function(s) {
+      sample.int(n, n, replace = TRUE)
+    })
+  } else {
+    # refit() replaces the response of the FITTED rows, so the na.exclude
+    # padding simulate() adds has to come back off
+    sims <- na_unpad(fit, sim_fit_draws(fit, nsim = nsim,
+                                       re_formula = re_formula,
+                                       re_plan = re_plan))
+  }
+  # after the data sets: a FUN that draws (a display's new level) would
   # otherwise shift the stream they are drawn from
   t0 <- FUN(fit)
   if (!is.numeric(t0)) {
@@ -119,14 +180,15 @@ boot_refits <- function(fit, FUN, nsim, seed, re_formula, re_plan = NULL) {
   # own levels, but the fit stores the 1..K codes and refit() takes
   # newresp as given: handed a factor, as.vector() turns it into text and
   # every refit dies inside the objective. Match what the fit holds.
-  if (length(fit$frame[["y"]]) == 1L && !is.factor(fit$frame[["y"]][[1L]]) &&
+  if (!rows && length(fit$frame[["y"]]) == 1L &&
+      !is.factor(fit$frame[["y"]][[1L]]) &&
       any(vapply(sims, is.factor, TRUE))) {
     sims[] <- lapply(sims, function(v) if (is.factor(v)) as.integer(v) else v)
   }
   # a bernoulli draw is the 0/1 codes; as a logical it says so, where a
   # constant draw of 1s on a fit coded 1 and 2 is also the fit's value 1
   # and refit() would refuse it (refit_bernoulli_codes())
-  if (length(fit$frame[["y"]]) == 1L &&
+  if (!rows && length(fit$frame[["y"]]) == 1L &&
         !is.null(fit$spec$responses[[1L]]$family[["bin_levels"]])) {
     sims[] <- lapply(sims, as.logical)
   }
@@ -144,8 +206,17 @@ boot_refits <- function(fit, FUN, nsim, seed, re_formula, re_plan = NULL) {
     # non-zero code at a measured maximum is certified. A refit carries
     # no certificate of its own, so its verdicts are read as they are
     # raised
-    got <- tryCatch(suppressWarnings(cert_collect(refit(fit, sims[[s]]))),
-                    error = keep_missing(NULL))
+    # assembly reports a resample's empty factor level as a message. It is
+    # silenced outside the collector, which reads certificates that are
+    # messages
+    quiet <- if (rows) suppressMessages else identity
+    got <- tryCatch(
+      suppressWarnings(quiet(cert_collect(if (rows) {
+        refit_rows(fit, held, sims[[s]])
+      } else {
+        refit(fit, sims[[s]])
+      }))),
+      error = keep_missing(NULL))
     ft <- got$value
     if (is.null(ft)) next
     lv <- vapply(got$records, `[[`, "", "level")
@@ -153,14 +224,17 @@ boot_refits <- function(fit, FUN, nsim, seed, re_formula, re_plan = NULL) {
     if (!is.null(rec)) rec$s <- s
     tmat[s, ] <- FUN(ft)
   }
-  structure(list(t0 = t0, t = tmat, nsim = nsim, converged = ok),
+  structure(list(t0 = t0, t = tmat, nsim = nsim, converged = ok,
+                 type = type),
             class = "frmtmb_boot")
 }
 
 #' @export
 print.frmtmb_boot <- function(x, ...) {
   frm_check_dots(...)
-  cat("Parametric bootstrap:", x$nsim, "refits,",
+  cat(if (identical(x$type, "rows")) "Bootstrap of the rows:" else {
+        "Parametric bootstrap:"
+      }, x$nsim, "refits,",
       sum(!x$converged), "failed or not converged\n\n")
   bmean <- colMeans(x$t, na.rm = TRUE)
   tab <- data.frame(

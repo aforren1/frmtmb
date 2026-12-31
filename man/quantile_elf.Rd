@@ -135,8 +135,8 @@ show the Hessian standard errors of the ELF model. The residuals of
 a quantile regression do not usually follow the ELF density. Then
 these standard errors are not those of the quantile estimate. Away
 from the median, their 95\% intervals cover only about 0.7 to 0.8
-(table below). \code{\link[=frm_bootstrap]{frm_bootstrap()}} draws from the fitted ELF, so it has
-the same problem.
+(table below). The parametric \code{\link[=frm_bootstrap]{frm_bootstrap()}} draws from the fitted
+ELF, so it has the same problem.
 
 Use the sandwich covariance \code{\link[=vcov_cluster]{vcov_cluster()}} with one cluster per
 row. It is the quantile regression's own covariance, with a kernel

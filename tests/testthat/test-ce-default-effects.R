@@ -164,3 +164,22 @@ test_that("mo(), me() and mi() terms are listed as written", {
   expect_identical(eff(y ~ me(w, s) * z + mo(k) * x),
                    c("z", "x", "w", "k", "w:z", "k:x"))
 })
+
+test_that("a variable read as factor(v) and as a number has its values", {
+  # the grid of a number between the values of v has no level of
+  # factor(v): "factor factor(v) has new levels"
+  set.seed(1)
+  d <- data.frame(v = rep(c(1, 2, 4), 20), x = stats::rnorm(60))
+  d$y <- d$v + stats::rnorm(60)
+  fit <- frm(bf(y ~ x + factor(v), sigma ~ v), data = d)
+  ce <- conditional_effects(fit)
+  expect_identical(as.numeric(ce$v$v), c(1, 2, 4))
+  nd <- data.frame(v = c(1, 2, 4), x = mean(d$x))
+  expect_equal(ce$v$estimate__, unname(fitted(fit, newdata = nd)[, 1L]))
+  # held at a value of the data, where the mean is no level
+  expect_identical(unique(as.numeric(ce$x$v)), 2)
+  ce <- conditional_effects(fit, "x:v")[[1L]]
+  expect_setequal(as.numeric(ce$v), c(1, 2, 4))
+  ce <- conditional_effects(fit, "v", dpar = "sigma")[[1L]]
+  expect_identical(as.numeric(ce$v), c(1, 2, 4))
+})

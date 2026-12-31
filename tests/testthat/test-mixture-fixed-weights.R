@@ -45,6 +45,29 @@ test_that("a simulation draws at the held proportions", {
   expect_lt(max(abs(p - c(0.1, 0.6, 0.3))), 0.03)
 })
 
+test_that("a value for some proportions only is refused, as in brms", {
+  d <- mfw_data()
+  m2 <- mixture(gaussian(), gaussian())
+  m3 <- mixture(gaussian(), gaussian(), gaussian())
+  na2 <- mixture(gaussian(), gaussian(), refcat = NA)
+  bad <- list(list(bf(y ~ 1, theta1 = 0.3), m2),
+              list(bf(y ~ 1, theta2 = 0.3), m2),
+              list(bf(y ~ 1, theta1 = 0.3), na2),
+              list(bf(y ~ 1, theta1 = 0.3), m3),
+              list(bf(y ~ 1, theta1 = 0.3, theta3 = 0.3), m3))
+  for (b in bad) {
+    expect_error(frm(b[[1L]], data = d, family = b[[2L]]),
+                 "Can only fix no or all mixing proportions",
+                 class = "frmtmb_error")
+  }
+  # the message's own formula fits
+  expect_error(frm(bf(y ~ 1, theta1 = 0.3), data = d, family = m2),
+               "theta1 = 0.3, theta2 = 0.7", fixed = TRUE)
+  # a formula for all proportions but one is not a fixed value
+  expect_identical(attr(logLik(frm(bf(y ~ 1, theta1 ~ x), data = d,
+                                   family = m2)), "df"), 6L)
+})
+
 test_that("a held proportion must be positive", {
   d <- mfw_data()
   for (v in c(0, -1)) {

@@ -104,8 +104,8 @@
 #' a quantile regression do not usually follow the ELF density. Then
 #' these standard errors are not those of the quantile estimate. Away
 #' from the median, their 95% intervals cover only about 0.7 to 0.8
-#' (table below). [frm_bootstrap()] draws from the fitted ELF, so it has
-#' the same problem.
+#' (table below). The parametric [frm_bootstrap()] draws from the fitted
+#' ELF, so it has the same problem.
 #'
 #' Use the sandwich covariance [vcov_cluster()] with one cluster per
 #' row. It is the quantile regression's own covariance, with a kernel

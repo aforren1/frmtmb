@@ -3743,35 +3743,87 @@ fam_zoi_beta <- function(link = "logit", link_phi = "log",
 #' says which case it is in and what to use instead. A `coi` held at a
 #' constant, `bf(coi = 0.5)`, has nothing to identify.
 #'
+#' As ordbeta()'s cutpoints with no row at an end, these parameters are at
+#' the end of their range, where the likelihood has no maximum: a verdict
+#' of level edge, and no standard error (se_runoff_lose()). A design with
+#' no direction that moves `coi` toward the end on every row it is scored
+#' on (`coi ~ 0 + x` with `x` of both signs) has a maximum, and a prior
+#' with a density gives the objective one.
+#'
 #' @noRd
 zoi_beta_fit_check <- function(fit, resp) {
-  lp <- fit$frame[["linpreds"]][[linpred_key(resp, "coi")]]
-  if (is.null(lp) || !is.null(lp[["constant"]])) return(invisible(NULL))
   y <- fit$frame[["y"]][[resp]]
-  n0 <- sum(y == 0)
-  n1 <- sum(y == 1)
-  if (n0 > 0L && n1 > 0L) return(invisible(NULL))
-  what <- if (n0 + n1 == 0L) {
-    paste0("has no exact 0 or 1, so zoi goes to 0 and coi has no data, ",
-           "and neither has a usable standard error. The rest of the fit ",
-           "is that of Beta(). Use Beta(), or hold coi at a value with ",
-           "bf(coi = 0.5)")
-  } else {
-    paste0("has exact ", if (n0 > 0L) "0s but no 1" else "1s but no 0",
-           ", so coi goes to ", if (n0 > 0L) "0" else "1", " and its ",
-           "standard error is not usable. Use zero_inflated_beta() on ",
-           if (n0 > 0L) "y" else "1 - y", ", or hold coi at a value ",
-           "with bf(coi = )")
+  w <- fit$frame[["aterm_values"]][[resp]][["weights"]]
+  pos <- if (is.null(w)) rep(TRUE, length(y)) else rep_len(w, length(y)) > 0
+  has0 <- any(pos & y == 0)
+  has1 <- any(pos & y == 1)
+  if (has0 && has1) return(invisible(NULL))
+  none <- !has0 && !has1
+  held <- dpar_prior_acts(fit, resp)
+  runs <- function(dp, on) {
+    lp <- fit$frame[["linpreds"]][[linpred_key(resp, dp)]]
+    !is.null(lp) && is.null(lp[["constant"]]) && !held(dp) &&
+      NROW(lp[["X"]]) == length(y) &&
+      ordbeta_rising(as.matrix(lp[["X"]])[on, , drop = FALSE])
   }
-  pars <- se_lp_pars(fit, resp, if (n0 + n1 == 0L) c("zoi", "coi") else "coi")
+  zoi <- none && runs("zoi", pos)
+  if (!zoi && !runs("coi", pos & (none | y == 0 | y == 1))) {
+    return(invisible(NULL))
+  }
+  coi_lp <- fit$frame[["linpreds"]][[linpred_key(resp, "coi")]]
+  # with coi held, a zoi at 0 is the zero-inflation limit that the
+  # standard-error check already reports as a boundary
+  if (is.null(coi_lp) || !is.null(coi_lp[["constant"]]) || held("coi")) {
+    return(invisible(NULL))
+  }
+  what <- if (none) {
+    paste0("has no exact 0 or 1, so ", if (zoi) "zoi goes to 0 and ",
+           "coi has no data. The rest of the fit is that of Beta(). Use ",
+           "Beta(), or hold coi at a value with bf(coi = 0.5)")
+  } else {
+    paste0("has exact ", if (has0) "0s but no 1" else "1s but no 0",
+           ", so coi goes to ", if (has0) "0" else "1",
+           ". Use zero_inflated_beta() on ", if (has0) "y" else "1 - y",
+           ", or hold coi at a value with bf(coi = )")
+  }
+  runs <- c(if (zoi) "zoi", "coi")
+  pars <- se_lp_pars(fit, resp, runs)
   se_explain(fit, pars)
+  lk <- vapply(runs, function(dp) {
+    fit$spec$responses[[resp]]$family[["links"]][[dp]][["name"]] %||% ""
+  }, "")
+  se_runoff_lose(fit, pars, decay = all(lk %in% se_runoff_decay_links))
   # a verdict of the certificate: the warning holds these parameters
   # from the standard-error check and the flat-direction test, so as a
   # plain warning it left the fit "certified"
   cert_say("zero_one_inflated_beta: the response ",
            if (length(fit$spec$responses) > 1L) paste0(resp, " "),
-           what, cert = "zoi_coi", pars = pars)
+           what, ". The likelihood has no maximum in ",
+           paste(runs, collapse = " and "), ", and ",
+           if (length(runs) > 1L) "they have" else "it has", " no standard ",
+           "error (NaN in summary(), vcov() and confint())",
+           cert = "zoi_coi", pars = pars)
   invisible(NULL)
+}
+
+#' A function that says whether a prior with a density acts on any
+#' coefficient of a distributional parameter of response `resp`: the
+#' objective can then have a maximum where the likelihood has none.
+#'
+#' @noRd
+dpar_prior_acts <- function(fit, resp) {
+  ent <- if (!is.null(fit$prior)) {
+    tryCatch(resolve_prior_input(list(frame = fit$frame, spec = fit$spec),
+                                 fit$prior)$entries,
+             error = function(e) NULL)
+  }
+  function(dp) {
+    lp <- fit$frame[["linpreds"]][[linpred_key(resp, dp)]]
+    !is.null(lp) && any(vapply(ent, function(e) {
+      identical(e[["comp"]], lp[["par"]]) &&
+        any(lp[["idx"]] %in% e[["idx"]]) && ordbeta_prior_acts(e)
+    }, NA))
+  }
 }
 
 #' Extended-support beta (Kosmidis and Zeileis 2024), brms's `xbeta`,
@@ -3880,15 +3932,17 @@ fam_xbeta <- function(link = "logit", link_phi = "log", link_kappa = "log") {
 #' optimum near kappa 47 and phi 2e5, 6.04 log-likelihood units above
 #' `Beta()`. So the check reads where the fit
 #' landed, not only the data. With no row at 0 or 1 it warns when
-#' `kappa` is below 1e-6 at every row, where the ends carry no mass, or
-#' when a coefficient of a log-link `kappa` has a standard error above
-#' 10 (a 95% interval wider than a factor of e^39) or none at all.
+#' `Beta()` at the fitted `mu` and `phi` is as high as the fit
+#' (xbeta_kappa_gone()): `kappa` is then at the end of its range, as an
+#' ordbeta() cutpoint with no row at its end, a verdict of level edge
+#' that takes its standard error (se_runoff_lose()). Else it warns when a
+#' coefficient of a log-link `kappa` has a standard error above 10 (a 95%
+#' interval wider than a factor of e^39) or none at all: a `kappa` that is
+#' weakly placed, which keeps its number.
 #'
-#' The fitted value alone missed two cases (the re-check's n3):
-#' a `kappa` that stopped at 3.4e-5, still
-#' on its way to 0, with a standard error of 96, and `kappa ~ x`, whose
-#' largest row reached 0.024 while the smallest reached 1.3e-10, with
-#' standard errors of 22 and 9.4. The standard error catches both. The
+#' The fitted value alone does not tell a `kappa` on its way to 0: one
+#' stopped at 3.4e-5 with a standard error of 96, and the largest row of
+#' `kappa ~ x` at 0.024 while the smallest reached 1.3e-10. The
 #' eight fits there whose `kappa` the interior shape really placed had
 #' standard errors of 1.3 to 6.9. A rule on the SMALLEST row kappa was
 #' tried and dropped: `kappa ~ x` with a real slope (log kappa = -1 + 3x,
@@ -3907,35 +3961,58 @@ xbeta_fit_check <- function(fit, resp) {
   if (is.null(lp) || !is.null(lp[["constant"]])) return(invisible(NULL))
   y <- fit$frame[["y"]][[resp]]
   if (any(y <= 0 | y >= 1)) return(invisible(NULL))
-  kap <- eval_dpars(fit)[[resp]][["kappa"]]
-  why <- if (max(kap) < 1e-6) {
-    paste0("kappa ran to 0 (at most ", signif(max(kap), 2), "), where ",
-           "the model is Beta()")
-  } else {
-    fam <- fit$spec$responses[[resp]]$family
-    se <- if (identical(fam[["links"]][["kappa"]][["name"]], "log")) {
-      xbeta_kappa_se(fit, lp)
-    }
-    bad <- which(!is.finite(se) | se > 10)
-    if (length(bad)) {
-      j <- bad[which.max(replace(se[bad], !is.finite(se[bad]), Inf))]
-      paste0("the standard error of ", names(se)[j], " is ",
-             if (is.finite(se[j])) signif(se[j], 2) else "not finite",
-             " on the log scale")
-    }
-  }
-  if (is.null(why)) return(invisible(NULL))
+  if (dpar_prior_acts(fit, resp)("kappa")) return(invisible(NULL))
+  fam <- fit$spec$responses[[resp]]$family
   pars <- se_lp_pars(fit, lp = lp)
+  of <- if (length(fit$spec$responses) > 1L) paste0(resp, " ")
+  if (xbeta_kappa_gone(fit, resp)) {
+    se_explain(fit, pars)
+    # Beta() is reached as a power of kappa's coefficients under the log
+    # link only
+    se_runoff_lose(fit, pars, decay =
+                     identical(fam[["links"]][["kappa"]][["name"]], "log"))
+    cert_say("xbeta: the response ", of, "has no exact 0 or 1, and kappa ",
+             "goes to 0, where the model is Beta(). Use Beta(), or hold ",
+             "kappa at a value with bf(kappa = ). The likelihood has no ",
+             "maximum in kappa, and it has no standard error (NaN in ",
+             "summary(), vcov() and confint())",
+             cert = "xbeta_no_max", pars = pars)
+    return(invisible(NULL))
+  }
+  if (!identical(fam[["links"]][["kappa"]][["name"]], "log")) {
+    return(invisible(NULL))
+  }
+  se <- xbeta_kappa_se(fit, lp)
+  bad <- which(!is.finite(se) | se > 10)
+  if (!length(bad)) return(invisible(NULL))
+  j <- bad[which.max(replace(se[bad], !is.finite(se[bad]), Inf))]
   se_explain(fit, pars)
   # a record, not a plain warning: see zoi_beta_fit_check()
-  cert_say("xbeta: the response ",
-           if (length(fit$spec$responses) > 1L) paste0(resp, " "),
-           "has no exact 0 or 1, so only the interior shape places ",
-           "kappa, and this fit does not place it: ", why, ". Its ",
-           "standard error is not usable. Compare with Beta(), or ",
-           "hold kappa at a value with bf(kappa = )",
+  cert_say("xbeta: the response ", of, "has no exact 0 or 1, so only the ",
+           "interior shape places kappa, and this fit does not place it: ",
+           "the standard error of ", names(se)[j], " is ",
+           if (is.finite(se[j])) signif(se[j], 2) else "not finite",
+           " on the log scale. Its standard error is not usable. Compare ",
+           "with Beta(), or hold kappa at a value with bf(kappa = )",
            cert = "xbeta_kappa", pars = pars)
   invisible(NULL)
+}
+
+#' Is `Beta()`, xbeta()'s limit as `kappa` goes to 0, as high at the
+#' fitted `mu` and `phi` as the fit, within the start check's tolerance?
+#' For a response with no exact 0 or 1.
+#'
+#' @noRd
+xbeta_kappa_gone <- function(fit, resp) {
+  y <- fit$frame[["y"]][[resp]]
+  av <- fit$frame[["aterm_values"]][[resp]]
+  dp <- eval_dpars(fit)[[resp]]
+  ld <- function(dp) {
+    sum((av[["weights"]] %||% 1) *
+          fit$spec$responses[[resp]]$family[["lpdf"]](y, dp, av))
+  }
+  isTRUE(ld(dp) - ld(replace(dp, "kappa", list(0 * dp[["kappa"]]))) <=
+           cert_starts_tol)
 }
 
 #' The standard errors of `kappa`'s coefficients, on the link scale,
@@ -6392,7 +6469,19 @@ mixture_mu_start <- function(y, aterms, p, bounded) {
 #' thresholds shifted by `-F^-1(k / (K + 1))` on its link's scale, which
 #' gives component 1 the lowest latent location; under `order = "mu"`
 #' the slopes of `mu<k>` start apart instead. `groups = ` is not
-#' available with ordinal components. Three designs have a flat
+#' available with ordinal components.
+#'
+#' A component takes a group-level term with one coefficient per level,
+#' such as `(1 | g)`. [frm()] refuses random slopes beside it,
+#' `(1 + x | g)` and `(1 + x || g)`: the Laplace approximation has
+#' singular points in such a model, and 9 of 10 and 5 of 10 simulated
+#' fits stopped at one, with a
+#' log-likelihood 4 to 7 above the exact value. With `(1 | g)` this
+#' occurred in 2 of 10 simulated fits, and the fit then gives the warning
+#' that it did not converge. `frmtmb.sample::frm_sample()` samples all of
+#' these models.
+#'
+#' Three designs have a flat
 #' direction in the likelihood, and the fit warns about each while the
 #' parameters no prior holds outnumber what the data identify (a
 #' threshold prior holds none of the hurdle's `hu<k>` or mixing
@@ -6501,7 +6590,8 @@ mixture_mu_start <- function(y, aterms, p, bounded) {
 #' To hold the mixing weights, give a value to every `theta<k>`:
 #' `bf(y ~ x, theta1 = 0.3, theta2 = 0.7)`. The values are proportions.
 #' If they do not sum to 1, they are scaled to sum to 1, as in brms.
-#' Each value must be greater than 0.
+#' Each value must be greater than 0. A value for some `theta<k>` but
+#' not for all is refused, as in brms.
 #'
 #' @param ... Two or more component families.
 #' @param groups Optional one-sided formula naming the latent-class
@@ -6692,11 +6782,13 @@ mixture_theta_reference <- function(fam, written) {
 
 #' A mixture whose formula gives every `theta<k>` a value.
 #'
-#' brms reads the values as proportions, scaled to sum to 1, and refuses
-#' them for some components only. The density here works with the log
-#' ratios of the weights, so the values are held as `log(theta<k>)`,
-#' with no reference component. A formula that gives fewer values is
-#' returned unchanged.
+#' brms reads the values as proportions, scaled to sum to 1. The density
+#' here works with the log ratios of the weights, so the values are held
+#' as `log(theta<k>)`, with no reference component. A value for some
+#' components only is refused, as brms refuses it: held on the density's
+#' own scale, `theta1 = 0.3` was a weight of `plogis(0.3) = 0.574`.
+#' Beside a formula for a weight, a value is left to the check of the
+#' family's dpars, which names it.
 #'
 #' @noRd
 mixture_fixed_weights <- function(fam, pfix, written) {
@@ -6704,7 +6796,18 @@ mixture_fixed_weights <- function(fam, pfix, written) {
   K <- fam[["mix"]][["K"]]
   if (is.null(K) || !is.function(fam[["mix_rebuild"]])) return(same)
   th <- paste0("theta", seq_len(K))
-  if (!all(th %in% names(pfix)) || any(th %in% written)) return(same)
+  given <- th[th %in% names(pfix)]
+  if (!length(given) || any(th %in% written)) return(same)
+  if (length(given) < K) {
+    frm_stop("Can only fix no or all mixing proportions: a mixture of ", K,
+             " components takes a value for each of theta1 ... theta", K,
+             " or for none, as in brms, and this formula gives ",
+             paste0(given, " = ", vapply(pfix[given], format, ""),
+                    collapse = ", "),
+             ". The values are proportions, scaled to sum to 1: write, ",
+             "for example, ", paste0(th, " = ", if (K == 2L) c(0.3, 0.7) else
+               1, collapse = ", "), call. = FALSE)
+  }
   # an equated weight is refused where the formula is read
   w <- vapply(pfix[th], as.numeric, 0)
   if (!all(is.finite(w) & w > 0)) {
@@ -9889,30 +9992,26 @@ as_frmtmb_family <- function(x) {
 #' only the zero rows. For intervals, use [quantile_elf()], a smoothed
 #' asymmetric Laplace whose log density has curvature, with
 #' `vcov_cluster(fit, ~ row, "CR0")` for its standard errors (see its
-#' help for the choice of `smoothing`). Or use `quantreg::rq()` with
-#' `se = "nid"`, or a bootstrap of the rows. [frm_bootstrap()] and
+#' help for the choice of `smoothing`). Or bootstrap the rows with
+#' `frm_bootstrap(fit, type = "rows")`, or use `quantreg::rq()` with
+#' `se = "nid"`. The parametric [frm_bootstrap()] and
 #' `frmtmb.sample::frm_sample()` read the same asymmetric Laplace
 #' likelihood, so their intervals hold only where the data are
 #' asymmetric Laplace.
 #'
 #' A coverage run shows the difference: `y ~ x` with gaussian errors, of
 #' one sd or an sd that grows with `x`, on 100 and 400 rows, 500 data sets
-#' of each kind. The 95% percentile intervals of [frm_bootstrap()] held
+#' of each kind. The 95% percentile intervals of the parametric
+#' bootstrap held
 #' the true slope in 0.54 to 0.60 of the data sets at quantile 0.9 and in
 #' 0.80 to 0.84 at the median. Those of a bootstrap of the rows held it in
 #' 0.94 to 0.97 at both, and the Wald intervals of `se = "nid"` in 0.95 to
 #' 0.96.
 #'
-#' To bootstrap the rows, refit the model to rows sampled with
-#' replacement. The rows must be independent.
+#' The rows must be independent for the bootstrap of the rows:
 #'
 #' ```r
-#' est <- replicate(200, {
-#'   i <- sample(nrow(dd), replace = TRUE)
-#'   f <- suppressWarnings(update(fit, newdata = dd[i, ]))
-#'   fixef(f, flatten = TRUE)
-#' })
-#' apply(est, 1, quantile, c(0.025, 0.975))
+#' confint(frm_bootstrap(fit, nsim = 500, type = "rows"))
 #' ```
 #'
 #' Such a fit ends at the exact quantile regression solution. The
@@ -10029,7 +10128,8 @@ as_frmtmb_family <- function(x) {
 #' `summary()`, `fixef()`, `vcov()` and `confint()` can be too large or
 #' too small.
 #'
-#' [frm_bootstrap()] does not correct this. It simulates new data from
+#' The parametric [frm_bootstrap()] does not correct this. It simulates
+#' new data from
 #' the fitted Huber distribution, so its intervals also hold only where
 #' the data come from that distribution. For standard errors that do
 #' not assume the family, use the sandwich covariance with one cluster
@@ -10037,15 +10137,14 @@ as_frmtmb_family <- function(x) {
 #' seq_len(nrow(dd))`, before the fit. Then make the covariance, `V <-
 #' vcov_cluster(fit, ~ row, "CR0", full = TRUE)`, and give it to
 #' `summary(fit, vcov = V)` and `confint(fit, vcov = V)`. A bootstrap
-#' of the rows (refit `frm()` to rows sampled with replacement) is the
-#' other choice.
+#' of the rows, `frm_bootstrap(fit, type = "rows")`, is the other choice.
 #'
 #' A coverage run shows the difference. The model was `y ~ x` on 200
 #' rows with symmetric errors, 500 data sets for each error law. The
 #' table gives the mean standard error of the slope divided by the Monte
 #' Carlo standard deviation of the slope; 1 is correct.
 #'
-#' | Errors | Hessian | `frm_bootstrap()` | Row sandwich | Row bootstrap |
+#' | Errors | Hessian | Parametric bootstrap | Row sandwich | Row bootstrap |
 #' |:--|--:|--:|--:|--:|
 #' | t, 3 df | 1.05 | 1.08 | 1.00 | 1.03 |
 #' | 90% N(0, 1), 10% N(0, 10^2) | 1.33 | 1.42 | 1.00 | 1.05 |

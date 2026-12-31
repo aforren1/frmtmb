@@ -365,7 +365,7 @@ test_that("a flat direction makes a fit undetermined, naming its parameters", {
          pars = frmtmb:::outer_par_names(fit)[1:2], source = "ad",
          seconds = 0.01)
   }
-  local_mocked_bindings(cert_flat_check = flat)
+  local_mocked_bindings(cert_flat_check = flat, .package = "frmtmb")
   set.seed(3)
   d <- data.frame(x = stats::rnorm(60))
   d$y <- stats::rnorm(60, 1 + d$x)
@@ -385,7 +385,7 @@ test_that("a flat direction makes a fit undetermined, naming its parameters", {
   local_mocked_bindings(cert_flat_check = function(fit, hess = NULL) {
     list(run = TRUE, ratio = 0.2, flat = FALSE, pars = character(),
          source = "ad", seconds = 0.01)
-  })
+  }, .package = "frmtmb")
   r <- cert_conds(frm(y ~ x, data = d))
   expect_length(r$warnings, 0L)
   expect_identical(r$value$cert$level, "certified")
@@ -394,7 +394,7 @@ test_that("a flat direction makes a fit undetermined, naming its parameters", {
   local_mocked_bindings(cert_flat_check = function(fit, hess = NULL) {
     list(run = TRUE, ratio = -Inf, flat = FALSE, pars = character(),
          source = "ad", seconds = 0.01)
-  })
+  }, .package = "frmtmb")
   r <- cert_conds(frm(y ~ x, data = d))
   expect_length(r$warnings, 0L)
   expect_identical(r$value$cert$level, "certified")
@@ -405,7 +405,7 @@ test_that("a flat direction makes a fit undetermined, naming its parameters", {
   local_mocked_bindings(cert_flat_check = function(fit, hess = NULL) {
     list(run = FALSE, ratio = NA_real_, flat = FALSE, pars = character(),
          source = "richardson", seconds = 0.01)
-  })
+  }, .package = "frmtmb")
   r2 <- cert_conds(frm(y ~ x, data = d))
   expect_length(r2$warnings, 0L)
   expect_identical(r2$value$cert$level, "certified")
@@ -425,7 +425,7 @@ test_that("an edge on a fit that is not certified is not said as an edge", {
     list(run = TRUE, ratio = 1e-8, flat = TRUE,
          pars = frmtmb:::outer_par_names(fit)[2L], source = "ad",
          seconds = 0)
-  })
+  }, .package = "frmtmb")
   for (k in 0:19) {
     r <- cert_conds(frm(y ~ x + (1 | g), data = cert_null_group(k = k)))
     info <- paste("draw", k)
@@ -860,7 +860,8 @@ test_that("a structure, a prior end and a failed flat test are recorded", {
   expect_length(fit$cert$reasons$prior_unbounded_local$pars, 0L)
   # a flat test that fails leaves its error in the evidence
   testthat::local_mocked_bindings(
-    cert_flat_check = function(...) stop("no reading here"))
+    cert_flat_check = function(...) stop("no reading here"),
+    .package = "frmtmb")
   fit <- frm(y ~ x + z, data = d3)
   expect_identical(fit$cert$level, "certified")
   expect_identical(fit$cert$evidence$flat$error, "no reading here")

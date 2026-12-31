@@ -102,7 +102,7 @@ test_that("the restart runs on a cold start with a free scale only", {
   local_mocked_bindings(prior_conflict_escape = function(...) {
     calls <<- calls + 1L
     orig(...)
-  })
+  }, .package = "frmtmb")
   # a refit is handed the fit's mode, as influence() and the bootstraps are
   rf <- fit_conds(refit(fit, d$yl * (1 + 1e-12)))
   expect_identical(calls, 0L)
@@ -119,7 +119,8 @@ test_that("the restart runs on a cold start with a free scale only", {
   f <- fb$value
   # the slope is shrunk but still far from 0 in prior scales
   expect_gt(abs(fixef(f)["x", "Estimate"]) / 0.1, prior_conflict_z)
-  local_mocked_bindings(optimize_obj = function(...) stop("restarted"))
+  local_mocked_bindings(optimize_obj = function(...) stop("restarted"),
+                        .package = "frmtmb")
   expect_identical(orig(f$obj, f$opt, f$frame, f$resolved_prior, f$control,
                         fit_outer_box(f), f$par_units), f$opt)
 })
@@ -139,7 +140,7 @@ test_that("a zero-inflation probability is not a dispersion: no restart", {
   local_mocked_bindings(optimize_obj = function(...) {
     runs <<- runs + 1L
     stop("restarted")
-  })
+  }, .package = "frmtmb")
   expect_identical(prior_conflict_escape(f$obj, f$opt, f$frame,
                                          f$resolved_prior, f$control,
                                          fit_outer_box(f), f$par_units),

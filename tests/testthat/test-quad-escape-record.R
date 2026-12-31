@@ -72,7 +72,7 @@ test_that("a restart back on the point does not veto an abandoned one", {
     }
     if (is.null(st$stall)) st$stall <- r
     r
-  })
+  }, .package = "frmtmb")
   # the escape's code 1 is said where the stop is not measured to be the
   # maximum, and is certified with no condition where it is (a non-zero
   # code at a measured maximum); either way the verdict and the level agree

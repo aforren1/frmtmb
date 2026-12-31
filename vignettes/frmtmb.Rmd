@@ -262,7 +262,8 @@ hypothesis(fit, "sd_Subject__Days^2 / (sd_Subject__Days^2 + sigma^2) = 0",
            class = NULL)
 ```
 
-`frm_bootstrap()` runs a warm-started parametric bootstrap, and
+`frm_bootstrap()` runs a warm-started parametric bootstrap (with
+`type = "rows"`, a bootstrap of the rows), and
 `confint(fit, method = "profile")` profiles single parameters.
 
 ## Simulating from a design

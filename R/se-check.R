@@ -5873,13 +5873,20 @@ se_lost_clauses <- function(fit, lost) {
                   ifelse(li$sep[hn] %in% TRUE, "sep", "end")))))
   # the fit's own kind of run-off (se_runoff_lose()), by the verdict that
   # named it; both before the certificate is built
-  rr <- names(fit$cert$reasons) %||% c("thres_unplaced", "ordbeta_no_max")
+  rr <- names(fit$cert$reasons) %||% c("thres_unplaced", "ordbeta_no_max",
+                                       "zoi_coi", "xbeta_no_max")
   runoff_what <- paste(c(
     if ("thres_unplaced" %in% rr) {
       "a threshold that bounds only categories no row takes"
     },
     if ("ordbeta_no_max" %in% rr) {
       "a cutpoint of ordbeta() with no row at its end"
+    },
+    if ("zoi_coi" %in% rr) {
+      "a coi or zoi with no row at its end"
+    },
+    if ("xbeta_no_max" %in% rr) {
+      "a kappa at 0, where xbeta() is Beta()"
     }), collapse = ", or ")
   if (!nzchar(runoff_what)) runoff_what <- "a cutpoint no row places"
   # an approximate field at its basis's white limit (se_boundary_names())

@@ -584,7 +584,7 @@ test_that("an error on the quadrature route that is not a refusal propagates", {
   local({
     local_mocked_bindings(quad_check_blocks = function(frame) {
       stop("a defect on the quadrature path")
-    })
+    }, .package = "frmtmb")
     expect_error(frm(fo, family = el, data = d),
                  "a defect on the quadrature path", fixed = TRUE)
   })
@@ -592,7 +592,7 @@ test_that("an error on the quadrature route that is not a refusal propagates", {
   local({
     local_mocked_bindings(quad_check_blocks = function(frame) {
       frm_stop("refused here", call. = FALSE, class = "frmtmb_quad_refused")
-    })
+    }, .package = "frmtmb")
     f <- frm(fo, family = el, data = d)
     expect_false(isTRUE(f$quadrature))
   })

@@ -2,14 +2,15 @@
 % Please edit documentation in R/bootstrap.R
 \name{frm_bootstrap}
 \alias{frm_bootstrap}
-\title{Parametric bootstrap}
+\title{Bootstrap of a fit}
 \usage{
 frm_bootstrap(
   fit,
   FUN = function(f) fixef(f, flatten = TRUE),
   nsim = 500,
   seed = NULL,
-  re_formula = NA
+  re_formula = NA,
+  type = c("parametric", "rows")
 )
 }
 \arguments{
@@ -39,27 +40,40 @@ smooth indexed by a grouping factor (\code{s(g, bs = "re")},
 \code{s(x, g, bs = "fs")}, a \code{t2()} with an \code{re} margin) included. Every
 replicate holds it at its fitted coefficients and the refit
 estimates it again, so the spread is the uncertainty of the fitted
-curve.}
+curve.
+
+It is an error with \code{type = "rows"}, which simulates nothing.}
+
+\item{type}{\code{"parametric"} (the default) simulates the response from
+the fitted model, so its intervals hold where the family is right.
+\code{"rows"} samples the rows of the data with replacement, so its
+intervals hold where the rows are independent. See "Bootstrap of
+the rows".}
 }
 \value{
 A \code{frmtmb_boot} object: \code{t0} (FUN at the original fit), \code{t}
-(\code{nsim} x \code{length(t0)} matrix), and \code{converged} (\code{FALSE} where the
-refit failed or its certificate says "short"). \code{confint()} gives
+(\code{nsim} x \code{length(t0)} matrix), \code{converged} (\code{FALSE} where the
+refit failed or its certificate says "short"), and \code{type}.
+\code{confint()} gives
 percentile intervals. A limit is the draw of rank \code{p * (nsim + 1)},
 as in \code{boot::boot.ci()}. With fewer than 39 draws a 95 percent
 interval is the range of the draws.
 }
 \description{
-Simulates \code{nsim} response vectors from the fitted model (by default
-with new group effects each draw; see \code{re_formula}), refits the model
-to each through \code{\link[=refit]{refit()}} (warm-started, no re-parsing), and collects
-\code{FUN} of every refit. Draws whose refit fails are kept as \code{NA} rows;
-draws whose refit's certificate (see \code{\link{frmtmb-certificate}}) says
-"short", a point that may not be the maximum, are kept but flagged.
-A stop on an optimizer's failure code that the certificate calls the
-maximum counts as converged.
+Refits the model to \code{nsim} new data sets and collects \code{FUN} of every
+refit. With \code{type = "parametric"} a data set is a response simulated
+from the fitted model (by default with new group effects each draw;
+see \code{re_formula}), refitted through \code{\link[=refit]{refit()}}. With \code{type = "rows"} it
+is the rows of the data sampled with replacement. The refits start at
+the estimates of the fit.
 }
 \details{
+Draws whose refit fails are kept as \code{NA} rows; draws whose refit's
+certificate (see \code{\link{frmtmb-certificate}}) says "short", a point that
+may not be the maximum, are kept but flagged. A stop on an optimizer's
+failure code that the certificate calls the maximum counts as
+converged.
+
 Each refit of a model with a \code{gp()} term reads the field again at its
 optimum (see \code{\link[=refit]{refit()}}). On simulated \code{bf(y ~ gp(x), sigma ~ z)}
 models the bootstrap took 1.9 to 3.8 times as long as warm refits
@@ -69,6 +83,31 @@ There is no standard \code{bootstrap} generic to implement
 (\code{boot::boot} and \code{lme4::bootMer} are plain functions), hence the
 \code{frm_} prefix.
 }
+\section{Bootstrap of the rows}{
+
+\code{type = "rows"} does not assume that the data have the distribution of
+the family. Use it for a family that is a working likelihood, such as
+\code{asym_laplace()} (see \link{frmtmb-families}, "Quantile regression
+inference"), or for errors whose variance the model does not
+describe.
+
+The rows must be independent given the coefficients. These models are
+refused, with an error of class \code{frmtmb_boot_rows}: group-level terms
+and smooths over a grouping factor (\code{bs = "re"}, \code{bs = "fs"}),
+residual correlation (\code{ar()}, \code{cosy()}, \code{fcor()}), \code{gp()} terms,
+\code{me()} and \code{mi()} terms, and families whose likelihood is joint over
+groups of rows (\code{mixture(groups = )}). frmtmb cannot see dependence
+that the model does not state: rows of one subject are not
+independent, also when the formula has no term for the subject.
+
+A data-dependent basis (\code{poly()}, \code{s()}) keeps the knots and the
+center of the fit. The addition terms, such as \code{weights()}, \code{trials()}
+and \code{cens()}, go with their row. A resample can hold no row of a
+factor level or of a cell of an interaction. The model then has a
+coefficient without data, and the draw is an \code{NA} row and counts as
+not converged.
+}
+
 \section{Ordinal thresholds}{
 
 Every refit reuses the assembled design, so the number of thresholds
@@ -108,4 +147,9 @@ fit <- frm(bf(y ~ x + (1 | g)) + gaussian(), data = dd)
 bs <- frm_bootstrap(fit, nsim = 20, seed = 1)
 bs
 confint(bs)
+
+# errors whose sd grows with x, which the model does not describe
+dd$y2 <- 1 + 0.5 * dd$x + exp(dd$x) * rnorm(80)
+fit2 <- frm(y2 ~ x, data = dd)
+confint(frm_bootstrap(fit2, nsim = 40, seed = 1, type = "rows"))
 }

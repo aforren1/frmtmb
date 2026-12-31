@@ -38,9 +38,12 @@
 #'     is right-censored, a probability slope that separates), and the
 #'     parameters that end leaves undetermined; the evidence
 #'     (`fit$cert$evidence$se_lost`) labels their standard errors
-#'     "limit". Reasons "thres_unplaced" and "ordbeta_no_max": a threshold
-#'     that only bounds categories no row takes, and the cutpoints of an
-#'     ordered beta with no exact 0 or 1; the evidence labels theirs
+#'     "limit". Reasons "thres_unplaced", "ordbeta_no_max", "zoi_coi" and
+#'     "xbeta_no_max": a threshold
+#'     that only bounds categories no row takes, the cutpoints of an
+#'     ordered beta with no exact 0 or 1, the `coi` and `zoi` of a
+#'     zero-one-inflated beta with no exact 0 or 1, and the `kappa` of an
+#'     `xbeta()` that goes to 0; the evidence labels theirs
 #'     "runoff".
 #'     Their standard errors do not exist and are
 #'     `NaN`; the others are those of the model at that edge. It is a
@@ -60,8 +63,9 @@
 #'     ran off, a local mode of a posterior that has no maximum, a stop
 #'     at the end of a prior's support that is not shown to be the
 #'     maximum, a family's objective that is a floor at the estimate, and
-#'     a `skew_normal()` fit by quadrature whose log-likelihood is higher
-#'     in the half-normal limit (reason "skew_limit") are short too.
+#'     a `skew_normal()` fit whose log-likelihood is higher
+#'     in the half-normal limit (reason "skew_limit") are short too. The
+#'     last is a message, not a warning, on a fit with no latent effect.
 #'     The estimates and standard errors are those of the stop.}
 #'   \item{not certified: undetermined}{Class `frmtmb_cert_undetermined`,
 #'     a warning. At the point the data do not determine a combination of
@@ -350,7 +354,9 @@ cert_reasons <- local({
     # test, so without a record of its own the fit read "certified". A
     # cutpoint run off has no standard error, so it is an edge
     r("ordbeta_no_max", "edge", "warning"),
-    r("zoi_coi", "se", "warning"),
+    r("zoi_coi", "edge", "warning"),
+    r("xbeta_no_max", "edge", "warning"),
+    # a kappa the interior shape places weakly, not at the end of its range
     r("xbeta_kappa", "se", "warning"),
     r("ord_disc_intercept", "se", "warning"),
     r("ord_mix_unidentified", "se", "warning"),

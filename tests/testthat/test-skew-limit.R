@@ -1,6 +1,7 @@
 # The half-normal limit of a skew-normal quadrature fit (R/skew-limit.R):
 # alpha to +Inf or -Inf, where the log-likelihood can be above an interior
-# maximum that every start agrees on.
+# maximum that every start agrees on. The same limit of a fit without
+# random effects, where a fit below it gets a message.
 
 # y ~ x + (1 | g), 20 groups of 6 rows, on ulp draw k
 skew_one_data <- function(seed, k = 0) {
@@ -149,4 +150,93 @@ test_that("the limit is not read where the fit cannot go there", {
   un <- skew_fit(fo, d)
   expect_equal(skew_limit_nll(skew_limit_model(fit, "y"), un$estimates, 1),
                skew_limit_nll(skew_limit_model(un, "y"), un$estimates, 1))
+})
+
+# y ~ x without groups, 60 rows, sigma constant or exp(0.3 z), on ulp
+# draw k
+skew_plain_data <- function(seed, k = 0, scale = 0) {
+  set.seed(seed)
+  d <- data.frame(x = stats::rnorm(60), z = stats::rnorm(60))
+  d$y <- 0.2 + 0.5 * d$x + exp(scale * d$z) *
+    RTMBdist::rskewnorm2(60, 0, 1, 5)
+  d$y <- d$y * (1 + 2e-15 * k)
+  d
+}
+
+# the conditions of a fit by kind, and the fit
+skew_plain_say <- function(fo, d) {
+  got <- new.env()
+  fit <- withCallingHandlers(
+    frm(fo, data = d, family = skew_normal()),
+    warning = function(w) {
+      got$w <- c(got$w, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    },
+    message = function(m) {
+      got$m <- c(got$m, conditionMessage(m))
+      invokeRestart("muffleMessage")
+    })
+  list(fit = fit, w = got$w, m = got$m)
+}
+
+test_that("the plain limit is the half normal's own maximum", {
+  skip_if_not_installed("RTMBdist")
+  # with a constant sigma the end is a + b x with a the least residual,
+  # so one search over b gives the maximum
+  ref <- function(y, x, side) {
+    y <- side * y
+    ss <- function(b) {
+      r <- y - b * x
+      sum((r - min(r))^2)
+    }
+    g <- side * stats::coef(stats::lm(y ~ x))[[2L]] * side +
+      stats::sd(y) * seq(-3, 3, length.out = 2001L)
+    i <- which.min(vapply(g, ss, 0))
+    o <- stats::optimize(ss, g[c(max(1L, i - 1L), min(2001L, i + 1L))],
+                         tol = 1e-12 * stats::sd(y))
+    n <- length(y)
+    n * (0.5 * log(o$objective / n) + 0.5 * log(2 * pi) - log(2) + 0.5)
+  }
+  for (s in c(1, 6)) {
+    d <- skew_plain_data(s)
+    for (u in c(1e-3, 1, 1e4)) {
+      for (side in c(1, -1)) {
+        got <- skew_limit_half(cbind(1, d$x), u * d$y, rep(0, 60),
+                               rep(1, 60), side)
+        expect_lt(abs(got$value - ref(u * d$y, d$x, side)), 1e-5)
+      }
+    }
+  }
+  # its derivative by the log scale, against central differences
+  d <- skew_plain_data(6, scale = 0.3)
+  val <- function(g) {
+    skew_limit_half(cbind(1, d$x), d$y, g * d$z, rep(1, 60), 1)
+  }
+  num <- (val(0.3 + 1e-4)$value - val(0.3 - 1e-4)$value) / 2e-4
+  expect_equal(sum(d$z * val(0.3)$dlog_h), unname(num), tolerance = 1e-2)
+})
+
+test_that("a plain fit below its half-normal limit gets a message", {
+  skip_if_not_installed("RTMBdist")
+  for (k in c(0, 1, 2, 5)) {
+    lab <- paste("draw", k)
+    # interior maxima at alpha 9.99 and 6.70, 1.043 and 3.112 below
+    for (cs in list(list(bf(y ~ x), 6, 0, "higher by 1.04"),
+                    list(bf(y ~ x, sigma ~ z), 12, 0.3, "higher by 3.11"))) {
+      s <- skew_plain_say(cs[[1L]], skew_plain_data(cs[[2L]], k, cs[[3L]]))
+      expect_null(s$w, info = lab)
+      expect_length(s$m, 1L)
+      expect_match(s$m, cs[[4L]], fixed = TRUE)
+      expect_match(s$m, "half normal")
+      expect_identical(s$fit$cert$level, "short", info = lab)
+      expect_identical(names(s$fit$cert$reasons), "skew_limit", info = lab)
+    }
+    # above it by 0.036 (alpha 2.96) and by 0.36 (alpha 3.48): silent
+    for (cs in list(list(bf(y ~ x), 3, 0),
+                    list(bf(y ~ x, sigma ~ z), 25, 0.3))) {
+      s <- skew_plain_say(cs[[1L]], skew_plain_data(cs[[2L]], k, cs[[3L]]))
+      expect_null(c(s$w, s$m), info = lab)
+      expect_identical(s$fit$cert$level, "certified", info = lab)
+    }
+  }
 })

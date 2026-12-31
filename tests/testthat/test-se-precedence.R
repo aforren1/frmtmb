@@ -81,7 +81,7 @@ test_that("a family's verdict on coi leaves a group sd's boundary message", {
     expect_true(prec_said(c(got$w, got$m), "boundary"))
     # the family's warning is the SE verdict; the SE check adds none of
     # its own
-    expect_identical(got$value$cert$level, "se")
+    expect_identical(got$value$cert$level, "edge")
     expect_true(prec_said(got$w, "zoi_coi"))
     expect_false(prec_said(got$w, "lost_se"))
     # the coefficient the verdict names gets no second warning

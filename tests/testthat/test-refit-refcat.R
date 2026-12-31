@@ -73,7 +73,7 @@ test_that("drop1() stops with a refit's reason when its df is NA", {
   local_mocked_bindings(loglik_df = function(object) {
     if (identical(object, fa)) return(real(object))
     structure(NA_integer_, df_why = "a reason from the refit")
-  })
+  }, .package = "frmtmb")
   expect_error(drop1(fa),
                paste("the refit without x has no degrees of freedom to",
                      "compare: a reason from the refit"), fixed = TRUE)

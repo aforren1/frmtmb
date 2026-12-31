@@ -80,7 +80,7 @@ test_that("both candidates of the autoscale choice take the cold start", {
       a <- list(...)
       if (!identical(control$starts, 0L)) seen <<- c(seen, isTRUE(a$cold))
       orig_ms(fit, control, ...)
-    })
+    }, .package = "frmtmb")
   got <- cs_conds(frm(yl ~ x, data = d, prior = cs_prior(),
                       control = frmtmb_control(autoscale = TRUE)),
                   allowed = ".")
@@ -109,12 +109,13 @@ test_that("a mixture start that wins takes the restart's message with it", {
     o$prior_escape <- NULL
     o$sd_escape <- NULL
     list(moved = TRUE, opt = o)
-  })
+  }, .package = "frmtmb")
   got <- cs_conds(frm(yl ~ x, data = d, prior = cs_prior()))
   expect_null(got$value$opt$prior_escape)
   expect_false(has_reason(got$conds, "prior_multistart"))
   # and with no start winning the restart reports its own point
-  local_mocked_bindings(mixture_starts = function(...) NULL)
+  local_mocked_bindings(mixture_starts = function(...) NULL,
+                        .package = "frmtmb")
   got <- cs_conds(frm(yl ~ x, data = d, prior = cs_prior()))
   expect_false(is.null(got$value$opt$prior_escape))
   expect_true(has_reason(got$conds, "prior_multistart"))
@@ -159,7 +160,7 @@ test_that("an escape after the restart keeps the restart's message", {
     o <- orig(...)
     won <<- !is.null(o$prior_escape)
     o
-  })
+  }, .package = "frmtmb")
   for (nm in names(fits)) {
     won <- FALSE
     got <- cs_conds(fits[[nm]](), allowed = ".")

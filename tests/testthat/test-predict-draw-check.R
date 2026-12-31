@@ -212,7 +212,8 @@ test_that("a fit the normal law describes keeps its draws and stream", {
   expect_false(chk$fire)
   # far below the threshold, not near it
   expect_lt(abs(chk$excess), draw_check_tol / 10)
-  local_mocked_bindings(draw_reweight = function(object, dw) dw$D)
+  local_mocked_bindings(draw_reweight = function(object, dw) dw$D,
+                        .package = "frmtmb")
   set.seed(1)
   p0 <- predict(fit, ndraws = 200, summary = FALSE)
   expect_identical(p1, p0)
@@ -237,7 +238,8 @@ test_that("many well-identified coefficients do not fire the check", {
   expect_gt(chk$excess, draw_check_tol)
   expect_lt(chk$rel, draw_check_rel / 3)
   expect_false(chk$fire)
-  local_mocked_bindings(draw_reweight = function(object, dw) dw$D)
+  local_mocked_bindings(draw_reweight = function(object, dw) dw$D,
+                        .package = "frmtmb")
   set.seed(1)
   expect_identical(predict(fit, ndraws = 50, summary = FALSE), p1)
 })
@@ -430,7 +432,8 @@ test_that("a weak direction among many coefficients fires the check", {
   # either way is valid: the weights' Pareto k decides which is said
   expect_length(said, 1L)
   expect_match(said, "along one direction", fixed = TRUE)
-  local_mocked_bindings(draw_reweight = function(object, dw) dw$D)
+  local_mocked_bindings(draw_reweight = function(object, dw) dw$D,
+                        .package = "frmtmb")
   set.seed(1)
   p0 <- predict(fit, ndraws = 200, summary = FALSE)
   expect_false(identical(p1, p0))
@@ -483,7 +486,8 @@ test_that("a random-slope law's steep side is narrowed along its direction", {
   expect_true(chk$fire)
   expect_gt(chk$dir, 3 * draw_dir_tol)
   expect_true(isTRUE(chk$warn_only))
-  local_mocked_bindings(draw_reweight = function(object, dw) dw$D)
+  local_mocked_bindings(draw_reweight = function(object, dw) dw$D,
+                        .package = "frmtmb")
   set.seed(1)
   p0 <- suppressMessages(predict(fit, newdata = nd, allow_new_levels = TRUE,
                                  ndraws = 2000, summary = FALSE))
@@ -512,7 +516,8 @@ test_that("a group sd steep along its own slice does not fire", {
   # a slice was read: some direction passed the threshold before its own
   # slice was taken off
   expect_gt(chk$dir_n, 2L * length(fit$opt$par))
-  local_mocked_bindings(draw_reweight = function(object, dw) dw$D)
+  local_mocked_bindings(draw_reweight = function(object, dw) dw$D,
+                        .package = "frmtmb")
   set.seed(1)
   expect_identical(suppressMessages(predict(fit, ndraws = 50,
                                             summary = FALSE)), p1)
@@ -637,7 +642,7 @@ test_that("a weight that is not finite stops as an internal error", {
     r <- real(lw, stratum)
     r$w[1] <- NaN
     r
-  })
+  }, .package = "frmtmb")
   fit <- pdc_mix_fit()
   set.seed(1)
   expect_error(predict(fit, ndraws = 400, summary = FALSE),

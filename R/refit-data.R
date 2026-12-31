@@ -165,6 +165,50 @@ frame_keep_response <- function(frame, response) {
   frame_set_response(frame, response[["y"]])
 }
 
+#' Refuse an updated formula with another response that is computed from
+#' a variable which a `refit()` left at its old values. After a refit()
+#' of `log(z) ~ x` the fit holds the new values of `log(z)` and the old
+#' `z`, so `z ~ x` or `sqrt(z) ~ x` would fit the old response in
+#' silence. A response that is a column of the data has the new values
+#' there (`frame_set_response()`), so an expression of it is right.
+#'
+#' @noRd
+refit_response_guard <- function(fit, formula) {
+  if (is.null(refit_response(fit)) || !inherits(formula, "frmtmb_formula")) {
+    return(invisible(NULL))
+  }
+  old <- fit[["spec"]]$responses[[1L]][["resp_expr"]]
+  written <- function(f) {
+    if (length(f) != 3L) return(NULL)
+    # y | weights(w) ~ x
+    if (is.call(f[[2L]]) && identical(f[[2L]][[1L]], as.name("|"))) {
+      f[[2L]][[2L]]
+    } else f[[2L]]
+  }
+  new <- written(formula$formula)
+  # as written: the model's own response of a binomial() cbind(s, f) is s
+  if (is.null(new) || identical(new, written(fit$bform$formula))) {
+    return(invisible(NULL))
+  }
+  y <- fit[["frame"]][["y"]][[1L]]
+  cols <- if (is.name(old)) list(old) else as.list(old)[-1L]
+  held <- fit_refit_data(fit)
+  stale <- Filter(function(v) {
+    j <- match(v, vapply(cols, deparse1, ""))
+    now <- if (is.name(old)) y else if (is.matrix(y) && !is.na(j)) {
+      if (j <= ncol(y)) y[, j]
+    }
+    is.null(now) || !is.numeric(held[[v]]) ||
+      !identical(as.numeric(held[[v]]), as.numeric(now))
+  }, intersect(all.vars(new), all.vars(old)))
+  if (!length(stale)) return(invisible(NULL))
+  frm_stop("This fit is a refit() to new values of ", deparse1(old),
+           ". It has no new values of ", paste(stale, collapse = ", "),
+           ", so it cannot compute the response ", deparse1(new),
+           ". Give the data with the new values as `newdata`",
+           call. = FALSE)
+}
+
 #' The channel `data` carries, when it was made for this `frm()` call:
 #' the same formula and family values and the same number of rows.
 #' A call edited after `update(evaluate = FALSE)` returned it, or its

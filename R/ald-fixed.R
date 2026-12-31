@@ -22,9 +22,10 @@ ald_se_routes <- c(
   paste0("quantile_elf(), a smoothed asymmetric Laplace with curvature ",
          "(?quantile_elf), with vcov_cluster(fit, ~ row, \"CR0\") for the ",
          "quantile estimate's standard errors"),
-  paste0("quantreg::rq() with se = \"nid\", or a bootstrap of the rows, ",
-         "whose intervals do not assume the asymmetric Laplace"),
-  paste0("frm_bootstrap() or frmtmb.sample::frm_sample() only where the ",
+  paste0("frm_bootstrap(type = \"rows\"), or quantreg::rq() with se = ",
+         "\"nid\", whose intervals do not assume the asymmetric Laplace"),
+  paste0("the parametric frm_bootstrap() or ",
+         "frmtmb.sample::frm_sample() only where the ",
          "data are asymmetric Laplace: both read this likelihood, and on ",
          "other data the bootstrap's standard errors were less than half ",
          "the true spread"))
@@ -446,7 +447,11 @@ ald_est_at <- function(fit, par) {
 #' row off the basis with a zero residual takes `p_i`, one point of its
 #' interval, so a pass is still a proof; at a degenerate vertex (tied
 #' data) that choice can fail where another would pass, and the steps
-#' can then cycle, which ald_vertex_ties() resolves. Returns `b`, the
+#' can then cycle. The first step of length 0 therefore goes to
+#' ald_vertex_ties() from the basis reached: the plain steps ran to the
+#' end of `iter` on most programs of a search over rounded data, which
+#' then took 25 times as long as on data without ties. `ties = FALSE`
+#' is that function's own call. Returns `b`, the
 #' basis `h`, `margin` (the least distance of an `s` inside its
 #' interval; negative outside, 0 for a solution that is not unique),
 #' `ok`, the residuals `r` (0 on the basis) and the sum `S`; NULL when no
@@ -457,7 +462,7 @@ ald_est_at <- function(fit, par) {
 #'
 #' @noRd
 ald_vertex <- function(X, y, w, p, b0, h0 = NULL, iter = NULL, q = 1 - p,
-                       mtol = ald_margin_tol, rel = FALSE) {
+                       mtol = ald_margin_tol, rel = FALSE, ties = TRUE) {
   n <- nrow(X)
   k <- ncol(X)
   if (n < k) return(NULL)
@@ -520,6 +525,12 @@ ald_vertex <- function(X, y, w, p, b0, h0 = NULL, iter = NULL, q = 1 - p,
     if (!length(ci)) return(NULL)
     h_new <- ald_edge_stop(r[ci] / xd[ci], w[ci] * abs(xd[ci]), slope[j])
     if (is.null(h_new)) return(NULL)
+    if (ties && abs(r[ci[h_new]]) <= 1e-12 * (1 + max(abs(y)))) {
+      v <- ald_vertex_ties(X, y, w, p, b0, h0 = h, q = q, mtol = mtol,
+                           rel = rel)
+      if (!is.null(v)) return(v)
+      ties <- FALSE
+    }
     h[j] <- ci[h_new]
   }
   NULL
@@ -578,13 +589,14 @@ ald_tie_eps <- 1e-9
 #' perturbation only finds the basis, it is not in the proof.
 #'
 #' @noRd
-ald_vertex_ties <- function(X, y, w, p, b0, q = 1 - p, mtol = ald_margin_tol,
-                            rel = FALSE) {
+ald_vertex_ties <- function(X, y, w, p, b0, h0 = NULL, q = 1 - p,
+                            mtol = ald_margin_tol, rel = FALSE) {
   n <- length(y)
   scale <- 1 + max(abs(y))
   pat <- ((seq_len(n) * 0.6180339887498949) %% 1) - 0.5
   yp <- y + ald_tie_eps * scale * pat
-  v <- ald_vertex(X, yp, w, p, b0, q = q, mtol = mtol, rel = rel)
+  v <- ald_vertex(X, yp, w, p, b0, h0, q = q, mtol = mtol, rel = rel,
+                  ties = FALSE)
   if (is.null(v)) return(NULL)
   h <- v$h
   Xh <- X[h, , drop = FALSE]
@@ -1554,6 +1566,35 @@ ald_held_ok <- function(obj, par, at_lo, at_hi, tol, free = integer(0)) {
   NULL
 }
 
+#' Whether the likelihood of a fit whose local run did not settle has no
+#' maximum: the sentence that says so, or NULL.
+#'
+#' On skewed errors the estimated quantile can run to 0 or 1, where the
+#' curvature vanishes, so the local run fails there and names the
+#' curvature, which is a symptom. The search needs no local maximum to
+#' read the profile toward that end (exponential errors, 200 rows, a
+#' quantile model of one term: 5 of 12 fits). Only the sentence changes,
+#' so the search gets a tenth of its work cap, and one that needs more
+#' says nothing.
+#'
+#' @noRd
+ald_no_max <- function(fit, blocks, bounds, par, tol) {
+  case <- ald_global_case(fit, blocks, bounds)
+  if (inherits(case, "ald_local_why")) return(NULL)
+  old <- options(frmtmb.ald_scale_work = ald_scale_work_limit() / 10)
+  on.exit(options(old), add = TRUE)
+  for (cs in case$cases) {
+    if (is.null(cs$q)) next
+    sr <- tryCatch(ald_case_search(cs, blocks[[cs$resp]], par, NULL, tol),
+                   error = keep_missing(NULL))
+    if (is.null(sr[["nomax_end"]])) next
+    return(paste0("the likelihood has no maximum: it still rises as the ",
+                  "quantile of response ", cs$resp, " goes to ",
+                  if (sr$nomax_end < 0) "0" else "1"))
+  }
+  NULL
+}
+
 #' Move an asym_laplace() fit without random effects to the exact
 #' quantile regression solution, prove that it is a maximum, and prove
 #' it the highest where the likelihood's shape allows.
@@ -1654,8 +1695,14 @@ ald_polish <- function(fit, bounds) {
   run <- ald_local(fit, blocks, p0, fn, inside, held = held)
   why <- proved(run, hb)
   if (!is.null(why)) {
+    # from the stop's scale and quantile: a run toward a limit ends far
+    # out, where the search needs many more programs
+    at <- replace(run$par, tpos, p0[tpos])
+    no_max <- if (all(is.finite(run$par))) {
+      ald_no_max(fit, blocks, bounds, at, tol)
+    }
     restore()
-    return(fail(why))
+    return(fail(no_max %||% why))
   }
   # the global proof
   case <- ald_global_case(fit, blocks, bounds)

@@ -412,8 +412,9 @@
 #' `"theta"` prior, frm() applies no density to the weights, and the
 #' row of `route = "fit"` shows `(flat)`.
 #'
-#' A weight with a formula of its own (`theta1 ~ x`) or a fixed value
-#' (`theta1 = 0.3`) removes the simplex, and class `"theta"` is then
+#' A formula for a weight (`theta1 ~ x`) or fixed values for all of them
+#' (`theta1 = 0.3, theta2 = 0.7`) remove the simplex, and class
+#' `"theta"` is then
 #' refused, as in brms. One weight is never a class: `class = "theta1"`
 #' is refused where the weights are a simplex, as brms refuses it. A
 #' weight with a formula takes a prior on its linear predictor, as

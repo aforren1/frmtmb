@@ -513,7 +513,8 @@ test_that("a block of dimension 3 keeps the 0.70.0 check", {
   # the same verdict and standard errors as with no se_edge_cor() at all
   h <- fit_outer_hessian(fit)
   a1 <- cov_from_hessian(fit, h$H, h$E)
-  local_mocked_bindings(se_edge_cor = function(fit, np) logical(np))
+  local_mocked_bindings(se_edge_cor = function(fit, np) logical(np),
+                        .package = "frmtmb")
   a0 <- cov_from_hessian(fit, h$H, h$E)
   expect_identical(a1$lost, a0$lost)
   expect_identical(a1$shown, a0$shown)

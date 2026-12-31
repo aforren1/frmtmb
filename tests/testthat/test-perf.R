@@ -125,7 +125,7 @@ test_that("the census catches an elementwise loop in the objective", {
       for (i in seq_len(n)) m[i] <- b * 2
       val + 1e-12 * sum(m)
     }
-  })
+  }, .package = "frmtmb")
   f <- bf(y ~ x) + poisson()
   n_now <- 1000L
   perf_census(f, perf_glm_data(1000L, 70))

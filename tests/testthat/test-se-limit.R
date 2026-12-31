@@ -495,7 +495,7 @@ test_that("a zero standard error gives no interval", {
   # the absent case first: the real covariance gives a positive se
   tr <- varcorr_trans_rows(fit)
   expect_true(all(tr$se_t > 0))
-  local_mocked_bindings(sdr_of = zero_theta)
+  local_mocked_bindings(sdr_of = zero_theta, .package = "frmtmb")
   tr <- varcorr_trans_rows(fit)
   expect_true(all(is.na(tr$se_t)))
   ci <- allow_warnings(confint_varcorr(fit), "No interval for",

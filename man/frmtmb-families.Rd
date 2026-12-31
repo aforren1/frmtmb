@@ -543,29 +543,25 @@ the reason. A \code{zi} part keeps its standard errors, since it reads
 only the zero rows. For intervals, use \code{\link[=quantile_elf]{quantile_elf()}}, a smoothed
 asymmetric Laplace whose log density has curvature, with
 \code{vcov_cluster(fit, ~ row, "CR0")} for its standard errors (see its
-help for the choice of \code{smoothing}). Or use \code{quantreg::rq()} with
-\code{se = "nid"}, or a bootstrap of the rows. \code{\link[=frm_bootstrap]{frm_bootstrap()}} and
+help for the choice of \code{smoothing}). Or bootstrap the rows with
+\code{frm_bootstrap(fit, type = "rows")}, or use \code{quantreg::rq()} with
+\code{se = "nid"}. The parametric \code{\link[=frm_bootstrap]{frm_bootstrap()}} and
 \code{frmtmb.sample::frm_sample()} read the same asymmetric Laplace
 likelihood, so their intervals hold only where the data are
 asymmetric Laplace.
 
 A coverage run shows the difference: \code{y ~ x} with gaussian errors, of
 one sd or an sd that grows with \code{x}, on 100 and 400 rows, 500 data sets
-of each kind. The 95\% percentile intervals of \code{\link[=frm_bootstrap]{frm_bootstrap()}} held
+of each kind. The 95\% percentile intervals of the parametric
+bootstrap held
 the true slope in 0.54 to 0.60 of the data sets at quantile 0.9 and in
 0.80 to 0.84 at the median. Those of a bootstrap of the rows held it in
 0.94 to 0.97 at both, and the Wald intervals of \code{se = "nid"} in 0.95 to
 0.96.
 
-To bootstrap the rows, refit the model to rows sampled with
-replacement. The rows must be independent.
+The rows must be independent for the bootstrap of the rows:
 
-\if{html}{\out{<div class="sourceCode r">}}\preformatted{est <- replicate(200, \{
-  i <- sample(nrow(dd), replace = TRUE)
-  f <- suppressWarnings(update(fit, newdata = dd[i, ]))
-  fixef(f, flatten = TRUE)
-\})
-apply(est, 1, quantile, c(0.025, 0.975))
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{confint(frm_bootstrap(fit, nsim = 500, type = "rows"))
 }\if{html}{\out{</div>}}
 
 Such a fit ends at the exact quantile regression solution. The
@@ -686,20 +682,20 @@ location estimates stay consistent, but the standard errors of
 \code{summary()}, \code{fixef()}, \code{vcov()} and \code{confint()} can be too large or
 too small.
 
-\code{\link[=frm_bootstrap]{frm_bootstrap()}} does not correct this. It simulates new data from
+The parametric \code{\link[=frm_bootstrap]{frm_bootstrap()}} does not correct this. It simulates
+new data from
 the fitted Huber distribution, so its intervals also hold only where
 the data come from that distribution. For standard errors that do
 not assume the family, use the sandwich covariance with one cluster
 for each row. Add a column that numbers the rows, \code{dd$row <- seq_len(nrow(dd))}, before the fit. Then make the covariance, \code{V <- vcov_cluster(fit, ~ row, "CR0", full = TRUE)}, and give it to
 \code{summary(fit, vcov = V)} and \code{confint(fit, vcov = V)}. A bootstrap
-of the rows (refit \code{frm()} to rows sampled with replacement) is the
-other choice.
+of the rows, \code{frm_bootstrap(fit, type = "rows")}, is the other choice.
 
 A coverage run shows the difference. The model was \code{y ~ x} on 200
 rows with symmetric errors, 500 data sets for each error law. The
 table gives the mean standard error of the slope divided by the Monte
 Carlo standard deviation of the slope; 1 is correct.\tabular{lrrrr}{
-   Errors \tab Hessian \tab \code{frm_bootstrap()} \tab Row sandwich \tab Row bootstrap \cr
+   Errors \tab Hessian \tab Parametric bootstrap \tab Row sandwich \tab Row bootstrap \cr
    t, 3 df \tab 1.05 \tab 1.08 \tab 1.00 \tab 1.03 \cr
    90\% N(0, 1), 10\% N(0, 10^2) \tab 1.33 \tab 1.42 \tab 1.00 \tab 1.05 \cr
    t, 3 df, scale \verb{exp(0.6 x)} \tab 0.90 \tab 0.87 \tab 0.97 \tab 0.99 \cr

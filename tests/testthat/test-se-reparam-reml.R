@@ -503,7 +503,8 @@ test_that("a REML direction lost through the coefficients takes them", {
   # to 8. Every draw moves the covariate by a few
   # ulps; a draw that keeps the threshold reads the Hessian's noise there
   # without the re-measurement, which is the next test's case
-  local_mocked_bindings(se_axis_remeasure = function(...) NULL)
+  local_mocked_bindings(se_axis_remeasure = function(...) NULL,
+                        .package = "frmtmb")
   lost <- 0L
   for (k in 0:19) {
     r <- cum7_check(k, lost_only = TRUE)
@@ -696,7 +697,7 @@ test_that("a whitened REML fit whose sparse route fails keeps NaN SEs", {
   fit <- frm(y ~ x1 + x2 + x3 + x4 + x5 + x6 + x7 + (1 | g), data = d,
              REML = TRUE)
   expect_identical(unname(sdr_of(fit)$se_lost), "boundary")
-  local_mocked_bindings(jcs_joint_cov = function(...) NULL)
+  local_mocked_bindings(jcs_joint_cov = function(...) NULL, .package = "frmtmb")
   nd <- data.frame(x = c(1, 1.5, 2), g = d$g[1])
   for (k in 1:7) nd[[paste0("x", k)]] <- nd$x^k
   fp <- allow_warnings(fitted(fit, newdata = nd, re_formula = NA),

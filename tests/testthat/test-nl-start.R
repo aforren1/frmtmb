@@ -183,7 +183,7 @@ test_that("a fit the probe cannot improve is the fit with the probe off", {
   local_mocked_bindings(optimize_obj = function(...) {
     calls <<- calls + 1L
     orig(...)
-  })
+  }, .package = "frmtmb")
   on <- caught(frm(body, data = d))
   n_on <- calls
   calls <- 0L
@@ -338,7 +338,7 @@ test_that("a refit that did not settle is not returned silently", {
     ll <- as.numeric(logLik(fit))
     list(fit = fit, held = list(), ll0 = ll - 1, ll1 = ll, n = 4L,
          settled = FALSE, ll_tape = ll + 1)
-  })
+  }, .package = "frmtmb")
   # the start check's refit would replace the fit these records belong to
   got <- caught(frm(sat_body, data = d, control = frmtmb_control(starts = 0)))
   expect_true(has_reason(got$conds, "nl_multistart_unsettled"))

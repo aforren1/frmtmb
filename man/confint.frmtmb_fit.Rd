@@ -44,7 +44,7 @@ parameter to work on and is refused, naming
 \item{method}{\code{"wald"} (fast, from the sdreport covariance),
 \code{"profile"} (likelihood profile via \code{\link[TMB:tmbprofile]{TMB::tmbprofile()}}),
 \code{"uniroot"} (likelihood-root search via \code{\link[TMB:tmbroot]{TMB::tmbroot()}}), or
-\code{"boot"} (parametric-bootstrap percentile intervals through
+\code{"boot"} (bootstrap percentile intervals through
 \code{\link[=frm_bootstrap]{frm_bootstrap()}}, the \code{lme4::confint(method = "boot")} analog;
 like the other methods it works on the internal parameter scale).
 \code{"Wald"} is accepted as an alias for \code{"wald"}.}
@@ -59,7 +59,8 @@ degrees of freedom (as \code{vcov_cluster()}'s does, \code{G - 1}) switches
 the interval from a normal to a \code{t} quantile.}
 
 \item{...}{Passed to the TMB profiling functions, or to
-\code{\link[=frm_bootstrap]{frm_bootstrap()}} for \code{method = "boot"} (e.g. \code{re_formula}).}
+\code{\link[=frm_bootstrap]{frm_bootstrap()}} for \code{method = "boot"} (\code{re_formula}, or
+\code{type = "rows"} to resample the rows).}
 }
 \value{
 A matrix with columns \code{lwr}, \code{upr}, \code{est}.

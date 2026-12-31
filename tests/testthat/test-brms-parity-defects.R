@@ -328,7 +328,7 @@ test_that("\"old_levels\" chooses once for a factor two responses share", {
     out <- orig(...)
     picks[[length(picks) + 1L]] <<- attr(out, "old_pick")
     out
-  })
+  }, .package = "frmtmb")
   for (s in 1:6) {
     picks <- list()
     set.seed(s)

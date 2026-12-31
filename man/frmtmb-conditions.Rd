@@ -234,8 +234,8 @@ extension uses.
 \describe{
 \item{short}{\code{starts_refit}, \code{starts_disagree}, \code{code}, \code{gradient}, \code{gradient_nonfinite}, \code{importance_rounds}, \code{nl_multistart_unsettled}, \code{ald_local}, \code{laplace_sawtooth}, \code{gp_basis_short}, \code{gp_white_short}, \code{quad_unsettled}, \code{quad_unanchored}, \code{quad_runoff}, \code{skew_limit}, \code{prior_unbounded_local}, \code{open_end_stop}, \code{rp_floored}, \code{nl_local}, \code{nl_pole}, \code{nl_pole_carried}, \code{nl_pole_refused}, \code{nl_pole_wall}, \code{nl_saddle}.}
 \item{undetermined}{\code{starts_unread}, \code{gp_basis_undetermined}, \code{nl_limit}, \code{nl_flat}, \code{separation_held}, \code{lost_flat}, \code{flat}.}
-\item{se}{\code{ord_unplaced}, \code{ord_degenerate}, \code{zoi_coi}, \code{xbeta_kappa}, \code{ord_disc_intercept}, \code{ord_mix_unidentified}, \code{ord_mix_hurdle}, \code{ord_mix_order_mu}, \code{olre}, \code{joint_lossy}, \code{lost_se}, \code{se_failed}, \code{hessian_not_pd}.}
-\item{edge}{\code{separation}, \code{boundary}, \code{limit}, \code{gp_basis}, \code{gp_white}, \code{frechet_nu_edge}, \code{frechet_nu_near_edge}, \code{gev_xi_edge}, \code{gev_xi_near_edge}, \code{gev_xi_nonregular}, \code{latres_dispersion}, \code{ald_no_se}, \code{nlev_1}, \code{runoff}, \code{ordbeta_no_max}, \code{thres_unplaced}.}
+\item{se}{\code{ord_unplaced}, \code{ord_degenerate}, \code{xbeta_kappa}, \code{ord_disc_intercept}, \code{ord_mix_unidentified}, \code{ord_mix_hurdle}, \code{ord_mix_order_mu}, \code{olre}, \code{joint_lossy}, \code{lost_se}, \code{se_failed}, \code{hessian_not_pd}.}
+\item{edge}{\code{separation}, \code{boundary}, \code{limit}, \code{gp_basis}, \code{gp_white}, \code{frechet_nu_edge}, \code{frechet_nu_near_edge}, \code{gev_xi_edge}, \code{gev_xi_near_edge}, \code{gev_xi_nonregular}, \code{latres_dispersion}, \code{ald_no_se}, \code{nlev_1}, \code{runoff}, \code{ordbeta_no_max}, \code{zoi_coi}, \code{xbeta_no_max}, \code{thres_unplaced}.}
 }
 }
 

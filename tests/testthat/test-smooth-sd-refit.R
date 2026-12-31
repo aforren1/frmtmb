@@ -58,7 +58,8 @@ test_that("a smooth's sd that stops on the wrong side reaches the maximum", {
   }
   # without the refit the stop is short: the data still give the case
   # this test is about (on every one of 21 roundings of y)
-  local_mocked_bindings(smooth_sd_refit = function(...) NULL)
+  local_mocked_bindings(smooth_sd_refit = function(...) NULL,
+                        .package = "frmtmb")
   for (i in seq_along(cases)) {
     r <- refs[[i]]
     f0 <- ssr_fit(r$d, cases[[i]][[2]])
@@ -83,11 +84,12 @@ test_that("a fit at its maximum with its smooth's sd inside is not moved", {
                               vapply(k, function(i) se_sd_scale(fit, i), 0)))
     got$value <<- orig(fit, ...)
     got$value
-  })
+  }, .package = "frmtmb")
   f1 <- ssr_fit(d, list())
   expect_true(got$asked)
   expect_null(got$value)
-  local_mocked_bindings(smooth_sd_refit = function(...) NULL)
+  local_mocked_bindings(smooth_sd_refit = function(...) NULL,
+                        .package = "frmtmb")
   f0 <- ssr_fit(d, list())
   expect_identical(f1$opt$par, f0$opt$par)
   expect_identical(f1$opt$objective, f0$opt$objective)
@@ -119,7 +121,8 @@ test_that("smooth_sd_refit = FALSE is the fit without the runs", {
     expect_null(off$opt$smooth_sd_refit)
     expect_lt(ssr_ll(off), ssr_ll(on) - on$control$grad_tol)
     local({
-      local_mocked_bindings(smooth_sd_refit = function(...) NULL)
+      local_mocked_bindings(smooth_sd_refit = function(...) NULL,
+                            .package = "frmtmb")
       none <- ssr_fit(d, list())
       expect_identical(off$opt$par, none$opt$par)
       expect_identical(off$opt$objective, none$opt$objective)
@@ -152,7 +155,7 @@ ssr_dirs <- function(fit_call) {
         rec$dirs <- c(rec$dirs, if (d[k] < 0) "down" else "up")
       }
       orig_opt(obj, ..., start_par = start_par)
-    })
+    }, .package = "frmtmb")
   f <- fit_call()
   structure(rec$dirs, fit = f)
 }
@@ -219,7 +222,8 @@ test_that("an objective not finite at the far run-down start still runs down", {
   for (seed in c(5, 8, 14)) {
     d <- ssr_data(seed)
     f <- local({
-      local_mocked_bindings(smooth_sd_refit = function(...) NULL)
+      local_mocked_bindings(smooth_sd_refit = function(...) NULL,
+                            .package = "frmtmb")
       ssr_fit(d, list())
     })
     p <- f$opt$par
@@ -296,11 +300,12 @@ test_that("a kept sd escape run is checked for an infinite-density end", {
     o <- fit$opt
     o$open_local <- "b_x at its bound 0"
     o
-  })
+  }, .package = "frmtmb")
   allow_warnings(frm(y ~ x + (1 | g), data = d),
                  "The posterior is unbounded toward the end",
                  require = "The posterior is unbounded toward the end")
   # the guard's condition absent: a kept run with no such end
-  local_mocked_bindings(sd_up_escape = function(fit, ...) fit$opt)
+  local_mocked_bindings(sd_up_escape = function(fit, ...) fit$opt,
+                        .package = "frmtmb")
   expect_no_warning(frm(y ~ x + (1 | g), data = d))
 })

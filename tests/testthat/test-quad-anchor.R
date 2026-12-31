@@ -180,7 +180,7 @@ test_that("the rule's escape ranks its endings by rules anchored at them", {
                                                 start_par = obj$par,
                                                 tally = NULL) {
     if (start_par[[ia]] > 0) ending(5, f0 - 1) else ending(-5, f0 - 0.5)
-  })
+  }, .package = "frmtmb")
   bnd <- list(lower = -Inf, upper = Inf)
   esc <- function(score) {
     escape_stationary(fit$obj, stall, fit$frame, fit$control, bnd,
@@ -236,7 +236,7 @@ test_that("se_limit_ranges() reads rules taped at its probes", {
       if (!identical(unname(q), unname(p))) seen$n <- seen$n + 1L
       f(q)
     }
-  })
+  }, .package = "frmtmb")
   ln <- names(sdr$se_lost)[sdr$se_lost == "limit"]
   expect_length(ln, 1L)
   rg <- se_limit_ranges(fit, ln)

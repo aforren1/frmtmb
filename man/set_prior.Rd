@@ -481,8 +481,9 @@ Every concentration above 0 gives a maximum. Without a class
 \code{"theta"} prior, frm() applies no density to the weights, and the
 row of \code{route = "fit"} shows \code{(flat)}.
 
-A weight with a formula of its own (\code{theta1 ~ x}) or a fixed value
-(\code{theta1 = 0.3}) removes the simplex, and class \code{"theta"} is then
+A formula for a weight (\code{theta1 ~ x}) or fixed values for all of them
+(\verb{theta1 = 0.3, theta2 = 0.7}) remove the simplex, and class
+\code{"theta"} is then
 refused, as in brms. One weight is never a class: \code{class = "theta1"}
 is refused where the weights are a simplex, as brms refuses it. A
 weight with a formula takes a prior on its linear predictor, as

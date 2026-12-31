@@ -1367,6 +1367,10 @@ latres_held_pos <- function(fit, map) {
 #' A link that does not hold the mean under `cov =
 #' TRUE` has such a number, and `latres_refuse_margin()` reads it after the fit.
 #'
+#' `cov = FALSE` on skew_normal(): alpha runs off where the Laplace
+#' log-likelihood is far above the exact marginal, by more than 1 on 34
+#' of 39 simulated fits.
+#'
 #' @noRd
 latres_refuse_laplace <- function(spec, frame) {
   for (bk in frame_latres(frame)) {
@@ -1392,6 +1396,18 @@ latres_refuse_laplace <- function(spec, frame) {
                "exact value (a missing predictor read through mi() has been, ",
                "on lognormal). ",
                "frm_sample() samples the model", call. = FALSE)
+    }
+    if (identical(fam[["family"]], "skew_normal") &&
+          isFALSE(a[["ac"]][["cov"]])) {
+      frm_stop(lab, ": frm() does not fit skew_normal() with cov = FALSE. ",
+               "Here the term is one latent value per row, and the Laplace ",
+               "approximation misreads the skewness beside it: in 34 of 39 ",
+               "simulated fits its log-likelihood was above the exact value ",
+               "by more than 1, and by up to 34, with slopes up to 5 ",
+               "standard errors from the exact estimate. frm_sample() of ",
+               "frmtmb.sample samples this model. gaussian() and student() ",
+               "fit ar() without a latent value", call. = FALSE,
+               class = "frmtmb_latres_skew")
     }
     if (!isTRUE(a[["on_response"]])) next
     frm_stop(

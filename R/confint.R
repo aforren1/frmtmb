@@ -491,7 +491,7 @@ resolve_par_index <- function(fit, parm, what) {
 #' @param method `"wald"` (fast, from the sdreport covariance),
 #'   `"profile"` (likelihood profile via [TMB::tmbprofile()]),
 #'   `"uniroot"` (likelihood-root search via [TMB::tmbroot()]), or
-#'   `"boot"` (parametric-bootstrap percentile intervals through
+#'   `"boot"` (bootstrap percentile intervals through
 #'   [frm_bootstrap()], the `lme4::confint(method = "boot")` analog;
 #'   like the other methods it works on the internal parameter scale).
 #'   `"Wald"` is accepted as an alias for `"wald"`.
@@ -503,7 +503,8 @@ resolve_par_index <- function(fit, parm, what) {
 #'   degrees of freedom (as `vcov_cluster()`'s does, `G - 1`) switches
 #'   the interval from a normal to a `t` quantile.
 #' @param ... Passed to the TMB profiling functions, or to
-#'   [frm_bootstrap()] for `method = "boot"` (e.g. `re_formula`).
+#'   [frm_bootstrap()] for `method = "boot"` (`re_formula`, or
+#'   `type = "rows"` to resample the rows).
 #' @return A matrix with columns `lwr`, `upr`, `est`.
 #'
 #' @srrstats {RE4.3} Confidence intervals on the model coefficients are
@@ -3279,6 +3280,12 @@ update.frmtmb_fit <- function(object, formula., ..., evaluate = TRUE) {
     }
     names(extras)[names(extras) == "newdata"] <- "data"
   }
+  # NULL is the default of brms's newdata: the data of the fit
+  new_data <- NULL
+  if ("data" %in% names(extras)) {
+    new_data <- eval(extras[["data"]], parent.frame())
+    if (is.null(new_data)) extras[["data"]] <- NULL
+  }
   given <- names(extras)
   for (nm in given) {
     # `start = NULL` removes the argument; assigning NULL to a name the
@@ -3456,9 +3463,9 @@ update.frmtmb_fit <- function(object, formula., ..., evaluate = TRUE) {
   }
   fv <- cl[["formula"]]
   famv <- cl[["family"]]
+  if (!data_given && !missing(formula.)) refit_response_guard(object, fv)
   if (data_given) {
-    dv <- eval(extras[["data"]], parent.frame())
-    cl$data <- refit_channel(dv, fv, famv, call = shown)
+    cl$data <- refit_channel(new_data, fv, famv, call = shown)
   } else if (stored && !length(new_vars)) {
     cl$data <- refit_channel(fit_refit_data(object, "data"), fv, famv,
                              call = shown, fit = object)
@@ -4613,7 +4620,7 @@ hyp_delta_var <- function(pc, f, v, g = hyp_fd_grad(f, v)) {
 #'   a `lincomb` direction. Only for hypotheses that are linear in the
 #'   parameters, and only for ML fits; the standard error and the test
 #'   stay Wald-based, because the method changes the interval.
-#' - `"boot"`: parametric bootstrap through [frm_bootstrap()]
+#' - `"boot"`: bootstrap through [frm_bootstrap()]
 #'   (percentile interval; `p` is the two-sided percentile p-value,
 #'   whose resolution is limited by `nsim`; `Est.Error` is the bootstrap
 #'   SD). Handles any expression, including the variance-component
@@ -4651,7 +4658,8 @@ hyp_delta_var <- function(pc, f, v, g = hyp_fd_grad(f, v)) {
 #' @param ... Backend controls: passed to [TMB::tmbprofile()] for
 #'   `method = "profile"` (e.g. `ytol`, `ystep`, `maxit`,
 #'   `parm.range`) and to [frm_bootstrap()] for `method = "boot"`
-#'   (e.g. `re_formula = NULL` for a conditional bootstrap). Refused for
+#'   (e.g. `re_formula = NULL` for a conditional bootstrap, or
+#'   `type = "rows"` to resample the rows). Refused for
 #'   `"wald"`.
 #' @return A `frmtmb_hypothesis` list in brms's shape; see
 #'   *The returned object*.

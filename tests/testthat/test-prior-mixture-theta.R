@@ -72,9 +72,10 @@ test_that("default_prior() lists one theta row per weight simplex", {
   d$y2 <- d$y + stats::rnorm(nrow(d))
   tmv <- default_prior(mvbind(y, y2) ~ 1, data = d, family = m2)
   expect_identical(tmv$resp[tmv$class == "theta"], c("y", "y2"))
-  # the guard absent: a weight with a formula or a fixed value removes
+  # the guard absent: a weight with a formula or fixed weights remove
   # the simplex, and a model with no mixture has none
-  for (f in list(bf(y ~ 1, theta1 ~ x), bf(y ~ 1, theta1 = 0.4))) {
+  for (f in list(bf(y ~ 1, theta1 ~ x),
+                 bf(y ~ 1, theta1 = 0.4, theta2 = 0.6))) {
     expect_false(any(startsWith(default_prior(f, data = d,
                                               family = m2)$class, "theta")))
   }

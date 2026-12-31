@@ -106,3 +106,44 @@ test_that("a pooled update keeps a family's options that are not links", {
                                         "\"identity\", link_sigma = ",
                                         "\"identity\", link_nu = \"logm1\")"))
 })
+
+test_that("update(newdata = NULL) refits on the fit's own data", {
+  # brms's default for newdata, however it is written
+  set.seed(1)
+  d <- data.frame(x = stats::rnorm(40), w = stats::rnorm(40))
+  d$y <- d$x + stats::rnorm(40)
+  fit <- frm(y ~ x, data = d)
+  nd <- NULL
+  for (u in list(update(fit, newdata = NULL), update(fit, newdata = nd),
+                 update(fit, data = NULL))) {
+    expect_equal(coef(u), coef(fit))
+    expect_identical(nobs(u), nobs(fit))
+  }
+  expect_equal(as.numeric(logLik(update(fit, ~ . + w, newdata = NULL))),
+               as.numeric(logLik(frm(y ~ x + w, data = d))))
+})
+
+test_that("a response computed from a refit()'s old values is refused", {
+  # a refit() of log(z) ~ x holds the new log(z) and the old z, so z ~ x
+  # fitted the old response
+  set.seed(1)
+  d <- data.frame(x = stats::rnorm(40))
+  d$z <- exp(d$x + stats::rnorm(40))
+  d$y <- stats::rnorm(40)
+  r <- refit(frm(log(z) ~ x, data = d), rev(log(d$z)))
+  expect_error(update(r, z ~ x), "no new values of z", fixed = TRUE)
+  expect_error(update(r, sqrt(z) ~ .), "no new values of z", fixed = TRUE)
+  expect_equal(as.numeric(logLik(update(r, z ~ x, newdata = d))),
+               as.numeric(logLik(frm(z ~ x, data = d))))
+  # the refitted response itself, and another variable, are as they were
+  expect_identical(update(r, log(z) ~ 1)$frame$y[[1L]][1L],
+                   rev(log(d$z))[1L])
+  expect_equal(as.numeric(logLik(update(r, y ~ x))),
+               as.numeric(logLik(frm(y ~ x, data = d))))
+  # a response that is a column has its new values in the data
+  y2 <- exp(rev(d$y))
+  r <- refit(frm(y ~ x, data = d), y2)
+  expect_equal(as.numeric(logLik(update(r, log(y) ~ x))),
+               as.numeric(logLik(frm(y ~ x, data = transform(
+                 d, y = log(y2))))))
+})

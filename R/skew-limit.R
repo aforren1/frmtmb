@@ -1,11 +1,13 @@
-# The half-normal limit of a skew-normal fit by quadrature. As alpha goes
-# to +Inf or -Inf the skew normal becomes a half normal with a hard end,
-# and the log-likelihood goes to a finite value that can be above an
-# interior maximum. No start of the start check gets there on a
-# quadrature fit: its rule is anchored at the estimate and misreads a
-# near-step density. The limit model's own marginal likelihood has a
-# closed form in the innermost effect, so it is maximized here instead
-# and compared with the fit.
+# The half-normal limit of a skew-normal fit. As alpha goes to +Inf or
+# -Inf the skew normal becomes a half normal with a hard end, and the
+# log-likelihood goes to a finite value that can be above an interior
+# maximum. No start of the start check gets there: on a quadrature fit the
+# rule is anchored at the estimate and misreads a near-step density, and
+# on a fit with no latent effect the starts stop at the interior maximum.
+# The limit model is maximized here instead and compared with the fit. Its
+# marginal likelihood by quadrature has a closed form in the innermost
+# effect. With no latent effect it is a convex problem for each scale
+# model (skew_limit_half()).
 
 #' The skew normal's `post$fit_check`: says that the log-likelihood in
 #' the half-normal limit is above the fit's, where the maximum of the
@@ -13,6 +15,10 @@
 #' `cert_starts_tol`. Such a fit is at most at a local maximum: on 12
 #' groups of 8 rows with `(1 | ga/gb)` the fit stopped at alpha 7.99,
 #' 4.2e-3 below the limit, with code 0, and all 16 starts agreed with it.
+#'
+#' A fit with no latent effect says so in a message: the interior maximum
+#' is what a skew-normal regression reports by convention, and on small
+#' data a third of such fits are below the limit.
 #'
 #' @noRd
 skew_limit_check <- function(fit, resp) {
@@ -33,16 +39,19 @@ skew_limit_check <- function(fit, resp) {
     if (hi$side > 0) "+Inf" else "-Inf", ", where the skew normal ",
     "becomes a half normal. The estimate is at most a local maximum, and ",
     "the limit has no finite alpha to report. A prior on alpha keeps it ",
-    "finite", cert = "skew_limit", pars = lm$alpha_name)
+    "finite", cert = "skew_limit", pars = lm$alpha_name,
+    kind = if (!is.null(lm$design)) "message")
   invisible(NULL)
 }
 
 #' What the half-normal limit of `fit` is computed from, or NULL where
 #' its likelihood has no closed form here or the fit cannot go there: a
-#' quadrature fit by maximum likelihood with no prior and no box, of one
-#' response, with an identity-link mean, one alpha for every row, random
-#' intercepts in the mean only and on every row, and no term that reads
-#' the distribution function (`cens()`, `trunc()`) or a latent response.
+#' fit by maximum likelihood with no prior and no box, of one response,
+#' with an identity-link mean, one alpha for every row, and no term that
+#' reads the distribution function (`cens()`, `trunc()`) or a latent
+#' response. By quadrature, random intercepts are in the mean only and on
+#' every row. Without quadrature the fit has no latent effect, and
+#' `design` is what skew_limit_design() gives.
 #'
 #' `cell` is each row's level of its innermost block, numbered over all
 #' blocks, `outer` each cell's level of the outer block (NULL without
@@ -52,7 +61,8 @@ skew_limit_check <- function(fit, resp) {
 skew_limit_model <- function(fit, resp) {
   frame <- fit$frame
   bd <- if (is.environment(fit$cache)) fit$cache$bounds
-  if (!isTRUE(fit$quadrature) || isTRUE(fit$REML) ||
+  plain <- !isTRUE(fit$quadrature)
+  if ((plain && length(fit$obj$env$random)) || isTRUE(fit$REML) ||
         length(fit$spec$responses) != 1L || length(fit$resolved_prior) ||
         any(is.finite(c(bd$lower, bd$upper))) ||
         !is.finite(fit$opt$objective)) {
@@ -77,14 +87,6 @@ skew_limit_model <- function(fit, resp) {
         !identical(as.numeric(la[["X"]]), rep(1, NROW(la[["X"]])))) {
     return(NULL)
   }
-  blocks <- frame[["re_blocks"]]
-  Z <- lps[[1L]][["Z"]]
-  ok <- vapply(blocks, function(bk) {
-    bk[["dim"]] == 1L && bk[["covstruct"]] %in% c("us", "diag", "homdiag")
-  }, NA)
-  if (is.null(Z) || !length(ok) || !all(ok) || !all(Z@x == 1)) return(NULL)
-  lev <- lapply(blocks, quad_block_levels, frame = frame)
-  nested <- !is.null(fit[["quad_nested"]])
   out <- list(frame = frame, resp = resp, lps = lps, av = av,
               alpha = la[["link"]]$linkinv(
                 unname(fit$estimates[[la[["par"]]]][la[["idx"]]])),
@@ -93,6 +95,18 @@ skew_limit_model <- function(fit, resp) {
               sides = if (identical(la[["link"]][["name"]], "identity")) {
                 c(1, -1)
               } else 1)
+  if (plain) {
+    out$design <- skew_limit_design(out, fit$estimates)
+    return(if (!is.null(out$design)) out)
+  }
+  blocks <- frame[["re_blocks"]]
+  Z <- lps[[1L]][["Z"]]
+  ok <- vapply(blocks, function(bk) {
+    bk[["dim"]] == 1L && bk[["covstruct"]] %in% c("us", "diag", "homdiag")
+  }, NA)
+  if (is.null(Z) || !length(ok) || !all(ok) || !all(Z@x == 1)) return(NULL)
+  lev <- lapply(blocks, quad_block_levels, frame = frame)
+  nested <- !is.null(fit[["quad_nested"]])
   if (nested) {
     plan <- quad_nest_plan(frame, 2L)
     out$cell <- plan$row_inner
@@ -143,6 +157,7 @@ skew_limit_model <- function(fit, resp) {
 #'
 #' @noRd
 skew_limit_fit <- function(lm, fit) {
+  if (!is.null(lm$design)) return(skew_limit_plain(lm, fit))
   p <- fit$opt$par
   om <- outer_par_map(fit)
   free <- which(om$names != lm$alpha_name)
@@ -199,6 +214,151 @@ skew_limit_fit <- function(lm, fit) {
     }
   }
   best
+}
+
+#' The limit model of a fit with no latent effect, on the rows of positive
+#' weight: the mean's design `X` with its response `y` (less an offset),
+#' the weights `w`, and the log scale up to a constant, `log_h + R gamma`,
+#' with `gamma` at the fit. NULL where the mean is not linear in its
+#' coefficients, or the scale has no constant free to move (`sigma = 1`,
+#' `se()`, a scale model on another link than the log).
+#'
+#' @noRd
+skew_limit_design <- function(lm, pars) {
+  linear <- vapply(lm$lps[1:2], function(lp) {
+    is.null(lp[["constant"]]) &&
+      !any(lengths(unclass(lp)[c("mo", "mi", "me")]))
+  }, NA)
+  y <- as.numeric(lm$frame[["y"]][[lm$resp]])
+  X <- as.matrix(lm$lps[[1L]][["X"]])
+  sg <- lm$lps[[2L]]
+  S <- as.matrix(sg[["X"]])
+  n <- length(y)
+  if (!all(linear) || !is.null(lm$av[["se"]]) || nrow(X) != n ||
+        nrow(S) != n || !ncol(S)) {
+    return(NULL)
+  }
+  w <- rep_len(as.numeric(lm$av[["weights"]] %||% 1), n)
+  on <- w > 0
+  off <- function(lp) rep_len(as.numeric(lp[["offset"]] %||% 0), n)[on]
+  out <- list(X = X[on, , drop = FALSE], y = y[on] - off(lm$lps[[1L]]),
+              w = w[on], log_h = off(sg))
+  S <- S[on, , drop = FALSE]
+  if (ncol(S) == 1L && all(S == S[1L]) && S[1L] != 0 &&
+        is.null(sg[["offset"]])) {
+    return(out)
+  }
+  # the coefficients of the constant in the scale's columns: one of them
+  # gives way to it, and the constant is profiled out
+  a <- qr.coef(qr(S), rep(1, nrow(S)))
+  if (!identical(sg[["link"]][["name"]], "log") || anyNA(a) ||
+        max(abs(S %*% a - 1)) > 1e-8) {
+    return(NULL)
+  }
+  j <- which.max(abs(a))
+  b <- unname(pars[[sg[["par"]]]][sg[["idx"]]])
+  out$R <- S[, -j, drop = FALSE]
+  out$gamma <- (b - a * b[j] / a[j])[-j]
+  if (!ncol(out$R)) out$R <- NULL
+  out
+}
+
+#' skew_limit_fit() of a fit with no latent effect: the maximum over the
+#' mean and the scale's constant is skew_limit_half()'s, and a scale model
+#' is searched from the fit.
+#'
+#' @noRd
+skew_limit_plain <- function(lm, fit) {
+  d <- lm$design
+  best <- list(value = Inf, side = 1, par = NULL)
+  for (side in lm$sides) {
+    half <- function(g, stop_at = Inf) {
+      skew_limit_half(d$X, d$y, d$log_h + if (is.null(d$R)) 0 else
+        as.vector(d$R %*% g), d$w, side, stop_at)
+    }
+    v <- if (is.null(d$R)) {
+      half(NULL, fit$opt$objective)$value
+    } else {
+      # nlminb() asks for the gradient at the point it has just read
+      last <- new.env(parent = emptyenv())
+      at <- function(g) {
+        if (!identical(g, last$g)) {
+          last$g <- g
+          last$v <- half(g)
+        }
+        last$v
+      }
+      tryCatch(stats::nlminb(
+        d$gamma, function(g) min(at(g)$value, 1e100),
+        function(g) as.vector(crossprod(d$R, at(g)$dlog_h)),
+        control = list(rel.tol = 1e-6))$objective,
+        error = keep_missing(Inf))
+    }
+    if (v < best$value) best <- list(value = v, side = side, par = NULL)
+  }
+  best
+}
+
+#' The smallest negative log-likelihood of a half normal with its end at
+#' `X b` over `b` and `t`, the row scale `omega = exp(log_h) / t`:
+#' `list(value, dlog_h)`, the second its derivative by `log_h`.
+#'
+#' With `v = -t b` a row's standardized distance to its end,
+#' `r = side (t y + X v) exp(-log_h) + sqrt(2 / pi)`, is linear in
+#' `(v, t)`, and the likelihood is `-log t + r^2 / 2` a row with
+#' `r >= 0`: a convex problem, so a stop is the maximum. The mean is the
+#' end plus `side omega sqrt(2 / pi)`, which is why the constant is in `r`
+#' and a mean without an intercept is read exactly. A logarithmic barrier
+#' of size `mu` on each `r` leaves the value at most `mu` a row too high,
+#' so a problem whose value cannot fall to `stop_at` ends early.
+#'
+#' @noRd
+skew_limit_half <- function(X, y, log_h, w, side, stop_at = Inf) {
+  n <- length(y)
+  fail <- list(value = Inf, dlog_h = rep(0, n))
+  q <- qr(cbind(X, y) * exp(-log_h))
+  k <- q$rank
+  # the mean passes through every row
+  if (k <= ncol(X) || n <= k || !all(is.finite(log_h))) return(fail)
+  Q <- qr.Q(q)
+  # t in the units of the last column, positive
+  size <- qr.R(q)[k, k]
+  Q[, k] <- Q[, k] * sign(size) * side
+  W <- sum(w)
+  base <- W * (0.5 * log(2 * pi) - log(2) + log(abs(size))) + sum(w * log_h)
+  cc <- sqrt(2 / pi)
+  # no entry of Q is above 1, so every row starts inside its end
+  u <- c(rep(0, k - 1L), cc / 2)
+  r <- as.vector(Q %*% u) + cc
+  nll <- function(u, r) -W * log(u[k]) + 0.5 * sum(w * r^2)
+  mu <- 1
+  repeat {
+    for (i in 1:50) {
+      g <- as.vector(crossprod(Q, w * r - mu / r))
+      g[k] <- g[k] - W / u[k]
+      H <- crossprod(Q * sqrt(w + mu / r^2))
+      H[k, k] <- H[k, k] + W / u[k]^2
+      step <- -chol2inv(chol(H)) %*% g
+      dec <- -sum(g * step)
+      if (dec < 1e-3 * mu) break
+      dr <- as.vector(Q %*% step)
+      len <- 0.95 / max(0.95, -dr / r, -step[k] / u[k])
+      f0 <- nll(u, r) - mu * sum(log(r))
+      while (len > 1e-10) {
+        u1 <- u + len * as.vector(step)
+        r1 <- r + len * dr
+        if (nll(u1, r1) - mu * sum(log(r1)) <= f0 - 0.1 * len * dec) break
+        len <- len / 2
+      }
+      if (len <= 1e-10) break
+      u <- u1
+      r <- r1
+    }
+    value <- nll(u, r) + base
+    if (mu * n < 1e-5 || value - 2 * mu * n > stop_at) break
+    mu <- mu / 20
+  }
+  list(value = value, dlog_h = w - (w * r - mu / r) * (r - cc))
 }
 
 #' The mean and the standard deviation of every row at the fixed effects

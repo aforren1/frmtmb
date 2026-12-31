@@ -74,7 +74,7 @@ test_that("bayesplot receives loo's PSIS weights of log_lik()", {
     f <- real
     body(f) <- as.call(c(as.name("list"), got))
     f
-  })
+  }, .package = "frmtmb.sample")
   expect_weights <- function(ids) {
     ll <- log_lik(ds, draw_ids = ids)
     cid <- if (is.null(ids)) rep(1L, nrow(ll)) else rep(1L, length(ids))
@@ -116,10 +116,11 @@ test_that("the weights use the chain structure only when every draw is used", {
   # are used, on one chain for a subset. Two chains of 100 here; the
   # draws are independent, so the two rules differ only through the
   # relative efficiency, which is enough to tell them apart
-  local_mocked_bindings(draws_nchains = function(x) 2L)
+  local_mocked_bindings(draws_nchains = function(x) 2L,
+                        .package = "frmtmb.sample")
   local_mocked_bindings(draws_bayesplot_fun = function(nm, what) {
     function(y, yrep, lw, ...) lw
-  })
+  }, .package = "frmtmb.sample")
   ll <- log_lik(ds)
   rule <- function(ll, cid) {
     stats::weights(loo::psis(-ll, r_eff = loo::relative_eff(

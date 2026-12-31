@@ -449,7 +449,8 @@ test_that("the starts of a boundary fit are compared on the centered tape", {
   # value, more than grad_tol; a boundary fit carries the centered value.
   # Fits stand in for the three outcomes of that comparison
   local_mocked_bindings(autoscale_centered_value = function(fit) fit$cv,
-                        autoscale_fit_sound = function(fit) FALSE)
+                        autoscale_fit_sound = function(fit) FALSE,
+                        .package = "frmtmb")
   fake <- function(objective, cv, boundary = FALSE) {
     structure(list(opt = list(objective = objective, prefit_point =
                                 if (boundary) list(boundary = TRUE)),

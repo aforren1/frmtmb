@@ -1198,6 +1198,7 @@ frm <- function(formula, data, family = NULL, REML = FALSE, start = NULL,
     check_ald_laplace(spec, frame, prior,
                       exact = isTRUE(quadrature) || importance > 0)
     latres_refuse_laplace(spec, frame)
+    mixture_refuse_slopes(spec, frame)
   }
 
   # the caller's `start`, not a saddle restart's moved one, decides the

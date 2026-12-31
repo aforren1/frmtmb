@@ -97,6 +97,11 @@ ce_int_vars <- function(rspec, base) {
 #'
 #' @noRd
 ce_ref_value <- function(col, step = FALSE) {
+  if (!is.null(attr(col, "ce_codes"))) {
+    # a mean, or a median between two values, is no level of factor(v)
+    return(stats::quantile(as.numeric(col), 0.5, na.rm = TRUE, type = 1L,
+                           names = FALSE))
+  }
   if (step && is.numeric(col) && !is.matrix(col)) {
     return(round(stats::median(col, na.rm = TRUE)))
   }
@@ -127,6 +132,7 @@ ce_grid_values <- function(col, resolution, nm = "the predictor",
                            int_cond = NULL, stepwise = FALSE,
                            step_range = NULL) {
   if (!is.null(int_cond)) return(ce_int_cond(int_cond, col))
+  if (!is.null(attr(col, "ce_codes"))) return(attr(col, "ce_codes"))
   if (is.factor(col)) {
     factor(levels(col), levels = levels(col))
   } else if (is.numeric(col)) {
@@ -169,7 +175,7 @@ ce_second_values <- function(col, int_cond = NULL, step = FALSE) {
     return(round(stats::median(col, na.rm = TRUE) +
                    c(-1, 0, 1) * stats::mad(col, na.rm = TRUE)))
   }
-  if (is.numeric(col) && !is.matrix(col)) {
+  if (is.numeric(col) && !is.matrix(col) && is.null(attr(col, "ce_codes"))) {
     mean(col, na.rm = TRUE) + c(-1, 0, 1) * stats::sd(col, na.rm = TRUE)
   } else {
     ce_grid_values(col, resolution = 0)
@@ -2282,7 +2288,8 @@ ce_base_frame <- function(x) {
 #' factors. The model has a coefficient for each value in the data and
 #' none between them, so the display takes the values one by one, as for
 #' a factor column. A variable the model also reads as a number stays
-#' one.
+#' one, and carries the values it can take on a grid: `factor(v)` has no
+#' level between them.
 #'
 #' @noRd
 ce_code_factors <- function(x, base) {
@@ -2295,8 +2302,11 @@ ce_code_factors <- function(x, base) {
   }, NA)
   for (v in unique(vapply(reads[codes], function(e) deparse1(e[[2L]]), ""))) {
     on <- vapply(reads, function(e) v %in% all.vars(e), NA)
-    if (is.numeric(base[[v]]) && !is.matrix(base[[v]]) && all(codes[on])) {
+    if (!is.numeric(base[[v]]) || is.matrix(base[[v]])) next
+    if (all(codes[on])) {
       base[[v]] <- factor(base[[v]])
+    } else {
+      attr(base[[v]], "ce_codes") <- sort(unique(as.numeric(base[[v]])))
     }
   }
   base

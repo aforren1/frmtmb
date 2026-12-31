@@ -278,7 +278,8 @@ test_that("the memory guard refuses a tape above quad_max_gb", {
   expect_false(any(grepl("quadrature warm start", msgs, fixed = TRUE)))
   # without TMB's tape sizes the guard reads a per-row cost, and does not
   # refuse this design at the default limit
-  local_mocked_bindings(quad_tape_size = function(obj) NULL)
+  local_mocked_bindings(quad_tape_size = function(obj) NULL,
+                        .package = "frmtmb")
   nb <- quad_nest_guard(fr, plan, c(11L, 15L), fr$par_template, "b", Inf,
                         NULL)
   expect_null(nb$tape)

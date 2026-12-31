@@ -281,7 +281,7 @@ test_that("a high-rank grid takes the dense factor, with the same law", {
   local_mocked_bindings(gp_krig_factor_dense = function(...) {
     dense <<- dense + 1L
     real_dense(...)
-  })
+  }, .package = "frmtmb")
   # the fitted length scale: low rank, the pivoted loop alone
   kg <- krig_at(fit, 200)
   fc <- gp_krig_factor(kg)

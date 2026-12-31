@@ -395,18 +395,7 @@ ordbeta_fit_check <- function(fit, resp) {
   # the MAP objective a maximum; frmtmb's Intercept prior is on the
   # centered intercept, which a move of any column changes, so a prior
   # on any of the parameter's coefficients counts
-  ent <- if (!is.null(fit$prior)) {
-    tryCatch(resolve_prior_input(list(frame = fit$frame, spec = fit$spec),
-                                 fit$prior)$entries,
-             error = function(e) NULL)
-  }
-  held <- function(dp) {
-    lpd <- lp_of(dp)
-    !is.null(lpd) && any(vapply(ent, function(e) {
-      identical(e[["comp"]], lpd[["par"]]) &&
-        any(lpd[["idx"]] %in% e[["idx"]]) && ordbeta_prior_acts(e)
-    }, NA))
-  }
+  held <- dpar_prior_acts(fit, resp)
   Xk <- X_of("kappa")
   Xx <- X_of("xi")
   no1 <- !has1 && !is.null(Xk) && !held("kappa") &&
