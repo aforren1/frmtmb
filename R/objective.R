@@ -742,6 +742,11 @@ build_objective <- function(frame) {
 
   lat_disp <- latres_disp_dpars(frame, spec)
 
+  # the predictors whose thresholds a group-level cs() term moves
+  cs_re_of <- unique(unlist(lapply(unname(lps), function(lp) {
+    if (!is.null(lp[["cs_of"]])) linpred_key(lp[["resp"]], lp[["cs_of"]])
+  })))
+
   extra_names <- frame[["extra_names"]] %||% character(0)
   me_fr <- frame[["me"]]
 
@@ -906,6 +911,11 @@ build_objective <- function(frame) {
         next
       }
       zterm <- if (!is.null(lp[["Z"]])) as.vector(lp[["Z"]] %*% bvec)
+      if (!is.null(lp[["cs_of"]])) {
+        # threshold k's group-level effects, joined to the offsets below
+        dparv[[lp[["resp"]]]][[lp[["dpar"]]]] <- zterm
+        next
+      }
       if (length(lp[["Z_mo"]])) zterm <- zterm + mo_re_zterm(lp, pars, bvec)
       eta <- lp_eta_fixed(lp, pars, n, mivals, y, zterm = zterm,
                           mevals = mevals)
@@ -939,6 +949,13 @@ build_objective <- function(frame) {
       # pass the dpar values alone, and there nothing is differentiated,
       # so the saturation is harmless.
       dparv[[lp[["resp"]]]][[paste0(".eta_", lp[["dpar"]])]] <- eta
+    }
+
+    for (key in cs_re_of) {
+      lp <- lps[[key]]
+      r <- lp[["resp"]]
+      dparv[[r]] <- cs_group_add(dparv[[r]], cs_group_lps(frame, r,
+                                                          lp[["dpar"]]))
     }
 
     # brms's cov = FALSE ARMA: mu moves by a regression on the earlier

@@ -1380,6 +1380,56 @@ parse_mm_call <- function(tm, env) {
        scale = scale, by = by, cov_expr = cov_expr, label = deparse1(tm))
 }
 
+#' The design of a group-level category-specific term, `(cs(x) | g)`:
+#' the arguments of its `cs()` calls, added up.
+#'
+#' brms reads the left side as `~ x` with an intercept of its own, so
+#' `(cs(x) | g)`, `(1 + cs(x) | g)` and `(0 + cs(x) | g)` are one term,
+#' and `(cs(0 + x) | g)` is the one without (`terms_cs()`). A term that
+#' is not category-specific goes in a bar of its own, which brms says in
+#' the same words.
+#'
+#' @noRd
+cs_bar_lhs <- function(lhs, bar) {
+  is_cs <- function(tm) {
+    is.call(tm) && (identical(tm[[1L]], as.name("cs")) ||
+                      identical(tm[[1L]], as.name("cse")))
+  }
+  walk <- function(e) {
+    if (is.call(e) && identical(e[[1L]], as.name("("))) return(walk(e[[2L]]))
+    if (is.call(e) && identical(e[[1L]], as.name("+"))) {
+      return(unlist(lapply(as.list(e)[-1L], walk), recursive = FALSE))
+    }
+    # cs(x) - 1 and 0 + cs(x): the intercept is the cs() term's
+    if (is.call(e) && identical(e[[1L]], as.name("-")) &&
+          is.numeric(e[[length(e)]])) {
+      return(if (length(e) == 3L) walk(e[[2L]]))
+    }
+    if (is.numeric(e)) return(NULL)
+    list(e)
+  }
+  tms <- walk(lhs)
+  cs <- vapply(tms, is_cs, NA)
+  if (!all(cs)) {
+    frm_stop("Please specify category specific effects in separate ",
+             "group-level terms. (", deparse1(bar), ") has ",
+             paste(vapply(tms[!cs], deparse1, ""), collapse = ", "),
+             " beside its cs()", call. = FALSE)
+  }
+  args <- lapply(tms, function(tm) {
+    if (length(tm) != 2L) {
+      frm_stop("A group-level cs() takes one formula, (cs(x) | g): (",
+               deparse1(bar), ")", call. = FALSE)
+    }
+    if (any(grepl("^\\.frm_mo[0-9]+$", all.vars(tm)))) {
+      frm_stop("mo() inside cs() is not supported: (", deparse1(bar), ")",
+               call. = FALSE)
+    }
+    tm[[2L]]
+  })
+  Reduce(function(a, b) call("+", a, b), args)
+}
+
 #' A predictor's group-level terms in brms's order: brms numbers them by
 #' their groups (`terms_re()`: `out[order(out$group), ]`), and its
 #' parameter names, `ranef()`, `VarCorr()`, `ngrps()` and `summary()`
@@ -2561,6 +2611,13 @@ parse_linpred <- function(rhs_form, env) {
       }
       bar <- call("|", bar[[2]], gvar[[1]])
     }
+    # brms's group-level category-specific term, (cs(x) | g): the bar
+    # keeps the design brms gives it, and `cs_lhs` what was written
+    cs_lhs <- NULL
+    if (calls_function(bar[[2L]], "cs") || calls_function(bar[[2L]], "cse")) {
+      cs_lhs <- bar[[2L]]
+      bar <- call("|", cs_bar_lhs(cs_lhs, written), bar[[3L]])
+    }
     if (is.call(bar[[3]]) &&
         as.character(bar[[3]][[1]])[1] %in% field_specials()) {
       nm <- as.character(bar[[3]][[1]])[1]
@@ -2573,7 +2630,7 @@ parse_linpred <- function(rhs_form, env) {
          id_label = id_label, id_group = id_group,
          cov_expr = cov_expr, rank = rank, mm = mm,
          dist_nu = dist_nu, by = by_spec, written = written,
-         within_struct = within_struct,
+         cs_lhs = cs_lhs, within_struct = within_struct,
          within_label = within_label, written_text = written_text)
   }, sf$reTrmFormulas, sf$reTrmClasses, sf$reTrmAddArgs)
   names(re) <- vapply(re, function(z) deparse1(z$bar), "")

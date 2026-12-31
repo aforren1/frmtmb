@@ -659,11 +659,20 @@
 #' of its own against that category basis and `y ~ mo(m) + cs(m)` is
 #' refused.
 #'
-#' `cs()` is not available with `thres(gr = )` or under `importance`, and
-#' `cs()` on the LEFT of a bar (`(cs(x) | g)`) is the covariance structure
-#' of the same name, not a category-specific effect. A MULTIVARIATE fit
-#' takes `cs()` in any response: `bf(yo ~ x + cs(f)) + bf(yo2 ~ z +
-#' cs(f))` fits, and the coefficients carry the response prefix,
+#' A group-level term takes `cs()` too: `(cs(1) | g)` gives each level of
+#' `g` one effect per threshold, and `(cs(x) | g)` one intercept and one
+#' slope per threshold. As in brms, `cs(x)` has an intercept of its own
+#' there, and `cs(0 + x)` removes it. The coefficients are named
+#' `Intercept[1]` and `x[1]` in [ranef()] and [VarCorr()], and all of them
+#' are correlated unless the bar is `||`. As in brms, a `cs()` term is the
+#' only term on the left of its bar: write `(x | g) + (cs(1) | g)`. The
+#' term is refused with `mm()` and with `gr(by = )`. The covariance
+#' structure `cs()` is another feature: it goes around the bar, as in
+#' `cs(1 + x | g)`.
+#'
+#' `cs()` is not available with `thres(gr = )` or under `importance`. A
+#' MULTIVARIATE fit takes `cs()` in any response: `bf(yo ~ x + cs(f)) +
+#' bf(yo2 ~ z + cs(f))` fits, and the coefficients carry the response prefix,
 #' `yo_fb[1]` in [fixef()] and `bcs_yo_fb[1]` in [variables()].
 #'
 #' One behavior to know when a `cs()` level is rare. The model frame drops
@@ -1942,7 +1951,7 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     # there doubled its cost for nothing
     relin = gp_relin %||% (gp_body && announce_start && cold_start))
     opt <- fit_error_context(
-      spec, start, REML, control, quadrature, prior,
+      spec, start, REML, control, quadrature, prior, frame = frame,
       tryCatch(optimize_obj(obj, ctl_opt, bounds, par_units, verbose = vb,
                             tally = tally),
                error = function(e) {
@@ -2145,7 +2154,7 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     for (cp in random) est[[cp]][] <- inner[[cp]]
   }
   check_map_unbounded(opt, bounds)
-  opt <- nonfinite_not_converged(opt, bounds$lower, bounds$upper)
+  opt <- nonfinite_not_converged(opt)
   fit <- structure(
     list(spec = spec, frame = frame, obj = obj, opt = opt, sdr = NULL,
          REML = REML, estimates = est, prior = prior,
@@ -2199,7 +2208,7 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
       # the restart's own stop at an infinite-density end, which the
       # check of the first opt above did not see
       check_map_unbounded(esc$opt, bounds)
-      opt <- nonfinite_not_converged(esc$opt, bounds$lower, bounds$upper)
+      opt <- nonfinite_not_converged(esc$opt)
       est <- est_at(opt)
       inner <- solved_par_list(lap_obj, opt$par)
       for (cp in random) est[[cp]][] <- inner[[cp]]
@@ -2220,7 +2229,7 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     if (!is.null(ssr)) {
       # the kept run's own stop, which the checks of the first did not see
       check_map_unbounded(ssr, bounds)
-      ssr <- nonfinite_not_converged(ssr, bounds$lower, bounds$upper)
+      ssr <- nonfinite_not_converged(ssr)
       opt <- newton_polish(obj, ssr, bounds, par_units, ctl_opt, ill = ill,
                            frame = frame)
       if (vb) {
@@ -2945,8 +2954,8 @@ quad_settle <- function(obj, opt, tape_at, control, bounds, par_units,
   while (!settled && k < rounds && rejected < 3L) {
     k <- k + 1L
     if (vb) t0 <- vb_now()
-    box <- list(lower = pmax(lo, par - radius / units),
-                upper = pmin(hi, par + radius / units))
+    box <- open_end_box(bounds, pmax(lo, par - radius / units),
+                        pmin(hi, par + radius / units))
     op <- tryCatch(optimize_obj(fz, control, box, par_units,
                                 start_par = par),
                    error = function(e) NULL)
@@ -4711,25 +4720,20 @@ run_optimizer <- function(optimizer, par, fn, gr, lower, upper, control,
   )
 }
 
-#' A fit's final stop on a closed bound at a non-finite objective is not
-#' a converged fit, whatever code the optimizer gave: nlminb returns 0
-#' at a bound where a prior's density is 0 (lognormal() on a slope
-#' boxed at lb = 0), with the objective Inf. The code is set to 1, so
-#' the fit warns as for any other stop the optimizer did not certify.
+#' A fit's final stop at a non-finite objective is not a converged fit,
+#' whatever code the optimizer gave: nlminb returns 0 where a prior's
+#' density is 0 (lognormal() on a slope boxed at lb = 0, or a caller's
+#' start at the end of beta()'s support), with the objective Inf. The
+#' code is set to 1, so the fit warns as for any other stop the
+#' optimizer did not certify.
 #' It reads the final stop only, in fit_assembled(): a nested-quadrature
 #' stage ends at -Inf on its trust box and the rounds after it recover,
 #' and marking the stage gave that fit a non-convergence it did not
 #' have.
 #'
 #' @noRd
-nonfinite_not_converged <- function(res, lower = NULL, upper = NULL) {
-  par <- res$par
-  on_bound <- function(b) {
-    length(b) && length(par) &&
-      any(is.finite(b) & !is.na(par) & par == rep_len(b, length(par)))
-  }
-  if (isTRUE(res$convergence == 0) && !isTRUE(is.finite(res$objective)) &&
-        (on_bound(lower) || on_bound(upper))) {
+nonfinite_not_converged <- function(res) {
+  if (isTRUE(res$convergence == 0) && !isTRUE(is.finite(res$objective))) {
     res$convergence <- 1L
     res$message <- paste0("the objective is ", format(res$objective),
                           " at the reported optimum, not finite")
@@ -6848,7 +6852,7 @@ mo_search <- function(obj, opt, frame, control, bounds, par_units = NULL,
   }
   refit <- function(p, lo = lower, up = upper, ctl = control) {
     tried$runs <- tried$runs + 1L
-    tryCatch(optimize_obj(obj, ctl, list(lower = lo, upper = up),
+    tryCatch(optimize_obj(obj, ctl, open_end_box(bounds, lo, up),
                           par_units, start_par = p, tally = tally),
              error = function(e) NULL)
   }
@@ -7209,6 +7213,41 @@ nl_start_message <- function(spec, emsg) {
          "the sign patterns of the body's coefficients")
 }
 
+#' Why a failed gaussian REML fit has no maximum, or `NULL`: its weights
+#' sum to less than the number of coefficients REML integrates. The
+#' criterion holds `-(W - p) log(sigma)`, with `W` the sum of the
+#' weights and `p` that number, and its other terms stay bounded as
+#' `sigma` grows, so with `W < p` it rises without end.
+#'
+#' Read only after a failure. A prior or a `se()` term can bound the
+#' criterion, and a modeled `sigma` need not reach the limit, so none of
+#' these is claimed.
+#'
+#' @noRd
+reml_weights_cause <- function(frame, REML, prior) {
+  resps <- frame[["spec"]]$responses
+  if (!isTRUE(REML) || !is.null(prior) || length(resps) != 1L ||
+        !identical(resps[[1L]]$family[["family"]], "gaussian") ||
+        length(frame[["autocor"]])) {
+    return(NULL)
+  }
+  r <- resps[[1L]]$resp_name
+  av <- frame[["aterm_values"]][[r]]
+  w <- av[["weights"]]
+  sig <- frame[["linpreds"]][[linpred_key(r, "sigma")]]
+  if (is.null(w) || !is.null(av[["se"]]) || !identical(NCOL(sig[["X"]]), 1L) ||
+        !is.null(sig[["Z"]]) || !is.null(sig[["constant"]])) {
+    return(NULL)
+  }
+  W <- sum(w)
+  p <- length(frame[["par_template"]][["beta"]])
+  if (!(W < p)) return(NULL)
+  paste0("The weights sum to ", format(W, digits = 4), ", less than the ", p,
+         " coefficients that REML integrates out, so the restricted ",
+         "likelihood rises without end as sigma grows and has no maximum. ",
+         "Use weights that sum to more than ", p, ", or REML = FALSE")
+}
+
 #' Runs the optimizer call and rewrites any failure into a message that
 #' names the model and what to try next.
 #'
@@ -7230,7 +7269,7 @@ nl_start_message <- function(spec, emsg) {
 #'
 #' @noRd
 fit_error_context <- function(spec, start, REML, control, quadrature,
-                              prior, expr) {
+                              prior, expr, frame = NULL) {
   nl <- any(vapply(spec$responses,
                    function(r) length(r$nlpars) > 0L, TRUE))
   nl_start <- nl && is.null(start)
@@ -7244,13 +7283,14 @@ fit_error_context <- function(spec, start, REML, control, quadrature,
       } else if (numerical) {
         paste0("The optimizer failed on this model (",
                vb_fit_detail(spec, REML, control, quadrature, prior),
-               "): ", emsg,
-               ". The likelihood was undefined or unbounded somewhere ",
-               "the optimizer stepped. Refit with verbose = TRUE to see ",
-               "which stage broke, try another optimizer ",
-               "(frmtmb_control(optimizer = \"optim\")), or start the ",
-               "fit nearer the optimum with the `start` argument of ",
-               "frm()")
+               "): ", emsg, ". ",
+               reml_weights_cause(frame, REML, prior) %||%
+                 paste0("The likelihood was undefined or unbounded ",
+                        "somewhere the optimizer stepped. Refit with ",
+                        "verbose = TRUE to see which stage broke, try ",
+                        "another optimizer (frmtmb_control(optimizer = ",
+                        "\"optim\")), or start the fit nearer the optimum ",
+                        "with the `start` argument of frm()"))
       } else {
         # the real message first, then only what is certainly true:
         # which model it came from
@@ -7636,10 +7676,15 @@ grad_bound_active <- function(par, g, bounds) {
 #' @noRd
 bound_held_by_step <- function(fit, p, g, H, box = fit_outer_box(fit),
                                act0 = FALSE) {
-  act <- (grad_bound_active(p, g, box) %in% TRUE) | act0
+  act <- grad_bound_active(p, g, box) %in% TRUE
   np <- length(p)
   lo <- box$lower
   hi <- box$upper
+  if (length(lo) == np && length(hi) == np && is.matrix(H) &&
+        all(dim(H) == np)) {
+    act <- act & !bound_inside_slack(p, g, H, lo, hi, act)
+  }
+  act <- act | act0
   if (length(lo) != np || length(hi) != np || !is.matrix(H) ||
         !all(dim(H) == np)) {
     return(act)
@@ -7671,7 +7716,38 @@ bound_held_by_step <- function(fit, p, g, H, box = fit_outer_box(fit),
     if (is.null(st) || !all(is.finite(st))) return(act)
     step[free] <- st
   }
-  act | (cand & ((at_hi & step > 0) | (at_lo & step < 0)))
+  # a step that stops short of the bound leaves the parameter free: its
+  # maximum lies between the two
+  act | (cand & ((at_hi & step > 0 & step >= hi - p) |
+                   (at_lo & step < 0 & -step >= p - lo)))
+}
+
+#' Which of the parameters `act`, on a bound by their position
+#' (grad_bound_active()), have their maximum strictly inside it. The
+#' slack there is absolute, and a coefficient whose own size is below it,
+#' the mean of a rate per unit of an exposure of 1e7, is within it at an
+#' interior maximum. Such a parameter stands off the bound, and its
+#' Newton step, with the free parameters following, does not reach it.
+#' One the bound holds is on it, or its step passes it.
+#'
+#' @noRd
+bound_inside_slack <- function(p, g, H, lo, hi, act) {
+  out <- logical(length(p))
+  gap <- ifelse(g > 0, p - lo, hi - p)
+  free <- which(!act)
+  for (j in which(act & is.finite(gap) & gap > 0)) {
+    k <- c(j, free)
+    # (H^-1)_jj from the unit-diagonal Hessian: the scale that puts the
+    # parameter inside the slack is also what makes H's entries unlike
+    s <- sqrt(diag(H)[k])
+    if (!all(is.finite(s)) || !all(s > 0)) next
+    v <- tryCatch(solve(H[k, k, drop = FALSE] / outer(s, s),
+                        c(1, numeric(length(free)))),
+                  error = keep_missing(NULL))
+    if (is.null(v) || !is.finite(v[1L]) || v[1L] <= 0) next
+    out[j] <- abs(g[j]) * v[1L] / s[1L]^2 < gap[j]
+  }
+  out
 }
 
 #' How much log likelihood is still on the table where the optimizer

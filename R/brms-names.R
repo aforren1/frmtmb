@@ -82,10 +82,11 @@ brms_lp_prefix <- function(fit, lp) {
   nlp <- if (!is.null(lp[["resp"]])) {
     fit$spec$responses[[lp[["resp"]]]][["nlpars"]]
   }
-  parts <- if (lp[["dpar"]] %in% nlp) {
-    c(resp, lp[["dpar"]])
+  dpar <- lp_owner_dpar(lp)
+  parts <- if (dpar %in% nlp) {
+    c(resp, dpar)
   } else {
-    c(if (!identical(lp[["dpar"]], "mu")) lp[["dpar"]], resp)
+    c(if (!identical(dpar, "mu")) dpar, resp)
   }
   paste(parts, collapse = "_")
 }
@@ -456,7 +457,7 @@ brms_re_parts <- function(fit, bk) {
     if (is.null(lp)) next
     pos <- cp[["offset"]] + seq_len(cp[["dim"]])
     pre[pos] <- brms_lp_prefix(fit, lp)
-    cf[pos] <- brms_rename(cp[["cnms"]])
+    cf[pos] <- cs_coef_name(brms_rename(cp[["cnms"]]), cp[["cs_k"]])
   }
   rn <- ifelse(nzchar(pre), paste0(pre, "_", cf), cf)
   by <- bk[["by"]]

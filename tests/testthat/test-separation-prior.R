@@ -191,3 +191,24 @@ test_that("priors on every coefficient leave no direction to certify", {
   expect_false(sep_prior_stops(list(dist = list(kind = "flat"),
                                     scale = "internal")))
 })
+
+test_that("a bounded slope on separated data gets the bound's verdict", {
+  # a flat prior with bounds and uniform() on them are one model
+  e <- data.frame(x = c(-3:-1, 1:3) + 0.1)
+  e$y <- as.integer(e$x > 0)
+  g <- function(p) {
+    suppressWarnings(frm(y ~ x, e, family = bernoulli(), prior = p))
+  }
+  f1 <- g(set_prior("uniform(-5, 5)", class = "b", lb = -5, ub = 5))
+  expect_warning(
+    f2 <- frm(y ~ x, e, family = bernoulli(),
+              prior = set_prior("", class = "b", lb = -5, ub = 5)),
+    "a bound holds it", fixed = TRUE)
+  expect_equal(fixef(f2)[, "Estimate"], fixef(f1)[, "Estimate"],
+               tolerance = 1e-6)
+  expect_equal(fixef(f2)[["Intercept", "Est.Error"]],
+               fixef(f1)[["Intercept", "Est.Error"]], tolerance = 1e-4)
+  expect_true(is.na(fixef(f2)[["x", "Est.Error"]]))
+  # without the bound the data do separate
+  expect_warning(frm(y ~ x, e, family = bernoulli()), "separate the outcomes")
+})

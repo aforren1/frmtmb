@@ -709,7 +709,7 @@ me_row_loads <- function(fit, rspec, newdata, use_re, anl, dpar = NULL) {
   rn <- rspec$resp_name
   fit[["me_no_extra"]] <- NULL
   sl <- latres_row_sd(fit, rn, dpar)
-  dps <- if (is.null(dpar)) names(rspec$dpars) else dpar
+  dps <- if (is.null(dpar)) resp_lp_dpars(fit, rspec) else dpar
   # a mixing weight is a softmax over every theta, so each theta's draw
   # moves it: with theta1's alone, a weight at a new level of a
   # `(1 | p | g)` on two thetas read 0.426 where the draws on both read
@@ -1237,6 +1237,8 @@ me_rule_check <- function(val, r, K, mo, rn) {
   ds <- abs(sd_l / sd_k - 1)
   dm[!is.finite(dm)] <- 0
   ds[!is.finite(ds)] <- 0
+  # a row at a known level has no draw: its sd is the rounding of m2 - m1^2
+  ds[sd_k <= 1e-6 * abs(mo$m1)] <- 0
   if (max(dm) > me_rule_tol[1L] || max(ds) > me_rule_tol[2L]) {
     frm_warning("The mean over a new row of '", rn, "' is integrated over ",
                 r, " directions of draws on ", K, " nodes each, and the ",

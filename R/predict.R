@@ -2787,7 +2787,7 @@ dpars_natural <- function(fit, rspec, newdata, re_formula,
                           allow_new_levels = FALSE) {
   rn <- rspec$resp_name
   dp <- list()
-  for (dnm in names(rspec$dpars)) {
+  for (dnm in resp_lp_dpars(fit, rspec)) {
     lp <- fit$frame[["linpreds"]][[linpred_key(rn, dnm)]]
     eta <- frm_linpred(fit, newdata = newdata, dpar = dnm, resp = rn,
                        re_formula = re_formula, type = "link",
@@ -3810,7 +3810,7 @@ lp_layers <- function(object, rspec) {
     k <- if (length(lp[["cs"]])) {
       length(object$estimates[[lp[["cs"]][[1L]]$par]])
     } else {
-      1L
+      max(1L, length(cs_group_lps(object$frame, rn, d)))
     }
     out[[length(out) + 1L]] <- list(dpar = d, lp = lp, k = k)
   }
@@ -3827,7 +3827,10 @@ layer_eta <- function(object, rspec, l, newdata, re_formula, anl) {
                    allow_new_levels = anl)
   if (l$k == 1L) return(matrix(v, ncol = 1L, dimnames = list(names(v), NULL)))
   n <- if (is.null(newdata)) nrow(l$lp[["X"]]) else nrow(newdata)
-  CS <- ord_cs_offsets(object, l$lp, newdata, n, l$k)
+  rr <- re_resolve(object, re_formula, "frm_linpred()")
+  CS <- ord_cs_offsets(rr$fit, l$lp, newdata, n, l$k,
+                       re_form_keeps(rr$re_formula), anl) %||%
+    matrix(0, n, l$k)
   if (is.null(newdata)) CS <- napred(object, CS)
   out <- as.numeric(v) + CS
   rownames(out) <- names(v)
@@ -3914,10 +3917,30 @@ lp_basis_layer <- function(object, l, rspec, newdata, use_re, anl, extra_cov,
   eta <- ed[["eta"]]
   ev <- lp_extra_var_vec(object, ed, use_re)
   ne <- ed[["nonest"]]
+  grp <- if (use_re) cs_group_lps(object$frame, lp[["resp"]], lp[["dpar"]])
+  new_b <- list()
   if (l$k > 1L) {
     n <- ed[["n"]]
     K1 <- l$k
     A <- A[rep(seq_len(n), K1), , drop = FALSE]
+    gds <- lapply(unname(grp), function(g) {
+      lp_eta_design(object, g, newdata, TRUE, anl)
+    })
+    for (k in seq_along(gds)) {
+      dg <- lp_delta_A(object, grp[[k]], gds[[k]], newdata, TRUE, jc, has_rr,
+                       rrj)
+      G <- as.matrix(dg$A)
+      B <- matrix(0, n * K1, ncol(G))
+      B[(k - 1L) * n + seq_len(n), ] <- G
+      # a level's effects sit in one block, so a column of the shared
+      # design may be here already
+      at <- match(dg$coef_pos, pos)
+      old <- which(!is.na(at))
+      for (j in old) A[, at[j]] <- A[, at[j]] + B[, j]
+      new <- which(is.na(at))
+      A <- cbind(A, B[, new, drop = FALSE])
+      pos <- c(pos, dg$coef_pos[new])
+    }
     for (ct in ord_cs_values(object, lp, newdata, n)) {
       ep <- which(jc$names == ct$par)
       if (length(ep) != K1) next
@@ -3926,9 +3949,22 @@ lp_basis_layer <- function(object, l, rspec, newdata, use_re, anl, extra_cov,
       A <- cbind(A, B)
       pos <- c(pos, ep)
     }
-    eta <- as.numeric(eta) +
-      as.numeric(ord_cs_offsets(object, lp, newdata, n, K1))
+    CS <- ord_cs_offsets(object, lp, newdata, n, K1, use_re, anl)
+    eta <- rep_len(as.numeric(eta), n * K1) + as.numeric(CS %||% 0)
+    if (length(gds)) {
+      # an unseen level's effects are one draw over the thresholds, so
+      # their variance is taken over the stacked rows
+      new_b <- cs_layer_new_levels(object, ed, gds, n, K1)
+      if (length(new_b)) {
+        object[["me_no_extra"]] <- TRUE
+        ev <- lp_extra_var_vec(object, ed, use_re)
+      }
+    }
     ev <- rep(ev, K1)
+    for (B in new_b) {
+      Mr <- B$M[B$rows, , drop = FALSE]
+      ev[B$rows] <- ev[B$rows] + rowSums((Mr %*% B$S) * Mr)
+    }
     ne <- rep(rep_len(ne, n), K1)
   }
   out <- lp_basis_out(object, jc, eta, A, pos, ev, ne)
@@ -3939,8 +3975,38 @@ lp_basis_layer <- function(object, l, rspec, newdata, use_re, anl, extra_cov,
     } else {
       E
     }
+    for (B in new_b) {
+      Mr <- matrix(0, length(eta), ncol(B$M))
+      Mr[B$rows, ] <- B$M[B$rows, ]
+      out$extra_cov <- out$extra_cov +
+        Matrix::Matrix(Mr %*% B$S %*% t(Mr), sparse = TRUE)
+    }
   }
   out
+}
+
+#' The unseen levels' blocks (extra_var_blocks()) of a predictor whose
+#' thresholds have group-level effects, over the `n` rows stacked once
+#' per threshold: `ed` is the shared predictor's design, which every
+#' threshold reads, and `gds` each threshold's own.
+#'
+#' @noRd
+cs_layer_new_levels <- function(object, ed, gds, n, K1) {
+  stack <- function(d, ks) {
+    lapply(lp_extra_var(object, d, TRUE)$new_levels, function(e) {
+      kv <- as.character(e$new_key %||% rep(".", n))
+      kv[is.na(kv)] <- paste0(".na.", which(is.na(kv)))
+      M <- matrix(0, n * K1, ncol(e$mm))
+      for (k in ks) M[(k - 1L) * n + seq_len(n), ] <- e$mm
+      e$mm <- M
+      e$nas <- as.vector(outer(e$nas, (ks - 1L) * n, `+`))
+      e$new_key <- rep(kv, K1)
+      e
+    })
+  }
+  nl <- c(stack(ed, seq_len(K1)),
+          unlist(Map(stack, gds, seq_along(gds)), recursive = FALSE))
+  extra_var_blocks(nl, n * K1)
 }
 
 #' `frm_lp_basis()` over the layers of `lp_layers()`: the grid once per
@@ -5690,7 +5756,9 @@ ord_thres_linpred <- function(object, newdata = NULL, resp = NULL,
                                      length(rows), k, byrow = TRUE)
     }
   }
-  CS <- ord_cs_offsets(object, lp, newdata, n_fit, K1)
+  rr <- re_resolve(object, re_formula, "posterior_linpred()")
+  CS <- ord_cs_offsets(rr$fit, lp, newdata, n_fit, K1,
+                       re_form_keeps(rr$re_formula), allow_new_levels)
   if (is.null(newdata)) {
     Tm <- napred(object, Tm)
     if (!is.null(CS)) CS <- napred(object, CS)
@@ -6029,14 +6097,21 @@ cs_newdata_columns <- function(object, lp, newdata) {
 #' Returns the `n x (K - 1)` matrix that `cs()` terms add to the
 #' thresholds, or `NULL` when the model has none. It is separate from
 #' the threshold arithmetic because the offset is the only part that
-#' depends on `newdata`.
+#' depends on `newdata`. The group-level terms `(cs(x) | g)` join it
+#' under `use_re`, at an unseen level as zero, like any group effect.
 #'
 #' @noRd
-ord_cs_offsets <- function(object, lp, newdata, n, K1) {
+ord_cs_offsets <- function(object, lp, newdata, n, K1, use_re,
+                           allow_new_levels) {
   cv <- ord_cs_values(object, lp, newdata, n)
-  if (!length(cv)) return(NULL)
+  g <- if (use_re) cs_group_lps(object$frame, lp[["resp"]], lp[["dpar"]])
+  if (!length(cv) && !length(g)) return(NULL)
   CS <- matrix(0, n, K1)
   for (ct in cv) CS <- CS + outer(ct$vals, object$estimates[[ct$par]])
+  for (k in seq_along(g)) {
+    CS[, k] <- CS[, k] + lp_eta_design(object, g[[k]], newdata, TRUE,
+                                       allow_new_levels)[["eta"]]
+  }
   CS
 }
 
@@ -6044,7 +6119,9 @@ ord_cs_offsets <- function(object, lp, newdata, n, K1) {
 #' offsets as `.cs`, the `n x (K-1)` matrix the ordinal simulators read,
 #' evaluated at `newdata` (or at the fitted rows when it is `NULL`) and
 #' at `fit`'s current estimates. `dpv` is returned unchanged when the
-#' response has no `cs()` term. The row count is `dpv`'s own.
+#' response has no `cs()` term. The row count is `dpv`'s own. A
+#' group-level `cs()` term's effects are read out of `dpv`, which holds
+#' them per threshold (`resp_lp_dpars()`).
 #'
 #' @noRd
 cs_offsets_add <- function(fit, resp, newdata, dpv) {
@@ -6053,9 +6130,10 @@ cs_offsets_add <- function(fit, resp, newdata, dpv) {
     if (!length(cst) || !identical(lp[["resp"]], resp)) next
     n <- length(dpv[[1L]])
     K1 <- length(fit$estimates[[cst[[1L]]$par]])
-    dpv[[cs_slot(lp[["dpar"]])]] <- ord_cs_offsets(fit, lp, newdata, n, K1)
+    dpv[[cs_slot(lp[["dpar"]])]] <- ord_cs_offsets(fit, lp, newdata, n, K1,
+                                                   FALSE, FALSE)
   }
-  dpv
+  cs_groups_join(fit, resp, dpv)
 }
 
 #' The dpar-list entry a predictor's `cs()` offsets ride in: `.cs` for
@@ -6123,7 +6201,8 @@ ord_probs <- function(object, rspec, newdata = NULL, use_re = TRUE,
   eta <- unname(ed[["eta"]])
   n <- length(eta)
   K <- ordinal_ncat(object, rspec$resp_name)
-  cs <- ord_cs_offsets(object, lp, newdata, n, K - 2L + ord_code0(fam))
+  cs <- ord_cs_offsets(object, lp, newdata, n, K - 2L + ord_code0(fam),
+                       use_re, allow_new_levels)
   more <- ord_dpars_more(object, rspec, newdata, use_re, allow_new_levels)
   # the ordinal lpdfs read `extra` (the thresholds and the cs
   # coefficients) and, under thres(gr = ), each row's group
@@ -6244,7 +6323,8 @@ ord_mix_probs <- function(object, rspec, newdata, use_re,
   for (v in ne) nonest <- nonest | rep(v, length.out = n)
   for (dnm in names(rspec$dpars)) {
     lp <- object$frame[["linpreds"]][[linpred_key(rn, dnm)]]
-    cs <- ord_cs_offsets(object, lp, newdata, n, K1)
+    cs <- ord_cs_offsets(object, lp, newdata, n, K1, use_re,
+                         allow_new_levels)
     if (!is.null(cs)) dp[[cs_slot(dnm)]] <- cs
   }
   dp <- lapply(dp, function(v) if (is.matrix(v)) v else rep(v, length.out = n))
@@ -6395,11 +6475,8 @@ ord_prob_se <- function(object, rspec, lp, ed, newdata, use_re,
   extra <- extra[setdiff(names(extra),
                          other_resp_extras(object$frame, rspec$resp_name))]
   csv <- ord_cs_values(object, lp, newdata, n)
-  CS <- if (length(csv)) {
-    M <- matrix(0, n, K - 2L + ord_code0(fam))
-    for (ct in csv) M <- M + outer(ct$vals, object$estimates[[ct$par]])
-    M
-  }
+  CS <- ord_cs_offsets(object, lp, newdata, n, K - 2L + ord_code0(fam),
+                       use_re, allow_new_levels)
   av <- ord_prob_aterms(object, rspec, newdata)
   more <- ord_dpars_more(object, rspec, newdata, use_re, allow_new_levels)
   more_v <- lapply(more, `[[`, "value")
@@ -6445,6 +6522,22 @@ ord_prob_se <- function(object, rspec, lp, ed, newdata, use_re,
     more[[dnm]]$dP <- (at(m$eta + hm) - at(m$eta - hm)) / (2 * hm)
   }
   more <- Filter(function(m) !is.null(m$dP), more)
+  # each threshold's group-level effects, a predictor of their own that
+  # moves one column of the offsets
+  for (g in if (use_re) cs_group_lps(object$frame, lp[["resp"]],
+                                     lp[["dpar"]])) {
+    edg <- lp_eta_design(object, g, newdata, TRUE, allow_new_levels)
+    dg <- lp_delta_A(object, g, edg, newdata, TRUE, jc, has_rr, rrj)
+    hg <- 1e-5 * pmax(1, abs(CS[, g[["cs_k"]]]))
+    at <- function(s) {
+      M <- CS
+      M[, g[["cs_k"]]] <- M[, g[["cs_k"]]] + s * hg
+      probs(eta, M, extra)
+    }
+    more[[g[["dpar"]]]] <- list(lp = g, ed = edg, A = as.matrix(dg$A),
+                                pos = dg$coef_pos,
+                                dP = (at(1) - at(-1)) / (2 * hg))
+  }
 
   # one n x K derivative block per estimated extra parameter, paired
   # with its row in the joint covariance
@@ -6498,8 +6591,9 @@ ord_prob_se <- function(object, rspec, lp, ed, newdata, use_re,
   # an exact gp()'s kriging variance or a new level's, through the same
   # derivative its eta has; frm_linpred(se.fit = TRUE) adds it, and the
   # category probabilities left it out
-  ev_mu <- lp_extra_var_vec(object, ed, use_re)
-  ev_more <- lapply(more, function(m) lp_extra_var_vec(object, m$ed, use_re))
+  # one draw over the predictors a level's block spans (extra_var_grad())
+  eds <- c(list(mu = ed), lapply(more, `[[`, "ed"))
+  evs <- lapply(eds, function(e) lp_extra_var(object, e, use_re))
   for (k in seq_len(nq)) {
     G[, seq_len(n_beta)] <- dPde[, k] * A
     off <- n_beta
@@ -6508,8 +6602,10 @@ ord_prob_se <- function(object, rspec, lp, ed, newdata, use_re,
       off <- off + ncol(m$A)
     }
     for (i in seq_along(extra_d)) G[, off + i] <- extra_d[[i]][, k]
-    v <- jc_rowvar(jc, G, all_pos) + dPde[, k]^2 * ev_mu
-    for (i in seq_along(more)) v <- v + more[[i]]$dP[, k]^2 * ev_more[[i]]
+    v <- extra_var_grad(evs, eds,
+                        c(list(mu = dPde[, k]),
+                          lapply(more, function(m) m$dP[, k])),
+                        jc_rowvar(jc, G, all_pos))
     SE[, k] <- sqrt(pmax(v, 0))
     lost_k <- jc_nonest(jc, G, all_pos)
     SE[lost_k, k] <- NaN
@@ -8326,6 +8422,7 @@ with_cs_offsets <- function(fit, rspec, dpv) {
     }
     dpv[[lp[["resp"]]]][[cs_slot(lp[["dpar"]])]] <- CS
   }
+  for (r in names(dpv)) dpv[[r]] <- cs_groups_join(fit, r, dpv[[r]])
   dpv
 }
 

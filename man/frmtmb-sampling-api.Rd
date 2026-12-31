@@ -9,6 +9,8 @@
 \alias{row_lpdf}
 \alias{with_cs_offsets}
 \alias{cs_offsets_add}
+\alias{resp_lp_dpars}
+\alias{lp_owner_dpar}
 \alias{update_merge_prior}
 \alias{ce_by_response}
 \alias{resp_refuse_single}
@@ -233,7 +235,11 @@ rows take their slots and the other old rows stay.
 \code{cs_offsets_add(fit, resp, newdata, dpv)} takes ONE response's
 dpar-value list, however it was built, and adds that response's
 \code{.cs} evaluated at \code{newdata} (the fitted rows when \code{NULL}); it is the
-one to use when drawing at new data. \code{us_chol_cor(theta, K)} is the
+one to use when drawing at new data. A group-level \code{cs()} term has
+one linear predictor per threshold: \code{resp_lp_dpars(fit, rspec)} names
+the predictors that such a list needs, and \code{lp_owner_dpar(lp)} is the
+distributional parameter that a predictor belongs to.
+\code{us_chol_cor(theta, K)} is the
 unstructured correlation matrix of a \code{thetar} segment, which a
 \code{set_rescor(TRUE)} model's joint row density needs.
 \code{rescor_row_loglik(fit, dpv)} is that joint density itself, one value

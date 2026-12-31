@@ -54,3 +54,20 @@ test_that("predict() draws the fixed effects under REML", {
   expect_gt(ratio, 0.97)
   expect_lt(ratio, 1.06)
 })
+
+test_that("REML with weights that sum below the coefficients says why", {
+  set.seed(1)
+  d <- data.frame(x = rnorm(200))
+  y <- 1 + d$x + rnorm(200)
+  for (k in 0:2) {
+    d$y <- y * (1 + 2e-15 * k)
+    d$w <- 1.5 / 200
+    expect_error(suppressWarnings(frm(y | weights(w) ~ x, d, REML = TRUE)),
+                 "less than the 2 coefficients that REML integrates out",
+                 fixed = TRUE)
+  }
+  d$w <- 3 / 200
+  f <- suppressWarnings(frm(y | weights(w) ~ x, d, REML = TRUE))
+  expect_equal(fixef(f)[["x", "Estimate"]], coef(lm(y ~ x, d))[["x"]],
+               tolerance = 1e-5)
+})

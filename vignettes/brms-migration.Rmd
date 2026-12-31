@@ -312,8 +312,9 @@ brms does.
   predictor becomes treatment-contrast dummies with one coefficient per
   dummy per category boundary, named `bcs_fb[k]` the way brms names them,
   `newdata` is recoded against the fit's levels, an unused level's column
-  is dropped as brms drops it, and a multivariate fit takes `cs()` in any
-  response.
+  is dropped as brms drops it, a multivariate fit takes `cs()` in any
+  response, and a group-level term takes it as `(cs(x) | g)`, with one
+  coefficient per category boundary for each level of `g`.
 - `cs()` on `cumulative()` and `hurdle_cumulative()` is fitted as brms
   fits it, with brms's warning that the effects are experimental: each
   row reads its own thresholds, the fitted thresholds less the row's

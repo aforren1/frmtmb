@@ -312,22 +312,27 @@ test_that("a refusal at an infinite-density end needs the objective to fall", {
   expect_identical(cert_reason(w), "open_end_stop")
 })
 
-test_that("a stop on a bound at an infinite objective is not converged", {
-  # the open chart keeps a zero-density end out of reach, so no fit of
-  # this file stops there; the guard stays for a stop that does, a box
-  # of a caller's own or a run that leaves the chart
+test_that("a stop at an infinite objective is not converged", {
   nf <- frmtmb:::nonfinite_not_converged
   r <- nf(list(par = c(a = 0, b = 1), objective = Inf, convergence = 0L,
-               message = ""), lower = c(0, -Inf), upper = c(Inf, Inf))
+               message = ""))
   expect_identical(r$convergence, 1L)
   expect_match(r$message, "the objective is Inf")
-  # the guard absent: a finite objective, or a stop inside the box
+  # a finite objective keeps the optimizer's code
   r1 <- nf(list(par = c(a = 0, b = 1), objective = 3, convergence = 0L,
-                message = ""), lower = c(0, -Inf), upper = c(Inf, Inf))
+                message = ""))
   expect_identical(r1$convergence, 0L)
-  r2 <- nf(list(par = c(a = 0.5, b = 1), objective = Inf, convergence = 0L,
-                message = ""), lower = c(0, -Inf), upper = c(Inf, Inf))
-  expect_identical(r2$convergence, 0L)
+
+  # a caller's start at the end of a prior's support, where its density
+  # is 0 and the optimizer cannot move
+  set.seed(3)
+  d <- data.frame(x = rnorm(100))
+  d$y <- 1 + 0.4 * d$x + rnorm(100)
+  f <- suppressWarnings(frm(y ~ x, d, prior = set_prior("beta(2, 2)",
+                                                        class = "b"),
+                            start = list(beta = c(1, 0))))
+  expect_identical(as.integer(f$opt$convergence), 1L)
+  expect_match(f$opt$message, "the objective is Inf")
 })
 
 test_that("a bound outside (0, 1) is no box through the cauchit link", {
@@ -342,4 +347,42 @@ test_that("a bound outside (0, 1) is no box through the cauchit link", {
     expect_error(bi(v, pm, "ub"), "outside the support")
   }
   expect_equal(pm$link$linkfun(1e-20), stats::qcauchy(1e-20))
+})
+
+test_that("a maximum near a bound of a small coefficient keeps its error", {
+  # a rate per unit of an exposure of 1e7 is 5e-9: the slack in which a
+  # parameter counts as on its bound is wider than that. The maximum is at
+  # b = (S - 0.5) / (sum(x) + 1), with standard error b / sqrt(S - 0.5)
+  set.seed(5)
+  x0 <- runif(80, 0.5, 2)
+  y <- integer(80)
+  y[1:3] <- 1L
+  for (sc in c(1e5, 1e7, 1e9)) {
+    for (k in 0:2) {
+      h <- data.frame(x = x0 * sc * (1 + 2e-15 * k), y = y)
+      b <- 2.5 / (sum(h$x) + 1)
+      for (lb in c(0, 1e-4 * b)) {
+        f <- frm(y ~ 0 + x, h, family = poisson("identity"),
+                 prior = set_prior("gamma(0.5, 1)", class = "b",
+                                   coef = "x", lb = lb))
+        expect_equal(fixef(f)[["x", "Estimate"]] / b, 1, tolerance = 1e-6)
+        expect_equal(fixef(f)[["x", "Est.Error"]] * sqrt(2.5) / b, 1,
+                     tolerance = 1e-4)
+      }
+    }
+  }
+})
+
+test_that("a bound that binds still holds its coefficient", {
+  set.seed(6)
+  d <- data.frame(x = rnorm(60))
+  y <- 1 + 2 * d$x + rnorm(60)
+  for (k in 0:2) {
+    d$y <- y * (1 + 2e-15 * k)
+    f <- suppressWarnings(frm(y ~ x, d,
+                              prior = set_prior("", class = "b", ub = 0.1)))
+    expect_equal(fixef(f)[["x", "Estimate"]], 0.1, tolerance = 1e-8)
+    expect_true(is.na(fixef(f)[["x", "Est.Error"]]))
+    expect_true(is.finite(fixef(f)[["Intercept", "Est.Error"]]))
+  }
 })

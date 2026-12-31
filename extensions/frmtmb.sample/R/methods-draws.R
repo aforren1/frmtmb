@@ -1688,7 +1688,7 @@ draws_pp_setup <- function(object, fit, resp, newdata, re_form, rows, idx) {
     } else {
       dpars_fn <- function(f) {
         dpv <- list()
-        for (dnm in names(rspec$dpars)) {
+        for (dnm in resp_lp_dpars(f, rspec)) {
           # the link inverse of the predictor, the scale the simulator
           # reads. type = "response" is the REPORTING scale, and for a
           # mixture's theta that is already the softmax probability,

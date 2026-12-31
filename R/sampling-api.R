@@ -88,7 +88,11 @@
 #' `cs_offsets_add(fit, resp, newdata, dpv)` takes ONE response's
 #' dpar-value list, however it was built, and adds that response's
 #' `.cs` evaluated at `newdata` (the fitted rows when `NULL`); it is the
-#' one to use when drawing at new data. `us_chol_cor(theta, K)` is the
+#' one to use when drawing at new data. A group-level `cs()` term has
+#' one linear predictor per threshold: `resp_lp_dpars(fit, rspec)` names
+#' the predictors that such a list needs, and `lp_owner_dpar(lp)` is the
+#' distributional parameter that a predictor belongs to.
+#' `us_chol_cor(theta, K)` is the
 #' unstructured correlation matrix of a `thetar` segment, which a
 #' `set_rescor(TRUE)` model's joint row density needs.
 #' `rescor_row_loglik(fit, dpv)` is that joint density itself, one value
@@ -530,6 +534,8 @@
 #' @aliases row_lpdf
 #' @aliases with_cs_offsets
 #' @aliases cs_offsets_add
+#' @aliases resp_lp_dpars
+#' @aliases lp_owner_dpar
 #' @aliases update_merge_prior
 #' @aliases ce_by_response
 #' @aliases resp_refuse_single
@@ -668,7 +674,8 @@
 #' @aliases check_weights_unbounded
 #' @rawNamespace export(build_objective, gp_tape_scope, gp_tape_order,
 #'   gp_nugget_message, row_lpdf, with_cs_offsets,
-#'   cs_offsets_add, update_merge_prior, ce_by_response, resp_refuse_single,
+#'   cs_offsets_add, resp_lp_dpars, lp_owner_dpar, update_merge_prior,
+#'   ce_by_response, resp_refuse_single,
 #'   ce_na_vars, autocor_for_newdata,
 #'   us_chol_cor, expand_b, aterms_for_newdata, has_trunc, as_priorlist,
 #'   check_prior_slots, resolve_prior_input, neg_log_prior_fn,

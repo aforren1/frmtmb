@@ -2063,6 +2063,7 @@ coef.frmtmb_fit <- function(object, summary = TRUE, robust = FALSE,
     # target's block is the one. A family's hidden default (an ordinal
     # disc at 1) is no coefficient in brms either
     if (!is.null(lp[["equate"]]) || lp_hidden_fixed(object, lp)) next
+    if (!is.null(lp[["cs_of"]])) next
     key <- coef_block_key(object, lp)
     v <- object$estimates[[lp[["par"]]]][lp[["idx"]]]
     bn <- brms_lp_coef_names(lp, tab)
@@ -2097,6 +2098,21 @@ coef.frmtmb_fit <- function(object, summary = TRUE, robust = FALSE,
   }
   for (k in names(fe)) {
     fe[[k]] <- fe[[k]][order(match(names(fe[[k]]), rows$names))]
+  }
+  # a coefficient some group varies by threshold is one column per
+  # threshold, for every group, as brms's coef() lays it out
+  fe_names <- rows$names
+  per_thres <- list()
+  for (e in coef_cs_split(object, blocks, cmap, fe)) {
+    new <- cs_coef_name(e$name, seq_len(e$K1))
+    v <- fe[[e$key]]
+    at <- match(e$name, names(v))
+    fe[[e$key]] <- append(v[-at], stats::setNames(rep(v[[at]], e$K1), new),
+                          at - 1L)
+    fe_names <- append(setdiff(fe_names, e$name), new,
+                       match(e$name, fe_names) - 1L)
+    fgr[new] <- rep(list(fgr[[e$name]]), e$K1)
+    per_thres[new] <- e$name
   }
   if (!length(blocks)) {
     # GLM-style fits: the mu vector alone, unless another dpar is
@@ -2138,6 +2154,11 @@ coef.frmtmb_fit <- function(object, summary = TRUE, robust = FALSE,
     }
     for (cp in bk[["components"]]) {
       lp <- object$frame[["linpreds"]][[cp$lp_key]]
+      cs_k <- lp[["cs_k"]]
+      if (!is.null(cs_k)) {
+        lp <- object$frame[["linpreds"]][[linpred_key(lp[["resp"]],
+                                                      lp[["cs_of"]])]]
+      }
       key <- coef_block_key(object, lp)
       # a second term on the same factor adds its modes to the same
       # frame; the fixed effects are broadcast only once
@@ -2184,41 +2205,57 @@ coef.frmtmb_fit <- function(object, summary = TRUE, robust = FALSE,
           # a stray `(Intercept)` column holding the mode alone beside
           # thresholds repeated unchanged across groups.
           ab <- coef_threshold_signs(ob$fam)
-          for (nm in thr[[1L]]$names) {
-            df[[nm]] <- ab[1L] * df[[nm]] + ab[2L] * bv
-            gd[[nm]] <- coef_grad_add(gd[[nm]], Jr, ab[1L], ab[2L])
+          thn <- thr[[1L]]$names
+          if (!is.null(cs_k)) thn <- thn[cs_k]
+          for (nm in thn) {
+            # the sign belongs to the threshold: a second term on the
+            # factor adds its modes to one that has it already
+            a1 <- if (nm %in% re_cols[[gname]]) 1 else ab[1L]
+            df[[nm]] <- a1 * df[[nm]] + ab[2L] * bv
+            gd[[nm]] <- coef_grad_add(gd[[nm]], Jr, a1, ab[2L])
           }
-          re_cols[[gname]] <- c(re_cols[[gname]], thr[[1L]]$names)
+          re_cols[[gname]] <- c(re_cols[[gname]], thn)
           next
         }
         # a random-effect column the fixed part does not have (an
         # `0 + x | g` whose x is not a fixed term) takes the name brms
         # gives the group-level coefficient
-        if (!is.na(mapped <- cmap[[key]][cn])) {
+        mapped <- (cmap[[key]] %||% character(0))[cn]
+        if (!is.na(mapped)) {
           cn <- unname(mapped)
         } else {
           cn <- brms_usc(brms_lp_prefix(object, lp), brms_rename(cn))
         }
-        if (cn %in% colnames(df)) {
-          df[[cn]] <- df[[cn]] + bv
-        } else {
-          df[[cn]] <- bv
-          gd[[cn]] <- list(f = NULL, s = 1)
+        # one column per threshold where the coefficient has them
+        split <- paste0(cn, "[")
+        cn <- if (!is.null(cs_k)) {
+          cs_coef_name(cn, cs_k)
+        } else if (any(startsWith(names(fe[[key]]), split))) {
+          names(fe[[key]])[startsWith(names(fe[[key]]), split)]
+        } else cn
+        for (cn in cn) {
+          if (cn %in% colnames(df)) {
+            df[[cn]] <- df[[cn]] + bv
+          } else {
+            df[[cn]] <- bv
+            gd[[cn]] <- list(f = NULL, s = 1)
+          }
+          gd[[cn]] <- coef_grad_add(gd[[cn]], Jr, 1, 1)
+          re_cols[[gname]] <- c(re_cols[[gname]], cn)
         }
-        gd[[cn]] <- coef_grad_add(gd[[cn]], Jr, 1, 1)
-        re_cols[[gname]] <- c(re_cols[[gname]], cn)
       }
       out[[key]][[gname]] <- df
       grd[[key]][[gname]] <- gd
     }
   }
-  res <- coef_merge_groups(out, fe, rows$names, re_cols, grd)
+  res <- coef_merge_groups(out, fe, fe_names, re_cols, grd)
   fe_se <- NULL
   if (no_b) {
     re_warn_no_condsd()
     fe_se <- tryCatch(fixef(object)[, "Est.Error"],
                       error = keep_missing(NULL))
     if (is.null(fe_se)) fe_se <- stats::setNames(numeric(0), character(0))
+    fe_se[names(per_thres)] <- fe_se[unlist(per_thres)]
   }
   # the standard error of every cell in one pass, so the lost ones are
   # said in one warning
@@ -2254,6 +2291,27 @@ coef.frmtmb_fit <- function(object, summary = TRUE, robust = FALSE,
     S[, unk] <- NA_real_
     dimnames(S) <- dimnames(M)
     out[[names(res)[i]]] <- brms_summary_array(M, S, probs)
+  }
+  out
+}
+
+#' The population-level coefficients of `fe` (by predictor key) that some
+#' group-level cs() term varies by threshold, each once: its predictor's
+#' `key`, its `name` and the number of thresholds.
+#'
+#' @noRd
+coef_cs_split <- function(object, blocks, cmap, fe) {
+  out <- list()
+  for (cp in unlist(lapply(blocks, `[[`, "components"), recursive = FALSE)) {
+    lp <- object$frame[["linpreds"]][[cp$lp_key]]
+    if (is.null(lp[["cs_of"]])) next
+    parent <- object$frame[["linpreds"]][[linpred_key(lp[["resp"]],
+                                                      lp[["cs_of"]])]]
+    key <- coef_block_key(object, parent)
+    K1 <- length(cs_group_lps(object$frame, lp[["resp"]], lp[["cs_of"]]))
+    for (nm in intersect(cmap[[key]][cp$cnms], names(fe[[key]]))) {
+      out[[paste(key, nm)]] <- list(key = key, name = nm, K1 = K1)
+    }
   }
   out
 }

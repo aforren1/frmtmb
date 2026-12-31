@@ -236,7 +236,7 @@ quad_nest_plan <- function(frame, depth) {
   }
   n <- frame[["n_obs"]]
   for (lp in frame[["linpreds"]]) {
-    what <- paste0(lp[["resp"]], ".", lp[["dpar"]])
+    what <- paste0(lp[["resp"]], ".", lp_owner_dpar(lp))
     if (!is.null(lp[["nl_body"]])) {
       frm_stop("quadrature = TRUE cannot integrate nested blocks under a ",
                "nonlinear predictor (", what, "): the rule evaluates every ",
@@ -246,7 +246,7 @@ quad_nest_plan <- function(frame, depth) {
                call. = FALSE,
                class = "frmtmb_quad_refused")
     }
-    if (length(lp[["cs"]] %||% list())) {
+    if (length(lp[["cs"]] %||% list()) || !is.null(lp[["cs_of"]])) {
       frm_stop("quadrature = TRUE cannot integrate nested blocks with a ",
                "cs() term (", what, "): its threshold offsets are a matrix ",
                "per row, which the rule does not repeat per node. Fit with ",
@@ -933,8 +933,8 @@ quad_nest_fit <- function(nll, template, random, map, lap_obj, control,
     while (!settled && k < rounds && rejected < 3L) {
       k <- k + 1L
       if (vb) t0 <- vb_now()
-      box <- list(lower = pmax(lo, par - radius / units),
-                  upper = pmin(hi, par + radius / units))
+      box <- open_end_box(bounds, pmax(lo, par - radius / units),
+                          pmin(hi, par + radius / units))
       opt <- optimize_obj(fz$obj, control, box, par_units, verbose = vb,
                           start_par = par)
       cand <- opt$par

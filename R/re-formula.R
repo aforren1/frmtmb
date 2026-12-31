@@ -44,9 +44,13 @@ re_formula_bars <- function(re_formula) {
       if (is.call(lhs) && identical(as.character(lhs[[1L]]), "|")) {
         lhs <- lhs[[2L]]
       }
+      # (cs(x) | g) names a category-specific term, never (x | g)
+      cs <- calls_function(lhs, "cs") || calls_function(lhs, "cse")
+      if (cs) lhs <- cs_bar_lhs(lhs, e)
       for (grp in re_expand_group(e[[3L]])) {
         found$bars[[length(found$bars) + 1L]] <- list(
-          lhs = lhs, group = grp, text = paste0("(", deparse1(e), ")"))
+          lhs = lhs, group = grp, cs = cs,
+          text = paste0("(", deparse1(e), ")"))
       }
     } else if (op %in% c(cs_names(), "rr")) {
       # a covariance wrapper, diag(x | g), which brms does not have:
@@ -134,7 +138,7 @@ re_term_cnms <- function(fit, term, cmc = TRUE) {
 re_lp_cmc <- function(fit, lp_key) {
   lp <- fit$frame[["linpreds"]][[lp_key]]
   if (is.null(lp)) return(TRUE)
-  dp <- fit$spec$responses[[lp[["resp"]]]]$dpars[[lp[["dpar"]]]]
+  dp <- fit$spec$responses[[lp[["resp"]]]]$dpars[[lp_owner_dpar(lp)]]
   !isFALSE(dp[["cmc"]])
 }
 
@@ -175,7 +179,9 @@ re_fit_components <- function(fit) {
       named[[length(named) + 1L]] <- list(
         block = i, comp = j, lp_key = cp[["lp_key"]],
         group = re_group_key(bar[[3L]]), cnms = cp[["cnms"]],
-        label = deparse1(bar))
+        cs = !is.null(cp[["cs_k"]]),
+        label = if (is.null(cp[["cs_k"]])) deparse1(bar) else
+          deparse1(call("|", call("cs", bar[[2L]]), bar[[3L]])))
     }
   }
   list(named = named)
@@ -239,7 +245,7 @@ re_keep_plan <- function(fit, re_formula, what = "predict()") {
     if (!is.null(want) && length(want)) {
       for (lk in unique(vapply(named, `[[`, "", "lp_key"))) {
         at <- which(vapply(named, function(nc) {
-          nc$lp_key == lk && nc$group == gk
+          nc$lp_key == lk && nc$group == gk && nc$cs == isTRUE(tm$cs)
         }, NA))
         if (!length(at)) next
         # a predictor fitted with cmc = FALSE built its columns as

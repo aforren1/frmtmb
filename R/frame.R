@@ -720,39 +720,220 @@ check_se_declared <- function(resp) {
     package = frm_family_package(resp$family))
 }
 
-#' Refuse a category-specific `cs(x)` on the left of a group-level bar.
+#' Refuse a group-level category-specific term, `(cs(x) | g)`, where it
+#' has no meaning or no fit.
 #'
-#' `(cs(period) | subject)` reached `model.frame()` as a call to a
-#' function nobody defines and died there with R's "could not find
-#' function \"cs\"". brms refuses it on a family without category
-#' specific effects ("Category specific effects are not supported for
-#' this family"), and so does this, in the words the population-level
-#' `cs(x)` is refused with. On the ordinal families that do take `cs()`
-#' brms fits a group-level category-specific effect; this package has no
-#' such term, and says so. The bar form `cs(x | g)`, a compound-symmetry
-#' covariance, is a different thing and is not reached here.
+#' brms fits it on the ordinal families, in the formula of the latent
+#' predictor, and says in these words that no other family or parameter
+#' takes it. It also stops on `gr(by = )` beside it, and writes a Stan
+#' program with undefined names for `mm()`. The bar form `cs(x | g)`, a
+#' compound-symmetry covariance, is a different thing and is not reached
+#' here.
 #'
 #' @noRd
 check_cs_in_bar <- function(resp) {
   fam <- resp$family
-  cs_ok <- identical(fam[["type"]], "ordinal")
   for (dp in resp$dpars) {
     for (re in dp[["re"]] %||% list()) {
-      lhs <- re$bar[[2L]]
-      if (!calls_function(lhs, "cs")) next
-      if (!cs_ok) {
-        frm_stop("Category specific effects are not supported for this ",
-                 "family. cs() needs an ordinal family; the group-level ",
-                 "term (", deparse1(re$bar), ") has one", call. = FALSE)
+      if (is.null(re[["cs_lhs"]])) next
+      term <- paste0("(", deparse1(re$written), ")")
+      check_cs_target(fam, dp[["name"]], paste0("the group-level term ", term))
+      bad <- if (!is.null(re$mm)) "mm()" else if (!is.null(re$by)) {
+        "gr(by = )"
+      } else if (!re$covstruct %in% c("us", "diag", "us_t", "diag_t",
+                                      "gr_cov", "gr_prec")) {
+        paste0(re$covstruct, "()")
       }
-      frm_stop("A category-specific effect inside a group-level term, (",
-               deparse1(re$bar), "), is not supported: cs() is a ",
-               "population-level term here. Keep cs() outside the bar ",
-               "and write the group-level part without it, e.g. ",
-               "(1 + x | g)", call. = FALSE)
+      if (!is.null(bad)) {
+        frm_stop("A group-level cs() term is not supported with ", bad, ": ",
+                 term, ". Write it in a plain (... | g) or (... || g) term",
+                 call. = FALSE)
+      }
     }
   }
   invisible(NULL)
+}
+
+#' Stop where a predictor takes no category-specific effect: `what` is
+#' the term that asks for one.
+#'
+#' @noRd
+check_cs_target <- function(fam, dpar, what) {
+  ord_mix <- !is.null(fam[["mix"]][["ord"]])
+  ordinal <- identical(fam[["type"]], "ordinal")
+  if (is.null(cs_target_family(fam, dpar)) &&
+        (ordinal || !grepl("^mu[0-9]*$", dpar))) {
+    # brms's sentence first, on any family (sigma ~ cs(w) on a
+    # gaussian too)
+    frm_stop("Category specific effects are only supported for the ",
+             "main parameter 'mu'. cs() moves the thresholds of an ",
+             "ordinal family's latent predictor",
+             if (ord_mix) {
+               ", which in an ordinal mixture is mu1, mu2, ..."
+             },
+             ", and `", dpar, "`, which has ", what, ", is not that ",
+             "predictor", call. = FALSE)
+  }
+  if (!ordinal) {
+    frm_stop("Category specific effects are not supported for this ",
+             "family. cs() needs an ordinal family: cumulative(), ",
+             "sratio(), cratio(), acat() or hurdle_cumulative(), and ",
+             "this model has ", what, call. = FALSE)
+  }
+  if (thres_grouped(fam)) {
+    # brms 2.23.0 refuses the pair in the same words
+    frm_stop("Cannot use category specific effects in models with ",
+             "multiple thresholds. cs() gives each threshold ",
+             "position one coefficient, and with thres(gr = ) the ",
+             "positions differ by group; this model has ", what,
+             call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+#' Split one group-level category-specific component over the `K1`
+#' thresholds: one component per coefficient and threshold, coefficient
+#' slowest, which is brms's order of the block's columns.
+#'
+#' Each threshold's part of the predictor is a linear predictor of its
+#' own that no coefficient but these enters (cs_group_lp()), so the
+#' block spans `K1` predictors as an `|ID|` block does, and what reads
+#' such a block reads this one.
+#'
+#' @noRd
+cs_component_split <- function(cp, K1) {
+  cols <- if (cp$dim > 1L) {
+    lapply(gr_known_split(cp), function(s) {
+      s$label <- cp$label
+      s
+    })
+  } else {
+    list(cp)
+  }
+  out <- list()
+  for (s in cols) {
+    for (k in seq_len(K1)) {
+      s$lp_key <- cs_group_key(cp$resp, cp$dpar, k)
+      s$cs_k <- k
+      out[[length(out) + 1L]] <- s
+    }
+  }
+  out
+}
+
+#' A coefficient's name at threshold `k`, as brms writes it, or as it is
+#' where the term is not category-specific.
+#'
+#' @noRd
+cs_coef_name <- function(x, k) if (is.null(k)) x else paste0(x, "[", k, "]")
+
+#' How the block key of a group-level cs() term starts. A key a user
+#' writes holds the label first, and no name starts with a space.
+#'
+#' @noRd
+cs_group_id <- " cs"
+
+#' The name a threshold's group-level predictor goes by among the
+#' distributional parameters, and its key among the linear predictors.
+#'
+#' @noRd
+cs_group_dpar <- function(dpar, k) paste0(".csg_", dpar, "_", k)
+
+#' @noRd
+cs_group_key <- function(resp, dpar, k) {
+  linpred_key(resp, cs_group_dpar(dpar, k))
+}
+
+#' The predictor of threshold `k`'s group-level category-specific
+#' effects: `parent`'s rows with no column and no offset, so that only
+#' its `Z` is left. `cs_of` names the parameter it belongs to.
+#'
+#' @noRd
+cs_group_lp <- function(parent, k, env) {
+  lp <- parent
+  lp[c("smooths", "gps", "mo", "mi", "me", "cs", "cs_mm")] <-
+    rep(list(list()), 7L)
+  lp["mo_mm"] <- list(NULL)
+  lp["offset"] <- list(NULL)
+  lp["alias_null"] <- list(NULL)
+  lp["contrasts"] <- list(NULL)
+  lp[["dropped_colnames"]] <- character(0)
+  lp[["param_colnames"]] <- character(0)
+  lp[["n_param_cols"]] <- 0L
+  lp[["X"]] <- matrix(0, nrow(parent[["X"]]), 0L)
+  lp[["idx"]] <- integer(0)
+  lp[["terms"]] <- stats::terms(stats::as.formula("~ 0", env = env))
+  lp[["link"]] <- frmtmb_links[["identity"]]
+  lp[["cs_of"]] <- parent[["dpar"]]
+  lp[["cs_k"]] <- k
+  lp[["dpar"]] <- cs_group_dpar(parent[["dpar"]], k)
+  lp
+}
+
+#' The parameter a linear predictor belongs to: its own, or for a
+#' threshold's group-level effects the one whose thresholds they move.
+#'
+#' @noRd
+lp_owner_dpar <- function(lp) lp[["cs_of"]] %||% lp[["dpar"]]
+
+#' The linear predictors of one response's group-level
+#' category-specific effects, in threshold order; of parameter `dpar`,
+#' or of all.
+#'
+#' @noRd
+cs_group_lps <- function(frame, resp, dpar = NULL) {
+  Filter(function(lp) {
+    !is.null(lp[["cs_of"]]) && identical(lp[["resp"]], resp) &&
+      (is.null(dpar) || identical(lp[["cs_of"]], dpar))
+  }, frame[["linpreds"]])
+}
+
+#' One response's values `dpv` with its thresholds' group-level effects,
+#' the entries the predictors `lps` of one parameter hold, added to that
+#' parameter's `n x (K - 1)` offsets (cs_slot()) and dropped. On doubles
+#' or on the tape.
+#'
+#' @noRd
+cs_group_add <- function(dpv, lps) {
+  if (!length(lps)) return(dpv)
+  "c" <- RTMB::ADoverload("c")
+  nm <- vapply(unname(lps), `[[`, "", "dpar")
+  if (!all(nm %in% names(dpv))) {
+    frm_stop("internal: the group-level category-specific effects of `",
+             lps[[1L]][["cs_of"]], "` were not evaluated. Please report this",
+             call. = FALSE)
+  }
+  re <- do.call(c, unname(dpv[nm]))
+  CS <- if (inherits(re, "advector")) {
+    RTMB::matrix(re, length(re) / length(nm), length(nm))
+  } else {
+    matrix(re, ncol = length(nm))
+  }
+  slot <- cs_slot(lps[[1L]][["cs_of"]])
+  dpv[[slot]] <- if (is.null(dpv[[slot]])) CS else dpv[[slot]] + CS
+  dpv[nm] <- NULL
+  dpv
+}
+
+#' cs_group_add() for every parameter of one response of a fit.
+#'
+#' @noRd
+cs_groups_join <- function(fit, resp, dpv) {
+  g <- cs_group_lps(fit$frame, resp)
+  for (of in unique(vapply(unname(g), `[[`, "", "cs_of"))) {
+    dpv <- cs_group_add(dpv, cs_group_lps(fit$frame, resp, of))
+  }
+  dpv
+}
+
+#' The predictors a response's values are built from: its parameters'
+#' names, then those of its thresholds' group-level effects.
+#'
+#' @noRd
+resp_lp_dpars <- function(object, rspec) {
+  c(names(rspec$dpars),
+    vapply(unname(cs_group_lps(object$frame, rspec$resp_name)), `[[`, "",
+           "dpar"))
 }
 
 #' Refuse a binomial-type response with no `trials()` term, as brms does.
@@ -4310,6 +4491,15 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
     # a subset() response's designs are built on its own rows
     mf <- frame_rows(mf_all, sub_rows[[resp$resp_name]])
     n <- nrow(mf)
+    # the threshold count, not max(y): thres(x = ) may name categories
+    # above the highest one observed. A multivariate frame holds this
+    # response's thresholds under its own name, and a structure other
+    # than flexible holds fewer parameters than thresholds, so its count
+    # is the family's
+    cs_nthres <- function() {
+      tau_nm <- extra_map[[resp$resp_name]][["tau_raw"]] %||% "tau_raw"
+      resp$family[["thres"]][["nthres"]] %||% length(extras[[tau_nm]])
+    }
     for (dp in resp$dpars) {
       lp_key <- linpred_key(resp$resp_name, dp[["name"]])
       is_primary <- dp[["name"]] %in% resp$primary_dpars
@@ -4670,6 +4860,7 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
             warn_ar1_level_gaps(bars[[k]], mf, cs_name)
           }
           fac <- rt$flist[[fassign[kk]]]
+          cs_lhs <- dp[["re"]][[k]][["cs_lhs"]]
           aux_A <- NULL
           aux_D <- NULL
           aux_kron <- NULL
@@ -4742,8 +4933,9 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
             # prediction made after options(contrasts = ) changed
             contrasts = re_term_contrasts(bars[[k]][[2L]], mf,
                                           resp$formula_env),
-            label = paste0(dp_prefix,
-                           deparse1(mo_ph_unwrite(bars[[k]], dp[["mo_re"]])))
+            label = paste0(dp_prefix, deparse1(
+              if (is.null(cs_lhs)) mo_ph_unwrite(bars[[k]], dp[["mo_re"]]) else
+                call("|", cs_lhs, bars[[k]][[3L]])))
           )
           if (length(k_mo)) {
             # the placeholder columns take brms's names (mox, mox:z),
@@ -4765,6 +4957,25 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
           # gr(g, by = f): the term as written is what the duplicate
           # check reads, and one block per by-level is what is fitted
           dup_cps[[length(dup_cps) + 1L]] <- components[[length(components)]]
+          if (!is.null(cs_lhs)) {
+            cp <- components[[length(components)]]
+            dup_cps[[length(dup_cps)]]$cnms <- paste0("cs ", cp$cnms)
+            subs <- cs_component_split(cp, cs_nthres())
+            split <- identical(dp[["re"]][[k]][["within_struct"]], "diag") &&
+              cs_name %in% c("gr_cov", "gr_prec")
+            at <- length(components) - 1L + seq_along(subs)
+            if (is.null(cp$id) && !split) {
+              # the term is one block of its own, under a key that no
+              # |ID| label can spell
+              subs <- lapply(subs, function(s) {
+                s$id <- paste0(cs_group_id, at[1L])
+                s
+              })
+            }
+            components <- c(components[-at[1L]], subs)
+            comp_ids <- c(comp_ids, at[-1L])
+            next
+          }
           if (identical(dp[["re"]][[k]][["within_struct"]], "diag") &&
                 cs_name %in% c("gr_cov", "gr_prec") && d_k > 1L) {
             subs <- gr_known_split(components[[length(components)]])
@@ -5287,52 +5498,15 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
       cs_info <- list()
       cs_mm <- list()
       if (length(dp[["csterms"]] %||% list())) {
-        cs_fam <- cs_target_family(resp$family, dp[["name"]])
-        ord_mix <- !is.null(resp$family[["mix"]][["ord"]])
-        ordinal <- identical(resp$family[["type"]], "ordinal")
-        if (is.null(cs_fam) &&
-            (ordinal || !grepl("^mu[0-9]*$", dp[["name"]]))) {
-          # brms's sentence first, on any family (sigma ~ cs(w) on a
-          # gaussian too). The base build put these offsets in the one
-          # slot the densities read, so cs() in disc's formula moved
-          # the thresholds as if written in mu's
-          frm_stop("Category specific effects are only supported for the ",
-                   "main parameter 'mu'. cs() moves the thresholds of an ",
-                   "ordinal family's latent predictor",
-                   if (ord_mix) {
-                     ", which in an ordinal mixture is mu1, mu2, ..."
-                   },
-                   ", and `", dp[["name"]], "` is not that predictor",
-                   call. = FALSE)
-        }
-        if (!ordinal) {
-          frm_stop("Category specific effects are not supported for this ",
-                   "family. cs() needs an ordinal family: cumulative(), ",
-                   "sratio(), cratio(), acat() or hurdle_cumulative()",
-                   call. = FALSE)
-        }
-        if (thres_grouped(resp$family)) {
-          # brms 2.23.0 refuses the pair in the same words
-          frm_stop("Cannot use category specific effects in models with ",
-                   "multiple thresholds. cs() gives each threshold ",
-                   "position one coefficient, and with thres(gr = ) the ",
-                   "positions differ by group", call. = FALSE)
-        }
-        # the threshold count, not max(y): thres(x = ) may name
-        # categories above the highest one observed. A multivariate
-        # frame holds this response's thresholds under its own name,
-        # and a structure other than flexible holds fewer parameters
-        # than thresholds, so its count is the family's
-        tau_nm <- extra_map[[resp$resp_name]][["tau_raw"]] %||% "tau_raw"
-        K_cs <- (resp$family[["thres"]][["nthres"]] %||%
-                   length(extras[[tau_nm]])) + 1L
+        check_cs_target(resp$family, dp[["name"]],
+                        paste0("cs(", deparse1(dp[["csterms"]][[1L]]), ")"))
         for (ti in seq_along(dp[["csterms"]])) {
           cexpr <- dp[["csterms"]][[ti]]
           cd <- cs_term_design(cexpr, mf, resp$formula_env)
           cs_mm[[ti]] <- cd[setdiff(names(cd), "X")]
           for (j in seq_len(ncol(cd[["X"]]))) {
             csname <- paste0("bcs", length(extras) + 1L)
-            extras[[csname]] <- numeric(K_cs - 1L)
+            extras[[csname]] <- numeric(cs_nthres())
             cs_info[[length(cs_info) + 1L]] <- list(
               vals = as.numeric(cd[["X"]][, j]), par = csname,
               label = paste0("cs", cd[["colnames"]][j]),
@@ -5341,6 +5515,11 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
           }
         }
         check_cs_identified(X, cs_info, lp_key, mo_info)
+      }
+      cs_re <- any(vapply(dp[["re"]] %||% list(),
+                          function(z) !is.null(z[["cs_lhs"]]), NA))
+      if (length(cs_info) || cs_re) {
+        cs_fam <- cs_target_family(resp$family, dp[["name"]])
         # brms 2.23.0 fits cs() on the two families with ordered
         # thresholds and warns in these words (brms:::check_cs(), once
         # per predictor). The reason is that a
@@ -5429,6 +5608,21 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
         # newdata gets brms's column of ones too; see rsv_lower_fill()
         rsv_lower = isTRUE(dp[["rsv_lower"]])
       )
+      if (cs_re) {
+        for (k in seq_len(cs_nthres())) {
+          lp <- cs_group_lp(linpreds[[lp_key]], k, resp$formula_env)
+          key_k <- linpred_key(resp$resp_name, lp[["dpar"]])
+          at_k <- vapply(components[comp_ids], function(cp) {
+            identical(cp$lp_key, key_k)
+          }, NA)
+          lp[["comp_ids"]] <- comp_ids[at_k]
+          linpreds[[key_k]] <- lp
+        }
+        linpreds[[lp_key]][["comp_ids"]] <-
+          comp_ids[vapply(components[comp_ids], function(cp) {
+            identical(cp$lp_key, lp_key)
+          }, NA)]
+      }
     }
     # bf(sigma1 = "sigma2"): the equated dpar is its target's predictor
     # under its own name, so it reads the target's coefficients and adds
@@ -5528,6 +5722,10 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
         }
       } else if (all(cs_set == "us")) {
         cs_name <- "us"
+      } else if (length(cs_set) == 1L &&
+                   startsWith(cps[[1L]]$id, cs_group_id)) {
+        # the thresholds of one group-level cs() term
+        cs_name <- cs_set
       } else {
         # Unreachable through parse_spec(), which refuses a mixed key
         # up front. Kept because the failure mode it guards is silent:
@@ -5539,10 +5737,14 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
                  call. = FALSE)
       }
       cnms <- unlist(lapply(cps, function(cp) {
-        paste0(cp$lp_key, ":", cp$cnms)
+        nm <- cs_coef_name(cp$cnms, cp$cs_k)
+        if (startsWith(cp$id, cs_group_id)) return(nm)
+        paste0(if (is.null(cp$cs_k)) cp$lp_key else
+          linpred_key(cp$resp, cp$dpar), ":", nm)
       }))
-      label <- paste0(paste(vapply(cps, `[[`, "", "label"),
-                            collapse = " + "), " [ID]")
+      labs <- unique(vapply(cps, `[[`, "", "label"))
+      label <- paste0(paste(labs, collapse = " + "),
+                      if (!startsWith(cps[[1L]]$id, cs_group_id)) " [ID]")
       rank_k <- NULL
     } else {
       cp <- cps[[1]]
@@ -5649,6 +5851,8 @@ assemble_frame <- function(spec, data, na.action = stats::na.omit,
         if (!is.null(cps[[k]][["mo_re"]])) {
           out[["mo_re"]] <- cps[[k]][["mo_re"]]
         }
+        # the threshold whose predictor it enters (cs_component_split())
+        if (!is.null(cps[[k]][["cs_k"]])) out[["cs_k"]] <- cps[[k]][["cs_k"]]
         # one column of its bar's design (gr_known_split())
         if (!is.null(cps[[k]][["col_pick"]])) {
           out[["col_pick"]] <- cps[[k]][["col_pick"]]
@@ -5841,13 +6045,16 @@ print.frmtmb_frame <- function(x, ...) {
   cat("<frmtmb frame> ", x$n_obs, " observations, ",
       length(x$spec$responses), " response(s)\n", sep = "")
   for (lp in x$linpreds) {
-    cat("  ", lp[["resp"]], ".", lp[["dpar"]], ": X[", nrow(lp[["X"]]), " x ",
-        ncol(lp[["X"]]), "]", sep = "")
+    cat("  ", lp[["resp"]], ".", cs_coef_name(lp_owner_dpar(lp), lp[["cs_k"]]),
+        ": X[", nrow(lp[["X"]]), " x ", ncol(lp[["X"]]), "]", sep = "")
     if (!is.null(lp[["Z"]])) cat(", Z[",
                                  nrow(lp[["Z"]]), " x ", ncol(lp[["Z"]]), "]",
                             sep = "")
-    cat(" -> ", lp[["par"]], "[", min(lp[["idx"]]), ":", max(lp[["idx"]]),
-      "]", sep = "")
+    # a design of no column has no coefficient to point at
+    if (length(lp[["idx"]])) {
+      cat(" -> ", lp[["par"]], "[", min(lp[["idx"]]), ":", max(lp[["idx"]]),
+          "]", sep = "")
+    }
     if (!is.null(lp[["constant"]])) cat("  (fixed at ",
                                         lp[["constant"]], ")", sep = "")
     cat("\n")

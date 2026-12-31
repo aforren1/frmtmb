@@ -175,9 +175,9 @@ check_importance_scope <- function(spec, frame, template, REML, quadrature,
                "column would recycle silently against a longer vector. Use ",
                "importance = 0", call. = FALSE)
     }
-    if (length(lp[["cs"]] %||% list())) {
+    if (length(lp[["cs"]] %||% list()) || !is.null(lp[["cs_of"]])) {
       frm_stop("`importance` cannot correct a cs() term (", lp[["resp"]],
-               ".", lp[["dpar"]], "): its threshold-specific offsets are a ",
+               ".", lp_owner_dpar(lp), "): its threshold-specific offsets are a ",
                "matrix per observation, which the first version does not ",
                "stack over draws. Use importance = 0", call. = FALSE)
     }

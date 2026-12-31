@@ -5378,7 +5378,8 @@ sep_verdict <- function(hits, stopped, held) {
 #' @noRd
 sep_held <- function(fit, lp, rspec, om, pb) {
   if (identical(fit$control$check_se, "ignore") ||
-        is.null(sep_prior_free(fit, lp, rep(1, length(lp[["idx"]]))))) {
+        is.null(sep_prior_free(fit, lp, rep(1, length(lp[["idx"]])),
+                               fit$estimates[["beta"]][lp[["idx"]]]))) {
     return(NULL)
   }
   h <- sep_certificate(fit, lp, rspec, prior = FALSE)
@@ -5603,9 +5604,9 @@ sep_certificate <- function(fit, lp, rspec, prior = TRUE) {
     list(cols = which(dd > 1e-6 * max(dd)), moved = sum(mv),
          complete = all(mv))
   }
-  # a candidate is sought only among the directions no prior stops
-  # (sep_prior_free())
-  pf <- if (prior) sep_prior_free(fit, lp, sc)
+  # a candidate is sought only among the directions no prior and no
+  # bound stops (sep_prior_free())
+  pf <- if (prior) sep_prior_free(fit, lp, sc, beta)
   if (isTRUE(pf$none)) return(NULL)
   bs <- beta * sc
   out <- if (is.null(pf)) {
@@ -5662,16 +5663,20 @@ sep_certificate <- function(fit, lp, rspec, prior = TRUE) {
 #' sep_null_space(). `normal(0, 2)` on the slope of `y ~ z`, y = 1 for
 #' z > 0: the penalized fit converges with finite standard errors, and
 #' the check that ignored the prior warned and dropped them.
+#' A bound stops a direction as a density's support does, so a
+#' coefficient that runs toward its own finite bound (sep_bound_stops())
+#' counts with the ones a prior reads: a flat prior with `lb = -5, ub =
+#' 5` is `uniform(-5, 5)` up to a constant, and gets its verdict.
 #'
 #' @noRd
-sep_prior_free <- function(fit, lp, sc) {
+sep_prior_free <- function(fit, lp, sc, beta) {
   ent <- tryCatch(fit_prior_entries(fit), error = keep_missing(NULL))
   ent <- Filter(sep_prior_stops, ent %||% list())
-  if (!length(ent)) return(NULL)
+  held <- sep_bound_stops(fit, lp, beta)
+  if (!length(ent) && !length(held)) return(NULL)
   idx <- lp[["idx"]]
   p <- length(idx)
   par <- lp[["par"]]
-  held <- integer(0)
   rows <- list()
   for (e in ent) {
     # the argument of the density is the coefficient (when the entry is
@@ -5731,6 +5736,19 @@ sep_prior_free <- function(fit, lp, sc) {
     if (!is.null(Q)) G0[free, free] <- G0[free, free] + tcrossprod(Q)
   }
   list(none = FALSE, proj = proj, touched = sort(unique(touched)), G0 = G0)
+}
+
+#' The coefficients of one predictor that a bound of the fit's box stops
+#' on the side their estimates lie (sep_prior_free()).
+#'
+#' @noRd
+sep_bound_stops <- function(fit, lp, beta) {
+  box <- fit_outer_box(fit)
+  if (!any(is.finite(c(box$lower, box$upper)))) return(integer(0))
+  pos <- outer_index_of(lp, names(fit$opt$par), fit$frame)
+  if (length(pos) != length(beta)) return(integer(0))
+  which((beta > 0 & is.finite(box$upper[pos])) |
+          (beta < 0 & is.finite(box$lower[pos])))
 }
 
 #' Does a resolved prior entry stop a separation (sep_prior_free())?

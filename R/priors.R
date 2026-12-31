@@ -3189,7 +3189,7 @@ block_nlpar <- function(spec, frame, bk) {
   lps <- block_linpreds(frame, bk)
   np <- unique(vapply(lps, function(lp) {
     nl <- spec$responses[[lp[["resp"]]]]$nlpars %||% character(0)
-    if (lp[["dpar"]] %in% nl) lp[["dpar"]] else ""
+    if (lp_owner_dpar(lp) %in% nl) lp_owner_dpar(lp) else ""
   }, ""))
   np <- np[nzchar(np)]
   if (length(np) == 1L) np else ""
@@ -3205,7 +3205,7 @@ block_nlpar <- function(spec, frame, bk) {
 #' @noRd
 block_dpar <- function(spec, frame, bk) {
   dp <- unique(vapply(block_linpreds(frame, bk), function(lp) {
-    lp_prior_dpar(spec$responses[[lp[["resp"]]]], lp[["dpar"]])
+    lp_prior_dpar(spec$responses[[lp[["resp"]]]], lp_owner_dpar(lp))
   }, ""))
   if (length(dp) == 1L) dp else ""
 }
@@ -3234,7 +3234,7 @@ block_addressed <- function(spec, frame, bk, s) {
   if (!want_np && !want_rs && !want_dp) return(TRUE)
   lps <- block_linpreds(frame, bk)
   if (want_rs && !s$resp %in% vapply(lps, `[[`, "", "resp")) return(FALSE)
-  dp <- vapply(lps, `[[`, "", "dpar")
+  dp <- vapply(lps, lp_owner_dpar, "")
   if (want_np && !identical(block_nlpar(spec, frame, bk), s$nlpar)) {
     return(FALSE)
   }
@@ -3263,7 +3263,7 @@ block_col_prefix <- function(spec, frame, bk) {
     if (is.null(lp) || is.null(cp[["offset"]]) || is.null(cp[["dim"]])) next
     rspec <- spec$responses[[lp[["resp"]]]]
     nl <- rspec$nlpars %||% character(0)
-    dp <- lp[["dpar"]]
+    dp <- lp_owner_dpar(lp)
     cols <- cp[["offset"]] + seq_len(cp[["dim"]])
     cols <- cols[cols <= d]
     out$resp[cols] <- if (multi) lp[["resp"]] else ""
@@ -3430,13 +3430,17 @@ block_sd_coefs <- function(frame, bk) {
 block_col_coefs <- function(bk) {
   d <- bk[["dim"]] %||% 0L
   cf <- bk[["cnms"]] %||% rep(NA_character_, d)
+  done <- integer(0)
   for (cp in bk[["components"]] %||% list()) {
     if (is.null(cp[["offset"]]) || is.null(cp[["cnms"]])) next
     pos <- cp[["offset"]] + seq_along(cp[["cnms"]])
     ok <- pos <= d
-    cf[pos[ok]] <- cp[["cnms"]][ok]
+    cf[pos[ok]] <- cs_coef_name(brms_rename(cp[["cnms"]][ok]), cp[["cs_k"]])
+    done <- c(done, pos[ok])
   }
-  brms_rename(cf)
+  rest <- setdiff(seq_along(cf), done)
+  cf[rest] <- brms_rename(cf[rest])
+  cf
 }
 
 #' A block as a message names it: a `||` or `gr(cor = FALSE)` term as
@@ -5848,9 +5852,7 @@ dpar_shape_refusal <- function(fit, s) {
     paste0("class = \"", s$class, "\", dpar = \"", dp, "\"")
   }
   if (!length(lps)) {
-    have <- unique(vapply(frame[["linpreds"]], function(lp) {
-      lp[["dpar"]]
-    }, ""))
+    have <- unique(vapply(frame[["linpreds"]], lp_owner_dpar, ""))
     ac_cls <- autocor_seam_classes(frame)
     return(paste0(spelling, " names no distributional parameter of ",
                   "this model. It has ", paste(have, collapse = ", "),

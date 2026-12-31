@@ -98,7 +98,7 @@ test_that("se() on a family that cannot read it is refused before data", {
                "reads `sei`, which is not a column of `data`", fixed = TRUE)
 })
 
-test_that("cs() inside a group-level term is refused by name", {
+test_that("cs() inside a group-level term is refused as brms refuses it", {
   # brm:116: R's "could not find function \"cs\"" before
   set.seed(6)
   dd <- data.frame(y = sample(1:3, 60, TRUE), x = rnorm(60),
@@ -107,9 +107,9 @@ test_that("cs() inside a group-level term is refused by name", {
   expect_error(frm(yf ~ x + (cs(x) | g), data = dd, family = categorical()),
                "Category specific effects are not supported for this family",
                fixed = TRUE)
-  expect_error(frm(y ~ x + (cs(x) | g), data = dd, family = sratio()),
-               "is not supported: cs() is a population-level term here",
-               fixed = TRUE)
+  expect_error(frm(y ~ x + (x + cs(1) | g), data = dd, family = sratio()),
+               paste("Please specify category specific effects in separate",
+                     "group-level terms."), fixed = TRUE)
 })
 
 test_that("family(resp = ) and print(links = ) are brms's", {

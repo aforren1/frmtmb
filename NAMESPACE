@@ -269,7 +269,8 @@ export(bf)
 export(brmsfamily)
 export(build_objective, gp_tape_scope, gp_tape_order,
   gp_nugget_message, row_lpdf, with_cs_offsets,
-  cs_offsets_add, update_merge_prior, ce_by_response, resp_refuse_single,
+  cs_offsets_add, resp_lp_dpars, lp_owner_dpar, update_merge_prior,
+  ce_by_response, resp_refuse_single,
   ce_na_vars, autocor_for_newdata,
   us_chol_cor, expand_b, aterms_for_newdata, has_trunc, as_priorlist,
   check_prior_slots, resolve_prior_input, neg_log_prior_fn,

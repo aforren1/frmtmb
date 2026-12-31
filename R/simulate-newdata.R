@@ -286,7 +286,7 @@ sim_newdata_design <- function(fit, rspec, newdata, allow_new_levels) {
   rn <- rspec$resp_name
   est <- fit$estimates
   per <- list()
-  for (dnm in names(rspec$dpars)) {
+  for (dnm in resp_lp_dpars(fit, rspec)) {
     lp <- fit$frame[["linpreds"]][[linpred_key(rn, dnm)]]
     if (is.null(lp) || !is.null(lp[["nl_body"]])) {
       per[[dnm]] <- list(lp = lp, ed = NULL)
@@ -327,7 +327,7 @@ sim_newdata_dpars <- function(fit, rspec, newdata, allow_new_levels, dz,
   rn <- rspec$resp_name
   cvec <- coef_b(fit)
   dp <- list()
-  for (dnm in names(rspec$dpars)) {
+  for (dnm in names(dz$per)) {
     pd <- dz$per[[dnm]]
     if (isTRUE(pd$me_redraw)) {
       # a new row's me() value is drawn per replicate, so this predictor's
@@ -364,7 +364,7 @@ sim_newdata_dpars <- function(fit, rspec, newdata, allow_new_levels, dz,
     dp[[dnm]] <- as.vector(pd$lp[["link"]]$linkinv(eta))
   }
   for (sl in names(dz$cs)) dp[[sl]] <- dz$cs[[sl]]
-  dp
+  cs_groups_join(fit, rn, dp)
 }
 
 #' A residual correlation term rebuilt on the rows of `newdata`.

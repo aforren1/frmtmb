@@ -12,11 +12,8 @@
 #' none). `open` is the resolver's
 #' output, and `shim` is what resolve_bounds() reads the names against.
 #'
-#' Callers that build a box of their own pass no flags, and their box
-#' stays closed: the trust-region rounds of `quad_settle()`, the rounds
-#' of a nested quadrature fit (`quad_nest_fit()`) and `mo_search()`.
-#' Each starts from a converged point, so none is a stop on such an end
-#' that 0.82.0 did not have.
+#' A caller that builds a box of its own carries the flags to it with
+#' open_end_box().
 #'
 #' @noRd
 open_end_flags <- function(bounds, open, shim) {
@@ -44,6 +41,26 @@ open_end_flags <- function(bounds, open, shim) {
   }
   bounds$end_label_lower <- label(open$end_labels$lower)
   bounds$end_label_upper <- label(open$end_labels$upper)
+  bounds
+}
+
+#' The box `lower` to `upper` inside `bounds`, with the flags of
+#' open_end_flags() at the ends the two share. An end of the caller's own,
+#' such as a trust region's, is no end of a prior's support. Without the
+#' flags a nested quadrature fit whose posterior rises without bound
+#' toward a `gamma(0.5, 1)`'s end reported the stop there, where the
+#' Laplace fit is refused.
+#'
+#' @noRd
+open_end_box <- function(bounds, lower, upper) {
+  for (side in c("lower", "upper")) {
+    end <- if (side == "lower") lower else upper
+    same <- end == bounds[[side]]
+    bounds[[side]] <- end
+    for (w in paste0(c("open_", "inf_"), side)) {
+      if (!is.null(bounds[[w]])) bounds[[w]] <- bounds[[w]] & same
+    }
+  }
   bounds
 }
 

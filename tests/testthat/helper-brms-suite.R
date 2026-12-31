@@ -722,12 +722,10 @@ brms_fixture_spec <- function(k) {
                       "brms's Trt is a factor")),
     list(
       brms = "rating ~ x1 + cs(x2) + (cs(x2) || subject), disc ~ 1; sratio",
-      formula = bf(rating ~ x1 + cs(x2) + (1 + x2 || subject)),
+      formula = bf(rating ~ x1 + cs(x2) + (cs(x2) || subject)),
       family = sratio(),
       changed = paste("disc ~ 1 is dropped, since frmtmb's ordinal",
-                      "families have no disc parameter; (cs(x2) || subject)",
-                      "becomes (1 + x2 || subject), since cs() is not",
-                      "available inside a group-level term")),
+                      "families have no disc parameter")),
     list(
       brms = paste("count ~ Age + (1 | gr(patient, by = gender)),",
                    "mu2 ~ Age; mixture(gaussian, exponential)"),

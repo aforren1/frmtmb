@@ -1675,7 +1675,7 @@ default_sd_prefixes <- function(fit, cls = "sd") {
       if (is.null(lp)) next
       rspec <- fit$spec$responses[[lp[["resp"]]]]
       nl <- rspec$nlpars %||% character(0)
-      dp <- lp[["dpar"]]
+      dp <- lp_owner_dpar(lp)
       key <- c(resp = if (multi) lp[["resp"]] else "",
                dpar = default_lp_dpar(rspec, dp),
                nlpar = if (dp %in% nl) dp else "")

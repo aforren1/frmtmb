@@ -678,3 +678,18 @@ test_that("a nested fit with an inner sd at zero says it is at its boundary", {
     expect_lt(exp(fit$estimates$theta[[2]]), 0.01)
   }
 })
+
+test_that("a posterior unbounded at a prior's end is refused as without quadrature", {
+  # the density of gamma(0.5, 1) is infinite at 0, and the slope the data
+  # give is below 0
+  set.seed(4)
+  d <- data.frame(g = factor(rep(1:30, each = 6)), x = rnorm(180),
+                  h = factor(rep(1:90, each = 2)))
+  d$y <- rbinom(180, 1, plogis(-0.5 * d$x + rnorm(30)[d$g]))
+  pr <- set_prior("gamma(0.5, 1)", class = "b", lb = 0)
+  for (q in c(FALSE, TRUE)) {
+    expect_error(suppressWarnings(suppressMessages(
+      frm(y ~ x + (1 | g / h), d, family = bernoulli(), prior = pr,
+          quadrature = q))), "has no maximum here", fixed = TRUE)
+  }
+})

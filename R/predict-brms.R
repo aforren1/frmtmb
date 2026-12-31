@@ -705,7 +705,10 @@ ord_response_has_cs <- function(object, rspec) {
   if (!identical(rspec$family[["type"]], "ordinal")) return(FALSE)
   for (dp in names(rspec$dpars)) {
     lp <- object$frame[["linpreds"]][[linpred_key(rspec$resp_name, dp)]]
-    if (!length(lp[["cs"]])) next
+    if (!length(lp[["cs"]]) &&
+          !length(cs_group_lps(object$frame, rspec$resp_name, dp))) {
+      next
+    }
     tf <- cs_target_family(rspec$family, dp)
     if (!is.null(tf) && tf[["family"]] %in% ord_ordered_families) {
       return(TRUE)
@@ -1057,7 +1060,7 @@ predict_route_check <- function(object, rspecs, newdata, re_formula) {
     }, add = TRUE)
   }
   for (rspec in rspecs) {
-    for (dnm in names(rspec$dpars)) {
+    for (dnm in resp_lp_dpars(object, rspec)) {
       # caught, then raised outside the tryCatch(): raised from its own
       # handler it would meet the error handler around it
       r <- tryCatch(
@@ -1421,7 +1424,7 @@ predict_new_group_spec <- function(object, rspec, newdata, re_formula,
   if (!use_re) return(NULL)
   out <- list()
   hooked <- character(0)
-  for (dnm in names(rspec$dpars)) {
+  for (dnm in resp_lp_dpars(object, rspec)) {
     lp <- object$frame[["linpreds"]][[linpred_key(rspec$resp_name, dnm)]]
     if (is.null(lp) || !is.null(lp[["nl_body"]]) ||
           !is.null(lp[["constant"]]) || is.null(lp[["Z"]])) {
@@ -1598,7 +1601,7 @@ predict_dpar_values <- function(fit, rspec, newdata, re_formula,
   }
   dpars_fn <- function(fit) {
     dpv <- list()
-    for (dnm in names(rspec$dpars)) {
+    for (dnm in resp_lp_dpars(fit, rspec)) {
       off <- new_level_off[[dnm]]
       lp <- fit$frame[["linpreds"]][[linpred_key(resp, dnm)]]
       # the NAMES are kept: they are the data's row names, which every

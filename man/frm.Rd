@@ -703,10 +703,19 @@ monotone function of the predictor's categories, so \code{mo()} gets a test
 of its own against that category basis and \code{y ~ mo(m) + cs(m)} is
 refused.
 
-\code{cs()} is not available with \code{thres(gr = )} or under \code{importance}, and
-\code{cs()} on the LEFT of a bar (\code{(cs(x) | g)}) is the covariance structure
-of the same name, not a category-specific effect. A MULTIVARIATE fit
-takes \code{cs()} in any response: \code{bf(yo ~ x + cs(f)) + bf(yo2 ~ z + cs(f))} fits, and the coefficients carry the response prefix,
+A group-level term takes \code{cs()} too: \code{(cs(1) | g)} gives each level of
+\code{g} one effect per threshold, and \code{(cs(x) | g)} one intercept and one
+slope per threshold. As in brms, \code{cs(x)} has an intercept of its own
+there, and \code{cs(0 + x)} removes it. The coefficients are named
+\code{Intercept[1]} and \code{x[1]} in \code{\link[=ranef]{ranef()}} and \code{\link[=VarCorr]{VarCorr()}}, and all of them
+are correlated unless the bar is \code{||}. As in brms, a \code{cs()} term is the
+only term on the left of its bar: write \code{(x | g) + (cs(1) | g)}. The
+term is refused with \code{mm()} and with \code{gr(by = )}. The covariance
+structure \code{cs()} is another feature: it goes around the bar, as in
+\code{cs(1 + x | g)}.
+
+\code{cs()} is not available with \code{thres(gr = )} or under \code{importance}. A
+MULTIVARIATE fit takes \code{cs()} in any response: \code{bf(yo ~ x + cs(f)) + bf(yo2 ~ z + cs(f))} fits, and the coefficients carry the response prefix,
 \code{yo_fb[1]} in \code{\link[=fixef]{fixef()}} and \code{bcs_yo_fb[1]} in \code{\link[=variables]{variables()}}.
 
 One behavior to know when a \code{cs()} level is rare. The model frame drops

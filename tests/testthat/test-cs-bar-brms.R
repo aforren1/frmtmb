@@ -1,16 +1,11 @@
 # `(cs(1) | g)` with brms attached after frmtmb.
 #
-# Seen to fail on 0.68.1: with brms's cs() on the search
-# path, parse_linpred() protected the call as .frm_cs(1), the refusal
-# did not recognize it, and model.frame() stopped with the internal
-# "variable lengths differ (found for '.frm_cs(1)')"; without brms the
-# refusal was reached.
+# With brms's cs() on the search path the call reaches the parser as
+# .frm_cs(1), and a reader that does not know that name stopped with
+# "variable lengths differ (found for '.frm_cs(1)')".
 #
 # A child process, because the defect is a property of the search path,
 # which test-generic-collision.R explains.
-
-refusal_cs1 <- paste("A category-specific effect inside a group-level",
-                     "term, (cs(1) | g)")
 
 run_child_cs <- function(code) {
   f <- tempfile(fileext = ".R")
@@ -40,23 +35,23 @@ cs_child <- function(attach, family) {
 attach_both <- c("suppressPackageStartupMessages(library(frmtmb))",
                  "suppressPackageStartupMessages(library(brms))")
 
-test_that("(cs(1) | g) gets the refusal with brms attached after frmtmb", {
+test_that("(cs(1) | g) fits with brms attached after frmtmb", {
   skip_on_cran()
   skip_if_not_installed("brms")
   for (fam in c("sratio", "cumulative")) {
     out <- run_child_cs(cs_child(attach_both, fam))
     expect_match(out, "CHILDOK", fixed = TRUE)
-    expect_match(out, refusal_cs1, fixed = TRUE)
+    expect_match(out, "RESULT: FIT", fixed = TRUE)
     expect_false(grepl(".frm_cs", out, fixed = TRUE))
   }
 })
 
-test_that("(cs(1) | g) gets the same refusal without brms (control)", {
+test_that("(cs(1) | g) fits without brms (control)", {
   skip_on_cran()
   out <- run_child_cs(cs_child(
     "suppressPackageStartupMessages(library(frmtmb))", "sratio"))
   expect_match(out, "CHILDOK", fixed = TRUE)
-  expect_match(out, refusal_cs1, fixed = TRUE)
+  expect_match(out, "RESULT: FIT", fixed = TRUE)
 })
 
 test_that("a family without cs() gets brms's words with brms attached", {
