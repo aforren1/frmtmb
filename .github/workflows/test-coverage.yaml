@@ -72,7 +72,7 @@ jobs:
     # coverage". The job's is wide, because on 2026-11-05 apt read Azure's
     # Ubuntu mirror at 29 kB/s and setup took 44 minutes, which cancelled
     # two good runs under a 90-minute job limit
-    timeout-minutes: 185
+    timeout-minutes: 245
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       NOT_CRAN: "true"
@@ -103,10 +103,12 @@ jobs:
         shell: Rscript {0}
       # 74 minutes at 0.79.0 and 90 at 0.89.1, and the suite grows each
       # release. The start check of 0.90.0 adds about 14% to the core
-      # tests where they do not turn it off.
+      # tests where they do not turn it off. 111 minutes on 2026-12-30, and
+      # the same day a slower machine reached 140 minutes, the limit then,
+      # with every test passed: machines differ by up to two times.
       - name: Measure coverage
         id: measure
-        timeout-minutes: 140
+        timeout-minutes: 200
         run: |
           cov <- covr::package_coverage(quiet = FALSE, clean = FALSE,
             install_path = file.path(normalizePath(Sys.getenv("RUNNER_TEMP"),
