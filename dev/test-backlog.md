@@ -6572,6 +6572,7 @@ runs are in `dev/rel089-log.md`, "Final runs".
   digits to 2e-13 and 1.4e-11. A com_poisson fit takes 0.5 s for 2.0 at mean
   20 and 3.4 s for 60.6 at mean 3000. A fit still takes 19 to 55 times a
   negbinomial() fit; compiled sums could cut that and are not built.
+  Compiled sums will not be built (2026-12-31, user decision).
 - LOW. **`compois()` cannot place its rate where the dispersion is
   large and the mean near a whole number.** The mean is then flat in
   the log rate to double precision (`Var(Y) / E[Y]` below 1e-8: mean 1,
@@ -8290,6 +8291,8 @@ Record: `dev/slopecenter-findings.md`.
   with cov = TRUE share the cause: the log-likelihood is 4 to 6 (median)
   above the exact maximum. Most of those fits warn. Decision: refuse them
   too, or keep the warning.
+  CLOSED (2026-12-31, user decision): every latent residual on skew_normal()
+  is refused by frm(), class frmtmb_latres_skew. frm_sample() fits them.
 - **LOW. The Laplace-bias warning of a latent residual reports a shift
   that the residual's parameters do not make.** On the 7075 case it
   said "moves log(sderr) or ar[1] by 354"; at the exact maximum the two
@@ -9554,6 +9557,7 @@ Record: `dev/drawdir-findings.md`.
   3000, 12 seeds. The six pairwise swaps improve 1 seed (2.32), all 23
   orders 1 more (1.11), for 3.4 times the time. Kept pairwise; the help
   states it.
+  CLOSED (2026-12-31, user decision): pairwise stays.
 - **LOW. A lost threshold makes a point flat to the ranking whatever
   the weights' scale.** The standard-error check's list of lost
   parameters depends on the scale of constant case weights (weights
@@ -9942,6 +9946,7 @@ Lane record: `dev/selimit2-findings.md`.
   so the refusal reads the bound right. The choices are to keep it, to fit
   where the bound does not bind (about 60 lines), or the full linear
   constraint (about 20 readers).
+  CLOSED (2026-12-31, user decision): the refusal stays.
 - **LOW. summary() of a mixture gives its weights no standard error.**
   `theta1` and `theta2` print with `Est.Error`, `l-95% CI` and
   `u-95% CI` NA, where `vcov(full = TRUE)` has 0.184 for the log ratio
@@ -10371,6 +10376,7 @@ Record: `dev/wcheck2-findings.md`.
   Decision (2026-12-30): an exact rule needs bounded least squares only. It
   agrees with all 63 refusals and finds 14 more of 240 models, all of which
   warn now, so it turns warned fits into refusals.
+  CLOSED (2026-12-31, user decision): the warning stays.
 - **LOW. huber with `(1 | g4)` stops at "false convergence (8)" and its
   logLik differs from a fresh evaluation.** In 7 of 10 seeds of the
   review's g4 design the fit ends at code 8, 2 of them with "Standard
@@ -10389,6 +10395,7 @@ Record: `dev/wcheck2-findings.md`.
   only the log link here.
   Measured (2026-12-30): the likelihood has no maximum, and the fit warns. A
   refusal is a decision.
+  CLOSED (2026-12-31, user decision): the warning stays.
 ### From lane gpfield
 
 - **MEDIUM. `gsigma step 40` (`bf(y ~ gp(x), sigma ~ z)`, dev/gpstop-ng.R
@@ -10410,6 +10417,7 @@ Record: `dev/wcheck2-findings.md`.
   model, is not checked (gp_laplace_tk() returns NULL there).
   Decision (2026-12-30): a wider check adds warnings to models that are
   quiet now.
+  CLOSED (2026-12-31, user decision): the check stays as it is.
 - **LOW. `predict()` under `REML = TRUE` or `profile = TRUE` draws an exact
   field's z to first order** (gp_field_draw_plan() returns NULL there:
   beta is inner and drawn). On the ML route that spread the field at a
@@ -11872,6 +11880,9 @@ CLOSED (2026-12-29): the correlation is at -1 on every draw and nlminb stops at
   start.** At a log of exactly 0 the reason is "flat", with a warning; at
   any other start it is "boundary", with none. One label for both adds a
   warning to fits that are silent now.
+  CLOSED (2026-12-31, user decision): "boundary" at every start, with a
+  message that names the length scale. predict() names the new rows that
+  read it.
 
 ## Reference
 
