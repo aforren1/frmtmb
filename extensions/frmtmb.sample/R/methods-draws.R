@@ -3078,7 +3078,10 @@ log_posterior.frmtmb_draws <- function(object, ...) {
   draws_bayesplot_ns("log_posterior()")$log_posterior(object$stanfit, ...)
 }
 
+# with bayesplot loaded the name is an active binding to its generic,
+# whose first argument is `object`, and roxygen would write that
 #' @rdname draws-diagnostics
+#' @usage rhat(x, ...)
 #' @export
 rhat <- function(x, ...) UseMethod("rhat")
 
@@ -3939,9 +3942,13 @@ restructure.frmtmb_draws <- function(x, ...) {
 #'   `posterior_samples()`, one integer for `nsamples()`, and a
 #'   character vector for `parnames()`.
 #' @name frmtmb-draws-deprecated
+#' @aliases posterior_samples
+#' @usage posterior_samples(x, pars = NA, ...)
 NULL
 
-#' @rdname frmtmb-draws-deprecated
+# documented by the @usage and @aliases above, not from this function:
+# while gratia is loaded the name is an active binding to gratia's
+# generic, and roxygen would write that signature
 #' @export
 posterior_samples <- function(x, pars = NA, ...) {
   UseMethod("posterior_samples")

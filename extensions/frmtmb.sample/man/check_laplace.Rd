@@ -56,6 +56,12 @@ weights, with \code{ml} and \code{wald_se} the weights and delta-method errors
 simplex) has no Wald error (\code{NA}) and is reported in a message rather
 than flagged.
 
+Another parameter can have no Wald error either: a coefficient that
+separates the outcomes, a threshold that no row places, or a group
+standard deviation at zero. A message names it. Its \code{sd_ratio} is
+\code{NaN}, and its \code{z_shift} starts from the point where the optimizer
+stopped, so do not read either as agreement.
+
 That is also why it samples CENTERED on an ordinary fit.
 \code{frm_sample()}'s non-centered
 parameterization (see Reparameterization there) is offered only for

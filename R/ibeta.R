@@ -268,7 +268,7 @@ ibeta_complement <- function(k, z, order) {
 #' those in `(a, b)`: by order, within an order by the count of `u` and
 #' then of `b`.
 #'
-#' The derivative in `u` is `r = +-exp(g)`, with `g` the `lr` of
+#' The derivative in `u` is `+-exp(g)`, with `g` the `lr` of
 #' `ibeta_tail()` for this tail, so the others are those of an
 #' exponential, and the derivatives of `g` are ones already formed. `u`
 #' and not `x`, because they are then bounded at both ends. `whole` is

@@ -674,7 +674,7 @@ pp_pit_out <- function(F1, F0, v, spec, mass = F0 - F1) {
 #' upper edge, the first `x` with `S(x) = 0`: the top of a bounded count
 #' as `qbinom(1)` is, `Inf` for an unbounded one. A continuous bracket
 #' is halved geometrically while its ends are of one sign and far apart
-#' in ratio, so a quantile of 1e-200 in a bracket of [1e-300, 1] is
+#' in ratio, so a quantile of 1e-200 in a bracket of `[1e-300, 1]` is
 #' found in a few dozen steps, and 0 is tested on its own, because a
 #' point mass at zero (a hurdle) is a quantile that halving only
 #' approaches.

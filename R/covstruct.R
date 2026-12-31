@@ -1317,7 +1317,7 @@ gp_position_info <- function(fit, bk) {
 #' position, and the likelihood cannot tell it from the noise at that position.
 #' `r`, the nugget's variance over a position's working noise, is the relative
 #' bias that noise takes on: with one row per position and an estimated `sigma`,
-#' `sigma_read^2 = sigma^2 - 1e-12 sdgp^2`, so `log sigma` moves by `r / 2`
+#' `sigma_read^2 = sigma^2 - 1e-12 sdgp^2`, so `log sigma` moves by `0.5 * r`
 #' against a standard error of about `1 / sqrt(2 m)` over `m` positions. So the
 #' rule is `r` against `sqrt(2 / m)`, one standard error, at its 90th
 #' percentile: a quarter of the positions at low noise moves the fit, where the

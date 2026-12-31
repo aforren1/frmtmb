@@ -1485,7 +1485,7 @@ set_mecor <- function(mecor = TRUE) {
 #' @section Parameters and methods:
 #' The hyperparameters are the template components `meanme`, `logsdme`
 #' (the log of `sdme`) and `thetame` (the correlation parameters). The
-#' Noise-free Terms section of [summary()] reports them on brms's scale
+#' Noise-free Terms section of `summary()` reports them on brms's scale
 #' as `meanme_<coef>`, `sdme_<coef>` and `corme__<coef1>__<coef2>`.
 #' Class `"b"` addresses the `me()` coefficients by their names, for
 #' example `coef = "mexsx"`.
@@ -1530,7 +1530,7 @@ set_mecor <- function(mecor = TRUE) {
 #'   `bf()` reads it at parse time, and the value it contributes is the
 #'   noise-free predictor's coefficient together with the latent values
 #'   and the measurement-model hyperparameters, reachable through
-#'   [fixef()] and the Noise-free Terms section of [summary()]. This
+#'   [fixef()] and the Noise-free Terms section of `summary()`. This
 #'   page itself documents the term grammar and returns nothing.
 #' @name frmtmb-me
 #' @aliases me

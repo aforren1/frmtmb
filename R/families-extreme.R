@@ -251,7 +251,7 @@ log_surv_exp_neg <- function(w) {
 #' `w = 600` the log survivor is `-w` in doubles (`exp(-600) / 2` is
 #' below half an ulp of 600), so it is read at 600 and continued with
 #' slope -1. At `w <= 600` both corrections are exactly 0, and on
-#' [590, 710] the tape value is the uncorrected one to the bit, where
+#' `[590, 710]` the tape value is the uncorrected one to the bit, where
 #' that is finite.
 #'
 #' @noRd

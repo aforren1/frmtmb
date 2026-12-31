@@ -297,7 +297,7 @@ no standard error: \code{"warning"} (default), \code{"ignore"}, or \code{"stop"}
 cost grows with the number of parameters. Without random effects
 it reads the exact Hessian, about one gradient per coefficient,
 with no limit. With random effects it builds the finite-difference
-Hessian, two gradients per outer parameter, which \code{\link[=summary]{summary()}} then
+Hessian, two gradients per outer parameter, which \code{summary()} then
 reuses, when the model has at most 10 outer parameters or those
 gradients are at most a quarter of the objective and gradient
 evaluations the optimizer made. Otherwise the check waits for the
@@ -590,7 +590,7 @@ the fit's, to rounding, is the same model, and no refit runs: two
 components of one family, link and terms with the same priors
 (\code{mixture(cumulative(), cumulative())}), or \code{sratio()} and \code{cratio()}
 under the logit. Three components try every other assignment (5
-refits), four or more the pairwise swaps only. \code{\link[=update]{update()}} is a fit
+refits), four or more the pairwise swaps only. \code{update()} is a fit
 from scratch and runs the swap.
 
 On 320 fits of \code{mixture(cumulative(), cumulative())} and

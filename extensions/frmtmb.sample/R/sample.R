@@ -4369,6 +4369,12 @@ print.frmtmb_draws <- function(x, ...) {
 #' simplex) has no Wald error (`NA`) and is reported in a message rather
 #' than flagged.
 #'
+#' Another parameter can have no Wald error either: a coefficient that
+#' separates the outcomes, a threshold that no row places, or a group
+#' standard deviation at zero. A message names it. Its `sd_ratio` is
+#' `NaN`, and its `z_shift` starts from the point where the optimizer
+#' stopped, so do not read either as agreement.
+#'
 #' That is also why it samples CENTERED on an ordinary fit.
 #' `frm_sample()`'s non-centered
 #' parameterization (see Reparameterization there) is offered only for
@@ -4503,10 +4509,19 @@ check_laplace <- function(fit, chains = 2, iter = 1000, ...) {
   # Wald interval to judge: it is a boundary estimate, named as such
   # (its draws' name: simo_ for a mo() simplex, sbhaz for a baseline)
   face <- attr(mo_tab, "face_full") %||% character(0)
-  flagged <- flagged %in% TRUE & !out$parameter %in% face
+  # sd_ratio is NA without a Wald error, and z_shift is measured from a
+  # stop point rather than a maximum, so neither can clear or flag it
+  no_se <- !is.finite(out$wald_se) & !out$parameter %in% face
+  flagged <- flagged %in% TRUE & !out$parameter %in% face & !no_se
   if (any(flagged)) {
     frm_message("Laplace/Wald approximation questionable for: ",
                 paste(out$parameter[flagged], collapse = ", "))
+  }
+  if (any(no_se)) {
+    frm_message("check_laplace(): no Wald standard error for ",
+                paste(out$parameter[no_se], collapse = ", "),
+                ", so there is no Wald interval to check. diagnose() on ",
+                "the fit gives the reason")
   }
   if (length(face)) {
     frm_message("check_laplace(): ", paste(face, collapse = ", "),

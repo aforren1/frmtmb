@@ -13,8 +13,8 @@
 Every fit that \code{\link[=frm]{frm()}} returns carries \code{fit$cert}, its certificate: a
 verdict on whether the reported point is the maximum and whether its
 standard errors hold. A fit whose verdict is not "certified" says so in
-one condition per level, each of its own class. \code{\link[=summary]{summary()}} and
-\code{\link[=print]{print()}} of a fit give the level in one line, and \code{\link[=diagnose]{diagnose()}} prints
+one condition per level, each of its own class. \code{summary()} and
+\code{print()} of a fit give the level in one line, and \code{\link[=diagnose]{diagnose()}} prints
 the whole certificate.
 }
 \section{Levels}{
@@ -72,7 +72,7 @@ own objective at its point (reason "starts_unread", no parameters
 named) is undetermined too: whether a higher point exists is not
 known. Their standard errors are not finite (\code{NaN}
 in \code{\link[=vcov]{vcov()}} and \code{\link[=confint]{confint()}}, \code{NA} in the random-effect table of
-\code{\link[=summary]{summary()}}); the others keep the inverse of the Hessian with that
+\code{summary()}); the others keep the inverse of the Hessian with that
 direction removed. A separation that only a proper prior holds is
 one: the prior gives the objective a maximum, but the likelihood is
 flat to rounding there. Separation that no prior holds is an edge.

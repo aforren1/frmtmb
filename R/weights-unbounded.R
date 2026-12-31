@@ -652,7 +652,7 @@ prior_support_sides <- function(s) {
 }
 
 #' A block's term as the formula spells it. block_written_label() falls
-#' back to "tt + 0 | g [ar1]" for a covariance-structure wrapper, which
+#' back to `tt + 0 | g [ar1]` for a covariance-structure wrapper, which
 #' is not what the user wrote.
 #'
 #' @noRd

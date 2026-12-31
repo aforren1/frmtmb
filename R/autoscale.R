@@ -2015,7 +2015,7 @@ predictor_ls <- function(lp, z, ok, w = NULL,
 #' with its columns scaled to unit length and its exactly aliased columns
 #' left out (the QR's rank), estimated from the R factor (base::rcond()),
 #' on evenly spaced rows up to `cells` as in predictor_resid_sd(). For
-#' newton_polish(): raw polynomials on x in [1, 2] give 3e5 at degree 5
+#' newton_polish(): raw polynomials on x in `[1, 2]` give 3e5 at degree 5
 #' and 4e6 at degree 6, where nlminb stopped short in silence; sleepstudy
 #' gives 3.4. 1 for a frame with no design.
 #'

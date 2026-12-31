@@ -1347,7 +1347,7 @@ design_alias_tol <- 1e-11
 #' of se_design_null(), the one design_whitener() runs on its rows.
 #'
 #' On the unscaled design the two tests disagreed. On `poly(x, 5, raw =
-#' TRUE)` with x on [1000, 1010] the unscaled QR kept 6 columns where
+#' TRUE)` with x on `[1000, 1010]` the unscaled QR kept 6 columns where
 #' the scaled one found 5 (condition numbers 3e14 to 3.5e16), so the
 #' frame kept a column that design_whitener() then refused, no basis
 #' engaged, and every standard error but one was NaN on 12 of 12 fits of
@@ -1367,7 +1367,7 @@ design_rank_qr <- function(X) {
 #' fixed design the frame keeps whole (design_kappa_keep()).
 #'
 #' A rank test alone kept designs no fit could use. `poly(x, k, raw =
-#' TRUE)` with x on [1000, 1010], degree 5 to 8, seeds 501 to 503: at
+#' TRUE)` with x on `[1000, 1010]`, degree 5 to 8, seeds 501 to 503: at
 #' any tolerance of the scaled test from 1e-11 to 1e-9, 8 of 12 fits
 #' kept designs with condition numbers of 4.7e13 to 2.8e16 and stopped at
 #' "false convergence (8)" with every standard error NaN; the designs
@@ -1436,7 +1436,7 @@ design_center <- function(X) {
 #' under the first spelling of the bound), 32 to 47 log-likelihood units
 #' below the model asked for, with a message that called the design rank
 #' deficient where the data identify both columns.
-#' A raw polynomial on [1000, 1010] is ill-conditioned
+#' A raw polynomial on `[1000, 1010]` is ill-conditioned
 #' centered too, and is still capped.
 #'
 #' @noRd

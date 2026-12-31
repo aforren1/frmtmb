@@ -2403,7 +2403,7 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
 #' into one column per matrix column (`Y.a`, `Y.b`), as
 #' [data.frame()] splits it. marginaleffects 1.0.0 puts the fit's data
 #' in a data.table, which cannot hold a matrix column, so `predictions()`
-#' stopped with "Column 3 ['Y'] is length 600 but column 1 is length
+#' stopped with "Column 3 \['Y'\] is length 600 but column 1 is length
 #' 200". It reads this attribute before it asks insight for the data
 #' (`set_modeldata()` sets the same one); insight's `get_data()`, which
 #' `get_response()` reads, keeps the matrix. `NULL` for any other fit,
@@ -3713,7 +3713,7 @@ sdr_of <- function(fit) {
 #'   cost grows with the number of parameters. Without random effects
 #'   it reads the exact Hessian, about one gradient per coefficient,
 #'   with no limit. With random effects it builds the finite-difference
-#'   Hessian, two gradients per outer parameter, which [summary()] then
+#'   Hessian, two gradients per outer parameter, which `summary()` then
 #'   reuses, when the model has at most 10 outer parameters or those
 #'   gradients are at most a quarter of the objective and gradient
 #'   evaluations the optimizer made. Otherwise the check waits for the
@@ -3982,7 +3982,7 @@ sdr_of <- function(fit) {
 #'   components of one family, link and terms with the same priors
 #'   (`mixture(cumulative(), cumulative())`), or `sratio()` and `cratio()`
 #'   under the logit. Three components try every other assignment (5
-#'   refits), four or more the pairwise swaps only. [update()] is a fit
+#'   refits), four or more the pairwise swaps only. `update()` is a fit
 #'   from scratch and runs the swap.
 #'
 #'   On 320 fits of `mixture(cumulative(), cumulative())` and
@@ -5283,7 +5283,7 @@ opt_coords_warn <- function(obj) {
 #' In the design's coordinates the objective carries the rounding of
 #' the natural intercept, and nlminb's relative tests, which compare a
 #' step with the size of the coordinates, can find no step at the
-#' maximum: a gaussian raw polynomial of degree 8 on [1, 2] stopped there
+#' maximum: a gaussian raw polynomial of degree 8 on `[1, 2]` stopped there
 #' at "false convergence (8)" and warned, where the natural run of 0.79.1
 #' reported convergence (test-curve-illcond.R). From that point the
 #' natural coordinates' tests can pass. nlminb takes a step only where
@@ -6447,7 +6447,7 @@ obj_state_at <- function(obj, par) {
 #'
 #' nlminb's relative function test can pass far from the maximum along
 #' a direction the Hessian barely curves: on raw polynomials of degree
-#' 6 with x on [1, 2] (condition number near 3e14), 19 of 20 fits
+#' 6 with x on `[1, 2]` (condition number near 3e14), 19 of 20 fits
 #' stopped at code 0 and in silence up to 2 log-likelihood units below
 #' lm()'s maximum, 0.5 to 1 standard errors away in every coefficient,
 #' where one Newton step predicted the shortfall to 1 percent.
@@ -6493,7 +6493,7 @@ obj_state_at <- function(obj, par) {
 #' (stats::optimHess(), as sdreport() takes it), in natural units. That
 #' costs `2 p` gradients, each with an inner solve, so it runs only
 #' where nlminb is known to stop short in silence: a near-collinear
-#' fixed design. Raw polynomials with (1 | g), x on [1, 2]: at degree 6,
+#' fixed design. Raw polynomials with (1 | g), x on `[1, 2]`: at degree 6,
 #' 13 of 20 stopped up to 1.1 short at code 0 with no warning, at degree
 #' 7 20 of 20 up to 3.1; with these steps 0 of 40.
 #'
@@ -7880,7 +7880,7 @@ grad_headroom <- function(fit, g, active) {
 #' Nothing but a measured flat direction lets the objective overrule the
 #' prediction. A first version took the best of a few straight probes in
 #' place of any prediction above `tol`, and on a curved valley (y = A
-#' exp(B x), x on [30, 31] or [100, 101]) it called stops 0.003 to 10.5
+#' exp(B x), x on `[30, 31]` or `[100, 101]`) it called stops 0.003 to 10.5
 #' short the maximum, three of them with the code-8 message.
 #'
 #' @noRd

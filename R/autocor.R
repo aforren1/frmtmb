@@ -359,7 +359,7 @@
 #' coordinates that leave the approximation unchanged, so a long series costs
 #' a banded inner Hessian and not a dense one. They are not random effects
 #' of a group: [ranef()] and [VarCorr()] do not list them, and `re_formula =
-#' NA` keeps them, as brms keeps `err`. [summary()] and [confint_varcorr()]
+#' NA` keeps them, as brms keeps `err`. `summary()` and [confint_varcorr()]
 #' report `sderr` and the coefficients, and [variables()] names them as brms
 #' does. Under `frm_sample()` the draws of the latents of `ar(cov = FALSE)`
 #' are brms's `zerr[k]`, one standard normal per row in row order, which
@@ -425,7 +425,7 @@
 #' determined: the standard error of log `sderr` is above 1, or the row's own is
 #' not finite. `ar[1]` at 0.9992 on 2000 rows has a small standard error, and
 #' reports it. At a limit the fit says so with a message of class
-#' `frmtmb_cert_edge`, [summary()] gives `NA` for `Est.Error` and the
+#' `frmtmb_cert_edge`, `summary()` gives `NA` for `Est.Error` and the
 #' interval, and [diagnose()] lists the limit. At `ar[1] = 1` with `sderr = 0`
 #' the data read as `cosy()` or `(1 | group)`, and only the marginal sd is
 #' known. At `ar[1] = -1` they read as one size per group whose sign alternates
@@ -594,7 +594,7 @@
 #' the marginal sd as `sigma`. A method whose answer reads `sigma` or
 #' its coefficients refuses it; one that reads only the mean, such as
 #' [fitted()] or [logLik()], answers, since the model is the same.
-#' [update()] fits it again.
+#' `update()` fits it again.
 #'
 #' [conditional_effects()] with `method = "posterior_predict"` draws its
 #' band at `sigma`, so here at the innovation sd, as brms draws it:

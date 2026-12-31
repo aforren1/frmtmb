@@ -333,7 +333,7 @@ seen in the data, so its chains walk a ridge.
 The latents are integrated by the Laplace approximation, on sparse
 coordinates that leave the approximation unchanged, so a long series costs
 a banded inner Hessian and not a dense one. They are not random effects
-of a group: \code{\link[=ranef]{ranef()}} and \code{\link[=VarCorr]{VarCorr()}} do not list them, and \code{re_formula = NA} keeps them, as brms keeps \code{err}. \code{\link[=summary]{summary()}} and \code{\link[=confint_varcorr]{confint_varcorr()}}
+of a group: \code{\link[=ranef]{ranef()}} and \code{\link[=VarCorr]{VarCorr()}} do not list them, and \code{re_formula = NA} keeps them, as brms keeps \code{err}. \code{summary()} and \code{\link[=confint_varcorr]{confint_varcorr()}}
 report \code{sderr} and the coefficients, and \code{\link[=variables]{variables()}} names them as brms
 does. Under \code{frm_sample()} the draws of the latents of \code{ar(cov = FALSE)}
 are brms's \code{zerr[k]}, one standard normal per row in row order, which
@@ -399,7 +399,7 @@ response's scale, is at a limit only if the fit's numbers say that end is not
 determined: the standard error of log \code{sderr} is above 1, or the row's own is
 not finite. \code{ar[1]} at 0.9992 on 2000 rows has a small standard error, and
 reports it. At a limit the fit says so with a message of class
-\code{frmtmb_cert_edge}, \code{\link[=summary]{summary()}} gives \code{NA} for \code{Est.Error} and the
+\code{frmtmb_cert_edge}, \code{summary()} gives \code{NA} for \code{Est.Error} and the
 interval, and \code{\link[=diagnose]{diagnose()}} lists the limit. At \code{ar[1] = 1} with \code{sderr = 0}
 the data read as \code{cosy()} or \code{(1 | group)}, and only the marginal sd is
 known. At \code{ar[1] = -1} they read as one size per group whose sign alternates
@@ -481,7 +481,8 @@ errors from the exact estimate.
 
 On \code{skew_normal()} with \code{cov = TRUE} expect the warning: 37 of 47 fits gave
 it. In those, the log-likelihood was 5.9 too high in the median, and at most
-32. The skewness ran past 10 in 21 of them, where it was simulated at 1 to 10.
+32. The skewness ran past 10 in 21 of them, where it was simulated at
+1 to 10.
 In 25, \code{sderr} was off the exact estimate by more than a factor of 1.25 or
 \code{ar} by more than 0.3. \code{frm_sample()} samples this model too. Of the 10 fits
 without a warning, 7 were within 0.2 of the exact maximum and 3 were 0.4 to
@@ -573,7 +574,7 @@ A fit saved by frmtmb 0.76.0 or earlier with one of these terms held
 the marginal sd as \code{sigma}. A method whose answer reads \code{sigma} or
 its coefficients refuses it; one that reads only the mean, such as
 \code{\link[=fitted]{fitted()}} or \code{\link[=logLik]{logLik()}}, answers, since the model is the same.
-\code{\link[=update]{update()}} fits it again.
+\code{update()} fits it again.
 
 \code{\link[=conditional_effects]{conditional_effects()}} with \code{method = "posterior_predict"} draws its
 band at \code{sigma}, so here at the innovation sd, as brms draws it:

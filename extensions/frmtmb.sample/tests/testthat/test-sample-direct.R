@@ -655,3 +655,42 @@ test_that("every draws accessor speaks brms's names", {
   # its own
   expect_equal(cl$parameter, setdiff(nm, "sd_g__Intercept"))
 })
+
+test_that("check_laplace() names a parameter with no Wald error", {
+  skip_on_cran()
+  skip_sampler()
+  said <- function(fit, iter) {
+    ms <- character()
+    cl <- allow_warnings(withCallingHandlers(
+      check_laplace(fit, chains = 1, iter = iter, refresh = 0, seed = 1),
+      message = function(m) {
+        ms <<- c(ms, conditionMessage(m))
+        invokeRestart("muffleMessage")
+      }), c("Effective Samples Size", "R-hat", "divergent", "treedepth",
+            "pairs()"))
+    list(cl = cl, ms = ms)
+  }
+  # thres(4) over three observed categories: two thresholds run off, and
+  # their sd_ratio is NaN, which no cut on it can flag
+  set.seed(3)
+  x <- stats::rnorm(200)
+  d <- data.frame(x = x, y = cut(x + stats::rnorm(200),
+                                 c(-Inf, -0.5, 0.5, Inf), labels = FALSE))
+  fit <- allow_warnings(frm(y | thres(4) ~ x, data = d,
+                            family = cumulative("probit")),
+                        "bound response categories that no row takes")
+  r <- said(fit, 200)
+  no_se <- c("b_Intercept[3]", "b_Intercept[4]")
+  expect_identical(r$cl$parameter[!is.finite(r$cl$wald_se)], no_se)
+  m <- grep("no Wald standard error for", r$ms, value = TRUE, fixed = TRUE)
+  expect_length(m, 1L)
+  expect_match(m, paste(no_se, collapse = ", "), fixed = TRUE)
+  expect_false(any(vapply(no_se, function(p) {
+    any(grepl(p, grep("questionable for", r$ms, value = TRUE,
+                      fixed = TRUE), fixed = TRUE))
+  }, NA)))
+  # every threshold placed: nothing to name
+  r <- said(frm(y ~ x, data = d, family = cumulative("probit")), 400)
+  expect_true(all(is.finite(r$cl$wald_se)))
+  expect_false(any(grepl("no Wald standard error", r$ms, fixed = TRUE)))
+})

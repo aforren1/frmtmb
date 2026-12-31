@@ -9,7 +9,7 @@
 \code{bf()} reads it at parse time, and the value it contributes is the
 noise-free predictor's coefficient together with the latent values
 and the measurement-model hyperparameters, reachable through
-\code{\link[=fixef]{fixef()}} and the Noise-free Terms section of \code{\link[=summary]{summary()}}. This
+\code{\link[=fixef]{fixef()}} and the Noise-free Terms section of \code{summary()}. This
 page itself documents the term grammar and returns nothing.
 }
 \description{
@@ -66,7 +66,7 @@ function call, or in the same interaction as \code{mo()} or \code{mi()}.
 
 The hyperparameters are the template components \code{meanme}, \code{logsdme}
 (the log of \code{sdme}) and \code{thetame} (the correlation parameters). The
-Noise-free Terms section of \code{\link[=summary]{summary()}} reports them on brms's scale
+Noise-free Terms section of \code{summary()} reports them on brms's scale
 as \verb{meanme_<coef>}, \verb{sdme_<coef>} and \verb{corme__<coef1>__<coef2>}.
 Class \code{"b"} addresses the \code{me()} coefficients by their names, for
 example \code{coef = "mexsx"}.

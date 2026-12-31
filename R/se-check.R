@@ -126,7 +126,7 @@ fit_outer_hessian <- function(fit, pull = NULL) {
 #' whose step of 1e-3 is absolute: where that step moves a predictor by
 #' much and the gradient is not linear along it, the covariance is wrong
 #' and nothing warns. A poisson GLM with x ~ N(500, 100) had SEs 6.2
-#' percent off, `a * exp(b * x)` with x on 20 + [0, 1] a correlation
+#' percent off, `a * exp(b * x)` with x on 20 + `[0, 1]` a correlation
 #' 0.133 off. The SE check
 #' already reads this Hessian as exact (se_fit_analysis()), so the
 #' covariance and the check now see the same matrix.
@@ -2749,7 +2749,7 @@ se_obj_curv <- function(fit, p, d, fn = NULL) {
 #' the row's own noise, the largest entry of `E` in it (the asymmetry the
 #' run measured), so that its curvature, and whether it is a maximum
 #' there, is the noise's. On a cumulative REML fit of x..x^7 with
-#' `(1 | g)`, x in [1, 2], the first threshold's diagonal read -3.75e-7,
+#' `(1 | g)`, x in `[1, 2]`, the first threshold's diagonal read -3.75e-7,
 #' 5.96e-8 and 9.77e-7 on three draws a few ulps apart, against noise of
 #' 4.3e-7, 3.2e-7 and 1.8e-7, where the objective's own curvature along
 #' it is 1.3069e-9 and the reference's eigenvalue 1.310e-9: the check
@@ -3294,7 +3294,7 @@ se_runoff_labels <- function(lost, cache) {
 #' (attribute `limit`), and, where `N` decays (attribute `runoff`,
 #' se_runoff_lose()), against a share of its standard error
 #' (jc_nonest_null()). With the cosine, a thres() probit fit's P(Y = 3)
-#' was NaN on 11 of 200 rows that the run-off of Intercept[3] moves by
+#' was NaN on 11 of 200 rows that the run-off of `Intercept[3]` moves by
 #' at most 5.6e-9, or 4.0e-7 of the standard error. The
 #' Hessian's own direction of a parameter named here (a unit column, as
 #' `N`'s) is asked the same way, so a row's standard error does not hang

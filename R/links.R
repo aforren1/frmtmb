@@ -561,7 +561,7 @@ log_softplus <- function(eta) {
 #' @noRd
 log_inv_logit <- function(x) -RTMB::logspace_add(0 * x, -x)
 
-#' `log(1 - p)` from a log-odds. The mirror of [log_inv_logit()], and the
+#' `log(1 - p)` from a log-odds. The mirror of `log_inv_logit()`, and the
 #' term every saturating binomial-style density is actually missing.
 #'
 #' @noRd
@@ -655,7 +655,7 @@ dpar_links_signed   <- c("identity", "log", "softplus", "squareplus")
 #' `choices` is what the parameter's support admits, so an out-of-range
 #' link is refused HERE, with the parameter named, rather than at the
 #' first `NaN` in the density where nothing says which link caused it.
-#' A list still passes through to [get_link()], so an extension family
+#' A list still passes through to `get_link()`, so an extension family
 #' can supply a custom link for a dpar exactly as it can for the mean.
 #'
 #' The refusal opens with brms's own sentence, so a message a ported

@@ -34,9 +34,6 @@ nsamples(object, ...)
 \item{pars}{Variable names. A regular expression unless
 \code{fixed = TRUE}; \code{NA} (the default) takes all of them.}
 
-\item{...}{Refused: an argument the method does not have is an error
-naming it.}
-
 \item{fixed}{If \code{TRUE}, \code{pars} names variables exactly.}
 
 \item{add_chain}{If \code{TRUE}, add the \code{chain} and \code{iter} columns brms
@@ -46,6 +43,9 @@ adds.}
 
 \item{as.matrix, as.array}{Return a matrix or a
 draws-by-chains-by-variables array instead of a data frame.}
+
+\item{...}{Refused: an argument the method does not have is an error
+naming it.}
 
 \item{incl_warmup}{If \code{TRUE}, count the iterations the sampler saved,
 warmup included, as brms does. The draws themselves hold the

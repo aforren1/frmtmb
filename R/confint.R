@@ -453,7 +453,7 @@ resolve_par_index <- function(fit, parm, what) {
 #' `set_rescor(TRUE)` (`thetar_*`) and the correlations of a
 #' [logistic_normal()] response (`lncor_raw_*`), which are coordinates of
 #' a row-normalized Cholesky factor, not correlations. Their
-#' natural-scale values and intervals are in [summary()] (`lncor(b,c)`)
+#' natural-scale values and intervals are in `summary()` (`lncor(b,c)`)
 #' and [hypothesis()] (`lncor__b__c`).
 #'
 #' An ordinal fit's thresholds and `cs()` coefficients are internal

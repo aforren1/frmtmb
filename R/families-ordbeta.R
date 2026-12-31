@@ -54,7 +54,7 @@
 #' model can move the parameters that way, the likelihood has no maximum
 #' (under a `log1p` link of `xi`, its supremum is at `xi = -1`): the fit
 #' stops at a large `kappa` or a very negative `xi`, and `kappa`, and
-#' `xi` with no row at 0, have no standard error: `NaN` in [summary()],
+#' `xi` with no row at 0, have no standard error: `NaN` in `summary()`,
 #' [vcov()] and [confint()]. With no row at 0 alone, the rows at 1 read
 #' `xi + kappa`, so a coefficient of `xi` or `kappa` that does not move
 #' it, such as a contrast of `xi ~ g` beside one `kappa`, keeps its

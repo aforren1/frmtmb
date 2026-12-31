@@ -154,7 +154,7 @@ autocor_reserved_names <- function() {
 #' `set_prior(class = "<natural name>")` puts a density on the natural
 #' parameter, carried to `theta` with the log-Jacobian of the map, and
 #' `frmtmb_autocor_pars()` reports the interval, from which
-#' frmtmb.sample takes brms's flat default on it. [summary()] and
+#' frmtmb.sample takes brms's flat default on it. `summary()` and
 #' [confint_varcorr()] give the parameter the delta-method Wald interval
 #' on its natural scale with its ends held inside `(lower, upper)` (type
 #' `"clamped"`).
@@ -200,7 +200,7 @@ autocor_reserved_names <- function() {
 #'   The default is zeros.
 #' @param natural `function(theta, aux)` giving the term's parameters
 #'   on their natural scale, named as brms names them (`lagsar`). It is
-#'   required when `npar` can be positive. [summary()],
+#'   required when `npar` can be positive. `summary()`,
 #'   [confint_varcorr()], [variables()] and [hypothesis()] read it.
 #' @param sigma_varies `TRUE` when the term takes a predicted
 #'   `sigma ~ ...`, so that `whiten` and `unwhiten` receive one `sigma`

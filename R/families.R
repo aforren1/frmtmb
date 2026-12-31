@@ -965,11 +965,11 @@ count_y <- function(name) {
 #' Resolve the `link` argument of a public accessor.
 #'
 #' A family outside frmtmb usually holds only the NAME it wrote in
-#' `links = list(coh = "logit")`, since [get_link()] is not part of the
+#' `links = list(coh = "logit")`, since `get_link()` is not part of the
 #' public surface, so a name is resolved here rather than making that
 #' family carry a link object it has no way to build.
 #'
-#' An object goes through [get_link()] too, rather than being taken on
+#' An object goes through `get_link()` too, rather than being taken on
 #' trust. A list that is not an frmtmb link carries no `logit_eta` and
 #' no `log_eta`, so trusting it means falling back to the plain
 #' arithmetic and returning `-Inf` where the accessor exists to return
@@ -1022,7 +1022,7 @@ robust_logit <- function(dpars, link, name = "mu") {
 }
 
 #' The log mean behind a positive-mean dpar, on the linear-predictor
-#' scale, or NULL as in [robust_logit()]. Only the log link supplies it,
+#' scale, or NULL as in `robust_logit()`. Only the log link supplies it,
 #' where it is the linear predictor itself.
 #'
 #' @noRd
@@ -3194,7 +3194,7 @@ fam_hurdle_negbinomial <- function(link = "log", link_shape = "log",
 nb_mass_above_zero <- function(mu, shape) -expm1(-shape * log1p(mu / shape))
 
 #' Bernoulli family for a 0/1 response, single dpar `mu` (the success
-#' probability). Robust in the linear predictor, as [fam_binomial()]
+#' probability). Robust in the linear predictor, as `fam_binomial()`
 #' describes; separation is this family's normal failure mode, so the
 #' saturating form is exactly the wrong one here.
 #'

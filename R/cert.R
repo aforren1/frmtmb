@@ -16,8 +16,8 @@
 #' Every fit that [frm()] returns carries `fit$cert`, its certificate: a
 #' verdict on whether the reported point is the maximum and whether its
 #' standard errors hold. A fit whose verdict is not "certified" says so in
-#' one condition per level, each of its own class. [summary()] and
-#' [print()] of a fit give the level in one line, and [diagnose()] prints
+#' one condition per level, each of its own class. `summary()` and
+#' `print()` of a fit give the level in one line, and [diagnose()] prints
 #' the whole certificate.
 #'
 #' @section Levels:
@@ -74,7 +74,7 @@
 #'     named) is undetermined too: whether a higher point exists is not
 #'     known. Their standard errors are not finite (`NaN`
 #'     in [vcov()] and [confint()], `NA` in the random-effect table of
-#'     [summary()]); the others keep the inverse of the Hessian with that
+#'     `summary()`); the others keep the inverse of the Hessian with that
 #'     direction removed. A separation that only a proper prior holds is
 #'     one: the prior gives the objective a maximum, but the likelihood is
 #'     flat to rounding there. Separation that no prior holds is an edge.
@@ -254,7 +254,7 @@
 #'
 #' @name frmtmb-certificate
 #' @aliases frmtmb_cert frmtmb_cert_edge frmtmb_cert_short
-#'   frmtmb_cert_undetermined frmtmb_cert_se frmtmb_cert_moved
+#' @aliases frmtmb_cert_undetermined frmtmb_cert_se frmtmb_cert_moved
 #' @seealso [diagnose()], [frmtmb-conditions], [frmtmb_control()]
 #' @examples
 #' set.seed(1)

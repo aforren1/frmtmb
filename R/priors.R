@@ -1350,7 +1350,7 @@ drop_flat_slots <- function(prior) {
 }
 
 #' The bounds-only specifications that box nothing on this model,
-#' dropped as [drop_flat_slots()] drops the flat ones; `NULL` when none
+#' dropped as `drop_flat_slots()` drops the flat ones; `NULL` when none
 #' is left.
 #'
 #' A prior table restates each parameter's interval in `lb` and `ub`

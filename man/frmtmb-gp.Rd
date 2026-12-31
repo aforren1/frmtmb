@@ -8,7 +8,7 @@
 \value{
 \code{gp()} is a formula term, not a free-standing function: \code{bf()}
 reads it at parse time. Its estimates, \code{sdgp} and the length scales, are
-in the Gaussian Process Hyperparameters section of \code{\link[=summary]{summary()}}. This page
+in the Gaussian Process Hyperparameters section of \code{summary()}. This page
 itself documents the term and returns nothing.
 }
 \description{

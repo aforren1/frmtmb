@@ -49,7 +49,7 @@ The default is zeros.}
 
 \item{natural}{\verb{function(theta, aux)} giving the term's parameters
 on their natural scale, named as brms names them (\code{lagsar}). It is
-required when \code{npar} can be positive. \code{\link[=summary]{summary()}},
+required when \code{npar} can be positive. \code{summary()},
 \code{\link[=confint_varcorr]{confint_varcorr()}}, \code{\link[=variables]{variables()}} and \code{\link[=hypothesis]{hypothesis()}} read it.}
 
 \item{sigma_varies}{\code{TRUE} when the term takes a predicted
@@ -212,7 +212,7 @@ one row per parameter, in the order of \code{natural}. Then
 \code{set_prior(class = "<natural name>")} puts a density on the natural
 parameter, carried to \code{theta} with the log-Jacobian of the map, and
 \code{frmtmb_autocor_pars()} reports the interval, from which
-frmtmb.sample takes brms's flat default on it. \code{\link[=summary]{summary()}} and
+frmtmb.sample takes brms's flat default on it. \code{summary()} and
 \code{\link[=confint_varcorr]{confint_varcorr()}} give the parameter the delta-method Wald interval
 on its natural scale with its ends held inside \verb{(lower, upper)} (type
 \code{"clamped"}).

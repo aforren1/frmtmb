@@ -168,7 +168,7 @@
 #'
 #' @return `gp()` is a formula term, not a free-standing function: `bf()`
 #'   reads it at parse time. Its estimates, `sdgp` and the length scales, are
-#'   in the Gaussian Process Hyperparameters section of [summary()]. This page
+#'   in the Gaussian Process Hyperparameters section of `summary()`. This page
 #'   itself documents the term and returns nothing.
 #' @name frmtmb-gp
 #' @aliases frmtmb_gp_nugget frmtmb_gp_laplace
