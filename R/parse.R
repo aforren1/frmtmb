@@ -1597,8 +1597,20 @@ drop_removed_vars <- function(form) {
   }
   tt <- tms(form, FALSE)
   if (is.null(tt)) return(form)
+  new <- formula_from_labels(form, tt, attr(tms(form, TRUE), "term.labels"))
+  if (!length(setdiff(all.vars(form), all.vars(new)))) return(form)
+  tn <- tms(new, FALSE)
+  same <- identical(attr(tn, "term.labels"), attr(tt, "term.labels")) &&
+    identical(attr(tn, "intercept"), attr(tt, "intercept"))
+  if (same) new else form
+}
+
+#' `form` written again as the sum of its term labels `labs`, with a `0`
+#' in front where `tt`, its terms(), has no intercept.
+#'
+#' @noRd
+formula_from_labels <- function(form, tt, labs) {
   vars <- as.list(attr(tt, "variables"))[-1L]
-  labs <- attr(tms(form, TRUE), "term.labels")
   parts <- c(lapply(labs, function(l) {
     e <- str2lang(l)
     bar <- is.call(e) && as.character(e[[1L]])[1L] %in% c("|", "||")
@@ -1606,13 +1618,35 @@ drop_removed_vars <- function(form) {
   }), vars[attr(tt, "offset")])
   int <- attr(tt, "intercept")
   if (int == 0L || !length(parts)) parts <- c(list(int), parts)
-  new <- form
-  reformulas::RHSForm(new) <- Reduce(function(a, b) call("+", a, b), parts)
-  if (!length(setdiff(all.vars(form), all.vars(new)))) return(form)
-  tn <- tms(new, FALSE)
-  same <- identical(attr(tn, "term.labels"), attr(tt, "term.labels")) &&
-    identical(attr(tn, "intercept"), attr(tt, "intercept"))
-  if (same) new else form
+  reformulas::RHSForm(form) <- Reduce(function(a, b) call("+", a, b), parts)
+  form
+}
+
+#' A formula that removes something and holds a special or group-level
+#' term, written as the sum of what is left.
+#'
+#' The parser takes those terms out of a sum one by one, and a `-` in the
+#' sum is lost with the term it was read beside: `y ~ x + s(z) - 1` kept
+#' its intercept. brms reads the labels of terms() here, and so does this.
+#'
+#' @noRd
+resolve_removals <- function(form) {
+  removes <- function(e) {
+    if (!is.call(e) || !is.name(e[[1L]])) return(FALSE)
+    switch(as.character(e[[1L]]), "-" = TRUE,
+           "+" = , "(" = any(vapply(as.list(e)[-1L], removes, NA)), FALSE)
+  }
+  rhs <- reformulas::RHSForm(form)
+  if (!removes(rhs)) return(form)
+  specials <- c(brms_whole_term_specials, "mo", "mi", "me",
+                autocor_term_names(), field_specials())
+  if (!any(c("|", "||") %in% all.names(rhs)) &&
+        !length(called_functions(rhs, specials))) {
+    return(form)
+  }
+  tt <- tryCatch(stats::terms(form), error = function(e) NULL)
+  if (is.null(tt)) return(form)
+  formula_from_labels(form, tt, attr(tt, "term.labels"))
 }
 
 #' Every nested grouping `(x | a/b)` written as brms writes it:
@@ -2033,7 +2067,7 @@ unsub_specials <- function(e, specials) {
 #' @noRd
 parse_linpred <- function(rhs_form, env) {
   environment(rhs_form) <- env
-  rhs_form <- drop_removed_vars(rhs_form)
+  rhs_form <- resolve_removals(drop_removed_vars(rhs_form))
   rhs_form <- drop_twin_bar_terms(rhs_form)
   # after the twin check, which compares terms as written, as brms does
   rhs_form <- expand_slash_groups(rhs_form)
