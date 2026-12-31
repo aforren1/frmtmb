@@ -458,7 +458,9 @@ test_that("the starts of a boundary fit are compared on the centered tape", {
   }
   own_fit <- fake(100, NA, boundary = TRUE)
   starts <- function(cand) {
-    run <- function(ctl, tpl, own = FALSE) if (own) own_fit else cand
+    run <- function(ctl, tpl, own = FALSE, beat = NULL) {
+      if (own) own_fit else cand
+    }
     autoscale_starts(run, function(plan) list(template = 1),
                      frmtmb_control(),
                      list(engaged = FALSE, ms = "plan", rob = NULL))
@@ -471,6 +473,135 @@ test_that("the starts of a boundary fit are compared on the centered tape", {
   expect_message(kept <- starts(fake(99.99, 99.99)),
                  class = "frmtmb_cert_moved")
   expect_identical(kept$opt$objective, 99.99)
+})
+
+test_that("a start that cannot be kept is told so before its checks", {
+  # the checks of a dropped start cost up to as much as its run
+  local_mocked_bindings(autoscale_centered_value = function(fit) fit$cv,
+                        autoscale_fit_sound = function(fit) FALSE)
+  fake <- function(objective, cv = NULL, point = NULL) {
+    structure(list(opt = list(objective = objective, prefit_point = point),
+                   cv = cv, REML = FALSE), class = "frmtmb_fit")
+  }
+  seen <- new.env()
+  starts <- function(own_fit, cand) {
+    seen$beat <- list()
+    run <- function(ctl, tpl, own = FALSE, beat = NULL) {
+      if (own) return(own_fit)
+      seen$beat <- c(seen$beat, list(beat))
+      cand
+    }
+    autoscale_starts(run, function(plan) list(template = 1),
+                     frmtmb_control(),
+                     list(engaged = TRUE, ms = "mean", rob = "median"))
+  }
+  expect_identical(starts(fake(100), fake(99.9995))$opt$objective, 100)
+  expect_equal(seen$beat, list(100 - 1e-3, 100 - 1e-3))
+  expect_message(kept <- starts(fake(100), fake(99.9)),
+                 class = "frmtmb_cert_moved")
+  expect_identical(kept$opt$objective, 99.9)
+  # against a boundary fit the centered value decides, so every start is
+  # checked
+  starts(fake(100, point = list(boundary = TRUE)), fake(100.1, 100.1))
+  expect_identical(seen$beat, list(NULL, NULL))
+  # an interior pre-fit's objective is on the centered tape too: a start
+  # below it on the column's tape alone is not a higher maximum
+  own <- fake(100, point = list(pc = 1))
+  expect_identical(starts(own, fake(99.99, 100.0004))$opt$objective, 100)
+  expect_message(starts(own, fake(99.99, 99.99)),
+                 class = "frmtmb_cert_moved")
+})
+
+test_that("a dropped start is returned without its convergence check", {
+  set.seed(1)
+  d <- data.frame(g = factor(rep(1:12, each = 8)), z = stats::rnorm(96))
+  d$x <- 2000 + 3 * d$z
+  d$y <- stats::rnorm(12)[d$g] + d$z * (1 + stats::rnorm(12, 0, 0.5)[d$g]) +
+    stats::rnorm(96)
+  n <- new.env()
+  chk <- check_convergence
+  fits <- function(gate) {
+    n$n <- 0L
+    starts <- autoscale_starts
+    f <- with_mocked_bindings(
+      frm(y ~ x + (1 + x | g), data = d),
+      check_convergence = function(...) {
+        n$n <- n$n + 1L
+        chk(...)
+      },
+      autoscale_starts = function(run, prefit, control, st, vb = 0L) {
+        starts(function(ctl, tpl, own = FALSE, beat = NULL) {
+          run(ctl, tpl, own = own, beat = if (gate) beat)
+        }, prefit, control, st, vb)
+      })
+    list(f = f, n = n$n)
+  }
+  on <- fits(TRUE)
+  off <- fits(FALSE)
+  # the plain fit and the one from the median, both at the default's end
+  expect_identical(off$n - on$n, 2L)
+  expect_identical(on$f$opt$par, off$f$opt$par)
+  expect_identical(on$f$opt$objective, off$f$opt$objective)
+})
+
+test_that("a boundary pre-fit is judged by its Newton gain", {
+  skip_on_cran()
+  # slopes proportional to their intercepts: the correlation runs to 1 and
+  # the pre-fit stops with a gradient above grad_tol (1e-3 to 8e-2) that a
+  # Newton step gains 1e-8 to 2e-5 from. Refused by the gradient's size,
+  # these fits stopped on the column's tape, up to 6e-3 above their
+  # point's value, and warned; the fit on z gives the boundary message
+  slopes <- function(fam, seed) {
+    set.seed(seed)
+    g <- factor(rep(1:25, each = 12))
+    z <- stats::rnorm(300)
+    b0 <- stats::rnorm(25)
+    d <- data.frame(g = g, z = z, x = 1990 + 5 * z)
+    d$y <- if (fam == "binomial") {
+      stats::rbinom(300, 20, stats::plogis(0.7 * b0[g] + 0.5 * b0[g] * z))
+    } else {
+      1 + b0[g] - 0.7 * b0[g] * z + 0.2 * z + stats::rnorm(300)
+    }
+    d
+  }
+  taken <- 0L
+  for (cs in list(list("binomial", 4), list("binomial", 6),
+                  list("gaussian", 4), list("gaussian", 6))) {
+    d0 <- slopes(cs[[1]], cs[[2]])
+    bin <- cs[[1]] == "binomial"
+    ft <- function(f, d) {
+      frm(f, data = d, family = if (bin) binomial() else gaussian(),
+          REML = !bin)
+    }
+    lhs <- if (bin) "y | trials(20) ~ " else "y ~ "
+    twin <- allow_boundary(ft(stats::as.formula(
+      paste0(lhs, "z + (1 + z | g)")), d0))
+    for (k in 0:2) {
+      d <- d0
+      # a count takes no rounding draw, its column does
+      v <- if (bin) "x" else "y"
+      d[[v]] <- d[[v]] * (1 + 2e-15 * k)
+      warned <- 0L
+      f <- withCallingHandlers(
+        allow_boundary(ft(stats::as.formula(
+          paste0(lhs, "x + (1 + x | g)")), d)),
+        warning = function(w) {
+          warned <<- 1L
+          invokeRestart("muffleWarning")
+        })
+      # a pre-fit that did stop short is refused, and the fit says so
+      if (!isTRUE(f$opt$prefit_point$boundary)) next
+      taken <- taken + 1L
+      expect_identical(warned, 0L)
+      # REML's constant for the column's map is log(5)
+      expect_lt(abs(f$opt$objective - twin$opt$objective -
+                      if (bin) 0 else log(5)), 1e-3)
+      expect_equal(5 * fixef(f)["x", "Est.Error"],
+                   fixef(twin)["z", "Est.Error"], tolerance = 1e-3)
+    }
+  }
+  # judged by the size of the gradient, most of the 12 were refused
+  expect_gt(taken, 8L)
 })
 
 test_that("a year over a few months keeps its group effects' SEs", {

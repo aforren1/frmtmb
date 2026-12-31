@@ -619,3 +619,130 @@ test_that("a fit with no maximum runs no start check and keeps its verdict", {
   expect_length(cert_starts_nomax(list(opt = list()),
                                   list(list(reason = "boundary"))), 0L)
 })
+
+test_that("a start's gradient begins at the modes its value found", {
+  # it began at the fit's modes and repeated the value's inner solve
+  set.seed(1)
+  d <- data.frame(g = factor(rep(1:10, each = 6)), x = stats::rnorm(60))
+  d$y <- stats::rpois(60, exp(0.3 + 0.4 * d$x + stats::rnorm(10, 0, 0.6)[d$g]))
+  f <- frm(y ~ x + (1 | g), data = d, family = poisson(),
+           control = frmtmb_control(starts = 0))
+  before <- obj_state_save(f$obj)
+  env <- f$obj$env
+  # inner Hessians are counted. TMB reads the function's own environment,
+  # so the count goes into its body
+  hess <- env$spHess
+  cn <- new.env()
+  cn$n <- 0
+  hook <- hess
+  body(hook) <- bquote({
+    assign("n", get("n", .(cn)) + 1, .(cn))
+    .(body(hess))
+  })
+  seen <- new.env()
+  seen$at <- list()
+  run <- optimize_obj
+  sc <- function(flip = FALSE) {
+    pts <- cert_starts_points
+    with_mocked_bindings(
+      cert_start_check(f, 6L),
+      cert_starts_points = function(...) {
+        p <- pts(...)
+        if (flip) p[rev(seq_len(nrow(p))), , drop = FALSE] else p
+      },
+      optimize_obj = function(obj, ..., start_par) {
+        q <- as.numeric(start_par)
+        env$spHess <- hook
+        cn$n <- 0
+        obj$fn(q)
+        solve <- cn$n
+        cn$n <- 0
+        g <- obj$gr(q)
+        kept <- identical(env$last.par.best, before$last.par.best)
+        seen$at <- c(seen$at, list(list(solve = solve, grad = cn$n, g = g,
+                                        q = q, kept = kept)))
+        env$spHess <- hess
+        run(obj, ..., start_par = start_par)
+      })
+  }
+  a <- sc()
+  expect_length(seen$at, 6L)
+  for (s in seen$at) {
+    expect_gt(s$solve, 3)
+    expect_identical(s$grad, 1)
+    expect_true(s$kept)
+    # the gradient solved from the fit's modes
+    obj_state_restore(f$obj, before)
+    expect_equal(s$g, as.numeric(f$obj$gr(s$q)), tolerance = 1e-8)
+  }
+  obj_state_restore(f$obj, before)
+  # no start sees the one before it, and the fit's state is as it was
+  b <- sc(flip = TRUE)
+  expect_identical(b$runs[6:1, "evals"], a$runs[, "evals"])
+  expect_equal(b$runs[6:1, "value"], a$runs[, "value"], tolerance = 1e-10)
+  expect_identical(obj_state_save(f$obj), before)
+})
+
+test_that("the starts of a centered fit under a prior run centered", {
+  skip_on_cran()
+  # a decimal date over a few days and a prior on its slope: on the
+  # column's tape all 16 starts stopped 1.98 or more below the maximum
+  # that the fit on the standardized column reaches
+  set.seed(11)
+  g <- factor(rep(1:24, each = 15))
+  z <- stats::rnorm(360)
+  stats::rnorm(360)
+  b0 <- stats::rnorm(24, 0, 0.6)
+  b1 <- stats::rnorm(24, 0, 0.4)
+  d0 <- data.frame(g = g, z = z, x = 2000 + 0.03 * z)
+  d0$y <- 0.5 + b0[g] + (0.3 + b1[g]) * z + stats::rnorm(360)
+  pr <- function(sd, v) {
+    set_prior(sprintf("normal(0, %.17g)", sd), class = "b", coef = v)
+  }
+  twin <- frm(y ~ z + (1 + z | g), data = d0, prior = pr(0.1 * 0.03, "z"))
+  for (k in 0:2) {
+    d <- d0
+    d$y <- d$y * (1 + 2e-15 * k)
+    f <- suppressWarnings(suppressMessages(
+      frm(y ~ x + (1 + x | g), data = d, prior = pr(0.1, "x"))))
+    # the two priors differ by the constant log(0.03)
+    lp <- as.numeric(logLik(f)) +
+      stats::dnorm(fixef(f)["x", "Estimate"], 0, 0.1, log = TRUE)
+    lt <- as.numeric(logLik(twin)) + log(0.03) +
+      stats::dnorm(fixef(twin)["z", "Estimate"], 0, 0.003, log = TRUE)
+    expect_gt(lp, lt - 1e-2)
+    expect_gt(f$cert$evidence$starts$reach, 1)
+  }
+  # the objective those starts climb is the fit's own, prior included
+  ct <- centered_tape(f)
+  o <- centered_prior_obj(ct)
+  expect_equal(o$fn(ct$pc), f$opt$objective, tolerance = 1e-4)
+  num <- vapply(seq_along(ct$pc), function(j) {
+    e <- replace(numeric(length(ct$pc)), j, 1e-5)
+    (o$fn(ct$pc + 0.1 + e) - o$fn(ct$pc + 0.1 - e)) / 2e-5
+  }, 0)
+  expect_equal(o$gr(ct$pc + 0.1), num, tolerance = 1e-4)
+})
+
+test_that("a prior on a correlation keeps the starts on the user's tape", {
+  skip_on_cran()
+  # the prior's modes are where one of the two standard deviations is 0;
+  # from centered starts the fit stopped at the lower one, 0.011 short,
+  # with no warning
+  set.seed(2)
+  g <- factor(rep(1:20, each = 12))
+  z <- stats::rnorm(240)
+  d <- data.frame(g = g, x = 2000 + 3 * z)
+  d$y <- 0.5 + stats::rnorm(20, 0, 0.6)[g] +
+    (0.3 + stats::rnorm(20, 0, 0.4)[g]) * z + stats::rnorm(240)
+  pr <- set_prior("lkj(2)", class = "cor") +
+    set_prior("normal(0, 0.333333)", class = "b", coef = "x")
+  for (k in 0:2) {
+    e <- d
+    e$y <- e$y * (1 + 2e-15 * k)
+    f <- suppressWarnings(suppressMessages(
+      frm(y ~ x + (1 + x | g), data = e, prior = pr)))
+    expect_lt(f$opt$objective, 376.1243)
+    expect_identical(f$cert$evidence$starts$tape, "user")
+  }
+})

@@ -139,11 +139,13 @@ mixture_starts <- function(fit, control, bounds, par_units = NULL,
     }
     0L
   }
+  run_obj <- obj
+  run_obj$gr <- gr_at_value_modes(obj)
   run_from <- function(p) {
     p <- pmin(pmax(p, lower), upper)
     v0 <- tryCatch(quiet(obj$fn(p)), error = function(e) NA_real_)
     if (!is.finite(v0)) return(NULL)
-    o <- tryCatch(quiet(optimize_obj(obj, control, bounds, par_units,
+    o <- tryCatch(quiet(optimize_obj(run_obj, control, bounds, par_units,
                                      start_par = p, tally = tally)),
                   error = function(e) NULL)
     # only a run the optimizer called converged is a maximum to rank; a
@@ -714,9 +716,12 @@ mixture_ord_swap_starts <- function(fit, resp) {
 #' assignments and on 9 with the 3 transpositions alone; on 7 seeds the
 #' best end came from a 3-cycle, above the transpositions'. So K = 3 runs
 #' all 5 (a median 4.75 times the fit, against 7.78 for 10 jittered
-#' starts). From K = 4 all assignments are 23 refits and more, more than
-#' the jittered starts cost, and no K = 4 design was measured, so the
-#' count is held to the transpositions (6 at K = 4).
+#' starts). From K = 4 all assignments are 23 refits and more, so the
+#' count is held to the transpositions (6 at K = 4). On a K = 4 design
+#' (cumulative, sratio, acat and cratio, four classes, n = 3000, 12
+#' seeds) the transpositions ended higher than the default on 1 seed, by
+#' 2.32, and all 23 on 1 more, by 1.11, at a median 3.4 times the
+#' transpositions' time.
 #'
 #' @noRd
 mixture_swap_assignments <- function(K) {

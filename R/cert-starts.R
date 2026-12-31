@@ -200,11 +200,35 @@ cert_admissible <- function(fit, p) {
   isTRUE(ok)
 }
 
+#' An objective's gradient, its inner solve begun at the modes its last
+#' value found where that value was at the same point. TMB begins each
+#' inner solve at the modes of the best value it has seen. In a run from
+#' another start that is the fit's, below every point of the run, so a
+#' gradient repeated the solve its value had made. The values still begin
+#' at the fit's modes: begun at the run's own, fewer starts reached the
+#' maximum on a ridge body under weak priors.
+#'
+#' @noRd
+gr_at_value_modes <- function(obj) {
+  env <- obj$env
+  function(q, ...) {
+    lp <- env$last.par.ok
+    if (length(env$random) &&
+          identical(as.numeric(lp[-env$random]), as.numeric(q))) {
+      best <- env$last.par.best
+      env$last.par.best <- lp
+      on.exit(env$last.par.best <- best)
+    }
+    obj$gr(q, ...)
+  }
+}
+
 #' The start check at the fit's point. Runs `k` starts of nlminb() on the
 #' fit's objective (cert_starts_points() around the cold start, inside
 #' the fit's bounds), reads the value of every end and of the fit's point
-#' (on the centered tape where the fit has one and no prior, whose values
-#' keep the digits the user's tape loses near a singular covariance),
+#' (on the centered tape where the fit has one, plus the prior, whose
+#' values keep the digits the user's tape loses near a singular
+#' covariance),
 #' drops the ends outside the admissible region,
 #' and returns:
 #' `list(k, moved, par, gain, reach, agree, comparable, tape, rejected,
@@ -230,11 +254,9 @@ cert_start_check <- function(fit, k) {
   lo <- rep_len(as.numeric(bd$lower %||% -Inf), np)
   hi <- rep_len(as.numeric(bd$upper %||% Inf), np)
   t0 <- proc.time()[["elapsed"]]
-  # the centered tape (no prior, which that tape leaves out), whose values
-  # keep the digits the user's tape loses near a singular covariance
-  ct <- if (!length(fit$resolved_prior %||% list())) {
-    tryCatch(centered_tape(fit), error = keep_missing(NULL))
-  }
+  # the centered tape, whose values keep the digits the user's tape loses
+  # near a singular covariance
+  ct <- tryCatch(centered_tape(fit), error = keep_missing(NULL))
   if (!is.null(ct) && !identical(length(ct$obj$par), np)) ct <- NULL
   to_c <- function(q) {
     tpl <- outer_into_template(fit$estimates, stats::setNames(q, pn),
@@ -247,10 +269,19 @@ cert_start_check <- function(fit, k) {
   # random slope on a covariate far from 0, every start stopped well below
   # the fit, most with code 0, and a fit at the maximum read as
   # unconfirmed. A box the user's bounds close keeps the user's tape,
-  # where those bounds hold
-  on_c <- !is.null(ct) && all(is.infinite(c(lo, hi)))
+  # where those bounds hold. So does a prior on a correlation: it is
+  # stated on the user's correlation, which is near -1 or 1 wherever the
+  # covariate is far from 0, so it puts the modes where one standard
+  # deviation is 0, and 1 of 17 centered points reached the highest of
+  # them where 13 did on the user's tape
+  cor_prior <- any(vapply(ct$prior, function(e) {
+    identical(e$dist$kind, "lkj")
+  }, NA))
+  on_c <- !is.null(ct) && !cor_prior && all(is.infinite(c(lo, hi)))
+  # that tape carries no prior, which is added in the user's coordinates
+  if (length(ct$prior) && !on_c) ct <- NULL
   if (on_c) {
-    run_obj <- ct$obj
+    run_obj <- centered_prior_obj(ct)
     to_user <- function(q) {
       as.numeric(outer_from_template(ct$raw_tpl(stats::setNames(q, pn)),
                                      obj, fit$frame))
@@ -281,7 +312,8 @@ cert_start_check <- function(fit, k) {
     }
   }
   fn <- value_of(run_obj)
-  gr <- function(q) as.numeric(se_quiet(run_obj$gr(q)))
+  gr_run <- gr_at_value_modes(run_obj)
+  gr <- function(q) as.numeric(se_quiet(gr_run(q)))
   v_user <- fn(p_run)
   # each start runs as the fit's own run does (nlminb, in the fit's units
   # or on the centered tape), once, under nlminb's caps of

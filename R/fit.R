@@ -1486,7 +1486,8 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                           gp_body = is.null(start),
                           starts_cold = is.null(start) && is.null(template),
                           gp_relin = NULL,
-                          multistart = TRUE) {
+                          multistart = TRUE,
+                          beat = NULL) {
   lower_arg <- lower
   upper_arg <- upper
   # The user's own cold start: no caller start and no refit's warm start.
@@ -1525,7 +1526,7 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     # the default's own start runs its standard-error check as before;
     # another start's is run once it is kept
     fit <- autoscale_starts(
-      function(ctl, tpl, own = FALSE) {
+      function(ctl, tpl, own = FALSE, beat = NULL) {
         fit_assembled(spec, frame, bform, cl, REML = REML, start = start,
                       control = ctl, se = se, lower = lower_arg,
                       upper = upper_arg, prior = prior,
@@ -1534,7 +1535,7 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
                       announce_start = announce_start,
                       check_se = own && check_se,
                       gp_body = gp_body, starts_cold = cold_start,
-                      gp_relin = gp_relin, multistart = FALSE)
+                      gp_relin = gp_relin, multistart = FALSE, beat = beat)
       },
       function(plan) {
         autoscale_prefit(spec, frame, bform, cl, REML = REML, start = start,
@@ -2313,6 +2314,17 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
   if (!is.null(imp)) {
     imp_ess_warning(imp$ess$ess, imp$lay, imp$plan[["n_draw"]],
                     control$importance_ess %||% imp_ess_floor)
+  }
+  # one of several starts (autoscale_starts()) that did not end below
+  # `beat` is dropped whatever its verdicts are, and they cost up to as
+  # much as its run
+  if (!is.null(beat) && !isTRUE(fit$opt$objective < beat)) {
+    if (vb) {
+      vb_stage("done", t_fit,
+               paste0("objective ", format(fit$opt$objective, digits = 8),
+                      ", not below the default's; dropped unchecked"))
+    }
+    return(fit)
   }
   # the box the optimizer ran under, which is the caller's bounds MERGED
   # with any a prior spelled; fit$lower and fit$upper hold only the

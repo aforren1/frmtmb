@@ -1170,13 +1170,13 @@ autoscale_fit_sound <- function(fit) {
 #' its own coordinates, called a stop at a boundary (se_boundary_stop()):
 #' every standard error it loses is a boundary one, a Newton step with
 #' the boundary held gains at most `grad_tol`, and nothing else warned;
-#' its largest gradient in its own units is within `grad_tol`; and what
-#' it loses is a boundary of the user's coordinates too: the correlation
-#' of a two-dimensional `us()` block (a covariance is singular in both or
-#' in neither), or a covariance parameter of a block the centering `plan`
-#' leaves alone, whose map is at most a shift. The value carries that
-#' gradient as attribute `grad` and the standard-error analysis as `se`
-#' (prefit_cov_boundary()), with each lost parameter's `kind`.
+#' and what it loses is a boundary of the user's coordinates too: the
+#' correlation of a two-dimensional `us()` block (a covariance is singular
+#' in both or in neither), or a covariance parameter of a block the
+#' centering `plan` leaves alone, whose map is at most a shift. The value
+#' carries its largest gradient in its own units as attribute `grad` and
+#' the standard-error analysis as `se` (prefit_cov_boundary()), with each
+#' lost parameter's `kind`.
 #'
 #' Without the second, a flat `s(w)` beside a year slope, whose sd is at
 #' zero, kept the user's tape, and 4 of 8 such fits at the maximum warned
@@ -1201,14 +1201,10 @@ autoscale_fit_boundary <- function(fit, plan = NULL) {
     return(FALSE)
   }
   g <- max(abs(gv * (fit$par_units %||% 1)))
-  if (!isTRUE(g <= (fit$control$grad_tol %||% 1e-3))) return(FALSE)
-  # a stop at code 0 within grad_tol was not asked by the check
-  ok <- cc$se_boundary_stop %||%
-    tryCatch(se_boundary_stop(fit, g, fit$control, gv),
-             error = keep_missing(FALSE))
-  if (!isTRUE(ok)) return(FALSE)
-  # se_boundary_stop() asks the Newton step only of a nonzero code, and
-  # lets an unusable curvature pass; here it is measured at any code
+  # what the Newton step still gains decides, as in the check itself: at a
+  # correlation of 1 a gradient above grad_tol left 1e-8 to 3e-6 of
+  # log-likelihood, and refusing it by its size sent the fit back to the
+  # user's tape, whose noise it then warned of
   room <- tryCatch(conv_headroom(fit, gv), error = keep_missing(NA_real_))
   if (!isTRUE(room <= (fit$control$grad_tol %||% 1e-3))) return(FALSE)
   an <- tryCatch(se_fit_analysis(fit, force = TRUE),
@@ -1434,30 +1430,41 @@ autoscale_starts_plans <- function(frame, control, REML, quadrature, n_imp,
 autoscale_starts <- function(run, prefit, control, st, vb = 0L) {
   t0 <- vb_now()
   old <- autoscale_capture(run(control, NULL, own = TRUE))
+  tol <- control[["grad_tol"]] %||% 1e-3
+  # a start is kept only where it ends below this, so one that does not is
+  # not checked. A boundary fit's rivals are read on the centered tape,
+  # after their runs
+  at_pre <- !old$error && !is.null(old$value$opt$prefit_point)
+  bnd <- at_pre && isTRUE(old$value$opt$prefit_point$boundary)
+  beat <- if (!old$error && !bnd) old$value$opt$objective - tol
+  if (isTRUE(is.na(beat))) beat <- NULL
   seeded <- function(plan) {
     pre <- prefit(plan)
     if (!is.null(pre$error) || is.null(pre$template)) return(NULL)
-    autoscale_capture(run(control, pre$template))
+    autoscale_capture(run(control, pre$template, beat = beat))
   }
   cand <- list()
   if (st$engaged) {
     cand$raw <- autoscale_capture(
-      run(utils::modifyList(control, list(autoscale = FALSE)), NULL))
+      run(utils::modifyList(control, list(autoscale = FALSE)), NULL,
+          beat = beat))
   } else {
     cand$mean <- seeded(st$ms)
   }
   if (!is.null(st$rob)) cand$median <- seeded(st$rob)
   cand <- Filter(Negate(is.null), cand)
-  # a fit reported at a pre-fit's boundary stop carries the centered
+  # a fit reported at a pre-fit's optimum carries the centered
   # tape's value; another start's objective is the user's tape's, which
   # near a singular covariance read up to 1.9e-3 above its point's value
   # on the centered tape, more than grad_tol. So each is read on the
   # centered tape too (autoscale_centered_value()). One that cannot be
   # read there is not kept: its own value is on the other scale, and a
-  # gain on that scale is no proof that the boundary fit stopped short
-  if (!old$error && isTRUE(old$value$opt$prefit_point$boundary)) {
+  # gain on that scale is no proof that the default's fit stopped short
+  if (at_pre) {
     cand <- lapply(cand, function(r) {
-      if (!r$error) r$cobj <- autoscale_centered_value(r$value)
+      if (!r$error && (is.null(beat) || r$value$opt$objective < beat)) {
+        r$cobj <- autoscale_centered_value(r$value)
+      }
       r
     })
   }
@@ -1465,7 +1472,6 @@ autoscale_starts <- function(run, prefit, control, st, vb = 0L) {
     v <- if (r$error) Inf else r$cobj %||% r$value$opt$objective
     if (is.na(v)) Inf else v
   }
-  tol <- control[["grad_tol"]] %||% 1e-3
   n_old <- sum(!vapply(old$warnings, cert_has_reason, NA,
                        reasons = c("code", "gradient", "gradient_nonfinite")))
   ok <- vapply(cand, function(r) {
@@ -2660,6 +2666,34 @@ centered_prior_hessian <- function(ct, h = 1e-4) {
     }
   }
   H
+}
+
+#' The objective of a fit in its centered coordinates, its prior included:
+#' the centered tape (centered_tape()) plus the prior's term at the
+#' user's parameters, whose gradient is taken by central differences.
+#' The tape itself where there is no prior.
+#'
+#' On `y ~ x + (1 + x | g)` with x = 2000 + 0.03 z and a normal(0, 0.1)
+#' prior on the slope, every start on the user's tape stopped 1.98 or more
+#' below the maximum that the standardized twin reaches.
+#'
+#' @noRd
+centered_prior_obj <- function(ct, h = 1e-4) {
+  obj <- ct$obj
+  if (!length(ct$prior)) return(obj)
+  nlp <- neg_log_prior_fn(ct$prior)
+  f <- function(v) as.numeric(nlp(ct$raw_tpl(v)))
+  k <- length(ct$pc)
+  # the map reads the parameters by name
+  nm <- function(v) stats::setNames(as.numeric(v), names(ct$pc))
+  list(par = obj$par, env = obj$env,
+       fn = function(v) as.numeric(obj$fn(v)) + f(nm(v)),
+       gr = function(v) {
+         as.numeric(obj$gr(v)) + vapply(seq_len(k), function(j) {
+           e <- replace(numeric(k), j, h)
+           (f(nm(v + e)) - f(nm(v - e))) / (2 * h)
+         }, 0)
+       })
 }
 
 #' The Jacobian of the user's outer parameters in the pre-fit's at the
