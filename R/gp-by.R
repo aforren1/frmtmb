@@ -83,10 +83,11 @@
 #' again from the first step that is higher. This runs on your own call
 #' without `start`, and in `refit()` without `start`. On one simulated
 #' grid of 150 fits of `bf(y ~ gp(x), sigma ~ z)` it reached the higher
-#' maximum on the 7 that had stopped 1.4 to 24 below it, and it
-#' multiplied the time of a fit by 2.1 to 2.6 (n 40 to 160), and at n 40
-#' and 80, under `sigma ~ s(z, k = 5)` by 2.1 to 2.3 and for a Gamma
-#' response with `shape ~ z` by 3.1 to 4.0.
+#' maximum on the 7 that had stopped 1.4 to 24 below it. At n 40 and 80
+#' it added 3 to 17 percent to the time of a fit under `sigma ~ z`,
+#' `sigma ~ s(z, k = 5)` and, for a Gamma response, `shape ~ z`. Without
+#' the start check (`frmtmb_control(starts = 0)`), which takes most of
+#' that time, it multiplied the time by 1.4 to 2.4.
 #' Short stops remain: other noise can leave a fit short, and
 #' `gp(by = )` fits can stop short by much more, so compare fits from
 #' other starts (`start = list(theta = )`).
@@ -118,8 +119,20 @@
 #' dimension, and the approximate form takes brms's spectral densities, which
 #' for an anisotropic Matern field weigh each frequency by its own length
 #' scale. So, as in brms, an anisotropic Matern field is not one kernel in its
-#' exact and its approximate form. [frm_extra_cov_deriv()] reads the squared
-#' exponential kernel only.
+#' exact and its approximate form. A `"matern32"` field has no second
+#' derivative and an `"exponential"` field has none at all, so
+#' [frm_extra_cov_deriv()] refuses those.
+#'
+#' @section A level with one position:
+#' With `scale = FALSE`, a level of `gp(x, by = g)` can have rows at one
+#' distinct position only. The likelihood of such a level does not depend on
+#' its length scale, so `frm()` leaves the length scale at its start, gives
+#' it no standard error, and says so. The estimate shown for it has no meaning.
+#' The level's `sdgp` and every other parameter are at the maximum. A prediction
+#' in that level at a position with no rows depends on the length scale, so it
+#' has no standard error (`NaN`) unless `sdgp` is at 0. A prior on
+#' the length scale ([set_prior()], class `lscale`) determines it, as brms's
+#' default prior does. With `scale = TRUE` such a level stops with brms's error.
 #'
 #' @section The Laplace check:
 #' The field of a family that is not gaussian is integrated out by the Laplace

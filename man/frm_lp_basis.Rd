@@ -39,7 +39,10 @@ A list with
 \describe{
 \item{\code{eta}}{the linear predictor, exactly
 \code{frm_linpred(type = "link")}.}
-\item{\code{A}}{\verb{n x p}; \verb{d eta / d coef}.}
+\item{\code{A}}{\verb{n x p}; \verb{d eta / d coef}. One column can hold another
+quantity: the length scale of an exact \code{gp()} that the data do not
+determine. It is not 0 on the rows that depend on the length scale.
+Those rows have no standard error, and \code{V} is 0 in that column.}
 \item{\code{coef_pos}}{length \code{p}; the rows of \code{V} the columns of \code{A}
 belong to, in \code{V}'s own order.}
 \item{\code{V}}{\verb{p x p}; \code{\link[=frm_joint_cov]{frm_joint_cov()}} subset to \code{coef_pos}.}

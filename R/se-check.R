@@ -564,7 +564,9 @@ cov_from_hessian0 <- function(fit, H, E = NULL, exact = FALSE) {
 #' @noRd
 prefit_cov_gp_white <- function(fit, pc) {
   np <- NROW(pc$V)
-  if (!is.null(fit$importance)) return(pc)
+  bks <- Filter(function(bk) identical(bk[["covstruct"]], "gp"),
+                fit$frame[["re_blocks"]] %||% list())
+  if (!length(bks) || !is.null(fit$importance)) return(pc)
   th <- fit$estimates[["theta"]]
   om <- outer_par_map(fit)
   thpos <- which(om$comp == "theta")
@@ -573,8 +575,7 @@ prefit_cov_gp_white <- function(fit, pc) {
     return(pc)
   }
   j <- integer(0)
-  for (bk in fit$frame[["re_blocks"]] %||% list()) {
-    if (!identical(bk[["covstruct"]], "gp")) next
+  for (bk in bks) {
     ti <- bk[["theta_idx"]]
     ti <- ti[!is.na(ti) & ti >= 1L & ti <= length(th)]
     if (length(ti) < 2L) next
@@ -6377,6 +6378,15 @@ jc_nonest_null <- function(jc, G, pos) {
   # it is n^2 numbers (R/joint-sparse.R)
   sp <- inherits(G, "sparseMatrix")
   G <- if (sp) methods::as(G, "CsparseMatrix") else as.matrix(G)
+  if (!sp) {
+    # Every test below is a ratio within a row, so a row is scaled where its
+    # squares underflow: its norm is 0 then, and rounding is over it. An
+    # exact gp() with its sd at 0 loads 1e-291 at a position far from the data
+    low <- which(rowSums(G^2) < 1e-290)
+    top <- apply(abs(G[low, , drop = FALSE]), 1L, max)
+    low <- low[top > 0]
+    G[low, ] <- G[low, , drop = FALSE] / top[top > 0]
+  }
   bad <- rep(FALSE, n)
   fc <- intersect(fl$cols %||% integer(0), seq_len(NCOL(N)))
   oc <- setdiff(seq_len(NCOL(N)), fc)

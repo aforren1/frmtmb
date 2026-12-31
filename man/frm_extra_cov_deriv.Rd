@@ -55,11 +55,12 @@ differentiated before its covariance is formed:
 \itemize{
 \item An exact \code{\link[brms:gp]{gp()}} term's kriging residual. Its derivative's
 covariance is the kernel's closed form,
-\verb{d^o_x d^o_x' k(x, x') - d^o_x k(x, X) K^-1 d^o_x' k(X, x')}, from
-the squared exponential kernel's Hermite-polynomial derivatives. It
+\verb{d^o_x d^o_x' k(x, x') - d^o_x k(x, X) K^-1 d^o_x' k(X, x')}. It
 is not zero at an observed position: the field's slope there is
 not fixed by its value. The nugget is white noise and has no
-derivative, so it is not in this covariance.
+derivative, so it is not in this covariance. A \code{cov = "matern32"}
+field has a first derivative only, and a \code{cov = "exponential"} field
+has none: \code{order} above that stops with an error.
 \item A grouping level the fit never saw (\code{allow_new_levels = TRUE}).
 The design rows of its draw are differenced with the central
 stencil of step \code{eps}, as a design is, and the covariance is then

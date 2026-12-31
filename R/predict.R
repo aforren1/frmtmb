@@ -1824,8 +1824,10 @@ pred_design <- function(fit, lp, newdata, allow_new_levels = FALSE,
         rs <- rs[um]
         Xr[nw, ] <- w[nw] * Xw
         sd2 <- exp(2 * th[1])
+        reads <- gp_krig_reads(thc, bk, Xn[uu, , drop = FALSE], pos, R)
         krig <- list(rows = nw, X = Xn, w = w[nw], Xw = Xw, Ks = Ks, P = P,
-                     rs = rs, theta = thc, sd2 = sd2, bk = bk)
+                     rs = rs, theta = thc, sd2 = sd2, bk = bk,
+                     reads = reads[um, , drop = FALSE])
         extra_var <- numeric(nn)
         # the clamp absorbs roundoff at a position that kriges to
         # nearly an observed one
@@ -2450,10 +2452,73 @@ gp_rows_alike <- function(M, krig) {
   M
 }
 
+#' How far an unseen position's law reads each length scale that no two
+#' fitted positions differ along (gp_flat_scales()): one row per position in
+#' `Xu`, one column per such scale, named by its place in `theta`, or NULL
+#' where the block has none.
+#'
+#' The likelihood does not depend on such a length scale, and the law at a
+#' position off the fitted plane does. As the scale runs from 0 to infinity
+#' the mean there goes from 0 to the fitted field's, and the variance falls
+#' by the share of it the fitted field then explains. The entry is the root
+#' of that share, so it is 0 at a position on the plane, and near 0 where
+#' another dimension's distance already cuts the row off from the data. A
+#' derivative at the estimate does not do: ten length scales out it is 0,
+#' and at a longer length scale the same row reads the data.
+#'
+#' @noRd
+gp_krig_reads <- function(theta, blk, Xu, pos, R) {
+  j <- gp_flat_scales(list(blk))
+  if (!length(j)) return(NULL)
+  out <- vapply(match(j, blk[["theta_idx"]]), function(k) {
+    off <- if (isTRUE(blk[["gp_iso"]])) rep(TRUE, nrow(Xu)) else {
+      Xu[, k - 1L] != pos[1L, k - 1L]
+    }
+    if (is.null(R)) return(as.numeric(off))
+    theta[k] <- gp_far_log
+    Ks <- gp_cross_cov(theta, blk, Xu, pos)
+    off * sqrt(colSums(backsolve(R, t(Ks), transpose = TRUE)^2))
+  }, numeric(nrow(Xu)))
+  matrix(out, nrow(Xu), dimnames = list(NULL, j))
+}
+
+# A log length scale that stands for infinity, and its negative for 0: the
+# square of its exponential is still a double.
+gp_far_log <- 300
+
+#' The length scales of gp_flat_scales() that the fit has no standard error
+#' for, as positions in `theta`. A prior on the length scale determines it.
+#' Where the field's own sd is at 0 the prediction does not depend on them.
+#' The sd is asked and not the length scale's reason: the standard-error
+#' check reads "boundary" for a length scale that is flat both ways wherever
+#' its log is not exactly 0.
+#'
+#' @noRd
+gp_lost_scales <- function(fit, blocks = fit$frame[["re_blocks"]]) {
+  blocks <- Filter(function(bk) length(gp_flat_scales(list(bk))) > 0L,
+                   blocks %||% list())
+  lost <- if (length(blocks)) sdr_of(fit)$se_lost
+  if (!length(lost)) return(integer(0))
+  om <- outer_par_map(fit)
+  why <- lost[match(om$names[om$comp == "theta"], names(lost))]
+  zero <- vapply(blocks, function(bk) {
+    why[bk[["theta_idx"]][1L]] %in% "boundary"
+  }, NA)
+  flat <- gp_flat_scales(blocks[!zero])
+  flat[!is.na(why[flat])]
+}
+
 #' The delta method's columns for one block's curve, whatever `Zc` the
 #' caller holds over the block's coefficients. A smooth or `hsgp()`
 #' coefficient is its `b` entry. An exact `gp()` coefficient goes through
 #' `d cvec / d b` and has `theta` columns of its own.
+#'
+#' Those columns hold the kriging weights at the fitted kernel, so a length
+#' scale the data do not determine has a column of 0 at an unseen position
+#' too. Its column there is how far the row's law moves with it
+#' (gp_krig_reads()), and jc_nonest() finds that the row has no standard
+#' error. The covariance is 0 along a lost parameter, so the column adds
+#' nothing to a variance.
 #'
 #' @noRd
 sm_delta_cols <- function(object, A, coef_pos, Zc, bk, b_pos, th_pos, rrj,
@@ -2466,10 +2531,15 @@ sm_delta_cols <- function(object, A, coef_pos, Zc, bk, b_pos, th_pos, rrj,
   A <- Matrix::cbind2(A, gp_rows_alike(
     as.matrix(Zc %*% rrj$Jb[bk[["c_idx"]], bk[["b_idx"]], drop = FALSE]), krig))
   coef_pos <- c(coef_pos, b_pos[bk[["b_idx"]]])
+  lost <- if (!is.null(krig$reads)) gp_lost_scales(object, list(bk))
   for (tc in rrj$th_cols) {
     if (!tc$j %in% bk[["theta_idx"]]) next
-    A <- Matrix::cbind2(A, gp_rows_alike(
-      as.matrix(Zc %*% tc$dvec[bk[["c_idx"]]]), krig))
+    col <- gp_rows_alike(as.matrix(Zc %*% tc$dvec[bk[["c_idx"]]]), krig)
+    if (tc$j %in% lost) {
+      col[krig$rows, ] <- sqrt(krig$sd2) * abs(krig$w) *
+        krig$reads[, as.character(tc$j)]
+    }
+    A <- Matrix::cbind2(A, col)
     coef_pos <- c(coef_pos, th_pos[tc$j])
   }
   list(A = A, coef_pos = coef_pos)
@@ -6529,14 +6599,14 @@ ord_prob_se <- function(object, rspec, lp, ed, newdata, use_re,
     edg <- lp_eta_design(object, g, newdata, TRUE, allow_new_levels)
     dg <- lp_delta_A(object, g, edg, newdata, TRUE, jc, has_rr, rrj)
     hg <- 1e-5 * pmax(1, abs(CS[, g[["cs_k"]]]))
-    at <- function(s) {
+    moved <- function(s) {
       M <- CS
       M[, g[["cs_k"]]] <- M[, g[["cs_k"]]] + s * hg
       probs(eta, M, extra)
     }
     more[[g[["dpar"]]]] <- list(lp = g, ed = edg, A = as.matrix(dg$A),
                                 pos = dg$coef_pos,
-                                dP = (at(1) - at(-1)) / (2 * hg))
+                                dP = (moved(1) - moved(-1)) / (2 * hg))
   }
 
   # one n x K derivative block per estimated extra parameter, paired
@@ -8639,7 +8709,10 @@ b_coef_labels <- function(fit) {
 #' \describe{
 #'   \item{`eta`}{the linear predictor, exactly
 #'     `frm_linpred(type = "link")`.}
-#'   \item{`A`}{`n x p`; `d eta / d coef`.}
+#'   \item{`A`}{`n x p`; `d eta / d coef`. One column can hold another
+#'     quantity: the length scale of an exact `gp()` that the data do not
+#'     determine. It is not 0 on the rows that depend on the length scale.
+#'     Those rows have no standard error, and `V` is 0 in that column.}
 #'   \item{`coef_pos`}{length `p`; the rows of `V` the columns of `A`
 #'     belong to, in `V`'s own order.}
 #'   \item{`V`}{`p x p`; [frm_joint_cov()] subset to `coef_pos`.}

@@ -140,4 +140,15 @@ test_that("the sampling defaults are brms's sdgp and lscale rows", {
     expect_identical(nrow(m), nrow(b))
     expect_identical(flat(m$prior.x), flat(m$prior.y), info = fm)
   }
+  # a level seen at one x has no distances: brms warns from min() of none
+  # and falls back to normal(0, 0.5)
+  dd$x[dd$f == "c"] <- 2
+  fm <- stats::as.formula("y ~ gp(x, by = f, scale = FALSE)")
+  b <- suppressWarnings(as.data.frame(
+    brms::default_prior(brms::bf(fm), data = dd)))
+  g <- expect_no_warning(as.data.frame(
+    get_prior(frmtmb::bf(fm), data = dd, route = "sample")))
+  one <- function(p) p$prior[p$class == "lscale" & p$coef == "gpxfc"]
+  expect_identical(one(g), "normal(0, 0.5)")
+  expect_identical(one(g), one(b))
 })

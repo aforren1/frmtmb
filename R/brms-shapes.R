@@ -752,6 +752,24 @@ fit_fd_se <- function(fit, f, eps = 1e-5, b_idx = NULL, b_batch = NULL,
         Jn[, th_p[bk[["theta_idx"]]]] <- 0
       }
     }
+    # but a length scale the data do not determine moves an output at an
+    # unseen position, by how much is read over its whole range and not at
+    # the estimate (gp_krig_reads())
+    gone <- th_p[gp_lost_scales(fit)]
+    if (length(gone) && length(jc$boundary) == NCOL(jc$null)) {
+      # no boundary message names it
+      jc$boundary <- jc$boundary &
+        colSums(as.matrix(jc$null)[gone, , drop = FALSE] != 0) == 0
+    }
+    for (j in gone) {
+      mv <- vapply(c(-gp_far_log, gp_far_log), function(t) {
+        v <- v0
+        v[j] <- t
+        abs(as.vector(as.matrix(f(fit_set_outer(fit, v, map)))) -
+              as.vector(m0))
+      }, numeric(length(m0)))
+      Jn[, j] <- pmax(mv[seq_along(m0)], mv[length(m0) + seq_along(m0)])
+    }
     bad <- jc_nonest(jc, Jn, seq_len(p))
     se[bad] <- NaN
     warn <- bad

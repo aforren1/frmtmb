@@ -1227,10 +1227,10 @@ frm <- function(formula, data, family = NULL, REML = FALSE, start = NULL,
     } else {
       # the fit returned can be a refit (a sign probe's, a saddle
       # restart's), which runs unannounced: its gp() warnings are said
-      # here (and the sawtooth scan reads it, since an unannounced refit
-      # skipped it: elf_scan_late())
-      elf_scan_late(gp_end_warn(nl_fit_probed(run_st, frame, st, prior)),
-                    control)
+      # here, after the sawtooth scan it skipped (elf_scan_late()): a fit
+      # on a tooth is no maximum, and its white limit is not told
+      gp_end_warn(elf_scan_late(nl_fit_probed(run_st, frame, st, prior),
+                                control))
     }
   }
   # the tier of the model, read from its spec before the fit: the start

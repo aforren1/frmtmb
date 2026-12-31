@@ -1610,6 +1610,8 @@ brms_lscale_prior <- function(X, plb = 0.01, pub = 0.01) {
   dq <- 0
   for (j in seq_len(ncol(X))) dq <- dq + outer(X[, j], X[, j], "-")^2
   ub <- sqrt(max(dq))
+  # one distinct position: brms's solver fails there and it falls back
+  if (ub == 0) return("normal(0, 0.5)")
   lb <- sqrt(min(dq[dq > 0]))
   lb <- max(lb, 0.01 * ub)
   # brms's pinvgamma(q, shape, scale) is pgamma(1 / q, shape, rate =

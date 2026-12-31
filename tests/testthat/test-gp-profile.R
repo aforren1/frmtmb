@@ -114,6 +114,35 @@ test_that("the profile start reaches the same maximum under sigma ~ s(z)", {
   expect_gt(l1 - as.numeric(logLik(off)), 1)
 })
 
+test_that("the ladder's inner solves are warm, and its point is the tape's", {
+  # each solve starts at the modes of the one before, where TMB's own rule
+  # starts it at the fit's: on Gamma rows that took 1.9 times as long
+  skip_on_cran()
+  set.seed(74000 + 3 * 31 + 40)
+  x <- sort(round(stats::runif(40, 0, 10), 4))
+  z <- stats::rnorm(40)
+  stats::rnorm(40)
+  y0 <- stats::rgamma(40, 400, 400 / exp((sin(x) + 0.4 * sin(10 * x)) / 2))
+  for (k in c(0, 3, 11)) {
+    d <- data.frame(x = x, z = z, y = y0 * (1 + 2e-15 * k))
+    fo <- bf(y ~ gp(x), shape ~ z)
+    local_mocked_bindings(gp_profile_applies = function(frame) FALSE,
+                          .package = "frmtmb")
+    off <- frm(fo, data = d, family = Gamma(link = "log"))
+    obj <- off$obj
+    rs <- obj$env$random.start
+    p <- frmtmb:::gp_profile_relin(obj, off$frame, off$opt$par)
+    expect_identical(obj$env$random.start, rs)
+    expect_false(is.null(p), info = paste(k))
+    # read again on a tape that never saw the ladder
+    fresh <- frm(fo, data = d, family = Gamma(link = "log"),
+                 dry_run = "objective")$obj
+    v <- fresh$fn(p)
+    expect_lt(v, off$opt$objective - 1e-6)
+    expect_equal(as.numeric(v), as.numeric(obj$fn(p)), tolerance = 1e-8)
+  }
+})
+
 test_that("refit() reads the profile start, as a cold fit does", {
   # refit() kept the warm start and skipped the profile start: on a new
   # response it stopped 6.63 nats below a cold fit on that response, at

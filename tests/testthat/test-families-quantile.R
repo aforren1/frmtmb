@@ -420,6 +420,22 @@ test_that("a nonlinear fit that a refit replaced is scanned too", {
   if (!is.null(f$opt$elf_scan)) expect_identical(f$opt$convergence, 1L)
 })
 
+test_that("a tooth the late scan finds is a doubted stop", {
+  # frm() asks the gp() white-limit messages after the late scan, and they
+  # hold back on a stop that is no maximum: the class they read is recorded
+  local_mocked_bindings(elf_sawtooth_mark = function(fit, control, bounds) {
+    list(convergence = 1L, elf_scan = list(message = "tooth", code = 0L))
+  }, .package = "frmtmb")
+  fit <- structure(list(opt = list(convergence = 0L),
+                        cache = new.env(parent = emptyenv())),
+                   class = "frmtmb_fit")
+  fit$cache$conv_classes <- "code"
+  expect_warning(fit <- frmtmb:::elf_scan_late(fit, list()), "tooth",
+                 class = "frmtmb_cert_short")
+  expect_identical(fit$cache$conv_classes, c("code", "laplace_sawtooth"))
+  expect_true(frmtmb:::gp_stop_doubted(fit))
+})
+
 test_that("the sawtooth scan reads only points inside the bounds", {
   skip_on_cran()
   # a bound holds the group sd at smoothing 1, so the fit is the box's

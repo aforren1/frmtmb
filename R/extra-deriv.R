@@ -18,11 +18,12 @@
 #'
 #' * An exact [gp()] term's kriging residual. Its derivative's
 #'   covariance is the kernel's closed form,
-#'   `d^o_x d^o_x' k(x, x') - d^o_x k(x, X) K^-1 d^o_x' k(X, x')`, from
-#'   the squared exponential kernel's Hermite-polynomial derivatives. It
+#'   `d^o_x d^o_x' k(x, x') - d^o_x k(x, X) K^-1 d^o_x' k(X, x')`. It
 #'   is not zero at an observed position: the field's slope there is
 #'   not fixed by its value. The nugget is white noise and has no
-#'   derivative, so it is not in this covariance.
+#'   derivative, so it is not in this covariance. A `cov = "matern32"`
+#'   field has a first derivative only, and a `cov = "exponential"` field
+#'   has none: `order` above that stops with an error.
 #' * A grouping level the fit never saw (`allow_new_levels = TRUE`).
 #'   The design rows of its draw are differenced with the central
 #'   stencil of step `eps`, as a design is, and the covariance is then
@@ -121,15 +122,39 @@ hermite_he <- function(n, z) {
          z^4 - 6 * z^2 + 3)
 }
 
+#' The `n`-th derivative in `u` of a gp() kernel at the distance `rho =
+#' sqrt(u^2 + ...)` and length scale `l`, `n` 1, 2 or 4: an isotropic
+#' block's kernel over every dimension, or one dimension's factor (`rho =
+#' |u|`). With `t = c rho`, `c = sqrt(3) / l` or `sqrt(5) / l`, and `v =
+#' (c u)^2`, each Matern form follows from `dt/du = c^2 u / t`; the ratios
+#' `v / t` go to 0 with the distance.
+#'
+#' @noRd
+gp_kern_du <- function(cov, u, rho, l, n) {
+  if (identical(cov, "exp_quad")) {
+    return((-1 / l)^n * hermite_he(n, u / l) * exp(-rho^2 / (2 * l^2)))
+  }
+  cc <- sqrt(if (cov == "matern32") 3 else 5) / l
+  t <- cc * rho
+  v <- (cc * u)^2
+  vt <- ifelse(t > 0, v / t, 0)
+  p <- if (cov == "matern32") {
+    switch(n, -cc^2 * u, -cc^2 * (1 - vt))
+  } else {
+    switch(n, -cc^2 / 3 * u * (1 + t), -cc^2 / 3 * (1 + t - v), NULL,
+           cc^4 / 3 * (3 - 6 * vt + vt^2 + ifelse(t > 0, vt^2 / t, 0)))
+  }
+  p * exp(-t)
+}
+
 #' The covariance of the `o`-th derivative in `var` of one exact gp()
 #' sub-GP's kriging residual at the rows of `newdata`, in closed form, as
 #' a block `list(rows, C)` over the rows the sub-GP reaches, or `NULL`
 #' when it reaches none or does not depend on `var`.
 #'
-#' With `u = (x - x') / l` along `var`'s dimension, the kernel's
-#' derivatives are `d^o_x c = (-1)^o He_o(u) / l^o c` and
-#' `d^o_x d^o_x' c = (-1)^o He_2o(u) / l^2o c`, times the kernel along
-#' the other dimensions. The residual's derivative has covariance
+#' The kernel reads `u = x - x'` along `var`'s dimension, so `d^o_x c` is
+#' its `o`-th derivative in `u` and `d^o_x d^o_x' c` is `(-1)^o` times the
+#' `2 o`-th (gp_kern_du()). The residual's derivative has covariance
 #' `sd^2 (c^(o,o) - g (C + nugget I)^-1 g')`, `g` the cross derivative
 #' against the fitted positions, times the rows' `by` multipliers.
 #'
@@ -157,12 +182,13 @@ gp_krig_deriv_cov <- function(fit, gi, newdata, env, var, o) {
              "multiplier", call. = FALSE)
   }
   bk <- fit$frame[["re_blocks"]][[gi$block_id]]
-  if (!identical(gp_cov_of(bk), "exp_quad")) {
-    # the exponential field has no derivative, and a Matern field's
-    # derivatives are not the Hermite polynomials taken below
-    frm_stop("frm_extra_cov_deriv(): the derivative of a gp() term in `",
-             var, "` is for the squared exponential kernel only; this ",
-             "term has cov = \"", gp_cov_of(bk), "\"", call. = FALSE)
+  cov <- gp_cov_of(bk)
+  most <- switch(cov, exponential = 0L, matern32 = 1L, 2L)
+  if (o > most) {
+    frm_stop("frm_extra_cov_deriv(): a gp() field with cov = \"", cov,
+             "\" has no ", if (o == 1L) "first" else "second",
+             " derivative in `", var, "`: its kernel is too rough at a ",
+             "distance of 0", call. = FALSE)
   }
   w <- gp_by_mult(gi$by, newdata, env, n)
   on <- which(w != 0)
@@ -174,21 +200,27 @@ gp_krig_deriv_cov <- function(fit, gi, newdata, env, var, o) {
   th <- fit$estimates[["theta"]][bk[["theta_idx"]]]
   ell <- function(j) if (isTRUE(bk[["gp_iso"]])) exp(th[2]) else
     exp(th[1 + j])
-  # the smooth kernel (no nugget) between two coordinate sets
-  kern <- function(A, B) {
-    Q <- 0
-    for (j in seq_len(ncol(pos))) {
-      Q <- Q + outer(A[, j], B[, j], "-")^2 / (2 * ell(j)^2)
+  # the n-th derivative of the kernel (no nugget) between two coordinate
+  # sets, in the first one's coordinate d
+  kern_d <- function(A, B, n) {
+    u <- outer(A[, d], B[, d], "-")
+    rest <- setdiff(seq_len(ncol(pos)), d)
+    if (isTRUE(bk[["gp_iso"]])) {
+      r2 <- u^2
+      for (j in rest) r2 <- r2 + outer(A[, j], B[, j], "-")^2
+      return(gp_kern_du(cov, u, sqrt(r2), ell(d), n))
     }
-    exp(-Q)
+    K <- gp_kern_du(cov, u, abs(u), ell(d), n)
+    for (j in rest) {
+      s <- abs(outer(A[, j], B[, j], "-")) / ell(j)
+      K <- K * if (cov == "exp_quad") exp(-s^2 / 2) else gp_kern_s(s, cov)
+    }
+    K
   }
-  l <- ell(d)
-  g <- kern(Xc, pos) * ((-1)^o / l^o) *
-    hermite_he(o, outer(Xc[, d], pos[, d], "-") / l)
-  # He_2o is even and the kernel symmetric, so this is symmetric as
+  g <- kern_d(Xc, pos, o)
+  # an even derivative of a symmetric kernel, so this is symmetric as
   # computed, and so is the A A' form below: no symmetrizing copy
-  S <- kern(Xc, Xc) * ((-1)^o / l^(2L * o)) *
-    hermite_he(2L * o, outer(Xc[, d], Xc[, d], "-") / l)
+  S <- (-1)^o * kern_d(Xc, Xc, 2L * o)
   thc <- th
   thc[1] <- 0
   K <- unname(cs_entry("gp")$vcov(thc, bk))

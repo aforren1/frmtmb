@@ -1382,7 +1382,7 @@ gp_start <- function(blk) {
 gp_corr <- function(theta, blk) {
   nug <- diag(gp_nugget, nrow(blk[["aux_D2"]][[1]]))
   if (!identical(gp_cov_of(blk), "exp_quad")) {
-    return(gp_kern_d2(blk[["aux_D2"]], theta, blk) + nug)
+    return(gp_square(gp_kern_d2(blk[["aux_D2"]], theta, blk)) + nug)
   }
   Q <- 0
   for (j in seq_along(blk[["aux_D2"]])) {
@@ -1394,7 +1394,17 @@ gp_corr <- function(theta, blk) {
     if (!inherits(rho2, "advector")) rho2 <- max(rho2, .Machine$double.xmin)
     Q <- Q + blk[["aux_D2"]][[j]] / (2 * rho2)
   }
-  exp(-Q) + nug
+  gp_square(exp(-Q)) + nug
+}
+
+#' A correlation read on the tape, which drops the shape of a 1 x 1
+#' matrix: a block with one position, a level of `gp(x, by = g, scale =
+#' FALSE)` seen at one `x`.
+#'
+#' @noRd
+gp_square <- function(K) {
+  if (is.null(dim(K))) dim(K) <- c(1L, 1L)
+  K
 }
 
 #' A gp() block's kernel, brms's `cov =`: "exp_quad" for a block built

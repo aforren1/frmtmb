@@ -677,6 +677,8 @@ elf_scan_late <- function(fit, control) {
   opt <- elf_sawtooth_mark(fit, control, fit$cache$bounds)
   if (!is.null(opt$elf_scan)) {
     fit$opt <- opt
+    # what check_convergence() records of a fit scanned in its turn
+    fit$cache$conv_classes <- c(fit$cache$conv_classes, "laplace_sawtooth")
     cert_signal(opt$elf_scan$message, "laplace_sawtooth")
   }
   fit

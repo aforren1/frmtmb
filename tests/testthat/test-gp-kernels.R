@@ -153,9 +153,89 @@ test_that("matern12 is the exponential kernel, and an unknown one is refused", {
                "not a valid GP covariance kernel")
 })
 
-test_that("a derivative of a Matern field is refused by name", {
+test_that("a kernel's derivatives are the ones differences give", {
+  du <- frmtmb:::gp_kern_du
+  k <- function(cov, u, q, l) {
+    s <- sqrt(u^2 + q) / l
+    if (cov == "exp_quad") exp(-s^2 / 2) else frmtmb:::gp_kern_s(s, cov)
+  }
+  u <- c(-2, -0.7, 0.4, 1.3)
+  h <- 1e-3
+  for (cov in c("exp_quad", "matern32", "matern52")) for (q in c(0, 0.5)) {
+    l <- 0.8
+    f <- function(u) k(cov, u, q, l)
+    rho <- sqrt(u^2 + q)
+    at <- paste(cov, q)
+    d1 <- du(cov, u, rho, l, 1)
+    expect_lt(max(abs(d1 - (f(u + h) - f(u - h)) / (2 * h))), 1e-5,
+              label = at)
+    d2 <- du(cov, u, rho, l, 2)
+    expect_lt(max(abs(d2 - (f(u + h) - 2 * f(u) + f(u - h)) / h^2)), 1e-4,
+              label = at)
+    if (cov == "matern32") next
+    # the fourth from the closed second
+    g <- function(u) du(cov, u, sqrt(u^2 + q), l, 2)
+    d4 <- du(cov, u, rho, l, 4)
+    expect_lt(max(abs(d4 - (g(u + h) - 2 * g(u) + g(u - h)) / h^2)), 1e-3,
+              label = at)
+  }
+  # at a distance of 0 the ratios are limits: -c^2, -c^2 / 3 and c^4
+  expect_equal(du("matern32", 0, 0, 0.8, 2), -3 / 0.8^2)
+  expect_equal(du("matern52", 0, 0, 0.8, 2), -5 / 3 / 0.8^2)
+  expect_equal(du("matern52", 0, 0, 0.8, 4), 25 / 0.8^4)
+})
+
+test_that("a Matern field's derivative covariance is its kernel's", {
+  skip_on_cran()
   d <- gk_data()
-  fit <- frm(bf(y ~ gp(x1, cov = "matern52")), data = d, family = gaussian())
+  nd <- data.frame(x1 = c(0.31, 1.7, 2.6), x2 = c(0.4, 1.1, 0.2))
+  # the residual covariance of the field's differenced values, from the
+  # kernel alone: rows at x1 + h and x1 - h
+  ref <- function(fit, cov, iso, two) {
+    th <- fit$estimates$theta
+    bk <- fit$frame$re_blocks[[1L]]
+    pos <- fit$frame$linpreds[[1L]]$gps[[1L]]$positions
+    ks <- function(s) frmtmb:::gp_kern_s(s, cov)
+    kern <- function(A, B) {
+      dj <- lapply(seq_len(ncol(A)), function(j) outer(A[, j], B[, j], "-"))
+      if (iso) return(ks(sqrt(Reduce(`+`, lapply(dj, `^`, 2))) / exp(th[2])))
+      Reduce(`*`, lapply(seq_along(dj), function(j) {
+        ks(abs(dj[[j]]) / exp(th[1 + j]))
+      }))
+    }
+    h <- 1e-3
+    A <- as.matrix(nd[if (two) c("x1", "x2") else "x1"])
+    up <- lo <- A
+    up[, 1] <- up[, 1] + h
+    lo[, 1] <- lo[, 1] - h
+    P <- rbind(up, lo)
+    L <- cbind(diag(3), -diag(3)) / (2 * h)
+    K <- kern(pos, pos) + diag(1e-12, nrow(pos))
+    G <- L %*% kern(P, pos)
+    exp(2 * th[1]) * (L %*% kern(P, P) %*% t(L) - G %*% solve(K, t(G)))
+  }
+  for (cov in c("matern32", "matern52")) for (m in 1:3) {
+    two <- m > 1L
+    iso <- m < 3L
+    f <- if (m == 1L) bquote(y ~ gp(x1, cov = .(cov))) else
+      bquote(y ~ gp(x1, x2, cov = .(cov), iso = .(iso)))
+    fit <- suppressWarnings(suppressMessages(
+      frm(eval(f), data = d, family = gaussian())))
+    E <- as.matrix(frm_extra_cov_deriv(fit, nd, "x1", order = 1))
+    R <- ref(fit, cov, iso, two)
+    # the reference differences a kernel with a kink in its third
+    # (matern32) derivative, so its own error is of order h
+    expect_lt(max(abs(E - R)), 1e-2 * max(diag(R)), label = paste(cov, m))
+  }
+})
+
+test_that("a derivative a rough field does not have is refused by name", {
+  d <- gk_data()
+  fit <- frm(bf(y ~ gp(x1, cov = "matern32")), data = d, family = gaussian())
+  expect_error(frm_extra_cov_deriv(fit, d[1:3, ], "x1", order = 2),
+               "matern32.*no second derivative")
+  fit <- frm(bf(y ~ gp(x1, cov = "exponential")), data = d,
+             family = gaussian())
   expect_error(frm_extra_cov_deriv(fit, d[1:3, ], "x1"),
-               "squared exponential kernel only")
+               "exponential.*no first derivative")
 })

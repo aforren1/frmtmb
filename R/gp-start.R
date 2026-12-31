@@ -367,7 +367,7 @@ gp_ar_descend <- function(s, cc) {
     identical(b[["covstruct"]], "gp")
   }, NA))[1L]]][["theta_idx"]][1L]
   th0 <- gp_marginal_theta(frame, 0, cc$rho)
-  free <- setdiff(seq_along(th0), i0)
+  free <- setdiff(seq_along(th0), c(i0, gp_flat_scales(blocks)))
   np <- length(cc$phi)
   f <- function(q) {
     th <- th0
@@ -394,6 +394,22 @@ gp_ar_descend <- function(s, cc) {
   tac[s$ar$idx] <- phi
   list(value = cv$value, beta = as.numeric(cv$beta), theta = th,
        betad = array(log(cv$s) + lr / 2), thetaac = as.numeric(tac))
+}
+
+#' The positions in `theta` of the exact gp() length scales no two
+#' positions differ along: a level of `gp(x, by = g, scale = FALSE)` seen
+#' at one `x`, or a coordinate constant over a level's rows. The likelihood
+#' does not read them, and a descent whose gradient is by differences
+#' carries them off on rounding, to 1.7e25 where measured.
+#'
+#' @noRd
+gp_flat_scales <- function(blocks) {
+  unlist(lapply(blocks, function(bk) {
+    if (!identical(bk[["covstruct"]], "gp")) return(NULL)
+    flat <- vapply(bk[["aux_D2"]], function(D) !any(D > 0), NA)
+    if (isTRUE(bk[["gp_iso"]])) flat <- all(flat)
+    bk[["theta_idx"]][-1L][flat]
+  }))
 }
 
 #' The field and random-effect part of the marginal covariance of the means.
@@ -522,10 +538,7 @@ gp_marginal_theta <- function(frame, lsd, rho = NULL) {
     if (identical(bk[["covstruct"]], "gp")) {
       th[bk[["theta_idx"]][1L]] <- lsd
       r <- rho[[as.character(i)]]
-      if (is.null(r)) {
-        r <- sqrt(max(Reduce(`+`, bk[["aux_D2"]]))) / 4
-      }
-      th[bk[["theta_idx"]][-1L]] <- log(r)
+      th[bk[["theta_idx"]][-1L]] <- if (is.null(r)) gp_start(bk)[-1L] else log(r)
     } else {
       si <- cs_entry(bk[["covstruct"]])[["sd_idx"]]
       si <- if (is.function(si)) si(bk) else si
@@ -933,7 +946,7 @@ gp_marginal_polish <- function(s, out) {
   shift <- out$theta[i0]
   th0 <- out$theta
   th0[sds] <- th0[sds] - shift
-  free <- setdiff(seq_along(th0), i0)
+  free <- setdiff(seq_along(th0), c(i0, gp_flat_scales(blocks)))
   f <- function(q) {
     th <- th0
     th[free] <- q[seq_along(free)]
@@ -1852,7 +1865,9 @@ gp_profile_relin <- function(obj, frame, par) {
   }
   keys <- gp_mean_relin_keys(frame)
   bks <- Filter(function(bk) {
-    identical(bk[["covstruct"]], "gp") && gp_block_lp(bk, frame) %in% keys
+    # a field at one position has no length scale to step
+    identical(bk[["covstruct"]], "gp") && gp_block_lp(bk, frame) %in% keys &&
+      any(vapply(bk[["aux_D2"]], function(D) any(D > 0), NA))
   }, frame[["re_blocks"]] %||% list())
   li <- unlist(lapply(bks, function(bk) bk[["theta_idx"]][-1L]))
   if (!length(li)) return(NULL)
@@ -1878,6 +1893,15 @@ gp_profile_relin <- function(obj, frame, par) {
   tol <- 1e-10 * max(1, abs(f0))
   st <- log(gp_profile_step)
   n_down <- max(0L, floor(room / st))
+  # TMB starts each inner solve at the modes of the lowest point it has
+  # seen, which stays the fit's while the steps read above it, and the
+  # gradient solves again from there. The modes of the evaluation before
+  # are nearer, and the gradient's solve is then done where it starts
+  env <- obj$env
+  rs <- env$random.start
+  on.exit(env$random.start <- rs, add = TRUE)
+  env$random.start <- expression(last.par[random])
+  modes <- env$last.par
   for (dir in c(1, -1)) {
     p <- par
     for (k in seq_len(if (dir > 0) gp_profile_up else n_down)) {
@@ -1886,13 +1910,18 @@ gp_profile_relin <- function(obj, frame, par) {
         pp <- p
         pp[-at] <- q
         v <- tryCatch(obj$fn(pp), error = function(e) NaN)
-        if (is.finite(v)) v else NaN
+        if (is.finite(v)) return(v)
+        # a failed solve leaves its last iterate, which is no start
+        env$last.par <- modes
+        NaN
       }
       gr <- function(q) {
         pp <- p
         pp[-at] <- q
         g <- tryCatch(obj$gr(pp), error = function(e) NULL)
-        if (is.null(g)) rep(NaN, length(q)) else as.numeric(g)[-at]
+        if (!is.null(g)) return(as.numeric(g)[-at])
+        env$last.par <- modes
+        rep(NaN, length(q))
       }
       it <- if (k == 1L) 150L else gp_profile_iter
       ctl <- list(iter.max = it, eval.max = 2L * it)
