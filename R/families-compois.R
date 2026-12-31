@@ -34,19 +34,59 @@
 #' @noRd
 compois_cache <- new.env(parent = emptyenv())
 
-#' Log weights of the counts `j`, `nu * log dpois(j, mu)` with
-#' `log(mu) = lmu`. This is `j log(lambda) - nu lgamma(j + 1) - nu mu`;
-#' `dpois()` forms it without the cancellation of `j log(lambda)` against
-#' `nu lgamma(j + 1)`, so a weight keeps its relative precision at a
-#' large mode. Below a mode of 1 the two terms have one sign and do not
-#' cancel, and there the sum is written out: `mu = exp(lmu)` underflows
-#' to 0 from `lmu = -745` (a mean of 0.1 at `nu = 1e-4` has
-#' `lmu = -745.1`), where `dpois(j, 0)` is a point mass at 0.
+#' `lgamma(1:512)`, the log factorials the sums read most.
 #'
 #' @noRd
-cmp_lw <- function(j, mu, nu, lmu) {
-  if (mu < 1) nu * (j * lmu - lgamma(j + 1) - mu) else
-    nu * stats::dpois(j, mu, log = TRUE)
+cmp_lfact <- lgamma(1:512)
+
+#' Log weights at `j`, `nu log(mu^j exp(-mu) / j!)` with `log(mu) = lmu`.
+#' This is `j log(lambda) - nu lgamma(j + 1) - nu mu`; `dgamma()`, whose
+#' density at `mu` with shape `j + 1` is that Poisson mass at any real
+#' `j`, forms it without the cancellation of `j log(lambda)` against `nu
+#' lgamma(j + 1)`, so a weight keeps its relative precision at a large
+#' mode. Below a mode of 30 there is little to cancel, and there the sum
+#' is written out, a tenth of the time: `lgj` is `lgamma(j + 1)`. It has
+#' to be below a mode of 1 in any case: `mu = exp(lmu)` underflows to 0
+#' from `lmu = -745` (a mean of 0.1 at `nu = 1e-4` has `lmu = -745.1`),
+#' where `dgamma()` is a point mass.
+#'
+#' @noRd
+cmp_lw <- function(j, mu, nu, lmu, lgj = lgamma(j + 1)) {
+  if (mu < 30) nu * (j * lmu - lgj - mu) else
+    nu * stats::dgamma(mu, j + 1, log = TRUE)
+}
+
+#' The counts outside which the weights of the whole support are below
+#' `exp(-50)` of the largest, as `c(lowest, highest)`.
+#'
+#' A Poisson log mass at `j` is at most `-mu D(j / mu)`, with
+#' `D(r) = r log(r) - r + 1`, and at the mode at least that less 1, so
+#' the ends solve `nu mu D(r) = 50 + nu`. Above the mode
+#' `D(1 + x) >= x^2 / (2 + 2 x / 3)` puts the first guess past the root,
+#' and Newton steps on the convex `D` come down to it without passing
+#' it; below, `D(1 - x) >= x^2 / 2`. Where the rate is below 1 a weight
+#' is at most `lambda^j` too, which is the nearer end where `nu` is small.
+#' `exp(-50)` leaves the fourth moments their digits: the slowest
+#' decay is a geometric one, whose terms past `exp(-50)` hold 5e-17 of
+#' its fourth moment. Two counts more keep the digits of a second
+#' statistic that is 0 at the counts 0 and 1, where all the mass is at 0.
+#'
+#' @noRd
+cmp_support <- function(llam, lmu, mu, nu) {
+  need <- 50 + nu
+  top <- if (llam < 0) -need / llam else Inf
+  bot <- 0
+  if (mu > 1e-100) {
+    q <- need / (nu * mu)
+    r <- 1 + q / 3 + sqrt(q * (q / 9 + 2))
+    for (i in 1:3) {
+      lr <- log(r)
+      r <- (r - 1 + q) / lr
+    }
+    top <- min(top, mu * r)
+    bot <- max(0, floor(mu * (1 - sqrt(2 * q))))
+  }
+  c(bot, ceiling(top) + 2)
 }
 
 #' How far a sum over counts must reach from its start `s`, the largest
@@ -118,75 +158,190 @@ cmp_lse <- function(a, b) {
   if (is.finite(m)) m + log1p(exp(-abs(a - b))) else m
 }
 
-#' The (a, b) pairs of the central moments of orders 2 to 4, `a` factors
-#' of the count and `b` of `-lgamma(count + 1)`, in the column order of
-#' `cmp_row()`'s derivatives.
+#' The 16-point Gauss rule for a sum over the counts `0..N-1`, `N = 2^m`:
+#' nodes `x` and weights `w` with `sum(w * f(x)) = sum(f(0:(N - 1)))` for
+#' every polynomial `f` up to degree 31. The nodes are the eigenvalues of
+#' the Jacobi matrix of the discrete Chebyshev polynomials (Golub and
+#' Welsch 1969). Built on first use and kept for the session.
 #'
 #' @noRd
-cmp_ab <- list(c(2, 0), c(1, 1), c(0, 2),
-               c(3, 0), c(2, 1), c(1, 2), c(0, 3),
-               c(4, 0), c(3, 1), c(2, 2), c(1, 3), c(0, 4))
-
-#' Sums over one block of terms of the weights `e` times the products
-#' `e1^a e2^b` of `cmp_ab` up to order `order`.
-#'
-#' @noRd
-cmp_products <- function(e, e1, e2, order) {
-  m <- c(3L, 7L, 12L)[order - 1L]
-  pa <- list(e)
-  for (a in seq_len(order)) pa[[a + 1L]] <- pa[[a]] * e1
-  vapply(cmp_ab[seq_len(m)], function(v) {
-    w <- pa[[v[1L] + 1L]]
-    for (i in seq_len(v[2L])) w <- w * e2
-    sum(w)
-  }, 0)
+cmp_rule <- function(m, cache = compois_cache) {
+  nm <- paste0("rule", m)
+  if (is.null(cache[[nm]])) {
+    N <- 2^m
+    k <- 1:15
+    J <- matrix(0, 16L, 16L)
+    J[cbind(k, k + 1L)] <- J[cbind(k + 1L, k)] <-
+      k / 2 * sqrt((N - k) * (N + k) / (4 * k^2 - 1))
+    e <- eigen(J, symmetric = TRUE)
+    assign(nm, list(x = e$values + (N - 1) / 2, w = N * e$vectors[1L, ]^2),
+           envir = cache)
+  }
+  cache[[nm]]
 }
 
-#' Joint cumulants of orders 2 to `order` from the central moments `mom`
-#' (in `cmp_ab` order, already divided by the total weight), as a list
-#' indexed by order.
+#' Where to read the weights to sum them over the counts `lo..hi`: every
+#' count, or past 512 of them the nodes of `cmp_rule()` on panels, as the
+#' counts `j` and what each stands for, `w`.
+#'
+#' A panel is no longer than its distance to -1, where the log weight has
+#' its nearest singularity, and than a drop of the weight by about `e^8`,
+#' by its slope at the near end or its curvature. The rule is then exact
+#' to rounding, and the number of nodes grows with the log of the number
+#' of counts. Panels of 32 counts or fewer are taken in full.
 #'
 #' @noRd
-cmp_kappa <- function(mom, order) {
-  out <- list()
-  if (order >= 2L) out[[2L]] <- mom[1:3]
-  if (order >= 3L) out[[3L]] <- mom[4:7]
-  if (order >= 4L) {
-    m20 <- mom[1L]
-    m11 <- mom[2L]
-    m02 <- mom[3L]
-    out[[4L]] <- c(mom[8L] - 3 * m20^2, mom[9L] - 3 * m20 * m11,
-                   mom[10L] - m20 * m02 - 2 * m11^2, mom[11L] - 3 * m02 * m11,
-                   mom[12L] - 3 * m02^2)
+cmp_grid <- function(lo, hi, lmu, nu) {
+  if (hi - lo < 512) return(list(j = lo:hi, w = 1))
+  j <- w <- list()
+  x <- lo
+  while (x <= hi) {
+    i <- length(j) + 1L
+    len <- min(x + 1, 8 / (nu * abs(lmu - log(x + 1))), 2 * sqrt((x + 1) / nu))
+    m <- floor(log2(min(len, hi - x + 1)))
+    if (m > 5) {
+      r <- cmp_rule(m)
+      j[[i]] <- x + r$x
+      w[[i]] <- r$w
+      x <- x + 2^m
+    } else {
+      j[[i]] <- x:min(x + 31, hi)
+      w[[i]] <- rep(1, length(j[[i]]))
+      x <- x + 32
+    }
+  }
+  list(j = unlist(j), w = unlist(w))
+}
+
+#' The sum of the weights at the counts `j`, each standing for `w`
+#' counts, with the joint cumulants of `(j, -lgamma(j + 1))` under them:
+#' `ls`, the log of the sum of `exp(-nu mu) lambda^j / (j!)^nu`; `m`, the
+#' means less the statistic at `mode`; and `k`, the cumulants of orders 2
+#' to `order` as a list indexed by order, entry `c + 1` of order k with
+#' `c` factors of the second statistic. `count_only = TRUE` gives the
+#' count's own mean, variance and third cumulant in `k[[1]]`.
+#'
+#' `s` is the count with the largest weight. `keep = TRUE` returns the
+#' counts and their weights over that of `s` too, as `j` and `e`, where
+#' one count can hold more than `exp(-1)` of the mass: `cmp_row()` reads
+#' the mass of the others from them.
+#'
+#' @noRd
+cmp_sum <- function(j, w, s, mode, mu, lmu, nu, order,
+                    count_only = FALSE, keep = FALSE) {
+  second <- order > 0L && !count_only
+  lgj <- if (second || mu < 30) {
+    if (length(w) == 1L && j[length(j)] < 512) cmp_lfact[j + 1] else
+      lgamma(j + 1)
+  }
+  ms <- cmp_lw(s, mu, nu, lmu)
+  e <- w * exp(cmp_lw(j, mu, nu, lmu, lgj) - ms)
+  S <- sum(e)
+  out <- list(ls = ms + log(S))
+  if (keep && S < 2.8) {
+    out$j <- j
+    out$e <- e
+  }
+  if (order < 1L) return(out)
+  x <- j - mode
+  m1 <- sum(e * x) / S
+  x <- x - m1
+  xx <- e * x * x
+  if (count_only) {
+    out$k <- list(c(m1 + mode, sum(xx) / S, sum(xx * x) / S))
+    return(out)
+  }
+  y <- lgamma(mode + 1) - lgj
+  m2 <- sum(e * y) / S
+  out$m <- c(m1, m2)
+  if (order < 2L) return(out)
+  y <- y - m2
+  xy <- e * x * y
+  yy <- e * y * y
+  v <- c(sum(xx), sum(xy), sum(yy)) / S
+  out$k <- list(NULL, v)
+  if (order > 2L) {
+    out$k[[3L]] <- c(sum(xx * x), sum(xx * y), sum(yy * x), sum(yy * y)) / S
+  }
+  if (order > 3L) {
+    x2 <- x * x
+    y2 <- y * y
+    out$k[[4L]] <- c(sum(xx * x2), sum(xy * x2), sum(xx * y2), sum(xy * y2),
+                     sum(yy * y2)) / S -
+      c(3 * v[1L] * v[1L], 3 * v[1L] * v[2L], v[1L] * v[3L] + 2 * v[2L]^2,
+        3 * v[3L] * v[2L], 3 * v[3L] * v[3L])
   }
   out
+}
+
+#' `cmp_sum()` over the whole support.
+#'
+#' Where the weights have died out before the count 0, the sum is the
+#' trapezoidal rule at step 1 of a smooth function on the line, and so is
+#' the sum of every `h`-th term, times `h`. For a spread of `sig` counts
+#' the two differ by `2 exp(-2 (pi sig / h)^2)` of the sum (Trefethen and
+#' Weideman 2014), 2e-22 at `sig / h = 1.6`, the least allowed here. That
+#' holds the number of terms to about 70 at any spread. A support that
+#' reaches 0 has a corner there, and is summed on `cmp_grid()`.
+#'
+#' @noRd
+cmp_all <- function(llam, lmu, mu, nu, order, count_only = FALSE,
+                    keep = FALSE) {
+  mode <- floor(mu)
+  r <- cmp_support(llam, lmu, mu, nu)
+  if (r[1L] > 0) {
+    h <- max(1, floor(sqrt(mu / nu) / 1.6))
+    g <- list(j = mode + h * (-((mode - r[1L]) %/% h):((r[2L] - mode) %/% h)),
+              w = h)
+  } else g <- cmp_grid(0, r[2L], lmu, nu)
+  cmp_sum(g$j, g$w, mode, mode, mu, lmu, nu, order, count_only, keep)
+}
+
+#' `cmp_all()` with its terms, kept for the next row at the same
+#' `(llam, nu)`: the CDF and the survivor of one row, the reverse pass of
+#' the rate solve and the mass at its solution, and the rows of one group
+#' or one factor level all read the same sums. The slot is a hash of the
+#' two numbers and the sums are checked against them with
+#' `identical()`, so a collision costs a recomputation, never a wrong
+#' value.
+#'
+#' @noRd
+cmp_all_kept <- function(llam, lmu, mu, nu, order, cache = compois_cache) {
+  if (is.null(cache$all)) {
+    cache$all <- new.env(hash = TRUE, parent = emptyenv(), size = 2^12)
+  }
+  key <- as.character(floor((abs(llam) * 1048583 + nu * 786433) %% 16384))
+  at <- c(llam, nu)
+  e <- cache$all[[key]]
+  if (is.null(e) || e$order < order || !identical(e$at, at)) {
+    e <- list(at = at, order = order,
+              sum = cmp_all(llam, lmu, mu, nu, order, keep = TRUE))
+    assign(key, e, envir = cache$all)
+  }
+  e$sum
 }
 
 #' The COM-Poisson sums of one row, on doubles.
 #'
 #' The weights are `lambda^j / (j!)^nu` with `log(lambda) = llam`, and
 #' the range is the counts `lo..hi` (`hi < 0` for no top). `kind = 0`
-#' gives the log probability of the range, `kind = 1` the log of its
-#' sum, which over `0..Inf` is the log normalizing constant. With
+#' gives the log probability of the range, `kind = 1` the log of the sum
+#' over the whole support, the log normalizing constant. With
 #' `order > 0` the derivatives in `(llam, nu)` follow, order k a vector
 #' of k + 1 (entry `c + 1` differentiated `c` times in `nu`): for
-#' `kind = 1` the cumulants of the range, for `kind = 0` those less the
-#' whole distribution's. `count_only = TRUE`, for the whole support,
-#' gives the mean and variance of the count alone (entry 1 of orders 1
-#' and 2), which is what the mean form's rate solve reads.
+#' `kind = 1` the cumulants of the whole distribution, for `kind = 0`
+#' those of the range less the whole distribution's.
 #'
-#' The range and the counts below and above it are summed apart, each
-#' from its largest weight outward until the bound of `cmp_reach()` puts
-#' what it leaves out below `2^-60` of that weight, so the value is
-#' exact to rounding and a small probability keeps its digits on either
-#' side of the mode. The terms are taken `block` at a time, so memory
-#' does not grow with the spread; past `cap` terms, or a mode above
-#' `1e9`, the row is `NaN` with `limit = TRUE`. A range with no whole
+#' The range is summed from its largest weight outward until the bound of
+#' `cmp_reach()` puts what it leaves out below `2^-60` of that weight, so
+#' the value is exact to rounding. Where the range holds most of the
+#' mass, the counts below and above it are summed too, and the value is
+#' read from them, so a probability near 1 keeps the digits of its log.
+#' A mode above `1e9` is `NaN` with `limit = TRUE`. A range with no whole
 #' count in it has probability 0.
 #'
 #' @noRd
-cmp_row <- function(llam, nu, lo, hi, kind, order = 0L, count_only = FALSE,
-                    tol = 2^-60, cap = 2^24, block = 2^16) {
+cmp_row <- function(llam, nu, lo, hi, kind, order = 0L, tol = 2^-60) {
   out <- list(val = NaN, der = lapply(seq_len(order),
                                       function(k) rep(NaN, k + 1L)),
               limit = FALSE)
@@ -210,109 +365,48 @@ cmp_row <- function(llam, nu, lo, hi, kind, order = 0L, count_only = FALSE,
     return(out)
   }
   mode <- floor(mu)
-  sig <- 1 / sqrt(nu * trigamma(mode + 1))
-  # the pieces: the range itself, the counts below it, the counts above
-  a <- c(lo, if (lo > 0) 0, if (hi >= 0) hi + 1)
-  b <- c(if (hi < 0) Inf else hi, if (lo > 0) lo - 1, if (hi >= 0) Inf)
-  np <- length(a)
-  s <- pmin(pmax(mode, a), b)
-  L <- R <- s
-  for (p in seq_len(np)) {
-    den <- if (s[p] == mode) 1 + sig else 1
-    L[p] <- cmp_reach(s[p], a[p], mu, lmu, nu, sig, den, -1, tol)
-    R[p] <- cmp_reach(s[p], b[p], mu, lmu, nu, sig, den, 1, tol)
-  }
-  if (sum(R - L + 1) > cap) {
-    out$limit <- TRUE
+  if (kind == 0 && lo == 0 && hi < 0) {
+    out$val <- 0
+    out$der <- lapply(out$der, function(v) 0 * v)
     return(out)
   }
-  ms <- vapply(seq_len(np), function(p) cmp_lw(s[p], mu, nu, lmu), 0)
-  lg0 <- lgamma(mode + 1)
-  need_all <- kind == 0 && np > 1L
-  first <- order >= 1L
-  second <- !count_only
-  # the terms of piece p from count j0, at most `block` of them
-  terms <- function(p, j0) {
-    j <- seq(j0, min(j0 + block - 1, R[p]))
-    e <- exp(cmp_lw(j, mu, nu, lmu) - ms[p])
-    list(e = e, d1 = j - mode,
-         d2 = if (first && second) lg0 - lgamma(j + 1) else 0)
-  }
-  starts <- lapply(seq_len(np), function(p) seq(L[p], R[p], by = block))
-  hold <- sum(R - L + 1) <= block
-  kept <- vector("list", np)
-  S0 <- S1 <- S2 <- numeric(np)
-  for (p in seq_len(np)) {
-    for (j0 in starts[[p]]) {
-      t <- terms(p, j0)
-      if (hold) kept[[p]] <- t
-      S0[p] <- S0[p] + sum(t$e)
-      if (first && (p == 1L || need_all)) {
-        S1[p] <- S1[p] + sum(t$e * t$d1)
-        if (second) S2[p] <- S2[p] + sum(t$e * t$d2)
-      }
-    }
-  }
-  ls <- ms + log(S0)
-  lin <- ls[1L]
-  lout <- -Inf
-  for (p in seq_len(np)[-1L]) lout <- cmp_lse(lout, ls[p])
-  out$val <- if (kind == 0) {
-    if (is.finite(lout)) {
-      d <- lout - lin
-      -(max(d, 0) + log1p(exp(-abs(d))))
-    } else 0
-  } else lin + nu * mu
-  if (!first) return(out)
-  get <- function(p, j0) if (hold) kept[[p]] else terms(p, j0)
-  m_in <- c(S1[1L], S2[1L]) / S0[1L]
-  if (count_only) {
-    out$der[[1L]] <- c(m_in[1L] + mode, NaN)
-    if (order >= 2L) {
-      v <- 0
-      for (j0 in starts[[1L]]) {
-        t <- get(1L, j0)
-        e1 <- t$d1 - m_in[1L]
-        v <- v + sum(t$e * e1 * e1)
-      }
-      out$der[[2L]] <- c(v / S0[1L], NaN, NaN)
+  all <- cmp_all_kept(llam, lmu, mu, nu, order)
+  if (kind == 1) {
+    out$val <- all$ls + nu * mu
+    if (order > 0L) {
+      out$der <- all$k %||% list()
+      out$der[[1L]] <- all$m + c(mode, -lgamma(mode + 1))
     }
     return(out)
   }
-  # the whole support's weights per piece, and its means
-  if (need_all) {
-    lall <- cmp_lse(lin, lout)
-    W <- exp(ls - lall)
-    m_all <- c(sum(W * S1 / S0), sum(W * S2 / S0))
+  # the counts a..b, summed out from the largest weight among them
+  piece <- function(a, b, order) {
+    s <- min(max(mode, a), b)
+    sig <- 1 / sqrt(nu * trigamma(mode + 1))
+    den <- if (s == mode) 1 + sig else 1
+    g <- cmp_grid(cmp_reach(s, a, mu, lmu, nu, sig, den, -1, tol),
+                  cmp_reach(s, b, mu, lmu, nu, sig, den, 1, tol), lmu, nu)
+    cmp_sum(g$j, g$w, s, mode, mu, lmu, nu, order)
   }
-  k_in <- k_all <- list()
-  if (order >= 2L) {
-    mom_in <- mom_all <- 0
-    for (p in seq_len(np)) {
-      if (p > 1L && !need_all) break
-      for (j0 in starts[[p]]) {
-        t <- get(p, j0)
-        if (p == 1L) {
-          mom_in <- mom_in + cmp_products(t$e, t$d1 - m_in[1L],
-                                          t$d2 - m_in[2L], order) / S0[1L]
-        }
-        if (need_all) {
-          mom_all <- mom_all + W[p] / S0[p] *
-            cmp_products(t$e, t$d1 - m_all[1L], t$d2 - m_all[2L], order)
-        }
-      }
+  one <- lo == hi
+  if (hi < 0) hi <- Inf
+  r <- if (one) {
+    list(ls = cmp_lw(lo, mu, nu, lmu),
+         m = c(lo - mode, lgamma(mode + 1) - lgamma(lo + 1)))
+  } else piece(lo, hi, order)
+  out$val <- r$ls - all$ls
+  if (out$val > -1) {
+    rest <- if (one && !is.null(all$e)) {
+      sum(all$e[all$j != lo]) * exp(cmp_lw(mode, mu, nu, lmu) - r$ls)
+    } else {
+      (if (lo > 0) exp(piece(0, lo - 1, 0L)$ls - r$ls) else 0) +
+        (if (hi < Inf) exp(piece(hi + 1, Inf, 0L)$ls - r$ls) else 0)
     }
-    k_in <- cmp_kappa(mom_in, order)
-    if (need_all) k_all <- cmp_kappa(mom_all, order)
+    out$val <- -log1p(rest)
   }
-  for (k in seq_len(order)) {
-    out$der[[k]] <- if (k == 1L) {
-      if (kind == 0) {
-        if (need_all) m_in - m_all else c(0, 0)
-      } else c(m_in[1L] + mode, m_in[2L] - lg0)
-    } else if (kind == 0) {
-      if (need_all) k_in[[k]] - k_all[[k]] else 0 * k_in[[k]]
-    } else k_in[[k]]
+  if (order > 0L) out$der[[1L]] <- r$m - all$m
+  for (k in seq_len(order)[-1L]) {
+    out$der[[k]] <- if (one) -all$k[[k]] else r$k[[k]] - all$k[[k]]
   }
   out
 }
@@ -322,8 +416,7 @@ cmp_row <- function(llam, nu, lo, hi, kind, order = 0L, count_only = FALSE,
 #' passed the sums' limit.
 #'
 #' @noRd
-cmp_sums <- function(llam, nu, lo, hi, kind, order = 0L,
-                     count_only = FALSE) {
+cmp_sums <- function(llam, nu, lo, hi, kind, order = 0L) {
   n <- max(length(llam), length(nu), length(lo), length(hi), length(kind))
   llam <- rep_len(as.numeric(llam), n)
   nu <- rep_len(as.numeric(nu), n)
@@ -334,7 +427,7 @@ cmp_sums <- function(llam, nu, lo, hi, kind, order = 0L,
   der <- lapply(seq_len(order), function(k) matrix(NaN, n, k + 1L))
   limit <- logical(n)
   for (i in seq_len(n)) {
-    r <- cmp_row(llam[i], nu[i], lo[i], hi[i], kind[i], order, count_only)
+    r <- cmp_row(llam[i], nu[i], lo[i], hi[i], kind[i], order)
     val[i] <- r$val
     for (k in seq_len(order)) der[[k]][i, ] <- r$der[[k]]
     limit[i] <- r$limit
@@ -348,9 +441,8 @@ cmp_sums <- function(llam, nu, lo, hi, kind, order = 0L,
 cmp_limit_warning <- function(limit) {
   if (any(limit)) {
     frm_warning(sum(limit), " COM-Poisson row(s) are past the limit of ",
-                "the sums (a mode above 1e9, or more than 2^24 terms, at a ",
-                "dispersion near 1e-6 or below) and have a log-likelihood ",
-                "of NaN", call. = FALSE)
+                "the sums, a mode of 1e9, and have a log-likelihood of NaN",
+                call. = FALSE)
   }
 }
 
@@ -389,30 +481,29 @@ cmp_slots <- function(cache = compois_cache) {
 #' so the result depends on the input alone. One order more than asked
 #' is computed, because the reverse pass that follows a forward pass
 #' reads it at the same input; and as many as any call has asked for in
-#' the last 1e5 calls, because a Laplace fit asks for the Hessian and
-#' its derivative at every inner step, and each order computed late is
-#' another pass over the terms.
+#' the last 1e5 rows computed, because a Laplace fit asks for the
+#' Hessian and its derivative at every inner step, and each order
+#' computed late is another pass over the terms.
 #'
 #' @noRd
 cmp_level <- function(x, k) {
   asked <- compois_cache$asked %||% 0L
-  age <- compois_cache$age %||% 0L
-  if (k >= asked || age > 1e5) {
-    asked <- k
-    age <- 0L
-  } else {
-    age <- age + 1L
+  if (k >= asked) {
+    compois_cache$asked <- asked <- k
+    compois_cache$age <- 0L
   }
-  compois_cache$asked <- asked
-  compois_cache$age <- age
   slots <- cmp_slots()
   key <- as.character(x[6L])
-  input <- x[1:5]
   e <- slots[[key]]
-  if (is.null(e) || e$order < k || !identical(e$x, input)) {
+  if (is.null(e) || e$order < k || !identical(e$x, x)) {
+    compois_cache$age <- compois_cache$age + 1L
+    if (compois_cache$age > 1e5) {
+      compois_cache$asked <- asked <- k
+      compois_cache$age <- 0L
+    }
     ord <- min(4L, max(k + 1L, asked))
     r <- cmp_row(x[1L], x[2L], x[3L], x[4L], x[5L], ord)
-    e <- list(x = input, order = ord, val = r$val, der = r$der)
+    e <- list(x = x, order = ord, val = r$val, der = r$der)
     assign(key, e, envir = slots)
   }
   if (k == 0L) e$val else e$der[[k]]
@@ -426,20 +517,16 @@ cmp_level <- function(x, k) {
 #'
 #' @noRd
 cmp_level_df <- function(k) {
-  force(k)
+  above <- paste0("level", k + 1L)
+  i <- seq_len(k + 1L)
   function(x, y, dy) {
     if (k >= 4L) {
       frm_stop("Derivatives of the COM-Poisson sums stop at the fourth ",
                "order", call. = FALSE)
     }
-    D <- cmp_atomic(k + 1L)(x)
-    dl <- 0
-    dn <- 0
-    for (c in 0:k) {
-      dl <- dl + dy[c + 1L] * D[c + 1L]
-      dn <- dn + dy[c + 1L] * D[c + 2L]
-    }
-    c(dl, dn, 0 * x[3:6])
+    # the lookup first: this runs at every node of a reverse sweep
+    D <- (compois_cache[[above]] %||% cmp_atomic(k + 1L))(x)
+    c(sum(dy * D[i]), sum(dy * D[i + 1L]), 0 * x[3:6])
   }
 }
 
@@ -540,11 +627,13 @@ cmp_mean_limit <- function(nu) 1e9 - (1 - 1 / nu) / 2 - 1
 #'
 #' `E[Y]` increases with `llam`, so the solve keeps a bracket of the
 #' root, and its steps are Newton's on `log E[Y]`, whose derivative in
-#' `llam` is `Var(Y) / E[Y]`, held to `max(nu, 1/2)` (a change of at most
-#' a factor `e` in a large mode) and replaced by the bracket's midpoint
-#' where they leave it. It always starts from the same first guess, so
-#' the result is a function of `(lmean, nu)` alone. A step below `1e-12`
-#' of `llam` is the last: the error after it is about its square. Where
+#' `llam` is `Var(Y) / E[Y]`, with the second-order term the third
+#' cumulant gives (Chebyshev's method). They are held to `max(nu, 1/2)`
+#' (a change of at most a factor `e` in a large mode) and replaced by the
+#' bracket's midpoint where they leave it. It always starts from the same
+#' first guess, so the result is a function of `(lmean, nu)` alone. The
+#' error after a step is about its cube, on the scale where the cumulants
+#' change, `1 / sd(Y)`, so a step below `3e-6` of that is the last. Where
 #' `nu` is large and the mean near a whole number, `E[Y]` is a staircase
 #' in `llam`, flat to double precision over a long stretch: the solve
 #' stops where the mean equals its target in doubles, which fixes the
@@ -559,11 +648,11 @@ cmp_solve1 <- function(lmean, nu) {
   }
   m <- exp(lmean)
   if (!(m <= cmp_mean_limit(nu))) return(list(llam = NaN, limit = TRUE))
-  # the large-mode mean is about mode - (1 - 1/nu) / 2; a small mean is
-  # about lambda whatever nu; and where nu is so small that the first
-  # does not hold, the weights are about geometric, of mean
-  # lambda / (1 - lambda)
-  mu0 <- m + (1 - 1 / nu) / 2
+  # the large-mode mean is about mu - (1 - 1/nu) / 2 -
+  # (1 - 1/nu^2) / (24 mu) (Gaunt et al. 2019); a small mean is about
+  # lambda whatever nu; and where nu is so small that the first does not
+  # hold, the weights are about geometric, of mean lambda / (1 - lambda)
+  mu0 <- m + (1 - 1 / nu) / 2 + (1 - 1 / nu^2) / (24 * m)
   x <- if (m < 1) lmean else if (mu0 > m / 2) nu * log(mu0) else
     log(m / (1 + m))
   lim <- max(nu, 0.5)
@@ -571,17 +660,23 @@ cmp_solve1 <- function(lmean, nu) {
   a <- -Inf
   b <- Inf
   for (it in 1:500) {
-    r <- cmp_row(x, nu, 0, -1, 1, 2L, count_only = TRUE)
-    E <- r$der[[1L]][1L]
-    V <- r$der[[2L]][1L]
-    # a sum past its term cap (a mode far above the mean) is NaN: a rate
-    # too large
+    mu <- exp(x / nu)
+    # a mode past the sums' limit is a rate too large
+    k <- if (mu <= 1e9) {
+      cmp_all(x, x / nu, mu, nu, 1L, count_only = TRUE)$k[[1L]]
+    } else rep(Inf, 3L)
+    E <- k[1L]
     f <- log(E) - lmean
-    if (is.na(f)) f <- Inf
     if (f == 0) return(list(llam = x, limit = FALSE))
     if (f < 0) a <- x else b <- x
-    step <- -f * E / V
-    if (!is.finite(step)) step <- -sign(f) * Inf
+    d1 <- k[2L] / E
+    d <- -f / d1
+    if (!is.finite(d)) d <- -sign(f) * Inf
+    curve <- (k[3L] / E - d1^2) / (2 * d1) * d
+    step <- if (is.finite(curve) && abs(curve) < 0.5) d * (1 - curve) else d
+    if (is.finite(d) && abs(d) * max(1, sqrt(k[2L])) < 3e-6) {
+      return(list(llam = x + step, limit = FALSE))
+    }
     step <- max(min(step, lim), -lim)
     xn <- x + step
     if (!(xn > a && xn < b) && is.finite(a) && is.finite(b)) {

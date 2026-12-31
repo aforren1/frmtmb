@@ -830,8 +830,8 @@ binomial_cdf_log <- function(q, size, pq) {
 #'
 #' - `q = 0`: `log F = -mu` and `log S = log(1 - exp(-mu))`, closed form.
 #'   This is every row of a zero-truncated model's normalizer.
-#' - `1 <= q <= 30`: the CDF as the sum of the masses `0..q` in logs, and
-#'   the survivor as the sum of the next 40 masses plus a geometric
+#' - `1 <= q <= 30`: the CDF as the sum of the masses `0..q`, and the
+#'   survivor as the sum of the next masses plus a geometric
 #'   remainder at the last term's ratio `mu / (j + 1)`, which bounds the
 #'   rest from above because that ratio falls with `j`; the survivor is
 #'   the complement of the CDF where that is above about 1e-3.
@@ -844,7 +844,7 @@ binomial_cdf_log <- function(q, size, pq) {
 #' 5 seconds, and with these forms it takes 11.
 #'
 #' @noRd
-poisson_cdf_log <- function(q, mu, qmax = 30L, K = 40L) {
+poisson_cdf_log <- function(q, mu, qmax = 30L) {
   "[<-" <- RTMB::ADoverload("[<-")
   n <- max(length(q), length(mu))
   q <- floor(rep_len(q, n))
@@ -869,11 +869,21 @@ poisson_cdf_log <- function(q, mu, qmax = 30L, K = 40L) {
     lm <- log(m)
     qs <- q[is]
     lpmf <- function(j) j * lm - m - lgamma(j + 1)
-    s <- -m
-    for (j in seq_len(max(qs))) {
-      add <- as.numeric(j <= qs)
-      s <- add * RTMB::logspace_add(s, lpmf(pmin(j, qs))) + (1 - add) * s
-    }
+    # sum(m^j / j!, j = 0..q) = 1 + m (1 + m / 2 (1 + ... (1 + m / q))),
+    # whose terms are all positive. m is held at 1e9, where m^30 / 30! is
+    # in range; past it the sum is its last term, m^q / q!, to rounding
+    ml <- ad_min(m, 1e9)
+    h <- 1
+    for (j in seq.int(max(qs), 1L)) h <- 1 + (j <= qs) / j * ml * h
+    s <- log(h) + qs * (lm - log(ml)) - m
+    # the survivor is read from its own masses only below 1e-3, so K of
+    # them do that hold it to rounding at the largest mean it has there: 14
+    # past a count of 4, 35 past 30. The derivatives of a longer product
+    # were most of the tape of a censored fit under quadrature
+    k <- max(qs) + 0:40
+    top <- stats::qgamma(1e-3, k[1L] + 1)
+    K <- max(2L, which(stats::ppois(k, top, lower.tail = FALSE) <
+                         1e-19)[1L] - 1L)
     # the next K masses and the remainder as one Horner sweep of
     # products, pmf(q + 1) (1 + r_2 (1 + r_3 (... (1 + r_K / (1 - rr))))),
     # r_k = m / (q + k): 39 logspace_add() terms made the survivor's tape
@@ -1173,8 +1183,8 @@ inverse_gaussian_cdf_edges <- function(q, mu, shape) {
 #' `nu log(mu)`.
 #'
 #' @noRd
-com_poisson_cdf_log <- function(q, mu, nu) {
-  cmp_cdf_log(q, nu * log(mu), nu)
+com_poisson_cdf_log <- function(q, mu, nu, lmu = log(mu)) {
+  cmp_cdf_log(q, nu * lmu, nu)
 }
 
 #' `com_poisson_cdf_log()` for compois(), the mean parameterization: at

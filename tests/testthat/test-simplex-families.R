@@ -236,6 +236,91 @@ test_that("the dirichlet2 density is Stan's dirichlet_lpdf() on alpha", {
   expect_lt(dens_ulps(ours, ref_v), 64)
 })
 
+# The Dirichlet log density as two beta densities, y1 and y2 / (1 - y1),
+# whose dbeta() takes the saddle-point form and keeps its digits at any
+# concentration. y1 and y2 are multiples of 2^-40, so 1 - y1 - y2 is
+# exact.
+dir3_draw <- function(n, a) {
+  g <- matrix(stats::rgamma(3 * n, rep(a, each = n)), n)
+  y <- round(g / rowSums(g) * 2^40) / 2^40
+  y[, 3] <- 1 - y[, 1] - y[, 2]
+  colnames(y) <- c("a", "b", "c")
+  y
+}
+dir3_ref <- function(y, a) {
+  r <- 1 - y[, 1]
+  stats::dbeta(y[, 1], a[, 1], a[, 2] + a[, 3], log = TRUE) +
+    stats::dbeta(y[, 2] / r, a[, 2], a[, 3], log = TRUE) - log(r)
+}
+
+test_that("the dirichlet densities hold their digits at a large phi", {
+  f1 <- frmtmb:::fam_dirichlet_impl(c("a", "b", "c"), 1L)
+  f2 <- frmtmb:::fam_dirichlet2_impl(c("a", "b", "c"))
+  p <- c(0.2, 0.3, 0.5)
+  set.seed(20261205)
+  for (phi in c(0.5, 20, 1e4, 1e6, 1e8)) {
+    y <- dir3_draw(40, p * phi)
+    y <- y[apply(y > 1e-6, 1, all), , drop = FALSE]
+    n <- nrow(y)
+    # phi exp(log(p)) is not phi p to the last digit
+    th <- c(log(p[2:3] / p[1]), log(phi))
+    pr <- exp(c(0, th[1:2]))
+    want <- dir3_ref(y, matrix(phi * pr / sum(pr), n, 3, byrow = TRUE))
+    t1 <- RTMB::MakeTape(function(h) {
+      f1$lpdf(y, stats::setNames(list(h[1], h[2], phi), f1$dpars), list())
+    }, th[1:2])
+    t2 <- RTMB::MakeTape(function(h) {
+      f2$lpdf(y, stats::setNames(list(h[1], h[2], h[3]), f2$dpars), list())
+    }, phi * p)
+    # the written-out form was 5e-10 off at 1e6 and 2e-8 at 1e8
+    expect_lt(max(abs(t1(th[1:2]) - want) / pmax(1, abs(want))), 1e-11,
+              label = paste("dirichlet", phi))
+    want <- dir3_ref(y, matrix(phi * p, n, 3, byrow = TRUE))
+    expect_lt(max(abs(t2(phi * p) - want) / pmax(1, abs(want))), 1e-11,
+              label = paste("dirichlet2", phi))
+  }
+  # a row may miss 1 by 1.5e-8, and the density is of the row as given
+  y <- matrix(c(0.2, 0.3, 0.5 + 1e-8), 1)
+  a <- 1e6 * p
+  got <- f2$lpdf(y, stats::setNames(as.list(a), f2$dpars), list())
+  want <- dir3_ref(matrix(p, 1), matrix(a, 1)) + (a[3] - 1) * log1p(2e-8)
+  expect_equal(got, want, tolerance = 1e-9)
+  # the gamma function's remainder, against lgamma() where that has it
+  x <- c(0, 1e-8, 0.01, 0.3, 1, 2.7, 10, 40)
+  tol <- c(five = 2e-13, seven = 5e-14)
+  for (nm in names(tol)) {
+    po <- frmtmb:::gamma_rest_poles[[nm]]
+    g <- po$g
+    want <- lgamma(1 + x) - (x + 0.5) * log(x + g) + x + g -
+      log(2 * pi) / 2
+    tape <- RTMB::MakeTape(function(h) frmtmb:::gamma_rest(h, po), x)
+    expect_lt(max(abs(tape(x) - want)), tol[[nm]], label = nm)
+    expect_lt(max(abs(frmtmb:::gamma_rest(x, po) - want)), 5e-14, label = nm)
+  }
+})
+
+test_that("a precise composition fits to its maximum with no warning", {
+  # at phi 1e7 the objective was rounding noise: the fit stopped 0.12 short
+  # with a warning on every one of these draws
+  set.seed(1)
+  n <- 300
+  x <- stats::rnorm(n)
+  p <- exp(cbind(0, 0.3 + 0.2 * x, 0.8 - 0.1 * x))
+  p <- p / rowSums(p)
+  y0 <- t(vapply(seq_len(n), function(i) dir3_draw(1, 1e7 * p[i, ])[1, ],
+                 numeric(3)))
+  for (k in 1:4) {
+    d <- data.frame(x = x * (1 + 2e-15 * k))
+    d$y <- y0
+    expect_no_warning(f <- frm(y ~ x, family = dirichlet(), data = d))
+    expect_identical(f$opt$convergence, 0L)
+    P <- fitted(f)[, "Estimate", ]
+    phi <- summary(f)$spec_pars["phi", "Estimate"]
+    expect_equal(as.numeric(logLik(f)), sum(dir3_ref(y0, phi * P)),
+                 tolerance = 1e-9)
+  }
+})
+
 test_that("the logistic-normal density is brms's, Jacobian included", {
   set.seed(6)
   for (K in 2:4) {

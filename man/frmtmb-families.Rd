@@ -720,6 +720,10 @@ warning. That is the kink, not a bad fit: the same thing happens to
 \code{asym_laplace()}. The estimates satisfy Huber's own estimating
 equations, \verb{X' psi(u) = 0} with \code{psi(u) = min(max(u, -k), k)}, to
 the same order. \code{\link[=frm_allfit]{frm_allfit()}} confirms the fit when in doubt.
+
+With a group-level term, the Laplace log-likelihood also jumps, by about
+0.1, where a residual crosses the kink. The optimizer can stop at such a
+jump. A fit with \code{quadrature = TRUE} avoids this.
 }
 
 \section{Conway-Maxwell-Poisson counts}{
@@ -763,16 +767,19 @@ else.
 
 Both families compute the density, the CDF and the survivor as sums
 over the counts, to rounding error. Each sum starts at its largest
-term and stops where a geometric bound puts the rest below \code{2^-60} of
-that term, so it has no fixed number of terms. The CDF and the
-survivor are each summed over their own counts, so a small tail keeps
-its digits. In the mean form, the rate that puts the mean at \code{mu} is
+term and stops where a bound puts the rest below rounding. The CDF and
+the survivor are each summed over their own counts, so a small tail
+keeps its digits. A sum of many counts is a sum of a smooth function,
+and is read at fewer points: at every \code{h}-th count, or at the points
+of a Gauss rule. Both give the full sum to rounding, so a row reads at
+most about 1000 terms at any dispersion.
+In the mean form, the rate that puts the mean at \code{mu} is
 solved to the same precision. On a grid of 210 points over the plane
 of \code{mu} and the dispersion, against a 128-bit sum:
 \itemize{
 \item \code{brmsfamily("com_poisson")}: the log normalizing constant within
 \code{1.4e-14}, relative, and the log mass, the log CDF and the log
-survivor within \code{2.5e-12};
+survivor within \code{1e-11};
 \item \code{compois()}: the log mass, the log CDF and the log survivor within
 \code{3.5e-11}, where the dispersion is large and the mean near a whole
 number excepted (below).
@@ -784,43 +791,22 @@ brms 2.24.0's normalizing constant is an asymptotic expansion where
 where frmtmb's is within \code{4.4e-12}, so a \code{com_poisson} log-likelihood
 agrees with brms's to brms's error.
 
-The price is time. R computes each sum on every evaluation, over about
-20 standard deviations of the distribution per row, so the cost grows
-with the square root of the mean over the dispersion, and each row
-adds about 0.1 milliseconds of R work besides. Measured on 400 counts
-at a dispersion of 0.5 (fit times, against TMB's approximate constant
-that frmtmb used before, one fit at a time):
+The price is time. R computes the sums of each row on every
+evaluation, in about 0.02 milliseconds a row. Measured on 400 counts
+at a dispersion of 0.5, with a mean near 20 and near 3000, against a
+\code{\link[=negbinomial]{negbinomial()}} fit of the same data:
 \itemize{
-\item counts near 20 without random effects: 1.7 to 6.8 times as long
-(\code{brmsfamily("com_poisson")} 1.8 to 6.8, \code{compois()} 1.7 to 2.6);
-\item counts near 20 with a random intercept of 20 levels:
-\code{brmsfamily("com_poisson")} 2.7 times as long, \code{compois()} half as
-long;
-\item a random intercept per observation, 500 or 1500 rows:
-\code{brmsfamily("com_poisson")} 7.2 to 7.7 times, \code{compois()} 1.3
-times;
-\item counts near 150 at a dispersion of 3, where TMB's constant was a
-Laplace approximation: 11 times (\code{compois()}) to 16 times
-(\code{brmsfamily("com_poisson")});
-\item counts near 3000 without random effects: 0.6 to 2.2 times;
-\item counts near 3000 with a random intercept of 20 levels: 36 times
-(\code{compois()}, 4 seconds to 2.5 minutes) to 135 times
-(\code{brmsfamily("com_poisson")}, 0.3 seconds to 43 seconds), because
-the inner optimization evaluates the sums at every step.
+\item without random effects, 20 times as long for
+\code{brmsfamily("com_poisson")} and 35 to 70 times for \code{compois()}, 0.6
+to 2 seconds a fit;
+\item with a random intercept of 20 levels, 40 to 55 times and 100 to 140
+times, 10 to 25 seconds a fit, because the inner optimization
+evaluates the sums at every step.
 }
 
-The log-likelihoods of these fits equal the earlier ones to \code{2e-9},
-except where TMB's constant was a Laplace approximation (near 150 and
-near 3000), where they differ by its error: up to \code{1.8e-4} over 400
-rows. That difference is the correction, not a new error. A model
-with random effects has the Hessian sparsity it had with TMB's
-constant.
-
-A row whose sum would need more than \code{2^24} terms (at a mode of 1e4, a
-dispersion of \code{1e-7} is past it and \code{1e-6} is not, at 10 seconds a
-row for the fourth derivatives), or whose mode is above \code{1e9}, has a
-log-likelihood of \code{NaN}, with a warning that names the limit; counts
-of 1e9 or more are refused before a fit.
+A row whose mode is above \code{1e9} has a log-likelihood of \code{NaN}, with a
+warning that names the limit; counts of 1e9 or more are refused before
+a fit.
 Where the dispersion is large and the mean of \code{compois()} is near a
 whole number, the mean hardly changes with the rate, so the rate, and
 the mass of the counts away from the mean, are fixed only to the

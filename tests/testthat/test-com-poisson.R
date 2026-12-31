@@ -152,10 +152,11 @@ test_that("com_poisson's CDF and survivor are the sums of its masses", {
     got <- frmtmb:::com_poisson_cdf_log(q, p[1], p[2])
     lF <- vapply(q, function(k) cmp_lse(r$lp[seq_len(k + 1)]), 0)
     lS <- vapply(q, function(k) cmp_lse(r$lp[-seq_len(k + 1)]), 0)
-    expect_equal(got$lF, lF, tolerance = 1e-10,
-                 info = paste(p, collapse = " "))
-    expect_equal(got$lS, lS, tolerance = 1e-10,
-                 info = paste(p, collapse = " "))
+    # absolute below 1: the reference sums logs near 0 to rounding only
+    expect_lt(max(abs(got$lF - lF) / pmax(1, abs(lF))), 1e-10,
+              label = paste(p, collapse = " "))
+    expect_lt(max(abs(got$lS - lS) / pmax(1, abs(lS))), 1e-10,
+              label = paste(p, collapse = " "))
   }
   # below the support, and recycled parameters against one row at a time
   expect_identical(frmtmb:::com_poisson_cdf_log(c(-1, -3), 3, 2),
@@ -306,19 +307,74 @@ test_that("com_poisson has the variance of its mass function", {
                  require = "The COM-Poisson support stops at 1000 counts")
 })
 
+test_that("the COM-Poisson sums skip terms without losing digits", {
+  # a wide sum is read at every h-th count where the weights die out
+  # before 0, and on Gauss panels where they do not or where the range is
+  # cut. Each case against the sum over every count: the log of the sum
+  # and its cumulants to order 4, scaled by the spreads. The first two put
+  # the spread just over the least multiple of the step allowed, 1.6; the
+  # last two are a broad sum that starts at 0
+  row <- function(...) frmtmb:::cmp_row(...)
+  cumulants <- function(lw, y) {
+    p <- exp(lw - cmp_lse(lw))
+    b <- -lgamma(y + 1)
+    x <- y - sum(p * y)
+    z <- b - sum(p * b)
+    m <- function(i, j) sum(p * x^i * z^j)
+    v <- c(m(2, 0), m(1, 1), m(0, 2))
+    list(c(sum(p * y), sum(p * b)), v,
+         c(m(3, 0), m(2, 1), m(1, 2), m(0, 3)),
+         c(m(4, 0) - 3 * v[1]^2, m(3, 1) - 3 * v[1] * v[2],
+           m(2, 2) - v[1] * v[3] - 2 * v[2]^2, m(1, 3) - 3 * v[3] * v[2],
+           m(0, 4) - 3 * v[3]^2))
+  }
+  scaled <- function(got, want, v, k) {
+    s <- sqrt(v[1])^(k - 0:k) * sqrt(v[3])^(0:k)
+    max(abs(got - want) / s)
+  }
+  for (p in list(c(3.2^2 * 11, 11), c(1024.1, 0.25), c(3000, 0.05),
+                 c(300, 1e-3), c(0.5, 1e-4))) {
+    y <- 0:(if (p[2] < 0.01) 4e5 else 2e4)
+    ll <- p[2] * log(p[1])
+    lw <- y * ll - p[2] * lgamma(y + 1)
+    want <- cumulants(lw, y)
+    got <- row(ll, p[2], 0, -1, 1, 4L)
+    lab <- paste(p, collapse = " ")
+    expect_lt(abs(got$val - cmp_lse(lw)), 1e-11 * max(1, abs(got$val)),
+              label = lab)
+    for (k in 1:4) {
+      expect_lt(scaled(got$der[[k]], want[[k]], want[[2]], k), 1e-9,
+                label = paste(lab, "order", k))
+    }
+    # a range that starts past the mode, less the whole distribution
+    lo <- ceiling(sum(want[[1]][1]) + sqrt(want[[2]][1]))
+    up <- y >= lo
+    tail <- cumulants(lw[up], y[up])
+    got <- row(ll, p[2], lo, -1, 0, 4L)
+    expect_lt(abs(got$val - cmp_lse(lw[up]) + cmp_lse(lw)), 1e-10,
+              label = paste(lab, "tail"))
+    for (k in 1:4) {
+      expect_lt(scaled(got$der[[k]], tail[[k]] - want[[k]], want[[2]], k),
+                1e-9, label = paste(lab, "tail, order", k))
+    }
+  }
+  # the number of terms grows with the log of the number of counts
+  top <- frmtmb:::cmp_support(1e-6 * log(1e8), log(1e8), 1e8, 1e-6)[2]
+  expect_gt(top, 2e8)
+  g <- frmtmb:::cmp_grid(0, top, log(1e8), 1e-6)
+  expect_lt(length(g$j), 1000)
+  expect_equal(sum(g$w), top + 1, tolerance = 1e-12)
+})
+
 test_that("com_poisson is NaN past the sums' limit, and says so", {
   fam <- brmsfamily("com_poisson")
-  # a mode above 1e9, and a dispersion so small that the sum would need
-  # more than 2^24 terms (sd 1e6 at mu 1e4, shape 1e-8; 1e-7 is past it
-  # too, 1e-6 is not)
-  for (p in list(c(2e9, 1), c(1e4, 1e-8))) {
-    got <- allow_warnings(fam$lpdf(3, cmp_dp(p[1], p[2]), list()),
-                          "past the limit of the sums",
-                          require = "past the limit of the sums")
-    expect_true(is.nan(got), label = paste(p, collapse = " "))
-  }
-  # just inside the term limit the sum is a number
-  expect_true(is.finite(fam$lpdf(3, cmp_dp(1e4, 1e-5), list())))
+  # a mode above 1e9
+  got <- allow_warnings(fam$lpdf(3, cmp_dp(2e9, 1), list()),
+                        "past the limit of the sums",
+                        require = "past the limit of the sums")
+  expect_true(is.nan(got))
+  # a small dispersion is no limit: the sum was NaN past 2^24 terms
+  expect_true(is.finite(fam$lpdf(3, cmp_dp(1e4, 1e-8), list())))
   # counts past the limit stop the fit at once, by name
   d <- data.frame(y = c(2e9, 2e9 + 5, 2e9 - 3))
   expect_error(frm(y ~ 1, family = "com_poisson", data = d),
@@ -340,4 +396,35 @@ test_that("com_poisson's random effects keep a sparse Hessian", {
   ob$fn(ob$par)
   H <- ob$env$spHess(ob$env$last.par.best, random = TRUE)
   expect_identical(length(H@x), as.integer(q))
+})
+
+test_that("a mode that runs to 0 is named as a boundary", {
+  # counts that fall more slowly over the window than any mode form does:
+  # the likelihood rises as shape goes to 0 with shape * log(mu) held, and
+  # mu underflows on the way. log(mu) then had no gradient, and the fit
+  # said only that its gradient was not finite
+  fam <- brmsfamily("com_poisson")
+  f <- function(p) {
+    fam$lpdf(4, list(mu = exp(p[1]), .eta_mu = p[1], shape = exp(p[2])),
+             list())
+  }
+  tape <- RTMB::MakeTape(f, c(1, 0))
+  p <- c(-2000, log(1e-5))
+  # the weights are exp(-0.02 y) to order 1e-5, a geometric distribution
+  expect_equal(tape(p), -0.08 + log(-expm1(-0.02)), tolerance = 1e-3)
+  expect_true(all(is.finite(tape$jacobian(p))))
+  d <- data.frame(y = rep(1:8, c(8, 3, 7, 4, 4, 5, 3, 6)))
+  w <- character(0)
+  fit <- withCallingHandlers(
+    frm(bf(y | trunc(lb = 1, ub = 8) ~ 1), family = fam, data = d),
+    warning = function(c) {
+      w <<- c(w, conditionMessage(c))
+      invokeRestart("muffleWarning")
+    }, message = function(c) invokeRestart("muffleMessage"))
+  expect_false(any(grepl("not finite", w)))
+  expect_true(any(grepl("(Intercept)", w, fixed = TRUE)))
+  # the limit is the geometric distribution on the window
+  g <- function(r) sum(r * d$y) - nrow(d) * log(sum(exp(r * 1:8)))
+  best <- stats::optimize(g, c(-1, 1), maximum = TRUE, tol = 1e-8)$objective
+  expect_lt(abs(as.numeric(logLik(fit)) - best), 1e-3)
 })

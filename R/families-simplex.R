@@ -243,6 +243,23 @@ simplex_finish <- function(fam, sx, joint_link) {
   fam
 }
 
+#' `rowSums(y) - 1` to the last digit, by carrying the rounding error of
+#' each addition (Knuth's two-sum): the density multiplies it by the
+#' precision. A row may miss 1 by 1.5e-8.
+#'
+#' @noRd
+simplex_excess <- function(y) {
+  s <- -1
+  err <- 0
+  for (k in seq_len(ncol(y))) {
+    t <- s + y[, k]
+    b <- t - s
+    err <- err + (s - (t - b)) + (y[, k] - b)
+    s <- t
+  }
+  as.vector(s + err)
+}
+
 #' Dirichlet family over the categories `cats`, the reference at position
 #' `ref` (`NA` for none). brms's `dirichlet_logit_lpdf()`:
 #' `y ~ Dirichlet(phi * softmax(mu))`.
@@ -265,25 +282,19 @@ fam_dirichlet_impl <- function(cats, ref, link_phi = "log") {
     links = c(stats::setNames(rep(list("identity"), length(mun)), mun),
               list(phi = lk_phi)),
     lpdf = function(y, dpars, aterms) {
-      ly <- log(y)
       E <- simplex_eta_list(dpars, sx)
       lden <- simplex_log_denominator(E)
       phi <- dpars[["phi"]]
       lphi <- log(phi)
-      ll <- lgamma(phi)
-      for (k in seq_len(K)) {
-        lp <- if (is.null(E[[k]])) -lden else E[[k]] - lden
-        # lgamma(a) as lgamma(1 + a) - log(a), with log(a) taken from the
-        # log probability: a category whose softmax underflows has a = 0,
-        # and lgamma(0) = Inf made the density -Inf from a predictor gap
-        # of about 745. a itself is phi times
-        # the probability, as before: exp(log(phi) + lp) carries the ulp
-        # of log(phi) into a, 1.2e-9 relative at phi = e^12
-        la <- lphi + lp
-        a <- phi * exp(lp)
-        ll <- ll - (lgamma(1 + a) - la) + (a - 1) * ly[, k]
-      }
-      ll
+      lp <- lapply(E, function(e) if (is.null(e)) -lden else e - lden)
+      # the log of a concentration comes from the log probability, which is
+      # finite where the softmax underflows; the concentration itself does
+      # not: exp(log(phi) + lp) carries the ulp of log(phi) into it, 1.2e-9
+      # relative at phi = e^12
+      log_ddirichlet_dev(lapply(seq_len(K), function(k) y[, k]),
+                         lapply(lp, function(l) phi * exp(l)),
+                         lapply(lp, function(l) lphi + l),
+                         phi, simplex_excess(y))
     },
     valid_y = function(y, aterms) simplex_valid_y(y, K, "dirichlet"),
     init_dpars = init,
@@ -326,15 +337,9 @@ fam_dirichlet2_impl <- function(cats, link = "log") {
     dpars = mun,
     links = stats::setNames(rep(list(lk), K), mun),
     lpdf = function(y, dpars, aterms) {
-      ly <- log(y)
-      a0 <- 0
-      ll <- 0
-      for (k in seq_len(K)) {
-        a <- dpars[[mun[k]]]
-        a0 <- a0 + a
-        ll <- ll - lgamma(a) + (a - 1) * ly[, k]
-      }
-      ll + lgamma(a0)
+      a <- dpars[mun]
+      log_ddirichlet_dev(lapply(seq_len(K), function(k) y[, k]), a,
+                         lapply(a, log), Reduce(`+`, a), simplex_excess(y))
     },
     valid_y = function(y, aterms) simplex_valid_y(y, K, "dirichlet2"),
     init_dpars = init,

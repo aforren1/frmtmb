@@ -2820,19 +2820,24 @@ cmp_var <- function(g) {
 #'
 #' @noRd
 fam_com_poisson <- function(link = "log", link_shape = "log") {
+  lk_mu <- mu_link(link, "com_poisson")
   lk_shape <- dpar_link(link_shape, "shape", "com_poisson",
                         dpar_links_positive)
   frmtmb_family(
     "com_poisson",
     accepts_aterms = c("weights", "cens", "trunc"),
     dpars = c("mu", "shape"),
-    links = list(mu = mu_link(link, "com_poisson"), shape = lk_shape),
+    links = list(mu = lk_mu, shape = lk_shape),
     lpdf = function(y, dpars, aterms) {
+      # through the predictor: the likelihood of flat counts rises as
+      # `shape` goes to 0 with `shape * log(mu)` held, along which mu
+      # underflows and log(mu) loses its gradient
       s <- dpars[["shape"]]
-      cmp_lpmf(y, s * log(dpars[["mu"]]), s)
+      cmp_lpmf(y, s * dpar_log(dpars, "mu", lk_mu), s)
     },
     cdf_log = function(q, dpars, aterms) {
-      com_poisson_cdf_log(q, dpars[["mu"]], dpars[["shape"]])
+      com_poisson_cdf_log(q, dpars[["mu"]], dpars[["shape"]],
+                          dpar_log(dpars, "mu", lk_mu))
     },
     valid_y = cmp_valid_y("com_poisson"),
     init_dpars = list(
@@ -4097,40 +4102,106 @@ lbeta_ad <- function(a, b) {
     (1 - w) * (lgamma(b) - lgamma_shift_diff(ad_max(a, 0.8 * b), b))
 }
 
-#' The log of the beta density with shapes `exp(lp) phi` and `exp(lq)
-#' phi` at `z`, with `zc` the complement of `z` formed on its own, for
-#' the tape.
+#' The log of the Dirichlet density at `y` with concentrations `a`, for
+#' the tape: `y`, `a` and `la` are lists of the K proportions, the
+#' concentrations and their logs, `phi` is the sum of the concentrations
+#' and `over` is `sum(y) - 1`.
 #'
-#' The written-out form `(a - 1) log z + (b - 1) log zc - log B(a, b)`,
-#' which `RTMB::dbeta()` takes, cancels terms of size `phi`: it was off
-#' by 4e-8 a row at `phi = 1e8`, and from about 1e6 a response that
-#' followed its mean closely had an objective of rounding noise, so that
-#' the optimizer stopped short of a maximum it had reached. Here the part
-#' that holds the means is the deviance `phi sum(p (exp(d) - 1 - d))` at
-#' `d = log(z) - log(p)`, where a rounding error of `d` counts only times
-#' `exp(d) - 1`, and the rest is Stirling's formula, whose large terms
-#' cancel on paper. Against 256 bits, relative to `max(1, |log
-#' density|)`, on draws at means from 1e-12 to 1 - 1e-9: 3e-14 up to
-#' `phi = 1e4`, 1e-13 at 1e6, 2e-12 at 1e8 and 4e-12 at 1e10.
-#' A fit with `(1 | g)` takes 1.4 times as long as on `RTMB::dbeta()`.
+#' The written-out form, which `RTMB::dbeta()` takes too, cancels terms
+#' of size `phi`: it was off by 2e-8 a row at `phi = 1e8`, and from about
+#' 1e6 a response that followed its mean closely had an objective of
+#' rounding noise, so that the optimizer stopped short of a maximum it
+#' had reached. Here each `lgamma(1 + a)` is `(a + 1/2) log(a + g) - (a +
+#' g) + log(2 pi) / 2` plus `gamma_rest(a)`, whose large terms cancel on
+#' paper. What is left of them is `a log(1 + s) - (phi + g) y s`, with `1
+#' + s` the ratio of `a + g` to `y (phi + g)`, which is small where the
+#' response follows its mean and in which a rounding error of `s` counts
+#' only `g` times. No `lgamma()` means that the Laplace approximation does
+#' not pay for its fourth derivative on every row, and simple poles and
+#' logs grow much less on the tape with the order of the derivative than
+#' a polynomial does. A mean that underflows leaves `a = 0` beside a
+#' finite `la`, where every term is finite.
+#'
+#' @noRd
+log_ddirichlet_dev <- function(y, a, la, phi, over = 0,
+                               poles = gamma_rest_poles$five) {
+  g <- poles$g
+  top <- phi + g
+  per <- 1 / top
+  # each log(a + g) / 2 is read from log1p(s), so that a category costs
+  # one log on the tape
+  ll <- gamma_rest(phi, poles) - log(phi) -
+    0.5 * (length(y) - 1) * (log(top) + log(2 * pi))
+  if (inherits(over, "advector") || any(over != 0)) ll <- ll + top * over
+  for (k in seq_along(y)) {
+    s <- (a[[k]] + g) * per * (1 / y[[k]]) - 1
+    ll <- ll - ((a[[k]] + 0.5) * log1p(s) - top * (y[[k]] * s)) + la[[k]] -
+      1.5 * log(y[[k]]) - gamma_rest(a[[k]], poles)
+  }
+  ll
+}
+
+#' `log_ddirichlet_dev()` of a beta response `z` whose complement `zc` is
+#' formed on its own, at the log mean `lp`, the log of its complement
+#' `lq` and the precision `phi`.
 #'
 #' @noRd
 log_dbeta_dev <- function(z, zc, lp, lq, phi) {
-  dp <- log(z) - lp
-  dq <- log(zc) - lq
-  phi * (beta_dev_part(dp, z) + beta_dev_part(dq, zc)) - dp - dq -
-    stirling_rest(phi * exp(lp)) - stirling_rest(phi * exp(lq)) +
-    stirling_rest(phi) + log(phi) - 0.5 * log(2 * pi)
+  lphi <- log(phi)
+  log_ddirichlet_dev(list(z, zc), list(phi * exp(lp), phi * exp(lq)),
+                     list(lphi + lp, lphi + lq), phi,
+                     poles = gamma_rest_poles$seven)
 }
 
-#' `-p (exp(d) - 1 - d)` at `d = log(y) - log(p)`, formed as `y ((1 + d)
-#' exp(-d) - 1)`, which is finite beside a mean `p` that underflows.
+#' `lgamma(1 + x) - (x + 1/2) log(x + g) + x + g - log(2 pi) / 2` at any
+#' `x >= 0`: Lanczos's form of the gamma function, with its remainder on
+#' the log scale. It falls as `1 / x`. `g` is that of the `poles`
+#' (`gamma_rest_poles`).
+#'
+#' Off the tape it is exact, from `dgamma()`'s saddle-point form of the
+#' density at its own mode.
 #'
 #' @noRd
-beta_dev_part <- function(d, y) {
-  e <- expm1(-d)
-  y * (d + e * (1 + d))
+gamma_rest <- function(x, poles) {
+  g <- poles$g
+  if (!inherits(x, "advector")) {
+    return(-stats::dgamma(x, x + 1, log = TRUE) - 0.5 * log(2 * pi) + g -
+             x * log1p(g / (x + 1e-300)) - 0.5 * log(x + g))
+  }
+  r <- 0
+  for (i in seq_along(poles$num)) r <- r + poles$num[i] / (x + poles$at[i])
+  r
 }
+
+#' The tape's coefficients of `gamma_rest()`: they interpolate the
+#' remainder over `x >= 0` at Chebyshev points of `x / (x + c)` as a
+#' rational function, written as a sum of poles. Every term is positive,
+#' so none cancels.
+#'
+#' Seven poles are within 7.5e-16 of the remainder, and five within
+#' 8.7e-14, a smooth error that adds no noise to an objective. A
+#' `dirichlet()` fit with a group term takes 1.6 times as long with seven
+#' as on `lgamma()`, and 1.4 times with five, so it takes five; a beta fit
+#' is no slower with seven.
+#'
+#' @noRd
+gamma_rest_poles <- list(
+  five = list(
+    g = 2.6584930419921875,
+    num = c(0.609957698727063834, 0.889025311078290454,
+            0.433785750464202588, 0.253515088301973119,
+            0.101595590921761211),
+    at = c(2.53905447755251036, 2.09103183401272473, 1.5560215757920333,
+           1.21448175665861273, 1.03922098319219773)),
+  seven = list(
+    g = 3.25,
+    num = c(0.620397479266805835, 1.12937161101031084,
+            1.04711275197570534, 0.467673747749953611,
+            0.290380159120765933, 0.149808508800239816,
+            0.0348390754095663593),
+    at = c(3.15816764986811015, 2.78726703527074181, 2.21731376393041579,
+           1.6911112794313304, 1.31695637186697746, 1.09909667253113235,
+           1.00938157211299041)))
 
 #' `log_dbeta_dev()` of a response on the tape. Off it R's `dbeta()`,
 #' which `RTMB::dbeta()` calls for doubles, has its digits and its limits
@@ -4145,36 +4216,6 @@ dbeta_mean_log <- function(y, lp, lq, phi) {
     return(RTMB::dbeta(y, exp(lp) * phi, exp(lq) * phi, log = TRUE))
   }
   log_dbeta_dev(y, 1 - y, lp, lq, phi)
-}
-
-#' `lgamma(1 + x) - x log x + x - log(2 pi) / 2` at any `x >= 0`, for the
-#' tape: `log(x) / 2` at a large `x`, by Stirling's formula, and regular
-#' at 0.
-#'
-#' It is Binet's remainder at `x + 6`, carried down by the recurrence. Its
-#' factors `x + j`, `j` from 1 to 5, are read as `(x + 6) (1 - k u)` at
-#' `u = 1 / (x + 6)`, `k = 6 - j`, and `prod` is the product of the
-#' `1 - k u`, taken in the pairs `(1 - k u) (1 - (6 - k) u) = x u + k (6 -
-#' k) u^2`, whose terms are positive. No term is large at either end, so
-#' there is no second form to blend in, and without `lgamma()` the Laplace
-#' approximation does not pay for its fourth derivative on every row. The
-#' 1e-300 keeps `0 * log(1 + 6 / 0)` at 0.
-#'
-#' The coefficients interpolate the remainder over `x + 6` in `u^2` at
-#' Chebyshev points of `[0, 1 / 36]`, and are within 1.6e-16 of it over
-#' all `x >= 0`. The asymptotic ones of `lgamma_binet()` need `x + 12`
-#' for that, and with it three more factors.
-#'
-#' @noRd
-stirling_rest <- function(x) {
-  u <- 1 / (x + 6)
-  u2 <- u * u
-  v <- x * u
-  prod <- (v + 5 * u2) * (v + 8 * u2) * (1 - 3 * u)
-  x * log1p(6 / (x + 1e-300)) - 6 - 0.5 * log(prod * prod * u) +
-    u * (0.08333333333333232 + u2 * (-0.0027777777751344535 +
-      u2 * (0.0007936496742199968 + u2 * (-0.000595063165821715 +
-        u2 * (0.0008291957739417447 - u2 * 0.0014860066665680393)))))
 }
 
 #' The first two moments of an extended-support beta response, off the
@@ -10169,6 +10210,10 @@ as_frmtmb_family <- function(x) {
 #' equations, `X' psi(u) = 0` with `psi(u) = min(max(u, -k), k)`, to
 #' the same order. [frm_allfit()] confirms the fit when in doubt.
 #'
+#' With a group-level term, the Laplace log-likelihood also jumps, by about
+#' 0.1, where a residual crosses the kink. The optimizer can stop at such a
+#' jump. A fit with `quadrature = TRUE` avoids this.
+#'
 #' @section Conway-Maxwell-Poisson counts:
 #' frmtmb has two Conway-Maxwell-Poisson families. They have the same
 #' set of distributions: the probability of a count `y` is proportional
@@ -10208,16 +10253,19 @@ as_frmtmb_family <- function(x) {
 #'
 #' Both families compute the density, the CDF and the survivor as sums
 #' over the counts, to rounding error. Each sum starts at its largest
-#' term and stops where a geometric bound puts the rest below `2^-60` of
-#' that term, so it has no fixed number of terms. The CDF and the
-#' survivor are each summed over their own counts, so a small tail keeps
-#' its digits. In the mean form, the rate that puts the mean at `mu` is
+#' term and stops where a bound puts the rest below rounding. The CDF and
+#' the survivor are each summed over their own counts, so a small tail
+#' keeps its digits. A sum of many counts is a sum of a smooth function,
+#' and is read at fewer points: at every `h`-th count, or at the points
+#' of a Gauss rule. Both give the full sum to rounding, so a row reads at
+#' most about 1000 terms at any dispersion.
+#' In the mean form, the rate that puts the mean at `mu` is
 #' solved to the same precision. On a grid of 210 points over the plane
 #' of `mu` and the dispersion, against a 128-bit sum:
 #'
 #' - `brmsfamily("com_poisson")`: the log normalizing constant within
 #'   `1.4e-14`, relative, and the log mass, the log CDF and the log
-#'   survivor within `2.5e-12`;
+#'   survivor within `1e-11`;
 #' - `compois()`: the log mass, the log CDF and the log survivor within
 #'   `3.5e-11`, where the dispersion is large and the mean near a whole
 #'   number excepted (below).
@@ -10228,42 +10276,21 @@ as_frmtmb_family <- function(x) {
 #' where frmtmb's is within `4.4e-12`, so a `com_poisson` log-likelihood
 #' agrees with brms's to brms's error.
 #'
-#' The price is time. R computes each sum on every evaluation, over about
-#' 20 standard deviations of the distribution per row, so the cost grows
-#' with the square root of the mean over the dispersion, and each row
-#' adds about 0.1 milliseconds of R work besides. Measured on 400 counts
-#' at a dispersion of 0.5 (fit times, against TMB's approximate constant
-#' that frmtmb used before, one fit at a time):
+#' The price is time. R computes the sums of each row on every
+#' evaluation, in about 0.02 milliseconds a row. Measured on 400 counts
+#' at a dispersion of 0.5, with a mean near 20 and near 3000, against a
+#' [negbinomial()] fit of the same data:
 #'
-#' - counts near 20 without random effects: 1.7 to 6.8 times as long
-#'   (`brmsfamily("com_poisson")` 1.8 to 6.8, `compois()` 1.7 to 2.6);
-#' - counts near 20 with a random intercept of 20 levels:
-#'   `brmsfamily("com_poisson")` 2.7 times as long, `compois()` half as
-#'   long;
-#' - a random intercept per observation, 500 or 1500 rows:
-#'   `brmsfamily("com_poisson")` 7.2 to 7.7 times, `compois()` 1.3
-#'   times;
-#' - counts near 150 at a dispersion of 3, where TMB's constant was a
-#'   Laplace approximation: 11 times (`compois()`) to 16 times
-#'   (`brmsfamily("com_poisson")`);
-#' - counts near 3000 without random effects: 0.6 to 2.2 times;
-#' - counts near 3000 with a random intercept of 20 levels: 36 times
-#'   (`compois()`, 4 seconds to 2.5 minutes) to 135 times
-#'   (`brmsfamily("com_poisson")`, 0.3 seconds to 43 seconds), because
-#'   the inner optimization evaluates the sums at every step.
+#' - without random effects, 20 times as long for
+#'   `brmsfamily("com_poisson")` and 35 to 70 times for `compois()`, 0.6
+#'   to 2 seconds a fit;
+#' - with a random intercept of 20 levels, 40 to 55 times and 100 to 140
+#'   times, 10 to 25 seconds a fit, because the inner optimization
+#'   evaluates the sums at every step.
 #'
-#' The log-likelihoods of these fits equal the earlier ones to `2e-9`,
-#' except where TMB's constant was a Laplace approximation (near 150 and
-#' near 3000), where they differ by its error: up to `1.8e-4` over 400
-#' rows. That difference is the correction, not a new error. A model
-#' with random effects has the Hessian sparsity it had with TMB's
-#' constant.
-#'
-#' A row whose sum would need more than `2^24` terms (at a mode of 1e4, a
-#' dispersion of `1e-7` is past it and `1e-6` is not, at 10 seconds a
-#' row for the fourth derivatives), or whose mode is above `1e9`, has a
-#' log-likelihood of `NaN`, with a warning that names the limit; counts
-#' of 1e9 or more are refused before a fit.
+#' A row whose mode is above `1e9` has a log-likelihood of `NaN`, with a
+#' warning that names the limit; counts of 1e9 or more are refused before
+#' a fit.
 #' Where the dispersion is large and the mean of `compois()` is near a
 #' whole number, the mean hardly changes with the rate, so the rate, and
 #' the mass of the counts away from the mean, are fixed only to the
