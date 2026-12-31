@@ -13,12 +13,42 @@ releases, 2026-09-30 at the 0.67.0 release, 2026-10-06 at the
 0.82.0 release, 2026-11-14 at the 0.83.0 release, 2026-11-18 at the
 0.84.0 release, 2026-12-01 at the 0.85.0 release, 2026-12-01 at
 the 0.86.0 release, 2026-12-05 at the 0.87.0 release, 2026-12-07 at the 0.88.0 release,
-2026-12-11 at the 0.89.0 release and 2026-12-16 at the 0.90.0 release. Read this, then
+2026-12-11 at the 0.89.0 release, 2026-12-16 at the 0.90.0 release and
+2026-12-31 at the 0.91.0 release. Read this, then
 `dev/extension-gaps-plan.md`, then `dev/organizer-rules.md` and
 `dev/lane-rules.md`. Read `dev/machine-library.md` BEFORE you run
 anything: the library has been lost TEN times, the tenth on
 2026-12-10 at a Windows Update restart, with no known cause; the file
 records each loss and its restore.
+
+## The 0.91.0 release: the backlog workers, consolidated 2026-12-31
+
+`dev/round-2026-12-31.md` is the record. This was not a round of lanes: 52
+commits went straight to main after 0.90.0, each with its own tests, first
+the pruning and MEDIUM items and then two sets of backlog workers. The
+commit messages carry the reasons.
+
+Versions: frmtmb **0.91.0**; frmtmb.eam 0.16.1 (`frmtmb (>= 0.88.0)`),
+frmtmb.sample 0.33.0 (`frmtmb (>= 0.91.0)`), frmtmb.survival 0.6.2
+(`frmtmb (>= 0.90.0)`); the rest unchanged. The library is
+`C:/Users/adf44/source/r/rellib-r33`; `rellib-r32` keeps 0.90.0. The corpus
+baseline is `dev/fitcorpus/data/baseline-091.tsv`.
+
+### What to know next time
+
+- An update of rstan can change a verdict of the survey with no change in
+  frmtmb. Measure the pair on the previous release's library first: if it
+  reads the same there, the cause is upstream or in the script.
+- Read `<outdir>/logs/nl-sweep.log` after the survey. The sweep had failed
+  since `ordbeta` was added, and only its log said so. `dev/equiv-run.sh`
+  prints a failure now.
+- `dev/rel091-constants.R` compares the top-level constants (step 10);
+  `dev/rel080-installed.R` and its copies compare functions only.
+- The machine has 24 cores. The checks ran in parallel, about 20 R processes
+  at a time, with no failure that load explains. The limit of three processes
+  in `dev/release/checklist.md` was for the old machine.
+- Many `git` calls in a shell loop take seconds each under that load. Take
+  one diff and read it with a script.
 
 ## The 0.90.0 release: round R2, consolidated 2026-12-15 to 2026-12-16
 

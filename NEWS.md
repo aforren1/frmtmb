@@ -1,3 +1,206 @@
+# frmtmb 0.91.0
+
+## Models that frm() now refuses
+
+* BREAKING: `frm()` refuses a latent residual on `skew_normal()`:
+  `ar()`, `ma()`, `cosy()`, and `arma()` and `unstr()`, which contain
+  them. The Laplace approximation misreads the skewness beside one latent
+  value per row. In simulated fits the log-likelihood was above the exact
+  one by 4 to 7 in the median, and a slope was up to 5 standard errors
+  from the exact estimate. Most of these fits gave a warning, but not all
+  of the wrong ones. The error has class `frmtmb_latres_skew`.
+  `frmtmb.sample::frm_sample()` samples these models.
+* BREAKING: `frm()` refuses two or more group-level coefficients per
+  level in one component of an ordinal `mixture()`, such as
+  `(1 + x | g)` or `(1 + x || g)`. The Laplace approximation has singular
+  points in such a model, and 9 of 10 simulated fits of `(1 + x | g)`
+  stopped at one. `(1 | g)` still fits. The error has class
+  `frmtmb_mixture_slopes`.
+* BREAKING: a fixed value for some of the mixing weights of a
+  `mixture()`, but not for all, is an error, as in brms. Before,
+  `theta1 = 0.3` alone was read as a log ratio. To hold the weights, give
+  a value to every `theta<k>`: `bf(y ~ x, theta1 = 0.3, theta2 = 0.7)`,
+  which is new. The values are scaled to sum to 1, as in brms.
+
+## Formulas
+
+* BREAKING: `- 1` after a special term removes the intercept, as in brms.
+  `y ~ z + s(x) - 1` kept it with no message, and so did the same formula
+  with `t2()`, `gp()`, `me()`, `ar()`, `mo()`, `mi()` or a group-level
+  term in front of the `- 1`. `update(fit, . ~ . - 1)` had the same fault.
+* `(cs(x) | g)` fits in every ordinal family: one group-level coefficient
+  for each threshold, as in brms. See "Category-specific effects" in
+  `?frm`.
+* `coef()` of `y ~ cs(x) + (x | g)` gives the coefficient of each
+  threshold plus the group's part. It stopped, or gave the group's part
+  alone.
+* A variable that only a removed term names (`y ~ x + w - w`) is not read,
+  so a missing value in it drops no row.
+* A factor `f` in `(f || mm(g1, g2, cov = A))` fits, as one block for each
+  column.
+* `gp(x, by = g, scale = FALSE)` fits where a level of `g` has one distinct
+  position. The data do not determine the length scale of such a level, so
+  it has no standard error. A prediction that depends on it has none
+  either.
+
+## Bootstrap
+
+* `frm_bootstrap(type = "rows")` samples the rows of the data with
+  replacement. `confint(method = "boot")` and `hypothesis(method = "boot")`
+  take it too. It does not assume that the family is the distribution of
+  the data, so use it for `asym_laplace()`, whose parametric bootstrap
+  intervals are too narrow. The slope of an `asym_laplace()` fit was in its
+  95% interval in 0.94 to 0.98 of simulated data sets. The rows must be
+  independent, so models with group-level terms or residual correlation
+  are refused.
+* BREAKING: a bootstrap limit is now the draw of rank `p * (nsim + 1)`, as
+  in `boot::boot.ci()`. The intervals are wider, most at a small `nsim`,
+  where they were too narrow. This applies to `frm_bootstrap()`,
+  `confint()`, `hypothesis()` and the bands of `conditional_effects()`.
+* `conditional_effects(band = "boot")` takes `sample_new_levels =
+  "uncertainty"` and `"old_levels"`, and the Wald band takes
+  `"old_levels"`.
+* BREAKING: the point estimates of `conditional_effects(band = "boot")` no
+  longer use the random numbers of the band, so a band with the same seed
+  differs from that of 0.90.0.
+
+## Where a fit stops
+
+These models stopped below their maximum in some data sets, often with no
+warning. The fit now ends higher there, so its estimates change.
+
+* The search for the start of an exact `gp()` crosses the length scales of
+  several terms, or of several levels of `gp(x, by = g)`. Of 555 simulated
+  fits, 20 end higher, by up to 14, and none lower. It takes 16 to 19
+  percent more time at 40 to 80 rows.
+* A random slope on a covariate far from 0, such as a calendar year, is
+  checked in centered coordinates also under a prior. Of 168 fits, 13 end
+  higher, by up to 11.
+* An ordinal fit with raw powers of a covariate under REML follows a
+  threshold whose likelihood is almost flat to its maximum.
+* A fit with `mo()` under a prior on the simplex ends on the highest of
+  the equivalent modes. It was 0.19 to 0.90 short on 12 of 60 simulated
+  fits.
+* The start check reads each end of a quadrature fit with the rule
+  anchored there. Before, it could not find a higher maximum of such a
+  fit.
+* A nested quadrature fit restarts a standard deviation that stops near 0,
+  as a Laplace fit does. 3 of 48 fits end higher.
+* The optimizer no longer runs again from the best point after an error.
+  No measured fit needed it.
+
+## Verdicts and messages
+
+* BREAKING: a `skew_normal()` fit is compared with its half-normal limit,
+  where the skewness goes to infinity. If the log-likelihood is higher
+  there, the certificate is "short", reason "skew_limit". A quadrature fit
+  gives a warning, and a fit without group-level terms gives a message. In
+  a sample of 60 rows about a third of the fits are of this kind.
+* BREAKING: `coi` of a `zero_one_inflated_beta()` with no exact 0 or no
+  exact 1, and `kappa` of an `xbeta()` that goes to 0, have no standard
+  error. The fit warns with the level "edge", as `ordbeta()` does.
+* BREAKING: the length scale of a `gp()` that the data do not determine
+  always gives the level "edge" and a message that names it, at every start
+  value. Before, the default start gave a warning and every other start
+  gave nothing.
+* BREAKING: `predict()` warns, with class `frmtmb_se_lost_prediction`, and
+  names the rows of `newdata` that a parameter at its limit moves. The
+  spread of those rows does not hold the uncertainty of that parameter.
+* These fits were at their maximum and gave a false warning, which is
+  gone: a random slope on a calendar year beside a standard deviation of 0
+  or a correlation of -1, `Beta()` and `Gamma()` fits of a very precise
+  response, a degree-6 polynomial beside a nonlinear body, and an `xi` of
+  `gen_extreme_value()` near -1.
+* The warnings about a lost standard error have the class
+  `frmtmb_se_lost`, and those about the draws of `frm(importance = )` the
+  class `frmtmb_importance_ess`.
+* `diagnose()` no longer says that every other standard error is `NaN`
+  where some are finite.
+* A truncated `com_poisson()` fit with no maximum names the parameter that
+  runs to its limit. REML with weights that sum to less than the number of
+  coefficients says that there is no maximum. A start where the density of
+  a prior is 0 no longer ends with code 0.
+
+## Standard errors and predictions
+
+* The effective degrees of freedom of a smooth were wrong for every fit:
+  they held the uncertainty of the standard deviations too. On one term
+  they read 0.28 where mgcv gives 0.90. They now agree with mgcv.
+* `(1 | g) + (1 | g2)`, where `g2` is `g` with other labels: a prediction
+  through one of the two terms has no standard error (`NaN`), with a
+  warning. It could be finite and wrong. A prediction through both terms
+  keeps its standard error.
+* `predict()` draws several exact `gp()` fields from their joint law. On
+  `gp(x) + gp(w)` the intervals were 3.5 times too wide under ML and 12
+  times under REML.
+* The interval of `fitted()` for a level the fit has seen no longer has a
+  width of 0 where `newdata` also holds a new level.
+* The profile intervals of a quadrature fit (`confint(method = "profile")`
+  and `profile()`) read the rule at each point. A limit of a standard
+  deviation was wrong, or was given where none exists.
+* The covariance structures `cs()` and `homcs()`, as in `cs(1 + x | g)`,
+  keep their precision where the correlation is at its limit. The standard
+  errors there were wrong or lost.
+* A maximum just inside a bound is no longer reported as held by the bound,
+  so its standard error is given.
+* `drop1()` and `update()` of a `refit()` read the response of the refit.
+  They read that of the first fit.
+* `logLik()` of a `mixture()` with `refcat = NA` does not count the
+  direction that the weights share, so `AIC()` and `BIC()` equal those of
+  the same model with a reference component.
+* `influence()` keeps the knots of a `cox()` baseline of the full fit.
+* `residuals(type = "osa")` works on a censored continuous response of
+  `student()` and `asym_laplace()`.
+* `predict()` of a `mixture()` works on one row of `newdata`.
+* `update(fit, newdata = NULL)` fits on the data of the fit. After
+  `refit()`, `update()` with a response expression that needs data the fit
+  does not hold asks for `newdata`.
+* `conditional_effects()` takes the data values of a number that the model
+  also reads as `factor(v)`, and shows special terms in brms's order.
+* `frm_extra_cov_deriv()` takes a `"matern52"` field to order 2 and a
+  `"matern32"` field to order 1.
+
+## Densities
+
+* `Beta()`, `zero_inflated_beta()`, `zero_one_inflated_beta()`,
+  `ordbeta()`, `xbeta()`, `dirichlet()` and `dirichlet2()` keep their
+  precision at a large `phi`, and `Gamma()` and `hurdle_gamma()` at a large
+  `shape`. A fit of a very precise response stopped below its maximum. A
+  `dirichlet()` fit takes 1.25 to 1.4 times as long, and a `Gamma()` fit
+  about 1.2 times.
+* The distribution functions keep their value far in the tails, and those
+  of a count take the whole part of their argument.
+* `log_sum_exp(-Inf, -Inf)` and `log_diff_exp(-Inf, -Inf)` in a nonlinear
+  formula are `-Inf`. They were `NaN` and stopped the fit. A fit that uses
+  `log_sum_exp()` takes about 1.3 times as long.
+
+## Speed
+
+* A `com_poisson()` or `compois()` fit is 3 to 18 times faster.
+* The searches of an `asym_laplace()` fit with a model for `sigma` or
+  `quantile` are 3 to 9 times faster, and more on data with ties. A box on a
+  constant `sigma` beside an estimated `quantile` is searched too.
+* A `Beta()`, `student()` or `negbinomial()` response with `trunc()` fits
+  faster: a `Beta()` with a group-level term took about 96 s for 1900 s.
+* A fit with a random slope takes about three quarters of the time, because
+  the start check does less work at each start. The number of starts is
+  still 16.
+* A `gp()` fit of a family that is not gaussian takes 17 to 41 percent less
+  time without the start check.
+* Nested quadrature collects unused memory only where it needs the memory,
+  which was most of its time in a session that holds much data.
+* A `mixture()` fit takes 1.2 to 1.3 times as long: its components now keep
+  their gradient where a mean is at the end of its range.
+
+## For extension packages
+
+* `resp_lp_dpars(fit, rspec)` and `lp_owner_dpar(lp)` name the linear
+  predictors of a response and the distributional parameter that a
+  predictor belongs to. A `(cs(x) | g)` term has one predictor for each
+  threshold. See `?"frmtmb-sampling-api"`.
+* `influence()` calls the `aterm_data` function of `frmtmb_family()` with
+  what it returned at the fit, as `refit()` does, so it can keep its knots.
+
 # frmtmb 0.90.0
 
 ## The start check

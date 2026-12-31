@@ -40,7 +40,7 @@ Bin 2T passes: 49 of 61 (80.3%), judged on the target object.
 Bin 2P: 306 of 502 assertions run through the adapter, 269 of them pass (the rest it refused or they failed); the other 196 are classified from the survey.
 Of the 318 bin-2 passes, 116 compare a value and 202 check only a shape, length, names or type.
 12 of the bin-2 passes hold on an adapted input (class adapted-input: the port replaced brms's input, which frmtmb refuses by design); 306 are literal.
-The 60 methods rows of 2T on the maximum-likelihood fit (the restatement, not counted): divergence 51, pass 9.
+The 60 methods rows of 2T on the maximum-likelihood fit (the restatement, not counted): cannot transfer 1, divergence 51, pass 8.
 
 ### Value checks beside the shape passes
 

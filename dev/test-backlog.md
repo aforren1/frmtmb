@@ -11884,6 +11884,19 @@ CLOSED (2026-12-29): the correlation is at -1 on every draw and nlminb stops at
   message that names the length scale. predict() names the new rows that
   read it.
 
+### Filed at the 0.91.0 release (2026-12-31)
+
+- MEDIUM. **A fit at a correlation limit warns that it is short when it is
+  not.** `y ~ z + (1 + z | g)` with group slopes proportional to the group
+  intercepts, so that the correlation is 1 (the `slopes()` data of
+  test-slope-center.R, binomial and gaussian REML, seeds 4 and 6, eight
+  draws of rounding noise each: 32 fits). 4 fits warn, 16 at 0.90.0: "A
+  Newton step from the stop would still gain 0.00154". The gaussian seed 6
+  fit that warns has the lowest objective of its draws (453.335585; the
+  others reach 453.335594), so the gain is not real. The step is computed on
+  a curvature that goes to zero along the correlation. The verdict must
+  compare the value at the step with the value at the stop.
+
 ## Reference
 
 Full agent report with per-item repro sketches and issue links:

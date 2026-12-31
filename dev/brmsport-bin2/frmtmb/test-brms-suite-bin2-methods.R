@@ -100,8 +100,11 @@ test_that("coef has reasonable ouputs", {
   brms_setup("brmsfit-methods:147",
     coef4 <- SM(coef(fit4))
   )
-  brms_port("brmsfit-methods:148", "pass",
-    "",
+  brms_port("brmsfit-methods:148", "cannot transfer",
+    paste0(
+      "coef(fit4)$subject is 8 x 4 x 7: brms's 8 coefficients less ",
+      "disc_Intercept, because fixture 4 drops disc ~ 1. The other ",
+      "7 names are brms's"),
     expect_equal(dim(coef4$subject), c(nsubjects, 4, 8))
   )
 })

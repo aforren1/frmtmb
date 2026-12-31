@@ -15,7 +15,7 @@ brmsfit-methods:144	frmtmb	divergence	coef(summary = FALSE) is refused by name o
 brmsfit-methods:144	frmtmb.sample	pass	
 brmsfit-methods:146	frmtmb	pass	
 brmsfit-methods:146	frmtmb.sample	pass	
-brmsfit-methods:148	frmtmb	pass	
+brmsfit-methods:148	frmtmb	cannot transfer	coef(fit4)$subject is 8 x 4 x 7: brms's 8 coefficients less disc_Intercept, because fixture 4 drops disc ~ 1. The other 7 names are brms's
 brmsfit-methods:148	frmtmb.sample	cannot transfer	coef(fit4 draws)$subject is 8 x 4 x 7: brms's 8 coefficients less disc_Intercept, because fixture 4 drops disc ~ 1 (frmtmb's ordinal families have no disc). The other 7 names are brms's
 brmsfit-methods:439	frmtmb	divergence	log_lik() is refused by name on a fit: it is the pointwise likelihood at every posterior draw
 brmsfit-methods:439	frmtmb.sample	pass	

@@ -64,6 +64,7 @@ zero <- runif(n) < 0.2
 ydat <- function(f) {
   switch(f,
     gaussian = , student = , skew_normal = , asym_laplace = ,
+    quantile_elf = ,
     gen_extreme_value = eta + rnorm(n),
     exgaussian = eta + rnorm(n, 0, 0.5) + rexp(n, 2),
     lognormal = , Gamma = , weibull = , exponential = ,
@@ -71,7 +72,7 @@ ydat <- function(f) {
     shifted_lognormal = 0.1 + pos,
     beta = , xbeta = plogis(eta + rnorm(n, 0, 0.5)),
     zero_inflated_beta = ifelse(zero, 0, plogis(eta + rnorm(n, 0, 0.5))),
-    zero_one_inflated_beta = ifelse(zero, rbinom(n, 1, 0.5),
+    zero_one_inflated_beta = , ordbeta = ifelse(zero, rbinom(n, 1, 0.5),
                                     plogis(eta + rnorm(n, 0, 0.5))),
     tweedie = ifelse(zero, 0, pos),
     hurdle_gamma = , hurdle_lognormal = ifelse(zero, 0, pos),
@@ -122,22 +123,29 @@ ll <- function(expr) {
   }
 }
 
+# A family with no data or no constructor gets a row of the same columns,
+# so that one new family cannot stop the sweep at its last step.
+empty_row <- function(f, outcome) {
+  data.frame(family = f, status_now = cp$status[cp$feature_b == f],
+             frm_linear = NA_real_, frm_nl = NA_real_,
+             frm_intercept = NA_real_, outcome = outcome,
+             brms_nl = NA_character_, note = "", default_linear = NA_real_,
+             default_nl_default_start = NA_real_,
+             default_nl_default_start_err = "",
+             default_nl_positive_start = NA_real_, default_outcome = "")
+}
 rows <- list()
 for (f in fams) {
   y <- ydat(f)
   if (is.null(y)) {
-    rows[[f]] <- data.frame(family = f, status_now = NA, frm_linear = NA,
-                            frm_nl = NA, frm_intercept = NA, outcome =
-                              "no generator", brms_nl = NA, note = "")
+    rows[[f]] <- empty_row(f, "no generator")
     next
   }
   d <- data.frame(x = x, ntr = 10L)
   d$y <- y
   fam <- tryCatch(frm_family(f), error = function(e) NULL)
   if (is.null(fam)) {
-    rows[[f]] <- data.frame(family = f, status_now = NA, frm_linear = NA,
-                            frm_nl = NA, frm_intercept = NA, outcome =
-                              "no constructor", brms_nl = NA, note = "")
+    rows[[f]] <- empty_row(f, "no constructor")
     next
   }
   L <- lhs(f)

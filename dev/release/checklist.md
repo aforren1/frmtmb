@@ -7,7 +7,8 @@ line of each log, and make sure that it names the release library.
 ## Before you start
 
 - Use absolute library paths. Install only into the new release library.
-- Run at most three R processes at a time. Run one test file per process.
+- Run at most 20 R processes at a time on the 24-core machine. Run one test
+  file per process.
 - Do not stop a process that you did not start.
 - Put Rtools at the end of `PATH` under Git Bash.
 
@@ -49,14 +50,16 @@ line of each log, and make sure that it names the release library.
 10. Make sure that the installed code equals the tree, with
     `dev/rel080-installed.R` (copy it and change the library): count the
     functions that differ (0 expected). Compare the top-level constants too,
-    not only the functions.
+    with `dev/rel091-constants.R`.
 11. Rerun the key table of each lane on the merged build with its own script,
     and compare each number with the lane's and the review's numbers.
 12. Run `dev/equiv-dump-compat.R`, then the equivalence survey on all pairs
     with `RECORD=1`:
     `FRMTMB_EQUIV_LIB="<release lib>;<previous release lib>" RECORD=1 bash dev/equiv-run.sh <N> <outdir>`.
     Give the headline beside the previous one, and explain each verdict that
-    changed.
+    changed. Measure a changed pair on the previous library too: an update of
+    rstan or brms can be the cause. Make sure that the output has no line
+    "NL SWEEP FAILED".
 13. Regenerate the ported brms-suite ledger once, with `dev/rel080-ledger.sh`.
     Report each row that flips.
 14. Check NEWS:

@@ -16,6 +16,7 @@ brmsfit-methods:121	frmtmb	divergence	no-draws	bayes_R2() is refused by name on 
 brmsfit-methods:124	frmtmb	divergence	no-draws	bayes_R2() is refused by name on a maximum-likelihood fit: it is computed per posterior draw
 brmsfit-methods:127	frmtmb	divergence	no-draws	bayes_R2() is refused by name on a maximum-likelihood fit: it is computed per posterior draw
 brmsfit-methods:129	frmtmb	divergence	no-draws	bayes_R2() is refused by name on a maximum-likelihood fit: it is computed per posterior draw
+brmsfit-methods:148	frmtmb	cannot transfer	fixture	coef(fit4)$subject is 8 x 4 x 7: brms's 8 coefficients less disc_Intercept, because fixture 4 drops disc ~ 1. The other 7 names are brms's
 brmsfit-methods:144	frmtmb	divergence	no-draws	coef(summary = FALSE) is refused by name on a fit (D3)
 brmsfit-methods:439	frmtmb	divergence	no-draws	log_lik() is refused by name on a fit: it is the pointwise likelihood at every posterior draw
 brmsfit-methods:441	frmtmb	divergence	no-draws	log_lik() is refused by name on a fit: it is the pointwise likelihood at every posterior draw

@@ -1,3 +1,17 @@
+# frmtmb.sample 0.33.0
+
+Needs frmtmb 0.91.0: the readers of the draws call `resp_lp_dpars()` and
+`lp_owner_dpar()`, new there.
+
+* `frm_sample()` and the methods of its draws take a group-level `cs()`
+  term, `(cs(x) | g)`, with one coefficient for each threshold.
+* BREAKING: `check_laplace()` names the parameters that have no Wald
+  standard error in a message of their own, and no longer lists them as
+  questionable. Such a parameter was missing from the list, or was on it
+  for the wrong reason.
+* The default prior of the length scale of a `gp(x, by = g, scale = FALSE)`
+  level with one distinct position is `normal(0, 0.5)`, as in brms.
+
 # frmtmb.sample 0.32.1
 
 Needs frmtmb 0.89.0: the tests catch the condition classes of the

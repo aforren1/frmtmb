@@ -115,9 +115,15 @@ nd <- function(k, why) add(ids(k), F, "divergence", "no-draws", why)
 for (k in c(117, 121, 124, 127, 129)) nd(k, paste(
   "bayes_R2() is refused by name on a maximum-likelihood fit: it is",
   "computed per posterior draw"))
-# brmsfit-methods:142, 146 and 148 on the fit hold since coef() returns
+# brmsfit-methods:142 and 146 on the fit hold since coef() returns
 # brms's arrays (0.85.0); their divergence rows are gone, as from
-# dev/brmsport-bin2-verdicts-manual.tsv
+# dev/brmsport-bin2-verdicts-manual.tsv. 148 held while fixture 4 wrote
+# (1 + x2 || subject), whose coef() had 8 columns by another count; with
+# (cs(x2) || subject), brms's own term, it reads as on the draws
+add(ids(148), F, "cannot transfer", "fixture", paste(
+  "coef(fit4)$subject is 8 x 4 x 7: brms's 8 coefficients less",
+  "disc_Intercept, because fixture 4 drops disc ~ 1. The other 7 names",
+  "are brms's"))
 nd(144, "coef(summary = FALSE) is refused by name on a fit (D3)")
 for (k in c(439, 441)) nd(k, paste(
   "log_lik() is refused by name on a fit: it is the pointwise likelihood",

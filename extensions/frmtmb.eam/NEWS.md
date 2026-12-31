@@ -1,3 +1,11 @@
+# frmtmb.eam 0.16.1
+
+* `rdm()` keeps the precision of its survivor at a small drift. An
+  accumulator that never wins sends its drift to 0, and the rounding error
+  there grew without limit: a fit could take it for a gain in the
+  log-likelihood and stop at a wrong point. Such a fit now reads "edge".
+  An `rdm()` fit takes about 1.3 times as long.
+
 # frmtmb.eam 0.16.0
 
 Needs frmtmb 0.88.0: `.onLoad()` registers `dec()` with

@@ -45,7 +45,8 @@ printf '%s\n' $ids | xargs -P "$jobs" -I{} bash -c \
 end=$(date +%s)
 echo "measured in $((end - start)) s"
 if [ -n "$record" ]; then
-  "$R" dev/equiv-nl-sweep.R --record > "$out/logs/nl-sweep.log" 2>&1
+  "$R" dev/equiv-nl-sweep.R --record > "$out/logs/nl-sweep.log" 2>&1 ||
+    echo "NL SWEEP FAILED exit $?: its record is the previous one"
 fi
 "$R" dev/equiv-summary.R "$out" $record
 "$R" dev/equiv-reach.R $record > /dev/null

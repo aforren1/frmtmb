@@ -484,13 +484,23 @@ eq_l4_opt <- function(spec, bform, family, data, prior, fit, starts = 6) {
   sdat <- suppressMessages(do.call(brms::make_standata,
                                    c(list(bform, family = family), args)))
   mod <- brms_stan_model(code)
-  vals <- vapply(seq_len(starts), function(s) {
+  runs <- vapply(seq_len(starts), function(s) {
     o <- tryCatch(suppressWarnings(rstan::optimizing(
       mod, data = sdat, seed = s, iter = 20000, as_vector = TRUE,
       init = if (s == 1L) "0" else "random", tol_rel_obj = 1e-12,
       tol_rel_grad = 1e-12)), error = function(e) NULL)
-    if (is.null(o) || o$return_code != 0) NA_real_ else o$value
-  }, 0)
+    if (is.null(o)) c(NA, NA) else c(o$value, o$return_code)
+  }, c(0, 0))
+  # rstan 2.39.1 ends a run whose maximum lies at an infinite nu with
+  # code 70 (the line search stops), at the same value as before. A run
+  # that stopped is only a lower bound of the maximum, so it counts only
+  # when no run converged and every start stopped at one value.
+  conv <- is.finite(runs[1, ]) & runs[2, ] %in% 0
+  vals <- runs[1, conv]
+  if (!any(conv) && all(is.finite(runs[1, ])) &&
+        diff(range(runs[1, ])) < 1e-4) {
+    vals <- runs[1, ]
+  }
   best <- suppressWarnings(max(vals, na.rm = TRUE))
   ours <- if (!is.null(spec$prior)) -fit$opt$objective else
     as.numeric(stats::logLik(fit))
@@ -498,6 +508,7 @@ eq_l4_opt <- function(spec, bform, family, data, prior, fit, starts = 6) {
   list(ok = is.finite(d) && abs(d) < 1e-4 * max(1, abs(ours)),
        z = c(brms_max = best, frm_max = ours, diff = d),
        starts_ok = sum(is.finite(vals)),
+       starts_converged = sum(conv),
        what = paste("brms's maximized log density under flat priors vs",
                     "frmtmb's maximized log likelihood"))
 }

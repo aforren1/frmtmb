@@ -1,3 +1,8 @@
+# frmtmb.survival 0.6.2
+
+* The error of `cox()` for a response with too few times now says "fewer
+  distinct observed times", since the count includes censored times.
+
 # frmtmb.survival 0.6.1
 
 Needs frmtmb 0.90.0. The families state their tier with the `tier`
