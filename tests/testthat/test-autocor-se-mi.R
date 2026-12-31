@@ -85,30 +85,37 @@ test_that("se() beside a latent cov = FALSE residual is refused, as brms", {
                      family = fam, data = d),
                  class = "frmtmb_autocor_se_latent")
   }
-  # the guard's condition absent: cov = TRUE still fits, and without
-  # se() the refusal is skew_normal()'s own
-  f1 <- allow_warnings(
-    frm(bf(y | se(s, sigma = TRUE) ~ x + ar(t, g, cov = TRUE)),
-        family = skew_normal(), data = d),
-    "The Laplace approximation of ar(t, g")
-  expect_true(is.finite(as.numeric(logLik(f1))))
-  expect_error(frm(bf(y ~ x + ar(t, g)), family = skew_normal(), data = d),
-               class = "frmtmb_latres_skew")
+  # the guard's condition absent: under cov = TRUE, and without se(), the
+  # refusal is skew_normal()'s own, and frm_sample() reads the first
+  f1 <- bf(y | se(s, sigma = TRUE) ~ x + ar(t, g, cov = TRUE))
+  for (f in list(f1, bf(y ~ x + ar(t, g)))) {
+    expect_error(frm(f, family = skew_normal(), data = d),
+                 class = "frmtmb_latres_skew")
+  }
+  expect_type(frm(f1, family = skew_normal(), data = d,
+                  dry_run = "objective"), "list")
 })
 
-test_that("a latent ar(cov = FALSE) of skew_normal() is refused", {
-  # its Laplace log-likelihood was 7 above the exact one in the middle
-  # of 39 simulated fits, and up to 34 above
+test_that("a latent residual of skew_normal() is refused", {
+  # its Laplace log-likelihood was 4 to 7 above the exact one in the
+  # middle of simulated fits, and up to 34 above
   d <- acse_data()
-  expect_error(frm(bf(y ~ x + ar(t, g)), family = skew_normal(), data = d),
-               "frm_sample()", fixed = TRUE, class = "frmtmb_latres_skew")
-  # the objective alone is what frm_sample() reads, and is not refused
-  o <- frm(bf(y ~ x + ar(t, g)), family = skew_normal(), data = d,
-           dry_run = "objective")
-  expect_false(inherits(o, "error"))
-  # another family's cov = FALSE is not
+  for (tm in c("ar(t, g)", "ar(t, g, cov = TRUE)", "ma(t, g, cov = TRUE)",
+               "arma(t, g, cov = TRUE)", "cosy(t, g)", "unstr(t, g)")) {
+    f <- bf(stats::as.formula(paste("y ~ x +", tm)))
+    expect_error(frm(f, family = skew_normal(), data = d),
+                 "frm_sample()", fixed = TRUE, class = "frmtmb_latres_skew",
+                 info = tm)
+    # the objective alone is what frm_sample() reads, and is not refused
+    expect_type(frm(f, family = skew_normal(), data = d,
+                    dry_run = "objective"), "list")
+  }
+  # a family with a residual has no latent value, and skew_normal() without
+  # the term fits
   expect_s3_class(frm(bf(y ~ x + ar(t, g)), family = gaussian(), data = d),
                   "frmtmb_fit")
+  expect_s3_class(allow_boundary(suppressWarnings(
+    frm(bf(y ~ x), family = skew_normal(), data = d))), "frmtmb_fit")
 })
 
 test_that("se() beside cosy() on student() is the multivariate t of D R D + se^2", {

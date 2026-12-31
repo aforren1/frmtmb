@@ -495,24 +495,22 @@
 #' model and agrees
 #' with brms.
 #'
-#' [frm()] refuses `skew_normal()` with `ar(cov = FALSE)`, and
-#' `frmtmb.sample::frm_sample()` samples it. Data were simulated with `ar(t, g)`
-#' in 60 or 150 groups of 3 rows, and the fits were compared with the exact
-#' marginal likelihood. Of 39 fits with `cov = FALSE`, 36 gave the warning
-#' above. Their log-likelihood was 7 above the exact value at the same
-#' estimates in the median, and at most 34, and the slope was up to 5 standard
-#' errors from the exact estimate.
+#' [frm()] refuses a latent residual on `skew_normal()`, and
+#' `frmtmb.sample::frm_sample()` samples it. Data were simulated in groups of 3
+#' rows, and the fits were compared with the exact marginal likelihood:
 #'
-#' On `skew_normal()` with `cov = TRUE` expect the warning: 37 of 47 fits gave
-#' it. In those, the log-likelihood was 5.9 too high in the median, and at most
-#' 32. The skewness ran past 10 in 21 of them, where it was simulated at
-#' 1 to 10.
-#' In 25, `sderr` was off the exact estimate by more than a factor of 1.25 or
-#' `ar` by more than 0.3. `frm_sample()` samples this model too. Of the 10 fits
-#' without a warning, 7 were within 0.2 of the exact maximum and 3 were 0.4 to
-#' 1.2 below it. Where the intervals of such fits covered at 0.725,
-#' the exact estimate with this fit's standard error covered at 0.725 too, so the
-#' fault there is the Wald interval and not the approximation.
+#' | Term | Fits | Warned | Log-likelihood too high, median | Largest |
+#' |---|---|---|---|---|
+#' | `ar(t, g)` | 39 | 36 | 7.0 | 34 |
+#' | `ar(t, g, cov = TRUE)` | 47 | 37 | 5.9 | 32 |
+#' | `ma(t, g, cov = TRUE)` | 10 | 10 | 6.1 | 16 |
+#' | `cosy(t, g)` | 10 | 10 | 4.3 | 5.8 |
+#'
+#' The first two medians are over the fits that warned. The slope was up to 5
+#' standard errors from the exact estimate, and the skewness often ran past 10,
+#' where it was simulated at 1 to 10. Of the 10 `ar(cov = TRUE)` fits without a
+#' warning, 3 were 0.4 to 1.2 below the exact maximum, so the warning does not
+#' find every wrong fit. `arma()` and `unstr()` contain these models.
 #'
 #' [frm()] refuses `cov = FALSE` after the inverse link before the fit, with its
 #' reason: no number from a fit says whether it reads true. `frm_sample()`

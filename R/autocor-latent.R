@@ -1367,9 +1367,13 @@ latres_held_pos <- function(fit, map) {
 #' A link that does not hold the mean under `cov =
 #' TRUE` has such a number, and `latres_refuse_margin()` reads it after the fit.
 #'
-#' `cov = FALSE` on skew_normal(): alpha runs off where the Laplace
-#' log-likelihood is far above the exact marginal, by more than 1 on 34
-#' of 39 simulated fits.
+#' skew_normal() under every covariance: a skewed row density is near a
+#' half-normal's kink, alpha runs off where the Laplace log-likelihood is far
+#' above the exact marginal, and no number from the fit says which fits read
+#' true. It is above the exact maximum by more than 1 on 34 of 39 simulated
+#' `cov = FALSE` fits, on 8, 10 and 8 of 10 with `ar()`, `ma()` and `cosy()`
+#' under `cov = TRUE`, and 3 of 10 fits that gave no warning stopped 0.4 to
+#' 1.2 below it. `arma()` and `unstr()` hold those covariances.
 #'
 #' @noRd
 latres_refuse_laplace <- function(spec, frame) {
@@ -1397,16 +1401,15 @@ latres_refuse_laplace <- function(spec, frame) {
                "on lognormal). ",
                "frm_sample() samples the model", call. = FALSE)
     }
-    if (identical(fam[["family"]], "skew_normal") &&
-          isFALSE(a[["ac"]][["cov"]])) {
-      frm_stop(lab, ": frm() does not fit skew_normal() with cov = FALSE. ",
+    if (identical(fam[["family"]], "skew_normal")) {
+      frm_stop(lab, ": frm() does not fit skew_normal() with this term. ",
                "Here the term is one latent value per row, and the Laplace ",
-               "approximation misreads the skewness beside it: in 34 of 39 ",
+               "approximation misreads the skewness beside it: in most ",
                "simulated fits its log-likelihood was above the exact value ",
                "by more than 1, and by up to 34, with slopes up to 5 ",
                "standard errors from the exact estimate. frm_sample() of ",
                "frmtmb.sample samples this model. gaussian() and student() ",
-               "fit ar() without a latent value", call. = FALSE,
+               "fit the term without a latent value", call. = FALSE,
                class = "frmtmb_latres_skew")
     }
     if (!isTRUE(a[["on_response"]])) next

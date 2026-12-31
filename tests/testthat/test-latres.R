@@ -661,7 +661,9 @@ test_that("the warning does not read units, and silences by its class", {
     }, .package = "frmtmb")
     expect_match(latres_laplace_reason(fl, bk), "of its latent", fixed = TRUE)
   })
-  # one model in two units reads one way
+  # one model in two units reads one way (a family frm() refuses by name)
+  local_mocked_bindings(latres_refuse_laplace = function(spec, frame) NULL,
+                        .package = "frmtmb")
   z <- 0.5 * stats::rnorm(200L)
   d$y <- e + z
   w1 <- lr_warned_on(f, skew_normal(), d)
@@ -840,7 +842,9 @@ test_that("the limit's message is true of the fit it names", {
                    data = ds))
   expect_no_match(r$said, "Boundary", fixed = TRUE)
   expect_true(all(is.finite(summary(r$val)$cor_pars[, "Est.Error"])))
-  # one fit in small units is at no limit
+  # one fit in small units is at no limit (a family frm() refuses by name)
+  local_mocked_bindings(latres_refuse_laplace = function(spec, frame) NULL,
+                        .package = "frmtmb")
   set.seed(7L)
   dd <- expand.grid(t = 1:8, g = factor(1:25))
   dd <- dd[order(dd$g, dd$t), ]
@@ -1173,7 +1177,8 @@ test_that("fitted() on new rows is the mean over the latent", {
   # the absent case, a mean that is mu on an identity link
   ds <- d
   ds$yr <- 1 + 0.4 * ds$x + stats::rnorm(nrow(ds))
-  fi <- allow_boundary(lr_fit("yr", "ar(t, g, cov = TRUE)", skew_normal(), ds))
+  fi <- allow_boundary(lr_fit_unread("yr", "ar(t, g, cov = TRUE)",
+                                     skew_normal(), ds))
   expect_equal(as.numeric(fitted(fi, newdata = nd)[, 1L]),
                rep(unname(fi$estimates$beta[1L]), 5L), tolerance = 1e-10)
   # a family whose fitted() is a matrix of probabilities averages cell by cell;
@@ -1486,7 +1491,9 @@ test_that("the Laplace warning goes by the correction's shift", {
   m <- stats::plogis(0.5 * e)
   d$y <- pmin(pmax(stats::rbeta(200L, 4 * m, 4 * (1 - m)), 1e-5), 1 - 1e-5)
   expect_equal(lr_warned_on(f, Beta(), d), 1L)
-  # a skew_normal() has C of 0, at both units
+  # a skew_normal() with no skewness has C of 0, at both units
+  local_mocked_bindings(latres_refuse_laplace = function(spec, frame) NULL,
+                        .package = "frmtmb")
   z <- 0.5 * stats::rnorm(200L)
   d$y <- e + z
   expect_equal(lr_warned_on(f, skew_normal(), d), 0L)

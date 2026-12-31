@@ -82,6 +82,9 @@ test_that("the warning names the term's parameters and no wild number", {
   d$y <- 0.4 * d$x + as.vector(L %*% matrix(stats::rnorm(180), 3L)) +
     om * (de * (abs(stats::rnorm(180)) - sqrt(2 / pi)) +
             sqrt(1 - de^2) * stats::rnorm(180))
+  # frm() refuses this family by name; the warning's words are read here
+  local_mocked_bindings(latres_refuse_laplace = function(spec, frame) NULL,
+                        .package = "frmtmb")
   big <- say(y ~ x + ar(t, g, cov = TRUE), skew_normal(), d)
   expect_gt(big$s, 1)
   expect_match(big$m, "too large for the fit's curvature", fixed = TRUE)

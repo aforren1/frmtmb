@@ -471,24 +471,22 @@ the rows' share of the latent, a row's trials and the dispersion's trade-off.
 model and agrees
 with brms.
 
-\code{\link[=frm]{frm()}} refuses \code{skew_normal()} with \code{ar(cov = FALSE)}, and
-\code{frmtmb.sample::frm_sample()} samples it. Data were simulated with \code{ar(t, g)}
-in 60 or 150 groups of 3 rows, and the fits were compared with the exact
-marginal likelihood. Of 39 fits with \code{cov = FALSE}, 36 gave the warning
-above. Their log-likelihood was 7 above the exact value at the same
-estimates in the median, and at most 34, and the slope was up to 5 standard
-errors from the exact estimate.
+\code{\link[=frm]{frm()}} refuses a latent residual on \code{skew_normal()}, and
+\code{frmtmb.sample::frm_sample()} samples it. Data were simulated in groups of 3
+rows, and the fits were compared with the exact marginal likelihood:\tabular{lllll}{
+   Term \tab Fits \tab Warned \tab Log-likelihood too high, median \tab Largest \cr
+   \code{ar(t, g)} \tab 39 \tab 36 \tab 7.0 \tab 34 \cr
+   \code{ar(t, g, cov = TRUE)} \tab 47 \tab 37 \tab 5.9 \tab 32 \cr
+   \code{ma(t, g, cov = TRUE)} \tab 10 \tab 10 \tab 6.1 \tab 16 \cr
+   \code{cosy(t, g)} \tab 10 \tab 10 \tab 4.3 \tab 5.8 \cr
+}
 
-On \code{skew_normal()} with \code{cov = TRUE} expect the warning: 37 of 47 fits gave
-it. In those, the log-likelihood was 5.9 too high in the median, and at most
-32. The skewness ran past 10 in 21 of them, where it was simulated at
-1 to 10.
-In 25, \code{sderr} was off the exact estimate by more than a factor of 1.25 or
-\code{ar} by more than 0.3. \code{frm_sample()} samples this model too. Of the 10 fits
-without a warning, 7 were within 0.2 of the exact maximum and 3 were 0.4 to
-1.2 below it. Where the intervals of such fits covered at 0.725,
-the exact estimate with this fit's standard error covered at 0.725 too, so the
-fault there is the Wald interval and not the approximation.
+
+The first two medians are over the fits that warned. The slope was up to 5
+standard errors from the exact estimate, and the skewness often ran past 10,
+where it was simulated at 1 to 10. Of the 10 \code{ar(cov = TRUE)} fits without a
+warning, 3 were 0.4 to 1.2 below the exact maximum, so the warning does not
+find every wrong fit. \code{arma()} and \code{unstr()} contain these models.
 
 \code{\link[=frm]{frm()}} refuses \code{cov = FALSE} after the inverse link before the fit, with its
 reason: no number from a fit says whether it reads true. \code{frm_sample()}
