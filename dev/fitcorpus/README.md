@@ -35,9 +35,7 @@ Run every script from the worktree root.
 | `data/considered.tsv` | Every backlog item considered, with the case it became or the reason it did not. |
 | `data/defect-candidates.tsv`, `data/defect-decisions.tsv` | Every DEFECT candidate with its source and decision; the lane's decisions on candidates no considered row covers. |
 | `data/controls.tsv`, `data/controls-ext.tsv` | The generated core controls; the hand-written controls (extension controls and core controls written for a class or a fit path) with their sources. |
-| `data/baseline-088.tsv` | The baseline run on frmtmb 0.88.0 (`rellib-r29`). |
-| `data/baseline-089.tsv` | The baseline run on frmtmb 0.89.1 (`rellib-r31`: CRAN's RTMB 3.0 and TMB 1.9.27, brms 2.24.0), every case: 254 cases (51 DEFECT, 194 CONTROL, 9 NOREPRO), 5065 draws. The 199 cases of baseline-088 and the 55 cases added in round R2 were run apart, on the same library, and bound into one file at the 0.90.0 release. |
-| `data/baseline-091.tsv` | The baseline run on frmtmb 0.91.0 (`rellib-r33`: RTMB 3.0, TMB 1.9.27, brms 2.24.0), every case: 261 cases (50 DEFECT, 202 CONTROL, 9 NOREPRO), 5205 draws. It has the 8 controls added since baseline-089 and not `d-mix-cum-reslope`, whose model `frm()` refuses since 0.91.0. Compare a build with this file. |
+| `data/baseline-091.tsv` | The baseline run on frmtmb 0.91.0 (`rellib-r33`: RTMB 3.0, TMB 1.9.27, brms 2.24.0), every case: 261 cases (50 DEFECT, 202 CONTROL, 9 NOREPRO), 5205 draws. It has the 8 controls added since baseline-089 and not `d-mix-cum-reslope`, whose model `frm()` refuses since 0.91.0. Compare a build with this file. The older baselines are in git history only: `git show c5260199:dev/fitcorpus/data/baseline-089.tsv` (frmtmb 0.89.1) and `baseline-088.tsv` (0.88.0) at the same commit. The scripts of finished studies that read them need the file restored first. |
 | `rscript.sh` | Runs `Rscript` with Rtools at the end of `PATH`. |
 
 ## Case format
@@ -423,7 +421,8 @@ Frechet nu = 1, the GEV xi = -1). A CONTROL case reads "none".
 
 ## Baseline 0.88.0
 
-`data/baseline-088.tsv` is `dev/dcorpus-out/base088/results.tsv` of the
+`data/baseline-088.tsv` (git history only) was
+`dev/dcorpus-out/base088/results.tsv` of the
 punch-round runs (`dev/dcorpus-pr1.sh`, then `dev/dcorpus-pr1b.sh` for the
 21 cases whose references it recomputed) on `rellib-r29` (frmtmb 0.88.0 at
 bb39de74). The block below is `summarize.R`'s output, pasted verbatim.
