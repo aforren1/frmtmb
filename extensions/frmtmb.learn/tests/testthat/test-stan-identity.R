@@ -382,8 +382,10 @@ test_that("rlddm reproduces Stan with a correlated block on all four", {
                 ndt = 0.25 * exp(U[i, 4L]), bias = 0.5),
     seed = 204)[[1L]]
   # a ten-parameter correlated block on 20 learners stops short of the
-  # optimum; the identity below is at the point it stopped at, so only
-  # the two convergence warnings are allowed
+  # optimum, with one learner effect a combination of the others: three
+  # correlation parameters run off and have no standard error. The
+  # identity below is at the point it stopped at, so only the warnings
+  # that say so are allowed
   fit <- allow_warnings(
     frmtmb::frm(
       frmtmb::bf(rt | dec(choice) + reward(pay1, pay2) +
@@ -392,7 +394,8 @@ test_that("rlddm reproduces Stan with a correlated block on all four", {
                  ndt ~ 1 + (1 | p | id), bias = 0.5),
       family = fam, data = d),
     c("Optimizer did not report convergence: false convergence (8)",
-      "Large maximum absolute gradient at the optimum"))
+      "Large maximum absolute gradient at the optimum",
+      "Standard errors are not available for"))
   expect_gt(ln_block_spread(fit), 0.05)
   ## PER-LEARNER bounds. Under ndt_group(id) the link's ceiling is each
   ## learner's own fastest response, so the Stan program takes a vector

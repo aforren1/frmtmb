@@ -8229,6 +8229,21 @@ Record: `dev/slopecenter-findings.md`.
   "false convergence (8)" and "Large maximum absolute gradient", on
   0.84.0 and after this lane alike (after, its log-likelihood is above
   the twin's on all four).
+  CLOSED (2026-12-31): no longer reproduces on 0.91.0. Of seeds 1 to 20 of
+  the corpus case d-slope-bnd-prop, the 13 whose twin gives the boundary
+  message all give it with no warning. Seed 8 warns for another reason,
+  filed next.
+- **LOW (pre-existing). A random slope on a year column can warn "false
+  convergence (8)" at the maximum when its correlation is large but not
+  at a limit.** d-slope-bnd-prop's design, seed 8, 1 of 20 seeds: the
+  default warns with a gain of 1.06e-4, and its log-likelihood is 1.3e-7
+  above the standardized twin's, which is silent. The gradient is
+  rounding: in the year's units the two log sds read 7.581 and -7.580
+  with curvatures near 3e6, and moving the stop by 1e-15 of itself moves
+  them between -25 and 25. The correlation parameter (-10494) is not at
+  its edge, so pulling it back is not the remedy: at -10000 the
+  log-likelihood is 6 lower. A remedy would read the gradient in the
+  centered coordinates.
 - **LOW (pre-existing). A slope column just under the ratio threshold
   stops short with no warning.** The review's `outlier_dose` (5 + 0.1 z
   with 3 rows at 50, ratio 1.57) and `year_zero30` (a year with 30
@@ -11896,6 +11911,22 @@ CLOSED (2026-12-29): the correlation is at -1 on every draw and nlminb stops at
   others reach 453.335594), so the gain is not real. The step is computed on
   a curvature that goes to zero along the correlation. The verdict must
   compare the value at the step with the value at the stop.
+  CLOSED (2026-12-31), and the cause above was wrong. The correlation is
+  held and the curvature is read with it pulled back to the clamp, but the
+  gradient was read at the stop, where the two log sds' gradients are
+  rounding (5.4 and -5.4 at a parameter of 7800). The gradient is now read
+  with the parameter pulled back to 500 (headroom_edge_gradient()). Of 108
+  full fits (binomial, poisson, gaussian) 20 warned and none does. Of 193
+  stops placed 2e-5 to 1 short beside the limit every one still warns.
+  Test: test-edge-gain.R.
+- MEDIUM. **A covariance of rank one over three terms always warns.**
+  `y ~ z + z2 + (1 + z + z2 | g)`, 25 groups of 12, gaussian REML, both
+  slopes proportional to the group intercept: 12 of 12 fits (seeds 4 to 6,
+  `starts = 0`) and 3 of 3 with the default starts warn "The curvature at
+  the stop is unusable". The warning is partly right: against lmer() the
+  default fits stop 3.2e-4, 7.3e-4 and 4.8e-6 short. se_edge_cor() asks a
+  Cholesky row at a time, and finds no row, or only one, at its edge; the
+  curvature is then rounding. Both the stop and the edge rule need work.
 
 ## Reference
 

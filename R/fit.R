@@ -7799,6 +7799,8 @@ grad_headroom <- function(fit, g, active) {
   # correlation past the clamp is pulled back, as in conv_headroom()
   ec <- headroom_edge_cor(fit, np)
   H <- headroom_pulled_hessian(fit, ec)
+  g <- headroom_edge_gradient(fit, g, ec)
+  g[active] <- 0
   if (is.null(H)) {
     H <- tryCatch(obj_he_cached(fit$obj, p), error = function(e) NULL)
     # a Gauss-Kronrod tape's he() can be NaN in every entry where its
@@ -8041,6 +8043,7 @@ conv_headroom <- function(fit, g) {
   # (cov_from_hessian())
   ec <- headroom_edge_cor(fit, np)
   H <- headroom_pulled_hessian(fit, ec)
+  g <- headroom_edge_gradient(fit, g, ec)
   # with random effects, fit_outer_hessian()'s differences, which
   # grad_headroom() and the SE check read again at this point
   if (is.null(H) && length(obj$env$random)) H <- fit_outer_hessian_at(fit, p)
@@ -8133,6 +8136,51 @@ headroom_pulled_hessian <- function(fit, ec) {
   if (!is.matrix(H) || !all(dim(H) == np)) return(NULL)
   (H + t(H)) / 2
 }
+
+#' The outer gradient `g` with the correlations `ec` marks (at their
+#' edge, headroom_edge_cor()) moved back to `headroom_edge_theta`, for a
+#' Newton step whose Hessian is read with them pulled back too. `g` itself
+#' when none is marked, when none lies further out than that, or when the
+#' gradient there is not finite.
+#'
+#' Read at the stop, the gradient of the block's log sds is rounding: the
+#' covariance is singular to within `1 / t^2`, and at t = 7800 the two
+#' gradients read 5.4 and -5.4. Against the curvature at the clamp that
+#' is a gain of 0.083, and the fit warned that it was short, where it was
+#' 1.4e-6 below the limit.
+#'
+#' @noRd
+headroom_edge_gradient <- function(fit, g, ec) {
+  if (!any(ec)) return(g)
+  p <- fit$opt$par
+  big <- abs(p)
+  # a row of a wider block moves along itself, by its largest entry
+  sc <- attr(ec, "scale")
+  row <- if (length(sc) == length(p)) ec & sc != 1 else logical(length(p))
+  big[row] <- se_cor_clamp_theta() / sc[row]
+  far <- as.vector(ec) & big > headroom_edge_theta
+  if (!any(far)) return(g)
+  q <- p
+  q[far] <- p[far] * headroom_edge_theta / big[far]
+  obj <- fit$obj
+  saved <- obj_state_save(obj)
+  on.exit(obj_state_restore(obj, saved), add = TRUE)
+  gq <- tryCatch(as.numeric(fit_outer_gr(fit, q)), error = keep_missing(NULL))
+  if (length(gq) != length(g) || !all(is.finite(gq))) return(g)
+  g[] <- gq
+  g
+}
+
+#' Where headroom_edge_gradient() reads the gradient. Further out the
+#' rounding grows with the square of the parameter; nearer, the limit's
+#' own pull on the sds shows, which falls with its square. Over 100 fits
+#' at a correlation limit (binomial, poisson and gaussian, 25 and 250
+#' groups) the gain at the stop read at most 2.9e-6 here, 1e-5 at the
+#' clamp (70.7) and 1.5e-5 at 2000, and stops moved short by 3e-5 to 0.1
+#' read a gain within 10 percent of that.
+#'
+#' @noRd
+headroom_edge_theta <- 500
 
 #' Rows of a natural Hessian `H` that the Newton steps leave where they
 #' are: the row is one tier 3 empties (`se_empty_row`, in the
