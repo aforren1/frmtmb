@@ -319,10 +319,15 @@ us_edge_run <- function(obj, par, bks, share, control, bounds, par_units,
 
 #' Move each row near its limit out along itself, by doubling, while that
 #' gains more than half of what the boundary check lets a doubling change
-#' and the objective still repeats to `us_edge_noise`. Up to the clamp,
-#' which that check looks only past (se_edge_cor()), any gain will do: a row
-#' at its limit left at 64 was no boundary, and no standard error could be
-#' computed beside it, where rounding in another BLAS left it at 82.
+#' and the objective still repeats to `us_edge_noise`.
+#'
+#' The check looks only past the clamp (se_edge_cor()), and a row at its
+#' limit can stop short of it, where the rest of the way is worth less than
+#' the rounding: left at 64 it was no boundary, and no standard error could
+#' be computed beside it. Asking for a gain there is a coin toss (34 of 80
+#' refits of one fit, its data moved by rounding, stayed inside), so such a
+#' row is first put past the clamp wherever that costs no more than the
+#' check's own tolerance.
 #'
 #' @noRd
 us_edge_push <- function(fn, opt, bks) {
@@ -330,17 +335,23 @@ us_edge_push <- function(fn, opt, bks) {
     off <- which(lower.tri(diag(b$d)), arr.ind = TRUE)[, 1L]
     for (i in seq_len(b$d)[-1L]) {
       j <- b$pos[b$d + which(off == i)]
+      big <- max(abs(opt$par[j]))
+      if (big >= se_row_back_min && big <= se_cor_clamp_theta()) {
+        q <- opt$par
+        q[j] <- q[j] * us_edge_past * se_cor_clamp_theta() / big
+        f <- fn(q)
+        if (f <= opt$objective + se_edge_tol &&
+              us_edge_spread(fn, q) <= se_edge_tol) {
+          opt$par <- q
+          opt$objective <- f
+        }
+      }
       for (k in 1:6) {
         if (!(1 / sqrt(1 + sum(opt$par[j]^2)) < us_edge_near)) break
         q <- opt$par
         q[j] <- 2 * q[j]
         f <- fn(q)
-        least <- if (max(abs(opt$par[j])) > se_cor_clamp_theta()) {
-          se_edge_tol / 2
-        } else {
-          0
-        }
-        if (!(f < opt$objective - least) ||
+        if (!(f < opt$objective - se_edge_tol / 2) ||
               us_edge_spread(fn, q) > us_edge_noise) {
           break
         }
@@ -368,7 +379,8 @@ us_edge_spread <- function(fn, p) {
 #' row's own part is near 0, the bounds on that share stage by stage, the
 #' share the last stage is moved out to (a run there is stopped by
 #' rounding, up to 5e-5 short), the largest spread of the objective at
-#' which a point is still read, and the passes, each after one that gained
+#' which a point is still read, how far past the clamp a row at its limit
+#' is put (us_edge_push()), and the passes, each after one that gained
 #' more than `us_edge_again`. A pass left up to 4 percent of what it
 #' gained on 55 fits, so one that gained 5.1e-3 ended 1.1e-4 short with
 #' nothing to say so.
@@ -381,6 +393,8 @@ us_edge_shares <- c(1 / 200, 1 / 1000)
 us_edge_out <- 1 / 2000
 #' @noRd
 us_edge_noise <- 2.5e-7
+#' @noRd
+us_edge_past <- 1.5
 #' @noRd
 us_edge_rel_tol <- 1e-13
 #' @noRd

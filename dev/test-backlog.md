@@ -11961,8 +11961,12 @@ CLOSED (2026-12-29): the correlation is at -1 on every draw and nlminb stops at
   the fit as at its maximum: 22 of 103 replayed stops, now 0 of 135, since
   it also starts well inside the bound. And a row at its limit could be
   left at 64, short of the 70.7 that se_edge_cor() looks past, so that the
-  fit lost every standard error. The 280 tuned and held-out fits give the
-  same counts or better with either BLAS.
+  fit lost every standard error. The first repair asked for a gain on the
+  way out, which is below the rounding there: it passed on two BLAS builds
+  by luck, failed on the coverage runner, and on 34 of 80 refits with the
+  data moved by a few units in the last place. Such a row is now put past
+  70.7 wherever that costs at most 1e-6: 0 of 200. So a test of a fit at a
+  limit is run on perturbed data, not only on a second BLAS.
 - LOW. **A three-term fit with a correlation at -0.9998 inside its range
   warns.** 3 of 220 held-out fits: a row at 20 to 54, where the whole way
   to the limit is worth 0.01 to 0.1, beside another row at its limit. The
