@@ -11919,14 +11919,71 @@ CLOSED (2026-12-29): the correlation is at -1 on every draw and nlminb stops at
   full fits (binomial, poisson, gaussian) 20 warned and none does. Of 193
   stops placed 2e-5 to 1 short beside the limit every one still warns.
   Test: test-edge-gain.R.
-- MEDIUM. **A covariance of rank one over three terms always warns.**
-  `y ~ z + z2 + (1 + z + z2 | g)`, 25 groups of 12, gaussian REML, both
-  slopes proportional to the group intercept: 12 of 12 fits (seeds 4 to 6,
-  `starts = 0`) and 3 of 3 with the default starts warn "The curvature at
-  the stop is unusable". The warning is partly right: against lmer() the
-  default fits stop 3.2e-4, 7.3e-4 and 4.8e-6 short. se_edge_cor() asks a
-  Cholesky row at a time, and finds no row, or only one, at its edge; the
-  curvature is then rounding. Both the stop and the edge rule need work.
+- DONE (was MEDIUM). **A covariance of rank one over three terms always
+  warns.** Four causes. (1) The optimizer stalls 2e-5 to 1e-3 short: in
+  `theta` a Cholesky row runs to infinity along a direction the likelihood
+  still reads. `us_edge_refit()` climbs in the scaled factor's entries,
+  where the limit is a diagonal entry of 0. (2) se_edge_cor() asked a
+  doubled row to change the log-likelihood by 1e-6 at most, and read the
+  curvature with the other row still far out. (3) A marked row was called
+  "flat" instead of a boundary. (4) joint_cov_marginal() read rounding
+  along the marked row as curvature, so a REML coefficient's standard
+  error was up to 10 percent high. Against lme4 on 60 tuned fits: no
+  warning, the largest gap 6.8e-6. On 220 held-out ones: 4 warnings and 2
+  fits more than 2e-5 short, both within `grad_tol` (0.91.0: 185 and 126).
+  Singular fits take 1.1 to 1.4 times as long, ordinary ones the same. A
+  fit whose optimizer or stopping rule is the user's own is measured and
+  not moved.
+- DONE (was LOW). **Two held-out singular fits stopped 3.4e-5 and 4.6e-5
+  short with the boundary message alone.** The climb dropped a stage that
+  was worse at its own bound, 4.9e-4 at 1/200, but 4e-6 from the maximum
+  once its rows were moved out. They now end 1.2e-6 short and 4e-7 above
+  lmer().
+- DONE (was LOW). **A singular three-term covariance with one sd at 0
+  warned "flat".** The warning was right: the maximum has that sd at
+  exp(-5.3), 1.7e-3 higher. sd_up_escape() asks for a gain above
+  `grad_tol` on a grid from 0.01 up, and the climb worked in units of the
+  sd it started from. Its units now have a floor, so an sd of 0 is a point
+  with a slope.
+- DONE, no change (was LOW). **`optimizer = "optim"` can stop short beside
+  a singular covariance with no warning.** Of 324 fits with a stop of the
+  user's own (optim at four tolerances, lower `iter.max`, looser
+  `rel.tol`) no silent one is more than 1e-3 short, which is `grad_tol`:
+  the rule frm() has for every fit.
+- DONE. **A phantom optimum where two Cholesky rows are far out.** The
+  objective of a `us()` block of three terms is rounding there: 0.02 too
+  low with rows at 1200 and 1e4, 29 too low with one at 1e16. poisson,
+  20 groups of 10 (held-out seed 31): 0.91.0 reported 315.22, with a
+  warning, over the maximum at 325.11 that glmer() finds.
+  us_edge_refit() replaces such a stop by one where the objective repeats.
+  Two faults of that climb showed first under OpenBLAS 0.3.32. Started
+  with two rows on the bound it can stall 0.011 short and still record
+  the fit as at its maximum: 22 of 103 replayed stops, now 0 of 135, since
+  it also starts well inside the bound. And a row at its limit could be
+  left at 64, short of the 70.7 that se_edge_cor() looks past, so that the
+  fit lost every standard error. The 280 tuned and held-out fits give the
+  same counts or better with either BLAS.
+- LOW. **A three-term fit with a correlation at -0.9998 inside its range
+  warns.** 3 of 220 held-out fits: a row at 20 to 54, where the whole way
+  to the limit is worth 0.01 to 0.1, beside another row at its limit. The
+  fits are at their maximum; the curvature along the row is too small to
+  measure, or is noise with four terms. 0.91.0 warns on them too. (The
+  fourth of the 220 that warns is 9.8e-4 short.) The fit of
+  test-review-v29.R "judged a row at a time" is another: row 2 has its
+  maximum at 95, and its standard errors match the exact ones.
+- LOW. **A singular three-term covariance beside a column 30 or more sds
+  from zero warns at its maximum.** gaussian REML, `z` shifted by 30, 100
+  and 1000, 3 seeds, rank 1 and 2: 16 of 18 fits warn (6 of 6 in every
+  cell at 100 and 1000), as in 0.91.0; at 3 and 10 it is 2 of 12. In the
+  raw units the objective does not repeat to 2e-5, so the fit cannot be
+  measured to be at its maximum. The centered pre-fit could carry its own
+  verdict.
+- MEDIUM. **The start check can take most of the fit's time on a small
+  singular Poisson fit.** held-out Poisson seeds 1, 3, 7 and 14, at most
+  400 rows: 20 to 85 s, of which the fit is 2 s and cert_starts_route()'s
+  nlminb() runs 68 s (seed 14). The same in 0.91.0 (seed 1: 54 s).
+  Probably runs that follow the singular valley to the iteration limit;
+  not traced.
 
 ## Reference
 

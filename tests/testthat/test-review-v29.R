@@ -489,12 +489,13 @@ test_that("a lost correlation leaves the sd intervals of its block", {
   }
 })
 
-test_that("a block of dimension 3 keeps the 0.70.0 check", {
+test_that("a block of dimension 3 is judged a row at a time", {
   # In a wider block one Cholesky parameter past 70.7 need not put a
-  # correlation near +/-1, and pulling it back moves the interior
-  # correlations of its row, so se_edge_cor()
-  # asks only a block of dimension 2. Here the x slope is a multiple of
-  # the intercept, and the fit starts with that parameter at 2000.
+  # correlation near +/-1. Here the x slope is a multiple of the
+  # intercept, so theta_4 has a maximum near 95, and the z slope's row is
+  # at its limit. From a start with theta_4 at 2000, 0.91.0 stopped 7.6e-3
+  # short and lost every standard error but two, one of them 2.3 times
+  # too small.
   set.seed(3)
   g <- factor(rep(seq_len(30), each = 10))
   d <- data.frame(g = g, x = stats::rnorm(300), z = stats::rnorm(300))
@@ -507,17 +508,20 @@ test_that("a block of dimension 3 keeps the 0.70.0 check", {
     frm(bf(y ~ x + z + (1 + x + z | g)), family = gaussian(), data = d,
         start = list(theta = c(-0.2, -0.8, -0.7, 2000, 1, 1)),
         control = frmtmb_control(starts = 0)))
+  # the maximum of the exact marginal likelihood of y, by nlminb()
+  expect_equal(as.numeric(logLik(fit)), -296.999167, tolerance = 2e-5 / 297)
   np <- length(fit$opt$par)
-  expect_gt(max(abs(fit$estimates$theta[4:6])), se_cor_clamp_theta())
-  expect_false(any(se_edge_cor(fit, np)))
-  # the same verdict and standard errors as with no se_edge_cor() at all
+  expect_gt(abs(fit$estimates$theta[4]), se_cor_clamp_theta())
+  expect_identical(which(as.vector(se_edge_cor(fit, np))), c(9L, 10L))
+  # the standard errors of the rank-two model, from the same likelihood:
+  # the fixed effects, log(sigma) and the three log sds
   h <- fit_outer_hessian(fit)
-  a1 <- cov_from_hessian(fit, h$H, h$E)
-  local_mocked_bindings(se_edge_cor = function(fit, np) logical(np),
-                        .package = "frmtmb")
-  a0 <- cov_from_hessian(fit, h$H, h$E)
-  expect_identical(a1$lost, a0$lost)
-  expect_identical(a1$shown, a0$shown)
+  a <- cov_from_hessian(fit, h$H, h$E)
+  expect_setequal(names(a$lost), c("theta_4", "theta_5", "theta_6"))
+  expect_equal(sqrt(diag(a$shown))[1:7],
+               c(0.147881, 0.085892, 0.088687, 0.045586,
+                 0.134709, 0.149127, 0.150124),
+               tolerance = 2e-2, ignore_attr = TRUE)
 })
 
 test_that("an ordinary correlation still gets a two-sided interval", {

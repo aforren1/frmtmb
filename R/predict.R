@@ -949,7 +949,12 @@ joint_cov_marginal <- function(fit, sdr, Vf, Lf = NULL) {
   cl <- lapply(seq_len(NCOL(U)), function(i) se_obj_curv(fit, p, U[, i]))
   cu <- vapply(cl, as.numeric, 0)
   st <- vapply(cl, function(x) attr(x, "step") %||% NA_real_, 0)
-  ok <- which(is.finite(cu) & cu > 0 & is.finite(st))
+  # a correlation (or Cholesky row) at its limit has no curvature to put
+  # back: what second differences read there is rounding, which gave a
+  # REML coefficient a standard error 10 percent high with a row at 1560
+  ec <- as.vector(headroom_edge_cor(fit, length(p)))
+  held <- colSums(U[!ec, , drop = FALSE]^2) < 1e-12 * colSums(U^2)
+  ok <- which(is.finite(cu) & cu > 0 & is.finite(st) & !held)
   if (!length(ok) || length(ok) > se_span_max) return(keep)
   U <- U[, ok, drop = FALSE]
   m <- length(ok)

@@ -2326,6 +2326,25 @@ fit_assembled <- function(spec, frame, bform, cl, REML, start, control,
     }
     return(fit)
   }
+  # a singular us() covariance of three or more terms, last, since a Newton
+  # step or a restart in theta from its maximum would read the digits its
+  # rows have lost; and not for a start that was dropped above
+  ue <- if (is.null(imp) && is.null(integrate)) {
+    us_edge_refit(fit, ctl_opt, bounds, par_units, tally)
+  }
+  if (!is.null(ue) && identical(ue$par, opt$par)) {
+    fit$opt <- opt <- ue
+  } else if (!is.null(ue)) {
+    if (vb) {
+      vb_say("refitted beside a singular covariance: gained ",
+             format(ue$us_edge[["gain"]], digits = 3),
+             " in log-likelihood")
+    }
+    for (nm in setdiff(names(fit$opt), names(ue))) ue[[nm]] <- fit$opt[[nm]]
+    fit$opt <- opt <- ue
+    fit$estimates <- est <- est_at(opt)
+    fit$cache <- new.env(parent = emptyenv())
+  }
   # the box the optimizer ran under, which is the caller's bounds MERGED
   # with any a prior spelled; fit$lower and fit$upper hold only the
   # former, and the convergence check needs both (fit_outer_box()), as
@@ -8157,7 +8176,8 @@ headroom_edge_gradient <- function(fit, g, ec) {
   # a row of a wider block moves along itself, by its largest entry
   sc <- attr(ec, "scale")
   row <- if (length(sc) == length(p)) ec & sc != 1 else logical(length(p))
-  big[row] <- se_cor_clamp_theta() / sc[row]
+  # where its curvature is read, times headroom_edge_row
+  big[row] <- headroom_edge_theta / (headroom_edge_row * sc[row])
   far <- as.vector(ec) & big > headroom_edge_theta
   if (!any(far)) return(g)
   q <- p
@@ -8181,6 +8201,14 @@ headroom_edge_gradient <- function(fit, g, ec) {
 #'
 #' @noRd
 headroom_edge_theta <- 500
+
+#' How many times further out than its curvature a row of a wider block is
+#' read for its gradient (headroom_edge_gradient()). Another row of the
+#' block at 10 to 15 multiplies the rounding: read at the stop, 337, the
+#' gain was 5.0e-5 at a maximum.
+#'
+#' @noRd
+headroom_edge_row <- 3
 
 #' Rows of a natural Hessian `H` that the Newton steps leave where they
 #' are: the row is one tier 3 empties (`se_empty_row`, in the

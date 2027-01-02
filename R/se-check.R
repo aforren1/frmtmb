@@ -48,6 +48,14 @@ fit_outer_hessian <- function(fit, pull = NULL) {
   # a block whose covariance is ill-conditioned in the user's
   # parameterization is differenced along its centered coordinates
   U <- outer_re_basis(fit)
+  # a row pulled back leaves the other rows of its block where they are,
+  # and a step of 1e-3 on an entry of 15 read its curvature, 4e-4, under
+  # an asymmetry of 2.2e-3
+  if (is.null(U) && length(attr(pull, "scale"))) {
+    far <- se_us_cor_positions(fit)
+    u <- rep_len(u %||% 1, length(fit$opt$par))
+    u[far] <- u[far] * pmax(1, abs(se_pull_back(fit$opt$par, pull)[far]))
+  }
   scaled <- !(is.null(u) || all(u == 1)) || !is.null(U)
   at <- se_pull_back(if (scaled) fit$opt$par else sdr_outer_point(obj),
                      pull)
@@ -745,8 +753,8 @@ se_edge_sd <- function(fit, H) {
 #' so the block's covariance turns singular with the correlations fixed by
 #' the row's direction. So a row whose largest off-diagonal entry is past
 #' the clamp is at its edge when doubling the whole row (the same
-#' direction, half the share) changes the log-likelihood by no more than
-#' `se_edge_tol`, and it is pulled back along itself, to where its largest
+#' direction, half the share) leaves the log-likelihood where it is
+#' (se_row_at_edge()), and it is pulled back along itself, to where its largest
 #' entry is at the clamp (attribute `scale`, read by se_pull_back()). On
 #' test-brms-names-specials.R's `(1 + poly(x, 2) | g)` under a tight prior
 #' on one sd, row 3 stops at (808, 1814): the Hessian there was noise
@@ -755,6 +763,12 @@ se_edge_sd <- function(fit, H) {
 #' quadratics. With the row pulled back the asymmetry is 4.5e-4 and those
 #' SEs are 0.283, 1.46 and 1.33 against 0.285, 1.45 and 1.30 from the
 #' profile.
+#'
+#' Two rows far out multiply the digits they lose, so a marked row beside
+#' another far one is pulled back further, until the product of the two is
+#' `se_row_product`. With row 2 at an interior 81 and row 3 at its limit,
+#' row 3 pulled to the clamp left the curvature of the sds noise (scaled
+#' eigenvalues 74 and -74), and at 10 it was clean.
 #'
 #' Flat further out is not enough: a fit that stopped short can leave a
 #' correlation far out where the likelihood is flat too, and be called a
@@ -792,15 +806,21 @@ se_edge_cor <- function(fit, np) {
     # the lower triangle's entries, column by column (us_chol_L())
     lt <- matrix(0L, d, d)
     lt[lower.tri(lt)] <- seq_along(ti)
+    big <- rep(0, d)
+    at <- logical(d)
     for (i in 2:d) {
       k <- ti[lt[i, seq_len(i - 1L)]]
-      big <- max(abs(th[k]))
-      if (!(big > tc) || !se_row_at_edge(fit, thpos[k]) ||
-            se_cor_gain_back(fit, thpos[k]) > se_edge_tol) {
-        next
-      }
+      big[i] <- max(abs(th[k]))
+      at[i] <- big[i] > tc && se_row_at_edge(fit, thpos[k]) &&
+        !(se_cor_gain_back(fit, thpos[k]) > se_edge_tol)
+    }
+    for (i in which(at)) {
+      k <- ti[lt[i, seq_len(i - 1L)]]
       out[thpos[k]] <- TRUE
-      scale[thpos[k]] <- tc / big
+      # a marked row is pulled back too, to a third of the clamp
+      other <- max(ifelse(at, tc / 3, big)[-i])
+      scale[thpos[k]] <- min(tc, max(se_row_back_min,
+                                     se_row_product / other)) / big[i]
     }
   }
   if (any(scale != 1)) attr(out, "scale") <- scale
@@ -831,9 +851,22 @@ se_cor_inner_centered <- function(fit, th) {
   out
 }
 
+#' The product of two rows' largest entries up to which the curvature is
+#' clean, and the least a row is pulled back to, where the limit's own
+#' share of the row is 1 percent (se_edge_cor()).
+#'
+#' @noRd
+se_row_product <- 500
+#' @noRd
+se_row_back_min <- 10
+
 #' Does doubling the outer parameters `j` together, the rest held, change
 #' the log-likelihood by no more than `se_edge_tol`? (A Cholesky row of a
-#' wider `us()` block at its edge, se_edge_cor().)
+#' wider `us()` block at its edge, se_edge_cor().) On a fit measured to be
+#' at its maximum (us_edge_at_max()), by no more than `conv_at_max_tol`,
+#' within which two points are the maximum alike: there a row at 914 whose
+#' doubling cost 1.1e-6 was not at its edge, and its curvature, 1e-9, was
+#' no number to judge the fit by.
 #'
 #' @noRd
 se_row_at_edge <- function(fit, j) {
@@ -845,7 +878,8 @@ se_row_at_edge <- function(fit, j) {
   q[j] <- 2 * q[j]
   f0 <- tryCatch(obj$fn(p), error = function(e) NA_real_)
   f1 <- tryCatch(obj$fn(q), error = function(e) NA_real_)
-  is.finite(f0) && is.finite(f1) && abs(f1 - f0) <= se_edge_tol
+  tol <- if (us_edge_at_max(fit)) conv_at_max_tol else se_edge_tol
+  is.finite(f0) && is.finite(f1) && abs(f1 - f0) <= tol
 }
 
 #' How much log-likelihood moving the correlation parameters `j` back
@@ -916,6 +950,21 @@ se_cor_short <- function(fit, bk, k) {
 #' @noRd
 se_cor_clamp_theta <- function() {
   varcorr_cor_clamp / sqrt(1 - varcorr_cor_clamp^2)
+}
+
+#' The outer positions of the correlation parameters of the `us()` blocks
+#' of three or more terms.
+#'
+#' @noRd
+se_us_cor_positions <- function(fit) {
+  thpos <- which(outer_par_map(fit)$comp == "theta")
+  out <- lapply(fit$frame[["re_blocks"]] %||% list(), function(bk) {
+    d <- bk[["dim"]]
+    if (!identical(bk[["covstruct"]], "us") || !isTRUE(d >= 3L)) return(NULL)
+    thpos[bk[["theta_idx"]][-seq_len(d)]]
+  })
+  out <- unique(unlist(out))
+  out[!is.na(out)]
 }
 
 #' `p` with the parameters `pull` marks moved back to the clamp, each on
@@ -4481,6 +4530,11 @@ se_boundary_names <- function(fit, lost) {
                         (lost == "nonfinite" & names(lost) %in% thn[sd_i])]
   if (!length(flat)) return(character(0))
   kind <- character(0)
+  row <- logical(length(om$names))
+  if (us_edge_at_max(fit)) {
+    row <- tryCatch(as.vector(se_edge_cor(fit, length(om$names))),
+                    error = keep_missing(row))
+  }
   for (bk in fit$frame[["re_blocks"]] %||% list()) {
     ti <- bk[["theta_idx"]]
     ti <- ti[!is.na(ti) & ti >= 1L & ti <= length(th)]
@@ -4497,6 +4551,9 @@ se_boundary_names <- function(fit, lost) {
                            se_edge_off(fit, thn[cand[i]], dir[i]) &&
                            se_at_edge(fit, thn[cand[i]], -dir[i])))
     }, NA)]
+    # a wider block's correlations reach their limit as a row, and one
+    # entry moved alone turns the row (se_edge_cor())
+    edge <- union(edge, cand[thn[cand] %in% om$names[row]])
     # an sd the optimizer left near zero short of an interior maximum is
     # flat toward zero too; a larger value that gains tells the two apart
     short <- edge[edge %in% sd_i][vapply(edge[edge %in% sd_i], function(j) {
